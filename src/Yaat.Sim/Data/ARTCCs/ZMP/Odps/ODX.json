@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "ODX",
+  "icao": "KODX",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb heading 131° to 3000 before turning right.",
+      "textHash": "24954924ae58598d135b773048b0781f6e2f161d1184f1dbb8345bb831cc0c5e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 131,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 131° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

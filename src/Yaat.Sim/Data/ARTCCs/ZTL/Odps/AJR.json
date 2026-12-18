@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "airport": "AJR",
+  "icao": "KAJR",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb on heading 063° to 2200 before proceeding on course.",
+      "textHash": "584f4c22f9821683ea7c68dac573036e71c0fef5849b22d1c180d6d43d22e2cf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 63,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 063° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb on heading 243° to 1900 before proceeding on course.",
+      "textHash": "2d33e6f53f4ef63e89baefeaaeb9ea35c9a597ce28aed198bcb557507f265fc9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 243,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 243° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

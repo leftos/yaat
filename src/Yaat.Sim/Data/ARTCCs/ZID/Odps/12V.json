@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "airport": "12V",
+  "icao": null,
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwys 7, 25, departure NA at night. For climb in visual conditions: cross Ona Airpark at or above 2300 MSL before proceeding on course. Do not exceed 180K until crossing Ona Airpark on course.",
+      "textHash": "c1f48394572eb520131d7e3dceda456e3f6b2cf6bf400c0f4a8f3961d4cb7d38",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": "at night"
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ona Airpark",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Ona Airpark at or above 2300 MSL before proceeding on course. Do not exceed 180K until crossing Ona Airpark on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 180,
+            "until": "until crossing Ona Airpark on course"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwys 7, 25, departure NA at night. For climb in visual conditions: cross Ona Airpark at or above 2300 MSL before proceeding on course. Do not exceed 180K until crossing Ona Airpark on course.",
+      "textHash": "c1f48394572eb520131d7e3dceda456e3f6b2cf6bf400c0f4a8f3961d4cb7d38",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": "at night"
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ona Airpark",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Ona Airpark at or above 2300 MSL before proceeding on course. Do not exceed 180K until crossing Ona Airpark on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 180,
+            "until": "until crossing Ona Airpark on course"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "VQS",
+  "icao": "TJVQ",
+  "artcc": "ZSU",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climb on heading 090° to 900 before proceeding on course.",
+      "textHash": "8cce75d01c6ae51d932ab0fa076d10b5b0e1bf0f47713455546e1816835951dc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 090° to 900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Antonio Rivera Rodriquez",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwys 9, 27, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Antonio Rivera Rodriquez airport at or above 1500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb on heading 270° to 2900 before proceeding on course.",
+      "textHash": "4773f52acfc8369f6be55b630c5a3bc9831adb5632420ca8e16af4ad9278973d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 270,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 270° to 2900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Antonio Rivera Rodriquez",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwys 9, 27, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Antonio Rivera Rodriquez airport at or above 1500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

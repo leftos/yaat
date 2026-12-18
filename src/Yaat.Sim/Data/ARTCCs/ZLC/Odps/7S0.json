@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "airport": "7S0",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb to 8800 on a heading between 177° CW to 336° from DER before proceeding on course.",
+      "textHash": "13a3b39fdbc92e0a2804c1a251bc9d3550d893d4a3aa0bab6225ecb549fa0a77",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 177,
+        "to": 336,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 8800,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ronan",
+        "atOrAbove": 9000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 6100,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ronan airport at or above 9000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climb to 8800 on a heading between 336° CCW to 177° from DER before proceeding on course.",
+      "textHash": "66393966c144106b22a19095b1d8055c8e59e06b07514ac641b82f669e76a4ab",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 336,
+        "to": 177,
+        "clockwise": false,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 8800,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ronan",
+        "atOrAbove": 9000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 6100,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ronan airport at or above 9000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

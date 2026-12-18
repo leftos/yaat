@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "HHF",
+  "icao": "KHHF",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb on heading 218° to 3100 before turning left.",
+      "textHash": "f29116e3bd73864556e7e5332eb7f9ab0ab37b561381e4df8ed093c95b21f378",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 218,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 218° to 3100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

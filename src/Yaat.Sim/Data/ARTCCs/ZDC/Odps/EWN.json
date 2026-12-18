@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "airport": "EWN",
+  "icao": "KEWN",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb heading 039° to 600 before turning north.",
+      "textHash": "d3177caa9352a0eed1f5513d366e4eaf0452c54eb18d0db52d93abace6389181",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 39,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 039° to 600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "north",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climb heading 316° to 800 before turning north, or for climb in visual conditions cross coastal Carolina Rgnl airport at or above 1000 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "342d1e79e891bd35eedc9174227f887428dfdb7f751debb1b116b14583110f05",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 316,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 316° to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "north",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "coastal Carolina Rgnl",
+        "atOrAbove": 1000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1100,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross coastal Carolina Rgnl airport at or above 1000 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PNP",
+  "icao": "PAPN",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ZILKO DEPARTURE.",
+      "textHash": "ed033d471435888665f9eaea92ef3e7c89644accd9a9384bb4285c396c587660",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ZILKO",
+        "sidId": "ZILKO1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

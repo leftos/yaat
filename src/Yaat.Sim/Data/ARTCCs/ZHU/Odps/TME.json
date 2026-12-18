@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "TME",
+  "icao": "KTME",
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-5",
+  "procedures": [
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb heading 355° to 700 before turning east.",
+      "textHash": "07c1e97f570afc3c2829516089ec6363b6af78c514cd9cdab4b4fbfecd3e6acd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 355,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 355° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "east",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

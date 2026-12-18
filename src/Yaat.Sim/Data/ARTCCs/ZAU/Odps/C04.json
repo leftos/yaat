@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "C04",
+  "icao": null,
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "EC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb heading 268° to 1500 before turning right.",
+      "textHash": "7f1747c08b2857729d1e26987d5e34b0e9588f70f406ace23f0c17c0fc9c89a0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 268,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 268° to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "MGC",
+  "icao": "KMGC",
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on heading 203° to 1200 before turning left.",
+      "textHash": "f4217197c061b6084c1f987ffb54bb8a86ff0198403e28c446ccb6750a1ca202",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 203,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 203° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

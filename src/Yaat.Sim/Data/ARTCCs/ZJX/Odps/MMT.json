@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "airport": "MMT",
+  "icao": "KMMT",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, depart on a track of 050 to 2700’ before turning on course, or as directed by ATC.",
+      "textHash": "fa8b68d4e09734a43586758ea79e5c02e4fa4713c54dcb28b774f2a3aa1a2bbf",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "depart on a track of 050 | or as directed by ATC",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 2700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, depart on a track of 320 to 700’ MSL before turning on course, or as directed by ATC. Departing eastbound, complete turn within 4 NM to avoid R-6001, if unable, advise Control Tower prior to taxi.",
+      "textHash": "7c60d638c547bd4f6e6fbce074fdd53b68fa95593da72a4a511555367fb48496",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "depart on a track of 320 | or as directed by ATC | Departing eastbound | complete turn within 4 NM | if unable | advise Control Tower prior to taxi",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "avoid": "R-6001"
+        }
+      ]
+    }
+  ]
+}

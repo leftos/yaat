@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "airport": "EIW",
+  "icao": "KEIW",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "NC-3",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, east departures (010° CW 170°) climb heading 180° to 1200, before proceeding on course.",
+      "textHash": "8117ae53f1dde343492265d33a4da147f0289013c63fa2e3471df57b221941c7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "appliesToCourses",
+          "when": "east",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 10,
+            "to": 170,
+            "clockwise": true
+          }
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, east departures (010° CW 170°) climb heading 360° to 1200, before proceeding on course.",
+      "textHash": "22524c55b7dd80b080b4925d2d42be037ed6f34b8ded74779c98e0756a243b4b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 360° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "appliesToCourses",
+          "when": "east",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 10,
+            "to": 170,
+            "clockwise": true
+          }
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "BIE",
+  "icao": "KBIE",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 176° to 1900 before turning right.",
+      "textHash": "ebde8af67ad98d8a105b65b618156622962a55d9482c78ea2f2d95f4c78f33b0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 176,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 176° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

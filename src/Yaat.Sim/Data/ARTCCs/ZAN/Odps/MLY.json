@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "airport": "MLY",
+  "icao": "PAML",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb on a heading between 050° CW 220° from DER.",
+      "textHash": "77d9c2a48be0ee20cf0d1c3378ad70e5e8c192a2009482d7d7bc3c036fcf93a4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 50,
+        "to": 220,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

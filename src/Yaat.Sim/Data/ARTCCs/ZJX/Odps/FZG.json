@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "FZG",
+  "icao": "KFZG",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing right turn heading 037° to 1000 before turning left.",
+      "textHash": "64d64e5792300a97830c979ea88154aa5eccc5ae3d28e19fdca13875c3314f1c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 37,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 037° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

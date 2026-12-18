@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "airport": "TOG",
+  "icao": "PATG",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb on a heading between 030° CW 210° from DER, or min. climb of 315’ per NM to 3100 for headings from 211° CW 029°.",
+      "textHash": "acdacb14969d8531417914304453c19488ba5f60d5abbfba51b37664dc97e78a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 30,
+        "to": 210,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Togiak",
+        "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 3, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Togiak airport at or above 1900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 315,
+            "to": 3100,
+            "for": "headings from 211° CW 029°"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 210° to 1600 before proceeding on course.",
+      "textHash": "8ad8de3b2ee11933c71a636cc776fda8f29020a19f0a1af0ad3bd6ebd4e630a2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 210° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

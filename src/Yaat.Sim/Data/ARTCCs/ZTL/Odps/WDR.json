@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "WDR",
+  "icao": "KWDR",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "23",
+      "text": "Rwy 23, for climb in visual conditions: cross Barrow County airport at or above 1700’ MSL before proceeding on course.",
+      "textHash": "573b34f3974c2b350830c0845fb02fac63f34cc400251d9de50e4900cc8180b2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Barrow County",
+        "atOrAbove": 1700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Barrow County airport at or above 1700' MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

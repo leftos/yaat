@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "airport": "RBY",
+  "icao": "PARY",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 031° to 1400 then climbing right turn heading 282° to intercept GAL VOR/DME-072 to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course.",
+      "textHash": "b83595451e26d0a9e78267299e421b36617a42842e5ae7286a8e71d79855805c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 31,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 031° to 1400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 282,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 282°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 252,
+          "fix": {
+            "ident": "GAL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GAL",
+          "radial": 72,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GAL VOR/DME R-072 to GAL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ruby",
+        "atOrAbove": 2400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 211° to 1300 then climbing right turn heading 282° to intercept GAL VOR/DME-072 to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course.",
+      "textHash": "86286ca9d5ea6a802e75fe4c8956fba6cd4ee58d8976a50e82d38f919e176524",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 211,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 211° to 1300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 282,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 282°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 252,
+          "fix": {
+            "ident": "GAL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GAL",
+          "radial": 72,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GAL VOR/DME R-072 to GAL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ruby",
+        "atOrAbove": 2400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,810 @@
+{
+  "schema": 1,
+  "airport": "EUG",
+  "icao": "KEUG",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16L",
+      "text": "Rwy 16L, climb heading 164° to 1200 then climbing right turn... ...all aircraft climb direct EUG VORTAC, then climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA before proceeding on course.",
+      "textHash": "11e1add17ee1ff13e986825679e8cd0d14fe1df26f907fccc1a30c0f79615c34",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 164,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 164° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EUG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 180,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EUG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "OED",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "RBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "DOSEE",
+              "mea": 10000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "VAUGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "ALFOR",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "SAGIN",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V269",
+              "toward": "COBUR",
+              "mea": 5000,
+              "mca": 3800,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "FRITT",
+              "mea": 5000,
+              "mca": null,
+              "moca": 3900
+            },
+            {
+              "airway": "V448",
+              "toward": "LATHE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "HORTE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "JUXIB",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V481",
+              "toward": "CVO",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "16R",
+      "text": "Rwy 16R, climb heading 164° to 1200 then climbing right turn... ...all aircraft climb direct EUG VORTAC, then climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA before proceeding on course.",
+      "textHash": "88b2f881025f90435ed51d57ee0a659a01a47cb3f7f1d4079f35db8184a7f3d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 164,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 164° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EUG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 180,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EUG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "OED",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "RBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "DOSEE",
+              "mea": 10000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "VAUGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "ALFOR",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "SAGIN",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V269",
+              "toward": "COBUR",
+              "mea": 5000,
+              "mca": 3800,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "FRITT",
+              "mea": 5000,
+              "mca": null,
+              "moca": 3900
+            },
+            {
+              "airway": "V448",
+              "toward": "LATHE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "HORTE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "JUXIB",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V481",
+              "toward": "CVO",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34L",
+      "text": "Rwy 34L, climb heading 344° to 1200 then climbing left turn... ...all aircraft climb direct EUG VORTAC, then climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA before proceeding on course.",
+      "textHash": "a56f721128ccad31d6ae2674228db9e47ca73a5888216988fc2ccefd08969b5a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 344,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 344° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EUG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 180,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EUG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "OED",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "RBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "DOSEE",
+              "mea": 10000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "VAUGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "ALFOR",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "SAGIN",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V269",
+              "toward": "COBUR",
+              "mea": 5000,
+              "mca": 3800,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "FRITT",
+              "mea": 5000,
+              "mca": null,
+              "moca": 3900
+            },
+            {
+              "airway": "V448",
+              "toward": "LATHE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "HORTE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "JUXIB",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V481",
+              "toward": "CVO",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34R",
+      "text": "Rwy 34R, climb heading 344° to 1200 then climbing left turn... ...all aircraft climb direct EUG VORTAC, then climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA before proceeding on course.",
+      "textHash": "5a9d35093bfb61a6147b7676f41260b9708a5ee236df84da38994dbfe3995a6c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 344,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 344° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EUG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 180,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in hold in EUG VORTAC holding pattern (hold north, right turns 180° Inbound) to cross EUG VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EUG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "OED",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "RBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "DOSEE",
+              "mea": 10000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "VAUGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "ALFOR",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "SAGIN",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V269",
+              "toward": "COBUR",
+              "mea": 5000,
+              "mca": 3800,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "FRITT",
+              "mea": 5000,
+              "mca": null,
+              "moca": 3900
+            },
+            {
+              "airway": "V448",
+              "toward": "LATHE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "HORTE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "JUXIB",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V481",
+              "toward": "CVO",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

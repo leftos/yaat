@@ -1,0 +1,902 @@
+{
+  "schema": 1,
+  "airport": "GEG",
+  "icao": "KGEG",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing left turn direct GEG VORTAC, thence... ...continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "d46dd5c2845fd56db5cec1b6777facab4eb1157daca0525b72efe07079d87fd6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GEG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 35,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GEG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J136",
+              "toward": "HILIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "YKM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "BLUNT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "IMB",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "DOXIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "TWISP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "GANGS",
+              "mea": 4800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "ROPES",
+              "mea": 7400,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "DAZIE",
+              "mea": 11000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V112",
+              "toward": "RODNA",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "EPAFY",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            },
+            {
+              "airway": "V2",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "ROPES",
+              "mea": 7100,
+              "mca": 5200,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "GRAPH",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "HUNIB",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing right turn direct GEG VORTAC, thence... ...continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "b506012c9ce334c1e13d5035f3fbf988ebe110fc5d2edebfe9c090b53f6cb33a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GEG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 35,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GEG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J136",
+              "toward": "HILIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "YKM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "BLUNT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "IMB",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "DOXIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "TWISP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "GANGS",
+              "mea": 4800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "ROPES",
+              "mea": 7400,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "DAZIE",
+              "mea": 11000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V112",
+              "toward": "RODNA",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "EPAFY",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            },
+            {
+              "airway": "V2",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "ROPES",
+              "mea": 7100,
+              "mca": 5200,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "GRAPH",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "HUNIB",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb on GEG VORTAC R-035 to GEG VORTAC, thence... ...continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "0cdf331cac2c539a3718068e105dc25ff5bccd4f093852decced98a83b33aeba",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 215,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GEG",
+          "radial": 35,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on GEG VORTAC R-035 to GEG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 35,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GEG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J136",
+              "toward": "HILIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "YKM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "BLUNT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "IMB",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "DOXIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "TWISP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "GANGS",
+              "mea": 4800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "ROPES",
+              "mea": 7400,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "DAZIE",
+              "mea": 11000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V112",
+              "toward": "RODNA",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "EPAFY",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            },
+            {
+              "airway": "V2",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "ROPES",
+              "mea": 7100,
+              "mca": 5200,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "GRAPH",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "HUNIB",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing left turn direct GEG VORTAC, thence... ...continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "24800126f74a2fb1a782be31992baa601c0bc162b071b4b1760e5ecca7bd0422",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GEG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GEG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 35,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in GEG VORTAC holding pattern (hold southwest, right turns, 035° inbound) to cross GEG VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GEG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J136",
+              "toward": "HILIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "YKM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J143",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "BLUNT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "IMB",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "DOXIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J52",
+              "toward": "TWISP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "GANGS",
+              "mea": 4800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T268",
+              "toward": "ROPES",
+              "mea": 7400,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "DAZIE",
+              "mea": 11000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V112",
+              "toward": "RODNA",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "EPAFY",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            },
+            {
+              "airway": "V2",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "ROPES",
+              "mea": 7100,
+              "mca": 5200,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "GRAPH",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "HUNIB",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "GANGS",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PYPER",
+              "mea": 9000,
+              "mca": 5200,
+              "moca": 7600
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

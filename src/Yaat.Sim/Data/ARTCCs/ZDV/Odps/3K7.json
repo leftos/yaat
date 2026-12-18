@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "3K7",
+  "icao": null,
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb on heading 355° to 3800 before proceeding on course..",
+      "textHash": "6e80a2bea2bd044ebefa04bb65aa17f99465ed1d1e2440ca9442dbc6d60b811b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 355,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 355° to 3800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

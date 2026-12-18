@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "S69",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "22",
+      "text": "Rwy 22, use AXLES DEPARTURE.",
+      "textHash": "cf5117f28b4af2e45390d95433880d99e863ba0d1c827cc433245d54bd72beaa",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "AXLES",
+        "sidId": "AXLES1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "FLV",
+  "icao": "KFLV",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb via heading 155° to 1700 before turning southwest.",
+      "textHash": "84115d583a5245fe6c6a4f2e5e26118df9f121622a8e03e4d4a8134b820ce400",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 155,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 155° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "southwest",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

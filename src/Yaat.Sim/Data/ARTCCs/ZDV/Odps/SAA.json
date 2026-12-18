@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "SAA",
+  "icao": "KSAA",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwys 5, 23, use TRUMA (RNAV) DEPARTURE.",
+      "textHash": "8b7847f4d45caca3b0ca6bc6a81cc40571f3adbb07d9306762a4ed5488790175",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TRUMA",
+        "sidId": "TRUMA1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwys 5, 23, use TRUMA (RNAV) DEPARTURE.",
+      "textHash": "8b7847f4d45caca3b0ca6bc6a81cc40571f3adbb07d9306762a4ed5488790175",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TRUMA",
+        "sidId": "TRUMA1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "airport": "TNC",
+  "icao": "PATC",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA.",
+      "textHash": "14705f9956f2d2ea9964a308861127dce57ed493dad6763058057d93279e48d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, use HONPO DEPARTURE.",
+      "textHash": "f73a230a0ccd1160a7bf5fe55c7278fb9477f30a3158a281cd455867cb3d8318",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "HONPO",
+        "sidId": null
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, use JEKLI DEPARTURE.",
+      "textHash": "6e2b3fb1d7ec6536661282bdedbd69630d355383e6ebf376eaac0395bb35850a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "JEKLI",
+        "sidId": null
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

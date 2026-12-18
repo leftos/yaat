@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "GDK",
+  "icao": "KGDK",
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb on heading 232° to 1700 before turning right.",
+      "textHash": "22299e9504f45ca06c5b59599685568523c092c4a159925dbd76613a0437e075",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 232,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 232° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

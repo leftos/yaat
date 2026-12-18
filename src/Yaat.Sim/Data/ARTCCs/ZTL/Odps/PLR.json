@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "PLR",
+  "icao": "KPLR",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 206° to 1000 before turning east.",
+      "textHash": "395db658c22afd3716222ccc319b97eecefc24bacafa02f513b5a5dfe58634f1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 206,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 206° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "east",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

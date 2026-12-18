@@ -8,7 +8,7 @@
 uv run tools/odp/build_textual_odps.py extract --volumes SW-2 SW-4 [--cycle 2612] [--cache-dir .tmp/odp] --out <dir>
 ```
 
-`uv run` reads the script's PEP 723 header, which pins `pdfplumber`; nothing is added to the repo's `pyproject.toml`. ZOA needs SW-2 (California north of the SW-3 split) and SW-4 (Nevada). The volume an airport is in comes from the metafile's per-city `volume` attribute, not from its state, because California is split across SW-2 and SW-3.
+`uv run` reads the script's PEP 723 header, which pins `pdfplumber`; nothing is added to the repo's `pyproject.toml`. The example names two volumes; the refresh below runs every volume the metafile lists (`SW-1` to `SW-4`, `AK-1`, `PC-1` and the rest). The volume an airport is in comes from the metafile's per-city `volume` attribute, not from its state, because California is split across SW-2 and SW-3.
 
 The run is deterministic for a cycle and is repeated each cycle, so a refresh is one command.
 
@@ -18,7 +18,9 @@ The run is deterministic for a cycle and is repeated each cycle, so a refresh is
 uv run tools/odp/refresh_odps.py [--cycle YYNN] [--cache-dir .tmp/odp] [--out src/Yaat.Sim/Data/ARTCCs]
 ```
 
-One command refreshes every ARTCC's Odps files for a cycle: it reads every TAKEOFF MINIMUMS volume the cycle's d-TPP metafile lists, extracts and parses them under `<cache-dir>/extract/<cycle>` and `<cache-dir>/legs/<cycle>`, and exports every ARTCC that has a folder under `--out`, printing the export's summary. It always runs every volume, since the export removes the files it did not write in each named ARTCC's folder. Nothing is written outside `--cache-dir` and `--out`.
+One command refreshes every ARTCC's Odps files for a cycle: it reads every TAKEOFF MINIMUMS volume the cycle's d-TPP metafile lists, extracts and parses them under `<cache-dir>/extract/<cycle>` and `<cache-dir>/legs/<cycle>`, and exports every ARTCC that has a folder under `--out`, printing the export's summary. It always runs every volume, since the export removes the files it did not write in each named ARTCC's folder.
+
+An airport whose ARTCC has no folder under `--out` is not exported and is listed in the export's summary. Nothing is written outside `--cache-dir` and `--out`.
 
 `uv run tools/odp-cycle-status.py [--state <json>] [--decline YYNN]` compares the committed Odps cycle with the edition the FAA APRA dtpp info API reports as current: exit 0 when in sync (or the newer cycle was declined, recorded under `odpCycleDeclined` in the state file), exit 10 when the FAA's edition is newer, exit 2 on an error (`odp-cycle: error: ...`).
 
@@ -138,7 +140,7 @@ A clause:
 | `runway` | The runway key from `departure_by_runway` (`"30"`, `"28R"`, `"ALL"`). A runway with two clauses has two clause records, in order. An airport-level referral with no `"ALL"` clause becomes an `"ALL"` clause carrying it. |
 | `text` | The clause as the extractor wrote it, runway prefix included. |
 | `status` | `parsed`: every word except filler went into a leg or a field, and no guard fired. `partial`: legs or fields came out but words remain, or a guard fired. `unparsed`: nothing came out. |
-| `guards` | Why a clause whose words were all read still cannot be flown as coded: `dangling_thence` (a "thence…" nothing follows, its shared tail missing, in the IFR path, or in a VCOA path with no shared tail), `vm_before_leg` (a heading leg with no altitude that another leg follows: no path terminator ends it), `hold_without_pattern` (a climb in a hold whose pattern the text never gives; a VCOA hold takes the pattern the IFR text gives at the same fix). Any guard makes the clause `partial`. |
+| `guards` | Why a clause whose words were all read still cannot be flown as coded: `dangling_thence` (a "thence…" nothing follows, its shared tail missing, in the IFR path, or in a VCOA path with no shared tail), `vm_before_leg` (a heading leg with no altitude that another leg follows: no path terminator ends it), `hold_without_pattern` (a climb in a hold whose pattern the text never gives; a VCOA hold takes the pattern the IFR text gives at the same fix; with none, the export gives a no-pattern hold the course of the leg that reaches its fix, right turns, so the hold stays flown). Any guard makes the clause `partial`. |
 | `legs` | The coded legs in flying order (below). |
 | `on_course` | True when the text ends on course after the last leg ("before proceeding on course", "for direction of flight", "before turning", "then as filed", ...). |
 | `heading_range` | `{"from", "to", "clockwise", "turn", "altitude", "leg"}` when the controller assigns the heading ("climb on a heading between 100° CW to 325° from DER", "diverse departures authorized 300° to 120° CW"). `turn` is the turn the text gives, `altitude` the "to ALT" that follows. A second range joined by "or" goes in `notes` as `heading_range`. |
@@ -149,7 +151,7 @@ A clause:
 
 A leg has every key, `null` where the text gives nothing: `type` (ARINC 424 path terminator), `turn` (`"L"`/`"R"`), `heading`, `course`, `fix` (`{"ident", "navaid", "radial", "dme"}`; `navaid`, `radial` and `dme` only for a DME fix such as `NIKOL INT/BIH 38.46 DME`), `navaid`, `radial`, `dme`, `altitude` (`{"at_or_above", "at_or_below"}`), `hold` (`{"inbound_course", "turn", "side"}`, side as written: `"W"`, `"NE"`), `speed_max_kias`, `source` (the words the leg came from).
 
-Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"MEA/MCA"` ("MEA/MCA", "MCA or MEA") and `"4000/MEA"` ("4000 or MEA") mean the highest of the parts.
+Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"MEA/MCA"` ("MEA/MCA", "MCA or MEA") and `"4000/MEA"` ("4000 or MEA") mean the highest of the parts.
 
 ### Shapes
 
@@ -180,7 +182,7 @@ Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"M
 | a course with no fix and no altitude | `CI` when a leg of its own group follows, else `FM` (a branch's last course leg is `FM`; the shared legs before the groups lead into them) |
 | intercept V27 / V-23/T-261 / V107-301 | a course leg with `course` `null` and note `intercept_airway` (the loader takes the airway's course); `CF` when a fix follows, else `FM` |
 | cross FIX at or above ALT, depart FIX at or above ALT, at or above / at/above / at or below ALT, MCA ALT | the altitude of that fix's leg (or the last leg) |
-| cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes` |
+| cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes`; when the crossing belongs to a climb in a hold, the hold's leg also carries the highest sector altitude as its altitude, and the sim refuses the clause for the note until it picks the altitude by bearing |
 | climb in FIX holding pattern, continue climb-in-hold, and hold, (hold W, LT, 084° inbound) | `HA` at the fix (or the last leg's fix) with `hold`; the "to ALT" / "to cross FIX at or above ALT" that follows is its altitude |
 | continue climb to ALT in FIX holding pattern | `HA` with that altitude |
 | aircraft departing FIX on ROUTE cross FIX at or above ALT | note `route_altitude` |
@@ -228,11 +230,17 @@ A VCOA with no legs of its own whose words end "before proceeding on course" sha
 
 A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) holds at that navaid. The VCOA section's text is coded the same way.
 
-A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900). Only a hold is copied; a crossing at a fix a direct or course leg already reached, like a second crossing at a leg that already has an altitude, is the `cross` `{"fix", "at_or_above"}` on the note of the group open since the last shared-tail marker, each group its own (a second crossing at another fix in the same group is left unread); with no group open it is the clause's note `cross`.
+A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900).
 
-A turn still pending when the first group opens, given before it or after the shared legs ("climbing right turn, thence... ...aircraft departing ..."), is every group's first turn, unless the group opens in the same sentence as the on-course words that turn ("climb heading 270° to 2000 before turning right for courses between 300° CW 090°"); after a "." or ";" the turn is shared ("... before turning right. All other courses climb direct ABC."). When a branch, a sector (`applies_to_courses`) or an other-courses group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ..."); an `on_course_when` group, on course by its own words, gets `turn_on_course` only. A sector or `on_course_when` group that opens after another group closes that group the same way.
+Only a hold is copied; a crossing at a fix a direct or course leg already reached, like a second crossing at a leg that already has an altitude, is the `cross` `{"fix", "at_or_above"}` on the note of the group open since the last shared-tail marker, each group its own (a second crossing at another fix in the same group is left unread); with no group open it is the clause's note `cross`.
 
-A branch named by a direction ("Westbound", "Westbound aircraft", "Westbound departures", "Westbound (270° CW 360°) departures", "aircraft departing V-382 southeast bound") sets the course of its own radial legs that end at no fix and have no direction word of their own, by the same 90° rule (KOA 35: 066, inbound to MUE); a radial leg that ends at a fix keeps the radial's course ("eastbound climb on MUE R-246 to ABBEY INT": 246). A name with more in it ("Westbound on V23", "Takeoff Westbound", HOM's "northeast through southwest bound (020 CW 210)") sets no direction. The direction ends where the next group opens (a branch, a sector, an `on_course_when` group, all other courses) and where the shared tail begins (a doubled ellipsis or "all aircraft").
+A turn still pending when the first group opens, given before it or after the shared legs ("climbing right turn, thence... ...aircraft departing ..."), is every group's first turn, unless the group opens in the same sentence as the on-course words that turn ("climb heading 270° to 2000 before turning right for courses between 300° CW 090°"); after a "." or ";" the turn is shared ("... before turning right. All other courses climb direct ABC.").
+
+When a branch, a sector (`applies_to_courses`) or an other-courses group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ..."); an `on_course_when` group, on course by its own words, gets `turn_on_course` only. A sector or `on_course_when` group that opens after another group closes that group the same way.
+
+A branch named by a direction ("Westbound", "Westbound aircraft", "Westbound departures", "Westbound (270° CW 360°) departures", "aircraft departing V-382 southeast bound") sets the course of its own radial legs that end at no fix and have no direction word of their own, by the same 90° rule (KOA 35: 066, inbound to MUE); a radial leg that ends at a fix keeps the radial's course ("eastbound climb on MUE R-246 to ABBEY INT": 246).
+
+A name with more in it ("Westbound on V23", "Takeoff Westbound", HOM's "northeast through southwest bound (020 CW 210)") sets no direction. The direction ends where the next group opens (a branch, a sector, an `on_course_when` group, all other courses) and where the shared tail begins (a doubled ellipsis or "all aircraft").
 
 In a group: a radial named again after a branch is a new leg, and a "climb to ALT" in a branch with no leg yet is the branch's `climb_to`.
 
@@ -258,20 +266,32 @@ Every clause text in the tests is copied from the cycle 2612 extractor output. E
 uv run tools/odp/build_textual_odps.py export --legs <parse out>/<cycle> --artcc ZOA [--artcc ZLA ...] [--cache-dir .tmp/odp] --out src/Yaat.Sim/Data/ARTCCs
 ```
 
-The export (`odp_export.py`) reads every `<VOL>.legs.json` of a parse cycle directory and writes one `<out>/<ARTCC>/Odps/<FAA ident>.json` per airport the named ARTCCs are responsible for. `--artcc` values are upper-cased; one that is not a `RESP_ARTCC_ID` in NASR stops the run with exit 2 and `unknown ARTCC <value>: not a RESP_ARTCC_ID in NASR` before anything is written or removed. A file in a named ARTCC's `Odps` folder that the run did not write is deleted and listed. Output is UTF-8, LF, 2-space indent and fixed key order, so two runs over the same input are byte-identical.
+The export (`odp_export.py`) reads every `<VOL>.legs.json` of a parse cycle directory and writes one `<out>/<ARTCC>/Odps/<FAA ident>.json` per airport the named ARTCCs are responsible for; an ident that is a reserved Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) is written `<FAA ident>_.json` with its `airport` field bare, and `OdpLoader` strips one trailing `_` for the airport key.
+
+An airport whose ARTCC was not named, or has no folder under `--out` in a refresh, is not exported and is listed in the summary. `--artcc` values are upper-cased; one that is not a `RESP_ARTCC_ID` in NASR stops the run with exit 2 and `unknown ARTCC <value>: not a RESP_ARTCC_ID in NASR` before anything is written or removed. A file in a named ARTCC's `Odps` folder that the run did not write is deleted and listed.
+
+Output is UTF-8, LF, 2-space indent and fixed key order, so two runs over the same input are byte-identical.
 
 ### NASR
 
 `nasr.py` reads the FAA 28-day NASR CSV subscription of the cycle's effective date, `https://nfdc.faa.gov/webContent/28DaySub/extra/<DD>_<Mon>_<YYYY>_CSV.zip` (cycle 2612 is `26_Nov_2026_CSV.zip`). It is downloaded once into `<cache-dir>/<cycle>/` and reused; nfdc answers 503 to the default urllib User-Agent, so the download sends a browser one. Five tables are read:
 
 - `APT_BASE.csv`: `RESP_ARTCC_ID` by `ARPT_ID` decides which ARTCC an airport belongs to (`ICAO_ID` is accepted too).
-- `AWY_SEG_ALT.csv`: the airway segments that leave a fix. A row whose `FROM_POINT` is the fix leads toward its `TO_POINT` on `MAG_COURSE`; a row whose `TO_POINT` is the fix leads toward its `FROM_POINT` on `OPP_MAG_COURSE`. Airway-gap rows (`AWY_SEG_GAP_FLAG` `Y`) are skipped, and a blank course is unknown. The MEA is whichever of `MIN_ENROUTE_ALT` and `MIN_ENROUTE_ALT_OPPOSITE` has a `_DIR` direction (`W BND`, `NE BND`) within 90° of that course, either column being either direction; with no direction set it is `MIN_ENROUTE_ALT`, and with the course unknown (or no direction within 90°) the higher. Where neither is published (T routes), `GPS_MIN_ENROUTE_ALT` and `GPS_MIN_ENROUTE_ALT_OPPOSITE` are read the same way. The MCA is the highest `MIN_CROSS_ALT` (or `MIN_CROSS_ALT_OPPOSITE`) of the same airway whose `MIN_CROSS_ALT_NAV_PT` is the fix and whose direction (`W BND`) is within 90° of the segment's course; a blank direction applies both ways, and no MCA in NASR means none is published. The MOCA is `MIN_OBSTN_CLNC_ALT`.
+- `AWY_SEG_ALT.csv`: the airway segments that leave a fix. A row whose `FROM_POINT` is the fix leads toward its `TO_POINT` on `MAG_COURSE`; a row whose `TO_POINT` is the fix leads toward its `FROM_POINT` on `OPP_MAG_COURSE`. Airway-gap rows (`AWY_SEG_GAP_FLAG` `Y`) are skipped, and a blank course is unknown.
+
+  The MEA is whichever of `MIN_ENROUTE_ALT` and `MIN_ENROUTE_ALT_OPPOSITE` has a `_DIR` direction (`W BND`, `NE BND`) within 90° of that course, either column being either direction; with no direction set it is `MIN_ENROUTE_ALT`, and with the course unknown (or no direction within 90°) the higher. Where neither is published (T routes), `GPS_MIN_ENROUTE_ALT` and `GPS_MIN_ENROUTE_ALT_OPPOSITE` are read the same way.
+
+  The MCA is the highest `MIN_CROSS_ALT` (or `MIN_CROSS_ALT_OPPOSITE`) of the same airway whose `MIN_CROSS_ALT_NAV_PT` is the fix and whose direction (`W BND`) is within 90° of the segment's course; a blank direction applies both ways, and no MCA in NASR means none is published. The MOCA is `MIN_OBSTN_CLNC_ALT`.
 - `NAV_BASE.csv` and `FIX_BASE.csv`: the positions the intercept-course check below measures from. Only a `VOR`, `VORTAC`, `VOR/DME` or `TACAN` row answers for a radial's navaid (never a VOT, NDB or marker sharing the ident). A NASR directory passed to the export must hold both, besides `APT_BASE.csv`, `AWY_SEG_ALT.csv` and `DP_BASE.csv`.
 - `DP_BASE.csv`: a "Use NAME DEPARTURE" referral resolves to the part before the dot of `DP_COMPUTER_CODE` (`BACHS2.BACHS` gives `BACHS2`) of the rows whose `DP_NAME`, or `DP_NAME` followed by `AMENDMENT_NO` (`BINAL TWO`), equals the name (spaces removed, case ignored, typographic apostrophes read as plain ones) and whose `SERVED_ARPT` lists the airport. A name matching several codes, or none, stays unresolved.
 
 ### Intercept courses
 
-The parser's `CF` course along a navaid's radial to a fix is checked against NASR positions, VCOA legs included, because a radial named without a direction word does not say whether the fix lies toward or away from the navaid. The course is kept when the text gives a direction after the radial (inbound, outbound, a compass word). A leg to the navaid itself, or to a fix within 0.01 NM of it, flies inbound (radial + 180). Otherwise it flies inbound when the previous position lies beyond the fix along the navaid-to-fix line, else outbound (the radial). The previous position is the airport for the clause's first leg with a fix, else the nearest earlier fix. When a position is not found, the course stays as parsed. Every leg, a direction-cued one included, is also checked against its radial: when the bearing from the navaid to the fix differs from the radial plus the navaid's NASR magnetic variation by more than 5°, the leg is reported off-radial and kept as parsed. A clause naming the fix as the crossing of two radials ("JLI R-263/OCN R-083 to ROBNN") is parsed as a `CF` on the first navaid's radial.
+The parser's `CF` course along a navaid's radial to a fix is checked against NASR positions, VCOA legs included, because a radial named without a direction word does not say whether the fix lies toward or away from the navaid. The course is kept when the text gives a direction after the radial (inbound, outbound, a compass word). A leg to the navaid itself, or to a fix within 0.01 NM of it, flies inbound (radial + 180).
+
+Otherwise it flies inbound when the previous position lies beyond the fix along the navaid-to-fix line, else outbound (the radial). The previous position is the airport for the clause's first leg with a fix, else the nearest earlier fix. When a position is not found, the course stays as parsed.
+
+Every leg, a direction-cued one included, is also checked against its radial: when the bearing from the navaid to the fix differs from the radial plus the navaid's NASR magnetic variation by more than 5°, the leg is reported off-radial and kept as parsed. A clause naming the fix as the crossing of two radials ("JLI R-263/OCN R-083 to ROBNN") is parsed as a `CF` on the first navaid's radial.
 
 ### File
 
@@ -280,7 +300,17 @@ The parser's `CF` course along a navaid's radial to a fix is checked against NAS
 | `schema`, `airport`, `icao`, `artcc`, `cycle`, `volume` | `1`, the FAA ident, the ICAO id or `null`, the ARTCC, and the parse output's cycle and volume. |
 | `procedures` | One per parsed clause, in clause order. |
 
-A procedure keeps the clause's `runway`, `text`, `status`, `guards`, `unparsed` and `legs`, adds `textHash` (the SHA-256 of `text`), and moves the notes the sim flies onto fields: `onCourse`, `onCourseTurn`, `onCourseDirection`, `headingRange`, `headingRangeAlternatives`, `assignedHeading`, `referral` (`{name, sidId}`), `notAuthorised` (`{reason}`), `orNextClause`, `alternatives`, `alternativeFixes`, `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` and `vcoa`. The `vcoa` object is `{airport, atOrAbove, crossDirection, minimums, text, legs, onCourse, notes, unparsed}`: `crossDirection` is the compass word the text gives for crossing the airport (`eastbound`, `south-westbound`) or `null`, `minimums` is `{ceilingFt, visibilitySm}` from the runway's takeoff-minimums text (`2200-3 for climb in visual conditions`, fractions such as `2 1/2` read, and the NAS variants: a space around the hyphen or before the fraction, "and" for the hyphen, a comma before "for", no "for", "or VCOA", "for a climb", singular "condition") or `null` with the summary line `  no VCOA minimums <ident> <runway>`, and a `vcoa_atc_approval` note in `notes` records the "obtain ATC approval" the text gives before the VCOA. Every other note stays in `notes` as written; `runway_heading` is dropped because a heading leg with `heading: null` already means runway heading.
+A procedure keeps the clause's `runway`, `text`, `status`, `guards`, `unparsed` and `legs`, adds `textHash` (the SHA-256 of `text`), and moves the notes the sim flies onto fields:
+
+`onCourse`, `onCourseTurn`, `onCourseDirection`, `headingRange`, `headingRangeAlternatives`, `assignedHeading`, `referral` (`{name, sidId}`), `notAuthorised` (`{reason}`), `orNextClause`, `alternatives`, `alternativeFixes`, `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` and `vcoa`. The `vcoa` object is `{airport, atOrAbove, crossDirection, minimums, text, legs, onCourse, notes, unparsed}`:
+
+`crossDirection` is the compass word the text gives for crossing the airport (`eastbound`, `south-westbound`) or `null`, `minimums` is `{ceilingFt, visibilitySm}`, the VCOA minimums of the runway's own text (a minimums phrase written after "for climb in visual conditions" ends at punctuation or the end, or before "for", "or", "remain" or "and"), else an "All runways" entry, else the minimums in the runway's VCOA paragraph.
+
+A runway with its own non-VCOA entry and nothing else gets none; for an ALL clause or a runway with no entry, the airport's VCOA minimums when every runway that publishes them agrees.
+
+The text read (`2200-3 for climb in visual conditions`, fractions such as `2 1/2` read, and the NAS variants: a space around the hyphen or before the fraction, "and" for the hyphen, a comma before "for", no "for", "or VCOA", "for a climb", singular "condition") or `null` with the summary line `  no VCOA minimums <ident> <runway>`, and a `vcoa_atc_approval` note in `notes` records the "obtain ATC approval" the text gives before the VCOA.
+
+Every other note stays in `notes` as written; `runway_heading` is dropped because a heading leg with `heading: null` already means runway heading.
 
 - Keys are camelCase; leg altitudes are `{atOrAbove, atOrBelow}`, holds `{inboundCourse, turn, side}`.
 - Each leg carries `interceptAfter` (from the `intercept_after` note) and `interceptAirway` (an `intercept_airway` note goes onto the first course leg whose course is null; one with no such leg stays a note).
@@ -298,7 +328,13 @@ ZOA: <airports> airports, <n> procedures, <n> parsed, <n> referrals (<n> unresol
   removed <path>
 ```
 
-The course check reports on stderr: `odp-export: no position for <ident> (<airport> Rwy <rwy>[ VCOA]); course left at <course>` for each leg it could not place, then `odp-export: <n> intercept legs checked, <k> course reversed, <m> off-radial`, then one line per reversed leg, `  <airport> Rwy <rwy>[ VCOA] CF <fix> <navaid> R-<radial>: <old> -> <new>`, one line per off-radial leg, `odp-export: <airport> Rwy <rwy>[ VCOA] CF <fix> lies <n> deg off <navaid> R-<radial>`, and one line per ARTCC whose airports were not exported because it was not asked for, `odp-export: <n> airports of <artcc> not exported (<idents>)`.
+The course check reports on stderr:
+
+- `odp-export: no position for <ident> (<airport> Rwy <rwy>[ VCOA]); course left at <course>` for each leg it could not place;
+- then `odp-export: <n> intercept legs checked, <k> course reversed, <m> off-radial`;
+- then one line per reversed leg, `  <airport> Rwy <rwy>[ VCOA] CF <fix> <navaid> R-<radial>: <old> -> <new>`;
+- one line per off-radial leg, `odp-export: <airport> Rwy <rwy>[ VCOA] CF <fix> lies <n> deg off <navaid> R-<radial>`;
+- and one line per ARTCC whose airports were not exported because it was not asked for, `odp-export: <n> airports of <artcc> not exported (<idents>)`.
 
 ### Tests
 

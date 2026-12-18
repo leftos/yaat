@@ -4,7 +4,7 @@
 
 ### Added
 
-- CTO ODP{rwy} [hdg] [alt] and CTO VCOA{rwy} fly a runway's textual obstacle departure or visual climb at ZOA airports, offered in the takeoff flyout.
+- CTO ODP{rwy} [hdg] [alt] and CTO VCOA{rwy} fly a runway's textual obstacle departure or visual climb at airports in every ARTCC, offered in the takeoff flyout.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 

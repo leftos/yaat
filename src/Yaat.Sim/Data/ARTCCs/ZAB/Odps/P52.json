@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "P52",
+  "icao": null,
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use MINGY DEPARTURE.",
+      "textHash": "bd9e1048898f571264e9afdfc270bc54e50d41d3358da0f8f9c5644f4978d435",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MINGY",
+        "sidId": "MINGY1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

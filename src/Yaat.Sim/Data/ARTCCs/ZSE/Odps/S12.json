@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "airport": "S12",
+  "icao": null,
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climbing right turn direct CVO VOR/DME, thence... ...continue climb in CVO VOR/DME holding pattern (hold east, right turns, 261° inbound) to cross CVO VOR/DME at or above 3400.",
+      "textHash": "05bdf44356c40b3ee335956a5d4b84fba9106518e855f5574ca9047c358b0d87",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CVO VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3400,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CVO VOR/DME holding pattern (hold east, right turns, 261° inbound) to cross CVO VOR/DME at or above 3400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climbing left turn direct CVO VOR/DME, thence... ...continue climb in CVO VOR/DME holding pattern (hold east, right turns, 261° inbound) to cross CVO VOR/DME at or above 3400.",
+      "textHash": "867738dc5791a85b40169b3b49a3878ec4d812d0b79f791487b0b0af83e71467",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CVO VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3400,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CVO VOR/DME holding pattern (hold east, right turns, 261° inbound) to cross CVO VOR/DME at or above 3400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

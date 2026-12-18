@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "TAD",
+  "icao": "KTAD",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use TRINIDAD DEPARTURE.",
+      "textHash": "1ca5d1e051013721b80d5ebce62377acd787f1655aee1d8092604c8a3fe1fef4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TRINIDAD",
+        "sidId": "TAD1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

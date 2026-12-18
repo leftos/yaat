@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "GZH",
+  "icao": "KGZH",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb on heading 188° to 800 before turning left.",
+      "textHash": "ca9c86a6b1e8653edcc6e92715514fce0cab4132cd1fc8377a0a1438d60d0a0a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 188,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 188° to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

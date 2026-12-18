@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "airport": "LVS",
+  "icao": "KLVS",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwys 2, 14, turn left/right.",
+      "textHash": "003cb9f2c5c87b3e66a87fbc399e4e85f873d5ec8fd7b5c1f1f0d12223d52c77",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "turn_either": true
+        }
+      ]
+    },
+    {
+      "runway": "14",
+      "text": "Rwys 2, 14, turn left/right.",
+      "textHash": "003cb9f2c5c87b3e66a87fbc399e4e85f873d5ec8fd7b5c1f1f0d12223d52c77",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "turn_either": true
+        }
+      ]
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, turn left (except via FTI R-215).",
+      "textHash": "446f1592dbb5540e870ea56eb789db8113c6ff039399e7d762050ba40f19d036",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "except",
+      "legs": [
+        {
+          "type": "FM",
+          "turn": "L",
+          "heading": null,
+          "course": 215,
+          "fix": null,
+          "navaid": "FTI",
+          "radial": 215,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via FTI R-215",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, turn right. Departures via FTI VORTAC R-001 CW R-215 climb on course. Departures via FTI VORTAC R-216 CW R-360 proceed direct FTI VORTAC. Climb in FTI VORTAC holding pattern (hold north, left turn, 192° inbound) to cross FTI at airway MEA/MCA. (NOTE: Climb in hold not authorized for turbojet aircraft).",
+      "textHash": "e029896d749485f4d4dbc86b64ebf9a867d40b636a44cc4a2298ee4c76d79493",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FTI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "proceed direct FTI VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FTI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 192,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in FTI VORTAC holding pattern (hold north, left turn, 192° inbound) to cross FTI at airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "via FTI VORTAC R-001 CW R-215",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "R",
+          "cross": null,
+          "sector": {
+            "from": 1,
+            "to": 215,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "Departures via FTI VORTAC R-216 CW R-360",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 216,
+            "to": 360,
+            "clockwise": true
+          }
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FTI",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J104",
+              "toward": "PUB",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "ABQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "KENTO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J244",
+              "toward": "ZUN",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "ESPAN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "PNH",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J76",
+              "toward": "TANER",
+              "mea": 27000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J76",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "FLYBY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "HOLSU",
+              "mea": 10000,
+              "mca": null,
+              "moca": 9200
+            },
+            {
+              "airway": "V190",
+              "toward": "RENCO",
+              "mea": 12000,
+              "mca": 11300,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "CELAV",
+              "mea": 12000,
+              "mca": 10900,
+              "moca": 11100
+            },
+            {
+              "airway": "V263",
+              "toward": "SAF",
+              "mea": 12700,
+              "mca": 11300,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "TAFOY",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CELAV",
+              "mea": 12000,
+              "mca": 10900,
+              "moca": 11100
+            },
+            {
+              "airway": "V611",
+              "toward": "SAF",
+              "mea": 12700,
+              "mca": 11300,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "caution": "Climb in hold not authorized for turbojet aircraft)"
+        }
+      ]
+    }
+  ]
+}

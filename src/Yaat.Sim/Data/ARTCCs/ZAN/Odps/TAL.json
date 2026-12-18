@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "airport": "TAL",
+  "icao": "PATA",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing right turn on heading 102° and TAL VOR/DME R-081 to SATUE/TAL 12.00 DME. All aircraft continue climb in SATUE/12.00 DME holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000 before proceeding on course.",
+      "textHash": "2882052709f16d60ede85a60d24ae5039674e97395e9fdeed0a20488880cb00d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 102,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 102°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 81,
+          "fix": {
+            "ident": "SATUE",
+            "navaid": "TAL",
+            "radial": 81,
+            "dme": 12
+          },
+          "navaid": "TAL",
+          "radial": 81,
+          "dme": 12,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and TAL VOR/DME R-081 to SATUE/TAL 12.00 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SATUE",
+            "navaid": "TAL",
+            "radial": 81,
+            "dme": 12
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SATUE/12.00 DME holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ralph M Calhoun Meml",
+        "atOrAbove": 1300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 7, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ralph M Calhoun Meml airport at or above 1300 then climb on TAL VOR/DME R-081 to SATUE, continue climb in SATUE holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 81,
+            "fix": {
+              "ident": "SATUE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "TAL",
+            "radial": 81,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on TAL VOR/DME R-081 to SATUE",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SATUE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4000,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 261,
+              "turn": "L",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in SATUE holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing left turn on heading 078° and TAL VOR/DME R-081 to SATUE. All aircraft continue climb in SATUE/12.00 DME holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000 before proceeding on course.",
+      "textHash": "8e80023c70b16d5a335333e1a5394d0d232740cfeb5c9993f947640bfc6c44b2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 78,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 078°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 81,
+          "fix": {
+            "ident": "SATUE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TAL",
+          "radial": 81,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and TAL VOR/DME R-081 to SATUE",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SATUE",
+            "navaid": "TAL",
+            "radial": 81,
+            "dme": 12
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SATUE/12.00 DME holding pattern (hold east, left turn, 261° inbound) to cross SATUE at or above 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

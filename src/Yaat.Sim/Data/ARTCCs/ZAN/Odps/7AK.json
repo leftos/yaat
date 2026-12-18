@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "7AK",
+  "icao": "PAUT",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ZEBUV DEPARTURE.",
+      "textHash": "717eef5ad51ee1cf68fb228e6707fd93d1cd0fe84b189cea95be15310a35fe6b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ZEBUV",
+        "sidId": "ZEBUV1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

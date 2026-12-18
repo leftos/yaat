@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "GYY",
+  "icao": "KGYY",
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on heading 203° to 1300 before proceeding on course.",
+      "textHash": "9781a866480bc5ab6e0388ec9342b78fe6e9212d0f4f4ce2d4d25d5929f46308",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 203,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 203° to 1300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

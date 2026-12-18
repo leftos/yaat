@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "airport": "BYL",
+  "icao": "KBYL",
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb on heading 023° to 2000 before turning east.",
+      "textHash": "fbd7c64a85d6941c635defb3204eb471a6d34679f83ebb14166cca53250dbfa4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 23,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 023° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "east",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on heading 203° to 2000 before proceeding on course.",
+      "textHash": "0c7cbccd968675cffa1dd4e801065baedea9400548e91e82310473ecde6302ce",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 203,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 203° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Williamsburg-Whitley County",
+        "atOrAbove": 2400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 20, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Williamsburg-Whitley County airport at or above 2400 before proceeding on course",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "MYL",
+  "icao": "KMYL",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, use PEPUC (RNAV) DEPARTURE.",
+      "textHash": "2da8849b8d72613f9a17f125f23ae33867162a7466e6c7e29038e63c335e3428",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PEPUC",
+        "sidId": "PEPUC2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

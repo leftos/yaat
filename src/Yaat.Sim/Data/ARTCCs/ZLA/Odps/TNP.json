@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "airport": "TNP",
+  "icao": "KTNP",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwys 8, 26, 35, turn right direct TNP VORTAC. Eastbound on V264 continue climb on course. All others climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000 before proceeding on course. Northeast bound on V514-538 cross TNP VORTAC at or above 7900.",
+      "textHash": "ad02c30761081455852f0b5bbe2d864759f8b3c5cab3e3bafe8bd6fa67d13525",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TNP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7900,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "cross TNP VORTAC at or above 7900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "Eastbound on V264",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Northeast bound on V514-538",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 8, 26, 35, turn right direct TNP VORTAC. Eastbound on V264 continue climb on course. All others climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000 before proceeding on course. Northeast bound on V514-538 cross TNP VORTAC at or above 7900.",
+      "textHash": "ad02c30761081455852f0b5bbe2d864759f8b3c5cab3e3bafe8bd6fa67d13525",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TNP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7900,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "cross TNP VORTAC at or above 7900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "Eastbound on V264",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Northeast bound on V514-538",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwys 8, 26, 35, turn right direct TNP VORTAC. Eastbound on V264 continue climb on course. All others climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000 before proceeding on course. Northeast bound on V514-538 cross TNP VORTAC at or above 7900.",
+      "textHash": "ad02c30761081455852f0b5bbe2d864759f8b3c5cab3e3bafe8bd6fa67d13525",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TNP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TNP holding pattern (E, left turns, 255° inbound) to cross TNP VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TNP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7900,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 255,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "cross TNP VORTAC at or above 7900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "Eastbound on V264",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Northeast bound on V514-538",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

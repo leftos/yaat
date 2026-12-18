@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "BTR",
+  "icao": "KBTR",
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-4",
+  "procedures": [
+    {
+      "runway": "22",
+      "text": "Rwy 22: climb on heading 223° to 2000 before proceeding on course.",
+      "textHash": "ca192952a18803edea2b24c15bda11b838efd65a4b20f125713555c02b52912d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 223,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 223° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

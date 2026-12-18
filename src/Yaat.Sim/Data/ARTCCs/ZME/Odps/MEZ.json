@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "airport": "MEZ",
+  "icao": "KMEZ",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climb heading 089° to 2100 before turning right.",
+      "textHash": "7ef8ac534c818da69ee30c819beb7ff4a6d67ab3c7cfd489b3906c3d5f768e2e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 89,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 089° to 2100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb heading 170° to 2800 before turning right.",
+      "textHash": "8c1a2790a2ac13dcdf31708401b3f6a5022d3550a4463efcc8bd49d078a345b6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 170,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 170° to 2800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mena Intermountain Muni",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 27, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mena Intermountain Muni airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb heading 269° to 2000 before turning left.",
+      "textHash": "9538b44f9cb491b3ac2501f2c62853059e38f83e7589b3127c70d4adf613429c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 269,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 269° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mena Intermountain Muni",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 27, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mena Intermountain Muni airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

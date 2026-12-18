@@ -1,0 +1,576 @@
+{
+  "schema": 1,
+  "airport": "PMD",
+  "icao": "KPMD",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwys 4, 7, climbing left turn intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route of flight, if not at MEA/MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight.",
+      "textHash": "7d5aedfb8ab2b81e5fa483d1cf3b68ba11a7ec3472d0fb5271a27b2d2d0cb934",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 298,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PMD",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "6500/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 298,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FISCH",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "FISCH",
+          "symbol": "6500/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA/MCA"
+        }
+      ]
+    },
+    {
+      "runway": "7",
+      "text": "Rwys 4, 7, climbing left turn intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route of flight, if not at MEA/MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight.",
+      "textHash": "7d5aedfb8ab2b81e5fa483d1cf3b68ba11a7ec3472d0fb5271a27b2d2d0cb934",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 298,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PMD",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "6500/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 298,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FISCH",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "FISCH",
+          "symbol": "6500/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA/MCA"
+        }
+      ]
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route of flight, if not at MEA/MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight, or for climb in visual conditions cross Palmdale Rgnl/USAF Plant 42 at or above 3700 then via PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route of flight, if not at MEA/MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight.",
+      "textHash": "dd4b8e610abfd31c91e1aade4f349cdd37ef266756a7eaf071e502ef3e32c998",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 298,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PMD",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "6500/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 298,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FISCH",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "FISCH",
+          "symbol": "6500/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Palmdale Rgnl/USAF Plant 42",
+        "atOrAbove": 3700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Palmdale Rgnl/USAF Plant 42 at or above 3700 then via PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route of flight, if not at MEA/MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 298,
+            "fix": {
+              "ident": "FISCH",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PMD",
+            "radial": 298,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "FISCH",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "6500/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 298,
+              "turn": "L",
+              "side": "SE"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "conditional": "if not at MEA/MCA"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "conditional": "if not at MEA/MCA"
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing right turn intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA for route, if not at MEA/ MCA continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA for route of flight.",
+      "textHash": "6acfe1ad9793cacc3af83334c6077a2d4c754e9d811438bbbeb3af553be80f2c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 298,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PMD",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept PMD VORTAC R-298 to cross FISCH INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FISCH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "6500/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 298,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FISCH INT holding pattern (hold Southeast, left turns, 298° inbound) to cross FISCH INT at or above 6500 or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FISCH",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "FISCH",
+          "symbol": "6500/MCA",
+          "segments": [
+            {
+              "airway": "V197",
+              "toward": "JERID",
+              "mea": 10200,
+              "mca": 8300,
+              "moca": 10200
+            },
+            {
+              "airway": "V197",
+              "toward": "PMD",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA/ MCA"
+        }
+      ]
+    }
+  ]
+}

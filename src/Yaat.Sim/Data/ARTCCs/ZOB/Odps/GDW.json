@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "GDW",
+  "icao": "KGDW",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "EC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb heading 272° to 1500 before turning left.",
+      "textHash": "9ac88afbd4ce8d40a8bb8350484afeb9c711ce3cd55bd4d6365757c87fca887e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 272,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 272° to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

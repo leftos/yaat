@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "airport": "OWK",
+  "icao": "KOWK",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 028° to 1200 before turning left.",
+      "textHash": "c13b7344b1b7376e9244bee195548cbcec7158ef4136002d0da648872d5352bd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 28,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 028° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb heading 148° to 1100 before proceeding on course or for climb in visual conditions: cross Central Maine/ Norridgewock at or above 1500 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "beb1a24a0910a4019b13331e1a9cd46ee7ab8ecb565b46b34fa3f93915b930e0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 148,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 148° to 1100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Central Maine/ Norridgewock",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions: cross Central Maine/ Norridgewock at or above 1500 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 208° to 1000 before proceeding on course or for climb in visual conditions: cross Central Maine/ Norridgewock at or above 1500 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "f690f21f8013875a5d9c1892da873da555b280ad1a949d52b0872feb56f8e86a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 208,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 208° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Central Maine/ Norridgewock",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions: cross Central Maine/ Norridgewock at or above 1500 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing right turn to 1900 direct AUG VOR/DME before proceeding on course.",
+      "textHash": "46cf13812a51706a888b03f90285569a3fd94cbc651c33cc29490fdb9d0f7380",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "AUG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct AUG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

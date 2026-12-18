@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "HNZ",
+  "icao": "KHNZ",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 240° to 1300 before turning right.",
+      "textHash": "62a43597ac4120100ffa61281a8ca4b0e7bc5b82cec0c19280f52b88b399bd6a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 240,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 240° to 1300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

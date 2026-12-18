@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "airport": "IOW",
+  "icao": "KIOW",
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "NC-3",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing right turn to heading 190° to intercept IOW VOR/DME R-057 to IOW VOR/DME before proceeding on course.",
+      "textHash": "67906d29f833280c3a3f8df253cfbdee2776e20039b51d2b2ffa24be42c4a9c4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 190,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to heading 190°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 237,
+          "fix": {
+            "ident": "IOW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IOW",
+          "radial": 57,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept IOW VOR/DME R-057 to IOW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

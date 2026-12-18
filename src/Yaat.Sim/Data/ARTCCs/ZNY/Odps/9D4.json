@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "9D4",
+  "icao": null,
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb heading 174° to 1600 before proceeding on course.",
+      "textHash": "f829a2fbac45f6f795fc2aa46aaf7ef4f32de3d04d27ca87d18b0cb5532ce450",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 174,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 174° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

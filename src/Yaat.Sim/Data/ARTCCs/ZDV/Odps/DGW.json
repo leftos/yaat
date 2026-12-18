@@ -1,0 +1,478 @@
+{
+  "schema": 1,
+  "airport": "DGW",
+  "icao": "KDGW",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climbing right turn via IIP VOR/DME R-342 to IIP VOR/DME. All aircraft departing IIP R-253 CW R-180 climb on course. All others continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound) to cross IIP VOR/DME at or above: R-181 CW R-199 9600; R-200 CW R-252 8000.",
+      "textHash": "8ecc42936c2929c38a186d608c4f6022d8139a91fd63e59b33c937bd88e656ce",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 162,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IIP",
+          "radial": 342,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via IIP VOR/DME R-342 to IIP VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing IIP R-253 CW R-180",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 253,
+            "to": 180,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "IIP",
+            "sectors": [
+              {
+                "from": 181,
+                "to": 199,
+                "at_or_above": 9600
+              },
+              {
+                "from": 200,
+                "to": 252,
+                "at_or_above": 8000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing right turn via IIP VOR/DME R-312 to IIP VOR/DME. All aircraft departing IIP R-253 CW R-180 climb on course. All others continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound) to cross IIP VOR/DME at or above: R-181 CW R-199 9600; R-200 CW R-252 8000.",
+      "textHash": "1f63247d29ac670a4117565b3d90f6c4035d2e7ed388709556e14b046d8a4253",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 132,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IIP",
+          "radial": 312,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via IIP VOR/DME R-312 to IIP VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing IIP R-253 CW R-180",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 253,
+            "to": 180,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "IIP",
+            "sectors": [
+              {
+                "from": 181,
+                "to": 199,
+                "at_or_above": 9600
+              },
+              {
+                "from": 200,
+                "to": 252,
+                "at_or_above": 8000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climbing left turn via IIP VOR/DME R-264 to IIP VOR/DME. All aircraft departing IIP R-253 CW R-180 climb on course. All others continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound) to cross IIP VOR/DME at or above: R-181 CW R-199 9600; R-200 CW R-252 8000.",
+      "textHash": "feeb289fbaa3674a4b80630a70d0da1c9bdb6d44596ea79422f071312e6fdcd6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 84,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IIP",
+          "radial": 264,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via IIP VOR/DME R-264 to IIP VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing IIP R-253 CW R-180",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 253,
+            "to": 180,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "IIP",
+            "sectors": [
+              {
+                "from": 181,
+                "to": 199,
+                "at_or_above": 9600
+              },
+              {
+                "from": 200,
+                "to": 252,
+                "at_or_above": 8000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing right turn via IIP VOR/DME R-325 to IIP VOR/DME. All aircraft departing IIP R-253 CW R-180 climb on course. All others continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound) to cross IIP VOR/DME at or above: R-181 CW R-199 9600; R-200 CW R-252 8000.",
+      "textHash": "75eeec69b6de2864058f144d08d31982e9402864eba4ff3b74022f66fdb8369e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 145,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IIP",
+          "radial": 325,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via IIP VOR/DME R-325 to IIP VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "IIP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in IIP VOR/DME holding pattern (NW, left turns, 125° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing IIP R-253 CW R-180",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 253,
+            "to": 180,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "IIP",
+            "sectors": [
+              {
+                "from": 181,
+                "to": 199,
+                "at_or_above": 9600
+              },
+              {
+                "from": 200,
+                "to": 252,
+                "at_or_above": 8000
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

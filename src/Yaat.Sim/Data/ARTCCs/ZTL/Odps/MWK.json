@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "airport": "MWK",
+  "icao": "KMWK",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 180° to 2900 before turning left.",
+      "textHash": "abe80e682e3069254559dcba2310de2741290bcf67009aaa7b16ae92fb5cb0b2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180° to 2900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb heading 360° to 2200 before proceeding on course.",
+      "textHash": "507cfb03992d0e68cd8ece5678fa6601efd96f15da635a30b9d430881bb15c20",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 360° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mount Airy/Surry County",
+        "atOrAbove": 2700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 36, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mount Airy/Surry County airport at or above 2700 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

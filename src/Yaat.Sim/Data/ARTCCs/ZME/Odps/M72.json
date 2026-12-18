@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "M72",
+  "icao": null,
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-4",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, for climb in visual conditions: cross New Albany/Union County airport at or above 1100 before proceeding on course.",
+      "textHash": "126ea510ecfabb16ed6f3eded20859754c04d346827b8fe942b15a6a64cfb51c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "New Albany/Union County",
+        "atOrAbove": 1100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 800,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross New Albany/Union County airport at or above 1100 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

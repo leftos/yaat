@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "airport": "RQE",
+  "icao": "KRQE",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb on heading 025° to 7500, then right turn to intercept GUP VORTAC R-321 to GUP VORTAC before proceeding on course.",
+      "textHash": "da9b86f145884898d117824fb401378dbfc9f3b8ea9ff746f1190777725ed38f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 25,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 025° to 7500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 141,
+          "fix": {
+            "ident": "GUP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GUP",
+          "radial": 321,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GUP VORTAC R-321 to GUP VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Window Rock",
+        "atOrAbove": 8200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 3, 21, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Window Rock airport at or above 8200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb on heading 205° to 7400 then left turn direct GUP VORTAC before proceeding on course.",
+      "textHash": "c4c9780c66aff1b71f35ef981057bc404d6ebdb44c6338a69fb422938f769e7e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 205,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 205° to 7400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GUP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GUP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Window Rock",
+        "atOrAbove": 8200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 3, 21, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Window Rock airport at or above 8200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

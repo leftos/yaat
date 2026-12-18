@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PSC",
+  "icao": "KPSC",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use PASCO DEPARTURE.",
+      "textHash": "6224d20c3ca2a3b7a12d5243a22a079c5c0fa76121d135de253a118d985763fc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PASCO",
+        "sidId": "PSC1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "airport": "M57",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb heading 075° to 4700 before proceeding on course. For climb in visual conditions, cross Rangeley Lake airport at or above 4000 before proceeding on course, do not exceed 210 KIAS until leaving 4000. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "8c90967136c8994167b0550adcce31c3c52c3b8165bea72dd4e8c98f4be103d3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 75,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 075° to 4700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rangeley Lake",
+        "atOrAbove": 4000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 2.5
+        },
+        "text": "For climb in visual conditions, cross Rangeley Lake airport at or above 4000 before proceeding on course, do not exceed 210 KIAS until leaving 4000. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 210,
+            "until": "until leaving 4000"
+          },
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 255° to 3900 before proceeding on course. For climb in visual conditions, cross Rangeley Lake airport at or above 4000 before proceeding on course, do not exceed 210 KIAS until leaving 4000. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "b008a4ecfae9f51484e5afd6639efd01f256c28ca438346bc1b244378178b569",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 255,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 255° to 3900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rangeley Lake",
+        "atOrAbove": 4000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 2.5
+        },
+        "text": "For climb in visual conditions, cross Rangeley Lake airport at or above 4000 before proceeding on course, do not exceed 210 KIAS until leaving 4000. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 210,
+            "until": "until leaving 4000"
+          },
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

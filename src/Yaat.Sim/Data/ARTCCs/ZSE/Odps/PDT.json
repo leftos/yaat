@@ -1,0 +1,678 @@
+{
+  "schema": 1,
+  "airport": "PDT",
+  "icao": "KPDT",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing left turn to intercept PDT VORTAC R-060 to PDT VORTAC, thence... ...continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA before proceeding on course.",
+      "textHash": "37f5fc9cdf3e78e6624ed3c6d7c3b383335997863caeba910ed5802b93b9ec4f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 240,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PDT",
+          "radial": 60,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PDT VORTAC R-060 to PDT VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 79,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J16",
+              "toward": "CHASS",
+              "mea": 29000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "KOTAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BRUKK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "FODOP",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "TACUP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "CABAN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "OLODE",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "CORDO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "PIANO",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "OLNUC",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing right turn to intercept PDT VORTAC R-120 to PDT VORTAC, thence... ...continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA before proceeding on course.",
+      "textHash": "2dff733c260e1d027ad235aa12d17346663a704e32623d82e1d14c72c8ac06f4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 300,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PDT",
+          "radial": 120,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PDT VORTAC R-120 to PDT VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 79,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J16",
+              "toward": "CHASS",
+              "mea": 29000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "KOTAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BRUKK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "FODOP",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "TACUP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "CABAN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "OLODE",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "CORDO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "PIANO",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "OLNUC",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb direct PDT VORTAC, thence... ...continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA before proceeding on course.",
+      "textHash": "eced503fa8306fa05748ccd5aa162fe28b90dc87e80d34870ffb8f366ebada1d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDT VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 79,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J16",
+              "toward": "CHASS",
+              "mea": 29000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "KOTAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BRUKK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "FODOP",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "TACUP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "CABAN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "OLODE",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "CORDO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "PIANO",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "OLNUC",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing left turn direct PDT VORTAC, thence... ...continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA before proceeding on course.",
+      "textHash": "a8b953adcc28652286b2a7607727881bb525f5951400f5d0e693da5ad6528369",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDT VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 79,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDT VORTAC holding pattern (West, left turn, 079° inbound) to cross PDT VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J16",
+              "toward": "CHASS",
+              "mea": 29000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "KOTAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "BRUKK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "FODOP",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "TACUP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "CABAN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "OLODE",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "CORDO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "PIANO",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "OLNUC",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

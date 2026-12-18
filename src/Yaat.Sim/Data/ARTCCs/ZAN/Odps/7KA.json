@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "airport": "7KA",
+  "icao": "PAKA",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climbing right turn heading 146° and JOH R-338 to JOH VOR/DME before proceeding on course or...",
+      "textHash": "17c88533778b3a47a6ef78e003a9bf7a390817c0c7ba23696afaf29ff7ef6d00",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 146,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 146°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 158,
+          "fix": {
+            "ident": "JOH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "JOH",
+          "radial": 338,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and JOH R-338 to JOH VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": true,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "13",
+      "text": "Rwys 13, 31,...for climb in visual conditions: cross Tatitlek airport at or above 3300 then via JOH R-336 to JOH VOR/DME before proceeding on course. Do not exceed 180 KIAS until established on JOH R-336 to JOH VOR/DME. NOTE: Rapidly rising terrain northwest of procedure.",
+      "textHash": "937db31086b9c3753c4e45ba32efbf0926bf096584289b4c05e1213a5123ba4b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Tatitlek",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3400,
+          "visibilitySm": 2
+        },
+        "text": "for climb in visual conditions: cross Tatitlek airport at or above 3300 then via JOH R-336 to JOH VOR/DME before proceeding on course. Do not exceed 180 KIAS until established on JOH R-336 to JOH VOR/DME. NOTE: Rapidly rising terrain northwest of procedure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 156,
+            "fix": {
+              "ident": "JOH",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "JOH",
+            "radial": 336,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via JOH R-336 to JOH VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 180,
+            "until": "until established on JOH R-336 to JOH VOR/DME"
+          },
+          {
+            "caution": "Rapidly rising terrain northwest of procedure"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climbing left turn heading 252° to intercept JOH R-316 to JOH VOR/DME before proceeding on course. Do not exceed 180 KIAS until established on JOH R-316 or...",
+      "textHash": "fffbf0eec80757bc416d6e5019e7c247871d1cf173d86ca9733273f2865fa9e4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 252,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 180,
+          "source": "heading 252°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 136,
+          "fix": {
+            "ident": "JOH",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "JOH",
+          "radial": 316,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept JOH R-316 to JOH VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": true,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 180,
+          "until": "until established on JOH R-316"
+        }
+      ]
+    },
+    {
+      "runway": "31",
+      "text": "Rwys 13, 31,...for climb in visual conditions: cross Tatitlek airport at or above 3300 then via JOH R-336 to JOH VOR/DME before proceeding on course. Do not exceed 180 KIAS until established on JOH R-336 to JOH VOR/DME. NOTE: Rapidly rising terrain northwest of procedure.",
+      "textHash": "937db31086b9c3753c4e45ba32efbf0926bf096584289b4c05e1213a5123ba4b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Tatitlek",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3400,
+          "visibilitySm": 2
+        },
+        "text": "for climb in visual conditions: cross Tatitlek airport at or above 3300 then via JOH R-336 to JOH VOR/DME before proceeding on course. Do not exceed 180 KIAS until established on JOH R-336 to JOH VOR/DME. NOTE: Rapidly rising terrain northwest of procedure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 156,
+            "fix": {
+              "ident": "JOH",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "JOH",
+            "radial": 336,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via JOH R-336 to JOH VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "speed_max_kias": 180,
+            "until": "until established on JOH R-336 to JOH VOR/DME"
+          },
+          {
+            "caution": "Rapidly rising terrain northwest of procedure"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "airport": "SLI",
+  "icao": "KSLI",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "4L",
+      "text": "Rwys 4L/R, turn right to intercept SLI VORTAC R-180 outbound and climb to 2000, then as assigned by ATC.",
+      "textHash": "67b4667c44b668a56e95296525ac1ca88c5f94e9fee4fca684c57250ae60cb8d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 180,
+          "fix": null,
+          "navaid": "SLI",
+          "radial": 180,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SLI VORTAC R-180 outbound climb to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "then_as_assigned_by_atc": "then as assigned by ATC"
+        }
+      ]
+    },
+    {
+      "runway": "4R",
+      "text": "Rwys 4L/R, turn right to intercept SLI VORTAC R-180 outbound and climb to 2000, then as assigned by ATC.",
+      "textHash": "67b4667c44b668a56e95296525ac1ca88c5f94e9fee4fca684c57250ae60cb8d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 180,
+          "fix": null,
+          "navaid": "SLI",
+          "radial": 180,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SLI VORTAC R-180 outbound climb to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "then_as_assigned_by_atc": "then as assigned by ATC"
+        }
+      ]
+    },
+    {
+      "runway": "22L",
+      "text": "Rwys 22L/R, climb on heading between 120° CW to 300° from DER, as assigned by ATC.",
+      "textHash": "2d436b07d718841689e0648e89972d84e24a6a0f37a301578d29a2781a1b643d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 120,
+        "to": 300,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "then_as_assigned_by_atc": "as assigned by ATC"
+        }
+      ]
+    },
+    {
+      "runway": "22R",
+      "text": "Rwys 22L/R, climb on heading between 120° CW to 300° from DER, as assigned by ATC.",
+      "textHash": "2d436b07d718841689e0648e89972d84e24a6a0f37a301578d29a2781a1b643d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 120,
+        "to": 300,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "then_as_assigned_by_atc": "as assigned by ATC"
+        }
+      ]
+    }
+  ]
+}

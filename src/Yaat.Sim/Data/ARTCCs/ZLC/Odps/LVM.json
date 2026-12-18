@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "LVM",
+  "icao": "KLVM",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwys 4, 22, use LIVINGSTON DEPARTURE.",
+      "textHash": "fba0910d0a72bda45d4bbbef77d815ad0f3a8784a835532e15df15cebe3ed094",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LIVINGSTON",
+        "sidId": "LVM2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwys 4, 22, use LIVINGSTON DEPARTURE.",
+      "textHash": "fba0910d0a72bda45d4bbbef77d815ad0f3a8784a835532e15df15cebe3ed094",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LIVINGSTON",
+        "sidId": "LVM2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

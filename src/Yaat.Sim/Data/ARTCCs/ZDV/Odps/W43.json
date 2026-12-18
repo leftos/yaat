@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "airport": "W43",
+  "icao": null,
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb on heading 132° to 7700 before proceeding on course.",
+      "textHash": "f15e2a15046d4264c2477bdfe761a1aac64e1b91c6f2c3d7d9b75b0459cf2e21",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 132,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 132° to 7700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Hulett Muni",
+        "atOrAbove": 6300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Hulett Muni airport at or above 6300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climbing right turn on a heading between 085° clockwise to heading 115° from DER to 7700 before proceeding on course.",
+      "textHash": "2e2109e29657ec2410f226b2270ed6bb6d80054b86d1e8cc3fc9d55df5252d97",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 85,
+        "to": 115,
+        "clockwise": true,
+        "turn": "R",
+        "altitude": {
+          "atOrAbove": 7700,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

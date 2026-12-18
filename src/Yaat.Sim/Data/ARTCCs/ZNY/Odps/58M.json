@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "58M",
+  "icao": null,
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 308° to 900 before turning left.",
+      "textHash": "eb91ebfdf9055af4bd422aa578c6b75380ad33c0bf0bdfd0d6366028a7b5d92e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 308,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 308° to 900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,344 @@
+{
+  "schema": 1,
+  "airport": "CGZ",
+  "icao": "KCGZ",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climbing right turn direct TFD VORTAC, thence... ...continue climb in holding pattern (SW, right turns, 048° inbound) to MEA for direction of flight.",
+      "textHash": "17365677ac733324941662204280e739d40412d667338a8dd991626277976158",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TFD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TFD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TFD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 48,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (SW, right turns, 048° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TFD",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J169",
+              "toward": "KOFFA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J212",
+              "toward": "BXK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "GBN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "TOTEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J92",
+              "toward": "PICAH",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J92",
+              "toward": "PXR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "GBN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "OLIIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V105",
+              "toward": "BASER",
+              "mea": 8000,
+              "mca": null,
+              "moca": 6700
+            },
+            {
+              "airway": "V105",
+              "toward": "POPKE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V94",
+              "toward": "POTER",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V94",
+              "toward": "TOTEC",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb direct TFD VORTAC, thence... ...continue climb in holding pattern (SW, right turns, 048° inbound) to MEA for direction of flight.",
+      "textHash": "2ee5129636e5fe1e5b1a9799cc60dc5acdc310b4bb8ce13c787de356ef1b76dd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TFD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TFD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TFD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 48,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (SW, right turns, 048° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TFD",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J169",
+              "toward": "KOFFA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J212",
+              "toward": "BXK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "GBN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "TOTEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J92",
+              "toward": "PICAH",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J92",
+              "toward": "PXR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "GBN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "OLIIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V105",
+              "toward": "BASER",
+              "mea": 8000,
+              "mca": null,
+              "moca": 6700
+            },
+            {
+              "airway": "V105",
+              "toward": "POPKE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V94",
+              "toward": "POTER",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V94",
+              "toward": "TOTEC",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

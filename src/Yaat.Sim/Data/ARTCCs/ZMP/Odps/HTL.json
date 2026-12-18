@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "HTL",
+  "icao": "KHTL",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "EC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb heading 274° to 2600 before turning south.",
+      "textHash": "9db7f6dbf6d6831f117d52314ab2ba48fde04b9e8555fc3a4729e32f00216208",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 274,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 274° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "south",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

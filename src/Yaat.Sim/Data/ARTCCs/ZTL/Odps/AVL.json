@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "airport": "AVL",
+  "icao": "KAVL",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb heading 167° to 4500 before proceeding on course.",
+      "textHash": "26c2d407404f20bdb8f2c6f0c279c0c30e4d1c4373b13c3a09f5d03ecbe4600d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 167,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 167° to 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Asheville Rgnl",
+        "atOrAbove": 5600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3600,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Asheville Rgnl airport at or above 5600 before proceeding on course. NOTE: VCOA NA at night.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
+          {
+            "caution": "VCOA NA at night"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 347° to 5500 before proceeding on course.",
+      "textHash": "aa335abf38dcb7c9f32dc94d78897dd1a956c4a9f4ee8b964e97653ebbad14b7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 347,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 347° to 5500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Asheville Rgnl",
+        "atOrAbove": 5600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3600,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Asheville Rgnl airport at or above 5600 before proceeding on course. NOTE: VCOA NA at night.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
+          {
+            "caution": "VCOA NA at night"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

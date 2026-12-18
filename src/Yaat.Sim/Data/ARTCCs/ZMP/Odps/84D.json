@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "84D",
+  "icao": null,
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb on heading 310° to 2900 before proceeding on course.",
+      "textHash": "daa4789bf3a0caf8f5000730a742083eab88dd89c9959b48272fc61ae69c1cc6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 310° to 2900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -54,7 +54,7 @@ public static class OdpLoader
         var warnings = new List<string>();
         foreach (string path in OdpFilesInLoadOrder(artccsBaseDir))
         {
-            string key = airportKey(Path.GetFileNameWithoutExtension(path));
+            string key = airportKey(FileStem(path));
             if (files.TryGetValue(key, out string? other))
             {
                 Warn(warnings, $"{path}: airport {key} is already loaded from {other}, skipped");
@@ -65,6 +65,16 @@ public static class OdpLoader
         }
 
         return new OdpCatalog(files, warnings, airportKey);
+    }
+
+    /// <summary>
+    /// The airport ident a file is named for: its name without the extension and without one trailing "_", which the export adds to
+    /// an ident that is a reserved Windows device name (<c>NUL_.json</c> is NUL). An FAA ident never ends in "_".
+    /// </summary>
+    private static string FileStem(string path)
+    {
+        string stem = Path.GetFileNameWithoutExtension(path);
+        return stem.EndsWith('_') ? stem[..^1] : stem;
     }
 
     private static IEnumerable<string> OdpFilesInLoadOrder(string artccsBaseDir)

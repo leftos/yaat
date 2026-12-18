@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "airport": "SXQ",
+  "icao": "PASX",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing left turn on a heading between 256º clockwise to 054º from DER or climbing right turn on a heading between 179º clockwise to 254º from DER.",
+      "textHash": "071604bd45d91cceeaf9ddec10c7483e6865c8866d0ab9acc97df237ea0eda2b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 256,
+        "to": 54,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [
+        {
+          "from": 179,
+          "to": 254,
+          "clockwise": true,
+          "turn": "R",
+          "altitude": null,
+          "leg": 0,
+          "speedMaxKias": null
+        }
+      ],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb heading 255º to 800, then climb on a heading between 164º clockwise to 069º.",
+      "textHash": "a2b46f3dddead9ead60ab63e36e0cc9a41b957e83e145278eba22a7797e1ba68",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 255,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 255° to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 164,
+        "to": 69,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

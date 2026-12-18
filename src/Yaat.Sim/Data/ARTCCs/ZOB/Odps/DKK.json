@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "airport": "DKK",
+  "icao": "KDKK",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "NE-2",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb heading 059° to 1900 before turning.",
+      "textHash": "943074cf80da01fa0adb0a90e83e77b70120e897dd4aa057b84fd46cb854a203",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 59,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 059° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Chautauqua County/Dunkirk",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Chautauqua County/Dunkirk airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb heading 149° to 3400 before turning.",
+      "textHash": "33e31f5a8b806386ec32763506110950b83307f528e5af0a3ef7353cb38a5fc9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 149,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 149° to 3400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Chautauqua County/Dunkirk",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Chautauqua County/Dunkirk airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 239° to 2600 before turning.",
+      "textHash": "a3f3eb7729520c3c1d063c20d55f5967519f5dd598d6f618911c13a80228a7f9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 239,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 239° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Chautauqua County/Dunkirk",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Chautauqua County/Dunkirk airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 329° to 1900 before turning.",
+      "textHash": "545c45542b481243c1b8d3eab6f0ee6a58c826c274a13e8643ab5d81d732890f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 329,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 329° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Chautauqua County/Dunkirk",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Chautauqua County/Dunkirk airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

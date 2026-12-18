@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "airport": "ONM",
+  "icao": "KONM",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing right turn via heading 030° and ONM VORTAC R-179 to ONM VORTAC, continue climb-in-hold (hold North, right turns, 182° inbound) to cross ONM VORTAC at or above MEA/MCA for direction of flight.",
+      "textHash": "4d11fe0efc6610a6bd197a8eb42211934a3df4b0e779c32d121e3caa964eb083",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 30,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 030°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 359,
+          "fix": {
+            "ident": "ONM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ONM",
+          "radial": 179,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and ONM VORTAC R-179 to ONM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ONM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 182,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (hold North, right turns, 182° inbound) to cross ONM VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ONM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J104",
+              "toward": "TMACK",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ABQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "TCS",
+              "mea": 10100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "YECUG",
+              "mea": 7900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "WUBBY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V264",
+              "toward": "CNX",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V264",
+              "toward": "SJN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": 11100
+            },
+            {
+              "airway": "V611",
+              "toward": "ABQ",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CFCJF",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

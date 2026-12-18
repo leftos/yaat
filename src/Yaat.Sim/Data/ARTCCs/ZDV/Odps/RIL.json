@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "airport": "RIL",
+  "icao": "KRIL",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, DME required. Climb on RIL VOR/DME R-083 to ZOBAK/7.41 DME, then climbing left turn direct RIL VOR/DME. Climb in RIL VOR/DME holding pattern (hold E, right turn, 263° inbound) to cross RIL VOR/DME at or above MEA/MCA before proceeding enroute.",
+      "textHash": "0987452fcd7a26e00b65ee5193be0f9ad4eadd0263fccaffda054decfdbd3008",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 83,
+          "fix": {
+            "ident": "ZOBAK",
+            "navaid": "RIL",
+            "radial": 83,
+            "dme": 7.41
+          },
+          "navaid": "RIL",
+          "radial": 83,
+          "dme": 7.41,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on RIL VOR/DME R-083 to ZOBAK/7.41 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RIL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 263,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in RIL VOR/DME holding pattern (hold E, right turn, 263° inbound) to cross RIL VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIL",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V220",
+              "toward": "NOVJO",
+              "mea": 12400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V220",
+              "toward": "SLOLM",
+              "mea": 12400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "COMFR",
+              "mea": 13400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "HORST",
+              "mea": 13200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Rifle Garfield County",
+        "atOrAbove": 10800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5400,
+          "visibilitySm": 5
+        },
+        "text": "Rwy 8, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Rifle Garfield County airport at or above 10800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, use SQUAT DEPARTURE.",
+      "textHash": "3d3236e3a8abf2d87f6be2c5dd8ed2111440adf5c157e6007f71e8dbc7822d97",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SQUAT",
+        "sidId": "SQUAT5"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

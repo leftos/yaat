@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "airport": "LWC",
+  "icao": "KLWC",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, south and west departures (140° CW 360°), climb via heading 130° to 2400 before turning right on course.",
+      "textHash": "9015d08f53c78a088b1ad0c02bc6e7c27fc7e2a2b1960f6b6fb35b36d344fff5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 130,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 130° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "appliesToCourses",
+          "when": "south and west",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 140,
+            "to": 360,
+            "clockwise": true
+          }
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb via heading 180° to 2400 before turning on course.",
+      "textHash": "00c20898a58c6ec0044ca8ab53e30efdbdec4ddf9226ec264dbacb7e6e9286b8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 180° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

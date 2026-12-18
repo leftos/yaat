@@ -1,0 +1,840 @@
+{
+  "schema": 1,
+  "airport": "COS",
+  "icao": "KCOS",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwys 13, 17L/R, climbing left turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "b7f7ba6acb99000f14d91a740dfbb522fd4807a326adbce56a1be80575eaf7c6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17L",
+      "text": "Rwys 13, 17L/R, climbing left turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "b7f7ba6acb99000f14d91a740dfbb522fd4807a326adbce56a1be80575eaf7c6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17R",
+      "text": "Rwys 13, 17L/R, climbing left turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "b7f7ba6acb99000f14d91a740dfbb522fd4807a326adbce56a1be80575eaf7c6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 307° to 7000, then climbing right turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "084c8742b09090f9129f63d2c165d4ff1f9c021800b52c28207c79cf37a8160e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 307,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 307° to 7000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35R",
+      "text": "Rwy 35R, climb heading 352° to 7000, then climbing right turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "b7b3b0752425140c5b096bbbae848554adb9f1ff61792192b669ded382adfd30",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 352,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 352° to 7000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35L",
+      "text": "Rwy 35L, climbing right turn direct BRK VOR/DME, thence... …continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "a1e2df83feecd1b8dc992d758b3f40efbd9c460d956992cc7ae5030a41e09918",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BRK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, LT, 159° inbound) to cross BRK VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BRK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V108",
+              "toward": "AFDUC",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "STAMY",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LUFSE",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "HOHUM",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "JOWEE",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

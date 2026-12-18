@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "airport": "ACV",
+  "icao": "KACV",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwys 1, 32, climbing left turn to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27.",
+      "textHash": "96bf6dfe88e7da299b16deba373007019ff95d969ccc10af5f15e76395cf8ae3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 250,
+          "fix": {
+            "ident": "HOCUT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ACV",
+          "radial": 250,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ACV R-250 to HOCUT INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "California Redwood Coast-Humboldt County",
+        "atOrAbove": 1200,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 1100,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwy 1, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross California Redwood Coast-Humboldt County airport westbound at or above 1200 to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 250,
+            "fix": {
+              "ident": "HOCUT",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "ACV",
+            "radial": 250,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "to intercept ACV R-250 to HOCUT INT",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
+          {
+            "airway": "V27",
+            "climb_to": "MEA"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "airway": "V27",
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "32",
+      "text": "Rwys 1, 32, climbing left turn to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27.",
+      "textHash": "96bf6dfe88e7da299b16deba373007019ff95d969ccc10af5f15e76395cf8ae3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 250,
+          "fix": {
+            "ident": "HOCUT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ACV",
+          "radial": 250,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ACV R-250 to HOCUT INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V27",
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "14",
+      "text": "Rwys 14, 19, climbing right turn to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27.",
+      "textHash": "5d2066abd0ef1c6090b8eb215ccbb6defab5513a8db9c7ca02406332faeab117",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 250,
+          "fix": {
+            "ident": "HOCUT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ACV",
+          "radial": 250,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ACV R-250 to HOCUT INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V27",
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "19",
+      "text": "Rwys 14, 19, climbing right turn to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27.",
+      "textHash": "5d2066abd0ef1c6090b8eb215ccbb6defab5513a8db9c7ca02406332faeab117",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 250,
+          "fix": {
+            "ident": "HOCUT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ACV",
+          "radial": 250,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ACV R-250 to HOCUT INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V27",
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

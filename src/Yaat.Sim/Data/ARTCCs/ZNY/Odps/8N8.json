@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "8N8",
+  "icao": null,
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climb heading 088° to 2000 before proceeding on course or for climb in visual conditions cross Danville airport at or above 1900 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "8466aee2ced13e79eae61312ca518462a0987b74c5fb928862dc03c13d8fee0a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 88,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 088° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Danville",
+        "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Danville airport at or above 1900 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb heading 268° to 2400 before proceeding on course or for climb in visual conditions cross Danville airport at or above 1900 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "0c7c72472e9b73f967729950d73f9c804f71c7966bc53d2de66b520b76075b7f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 268,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 268° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Danville",
+        "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Danville airport at or above 1900 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

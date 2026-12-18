@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "RCV",
+  "icao": "KRCV",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwys 6, 24, use HOMME DEPARTURE.",
+      "textHash": "951e1b932cf95ef4e007e89032265197bdc20f66d3997d481856fdc1b234559c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "HOMME",
+        "sidId": "HOMME1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwys 6, 24, use HOMME DEPARTURE.",
+      "textHash": "951e1b932cf95ef4e007e89032265197bdc20f66d3997d481856fdc1b234559c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "HOMME",
+        "sidId": "HOMME1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

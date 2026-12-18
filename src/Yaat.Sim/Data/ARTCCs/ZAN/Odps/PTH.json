@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PTH",
+  "icao": "PAPH",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ITAWU DEPARTURE.",
+      "textHash": "ce2c97f049b5de1ad52a98b348a40ba1a59abca5476c0a7ff6162a3e8d3c54e7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ITAWU",
+        "sidId": "ITAWU2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

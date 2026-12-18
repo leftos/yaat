@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "airport": "NKT",
+  "icao": "KNKT",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "5R",
+      "text": "Rwys 5R, 14L, 23R, 32L, diverse departures NA.",
+      "textHash": "df86235b080259510985442460c2cda05bb5ad0c2cbd97392a81b6a97bfe680d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "14L",
+      "text": "Rwys 5R, 14L, 23R, 32L, diverse departures NA.",
+      "textHash": "df86235b080259510985442460c2cda05bb5ad0c2cbd97392a81b6a97bfe680d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "23R",
+      "text": "Rwys 5R, 14L, 23R, 32L, diverse departures NA.",
+      "textHash": "df86235b080259510985442460c2cda05bb5ad0c2cbd97392a81b6a97bfe680d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "32L",
+      "text": "Rwys 5R, 14L, 23R, 32L, diverse departures NA.",
+      "textHash": "df86235b080259510985442460c2cda05bb5ad0c2cbd97392a81b6a97bfe680d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    }
+  ]
+}

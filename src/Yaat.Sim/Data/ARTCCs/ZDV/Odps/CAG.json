@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "airport": "CAG",
+  "icao": "KCAG",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climb direct to CHE VOR/DME, or for climb in visual conditions, cross Craig-Moffat airport at or above 8500 then proceed on CHE R-247 to CHE VOR/DME, thence.... ...aircraft departing CHE VOR/DME on radials 214° CW 296° climb on course. All other aircraft climb in holding pattern (hold NW, right turns, 108° inbound) to cross CHE VOR/DME at or above; radials 297° CW 076° 11500, radials 077° CW 114° 10200, radials 115° CW 213° 11600. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "19a58abb5aff2d37384f173b206b7453516baad258dc2692771695329500e4d0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CHE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to CHE VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CHE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold NW, right turns, 108° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CHE VOR/DME on radials 214° CW 296°",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 214,
+            "to": 296,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Craig-Moffat",
+        "atOrAbove": 8500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2400,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Craig-Moffat airport at or above 8500 then proceed on CHE R-247 to CHE VOR/DME, thence … .  … aircraft departing CHE VOR/DME on radials 214° CW 296° climb on course. All other aircraft climb in holding pattern (hold NW, right turns, 108° inbound) to cross CHE VOR/DME at or above; radials 297° CW 076° 11500, radials 077° CW 114° 10200, radials 115° CW 213° 11600. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 67,
+            "fix": {
+              "ident": "CHE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CHE",
+            "radial": 247,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on CHE R-247 to CHE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CHE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11600,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 108,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (hold NW, right turns, 108° inbound)",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing CHE VOR/DME on radials 214° CW 296°",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "All other aircraft",
+              "leg": 1
+            }
+          },
+          {
+            "sector_altitudes": {
+              "fix": "CHE",
+              "sectors": [
+                {
+                  "from": 297,
+                  "to": 76,
+                  "at_or_above": 11500
+                },
+                {
+                  "from": 77,
+                  "to": 114,
+                  "at_or_above": 10200
+                },
+                {
+                  "from": 115,
+                  "to": 213,
+                  "at_or_above": 11600
+                }
+              ]
+            }
+          },
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CHE",
+            "sectors": [
+              {
+                "from": 297,
+                "to": 76,
+                "at_or_above": 11500
+              },
+              {
+                "from": 77,
+                "to": 114,
+                "at_or_above": 10200
+              },
+              {
+                "from": 115,
+                "to": 213,
+                "at_or_above": 11600
+              }
+            ]
+          }
+        },
+        {
+          "vcoa_notify_atc": true
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing right turn to intercept CHE VOR/DME radial 265 to CHE VOR/DME, or for climb in visual conditions, cross Craig-Moffat airport at or above 8500 then proceed on CHE R-247 to CHE VOR/DME, thence... ...aircraft departing CHE VOR/DME on radials 214° CW 296° climb on course. All other aircraft climb in holding pattern (hold NW, right turns, 108° inbound) to cross CHE VOR/DME at or above; radials 297° CW 076° 11500, radials 077° CW 114° 10200, radials 115° CW 213° 11600. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "5c61a54a68b37a98e89eccc4a9d86971d7bdfbe99f763ec17c3cfa605d7de20e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 85,
+          "fix": {
+            "ident": "CHE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CHE",
+          "radial": 265,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CHE VOR/DME radial 265 to CHE VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CHE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold NW, right turns, 108° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CHE VOR/DME on radials 214° CW 296°",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 214,
+            "to": 296,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Craig-Moffat",
+        "atOrAbove": 8500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2400,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Craig-Moffat airport at or above 8500 then proceed on CHE R-247 to CHE VOR/DME, thence …  … aircraft departing CHE VOR/DME on radials 214° CW 296° climb on course. All other aircraft climb in holding pattern (hold NW, right turns, 108° inbound) to cross CHE VOR/DME at or above; radials 297° CW 076° 11500, radials 077° CW 114° 10200, radials 115° CW 213° 11600. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 67,
+            "fix": {
+              "ident": "CHE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CHE",
+            "radial": 247,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on CHE R-247 to CHE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CHE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11600,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 108,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (hold NW, right turns, 108° inbound)",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing CHE VOR/DME on radials 214° CW 296°",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "All other aircraft",
+              "leg": 1
+            }
+          },
+          {
+            "sector_altitudes": {
+              "fix": "CHE",
+              "sectors": [
+                {
+                  "from": 297,
+                  "to": 76,
+                  "at_or_above": 11500
+                },
+                {
+                  "from": 77,
+                  "to": 114,
+                  "at_or_above": 10200
+                },
+                {
+                  "from": 115,
+                  "to": 213,
+                  "at_or_above": 11600
+                }
+              ]
+            }
+          },
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CHE",
+            "sectors": [
+              {
+                "from": 297,
+                "to": 76,
+                "at_or_above": 11500
+              },
+              {
+                "from": 77,
+                "to": 114,
+                "at_or_above": 10200
+              },
+              {
+                "from": 115,
+                "to": 213,
+                "at_or_above": 11600
+              }
+            ]
+          }
+        },
+        {
+          "vcoa_notify_atc": true
+        }
+      ]
+    }
+  ]
+}

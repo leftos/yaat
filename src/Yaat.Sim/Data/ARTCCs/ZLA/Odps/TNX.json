@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "airport": "TNX",
+  "icao": "KTNX",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb on a heading between 101º CW 123º from DER.",
+      "textHash": "ce32cc42367ce1169e70412531312381e08485ac7ec37845fac236c41f335adf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 101,
+        "to": 123,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Tonopah Test Range",
+        "atOrAbove": 8200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 15, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Tonopah Test Range airport at or above 8200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb on a heading between 299º CW 011º from DER.",
+      "textHash": "34fd223efb8778e47d99ed1f2428e1a4d79c2d6062154a52c6845652db373211",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 299,
+        "to": 11,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,376 @@
+{
+  "schema": 1,
+  "airport": "FSD",
+  "icao": "KFSD",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 30° to 2300 before turning eastbound.",
+      "textHash": "f7abe20ddce891df1ddfc811672298bc087e8fc2a39f87815bdd7557d272ac13",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 30,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 30° to 2300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "eastbound",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb heading 150° to 2000, then right turn direct FSD VORTAC, continue climb in FSD VORTAC holding pattern (hold NW, left turn, 147° inbound) to cross FSD VORTAC at or above MEA for route of flight.",
+      "textHash": "7ca6937197bf939ba8a50cdc4f9997270c10c6f7667ac2895b537b0309871d8c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 150,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 150° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct FSD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 147,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FSD VORTAC holding pattern (hold NW, left turn, 147° inbound) to cross FSD VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FSD",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J114",
+              "toward": "GEP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J114",
+              "toward": "ONL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "DPR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "HAYNS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J45",
+              "toward": "ABR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J45",
+              "toward": "EYHUX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J82",
+              "toward": "VIVID",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q19",
+              "toward": "ABR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q19",
+              "toward": "EYHUX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T348",
+              "toward": "BRAIN",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T348",
+              "toward": "TECUD",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T407",
+              "toward": "VOLGA",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "BILOO",
+              "mea": 6600,
+              "mca": null,
+              "moca": 4500
+            },
+            {
+              "airway": "V120",
+              "toward": "FRYRE",
+              "mea": 3700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V148",
+              "toward": "DOLTS",
+              "mea": 3400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V148",
+              "toward": "SECTO",
+              "mea": 3700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V170",
+              "toward": "ZOTBY",
+              "mea": 5000,
+              "mca": null,
+              "moca": 3400
+            },
+            {
+              "airway": "V80",
+              "toward": "DOLTS",
+              "mea": 3400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 210° to 2200 before turning eastbound.",
+      "textHash": "eab38a4afde9a8c5179663ae07b8c6659d7a47597c696a2a9e2879d36f4d62e6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 210° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "eastbound",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 330° to 2300 before turning eastbound.",
+      "textHash": "ee32b2cc5936a36da8604affd7ca0a408660292a644879bb20b9f89abef65839",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 330,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 330° to 2300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "eastbound",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

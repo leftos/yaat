@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "M36",
+  "icao": null,
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on heading 204° to 700 before proceeding on course.",
+      "textHash": "bc100f1c083087a2b373f55a4aaf0519dd1ae51a2e12a07016f64e55abba7f76",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 204,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 204° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "airport": "79S",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwys 5, 23, for climb in visual conditions: cross Fort Benton airport at or above 8900 MSL before proceeding on course.",
+      "textHash": "1ecab1459c5f66cf6229589a2ad533f97577c9680a55a4ad96ae18681b23c5c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Fort Benton",
+        "atOrAbove": 8900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5100,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Fort Benton airport at or above 8900 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwys 5, 23, for climb in visual conditions: cross Fort Benton airport at or above 8900 MSL before proceeding on course.",
+      "textHash": "1ecab1459c5f66cf6229589a2ad533f97577c9680a55a4ad96ae18681b23c5c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Fort Benton",
+        "atOrAbove": 8900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5100,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Fort Benton airport at or above 8900 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

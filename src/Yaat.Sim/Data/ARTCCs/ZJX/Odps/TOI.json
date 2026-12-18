@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "airport": "TOI",
+  "icao": "KTOI",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climb heading 073° to 1000 before turning left.",
+      "textHash": "4bde5a0720029896afc7fcdb69e71b17cbf6196e5f1b55389bb608cf542a5598",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 73,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 073° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb heading 147° to 1200 before turning right, for climb in visual conditions: cross Troy Muni at N Kenneth Campbell Fld at or above 1800 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "a5f34cb62f93f8ecf845dde3a9437c1bae8c6fa793556b1013c0e7b6f05727f9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 147,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 147° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Troy Muni at N Kenneth Campbell Fld",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Troy Muni at N Kenneth Campbell Fld at or above 1800 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb heading 254° to 1700 before turning right.",
+      "textHash": "d6b61c4a27ebc34e336efcc5b76a272bec0f804159cffb765d5da48269f2594d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 254,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 254° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, for climb in visual conditions: cross Troy Muni at N Kenneth Campbell Fld at or above 1800 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "47f4d1b75e87da6bd0650d1e2bed88ceb8a4b52c905561584ad5414b53594882",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Troy Muni at N Kenneth Campbell Fld",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Troy Muni at N Kenneth Campbell Fld at or above 1800 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

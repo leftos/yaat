@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "airport": "RPD",
+  "icao": "KRPD",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, for climb in visual conditions: cross Rice Lake Rgnl/Carl’s Fld at or above 2300.",
+      "textHash": "380c251cd0630cf7059ee3515432f09e6e0319d2b99f58473a75e2c1f00e1327",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rice Lake Rgnl/Carl's Fld",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Rice Lake Rgnl/Carl's Fld at or above 2300.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb via heading 310° to 1900 before turning left.",
+      "textHash": "368f392713927bc87cdf8f64b3362a7c534d4caf267994c80d65978eeff23fb2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 310° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

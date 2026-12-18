@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "SHG",
+  "icao": "PAGH",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwys 10, 28, use TOMPY (RNAV) DEPARTURE.",
+      "textHash": "515ff70e0b08dbe79e9b52dea7c3ba83a2153e03f266edae81af25242c1d5e92",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TOMPY",
+        "sidId": "TOMPY1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwys 10, 28, use TOMPY (RNAV) DEPARTURE.",
+      "textHash": "515ff70e0b08dbe79e9b52dea7c3ba83a2153e03f266edae81af25242c1d5e92",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TOMPY",
+        "sidId": "TOMPY1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "airport": "IPT",
+  "icao": "KIPT",
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climb heading 087° to 2600 before proceeding on course.",
+      "textHash": "e11959fd1a383ed9045561e4db910ce32cd72fb431adb322c198e288a1dd1238",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 87,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 087° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Williamsport Rgnl",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Williamsport Rgnl airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing left turn heading 090° to 2500 before proceeding on course.",
+      "textHash": "1bdbb7ef04c9b8af940db3faafabc56a902fc82f1adcc88c864dc4ff71e159dc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 090° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Williamsport Rgnl",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Williamsport Rgnl airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climbing right turn heading 285° to 2800 before proceeding on course.",
+      "textHash": "c9ad34ce4a740c1154571c4f66d69ebb1ae3a287069ae21d32783d1692ffe47e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 285,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 285° to 2800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Williamsport Rgnl",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Williamsport Rgnl airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb heading 296° to 2500 before proceeding on course.",
+      "textHash": "9e13befd227327fbb1b86d22f0d96a41882e11de61c0ac8761ef252739e471c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 296,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 296° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Williamsport Rgnl",
+        "atOrAbove": 2800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Williamsport Rgnl airport at or above 2800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

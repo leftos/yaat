@@ -1,0 +1,1297 @@
+{
+  "schema": 1,
+  "airport": "HIO",
+  "icao": "KHIO",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "13L",
+      "text": "Rwys 13L/R, climbing right turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c519f351eac84c3f657e6f34fbbeeead9ae2801e567aeabfae38983554a3628a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "13R",
+      "text": "Rwys 13L/R, climbing right turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c519f351eac84c3f657e6f34fbbeeead9ae2801e567aeabfae38983554a3628a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "2",
+      "text": "Rwys 2, 20, 31L/R, climbing left turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c81dabb1d4cf669b7f0c38ea28635ca787a92d4a6b0675f3caea0d55971e1f9c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Portland-Hillsboro",
+        "atOrAbove": 700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwys 2, 31L/R, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Portland-Hillsboro airport at or above 700 then proceed direct UBG VOR/DME… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct UBG VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 108,
+              "turn": "R",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 2, 20, 31L/R, climbing left turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c81dabb1d4cf669b7f0c38ea28635ca787a92d4a6b0675f3caea0d55971e1f9c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31L",
+      "text": "Rwys 2, 20, 31L/R, climbing left turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c81dabb1d4cf669b7f0c38ea28635ca787a92d4a6b0675f3caea0d55971e1f9c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Portland-Hillsboro",
+        "atOrAbove": 700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwys 2, 31L/R, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Portland-Hillsboro airport at or above 700 then proceed direct UBG VOR/DME… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct UBG VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 108,
+              "turn": "R",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31R",
+      "text": "Rwys 2, 20, 31L/R, climbing left turn direct UBG VOR/DME thence… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "c81dabb1d4cf669b7f0c38ea28635ca787a92d4a6b0675f3caea0d55971e1f9c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 108,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Portland-Hillsboro",
+        "atOrAbove": 700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwys 2, 31L/R, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Portland-Hillsboro airport at or above 700 then proceed direct UBG VOR/DME… …continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct UBG VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 108,
+              "turn": "R",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in UBG VOR/DME holding pattern (hold W, right turns, 108° inbound) to cross UBG VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

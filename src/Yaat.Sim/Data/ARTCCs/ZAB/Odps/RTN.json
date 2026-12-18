@@ -1,0 +1,445 @@
+{
+  "schema": 1,
+  "airport": "RTN",
+  "icao": "KRTN",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing right turn heading 090° and CIM VORTAC R-040 northeast bound to airway MEA, then on course to assigned altitude, or for climb in visual conditions, cross Raton Muni/Crews Fld at or above 8400 before proceeding on course.",
+      "textHash": "b3f73180deb13653d6ddc5496ec7251892d802fdd578253818b1503ce68e71dc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 090°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 40,
+          "fix": null,
+          "navaid": "CIM",
+          "radial": 40,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and CIM VORTAC R-040 northeast bound to airway MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CIM",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q176",
+              "toward": "KENTO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V263",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V389",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V611",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V611",
+              "toward": "FENON",
+              "mea": 11000,
+              "mca": null,
+              "moca": 10200
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Raton Muni/Crews Fld",
+        "atOrAbove": 8400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Raton Muni/Crews Fld at or above 8400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "7",
+      "text": "Rwy 7, for climb in visual conditions, cross Raton Muni/Crews Fld at or above 8400 before proceeding on course.",
+      "textHash": "a0f2e398b039db9557fbc2503a5d1840d69679c1a4af1747ab0ba65af5f0e965",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Raton Muni/Crews Fld",
+        "atOrAbove": 8400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2100,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions, cross Raton Muni/Crews Fld at or above 8400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on CIM VORTAC R-040 southwest bound to airway MEA, if not at MEA by CIM VORTAC, turn south on V263-611 until reaching MEA, then on course to assigned altitude.",
+      "textHash": "781eb9e4750204804402e1b948d186aeb9afa1ac2177fad69d0802273685503e",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "turn south",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 220,
+          "fix": null,
+          "navaid": "CIM",
+          "radial": 40,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on CIM VORTAC R-040 southwest bound to airway MEA until reaching MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CIM",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q176",
+              "toward": "KENTO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V263",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V389",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V611",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V611",
+              "toward": "FENON",
+              "mea": 11000,
+              "mca": null,
+              "moca": 10200
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA by CIM VORTAC"
+        },
+        {
+          "airway": "V263-611"
+        },
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing left turn heading 227° and CIM VORTAC R-040 southwest bound to airway MEA, if not at MEA by CIM VORTAC, turn south on V263-611 until reaching MEA, then on course to assigned altitude.",
+      "textHash": "41121d7db9332ac7dbab6218e6107b672a70e67bee3c397e15e265abd96beed4",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "turn south",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 227,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 227°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 220,
+          "fix": null,
+          "navaid": "CIM",
+          "radial": 40,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and CIM VORTAC R-040 southwest bound to airway MEA until reaching MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CIM",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "GUP",
+              "mea": 23000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q176",
+              "toward": "KENTO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V263",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V389",
+              "toward": "SAYKA",
+              "mea": 11600,
+              "mca": null,
+              "moca": 10700
+            },
+            {
+              "airway": "V611",
+              "toward": "ADOZO",
+              "mea": 12000,
+              "mca": null,
+              "moca": 11100
+            },
+            {
+              "airway": "V611",
+              "toward": "FENON",
+              "mea": 11000,
+              "mca": null,
+              "moca": 10200
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA by CIM VORTAC"
+        },
+        {
+          "airway": "V263-611"
+        },
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    }
+  ]
+}

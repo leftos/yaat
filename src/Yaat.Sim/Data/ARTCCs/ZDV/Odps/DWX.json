@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "DWX",
+  "icao": "KDWX",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, use CARBON RNAV DEPARTURE.",
+      "textHash": "af05e2d6687b01dbe29f6290a70b3a8a06787e21108251c585573ee77979db9a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CARBON",
+        "sidId": "CRBN2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, use DIXON RNAV DEPARTURE.",
+      "textHash": "ab2058464ee66647d05f3abf0feff517da2a7beca71a42cd51ef771737271d5c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "DIXON",
+        "sidId": "DIXON2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

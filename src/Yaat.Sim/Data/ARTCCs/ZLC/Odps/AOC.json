@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AOC",
+  "icao": "KAOC",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use JATTS DEPARTURE.",
+      "textHash": "1df2863100f074bcc15e04ed653d59c7866e2dcda2685383755ce3f6a13fe3ff",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "JATTS",
+        "sidId": "JATTS2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "airport": "9VA5",
+  "icao": null,
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "NA.",
+      "textHash": "0eab99f92e2255cac9e95c90069e63f4d6396af9ab5f0b1f1aed58ff792deebd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "6K8",
+  "icao": "PFTO",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwys 8, 26, use EGAXE (RNAV) DEPARTURE.",
+      "textHash": "5fd6ae48fd55efeb5753c4f598978c40d1b06c1c10ac3d3b3410f6b6f0d6970e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "EGAXE",
+        "sidId": "EGAXE1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 8, 26, use EGAXE (RNAV) DEPARTURE.",
+      "textHash": "5fd6ae48fd55efeb5753c4f598978c40d1b06c1c10ac3d3b3410f6b6f0d6970e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "EGAXE",
+        "sidId": "EGAXE1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

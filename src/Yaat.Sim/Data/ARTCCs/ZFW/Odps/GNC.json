@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "airport": "GNC",
+  "icao": "KGNC",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 350° to 4000 before turning right. For climb in visual conditions cross Gaines County airport at or above 4100 before proceeding on course.",
+      "textHash": "ec96d8e39c7c2aa07b72577e024ba357c258c6a12844551ed5209cc4f466adbb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 350,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 350° to 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Gaines County",
+        "atOrAbove": 4100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions cross Gaines County airport at or above 4100 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

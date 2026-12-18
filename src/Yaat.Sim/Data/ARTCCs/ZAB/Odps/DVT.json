@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "DVT",
+  "icao": "KDVT",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use DEER VALLEY DEPARTURE.",
+      "textHash": "6c8aee729c7f3cea3985cdb50978db478522d6c0492b0cc17a62c18d5371b3ba",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "DEER VALLEY",
+        "sidId": "DVT3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "airport": "ROC",
+  "icao": "KROC",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "NE-2",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb heading 044° to 1200 before turning left.",
+      "textHash": "4005cc382ff73190abe63e69143d6ed5c4317033a6611ec2c732668094cb6d0d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 44,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 044° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "10",
+      "text": "Rwy 10, for climb in visual conditions, cross Frederick Douglass/Greater Rochester Intl airport at or above 1400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "df622ccec195b05514dba8c2ba6d403cd3129348eb08efed43f9196f6b522134",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Frederick Douglass/Greater Rochester Intl",
+        "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions, cross Frederick Douglass/Greater Rochester Intl airport at or above 1400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

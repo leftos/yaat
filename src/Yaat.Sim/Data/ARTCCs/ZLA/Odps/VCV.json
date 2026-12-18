@@ -1,0 +1,475 @@
+{
+  "schema": 1,
+  "airport": "VCV",
+  "icao": "KVCV",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing left turn heading 220°, thence... ...all aircraft climb via VCV VOR/DME R-269 to ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA for direction of flight. or for climb in visual conditions cross Southern California Logistics airport at or above 8000 MSL before proceeding on course.",
+      "textHash": "2567f4bf5567273a3cddb4260b1e50f1a0e4f7a417d6b8dc190a90a183cce131",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 269,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VCV",
+          "radial": 269,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via VCV VOR/DME R-269 to ETHER INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 247,
+            "turn": "L",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ETHER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V12",
+              "toward": "NASTE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "PMD",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Southern California Logistics",
+        "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5300,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Southern California Logistics airport at or above 8000 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwys 17, 21, climbing right turn heading 325°, thence... ...all aircraft climb via VCV VOR/DME R-269 to ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA for direction of flight.",
+      "textHash": "19717fb96c44837a32b04642362ae86bcd16245553dc8d962ebf919b95631570",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 325,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 325°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 269,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VCV",
+          "radial": 269,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via VCV VOR/DME R-269 to ETHER INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 247,
+            "turn": "L",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ETHER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V12",
+              "toward": "NASTE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "PMD",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwys 17, 21, climbing right turn heading 325°, thence... ...all aircraft climb via VCV VOR/DME R-269 to ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA for direction of flight.",
+      "textHash": "19717fb96c44837a32b04642362ae86bcd16245553dc8d962ebf919b95631570",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 325,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 325°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 269,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VCV",
+          "radial": 269,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via VCV VOR/DME R-269 to ETHER INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 247,
+            "turn": "L",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ETHER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V12",
+              "toward": "NASTE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "PMD",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn heading 220°, thence... ...all aircraft climb via VCV VOR/DME R-269 to ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA for direction of flight.",
+      "textHash": "487ae8fb83b7bb4d581ecce367aad8aff053c909820de119400e25dce0610b69",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 269,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VCV",
+          "radial": 269,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via VCV VOR/DME R-269 to ETHER INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ETHER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 247,
+            "turn": "L",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ETHER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V12",
+              "toward": "NASTE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "PMD",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

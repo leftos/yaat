@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "airport": "DAW",
+  "icao": "KDAW",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 327° to 800, then climbing left turn heading 250° to intercept CON VOR/DME R-095 to 3000 before proceeding on course.",
+      "textHash": "833513b422afd0717ffb248c14158c64398a7a3d830c596a3e07b3b57627f304",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 327,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 327° to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 250,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 250°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 95,
+          "fix": null,
+          "navaid": "CON",
+          "radial": 95,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CON VOR/DME R-095 to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

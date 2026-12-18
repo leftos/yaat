@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "EDJ",
+  "icao": "KEDJ",
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climb heading 074° to 2100 before proceeding on course.",
+      "textHash": "f477fabce23059c4f422cd6b9e64bf8298f5b8eb287ab1bdb928d15ad00cbc79",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 74,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 074° to 2100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "airport": "ONA",
+  "icao": "KONA",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb heading 110° to 1900 before turning.",
+      "textHash": "c7f3c145dfb640ac42abefed8dc8f509f979f1e924b9b36ba4fa89f9890e98e1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 110,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 110° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb heading 300° to 1400 before turning.",
+      "textHash": "70624f6797fc6ba870ce71d4282180ff9fc62bdd947c8a285ab86025dddb8bc5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 300,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 300° to 1400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Winona Muni/Max Conrad Fld",
+        "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 2.75
+        },
+        "text": "Rwy 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Winona Muni/Max Conrad Fld at or above 1900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "CDA",
+  "icao": "KCDA",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb heading 024° to 3500 before proceeding on course or for climb in visual conditions, cross Caledonia County airport at or above 3600. When executing the VCOA, notify ATC prior to departure.",
+      "textHash": "7784ee4245c71374c5e6d1a5883f70117bf4611b1184784803738f2eb44f4276",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 24,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 024° to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Caledonia County",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Caledonia County airport at or above 3600. When executing the VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb heading 204° to 3300 before proceeding on course or for climb in visual conditions to cross Caledonia County airport at or above 3600. When executing the VCOA, notify ATC prior to departure.",
+      "textHash": "610c631587a2a8e1dc8d27713dda02af845cb542765aa8e0500f8483080fda7e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 204,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 204° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Caledonia County",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions to cross Caledonia County airport at or above 3600. When executing the VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

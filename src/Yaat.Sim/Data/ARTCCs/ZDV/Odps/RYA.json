@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "airport": "RYA",
+  "icao": "KRYA",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn via AKO VOR/DME R-084 to 7000 before proceeding on course.",
+      "textHash": "4a7c76db7cbb135acffd3cadf4b8e90e5c8ffb96161a189ed36249dd352b6a5b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 84,
+          "fix": null,
+          "navaid": "AKO",
+          "radial": 84,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via AKO VOR/DME R-084 to 7000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn via AKO VOR/DME R-077 to 7000 before proceeding on course.",
+      "textHash": "69ef96c13236e3f9f45908a43a74fe6361cd440373073304a44d08a7796895bf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "L",
+          "heading": null,
+          "course": 77,
+          "fix": null,
+          "navaid": "AKO",
+          "radial": 77,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via AKO VOR/DME R-077 to 7000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

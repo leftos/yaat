@@ -1,0 +1,332 @@
+{
+  "schema": 1,
+  "airport": "PSO",
+  "icao": "KPSO",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climbing right turn via heading 216° to intercept DRO VOR/DME R-066 to DRO VOR/DME... for climb in visual conditions cross Stevens Fld airport south bound at or above 9400 MSL, then via DRO VOR/DME R-066 to DRO VOR/DME... ... thence cross DRO VOR/DME at MEA/MCA for direction of flight before proceeding on course.",
+      "textHash": "9dfcf6d7fb2db9f7ae20e8c8b4e15e512a44574802f6c3e19eff19176e4c71f7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 216,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 216°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 246,
+          "fix": {
+            "ident": "DRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DRO",
+          "radial": 66,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DRO VOR/DME R-066 to DRO VOR/DME cross DRO VOR/DME at MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DRO",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V211",
+              "toward": "COKRI",
+              "mea": 12300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V211",
+              "toward": "SWILL",
+              "mea": 11300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V382",
+              "toward": "ETL",
+              "mea": 15500,
+              "mca": 12500,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "RSK",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "ZEANS",
+              "mea": 16500,
+              "mca": 13200,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "RSK",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "ZEANS",
+              "mea": 16500,
+              "mca": 13200,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Stevens Fld",
+        "atOrAbove": 9400,
+        "crossDirection": "south bound",
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions cross Stevens Fld airport south bound at or above 9400 MSL, then via DRO VOR/DME R-066 to DRO VOR/DME …  … thence cross DRO VOR/DME at MEA/MCA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 246,
+            "fix": {
+              "ident": "DRO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DRO",
+            "radial": 66,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via DRO VOR/DME R-066 to DRO VOR/DME cross DRO VOR/DME at MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb via heading 194° to intercept DRO VOR/DME R-075 to DRO VOR/DME... for climb in visual conditions cross Stevens Fld airport south bound at or above 9400 MSL, then via DRO VOR/DME R-066 to DRO VOR/DME... ... thence cross DRO VOR/DME at MEA/MCA for direction of flight before proceeding on course.",
+      "textHash": "0e3b60adf8b16b5e3560bd75a44d8ca504b7bb59ad82cdbd683f49425249ffba",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 194,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 194°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 255,
+          "fix": {
+            "ident": "DRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DRO",
+          "radial": 75,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DRO VOR/DME R-075 to DRO VOR/DME cross DRO VOR/DME at MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DRO",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V211",
+              "toward": "COKRI",
+              "mea": 12300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V211",
+              "toward": "SWILL",
+              "mea": 11300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V382",
+              "toward": "ETL",
+              "mea": 15500,
+              "mca": 12500,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "RSK",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "ZEANS",
+              "mea": 16500,
+              "mca": 13200,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "RSK",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "ZEANS",
+              "mea": 16500,
+              "mca": 13200,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Stevens Fld",
+        "atOrAbove": 9400,
+        "crossDirection": "south bound",
+        "minimums": {
+          "ceilingFt": 1900,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions cross Stevens Fld airport south bound at or above 9400 MSL, then via DRO VOR/DME R-066 to DRO VOR/DME …  … thence cross DRO VOR/DME at MEA/MCA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 246,
+            "fix": {
+              "ident": "DRO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DRO",
+            "radial": 66,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via DRO VOR/DME R-066 to DRO VOR/DME cross DRO VOR/DME at MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

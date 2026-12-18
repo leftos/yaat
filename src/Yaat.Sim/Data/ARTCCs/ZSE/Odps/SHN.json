@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "airport": "SHN",
+  "icao": "KSHN",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climbing right turn to intercept SEA R-230 to CARRO intersection. Or for climb in visual conditions: cross Sanderson Fld northeast bound at or above 1600, thence via SEA R-230 to cross CARRO intersection at or above 4000.",
+      "textHash": "0e2f6492bc6a03715a736887f3c23ce6f4f5a9a56bb5c55524f9bb3137beff7a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 50,
+          "fix": {
+            "ident": "CARRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SEA",
+          "radial": 230,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-230 to CARRO intersection",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sanderson Fld",
+        "atOrAbove": 1600,
+        "crossDirection": "northeast bound",
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 2.5
+        },
+        "text": "Or for climb in visual conditions: cross Sanderson Fld northeast bound at or above 1600, thence via SEA R-230 to cross CARRO intersection at or above 4000.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 50,
+            "fix": {
+              "ident": "CARRO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 230,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-230 to cross CARRO intersection at or above 4000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climbing left turn to intercept SEA R-230 to CARRO intersection. Or for climb in visual conditions: cross Sanderson Fld northeast bound at or above 1600, thence via SEA R-230 to cross CARRO intersection at or above 4000.",
+      "textHash": "be77712573e18cb4d8a822e030a5c0c0383523c0daa75aa5e6d0077b2935fdfe",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 50,
+          "fix": {
+            "ident": "CARRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SEA",
+          "radial": 230,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-230 to CARRO intersection",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sanderson Fld",
+        "atOrAbove": 1600,
+        "crossDirection": "northeast bound",
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 2.5
+        },
+        "text": "Or for climb in visual conditions: cross Sanderson Fld northeast bound at or above 1600, thence via SEA R-230 to cross CARRO intersection at or above 4000.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 50,
+            "fix": {
+              "ident": "CARRO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 230,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-230 to cross CARRO intersection at or above 4000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "3W7",
+  "icao": null,
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "22",
+      "text": "Rwy 22, use SINGG DEPARTURE.",
+      "textHash": "6573c26f400a8f7fabb2e9f0e421130fddb6490e105f4f2d01a381c27faee7bf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SINGG",
+        "sidId": "SINGG1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

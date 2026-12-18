@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "SWI",
+  "icao": "KSWI",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "34",
+      "text": "Rwy 34, climb heading 343° to 1500 before turning right.",
+      "textHash": "85fb3e7916ac196750122c8daa0d10c3920c0a05f80f97eb16175d9f0c58b1fe",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 343,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 343° to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

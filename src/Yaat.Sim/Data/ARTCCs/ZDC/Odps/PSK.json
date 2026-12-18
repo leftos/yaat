@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "airport": "PSK",
+  "icao": "KPSK",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing right turn heading 150° to intercept PSK VORTAC R-120 outbound to 5200 before proceeding on course.",
+      "textHash": "7e96105c1c9b199a41f6cd4272e8d4681ae9b5432d3248f9e8a4439e355347f7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 150,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 150°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 120,
+          "fix": null,
+          "navaid": "PSK",
+          "radial": 120,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PSK VORTAC R-120 outbound to 5200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 238° to 4000 before proceeding on course.",
+      "textHash": "59c4c99aca29f0e3f52223bac030b4b0099692d7cedc7d8485a198d9d3a3579f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 238,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 238° to 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

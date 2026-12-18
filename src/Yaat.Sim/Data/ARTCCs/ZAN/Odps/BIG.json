@@ -1,0 +1,426 @@
+{
+  "schema": 1,
+  "airport": "BIG",
+  "icao": "PABI",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwys 19, 29, climbing right turn via hdg 332° and BIG VORTAC R-287 to 3500, thence... ...for V444 westbound departures continue on course, all others turn right direct BIG VORTAC or DJN NDB and proceed via airway radials/bearings on course.",
+      "textHash": "4a55843de8754e5b6f4f6aa93e4246aa8089ba934b27d926de457bfedc34a774",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "proceed via airway radials/bearings",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 332,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 332°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 287,
+          "fix": null,
+          "navaid": "BIG",
+          "radial": 287,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BIG VORTAC R-287 to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BIG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BIG VORTAC or DJN NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "DJN"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "for V444 westbound departures",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwys 19, 29, climbing right turn via hdg 332° and BIG VORTAC R-287 to 3500, thence... ...for V444 westbound departures continue on course, all others turn right direct BIG VORTAC or DJN NDB and proceed via airway radials/bearings on course.",
+      "textHash": "4a55843de8754e5b6f4f6aa93e4246aa8089ba934b27d926de457bfedc34a774",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "proceed via airway radials/bearings",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 332,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 332°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 287,
+          "fix": null,
+          "navaid": "BIG",
+          "radial": 287,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BIG VORTAC R-287 to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BIG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BIG VORTAC or DJN NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "DJN"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "for V444 westbound departures",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "1",
+      "text": "Rwys 1, 11, climbing left turn via hdg 242° and BIG VORTAC R-287 to 3500, thence... ...for V444 westbound departures continue on course, all others turn right direct BIG VORTAC or DJN NDB and proceed via airway radials/bearings on course.",
+      "textHash": "aeeaa74f9cf94a76ea2dd7b75b59a91e73d054871e0808ca5e5269077ff7ba90",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "proceed via airway radials/bearings",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 242,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 242°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 287,
+          "fix": null,
+          "navaid": "BIG",
+          "radial": 287,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BIG VORTAC R-287 to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BIG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BIG VORTAC or DJN NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "DJN"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "for V444 westbound departures",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "11",
+      "text": "Rwys 1, 11, climbing left turn via hdg 242° and BIG VORTAC R-287 to 3500, thence... ...for V444 westbound departures continue on course, all others turn right direct BIG VORTAC or DJN NDB and proceed via airway radials/bearings on course.",
+      "textHash": "aeeaa74f9cf94a76ea2dd7b75b59a91e73d054871e0808ca5e5269077ff7ba90",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "proceed via airway radials/bearings",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 242,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 242°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 287,
+          "fix": null,
+          "navaid": "BIG",
+          "radial": 287,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BIG VORTAC R-287 to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BIG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BIG VORTAC or DJN NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "DJN"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "for V444 westbound departures",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

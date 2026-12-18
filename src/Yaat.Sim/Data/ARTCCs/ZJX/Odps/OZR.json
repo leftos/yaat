@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "airport": "OZR",
+  "icao": "KOZR",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Helipad C, climb heading 180° to 1000 before proceeding on course. Helipad G, climb heading 180° to 1000 before proceeding on course.",
+      "textHash": "b682ad7e48fabe5f0b50c68668a77322bc19f5919aff83ed595021fc0848407f",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "Helipad C | Helipad G",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

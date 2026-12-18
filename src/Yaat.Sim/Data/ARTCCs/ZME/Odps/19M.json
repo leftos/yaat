@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "19M",
+  "icao": null,
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-4",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb runway heading to 1000 before turning.",
+      "textHash": "751e7cd8794ad98e2ab0be711455e1f1d790444ed52b37446a353b91a8903a01",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "SHD",
+  "icao": "KSHD",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb heading 047° to 3400 before turning right.",
+      "textHash": "be32ec670091149c6d25a150dd36a7526be2d2077e8406e9cc1e60760c9fb13b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 47,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 047° to 3400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Shenandoah Valley Rgnl",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 5, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Shenandoah Valley Rgnl airport at or above 3300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb heading 227° to 4400 before proceeding on course.",
+      "textHash": "b3791991b664dc88103e29ca53856960512aaa2f647f7753c34a93b865c0b8c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 227,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 227° to 4400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Shenandoah Valley Rgnl",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 5, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Shenandoah Valley Rgnl airport at or above 3300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

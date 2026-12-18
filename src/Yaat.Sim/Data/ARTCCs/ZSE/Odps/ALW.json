@@ -1,0 +1,307 @@
+{
+  "schema": 1,
+  "airport": "ALW",
+  "icao": "KALW",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing left turn to 2500 on ALW VOR/DME R-201, then climbing right turn direct ALW VOR/DME to cross ALW VOR/ DME at or above MEA or MCA for route of flight.",
+      "textHash": "543dd250d48d7125fe7f180ee30eba1819b1029a796ce18acc8c171ea750054c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "L",
+          "heading": null,
+          "course": 201,
+          "fix": null,
+          "navaid": "ALW",
+          "radial": 201,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ALW VOR/DME R-201",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ALW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ALW VOR/DME to cross ALW VOR/DME at or above MEA or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ALW",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T276",
+              "toward": "LAYTN",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T276",
+              "toward": "RENGO",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "BACUN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "TOLGA",
+              "mea": 6700,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": 5800,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "LYLES",
+              "mea": 3200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "RENGO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Walla Walla Rgnl",
+        "atOrAbove": 2500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2900,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 2, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Walla Walla Rgnl airport at or above 2500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on ALW VOR/DME R-201 to 2500, then climbing right turn direct ALW VOR/DME to cross ALW VOR/DME at or above MEA or MCA for route of flight.",
+      "textHash": "a5a13cb4bee99ca46b01904674c7b4c2a3f8f8626aec1c5bbf8f44665fb7c888",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 201,
+          "fix": null,
+          "navaid": "ALW",
+          "radial": 201,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ALW VOR/DME R-201 to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ALW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ALW VOR/DME to cross ALW VOR/DME at or above MEA or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ALW",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T276",
+              "toward": "LAYTN",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T276",
+              "toward": "RENGO",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "BACUN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "TOLGA",
+              "mea": 6700,
+              "mca": 5300,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "DATES",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": 5800,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "LYLES",
+              "mea": 3200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "RENGO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "V536",
+              "toward": "ZUTED",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

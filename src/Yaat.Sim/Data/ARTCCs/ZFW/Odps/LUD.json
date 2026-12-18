@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "LUD",
+  "icao": "KLUD",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb on heading 169° to 1700 before turning north.",
+      "textHash": "65ede7f894820be505263274a26f8fae1f98a54b0eccb6e5e7aee76b3fc496e8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 169,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 169° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "north",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

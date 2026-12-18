@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "airport": "11A",
+  "icao": null,
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb on heading 101° to 900 before turning.",
+      "textHash": "070c3d10d2ca7539620b44b0d39b714f5c83efb5fcda037fdd4ff7ae99b5478d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 101,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 101° to 900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Clayton Muni",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 10, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Clayton Muni airport at or above 1200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "airport": "HMZ",
+  "icao": "KHMZ",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb heading 137° to 2800 before proceeding on course. For climb in visual conditions: cross Bedford County airport at or above 3200’ MSL before proceeding on course.",
+      "textHash": "f148e3d52ddfef5ee6ce24c0a26c1a914ee0048e68b4c62924993fa03e934acc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 137,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 137° to 2800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bedford County",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Bedford County airport at or above 3200' MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climb heading 317° to 2600 before proceeding on course. For climb in visual conditions: cross Bedford County airport at or above 3200’ MSL before proceeding on course.",
+      "textHash": "c812b6494182e34cfa7163edefb5748381e4613eacdfaacaca236f7aef05c2cd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 317,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 317° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bedford County",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Bedford County airport at or above 3200' MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

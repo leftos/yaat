@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "airport": "TLJ",
+  "icao": "PATL",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA. CAUTION: Uncontrolled airspace below 1200’ AGL within 4 NM of Tatalina airport.",
+      "textHash": "1ebad13e5f43e046a417a9f2cbf63075ac0da6e6a3c90f0b2c3011076812296c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "caution": "Uncontrolled airspace below 1200' AGL within 4 NM of Tatalina airport"
+        }
+      ]
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, use TATALINA DEPARTURE (RNAV1).",
+      "textHash": "361e481cdabe5c43962ca29cad8686555fdf5324b90e542758b3bc82687fa46e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TATALINA",
+        "sidId": null
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, NA.",
+      "textHash": "51420f3fe882eeff911ca26f256a79633baa243f4bbd68c7d0f5e645acdc107e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

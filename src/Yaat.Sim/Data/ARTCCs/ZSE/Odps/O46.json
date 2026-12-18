@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "O46",
+  "icao": null,
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use FOBRO DEPARTURE.",
+      "textHash": "93819938bb07b1e343f697500194c28de0426eba57fef7df5df10b47aa359b91",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "FOBRO",
+        "sidId": "FOBRO1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

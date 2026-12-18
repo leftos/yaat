@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "airport": "MHK",
+  "icao": "KMHK",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "All runways, westbound departures heading 210° through 360° NA.",
+      "textHash": "e7a321ec003b59dd8f05d72e8e5919b66ded75dd3db5235e3d27ca9646a2664b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "through 360°",
+      "legs": [
+        {
+          "type": "VM",
+          "turn": null,
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 210°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "westbound departures",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb on heading 036° to 1700 before turning right.",
+      "textHash": "17eed5175ac631021bfa4c0e6714feace2d5238a53a0318ff7f6efe93549d050",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 36,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 036° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, departure NA when R-3602B active. NOTE: R-3602B restricted area immediately west of airport.",
+      "textHash": "edfa860d48482feb38cac11efae416bf7f6b1bd1c644917929cbf5ff56903b9a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": "when R-3602B active"
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Manhattan Rgnl",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 31, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Manhattan Rgnl airport at or above 1800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "caution": "R-3602B restricted area immediately west of airport"
+        }
+      ]
+    }
+  ]
+}

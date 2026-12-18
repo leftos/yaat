@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PRC",
+  "icao": "KPRC",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use PRESCOTT DEPARTURE.",
+      "textHash": "69040695547380bddd7fb5997f3fe67258dcb564e36152ec842ec933a33e723b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PRESCOTT",
+        "sidId": "PRC3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

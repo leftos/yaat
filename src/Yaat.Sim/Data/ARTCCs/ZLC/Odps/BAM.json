@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "airport": "BAM",
+  "icao": "KBAM",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb on heading 036° and BAM VORTAC R-036 outbound to 8200 before proceeding on course.",
+      "textHash": "d09d214f21ea52a3fd043402bcf30275cc64a220415e18d598255899baab274f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 36,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 036°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 36,
+          "fix": null,
+          "navaid": "BAM",
+          "radial": 36,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BAM VORTAC R-036 outbound to 8200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Battle Mountain",
+        "atOrAbove": 9200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4800,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Battle Mountain airport at or above 9200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "13",
+      "text": "Rwy 13, climbing right turn heading 240° and BAM VORTAC R-210 outbound to 10000 before proceeding on course.",
+      "textHash": "8cf84d83aba44907fd8f5c29eac136c1d614a95d97acf706b85045f1d11d67c0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 240,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 240°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "BAM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BAM VORTAC R-210 outbound to 10000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Battle Mountain",
+        "atOrAbove": 9200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4800,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Battle Mountain airport at or above 9200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb direct BAM VORTAC and proceed on BAM R-210 outbound to 10100 before proceeding on course.",
+      "textHash": "db894d1b625a6db9cf8c163791d00ea39b1467051eb050d5b420185ab6fed9e4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BAM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BAM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "BAM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "proceed on BAM R-210 outbound to 10100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb on heading 306° and BAM VORTAC R-329 outbound to 9100 before proceeding on course.",
+      "textHash": "0492362dfc031dc9a4ab33cb6f690045cd46f93668f24541a57119c3268ebbe6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 306,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 306°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 329,
+          "fix": null,
+          "navaid": "BAM",
+          "radial": 329,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BAM VORTAC R-329 outbound to 9100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

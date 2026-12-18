@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "16D",
+  "icao": null,
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb heading 128° to 1900 before turning left.",
+      "textHash": "66a1983b5731ff337d2d99426532714bdc2c6ca3015f9f8e24d3ec7be0042b4f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 128,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 128° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "airport": "LUR",
+  "icao": "PALU",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, use CAPE LISBURNE DEPARTURE.",
+      "textHash": "4236f3b6682676f7b21b41f6d223ac5b3064f2f27d94d6e7e8c60c803a987f35",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CAPE LISBURNE",
+        "sidId": null
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, NA. Diverse departure NA.",
+      "textHash": "b980d0cf6a402566000bd649925fa789ad32d90be4700a71072da6d7cbaec96e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    }
+  ]
+}

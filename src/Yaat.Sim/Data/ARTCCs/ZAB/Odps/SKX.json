@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "airport": "SKX",
+  "icao": "KSKX",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing left turn to intercept TAS VORTAC R-100 to TAS VORTAC. Do not exceed 240K until TAS VORTAC. thence... ...climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) expect further clearance to 11700 before proceeding enroute.",
+      "textHash": "e9393d8d952d249a5d05308b4cc940dfb2fd455810ca5f03ddf31ea668350a4f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 280,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TAS",
+          "radial": 100,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "to intercept TAS VORTAC R-100 to TAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 353,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until TAS VORTAC"
+        },
+        {
+          "expect_further_clearance": "expect further clearance"
+        }
+      ]
+    },
+    {
+      "runway": "13",
+      "text": "Rwy 13, climbing right turn to intercept TAS VORTAC R-150 to TAS VORTAC. Do not exceed 240K until TAS VORTAC. Thence... ...climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) expect further clearance to 11700 before proceeding enroute.",
+      "textHash": "13f667fbb8de1b29a96e9f798b55529bff9a79cbe3deff33ffcf2b12c85b8e80",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 330,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TAS",
+          "radial": 150,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "to intercept TAS VORTAC R-150 to TAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 353,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until TAS VORTAC"
+        },
+        {
+          "expect_further_clearance": "expect further clearance"
+        }
+      ]
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn to intercept TAS VORTAC R-150 to TAS VORTAC. Do not exceed 240K until TAS VORTAC. Thence... ...climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) expect further clearance to 11700 before proceeding enroute.",
+      "textHash": "9306723e06b4bdbb5542b7f238e57d0ad719bd04debb742df2732ee9bd769e69",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 330,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TAS",
+          "radial": 150,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "to intercept TAS VORTAC R-150 to TAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 353,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until TAS VORTAC"
+        },
+        {
+          "expect_further_clearance": "expect further clearance"
+        }
+      ]
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climbing left turn to intercept TAS VORTAC R-125 to TAS VORTAC. Do not exceed 240 K until TAS VORTAC. Thence... ...climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) expect further clearance to 11700 before proceeding enroute.",
+      "textHash": "243b2c2e362104c9372bb8821d7487934fd7a80e1a961a85d0f3cce59103a241",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 305,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TAS",
+          "radial": 125,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "to intercept TAS VORTAC R-125 to TAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 353,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "TAOS Rgnl sirport",
+        "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1100,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 31, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross TAOS Rgnl sirport at or above 8000, then on TAS R-117 to TAS VORTAC, thence climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700 before proceeding enroute.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 297,
+            "fix": {
+              "ident": "TAS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "TAS",
+            "radial": 117,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on TAS R-117 to TAS VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "TAS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11700,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 353,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb in TAS VORTAC holding pattern (hold S, right turn, 353° inbound) to 11700",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until TAS VORTAC"
+        },
+        {
+          "expect_further_clearance": "expect further clearance"
+        }
+      ]
+    }
+  ]
+}

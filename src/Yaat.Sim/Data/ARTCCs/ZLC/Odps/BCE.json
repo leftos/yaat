@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "BCE",
+  "icao": "KBCE",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use BRYCE DEPARTURE.",
+      "textHash": "f88ebe405107f71e9b2d6090c2fac2309cab9d8c7547ded4ee83b432cdffe39a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "BRYCE",
+        "sidId": "BRYCE2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

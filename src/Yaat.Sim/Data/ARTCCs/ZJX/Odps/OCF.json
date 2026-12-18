@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "OCF",
+  "icao": "KOCF",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb heading 069° to 500 before proceeding on course.",
+      "textHash": "e2e06f49692629e362724bf1e3a3a95b1538b72be9aa277d6004bad0a4b3a560",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 69,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 069° to 500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

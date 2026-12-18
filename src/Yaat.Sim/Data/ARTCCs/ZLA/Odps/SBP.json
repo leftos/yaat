@@ -1,0 +1,401 @@
+{
+  "schema": 1,
+  "airport": "SBP",
+  "icao": "KSBP",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climb on heading 110° to 700, then climbing right turn to intercept MQO VORTAC R-115 to MQO VORTAC and hold, continue climb in MQO holding pattern (hold southeast, left turns, 306° inbound) to cross MQO VORTAC at or above 4000 or MEA for route of flight.",
+      "textHash": "4465dde7bfaca1b2df7850764eb2a23ae4d8e3854da8642761ffa385406bd964",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 110,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 110° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 295,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MQO",
+          "radial": 115,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MQO VORTAC R-115 to MQO VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "4000/MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 306,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in MQO holding pattern (hold southeast, left turns, 306° inbound) to cross MQO VORTAC at or above 4000 or MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQO",
+          "symbol": "4000/MEA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "San Luis Obispo County Rgnl",
+        "atOrAbove": 2900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross San Luis Obispo County Rgnl at or above 2900 before proceeding direct MQO VORTAC.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "MQO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct MQO VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb on heading 290° to intercept MQO VORTAC R-050 to MQO VORTAC and hold, continue climb in MQO holding pattern (hold southeast, left turns, 306° inbound) to cross MQO VORTAC at or above 4000 or MEA for route of flight.",
+      "textHash": "32b0c8cebc3ad992ba5f90cf59ea45f4f6f6c45f6bb2abd99c562de67f46830d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 290,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 290°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 230,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MQO",
+          "radial": 50,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MQO VORTAC R-050 to MQO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "4000/MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 306,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in MQO holding pattern (hold southeast, left turns, 306° inbound) to cross MQO VORTAC at or above 4000 or MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQO",
+          "symbol": "4000/MEA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "San Luis Obispo County Rgnl",
+        "atOrAbove": 2900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross San Luis Obispo County Rgnl at or above 2900 before proceeding direct MQO VORTAC.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "MQO",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct MQO VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

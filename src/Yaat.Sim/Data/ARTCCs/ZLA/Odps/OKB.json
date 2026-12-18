@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "OKB",
+  "icao": "KOKB",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use OCEANSIDE DEPARTURE.",
+      "textHash": "16fb936d71bb8a8a3ba42660be955b95e26b5d5959b968ee7c1b67d7a26abfaa",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "OCEANSIDE",
+        "sidId": "OCN1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

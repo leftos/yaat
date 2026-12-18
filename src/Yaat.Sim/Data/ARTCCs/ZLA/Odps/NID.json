@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "airport": "NID",
+  "icao": "KNID",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA, use published departure.",
+      "textHash": "f74503f39d7e9560ab5ca3a409b4ba7bd2f096a8dce5bac14ae9af676e6de0c4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "use_published_departure": "use published departure"
+        }
+      ]
+    }
+  ]
+}

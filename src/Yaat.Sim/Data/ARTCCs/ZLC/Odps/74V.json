@@ -1,0 +1,311 @@
+{
+  "schema": 1,
+  "airport": "74V",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, turn right. All aircraft, climb direct MTU VOR/DME. Aircraft departing MTU VOR/DME R-040 CW R-150, climb on course. All others continue climb in MTU holding pattern (NE, right turns, 213° inbound) to cross MTU VOR/DME; R-151 CW R-290 at or above 8000; R-291 CW R-039 at or above 10000. Then climb on course.",
+      "textHash": "1c44078ca695d04b1feeb31a5c6a1e79fd636ce938b7651e229caf780afb0d14",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MTU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MTU VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MTU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 213,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MTU holding pattern (NE, right turns, 213° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MTU VOR/DME R-040 CW R-150",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 40,
+            "to": 150,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "MTU",
+            "sectors": [
+              {
+                "from": 151,
+                "to": 290,
+                "at_or_above": 8000
+              },
+              {
+                "from": 291,
+                "to": 39,
+                "at_or_above": 10000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, turn left. All aircraft, climb direct MTU VOR/DME. Aircraft departing MTU VOR/DME R-040 CW R-150, climb on course. All others continue climb in MTU holding pattern (NE, right turns, 213° inbound) to cross MTU VOR/DME; R-151 CW R-290 at or above 8000; R-291 CW R-039 at or above 10000. Then climb on course.",
+      "textHash": "e18d0bca9a3b4327acdf489567df0a5a5292120f7d701c5727e3b37b95442c21",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MTU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MTU VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MTU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 213,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MTU holding pattern (NE, right turns, 213° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MTU VOR/DME R-040 CW R-150",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 40,
+            "to": 150,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Roosevelt Muni",
+        "atOrAbove": 6300,
+        "crossDirection": "southbound",
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 25, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Roosevelt Muni airport southbound at or above 6300 on MTU R-010 to MTU VOR/DME, continue climb in hold (NE, right turns, 213° inbound) to MEA for direction of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 190,
+            "fix": {
+              "ident": "MTU",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "MTU",
+            "radial": 10,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on MTU R-010 to MTU VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "MTU",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 213,
+              "turn": "R",
+              "side": "NE"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in hold (NE, right turns, 213° inbound) to MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "MTU",
+            "sectors": [
+              {
+                "from": 151,
+                "to": 290,
+                "at_or_above": 8000
+              },
+              {
+                "from": 291,
+                "to": 39,
+                "at_or_above": 10000
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

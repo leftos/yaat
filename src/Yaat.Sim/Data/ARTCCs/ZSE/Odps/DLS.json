@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "DLS",
+  "icao": "KDLS",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use DALLES DEPARTURE.",
+      "textHash": "dc789f369bef82e4c213b86bd9df7f1d35e1e4d5c14a36459af29b65df52f098",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "DALLES",
+        "sidId": "DALLS1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "LIH",
+  "icao": "PHLI",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use KAUAI DEPARTURE.",
+      "textHash": "fa3fb27a42dd93c86892914fa76dff244f98e400d690cc9accf894e118194cf6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "KAUAI",
+        "sidId": "KAUAI2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "BMI",
+  "icao": "KBMI",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb heading 201° to 1400 before turning left.",
+      "textHash": "76e2a7f928f86e9c003a1c75731f558f65c4d4acb5d1e9c99216fb242b744c52",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 201,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 201° to 1400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "ALM",
+  "icao": "KALM",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, use CORONA DEPARTURE.",
+      "textHash": "8dda52b36e5dd0487f1deaaf946c406fd36990e6f28978861f096d7bad8fed10",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CORONA",
+        "sidId": "CRONA1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

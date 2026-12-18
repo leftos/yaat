@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "airport": "SPB",
+  "icao": "KSPB",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climbing left turn direct BTG VORTAC.",
+      "textHash": "30278f1a928a1b228ba936d8c60e1a174ea3b27e390a5fdfd7cf408750ef9011",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BTG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing right turn direct BTG VORTAC. Aircraft departing BTG R-160 CW R-329 climbing left turn on course. All others climb in BTG VORTAC holding pattern (NW, right turns, 149° inbound) to cross BTG VORTAC at or above MEA/MCA for direction of flight.",
+      "textHash": "14c5a8b68e8f731640f8b2554e838d34970a1ff4a94d5b4e90a0dc1ba129f529",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BTG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 149,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in BTG VORTAC holding pattern (NW, right turns, 149° inbound) to cross BTG VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing BTG R-160 CW R-329",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 160,
+            "to": 329,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BTG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J1",
+              "toward": "DREWS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "ONP",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J136",
+              "toward": "YKM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "TIMEE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J159",
+              "toward": "DSD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J16",
+              "toward": "LAVAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "MRTEN",
+              "mea": 19000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J67",
+              "toward": "LKV",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J82",
+              "toward": "DNJ",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V112",
+              "toward": "PIQRI",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": 6500
+            },
+            {
+              "airway": "V112",
+              "toward": "PITER",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "PIQRI",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": 6500
+            },
+            {
+              "airway": "V23",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "ROARK",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ROARK",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "DMAZH",
+              "mea": 14500,
+              "mca": 9400,
+              "moca": 8000
+            },
+            {
+              "airway": "V448",
+              "toward": "MULES",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V468",
+              "toward": "DMBOR",
+              "mea": 10000,
+              "mca": 5300,
+              "moca": 7200
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "OKARE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "OGYAJ",
+              "mea": 7000,
+              "mca": 4700,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

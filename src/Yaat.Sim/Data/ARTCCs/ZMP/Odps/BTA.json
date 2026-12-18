@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "airport": "BTA",
+  "icao": "KBTA",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb on a heading between 314° CW to 124° from DER or min climb of 239’/NM to 3000 for headings 125° through 313°.",
+      "textHash": "969f00fb11f0698c93d78fa9c2bb0f488b0f0d2ef1578e2568abda9fe2a10ab3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 314,
+        "to": 124,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 239,
+            "to": 3000,
+            "for": "headings 125° through 313°"
+          }
+        }
+      ]
+    }
+  ]
+}

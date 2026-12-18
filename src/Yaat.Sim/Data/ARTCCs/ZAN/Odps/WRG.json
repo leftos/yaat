@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "WRG",
+  "icao": "PAWG",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwys 10, 28, use LEVEL ISLAND DEPARTURE.",
+      "textHash": "3ec862a57e8459ae57af20da3a096087596960194b73367cb6ef1a6605d212fd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LEVEL ISLAND",
+        "sidId": "LVD3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwys 10, 28, use LEVEL ISLAND DEPARTURE.",
+      "textHash": "3ec862a57e8459ae57af20da3a096087596960194b73367cb6ef1a6605d212fd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LEVEL ISLAND",
+        "sidId": "LVD3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

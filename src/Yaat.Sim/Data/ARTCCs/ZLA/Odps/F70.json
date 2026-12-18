@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "airport": "F70",
+  "icao": null,
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb runway heading to 2200, then climbing left turn via HDF R-145 to HDF VOR. Aircraft departing HDF VOR 065° CW 352° climb on course. Aircraft departing northeast bound, climb in HDF holding pattern, (SE, right turns, 315° inbound) to depart HDF VOR at or above: 353° CW 054°, 6800; 055° CW 064°, 5800; before proceeding on course.",
+      "textHash": "9945db1c205265eaeb586dcba51278d6b79dcdbb79cadc6023abda60c7f2ad99",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 325,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "HDF",
+          "radial": 145,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via HDF R-145 to HDF VOR",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6800,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 315,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "climb in HDF holding pattern (SE, right turns, 315° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing HDF VOR 065° CW 352°",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing northeast bound",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "HDF",
+            "sectors": [
+              {
+                "from": 353,
+                "to": 54,
+                "at_or_above": 6800
+              },
+              {
+                "from": 55,
+                "to": 64,
+                "at_or_above": 5800
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

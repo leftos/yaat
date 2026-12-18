@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "airport": "4B6",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-2",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb on a heading between 029° CW to 197° from DER.",
+      "textHash": "fa8cb17bdc605fb3fdde212966da88d3b82b03a5b088c9b36cf50dd61b85c295",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 29,
+        "to": 197,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ticonderoga Muni",
+        "atOrAbove": 2900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ticonderoga Muni at or above 2900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on a heading between 018° CW to 198° from DER.",
+      "textHash": "2c8b70c5ec91754d1986034e1cc8482a5878d313cfe7b4012e465fdf8b27b6ef",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 18,
+        "to": 198,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ticonderoga Muni",
+        "atOrAbove": 2900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ticonderoga Muni at or above 2900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "airport": "OXR",
+  "icao": "KOXR",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing left turn. All aircraft continue climb to 6000 (or assigned altitude) via CMA R-249 to SQUID INT Aircraft departing SQUID INT 040° CW 300° climb on course. All others continue climb in SQUID holding pattern (hold W, right turns, 069° inbound) to cross SQUID INT at or above 2300.",
+      "textHash": "a972acb0d8483d45fdec48214617b0f6bb75f1dafce5958e599b91dc7db8158f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 249,
+          "fix": {
+            "ident": "SQUID",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CMA",
+          "radial": 249,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via CMA R-249 to SQUID INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SQUID",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 69,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SQUID holding pattern (hold W, right turns, 069° inbound) to cross SQUID INT at or above 2300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing SQUID INT 040° CW 300°",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "(or assigned altitude)"
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb runway heading. All aircraft continue climb to 6000 (or assigned altitude) via CMA R-249 to SQUID INT Aircraft departing SQUID INT 040° CW 300° climb on course. All others continue climb in SQUID holding pattern (hold W, right turns, 069° inbound) to cross SQUID INT at or above 2300.",
+      "textHash": "66420e618b9f8b03157b78619a3a61f9b2769ff5e21d0aa441577246148210f5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 249,
+          "fix": {
+            "ident": "SQUID",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CMA",
+          "radial": 249,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via CMA R-249 to SQUID INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SQUID",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 69,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SQUID holding pattern (hold W, right turns, 069° inbound) to cross SQUID INT at or above 2300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing SQUID INT 040° CW 300°",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "(or assigned altitude)"
+        }
+      ]
+    }
+  ]
+}

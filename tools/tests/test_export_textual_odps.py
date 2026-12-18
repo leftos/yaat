@@ -109,8 +109,8 @@ def test_oroville_31_has_no_vcoa_minimums_and_the_summary_lists_each_runway_with
     assert procedures["31"]["vcoa"]["minimums"] is None
     assert procedures["2"]["vcoa"]["minimums"] == {"ceilingFt": 1000, "visibilitySm": 2.5}
     lines = odp_export.summary_lines("ZOA", documents)
-    assert lines[0].endswith(", 4 VCOAs (3 without minimums)")
-    assert lines[1:] == ["  no VCOA minimums OVE 31", "  no VCOA minimums OVE 13", "  no VCOA minimums OVE 20"]
+    assert lines[0].endswith(", 4 VCOAs (1 without minimums)")
+    assert lines[1:] == ["  no VCOA minimums OVE 31"]
 
 
 def test_bishop_26_has_three_route_altitudes_and_nikol_at_or_above_11000() -> None:
@@ -204,6 +204,14 @@ def test_writer_rerun_without_an_airport_removes_its_file(lookup: nasr.Nasr, tmp
     lines = _export(lookup, tmp_path, "castle-mer", "alturas-aat")
     assert sorted(_files(tmp_path)) == ["ZOA/Odps/MER.json", "ZSE/Odps/AAT.json"]
     assert f"  removed {(tmp_path / 'ZOA' / 'Odps' / 'BIH.json').as_posix()}" in lines
+
+
+@pytest.mark.parametrize(
+    ("ident", "name"),
+    [("NUL", "NUL_.json"), ("con", "con_.json"), ("COM1", "COM1_.json"), ("OAK", "OAK.json"), ("COMX", "COMX.json")],
+)
+def test_sidecar_file_name_suffixes_a_reserved_windows_device_name(ident: str, name: str) -> None:
+    assert odp_export.sidecar_file_name(ident) == name
 
 
 # --- step 4: the export subcommand -----------------------------------------------------------------
@@ -494,3 +502,18 @@ def test_export_reports_airports_of_an_artcc_it_was_not_asked_to_write(lookup: n
     assert "odp-export: 1 airports of ZSE not exported (AAT)" in err
     assert not any("of ZOA not exported" in line for line in err)
     assert (tmp_path / "ZOA" / "Odps" / "MER.json").exists()
+
+
+FIREBAUGH_HOLD = (
+    "Rwy 27, climb on heading 241\u00b0 and PXN R-061 to MENDO INT. For aircraft departing V-382 southeast bound, continue climb-in-hold to 14200."
+)
+
+
+def test_a_hold_without_a_pattern_takes_the_checked_course_of_the_leg_reaching_its_fix(lookup: nasr.Nasr) -> None:
+    # MENDO lies between PXN and Firebaugh on R-061: the export flies the leg inbound, 241, and the hold on it
+    checks: list[odp_export.CourseCheck] = []
+    clause = odps.parse_clause("27", FIREBAUGH_HOLD, None, None)
+    procedure = odp_export.procedure_record(clause, airport="F34", lookup=lookup, checks=checks)
+    inbound = (61 + 180) % 360
+    assert [leg["course"] for leg in procedure["legs"] if leg["type"] == "CF"] == [inbound]
+    assert [leg["hold"] for leg in procedure["legs"] if leg["type"] == "HA"] == [{"inboundCourse": inbound, "turn": "R", "side": None}]

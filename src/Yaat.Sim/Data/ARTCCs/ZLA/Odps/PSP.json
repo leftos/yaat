@@ -1,0 +1,707 @@
+{
+  "schema": 1,
+  "airport": "PSP",
+  "icao": "KPSP",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "13L",
+      "text": "Rwys 13L/R, climbing left turn heading 090° to intercept TRM R-304 to TRM VORTAC or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence...",
+      "textHash": "935604fad544def87e0fb9b45e2af17875cc1e1b552bf775b08026e6ada576c2",
+      "status": "partial",
+      "guards": [
+        "dangling_thence"
+      ],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 090°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 304,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM R-304 to TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Palm Springs Intl",
+        "atOrAbove": 6300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence …",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PSP",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct PSP VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "13R",
+      "text": "Rwys 13L/R, climbing left turn heading 090° to intercept TRM R-304 to TRM VORTAC or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence...",
+      "textHash": "935604fad544def87e0fb9b45e2af17875cc1e1b552bf775b08026e6ada576c2",
+      "status": "partial",
+      "guards": [
+        "dangling_thence"
+      ],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 090°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 304,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM R-304 to TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Palm Springs Intl",
+        "atOrAbove": 6300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence …",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PSP",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct PSP VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31L",
+      "text": "Rwys 31L/R, climbing right turn direct PSP VORTAC thence..., or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence......via PSP R-124 and TRM R-304 to TRM VORTAC.",
+      "textHash": "a0272cff665fce6904fa6f303946b50142677acbc7cb36ab053c6bca85000549",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PSP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PSP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": null,
+          "navaid": "PSP",
+          "radial": 124,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via PSP R-124",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 304,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and TRM R-304 to TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Palm Springs Intl",
+        "atOrAbove": 6300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence …  … via PSP R-124 and TRM R-304 to TRM VORTAC.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PSP",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct PSP VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CI",
+            "turn": null,
+            "heading": null,
+            "course": 124,
+            "fix": null,
+            "navaid": "PSP",
+            "radial": 124,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via PSP R-124",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 124,
+            "fix": {
+              "ident": "TRM",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "TRM",
+            "radial": 304,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and TRM R-304 to TRM VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31R",
+      "text": "Rwys 31L/R, climbing right turn direct PSP VORTAC thence..., or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence......via PSP R-124 and TRM R-304 to TRM VORTAC.",
+      "textHash": "a0272cff665fce6904fa6f303946b50142677acbc7cb36ab053c6bca85000549",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PSP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PSP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": null,
+          "navaid": "PSP",
+          "radial": 124,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via PSP R-124",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 124,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 304,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and TRM R-304 to TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Palm Springs Intl",
+        "atOrAbove": 6300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Palm Springs Intl airport at or above 6300 then direct PSP VORTAC thence …  … via PSP R-124 and TRM R-304 to TRM VORTAC.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PSP",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct PSP VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CI",
+            "turn": null,
+            "heading": null,
+            "course": 124,
+            "fix": null,
+            "navaid": "PSP",
+            "radial": 124,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via PSP R-124",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 124,
+            "fix": {
+              "ident": "TRM",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "TRM",
+            "radial": 304,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and TRM R-304 to TRM VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "ALL",
+      "text": "All Rwys if not at MEA/MCA at TRM VORTAC, climb in TRM holding pattern (hold E, right turns, 289° inbound) until reaching MEA/MCA for assigned route of flight. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "bdb8fb33b1b12501f5cf5fef622fc2d6b2c6b636e79f9579637643960829f2ff",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 289,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TRM holding pattern (hold E, right turns, 289° inbound) until reaching MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TRM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SHADI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "EED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "HENOM",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "PSP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V432",
+              "toward": "PKE",
+              "mea": 9000,
+              "mca": 4500,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "CORLA",
+              "mea": 8400,
+              "mca": 7700,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "SHADI",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "if not at MEA/MCA at TRM VORTAC"
+        },
+        {
+          "vcoa_notify_atc": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "airport": "CRQ",
+  "icao": "KCRQ",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing left turn heading 245° to 3000 before proceeding on course. Do not exceed 210K until established on heading 245°.",
+      "textHash": "c89eb4cff2d33fb2313020a0ccbfe51d579138423e67408f9be474145cb874dd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 245,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": 210,
+          "source": "heading 245° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "McClellan-Palomar",
+        "atOrAbove": 2900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2700,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 6, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross McClellan-Palomar airport at or above 2900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 210,
+          "until": "until established on heading 245°"
+        }
+      ]
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 245° to 2400 before proceeding on course.",
+      "textHash": "512ac788abb4e1159e42a367c5f000937618f15e8bb9911d23dcec83dd6e9491",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 245,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 245° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

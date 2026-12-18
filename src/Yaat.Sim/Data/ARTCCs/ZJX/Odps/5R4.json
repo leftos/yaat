@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "5R4",
+  "icao": null,
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "36",
+      "text": "Rwy 36, for climb in visual conditions, cross Holk Fld at Foley Muni airport at or above 1100 before proceeding on course.",
+      "textHash": "0118d06b894a5ef43ce64e48804ef203204cb472782ec8163ab76a33a7c1b283",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Holk Fld at Foley Muni",
+        "atOrAbove": 1100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions, cross Holk Fld at Foley Muni airport at or above 1100 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

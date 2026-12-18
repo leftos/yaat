@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "JSV",
+  "icao": "KJSV",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18: climb on heading 179° to 1100 before turning left.",
+      "textHash": "25b563e56661711fb680a0bd5510dc4171760830e0c1e21b917745844635b7fb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 179,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 179° to 1100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

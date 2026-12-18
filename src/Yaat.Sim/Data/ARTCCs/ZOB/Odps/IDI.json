@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "IDI",
+  "icao": "KIDI",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climb on heading 106° to 2600 before turning right.",
+      "textHash": "eece30d89f7d75f0a0106fac250d406bfb747aba490b98096589bcda9779edb4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 106,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 106° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Indiana County/Jimmy Stewart Fld",
+        "atOrAbove": 2600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Indiana County/Jimmy Stewart Fld airport at or above 2600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb on heading 286° to 1900 before proceeding on course.",
+      "textHash": "ba28a7744d50fbd41625bfbbb8e674558e304d5ba374ef92fc2c4a44af7a1aa0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 286,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 286° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Indiana County/Jimmy Stewart Fld",
+        "atOrAbove": 2600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Indiana County/Jimmy Stewart Fld airport at or above 2600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

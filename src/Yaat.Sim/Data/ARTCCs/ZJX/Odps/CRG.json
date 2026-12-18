@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "airport": "CRG",
+  "icao": "KCRG",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "23",
+      "text": "Rwy 23, for climb in visual conditions: cross Jacksonville Exec at Craig airport at or above 1200 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "15ca03b80d8aa1198910c3fad683a010a28e2842920ac6ffde9b6b2986201bfc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Jacksonville Exec at Craig",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Jacksonville Exec at Craig airport at or above 1200 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb heading 051° to 500 before proceeding on course.",
+      "textHash": "04f003ae571250c5f01dfea7bfd84fe5d9a5e0dd5dd2d2e012679f35dea34f7a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 51,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 051° to 500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb heading 141° to 700 before turning right.",
+      "textHash": "9a3ec357fc6f33ad2748b110d19d42fea7c4f824d7ed4c487c8bb19dce0ca7e9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 141,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 141° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AKK",
+  "icao": "PAKH",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, use JOGMO DEPARTURE.",
+      "textHash": "dab646808e80b7da5fc0cdb5768c4f353e57225b061521fd0e59873f270b87f7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "JOGMO",
+        "sidId": "JOGMO1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

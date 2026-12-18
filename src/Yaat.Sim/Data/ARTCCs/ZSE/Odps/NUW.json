@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "airport": "NUW",
+  "icao": "KNUW",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwys 7, 32, diverse departure NA.",
+      "textHash": "a9d2ac0347b2454cf322ab702fbbea0281078163f6dbb61ec5b01a74915fc589",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "32",
+      "text": "Rwys 7, 32, diverse departure NA.",
+      "textHash": "a9d2ac0347b2454cf322ab702fbbea0281078163f6dbb61ec5b01a74915fc589",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "14",
+      "text": "Rwy 14, diverse departure authorized 135° to 310° CW, requires climb gradient 254’ to 800.",
+      "textHash": "e8c4f4a9fb4860d43ec5fb3c5a045e80275b0db1913e1b204067581e90df3ca8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 135,
+        "to": 310,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        },
+        {
+          "climb_gradient": {
+            "ft_per_nm": 254,
+            "to": 800,
+            "for": null
+          }
+        }
+      ]
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, diverse departure authorized 120° to 330° CW.",
+      "textHash": "e8e630ad1f3c8f65d079df56b14210c849ee328c643e73bdf8675c8d9c139fe2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 120,
+        "to": 330,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "ALL",
+      "text": "All Rwys, use NASWI TWO (OBSTACLE) DEPARTURE.",
+      "textHash": "c4568bba31be2a77256fde23b745d954bc5e9f6a2cda460f7a42b43945dc0ec5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "NASWI TWO",
+        "sidId": null
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

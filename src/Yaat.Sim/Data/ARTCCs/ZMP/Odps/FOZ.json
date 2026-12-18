@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "FOZ",
+  "icao": "KFOZ",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb on heading 149° to 1800 before turning right.",
+      "textHash": "5bfd9933e9a3cf36209ebb83a6494f3ae8db3180175fa294790675c1916af322",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 149,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 149° to 1800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

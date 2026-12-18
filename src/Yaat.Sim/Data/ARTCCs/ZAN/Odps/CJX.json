@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "CJX",
+  "icao": "PACJ",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "32",
+      "text": "Rwy 32, use AJOFY DEPARTURE (RNAV).",
+      "textHash": "ca9092c304782e963570f61b51766ff33aaf8403577ea5181c8d1a963dbe1406",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "AJOFY",
+        "sidId": "AJOFY1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

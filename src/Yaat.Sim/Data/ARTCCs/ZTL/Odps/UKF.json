@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "airport": "UKF",
+  "icao": "KUKF",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb heading 187° to 3200 before proceeding on course.",
+      "textHash": "4030aa5e09bd0b0883d588c991f2ba777e65ea363e9f407db20a60587dcf13d9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 187,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 187° to 3200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Wilkes County",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Wilkes County airport at or above 3200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

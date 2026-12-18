@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "airport": "BVK",
+  "icao": "PABL",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climb on a heading between 320° CW 220° from DER to 3000 before proceeding on course.",
+      "textHash": "719ed4a81277635ebd9be3e4e4cdf52b60956f7d019f1a1b294ced456aed7f06",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 320,
+        "to": 220,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 3000,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Buckland",
+        "atOrAbove": 1700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buckland airport at or above 1700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb on a heading between 285° CW 105° from DER to 3000 before proceeding on course.",
+      "textHash": "9ffab674240425a0df8993819501c88c539aaa85a2a920fcb044ba32d66814e9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 285,
+        "to": 105,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 3000,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Buckland",
+        "atOrAbove": 1700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buckland airport at or above 1700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

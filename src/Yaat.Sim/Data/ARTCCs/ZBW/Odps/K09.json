@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "K09",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-2",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb heading 045° to 4500 before turning on course, or for climb in visual conditions cross Piseco airport at or above 3600 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "95cf34698316f4a2678260e681b7a042404020c92733f7143b7ed15dd8886739",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 45,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 045° to 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Piseco",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Piseco airport at or above 3600 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb heading 225° to 3500 before turning on course, or for climb in visual conditions cross Piseco airport at or above 3600 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "22256fd27b1c50c78d7974d7731cfac7e28428e85c58426b9eb68765a432df2f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 225,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 225° to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Piseco",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Piseco airport at or above 3600 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

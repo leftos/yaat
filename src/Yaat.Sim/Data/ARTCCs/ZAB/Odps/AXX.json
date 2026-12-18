@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AXX",
+  "icao": "KAXX",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, use ANEKE RNAV DEPARTURE.",
+      "textHash": "9d62efd64c6582ac9253f14647b3ac351bbb2acfdd7f90a42304a68ee682ccdd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ANEKE",
+        "sidId": "ANEKE2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

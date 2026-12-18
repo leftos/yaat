@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "XNX",
+  "icao": "KXNX",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 353° to 1800 before turning left.",
+      "textHash": "937e7343e0faca699cff3c3a2151bd0489864a101dcaa4773fad5bff6dc93805",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 353,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 353° to 1800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

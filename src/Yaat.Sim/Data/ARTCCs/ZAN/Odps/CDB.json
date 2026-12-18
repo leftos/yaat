@@ -1,0 +1,452 @@
+{
+  "schema": 1,
+  "airport": "CDB",
+  "icao": "PACD",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb to 1000 on heading 083° then climbing left turn on course 280° to ELF NDB or to intercept CDB VORTAC R-090 to CDB VORTAC, thence... ...aircraft eastbound on G12 continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000 before proceeding on course. All other aircraft continue climb on course to MEA or assigned altitude.",
+      "textHash": "d560cd36c38027a737c53d453cea12242c88520a34e5a32a7694779ea2d277df",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 83,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 083°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 280,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on course 280° to ELF NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [
+        "to intercept CDB VORTAC R-090 to CDB VORTAC"
+      ],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft eastbound on G12",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 3,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb to 1000 on heading 146° then climbing left turn on course 315° to ELF NDB or to intercept CDB VORTAC R-135 to CDB VORTAC, thence... ...aircraft eastbound on G12 continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000 before proceeding on course. All other aircraft continue climb on course to MEA or assigned altitude.",
+      "textHash": "b25c693de200ed183e0a7b51d9a49020caa5fe8560c68b98a20c629849d1ebd0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 146,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 146°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 315,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on course 315° to ELF NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [
+        "to intercept CDB VORTAC R-135 to CDB VORTAC"
+      ],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft eastbound on G12",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 3,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn direct ELF NDB or CDB VORTAC, thence… ...aircraft eastbound on G12 continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000 before proceeding on course. All other aircraft continue climb on course to MEA or assigned altitude.",
+      "textHash": "732fb2ff124d965fae8e81ac7636cee067c9928836a04004e84fe6d596c659bf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ELF NDB or CDB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "CDB"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft eastbound on G12",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb direct ELF NDB or CDB VORTAC, thence... ...aircraft eastbound on G12 continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000 before proceeding on course. All other aircraft continue climb on course to MEA or assigned altitude.",
+      "textHash": "627c9c9e33189fc6bd63165a41d78a4bc183dce79087a8823238055027545f0b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ELF NDB or CDB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ELF NDB holding pattern (hold Northwest, left turn, 148° inbound) to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "CDB"
+      ],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft eastbound on G12",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

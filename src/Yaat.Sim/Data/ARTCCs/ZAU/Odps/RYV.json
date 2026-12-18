@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "RYV",
+  "icao": "KRYV",
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb heading 293° to 1500 before turning north.",
+      "textHash": "0ce9eef65500afb065929ca7a6c2da5fdc61c45fdea9dd1d6248c93bfb3a52a5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 293,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 293° to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "north",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

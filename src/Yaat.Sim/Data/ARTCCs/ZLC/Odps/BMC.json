@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "BMC",
+  "icao": "KBMC",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use OGDEN DEPARTURE.",
+      "textHash": "cc36288160f6d000f5f326f7b18e4e539556e9a940a38f666f5fbc713af5b832",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "OGDEN",
+        "sidId": "OGD1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

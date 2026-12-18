@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "airport": "WRL",
+  "icao": "KWRL",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb heading 156° to 5000, then climbing right turn direct RLY VOR/DME. Thence… ...continue climb in RLY VOR/DME holding pattern, (hold N, right turns, 159° inbound) to cross RLY VOR/DME at or above the MEA for route of flight.",
+      "textHash": "e6fa5f10ecb2b84b66f952401c12b671c2e97d269539286d45244137f7eff869",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 156,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 156° to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RLY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RLY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RLY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RLY VOR/DME holding pattern (hold N, right turns, 159° inbound) to cross RLY VOR/DME at or above the MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RLY",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V319",
+              "toward": "ALVIL",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "ZURNA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V324",
+              "toward": "CHAPY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V401",
+              "toward": "RANKK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climb heading 336° to 5000, then climbing left turn direct RLY VOR/DME. Thence… ...continue climb in RLY VOR/DME holding pattern, (hold N, right turns, 159° inbound) to cross RLY VOR/DME at or above the MEA for route of flight.",
+      "textHash": "47d3594d44d10bd1a65e98266ccbcb089acf2792702736ca7d1bb7c414098958",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 336,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 336° to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RLY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RLY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RLY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 159,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RLY VOR/DME holding pattern (hold N, right turns, 159° inbound) to cross RLY VOR/DME at or above the MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RLY",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V319",
+              "toward": "ALVIL",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "ZURNA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V324",
+              "toward": "CHAPY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V401",
+              "toward": "RANKK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

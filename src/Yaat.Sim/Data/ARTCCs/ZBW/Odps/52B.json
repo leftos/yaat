@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "airport": "52B",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Sea Lane 14, climb on heading 140° to 3300 before proceeding on course. Sea Lane 18, climb on heading 180° to 2800 before proceeding on course. Sea Lane 32, climb on heading 335° to 4000 before proceeding on course. Sea Lane 36, climb on heading 360° to 3600 before proceeding on course.",
+      "textHash": "2de2cb28a2871e1395fcfb23a171cba6c9ca3fce6402ee41af9a14ec4b2553f3",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "Sea Lane 14 | Sea Lane 18 | Sea Lane 32 | Sea Lane 36",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 140° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 180° to 2800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 335,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 335° to 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 360° to 3600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Moosehead Aero Marine seaplane base",
+        "atOrAbove": 3800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3900,
+          "visibilitySm": 3
+        },
+        "text": "All Sea Lanes, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Moosehead Aero Marine seaplane base at or above 3800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

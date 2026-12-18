@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "EKX",
+  "icao": "KEKX",
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb via heading 050° to 1800 before proceeding on course.",
+      "textHash": "812b2ce4be6c8faadfefd518314640317b28fc0812b8a63405a1996bcd74bc81",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 50,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 050° to 1800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

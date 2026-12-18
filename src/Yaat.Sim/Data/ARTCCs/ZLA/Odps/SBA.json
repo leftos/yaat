@@ -1,0 +1,529 @@
+{
+  "schema": 1,
+  "airport": "SBA",
+  "icao": "KSBA",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing right turn heading 170°, thence... ...on RZS R-185 to GOLET INT. Climb in GOLET INT holding pattern (SE, right turns, 307° inbound), to cross GOLET INT at or above MEA/MCA for route of flight, before proceeding on course.",
+      "textHash": "654813b4b5650faf406ca02835123c0b50dacd1ad83c7671048216d44f4849cf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 170,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 170°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "RZS",
+          "radial": 185,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on RZS R-185 to GOLET INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 307,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in GOLET INT holding pattern (SE, right turns, 307° inbound) to cross GOLET INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GOLET",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V27",
+              "toward": "GVO",
+              "mea": 6400,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "KWANG",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Santa Barbara Muni",
+        "atOrAbove": 2700,
+        "crossDirection": "southbound",
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 7, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Santa Barbara Muni airport southbound at or above 2700, thence... ...on RZS R-185 to GOLET INT. Climb in GOLET INT holding pattern (SE, right turns, 307° inbound), to cross GOLET INT at or above MEA/MCA for route of flight, before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 185,
+            "fix": {
+              "ident": "GOLET",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "RZS",
+            "radial": 185,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on RZS R-185 to GOLET INT",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "GOLET",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 307,
+              "turn": "R",
+              "side": "SE"
+            },
+            "speedMaxKias": null,
+            "source": "Climb in GOLET INT holding pattern (SE, right turns, 307° inbound) to cross GOLET INT at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing left turn heading 155°, thence... ...on RZS R-185 to GOLET INT. Climb in GOLET INT holding pattern (SE, right turns, 307° inbound), to cross GOLET INT at or above MEA/MCA for route of flight, before proceeding on course.",
+      "textHash": "577f298213f47f4a5630dad861669718d5ffc0fa650fb4fd76340541df5daedb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 155,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 155°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "RZS",
+          "radial": 185,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on RZS R-185 to GOLET INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 307,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in GOLET INT holding pattern (SE, right turns, 307° inbound) to cross GOLET INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GOLET",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V27",
+              "toward": "GVO",
+              "mea": 6400,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "KWANG",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15L",
+      "text": "Rwys 15L, 15R, climb heading 152°, thence... ...on RZS R-185 to GOLET INT. Climb in GOLET INT holding pattern (SE, right turns, 307° inbound), to cross GOLET INT at or above MEA/MCA for route of flight, before proceeding on course.",
+      "textHash": "62ba383fc0e74c301171e6d116854a3af89de5e5f5e3cbf1e613d4e624dc4fbd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 152,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 152°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "RZS",
+          "radial": 185,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on RZS R-185 to GOLET INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 307,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in GOLET INT holding pattern (SE, right turns, 307° inbound) to cross GOLET INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GOLET",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V27",
+              "toward": "GVO",
+              "mea": 6400,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "KWANG",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15R",
+      "text": "Rwys 15L, 15R, climb heading 152°, thence... ...on RZS R-185 to GOLET INT. Climb in GOLET INT holding pattern (SE, right turns, 307° inbound), to cross GOLET INT at or above MEA/MCA for route of flight, before proceeding on course.",
+      "textHash": "62ba383fc0e74c301171e6d116854a3af89de5e5f5e3cbf1e613d4e624dc4fbd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 152,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 152°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "RZS",
+          "radial": 185,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on RZS R-185 to GOLET INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GOLET",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 307,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in GOLET INT holding pattern (SE, right turns, 307° inbound) to cross GOLET INT at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GOLET",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V27",
+              "toward": "GVO",
+              "mea": 6400,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "KWANG",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "GCN",
+  "icao": "KGCN",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "21",
+      "text": "Rwy 21, use GRAND DEPARTURE.",
+      "textHash": "968a35576a9e5f09e3dd69563f5121a15aa15efbde59730d9138df849fc2683e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "GRAND",
+        "sidId": "GRAND4"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

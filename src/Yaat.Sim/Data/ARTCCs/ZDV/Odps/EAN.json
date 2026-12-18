@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "EAN",
+  "icao": "KEAN",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use SLATR DEPARTURE.",
+      "textHash": "4318bb0f6514dfd86d5d1ff076f1c67315f54c231a9c694303e7966355beb720",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SLATR",
+        "sidId": "SLATR1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

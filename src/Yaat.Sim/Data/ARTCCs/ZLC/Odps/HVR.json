@@ -1,0 +1,402 @@
+{
+  "schema": 1,
+  "airport": "HVR",
+  "icao": "KHVR",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 032° to 3300 then climbing left turn to 8000 direct HVR VOR/DME thence… ...continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000 before proceeding on course.",
+      "textHash": "3fda978a991a61cf29f255035f86b0aa1e82696b92a8e82d6767fb33213e9dc9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 32,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 032° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HVR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb heading 077° to 3300 then climbing left turn to 8000 via HVR R-025 to HVR VOR/DME thence… ...continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000 before proceeding on course.",
+      "textHash": "268cd5f6f4b2046e3080cc62d2144f5d77fb3c1004823883cdc529c392bee540",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 77,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 077° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 205,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "HVR",
+          "radial": 25,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via HVR R-025 to HVR VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 212° to 3300 then climbing right turn to 8000 direct HVR VOR/DME thence… ...continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000 before proceeding on course.",
+      "textHash": "c5894b75e8dbd80dff8033f075b4b527d7a2fc19aaf1d219d76cc78dc4eb4e83",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 212,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 212° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HVR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb heading 257° to 3300 then climbing right turn to 8000 direct HVR VOR/DME thence... ...continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000 before proceeding on course.",
+      "textHash": "ede5b9126e8ffc4170b5cafbc6dcfac0742fafeadad4cc28d73bbd3083f7a7f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 257,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 257° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HVR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HVR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold in HVR VOR/DME holding pattern (hold west, right turns, 094° inbound) to cross HVR VOR/DME at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

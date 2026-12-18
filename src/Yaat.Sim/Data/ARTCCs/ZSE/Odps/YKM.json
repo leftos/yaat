@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "YKM",
+  "icao": "KYKM",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ZILLA DEPARTURE.",
+      "textHash": "ae15115cd66fb7b87692afe10e40d9caef514695f6664d2371903b12d370deee",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ZILLA",
+        "sidId": "ZILLA3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

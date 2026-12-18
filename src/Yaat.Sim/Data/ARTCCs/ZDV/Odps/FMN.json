@@ -1,0 +1,1126 @@
+{
+  "schema": 1,
+  "airport": "FMN",
+  "icao": "KFMN",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwys 5, 23, 25, climbing right turn direct RSK VORTAC. Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA for route of flight.",
+      "textHash": "acb985b3467f8e3cb903ebcef783e2101b089b1e4d62dcc294eb1bcce543b67f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RSK VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 252,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RSK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J10",
+              "toward": "FLG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J10",
+              "toward": "HBU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "LRAIN",
+              "mea": 28000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BDROC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "PUMPS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J161",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "DEXTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "MLF",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RGINA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "COCAN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "PUB",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "MISSY",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "RIZAL",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "MISSY",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "RIZAL",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "FULLY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "PELDY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V361",
+              "toward": "MARKE",
+              "mea": 16300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V368",
+              "toward": "TURLY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "CHACO",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "OTINS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DERMA",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwys 5, 23, 25, climbing right turn direct RSK VORTAC. Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA for route of flight.",
+      "textHash": "acb985b3467f8e3cb903ebcef783e2101b089b1e4d62dcc294eb1bcce543b67f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RSK VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 252,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RSK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J10",
+              "toward": "FLG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J10",
+              "toward": "HBU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "LRAIN",
+              "mea": 28000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BDROC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "PUMPS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J161",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "DEXTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "MLF",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RGINA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "COCAN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "PUB",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "MISSY",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "RIZAL",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "MISSY",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "RIZAL",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "FULLY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "PELDY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V361",
+              "toward": "MARKE",
+              "mea": 16300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V368",
+              "toward": "TURLY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "CHACO",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "OTINS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DERMA",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwys 5, 23, 25, climbing right turn direct RSK VORTAC. Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA for route of flight.",
+      "textHash": "acb985b3467f8e3cb903ebcef783e2101b089b1e4d62dcc294eb1bcce543b67f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RSK VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 252,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RSK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J10",
+              "toward": "FLG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J10",
+              "toward": "HBU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "LRAIN",
+              "mea": 28000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BDROC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "PUMPS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J161",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "DEXTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "MLF",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RGINA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "COCAN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "PUB",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "MISSY",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "RIZAL",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "MISSY",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "RIZAL",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "FULLY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "PELDY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V361",
+              "toward": "MARKE",
+              "mea": 16300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V368",
+              "toward": "TURLY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "CHACO",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "OTINS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DERMA",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "7",
+      "text": "Rwy 7, climb direct RSK VORTAC. Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA for route of flight.",
+      "textHash": "cb665060d8f4498a0fe44143a869be1841a8bf65f6ec27bb231d4742d096b886",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RSK VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RSK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 252,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in RSK VORTAC holding pattern (hold east, left turn, 252° inbound) to cross RSK VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RSK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J10",
+              "toward": "FLG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J10",
+              "toward": "HBU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J110",
+              "toward": "LRAIN",
+              "mea": 28000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BDROC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "PUMPS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J161",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "ALS",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J44",
+              "toward": "DEXTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "MLF",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RGINA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "COCAN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "PUB",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "MISSY",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "RIZAL",
+              "mea": 8900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "MISSY",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "RIZAL",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "FULLY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V210",
+              "toward": "PELDY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V361",
+              "toward": "MARKE",
+              "mea": 16300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V368",
+              "toward": "TURLY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "CHACO",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V421",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "OTINS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PLATA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DERMA",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V95",
+              "toward": "DRO",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

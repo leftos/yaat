@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "HRF",
+  "icao": "KHRF",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, use HAMEY (RNAV) DEPARTURE.",
+      "textHash": "f950b7ff15f870c6f74a430d6e991ce0b60a3fe8ecf4a2f471a3811903fcc0ae",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "HAMEY",
+        "sidId": "HAMEY2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

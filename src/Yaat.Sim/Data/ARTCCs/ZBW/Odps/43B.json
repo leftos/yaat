@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "43B",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use DEBLOIS DEPARTURE.",
+      "textHash": "73359969929511fcf59504d71046a24b9f118f01eff759ced4b6d9ee22951fd0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "DEBLOIS",
+        "sidId": "DEB2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "TMK",
+  "icao": "KTMK",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "31",
+      "text": "Rwy 31, use FETUJ (RNAV) DEPARTURE.",
+      "textHash": "ed3b634f110f1bf8e15ec2a7e01de6c8c6a09d3a6e1efb0ad28b0800a8521c44",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "FETUJ",
+        "sidId": "FETUJ3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

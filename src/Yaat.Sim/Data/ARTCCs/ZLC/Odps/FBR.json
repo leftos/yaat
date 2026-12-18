@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "airport": "FBR",
+  "icao": "KFBR",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing left turn direct FBR VOR/DME, thence... ...continue climb in FBR VOR/DME holding pattern (hold northeast, right turn, 215° inbound) to MEA for route of flight.",
+      "textHash": "f2b09df6f76f0fc87c942c9e60e350982fe2651d3a12c07dae1beb34549cedd4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FBR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct FBR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FBR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 215,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FBR VOR/DME holding pattern (hold northeast, right turn, 215° inbound) to MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FBR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V142",
+              "toward": "ORNEY",
+              "mea": 12200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V142",
+              "toward": "WEGEM",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "GRODI",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V288",
+              "toward": "NIWTE",
+              "mea": 16000,
+              "mca": null,
+              "moca": 11600
+            },
+            {
+              "airway": "V32",
+              "toward": "EXILE",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "PACKY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "WEGEM",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn direct FBR VOR/DME, thence... ...continue climb in FBR VOR/DME holding pattern (hold northeast, right turn, 215° inbound) to MEA for route of flight.",
+      "textHash": "1b258c126470946f8822cf0de7a0b5e8ea91ba3efe3ed49bf6ee3d671357be78",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FBR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct FBR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FBR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 215,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FBR VOR/DME holding pattern (hold northeast, right turn, 215° inbound) to MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FBR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V142",
+              "toward": "ORNEY",
+              "mea": 12200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V142",
+              "toward": "WEGEM",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "GRODI",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V288",
+              "toward": "NIWTE",
+              "mea": 16000,
+              "mca": null,
+              "moca": 11600
+            },
+            {
+              "airway": "V32",
+              "toward": "EXILE",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "PACKY",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "WEGEM",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

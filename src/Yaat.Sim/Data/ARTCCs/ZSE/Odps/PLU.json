@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "airport": "PLU",
+  "icao": "KPLU",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb on heading 185° to intercept SEA R-168 to ALDER INT/SEA 37.09 DME and hold. Continue climb-in-holding pattern (hold north, right turn, 168° inbound) to cross ALDER at or above the MEA for direction of flight. Do not exceed 175K when climb-in-hold.",
+      "textHash": "4ccaa9a99814d1ba03d9111ad60ab9075213ea6174b03d33193567c382ebe034",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 185,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 185°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "ALDER",
+            "navaid": "SEA",
+            "radial": 168,
+            "dme": 37.09
+          },
+          "navaid": "SEA",
+          "radial": 168,
+          "dme": 37.09,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-168 to ALDER INT/SEA 37.09 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ALDER",
+            "navaid": "SEA",
+            "radial": 168,
+            "dme": 37.09
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": 175,
+          "source": "and hold Continue climb-in-holding pattern (hold north, right turn, 168° inbound) to cross ALDER at or above the MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ALDER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J1",
+              "toward": "SEA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "SEA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 5800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "WEBIM",
+              "mea": 10000,
+              "mca": 5800,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "CIDUG",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "TOUTL",
+              "mea": 9000,
+              "mca": 9000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 175,
+          "until": "when climb-in-hold"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn to intercept SEA R-168 to ALDER INT/SEA 37.09 DME and hold. Continue climb-in-holding pattern (hold north, right turn, 168° inbound) to cross ALDER at or above MEA for direction of flight. Do not exceed 175K when climb-in-hold.",
+      "textHash": "6fc54d08460897139329d2ba6a5500da4525f64f0802e69c3a576bb0992b7744",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "ALDER",
+            "navaid": "SEA",
+            "radial": 168,
+            "dme": 37.09
+          },
+          "navaid": "SEA",
+          "radial": 168,
+          "dme": 37.09,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-168 to ALDER INT/SEA 37.09 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ALDER",
+            "navaid": "SEA",
+            "radial": 168,
+            "dme": 37.09
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": 175,
+          "source": "and hold Continue climb-in-holding pattern (hold north, right turn, 168° inbound) to cross ALDER at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ALDER",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J1",
+              "toward": "SEA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "SEA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 5800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "WEBIM",
+              "mea": 10000,
+              "mca": 5800,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "CIDUG",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "TOUTL",
+              "mea": 9000,
+              "mca": 9000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 175,
+          "until": "when climb-in-hold"
+        }
+      ]
+    }
+  ]
+}

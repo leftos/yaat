@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "ADH",
+  "icao": "KADH",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 177° to 1600 before proceeding on course.",
+      "textHash": "653124c4f0e7816a44f2ab5398824f0c8c49737e1a4091ecb7f705c805bf8402",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 177,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 177° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "airport": "EYW",
+  "icao": "KEYW",
+  "artcc": "ZMA",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwys 9, 27, climb on a heading between 087° clockwise to 033° from DER to avoid R-2916 and unmarked tethered balloon up to 14000 MSL.",
+      "textHash": "15fea3325a86e54d0930180f626108cbb0ef5484dce936df9c0b33b96b0061f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 87,
+        "to": 33,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "avoid": "R-2916 and unmarked tethered balloon up to 14000 MSL"
+        }
+      ]
+    },
+    {
+      "runway": "27",
+      "text": "Rwys 9, 27, climb on a heading between 087° clockwise to 033° from DER to avoid R-2916 and unmarked tethered balloon up to 14000 MSL.",
+      "textHash": "15fea3325a86e54d0930180f626108cbb0ef5484dce936df9c0b33b96b0061f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 87,
+        "to": 33,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "avoid": "R-2916 and unmarked tethered balloon up to 14000 MSL"
+        }
+      ]
+    }
+  ]
+}

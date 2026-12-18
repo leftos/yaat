@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "60R",
+  "icao": null,
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-5",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb runway heading to 2100 before turning eastbound.",
+      "textHash": "96fe4fcc519097b641941f4da21348d55164f853a09cf203e65f0742471f4dca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading to 2100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "eastbound",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

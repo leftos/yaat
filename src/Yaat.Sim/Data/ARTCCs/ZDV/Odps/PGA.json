@@ -1,0 +1,293 @@
+{
+  "schema": 1,
+  "airport": "PGA",
+  "icao": "KPGA",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 336° to 6000, then climbing left turn direct PGA VOR/DME, thence… …cross PGA VOR/DME at or above 7700. Continue climb in PGA VOR/DME holding pattern (hold nw, right turns 147° inbound) to cross PGA VOR/DME at or above MEA/MCA for direction of flight.",
+      "textHash": "b37703047758b6580f34e67fe7768bef6618774f4ff2652f6b194f00c0ab4da2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 336,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 336° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PGA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PGA VOR/DME cross PGA VOR/DME at or above 7700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PGA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 147,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in PGA VOR/DME holding pattern (hold nw, right turns 147° inbound) to cross PGA VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PGA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V208",
+              "toward": "AROGE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "AXGEX",
+              "mea": 14000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "ACOSI",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "KLIFF",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb heading 156° to 6200, then climbing right turn direct PGA VOR/DME, thence… …cross PGA VOR/DME at or above 7700. Continue climb in PGA VOR/DME holding pattern (hold nw, right turns 147° inbound) to cross PGA VOR/DME at or above MEA/MCA for direction of flight.",
+      "textHash": "b8dac684d18df210eb4c12e2498ddabf5132674c847a142c8cd74a569d47c979",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 156,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 156° to 6200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PGA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PGA VOR/DME cross PGA VOR/DME at or above 7700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PGA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 147,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in PGA VOR/DME holding pattern (hold nw, right turns 147° inbound) to cross PGA VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PGA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V208",
+              "toward": "AROGE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "AXGEX",
+              "mea": 14000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "ACOSI",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "KLIFF",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Page Muni",
+        "atOrAbove": 7300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 15, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Page Muni airport at or above 7300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

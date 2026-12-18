@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "airport": "TUL",
+  "icao": "KTUL",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb on a heading between 292° CW to 086° from DER, or min. climb of 222’ per NM to 2900 for headings 087° through 291°.",
+      "textHash": "8e800555627ba792ea5408b4a4e2a07b375fd8868ab0698b40abec22eb24026d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 292,
+        "to": 86,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 222,
+            "to": 2900,
+            "for": "headings 087° through 291°"
+          }
+        }
+      ]
+    }
+  ]
+}

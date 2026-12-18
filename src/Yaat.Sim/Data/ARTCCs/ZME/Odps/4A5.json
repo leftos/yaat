@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "4A5",
+  "icao": null,
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb heading 051° to 2100 before proceeding on course.",
+      "textHash": "4f5b53d7305e31f750b1ff6f4a1b14b842d03464011888557e722fc3a71d6a3b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 51,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 051° to 2100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Buffalo River",
+        "atOrAbove": 2600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 5, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Buffalo River airport at or above 2600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb heading 231° to 2600 before proceeding on course.",
+      "textHash": "631733b13ce68af79c9dcea288eff1fc56529f98b6733f9e0e5a1cf2e799cc58",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 231,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 231° to 2600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Buffalo River",
+        "atOrAbove": 2600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 23, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Buffalo River airport at or above 2600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

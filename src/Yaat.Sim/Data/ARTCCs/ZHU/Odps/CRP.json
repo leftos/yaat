@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "CRP",
+  "icao": "KCRP",
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-3",
+  "procedures": [
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 312° to 600 before turning left.",
+      "textHash": "e30089d3c67e6ae5c78a465e6569098c0bad0dab1c96e039e05f9fa88c17033c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 312,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 312° to 600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

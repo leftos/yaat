@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "DEH",
+  "icao": "KDEH",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-3",
+  "procedures": [
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb heading 294° to 1600 before turning left.",
+      "textHash": "17564eeed286c218150da19b0c19a431871a77b5c1bff8242fa0505bacd1c183",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 294,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 294° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

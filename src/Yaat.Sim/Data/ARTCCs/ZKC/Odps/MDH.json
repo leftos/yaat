@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "airport": "MDH",
+  "icao": "KMDH",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "18L",
+      "text": "Rwys 18L/R, for climb in visual conditions, cross Southern Illinois airport at or above 1200 MSL before proceeding on course.",
+      "textHash": "c1677287b00d6985a49aca4c299bfccc960f6e65fbc730027272c98656422404",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Southern Illinois",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions, cross Southern Illinois airport at or above 1200 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "18R",
+      "text": "Rwys 18L/R, for climb in visual conditions, cross Southern Illinois airport at or above 1200 MSL before proceeding on course.",
+      "textHash": "c1677287b00d6985a49aca4c299bfccc960f6e65fbc730027272c98656422404",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Southern Illinois",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions, cross Southern Illinois airport at or above 1200 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

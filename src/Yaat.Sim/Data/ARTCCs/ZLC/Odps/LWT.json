@@ -1,0 +1,925 @@
+{
+  "schema": 1,
+  "airport": "LWT",
+  "icao": "KLWT",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing left turn on heading 270° to intercept LWT R-032 to LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "8033f327cbe59c252d5f8074a7ac81b888c7ddc59abbbeade3ed4cd672ff6bbb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 270,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 270°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 212,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LWT",
+          "radial": 32,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LWT R-032 to LWT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb on heading 079° to 5700, then climbing right turn direct LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "201206fc34748b2f43280ba1cecb9c0f7d35a675b8acfb28458d93a84e2a83e8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 79,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 079° to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LWT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewistown Muni airport direct LWT VOR/DME",
+        "atOrAbove": 5900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewistown Muni airport direct LWT VOR/DME at or above 5900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb on heading 129° to 5300, then climbing right turn to intercept LWT R-122 to LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "920a98ab6f73726a9d3f1577a4b4ba4d31cadc82273261fecc9fc5f686c17f4f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 129,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 129° to 5300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 302,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LWT",
+          "radial": 122,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LWT R-122 to LWT VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewistown Muni airport direct LWT VOR/DME",
+        "atOrAbove": 5900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewistown Muni airport direct LWT VOR/DME at or above 5900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb on heading 207° to 4600, then climbing right turn to intercept LWT R-136 to LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "9d383499e4c1d1afdaa382eb4bcbc19c3cd3cc4b7e70a92f954619708abaa856",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 207,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 207° to 4600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 316,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LWT",
+          "radial": 136,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LWT R-136 to LWT VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb direct LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "00feccc87a302086d156ec17612ec44b440828af5b8dbee80e2394b45d66cc81",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LWT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb on heading 310° to intercept LWT R-025 to LWT VOR/DME. All aircraft, continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA for route of flight.",
+      "textHash": "5bfa25208bf2f01086078af987474ac32671c7bf0c6d97dbf9f2fd56fa26ffbe",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 310°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 205,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LWT",
+          "radial": 25,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LWT R-025 to LWT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LWT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 94,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LWT holding pattern (hold west, right turns, 094° inbound) to cross LWT VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LWT",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J70",
+              "toward": "DIK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "MLP",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "AXABE",
+              "mea": 11100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "UFXIT",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ANALE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CIWXU",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "MAW",
+  "icao": "KMAW",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "NC-3",
+  "procedures": [
+    {
+      "runway": "32",
+      "text": "Rwy 32, climb heading 317° to 900 before turning left.",
+      "textHash": "7815a777e92c8ebf2a0c732246742aeee7a9ef1867264f5f8223da1fbc49cf16",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 317,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 317° to 900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

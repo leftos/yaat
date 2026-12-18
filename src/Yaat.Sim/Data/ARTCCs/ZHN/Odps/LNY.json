@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "airport": "LNY",
+  "icao": "PHNY",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 033° to 1720 before turning left. Climb heading 300° or 180° to intercept route or airway, then continue as cleared. Maintain maximum 210K until turn is completed or for climb in visual conditions cross LNY VORTAC eastbound at or above 3700.",
+      "textHash": "268c5455e4a266956c1cf0eeb219337267e66bb03e0cf67b7aeefab03ac6dc8b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "or 180° to intercept route or airway | as cleared | Maintain",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 33,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1720,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 033° to 1720",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VM",
+          "turn": "L",
+          "heading": 300,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 210,
+          "source": "heading 300°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "LNY VORTAC",
+        "atOrAbove": 3700,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross LNY VORTAC eastbound at or above 3700.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 210,
+          "until": "until turn is completed"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb heading 213° to assigned altitude. Eastbound - climb westbound to cross LNY VORTAC eastbound at or above 2700 and climb as cleared. Westbound - climb direct LNY VORTAC then via assigned route.",
+      "textHash": "dbda7e4a025e61ba16386c56e8332158ff25dd73b4ae4b43904356380d77bc5d",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "westbound to cross LNY VORTAC eastbound | as cleared",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 213,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 213° at or above 2700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LNY VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "Eastbound",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Westbound",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    }
+  ]
+}

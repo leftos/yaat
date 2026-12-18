@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AKP",
+  "icao": "PAKP",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, use AKUMY RNAV DEPARTURE.",
+      "textHash": "a0358377c39e31abc36581948060aa135523ab28f2b6d63ab865ce348c4abe25",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "AKUMY",
+        "sidId": "AKUMY5"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

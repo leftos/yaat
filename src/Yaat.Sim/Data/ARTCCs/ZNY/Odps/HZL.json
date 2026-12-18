@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "airport": "HZL",
+  "icao": "KHZL",
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb on heading 104° to 2300 before proceeding on course.",
+      "textHash": "12a4b39384607b5e3f86e43ebf076599e2e24d4f6bbf9fb26fb313836ed1af63",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 104,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 104° to 2300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Hazleton Rgnl",
+        "atOrAbove": 2500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 10, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Hazleton Rgnl airport at or above 2500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "airport": "PLK",
+  "icao": "KPLK",
+  "artcc": "ZKC",
+  "cycle": "2612",
+  "volume": "NC-3",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb heading 117° to 1600 before proceeding on course.",
+      "textHash": "6ce0d9c5db97d621ff697c942afc892ea0062abade4aac08834969c6ca62733f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 117,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 117° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross M Graham Clark Downtown airport at or above 2200 before proceeding on course.",
+      "textHash": "e3548ed9a225788fc947f4c0ba8367df4033d29bcd6e433a330e45500f4fded1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "M Graham Clark Downtown",
+        "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 3
+        },
+        "text": "Climb in visual conditions to cross M Graham Clark Downtown airport at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "obtain ATC approval for climb in visual conditions when requesting IFR clearance"
+        }
+      ]
+    }
+  ]
+}

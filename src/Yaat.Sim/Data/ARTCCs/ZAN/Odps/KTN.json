@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "KTN",
+  "icao": "PAKT",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, use KETCHIKAN DEPARTURE.",
+      "textHash": "58f7505c48ad0a20535685a02c31a4a2f5e5d582bf20427f6fa30af116f8d4ba",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "KETCHIKAN",
+        "sidId": "CETK6"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, use SKOWL DEPARTURE.",
+      "textHash": "c1adebe388dc52246e5909821f0044bd9cd32997ff8f072ec0543f6e8c4012af",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SKOWL",
+        "sidId": "SKOWL2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

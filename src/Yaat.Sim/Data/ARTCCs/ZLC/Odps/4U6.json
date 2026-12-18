@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "airport": "4U6",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, for climb in visual conditions cross Circle Town County airport at or above 3400 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "117d42df81a1e2a921156096d7bbec494296919d0e94a9f94ee07bb612ab54c0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Circle Town County",
+        "atOrAbove": 3400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions cross Circle Town County airport at or above 3400 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

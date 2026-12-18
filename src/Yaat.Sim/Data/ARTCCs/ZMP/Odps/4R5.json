@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "4R5",
+  "icao": null,
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb heading 220° to 1200 before proceeding on course.",
+      "textHash": "526347aa4481e55bc33422a518da06ac32fb3e12823c7685bc6a9ad9e20529be",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

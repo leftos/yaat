@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "4V1",
+  "icao": null,
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use GOSIP DEPARTURE.",
+      "textHash": "5c1dc158f9b605a49b9cb1c30076a19c76cb79a1ba1a304a534ce17d870bae99",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "GOSIP",
+        "sidId": "GOSIP1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

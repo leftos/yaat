@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "airport": "CCB",
+  "icao": "KCCB",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing right turn. All aircraft climb direct PDZ VORTAC and hold (east, right turns, 258°, inbound), continue climb-in-hold to MEA for route of flight.",
+      "textHash": "25e1a8094c72e2d885c380ecc1b8e52d72a4ea70e933aaa7291e2d958159760f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 258,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (east, right turns, 258°, inbound) continue climb-in-hold to MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDZ",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J50",
+              "toward": "BOILE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "CIVET",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JUGLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "SETER",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "NIKKL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "TIFNI",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V197",
+              "toward": "POM",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "KNDAL",
+              "mea": 7000,
+              "mca": null,
+              "moca": 5300
+            },
+            {
+              "airway": "V388",
+              "toward": "RNDAL",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V442",
+              "toward": "RRIZE",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8100
+            },
+            {
+              "airway": "V8",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climbing left turn. All aircraft climb direct PDZ VORTAC and hold (east, right turns, 258°, inbound), continue climb-in-hold to MEA for route of flight.",
+      "textHash": "6e090b38eb0dfef84e2399cdaabb91338cbe9c4c0c1d5f42ef8d8a1fbb408e6c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 258,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (east, right turns, 258°, inbound) continue climb-in-hold to MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDZ",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J50",
+              "toward": "BOILE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "CIVET",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JUGLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "SETER",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "NIKKL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "TIFNI",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V197",
+              "toward": "POM",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "KNDAL",
+              "mea": 7000,
+              "mca": null,
+              "moca": 5300
+            },
+            {
+              "airway": "V388",
+              "toward": "RNDAL",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V442",
+              "toward": "RRIZE",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8100
+            },
+            {
+              "airway": "V8",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

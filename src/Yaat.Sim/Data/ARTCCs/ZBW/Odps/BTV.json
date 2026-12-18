@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "airport": "BTV",
+  "icao": "KBTV",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb heading 006° to 3200 before proceeding on course or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+      "textHash": "90f6ce9baa3c674f13e9f11f95bb9066fbbd8e7a0b9a2a6f3b7bb1418e79459b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 6,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 006° to 3200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Patrick Leahy Burlington Intl",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+      "textHash": "90318cf454885968d295ef8260b88c9fdf7d0fb43ab95ecc1b8e1dae8200b388",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Patrick Leahy Burlington Intl",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb heading 186° to 3200 before proceeding on course or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+      "textHash": "d2e25fd6552e7de8840d881e3e2afa825dd0100d85041bd4c6f2950c073fa933",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 186,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 186° to 3200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Patrick Leahy Burlington Intl",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 326° to 2400 before proceeding on course or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+      "textHash": "1bac1f3a154e2dfc585c68733f4edb391fda1e988953245607f4346ee61c88a7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 326,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 326° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Patrick Leahy Burlington Intl",
+        "atOrAbove": 3200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Patrick Leahy Burlington Intl airport at or above 3200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "airport": "GUP",
+  "icao": "KGUP",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, turn left. All aircraft climb direct GUP VORTAC. Departures via GUP R-190 CW R-242 climb on course. Departures via GUP R-243 CW R-189 climb in GUP holding pattern (SW, right turns, 047° inbound) to cross GUP at or above 9000.",
+      "textHash": "e4cc244994e5ff74452be29a9627ed156dabe125d28f78efc95a7523b57cc905",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GUP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GUP VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GUP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 47,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GUP holding pattern (SW, right turns, 047° inbound) to cross GUP at or above 9000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "via GUP R-190 CW R-242",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 190,
+            "to": 242,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "Departures via GUP R-243 CW R-189",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 243,
+            "to": 189,
+            "clockwise": true
+          }
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

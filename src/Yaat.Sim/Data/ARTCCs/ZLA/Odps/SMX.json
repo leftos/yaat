@@ -1,0 +1,687 @@
+{
+  "schema": 1,
+  "airport": "SMX",
+  "icao": "KSMX",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing left turn; All aircraft, climb direct GLJ VOR, then continue climb to airway MEA via GLJ R-300 to intercept MQO R-137 to MQO VORTAC. Cross MQO VORTAC at or above MEA/MCA for assigned route of flight.",
+      "textHash": "8f17cde19b8f4730f1dca71be366e190f95edb6d13103a40698d5128dbe51ff2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GLJ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GLJ VOR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 300,
+          "fix": null,
+          "navaid": "GLJ",
+          "radial": 300,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via GLJ R-300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 317,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MQO",
+          "radial": 137,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MQO R-137 to MQO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "MQO",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "MQO",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing left turn (do not exceed 230 KIAS until established northwest bound to GLJ VOR). All aircraft, climb direct GLJ VOR, then continue climb to airway MEA via GLJ R-300 to intercept MQO R-137 to MQO VORTAC. Cross MQO VORTAC at or above MEA/MCA for assigned route of flight.",
+      "textHash": "952addb334e7621e92877c3f2a9a9f24824db0f7bf284239ae550c1379d90d00",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GLJ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GLJ VOR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 300,
+          "fix": null,
+          "navaid": "GLJ",
+          "radial": 300,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via GLJ R-300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 317,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MQO",
+          "radial": 137,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MQO R-137 to MQO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "MQO",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "MQO",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 230,
+          "until": "until established northwest bound to GLJ VOR)"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb heading 294°. All aircraft, climb direct GLJ VOR, then continue climb to airway MEA via GLJ R-300 to intercept MQO R-137 to MQO VORTAC. Cross MQO VORTAC at or above MEA/MCA for assigned route of flight.",
+      "textHash": "f5a6114444391a718113086d0cc1181125bf3dfb8d7f380ec7c27a3f4f98d363",
+      "status": "partial",
+      "guards": [
+        "vm_before_leg"
+      ],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VM",
+          "turn": null,
+          "heading": 294,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 294°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GLJ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GLJ VOR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 300,
+          "fix": null,
+          "navaid": "GLJ",
+          "radial": 300,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via GLJ R-300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 317,
+          "fix": {
+            "ident": "MQO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MQO",
+          "radial": 137,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MQO R-137 to MQO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "MQO",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        },
+        {
+          "fix": "MQO",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T257",
+              "toward": "CALIS",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T257",
+              "toward": "RZS",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "WUNUL",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "PRB",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "JEDGI",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AVILA",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "FRAMS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

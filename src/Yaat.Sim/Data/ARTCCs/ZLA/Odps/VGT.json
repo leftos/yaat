@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "VGT",
+  "icao": "KVGT",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use BOULDER CITY DEPARTURE.",
+      "textHash": "e48aaa383895152771ad49e271be46427d2048a7750ab68913aafff847e9c2af",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "BOULDER CITY",
+        "sidId": "BLD1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "airport": "PIM",
+  "icao": "KPIM",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climbing left turn heading 360° to 2400 before turning east or for climb in visual conditions cross Harris County airport at or above 1900 before proceeding on course.",
+      "textHash": "9308d2b864f9b37f2b46288f4ab68d4005afb171a14c0af244d97313030bc3d3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 360° to 2400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "east",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Harris County",
+        "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1100,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Harris County airport at or above 1900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

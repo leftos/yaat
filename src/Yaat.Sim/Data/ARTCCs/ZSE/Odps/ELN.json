@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "airport": "ELN",
+  "icao": "KELN",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing left turn direct ELN VOR/DME. All aircraft, continue climbing in the ELN VOR/DME holding pattern (West, right turns, 087° inbound) to MEA/MOCA for route of flight.",
+      "textHash": "46f386130a9b64a8da7719555a827776e915c8b4de1aa6cdbddf9f398983955c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ELN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MOCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 87,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climbing in the ELN VOR/DME holding pattern (West, right turns, 087° inbound) to MEA/MOCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ELN",
+          "symbol": "MEA/MOCA",
+          "segments": [
+            {
+              "airway": "V187",
+              "toward": "FEBUS",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "THICK",
+              "mea": 10000,
+              "mca": 6700,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "BEEZR",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7200
+            },
+            {
+              "airway": "V2",
+              "toward": "BOVYA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "AYISO",
+              "mea": 8900,
+              "mca": 6800,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "CIDOG",
+              "mea": 5900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V336",
+              "toward": "ICEBE",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V468",
+              "toward": "KADSE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing right turn direct ELN VOR/DME. All aircraft, continue climbing in the ELN VOR/DME holding pattern (West, right turns, 087° inbound) to MEA/MOCA for route of flight.",
+      "textHash": "fe036b4c10475034341d3cc033d56a12b886a55b47ac625365cd4e2398ba60cd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ELN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MOCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 87,
+            "turn": "R",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climbing in the ELN VOR/DME holding pattern (West, right turns, 087° inbound) to MEA/MOCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ELN",
+          "symbol": "MEA/MOCA",
+          "segments": [
+            {
+              "airway": "V187",
+              "toward": "FEBUS",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "THICK",
+              "mea": 10000,
+              "mca": 6700,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "BEEZR",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7200
+            },
+            {
+              "airway": "V2",
+              "toward": "BOVYA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "AYISO",
+              "mea": 8900,
+              "mca": 6800,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "CIDOG",
+              "mea": 5900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V336",
+              "toward": "ICEBE",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V468",
+              "toward": "KADSE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

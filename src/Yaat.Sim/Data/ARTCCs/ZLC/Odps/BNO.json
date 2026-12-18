@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "airport": "BNO",
+  "icao": "KBNO",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing right turn, thence... ...all aircraft departing on ILR R-072 CW R-209, climb on course. All others climb on ILR R-123 within 10 NM to cross ILR VOR/ DME at or above 5000.",
+      "textHash": "da44174468f19023dc575732b80cd6937fcbfa7bc57d96216be7367cd21b8f7c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 303,
+          "fix": {
+            "ident": "ILR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ILR",
+          "radial": 123,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ILR R-123 to cross ILR VOR/DME at or above 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on ILR R-072 CW R-209",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "R",
+          "cross": null,
+          "sector": {
+            "from": 72,
+            "to": 209,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "within_nm": "10"
+        }
+      ]
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb to 4600 via heading 117°, thence... ...all aircraft departing on ILR R-072 CW R-209, climb on course. All others climb on ILR R-123 within 10 NM to cross ILR VOR/ DME at or above 5000.",
+      "textHash": "a483b9c3d40465d23cc2edb460e3cf32bbdf625866b3254caab6cbbeb8280038",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 117,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 117°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 303,
+          "fix": {
+            "ident": "ILR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ILR",
+          "radial": 123,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ILR R-123 to cross ILR VOR/DME at or above 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on ILR R-072 CW R-209",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 72,
+            "to": 209,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "within_nm": "10"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwys 21, 30, climbing left turn, thence… ...all aircraft departing on ILR R-072 CW R-209, climb on course. All others climb on ILR R-123 within 10 NM to cross ILR VOR/ DME at or above 5000.",
+      "textHash": "a1260660935b31b721d21e25ed58505453bc30f9bbf604ae3638c4bf3a0cdf16",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 303,
+          "fix": {
+            "ident": "ILR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ILR",
+          "radial": 123,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ILR R-123 to cross ILR VOR/DME at or above 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on ILR R-072 CW R-209",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "L",
+          "cross": null,
+          "sector": {
+            "from": 72,
+            "to": 209,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "within_nm": "10"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 21, 30, climbing left turn, thence… ...all aircraft departing on ILR R-072 CW R-209, climb on course. All others climb on ILR R-123 within 10 NM to cross ILR VOR/ DME at or above 5000.",
+      "textHash": "a1260660935b31b721d21e25ed58505453bc30f9bbf604ae3638c4bf3a0cdf16",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 303,
+          "fix": {
+            "ident": "ILR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ILR",
+          "radial": 123,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on ILR R-123 to cross ILR VOR/DME at or above 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on ILR R-072 CW R-209",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "L",
+          "cross": null,
+          "sector": {
+            "from": 72,
+            "to": 209,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "within_nm": "10"
+        }
+      ]
+    }
+  ]
+}

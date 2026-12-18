@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "MMI",
+  "icao": "KMMI",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb on heading 022° to 2200 before turning right.",
+      "textHash": "cce1b765203ac657ce3ee2d558c3d5bbd32388a264e8c7abe82ff7f18edfd95d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 22,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 022° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "McMinn County",
+        "atOrAbove": 2500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross McMinn County airport at or above 2500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb on heading 202° to 1900 before turning left.",
+      "textHash": "5fc8c820c42d5cbe4007248c2d3f93275403b5663f9152a503b02b5bcdfc4f06",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 202,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 202° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "McMinn County",
+        "atOrAbove": 2500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross McMinn County airport at or above 2500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

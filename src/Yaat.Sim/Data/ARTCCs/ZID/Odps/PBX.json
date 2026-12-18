@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "PBX",
+  "icao": "KPBX",
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, for climb in visual conditions: cross Pike County/Hatcher Fld airport at or above 2300 before proceeding on course.",
+      "textHash": "3cb0181f4f2cc0febe66a30450a85c95278ed28e79c1a0b08e3319cd73a879ba",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Pike County/Hatcher Fld",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Pike County/Hatcher Fld airport at or above 2300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

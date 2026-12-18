@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "airport": "BVS",
+  "icao": "KBVS",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing right turn heading 245° to intercept CVV VOR/DME R-022 thence… ...to CVV VOR/DME, climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA for route of flight.",
+      "textHash": "76ee2f514bab943b112f61fdbc277d0c049873258bdb3d20773408fd1c3211e7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 245,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 245°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 202,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CVV",
+          "radial": 22,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CVV VOR/DME R-022 to CVV VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CVV",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T355",
+              "toward": "WUMOX",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T355",
+              "toward": "ZONUV",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "DIGGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": 2600
+            },
+            {
+              "airway": "V287",
+              "toward": "PAE",
+              "mea": 3000,
+              "mca": null,
+              "moca": 1800
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb heading 220° to 1500, then intercept CVV R-014, thence… ...to CVV VOR/DME, climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA for route of flight.",
+      "textHash": "e020001738fd8d992fe1aea052650e26be82d0bc2b42af064e1c92a58d860b44",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220° to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 194,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CVV",
+          "radial": 14,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept CVV R-014 to CVV VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CVV",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T355",
+              "toward": "WUMOX",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T355",
+              "toward": "ZONUV",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "DIGGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": 2600
+            },
+            {
+              "airway": "V287",
+              "toward": "PAE",
+              "mea": 3000,
+              "mca": null,
+              "moca": 1800
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb heading 290° to 1000, then climbing left turn on heading 165° to intercept CVV R-015, thence… ...to CVV VOR/DME, climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA for route of flight.",
+      "textHash": "a970e3beb6dd2338654fb117fbaf761455ed250212ea1fadd393f75abf648c4e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 290,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 290° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 165,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 165°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 195,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CVV",
+          "radial": 15,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CVV R-015 to CVV VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CVV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold south, left turns, 346° inbound) to cross CVV VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CVV",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T355",
+              "toward": "WUMOX",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T355",
+              "toward": "ZONUV",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "DIGGN",
+              "mea": 5000,
+              "mca": null,
+              "moca": 2600
+            },
+            {
+              "airway": "V287",
+              "toward": "PAE",
+              "mea": 3000,
+              "mca": null,
+              "moca": 1800
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

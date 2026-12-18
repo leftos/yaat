@@ -1,0 +1,694 @@
+{
+  "schema": 1,
+  "airport": "AWO",
+  "icao": "KAWO",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing right turn direct WATON LOM, or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence... ...aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+      "textHash": "d8ca893949512e0adbfc779d752071bbc23a6002555e1754e50c3a0804d3bc8a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct WATON LOM",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 342,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Arlington Muni",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence …  … aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 161,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on 161° course to WATON LOM",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 342,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb direct WATON LOM, or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence... ...aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+      "textHash": "1d1d62a1939f25f10b7a803fac7c27555247756b15c6bf8dbc622191c0e4867d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct WATON LOM",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 342,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Arlington Muni",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence …  … aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 161,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on 161° course to WATON LOM",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 342,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing left turn on 113° course to WATON LOM, or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence... ...aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+      "textHash": "54af095cb5b9cc2d0471a4db1e106417b48d4d7c08d753f99860d7302445a120",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 113,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on 113° course to WATON LOM",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 342,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Arlington Muni",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence …  … aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 161,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on 161° course to WATON LOM",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 342,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climbing left turn on 134° course to WATON LOM, or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence... ...aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+      "textHash": "ca64dad203fc9542fceb2d4c97f9e62c5c436659bef06a72b0b2063e99e5a872",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 134,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on 134° course to WATON LOM",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WATON",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 342,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Arlington Muni",
+        "atOrAbove": 1200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions, cross Arlington Muni at or above 1200 then proceed on 161° course to WATON LOM, thence …  … aircraft departing WATON LOM on bearings 150° CW 340° from WATON LOM climb on course. Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM, climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 161,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on 161° course to WATON LOM",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "WATON",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 342,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb in holding pattern (South, left turns, 342° inbound) to cross WATON LOM at or above 4500",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing WATON LOM on bearings 150° CW 340° from WATON LOM",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "Aircraft departing WATON LOM on bearings 340° CW 150° from WATON LOM",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

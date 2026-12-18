@@ -1,0 +1,650 @@
+{
+  "schema": 1,
+  "airport": "BYI",
+  "icao": "KBYI",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwys 2, 6, climbing left turn direct BYI VOR/DME, continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA for route of flight.",
+      "textHash": "ee54b323a08013f2aabc5d0395f55ce768c548d577b8d5256503d26e00e41890",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BYI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BYI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "Q154",
+              "toward": "PIMIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q154",
+              "toward": "VELUY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V101",
+              "toward": "MALTT",
+              "mea": 11400,
+              "mca": 9300,
+              "moca": 7400
+            },
+            {
+              "airway": "V101",
+              "toward": "REAPS",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V231",
+              "toward": "MENIN",
+              "mea": 9500,
+              "mca": null,
+              "moca": 7000
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "JALIK",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "ACFIJ",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HAZZL",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "MEDEA",
+              "mea": 8400,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V444",
+              "toward": "SHONE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "6",
+      "text": "Rwys 2, 6, climbing left turn direct BYI VOR/DME, continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA for route of flight.",
+      "textHash": "ee54b323a08013f2aabc5d0395f55ce768c548d577b8d5256503d26e00e41890",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BYI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BYI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "Q154",
+              "toward": "PIMIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q154",
+              "toward": "VELUY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V101",
+              "toward": "MALTT",
+              "mea": 11400,
+              "mca": 9300,
+              "moca": 7400
+            },
+            {
+              "airway": "V101",
+              "toward": "REAPS",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V231",
+              "toward": "MENIN",
+              "mea": 9500,
+              "mca": null,
+              "moca": 7000
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "JALIK",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "ACFIJ",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HAZZL",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "MEDEA",
+              "mea": 8400,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V444",
+              "toward": "SHONE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 20, 24, climbing right turn direct BYI VOR/DME, continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA for route of flight.",
+      "textHash": "676c5608bebbcc9a0d9442a2b6fd36bfaaaa7d8a024c8a6d744578613a8367ec",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BYI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BYI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "Q154",
+              "toward": "PIMIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q154",
+              "toward": "VELUY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V101",
+              "toward": "MALTT",
+              "mea": 11400,
+              "mca": 9300,
+              "moca": 7400
+            },
+            {
+              "airway": "V101",
+              "toward": "REAPS",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V231",
+              "toward": "MENIN",
+              "mea": 9500,
+              "mca": null,
+              "moca": 7000
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "JALIK",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "ACFIJ",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HAZZL",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "MEDEA",
+              "mea": 8400,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V444",
+              "toward": "SHONE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwys 20, 24, climbing right turn direct BYI VOR/DME, continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA for route of flight.",
+      "textHash": "676c5608bebbcc9a0d9442a2b6fd36bfaaaa7d8a024c8a6d744578613a8367ec",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BYI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BYI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 125,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BYI VOR/DME holding pattern (hold NW, right turns, 125° inbound) to cross BYI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BYI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "Q154",
+              "toward": "PIMIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q154",
+              "toward": "VELUY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V101",
+              "toward": "MALTT",
+              "mea": 11400,
+              "mca": 9300,
+              "moca": 7400
+            },
+            {
+              "airway": "V101",
+              "toward": "REAPS",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V231",
+              "toward": "MENIN",
+              "mea": 9500,
+              "mca": null,
+              "moca": 7000
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "JALIK",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "ACFIJ",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HAZZL",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "MEDEA",
+              "mea": 8400,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V444",
+              "toward": "SHONE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

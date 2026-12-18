@@ -1,0 +1,399 @@
+{
+  "schema": 1,
+  "airport": "HMT",
+  "icao": "KHMT",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climbing left turn direct HDF VOR thence... …continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA for route of flight.",
+      "textHash": "168ff7cd44de21cb5976d346599b3739f64df83477c30fd3cb22355ef5764d95",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HDF VOR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 315,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "HDF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V283",
+              "toward": "ACINS",
+              "mea": 10700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V283",
+              "toward": "FRETS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "BANDS",
+              "mea": 13000,
+              "mca": 11200,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "FRETS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V587",
+              "toward": "ACINS",
+              "mea": 10700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Hemet-Ryan",
+        "atOrAbove": 3100,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 5, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Hemet-Ryan airport westbound at or above 3100 then proceed direct HDF VOR and continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "HDF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct HDF VOR",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "HDF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 315,
+              "turn": "R",
+              "side": "SE"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb heading 230° to 3000 then right turn direct HDF VOR thence… …continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA for route of flight.",
+      "textHash": "455d0d1979d8fd68d410b633030662eb0d92503941ad35ff96f5c5995c0b6b69",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 230,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 230° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HDF VOR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HDF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 315,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "HDF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V283",
+              "toward": "ACINS",
+              "mea": 10700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V283",
+              "toward": "FRETS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "BANDS",
+              "mea": 13000,
+              "mca": 11200,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "FRETS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V587",
+              "toward": "ACINS",
+              "mea": 10700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Hemet-Ryan",
+        "atOrAbove": 3100,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 5, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Hemet-Ryan airport westbound at or above 3100 then proceed direct HDF VOR and continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "HDF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct HDF VOR",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "HDF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 315,
+              "turn": "R",
+              "side": "SE"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in HDF holding pattern (hold SE, right turn, 315° inbound) to cross HDF VOR at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

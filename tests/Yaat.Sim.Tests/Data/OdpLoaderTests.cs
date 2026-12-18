@@ -6,7 +6,7 @@ using Yaat.Sim.Data.Odps;
 namespace Yaat.Sim.Tests.Data;
 
 /// <summary>
-/// The committed ZOA obstacle departure files (<c>Data/ARTCCs/ZOA/Odps</c>) and the warning fixtures (<c>TestData/Odps</c>), read
+/// The committed obstacle departure files of every ARTCC (<c>Data/ARTCCs/{ARTCC}/Odps</c>) and the warning fixtures (<c>TestData/Odps</c>), read
 /// through <see cref="OdpLoader"/> and <see cref="OdpCatalog"/>.
 /// </summary>
 public sealed class OdpLoaderTests
@@ -151,8 +151,20 @@ public sealed class OdpLoaderTests
             }
         }
 
+        int odpsFolders = Directory.EnumerateDirectories(ShippedArtccs).Count(artccDir => Directory.Exists(Path.Combine(artccDir, "Odps")));
+        Assert.True(odpsFolders > 10, $"only {odpsFolders} ARTCC folders under {ShippedArtccs} have an Odps folder");
         Assert.Empty(catalog.Warnings);
         Assert.Empty(unresolved);
+    }
+
+    [Fact]
+    public void Nulato_ReservedDeviceNameFile_LoadsUnderItsIdent()
+    {
+        // NUL is a reserved Windows device name, so Nulato's sidecar ships as ZAN/Odps/NUL_.json.
+        OdpAirport? nul = NavigationDatabase.Instance.Odps.For("NUL");
+
+        Assert.NotNull(nul);
+        Assert.Equal("NUL", nul.Airport);
     }
 
     [Fact]

@@ -2,7 +2,7 @@
 
 ## Obstacle departures and VCOA on the takeoff clearance
 
-At ZOA airports whose obstacle departure procedure is published only as text, the pilot now flies it on `CTO ODP{runway}`: headings, turns, radials to fixes, climbs in a holding pattern and "Use … DEPARTURE" referrals, then on course. `CTO VCOA{runway}` has the pilot climb in circles over the airport, within the published visibility, to the crossing altitude before going on course.
+At airports in every ARTCC whose obstacle departure procedure is published only as text, the pilot now flies it on `CTO ODP{runway}`: headings, turns, radials to fixes, climbs in a holding pattern and "Use … DEPARTURE" referrals, then on course. `CTO VCOA{runway}` has the pilot climb in circles over the airport, within the published visibility, to the crossing altitude before going on course.
 
 The Cleared for takeoff flyout offers both where the sim would accept them, and a clearance the procedure cannot fly (a filed altitude below its climb, weather below the VCOA minimums) is refused with the reason.
 

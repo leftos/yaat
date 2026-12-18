@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "airport": "BKF",
+  "icao": "KBKF",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departure NA. Use published departure procedures for obstacle avoidance.",
+      "textHash": "13a7c50a9ec26b407bd55143c5ac81fc1e8e3a887dc891608845c0c4ab94aba1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "use_published_departure": "Use published departure procedures for obstacle avoidance"
+        }
+      ]
+    }
+  ]
+}

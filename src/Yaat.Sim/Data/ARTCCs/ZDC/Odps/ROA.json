@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "airport": "ROA",
+  "icao": "KROA",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb on heading 058° to 3200 before proceeding on course.",
+      "textHash": "0fc86e1402fe9002172b936f281543586c1f6713c4ac5a2daf867395c955d3a0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 58,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 058° to 3200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Roanoke/Blacksburg Rgnl (Woodrum Fld)",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Roanoke/Blacksburg Rgnl (Woodrum Fld) at or above 3600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb on heading 156° to 3000 before proceeding on course.",
+      "textHash": "22a312f037d96175073b23a17d2685347225a3698a6be6bbc7d65a241111f9ef",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 156,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 156° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Roanoke/Blacksburg Rgnl (Woodrum Fld)",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Roanoke/Blacksburg Rgnl (Woodrum Fld) at or above 3600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb on heading 238° to 3000 before proceeding on course.",
+      "textHash": "9a09970de8fbc6a8f3938e57e16c5ad9a18100dbf72daad878b046e50d9d56db",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 238,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 238° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Roanoke/Blacksburg Rgnl (Woodrum Fld)",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Roanoke/Blacksburg Rgnl (Woodrum Fld) at or above 3600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

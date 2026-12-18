@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "airport": "COD",
+  "icao": "KCOD",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb on heading 041° to 5900, then climbing left turn to intercept COD R-171 to COD VOR/DME.",
+      "textHash": "99a5c50912822b753da0ecb097fd03321950bff59bb45873ee9b2b369e65b74a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 41,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 041° to 5900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 351,
+          "fix": {
+            "ident": "COD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "COD",
+          "radial": 171,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept COD R-171 to COD VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Yellowstone Rgnl",
+        "atOrAbove": 9400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4400,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Yellowstone Rgnl at or above 9400, then on COD R-189 to COD VOR/DME to cross COD VOR/DME at or above MEA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 9,
+            "fix": {
+              "ident": "COD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "COD",
+            "radial": 189,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on COD R-189 to COD VOR/DME to cross COD VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb on heading 221° to 6600, then climbing left turn to intercept COD R-180 to COD VOR/DME.",
+      "textHash": "bdad9b24c5fb80e79ec50fa1e006f48dbc89637ee5a689598c54807ff69aca9e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 221,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 221° to 6600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 0,
+          "fix": {
+            "ident": "COD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "COD",
+          "radial": 180,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept COD R-180 to COD VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Yellowstone Rgnl",
+        "atOrAbove": 9400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4400,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Yellowstone Rgnl at or above 9400, then on COD R-189 to COD VOR/DME to cross COD VOR/DME at or above MEA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 9,
+            "fix": {
+              "ident": "COD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "COD",
+            "radial": 189,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on COD R-189 to COD VOR/DME to cross COD VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

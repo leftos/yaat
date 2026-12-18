@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "UDD",
+  "icao": "KUDD",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use BERMUDA DUNES DEPARTURE.",
+      "textHash": "0c5814e13a4a7da227a7455fb36ddf0675e775c627de269ea55c7665d32a9aa6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "BERMUDA DUNES",
+        "sidId": "KUDD1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "airport": "12N",
+  "icao": null,
+  "artcc": "ZNY",
+  "cycle": "2612",
+  "volume": "NE-2",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb heading 034° to 1200 before proceeding on course.",
+      "textHash": "4462dd247ee9ec410c64df97ccd43eb4ce83e19a68c43581f94e32d9ee1284b9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 34,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 034° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climbing right turn on a heading between 270° CW to 030° from DER to 1700 before proceeding on course. Do not exceed 150K until reaching 1700’ MSL.",
+      "textHash": "c74c9b2ea0500e4e80e9ad3727aacfafbd7253d6a27a5253cd6d4804b49f6aea",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 270,
+        "to": 30,
+        "clockwise": true,
+        "turn": "R",
+        "altitude": {
+          "atOrAbove": 1700,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Aeroflex/Andover",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 1.5
+        },
+        "text": "Rwy 21, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Aeroflex/Andover airport at or above 1800 before proceeding on course. Do not exceed 180K until reaching 1800’ MSL.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
+          {
+            "speed_max_kias": 180,
+            "until": "until reaching 1800' MSL"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 150,
+          "until": "until reaching 1700' MSL"
+        }
+      ]
+    }
+  ]
+}

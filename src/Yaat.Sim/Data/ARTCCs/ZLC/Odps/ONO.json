@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "airport": "ONO",
+  "icao": "KONO",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb on a heading between 033° CW 145° from DER, or min climb of 270’ per NM to 3600 for all other courses.",
+      "textHash": "ea1c721c5da04616d1000b55ea1b3abca7e3b7184a97d2de4ab5dc7781e933ab",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 33,
+        "to": 145,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ontario",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ontario airport at or above 3300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 270,
+            "to": 3600,
+            "for": "all other courses"
+          }
+        }
+      ]
+    }
+  ]
+}

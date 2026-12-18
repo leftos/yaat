@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "airport": "DDH",
+  "icao": "KDDH",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climbing left turn direct CAM VOR/DME, continue climb-in-hold (North, right turns, 160° inbound) to 4400 before proceeding on course or... ...for climb in visual conditions: cross William H Morse State airport at or above 3300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "e93a404b5b3712acf0a8747dbf958241645f94f65af2358717bb014b3ad5367f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CAM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CAM VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CAM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4400,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 160,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (North, right turns, 160° inbound) to 4400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "William H Morse State",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or … … for climb in visual conditions: cross William H Morse State airport at or above 3300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climbing right turn direct CAM VOR/DME, continue climb-in-hold (North, right turns, 160° inbound) to 4400 before proceeding on course or... ...for climb in visual conditions: cross William H Morse State airport at or above 3300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "cc569b8b6a29d49dffaff0e073e0b9b0fe154c00f18bd5bdb36ff1e1999b6191",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CAM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CAM VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CAM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4400,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 160,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (North, right turns, 160° inbound) to 4400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "William H Morse State",
+        "atOrAbove": 3300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or … … for climb in visual conditions: cross William H Morse State airport at or above 3300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

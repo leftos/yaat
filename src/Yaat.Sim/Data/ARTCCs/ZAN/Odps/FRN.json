@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "airport": "FRN",
+  "icao": "PAFR",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "NOTE: NOT FOR CIVIL USE.",
+      "textHash": "1fe8676451ba2dd95c5b944339c7e55ff7dca848a91c632e60015008a0be08e7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "caution": "NOT FOR CIVIL USE"
+        }
+      ]
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, OIS 40:1 evaluation at DER begins at 0’, climbing left turn direct BGQ VORTAC. Maintain ATC assigned altitude.",
+      "textHash": "70007370e82d7b6dbf83a00229fa7c8c540f6459b8957b0ad84e65669bb47acb",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "OIS 40 | 1 evaluation at DER begins at 0'",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BGQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    }
+  ]
+}

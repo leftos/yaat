@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "airport": "FLG",
+  "icao": "KFLG",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, turn right, aircraft departing FLG VOR/DME R-160 CW R-175 climb on course. All others climb southbound on FLG VOR/DME R-172 to 9000, then climbing left turn direct FLG VOR/DME.",
+      "textHash": "7101492d254cab29f29ab388d654914da4868bdebd4069ae78b7a4d2b3bc40ee",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 172,
+          "fix": null,
+          "navaid": "FLG",
+          "radial": 172,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "southbound on FLG VOR/DME R-172 to 9000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct FLG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing FLG VOR/DME R-160 CW R-175",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "R",
+          "cross": null,
+          "sector": {
+            "from": 160,
+            "to": 175,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, turn left, aircraft departing FLG VOR/DME R-160 CW R-175 climb on course. All others climb southbound on FLG VOR/DME R-172 to 9000, then climbing left turn direct FLG VOR/DME.",
+      "textHash": "a01a5504b22e573b90d079cf06ca06e8675e6524d66625b73ff8f09844b629dd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "L",
+          "heading": null,
+          "course": 172,
+          "fix": null,
+          "navaid": "FLG",
+          "radial": 172,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "southbound on FLG VOR/DME R-172 to 9000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct FLG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing FLG VOR/DME R-160 CW R-175",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": "L",
+          "cross": null,
+          "sector": {
+            "from": 160,
+            "to": 175,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

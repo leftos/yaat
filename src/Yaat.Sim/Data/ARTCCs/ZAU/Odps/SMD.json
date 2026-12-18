@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "airport": "SMD",
+  "icao": "KSMD",
+  "artcc": "ZAU",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb on heading between 133° CW to 185° from DER or climb on heading between 313° CW to 133° from DER to 2700 before proceeding on course or min. climb of 250’ per NM to 2000 for all other courses.",
+      "textHash": "51aba23a83a0ef8524be162c87e4a1409366ee50ab5c00d7c27ab6c6e5f810e9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 133,
+        "to": 185,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [
+        {
+          "from": 313,
+          "to": 133,
+          "clockwise": true,
+          "turn": null,
+          "altitude": {
+            "atOrAbove": 2700,
+            "atOrBelow": null
+          },
+          "leg": 0,
+          "speedMaxKias": null
+        }
+      ],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 250,
+            "to": 2000,
+            "for": "all other courses"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb on heading 236° to 1900 before proceeding on course.",
+      "textHash": "25fa86f21daf5493572a11dcaeeb5724f86fe8d122249ab2a11fdd56c8693883",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 236,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 236° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb on heading between 313° CW to 133° from DER or climb on heading between 250° CW to 313° from DER to 2700 before proceeding on course or min. climb of 250’ per NM to 1900 for all other courses.",
+      "textHash": "157822abf9abddc242a37b328349b62af53d04a818b5b440d2fa987eb1e2f47a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 313,
+        "to": 133,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [
+        {
+          "from": 250,
+          "to": 313,
+          "clockwise": true,
+          "turn": null,
+          "altitude": {
+            "atOrAbove": 2700,
+            "atOrBelow": null
+          },
+          "leg": 0,
+          "speedMaxKias": null
+        }
+      ],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 250,
+            "to": 1900,
+            "for": "all other courses"
+          }
+        }
+      ]
+    }
+  ]
+}

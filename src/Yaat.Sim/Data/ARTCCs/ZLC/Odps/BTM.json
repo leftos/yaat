@@ -1,0 +1,621 @@
+{
+  "schema": 1,
+  "airport": "BTM",
+  "icao": "KBTM",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climbing right turn direct CPN VOR/DME, thence... ...continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA for route of flight.",
+      "textHash": "acaf42b03d8e59983f1bb07ec1e7bb6af9ef58afbae8cce70a6aa2816ba85665",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CPN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V113",
+              "toward": "NUNZU",
+              "mea": 13000,
+              "mca": null,
+              "moca": 10800
+            },
+            {
+              "airway": "V113",
+              "toward": "SLIPP",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "DIVID",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "GLUES",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "HIA",
+              "mea": 10500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "UBIJO",
+              "mea": 13000,
+              "mca": null,
+              "moca": 11300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "MARRG",
+        "atOrAbove": 8900,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 15, 30, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross MARRG westbound at or above 8900 then via CPN VOR/DME R-097 to CPN VOR/DME, continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 277,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 97,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via CPN VOR/DME R-097 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb heading 315° to intercept CPN VOR/DME R-082 to CPN VOR/DME, thence... ...continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA for route of flight.",
+      "textHash": "afb97ba5705de63a8152bede1c5997d4cd54d585fee3e3939f3607c199c2b185",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 315,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 315°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 262,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 82,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CPN VOR/DME R-082 to CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CPN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V113",
+              "toward": "NUNZU",
+              "mea": 13000,
+              "mca": null,
+              "moca": 10800
+            },
+            {
+              "airway": "V113",
+              "toward": "SLIPP",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "DIVID",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "GLUES",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "HIA",
+              "mea": 10500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "UBIJO",
+              "mea": 13000,
+              "mca": null,
+              "moca": 11300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "MARRG",
+        "atOrAbove": 8900,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 15, 30, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross MARRG westbound at or above 8900 then via CPN VOR/DME R-097 to CPN VOR/DME, continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 277,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 97,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via CPN VOR/DME R-097 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 335° to 6300 before turning left direct to CPN VOR/DME, thence... ...continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA for route of flight.",
+      "textHash": "daedd0c40a32d9c82fba5f06e28fe1532777fae276fac334fa9ef59f7accb88a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 335,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 335° to 6300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CPN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V113",
+              "toward": "NUNZU",
+              "mea": 13000,
+              "mca": null,
+              "moca": 10800
+            },
+            {
+              "airway": "V113",
+              "toward": "SLIPP",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "DIVID",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "GLUES",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "HIA",
+              "mea": 10500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "UBIJO",
+              "mea": 13000,
+              "mca": null,
+              "moca": 11300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "MARRG",
+        "atOrAbove": 8900,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 15, 30, 33, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross MARRG westbound at or above 8900 then via CPN VOR/DME R-097 to CPN VOR/DME, continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 277,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 97,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via CPN VOR/DME R-097 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in CPN VOR/DME holding pattern (hold N, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

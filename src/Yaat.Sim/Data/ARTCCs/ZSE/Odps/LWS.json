@@ -1,0 +1,662 @@
+{
+  "schema": 1,
+  "airport": "LWS",
+  "icao": "KLWS",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwys 8, 12, 26, 30, climbing left turn direct MQG VOR/DME, continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "260c28abe4f12f3c0b203753398a07e31fb60797485948a0ab88859e1a79bc26",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MQG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 66,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "PETEZ",
+              "mea": 6100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "POTOR",
+              "mea": 6100,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V182",
+              "toward": "LEZLE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6200
+            },
+            {
+              "airway": "V187",
+              "toward": "PETEZ",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "POTOR",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "V253",
+              "toward": "PIYOL",
+              "mea": 12000,
+              "mca": 6400,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "ZATIP",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewiston/Nez Perce County",
+        "atOrAbove": 3800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 12, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewiston/Nez Perce County airport at or above 3800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwys 8, 12, 26, 30, climbing left turn direct MQG VOR/DME, continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "260c28abe4f12f3c0b203753398a07e31fb60797485948a0ab88859e1a79bc26",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MQG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 66,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "PETEZ",
+              "mea": 6100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "POTOR",
+              "mea": 6100,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V182",
+              "toward": "LEZLE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6200
+            },
+            {
+              "airway": "V187",
+              "toward": "PETEZ",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "POTOR",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "V253",
+              "toward": "PIYOL",
+              "mea": 12000,
+              "mca": 6400,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "ZATIP",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewiston/Nez Perce County",
+        "atOrAbove": 3800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 12, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewiston/Nez Perce County airport at or above 3800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 8, 12, 26, 30, climbing left turn direct MQG VOR/DME, continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "260c28abe4f12f3c0b203753398a07e31fb60797485948a0ab88859e1a79bc26",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MQG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 66,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "PETEZ",
+              "mea": 6100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "POTOR",
+              "mea": 6100,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V182",
+              "toward": "LEZLE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6200
+            },
+            {
+              "airway": "V187",
+              "toward": "PETEZ",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "POTOR",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "V253",
+              "toward": "PIYOL",
+              "mea": 12000,
+              "mca": 6400,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "ZATIP",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewiston/Nez Perce County",
+        "atOrAbove": 3800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 12, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewiston/Nez Perce County airport at or above 3800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 8, 12, 26, 30, climbing left turn direct MQG VOR/DME, continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "260c28abe4f12f3c0b203753398a07e31fb60797485948a0ab88859e1a79bc26",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MQG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MQG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 66,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in MQG holding pattern (hold SW, left turns, 066° inbound) to cross MQG VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MQG",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "PETEZ",
+              "mea": 6100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T317",
+              "toward": "POTOR",
+              "mea": 6100,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V182",
+              "toward": "LEZLE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6200
+            },
+            {
+              "airway": "V187",
+              "toward": "PETEZ",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "POTOR",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "V253",
+              "toward": "PIYOL",
+              "mea": 12000,
+              "mca": 6400,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "CLOVA",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V520",
+              "toward": "ZATIP",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lewiston/Nez Perce County",
+        "atOrAbove": 3800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 12, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lewiston/Nez Perce County airport at or above 3800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

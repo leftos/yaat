@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "airport": "EAA",
+  "icao": "PAEG",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb heading 266° to 6700 before proceeding on course. …for climb in visual conditions, cross Eagle airport at or above 4800 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "c5c163a3ee8e60cd5411f4ca755850ad3dd78d892ed008eeed580955af3dffa6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 266,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 266° to 6700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Eagle",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions, cross Eagle airport at or above 4800 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

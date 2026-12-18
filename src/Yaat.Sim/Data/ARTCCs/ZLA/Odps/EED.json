@@ -1,0 +1,765 @@
+{
+  "schema": 1,
+  "airport": "EED",
+  "icao": "KEED",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb heading 015° to 1700, then climbing right turn direct EED VORTAC, thence... ...climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA for route of flight before proceeding on course. Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "8c02a7366836990415c95614b0eabdf4be100dad8f1a891ce37b9c37dafcaf2c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 15,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 015° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 139,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Needles",
+        "atOrAbove": 3400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "11",
+      "text": "Rwys 11, 20, climbing left turn direct EED VORTAC, thence... ...climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA for route of flight before proceeding on course. Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "450adb7353ab5b4e68b28728af554605dc2ee7771863b798a8378af1d9cf59c4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 139,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Needles",
+        "atOrAbove": 3400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 11, 20, climbing left turn direct EED VORTAC, thence... ...climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA for route of flight before proceeding on course. Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "450adb7353ab5b4e68b28728af554605dc2ee7771863b798a8378af1d9cf59c4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 139,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Needles",
+        "atOrAbove": 3400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing right turn direct EED VORTAC, thence... ...climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA for route of flight before proceeding on course. Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "588151f65f0c73aecab271ae2be5fd1e5be3fe74869008e2794c45de30345be5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 139,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED holding pattern (hold NW, right turns, 139° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Needles",
+        "atOrAbove": 3400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

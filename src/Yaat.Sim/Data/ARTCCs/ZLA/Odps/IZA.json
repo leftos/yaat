@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "airport": "IZA",
+  "icao": "KIZA",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing left turn heading 260° to 6000, intercept GVO VORTAC R-307 to ORCUT INT/MQO 30.00 DME. Do not exceed 150K until established on GVO VORTAC R-307.",
+      "textHash": "39e27651b9fdf1e3b49064f39c0ef34a55b4e66a15bc8ac7ddcd6125d1dc174d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 260,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 260° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 307,
+          "fix": {
+            "ident": "ORCUT",
+            "navaid": "MQO",
+            "radial": null,
+            "dme": 30
+          },
+          "navaid": "GVO",
+          "radial": 307,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 150,
+          "source": "intercept GVO VORTAC R-307 to ORCUT INT/MQO 30.00 DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 150,
+          "until": "until established on GVO VORTAC R-307"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb heading 264° to 6000, intercept GVO VORTAC R-307 to ORCUT INT/MQO 30.00 DME.",
+      "textHash": "ed88e26aaac053fd0ba032a822b92d4100a45b45ea8203410dd031c6b0251d60",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 264,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 264° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 307,
+          "fix": {
+            "ident": "ORCUT",
+            "navaid": "MQO",
+            "radial": null,
+            "dme": 30
+          },
+          "navaid": "GVO",
+          "radial": 307,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept GVO VORTAC R-307 to ORCUT INT/MQO 30.00 DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

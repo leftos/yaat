@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "airport": "LUF",
+  "icao": "KLUF",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3L",
+      "text": "Rwys 3L/R, climb hdg 033° to LUF 4 DME, then climbing left turn on a hdg between 323° CW to 003° from DER. Expect RADAR vectors on course from Luke RAPCON.",
+      "textHash": "a5caaa4ca3e1824dfdb79a949ce320fdf1f895344610ac2df61979be5369c6b7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VD",
+          "turn": null,
+          "heading": 33,
+          "course": null,
+          "fix": null,
+          "navaid": "LUF",
+          "radial": null,
+          "dme": 4,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 033° to LUF 4 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 323,
+        "to": 3,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": "on course from Luke RAPCON"
+        }
+      ]
+    },
+    {
+      "runway": "3R",
+      "text": "Rwys 3L/R, climb hdg 033° to LUF 4 DME, then climbing left turn on a hdg between 323° CW to 003° from DER. Expect RADAR vectors on course from Luke RAPCON.",
+      "textHash": "a5caaa4ca3e1824dfdb79a949ce320fdf1f895344610ac2df61979be5369c6b7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VD",
+          "turn": null,
+          "heading": 33,
+          "course": null,
+          "fix": null,
+          "navaid": "LUF",
+          "radial": null,
+          "dme": 4,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 033° to LUF 4 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 323,
+        "to": 3,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": "on course from Luke RAPCON"
+        }
+      ]
+    },
+    {
+      "runway": "21L",
+      "text": "Rwys 21L/R, climb hdg 213° to LUF 8 DME, then climb on a hdg between 183° CW to 225° from DER. Expect RADAR vectors on course from Luke RAPCON.",
+      "textHash": "a4447e483a2e47c861f36c86119a6d3d834d514f6d245d1278c76906de7d924e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VD",
+          "turn": null,
+          "heading": 213,
+          "course": null,
+          "fix": null,
+          "navaid": "LUF",
+          "radial": null,
+          "dme": 8,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 213° to LUF 8 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 183,
+        "to": 225,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": "on course from Luke RAPCON"
+        }
+      ]
+    },
+    {
+      "runway": "21R",
+      "text": "Rwys 21L/R, climb hdg 213° to LUF 8 DME, then climb on a hdg between 183° CW to 225° from DER. Expect RADAR vectors on course from Luke RAPCON.",
+      "textHash": "a4447e483a2e47c861f36c86119a6d3d834d514f6d245d1278c76906de7d924e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VD",
+          "turn": null,
+          "heading": 213,
+          "course": null,
+          "fix": null,
+          "navaid": "LUF",
+          "radial": null,
+          "dme": 8,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 213° to LUF 8 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 183,
+        "to": 225,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": "on course from Luke RAPCON"
+        }
+      ]
+    }
+  ]
+}

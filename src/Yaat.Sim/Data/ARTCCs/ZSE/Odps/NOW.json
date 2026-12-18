@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "airport": "NOW",
+  "icao": "KNOW",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing left turn heading 010° to intercept CVV VOR/DME R-247 to 5400... ...all aircraft proceed on CVV R-247 to JIGEB INT/CVV 12.1 DME; cross JIGEB at or above MEA/MCA for route of flight.",
+      "textHash": "eb5c18f6398cbbbb785babca177c6d37d116be582945493f1ff7c3c182d954b4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 10,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 010°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 67,
+          "fix": {
+            "ident": "JIGEB",
+            "navaid": "CVV",
+            "radial": 247,
+            "dme": 12.1
+          },
+          "navaid": "CVV",
+          "radial": 247,
+          "dme": 12.1,
+          "altitude": {
+            "atOrAbove": 5400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CVV VOR/DME R-247 to 5400 proceed on CVV R-247 to JIGEB INT/CVV 12.1 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "JIGEB",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "JIGEB",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T487",
+              "toward": "ROSLN",
+              "mea": 5400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T487",
+              "toward": "WATTR",
+              "mea": 5400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn heading 010° to intercept CVV VOR/DME R-247 to 5400... ...all aircraft proceed on CVV R-247 to JIGEB INT/CVV 12.1 DME; cross JIGEB at or above MEA/MCA for route of flight.",
+      "textHash": "9b6b0d845488624f9a3ec0efe277fc1bc2ae4da6c39c0a0ec9e133e2821bf0e6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 10,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 010°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 67,
+          "fix": {
+            "ident": "JIGEB",
+            "navaid": "CVV",
+            "radial": 247,
+            "dme": 12.1
+          },
+          "navaid": "CVV",
+          "radial": 247,
+          "dme": 12.1,
+          "altitude": {
+            "atOrAbove": 5400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CVV VOR/DME R-247 to 5400 proceed on CVV R-247 to JIGEB INT/CVV 12.1 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "JIGEB",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "JIGEB",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T487",
+              "toward": "ROSLN",
+              "mea": 5400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T487",
+              "toward": "WATTR",
+              "mea": 5400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

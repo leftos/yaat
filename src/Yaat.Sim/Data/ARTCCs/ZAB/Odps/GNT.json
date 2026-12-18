@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "airport": "GNT",
+  "icao": "KGNT",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb on heading 134° to intercept ABQ VORTAC R-255 to CARTY, cross CARTY at or above MEA for route of flight.",
+      "textHash": "441667e39ec93f57a29ba3819a8d7f991c32bc5510b28c439b4396ce5fbb5f56",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 134,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 134°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 75,
+          "fix": {
+            "ident": "CARTY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ABQ",
+          "radial": 255,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ABQ VORTAC R-255 to CARTY cross CARTY at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CARTY",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "TAPDE",
+              "mea": 11000,
+              "mca": 10000,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Grants-Milan Muni",
+        "atOrAbove": 11000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 5
+        },
+        "text": "Rwy 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Grants-Milan Muni airport at or above 11000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "airport": "AFM",
+  "icao": "PAFM",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb on a heading between 090° CW to 189° from DER.",
+      "textHash": "bd8623bf8b6e47142ae7a8510c8e72a39d7d3e420f101d829d10a1df54431d4c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 90,
+        "to": 189,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ambler",
+        "atOrAbove": 3500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3300,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 1, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ambler airport at or above 3500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb on a heading between 062° CW to 279° from DER.",
+      "textHash": "3b2da961b6547b918b710f9b958e7f67671ece10f56ead42eb8efe6ba0c91f53",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 62,
+        "to": 279,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "airport": "EIL",
+  "icao": "PAEI",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14,",
+      "textHash": "3e24f7214c2bc9ba2e4ccf6aefb59149a50d17ee4899375aab225f1891b69de7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb gradient of 280’/NM to 3800"
+        }
+      ]
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32,",
+      "textHash": "67837e04b7534d88367fb049767024e747d239b7f58dd29ead0dc192bcc067d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb gradient of 250’/NM to 3800"
+        }
+      ]
+    }
+  ]
+}

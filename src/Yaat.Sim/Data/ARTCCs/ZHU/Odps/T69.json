@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "T69",
+  "icao": null,
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-3",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb runway heading to 800 prior to turning east.",
+      "textHash": "b4d7b2a757922c5308c0ed82c5ccea1c0d59f56b472ab0d6be9bc661fbf65a68",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "east",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

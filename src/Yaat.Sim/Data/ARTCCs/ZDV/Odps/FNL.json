@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "airport": "FNL",
+  "icao": "KFNL",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb on a heading between 177° CCW to 329° from DER. All other courses: climbing left turn heading 017° to intercept GLL VOR/DME R-242 to GLL VOR/DME, thence… ...climb in GLL VOR/DME holding pattern (hold NE, right turns, 205° inbound) to 16500 before proceeding on course.",
+      "textHash": "351b22da76831034c94ac4c4221405f43abef6df60a2d6ae64ef36e1f8fd29bc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 17,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 017°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 62,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GLL",
+          "radial": 242,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GLL VOR/DME R-242 to GLL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 205,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GLL VOR/DME holding pattern (hold NE, right turns, 205° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 177,
+        "to": 329,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb on a heading between 323° CW to 148° from DER. All other courses: climbing right turn heading 122° to intercept GLL VOR/DME R-257 to GLL VOR/DME, thence... ...climb in GLL VOR/DME holding pattern (hold NE, right turns, 205° inbound) to 16500 before proceeding on course.",
+      "textHash": "8495807f7826c77a3c3211004305df289d1943615d41ba14a7ecc290ea43ae36",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 122,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 122°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 77,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GLL",
+          "radial": 257,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GLL VOR/DME R-257 to GLL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 205,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GLL VOR/DME holding pattern (hold NE, right turns, 205° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 323,
+        "to": 148,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

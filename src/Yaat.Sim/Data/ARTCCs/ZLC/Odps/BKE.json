@@ -1,0 +1,1236 @@
+{
+  "schema": 1,
+  "airport": "BKE",
+  "icao": "KBKE",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb heading 081° to 6900, then climbing left turn to BKE VOR/DME R-066 to BKE VOR/DME and hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+      "textHash": "f553905afe68526a510d2597f39b395414c55e0060110c0d3b6cf70b3b718167",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 81,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 081° to 6900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 246,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BKE",
+          "radial": 66,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to BKE VOR/DME R-066 to BKE VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BKE",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J153",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J163",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "KOTAA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GOYEK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "JELTI",
+              "mea": 13000,
+              "mca": 10000,
+              "moca": 11000
+            },
+            {
+              "airway": "V182",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "OXVEN",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "LACED",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "BKE VOR/DME",
+        "atOrAbove": 6900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BKE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 338,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold to at or above MEA/ MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb heading 126° to 6900, then climbing left turn to BKE VOR/DME R-095 to BKE VOR/DME and hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+      "textHash": "9f8933d1046f571fd945662047151cda6ab49e3008bb1500c88a1e45d8b7a486",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 126,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 126° to 6900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 275,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BKE",
+          "radial": 95,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to BKE VOR/DME R-095 to BKE VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BKE",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J153",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J163",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "KOTAA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GOYEK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "JELTI",
+              "mea": 13000,
+              "mca": 10000,
+              "moca": 11000
+            },
+            {
+              "airway": "V182",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "OXVEN",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "LACED",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "BKE VOR/DME",
+        "atOrAbove": 6900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BKE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 338,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold to at or above MEA/ MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn on heading 330° and BKE VOR/DME R-297 to 7200, then right turn to intercept BKE VOR/DME R-297 to BKE VOR/DME and hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/MCA for route of flight.",
+      "textHash": "b4a35358e5753d370298436b922aa5cae48f952157bde0f6f1e02401cf2b2318",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 330,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 330°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 297,
+          "fix": null,
+          "navaid": "BKE",
+          "radial": 297,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BKE VOR/DME R-297 to 7200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 117,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BKE",
+          "radial": 297,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept BKE VOR/DME R-297 to BKE VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BKE",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J153",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J163",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "KOTAA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GOYEK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "JELTI",
+              "mea": 13000,
+              "mca": 10000,
+              "moca": 11000
+            },
+            {
+              "airway": "V182",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "OXVEN",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "LACED",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "BKE VOR/DME",
+        "atOrAbove": 6900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BKE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 338,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold to at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 306° to 6900, then climbing right turn to BKE VOR/DME R-322 to BKE VOR/DME and hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+      "textHash": "18d94c67ae7aa0b681ea984e5d25e6f381513cc40892a3f62949e7668b1d18f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 306,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 306° to 6900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 142,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BKE",
+          "radial": 322,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to BKE VOR/DME R-322 to BKE VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BKE",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J153",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J163",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "KOTAA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GOYEK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "JELTI",
+              "mea": 13000,
+              "mca": 10000,
+              "moca": 11000
+            },
+            {
+              "airway": "V182",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "OXVEN",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "LACED",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "BKE VOR/DME",
+        "atOrAbove": 6900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BKE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 338,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold to at or above MEA/ MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 345° to 6900, then climbing right turn to BKE VOR/DME R-351 to BKE VOR/DME and hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+      "textHash": "8dc5725f1073740d8972e39f7115402910dd7f76c1e3bcf93cddb5ebfb9905f1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 345,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 345° to 6900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 171,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BKE",
+          "radial": 351,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to BKE VOR/DME R-351 to BKE VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338° inbound) to cross BKE VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BKE",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J153",
+              "toward": "BEAMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J153",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J163",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "HOVEL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "KOTAA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GOYEK",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "JELTI",
+              "mea": 13000,
+              "mca": 10000,
+              "moca": 11000
+            },
+            {
+              "airway": "V182",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "NUDEQ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V357",
+              "toward": "OXVEN",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "LACED",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HOVEL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "BKE VOR/DME",
+        "atOrAbove": 6900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross BKE VOR/DME at or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BKE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 338,
+              "turn": "R",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold to at or above MEA/ MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

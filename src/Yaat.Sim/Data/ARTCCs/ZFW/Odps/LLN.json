@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "airport": "LLN",
+  "icao": "KLLN",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "26",
+      "text": "Rwy 26, for climb in visual conditions cross Levelland Muni airport at or above 4400 before proceeding on course.",
+      "textHash": "547942f6df93c1e45d55cecddef692c998f566cd580a1f4d8516a298a2612424",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Levelland Muni",
+        "atOrAbove": 4400,
+        "crossDirection": null,
+        "minimums": null,
+        "text": "for climb in visual conditions cross Levelland Muni airport at or above 4400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

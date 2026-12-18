@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SPF",
+  "icao": "KSPF",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use SWUNG DEPARTURE.",
+      "textHash": "606ed1a58149c84183b62610a589802b44f087f5bcc1acfe68aeac271ebda45f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SWUNG",
+        "sidId": "SWUNG2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

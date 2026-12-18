@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "LUP",
+  "icao": "PHLU",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use KALAUPAPA ONE DEPARTURE.",
+      "textHash": "635ae998f6fa56b60929aee1e0b57d1438805c1727871aca900b38803c610088",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "KALAUPAPA ONE",
+        "sidId": "LUP1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

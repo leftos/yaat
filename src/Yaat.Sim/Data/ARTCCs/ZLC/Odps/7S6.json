@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "airport": "7S6",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb on heading 011° to 8500 before turning.",
+      "textHash": "85f92817c99ef9a16612e1d43dd250ba87ffeb6f2bc5f876c03a6c3fbff07f09",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 11,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 011° to 8500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": null,
+        "atOrAbove": null,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4300,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to White Sulphur Springs airport at or above 9200 before proceeding on course.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb on heading 191° to 11200 before turning.",
+      "textHash": "400288624dfca621c8ce0f763e9ecc0fee8c34e3f818d09b7ba1bdeb82b9b537",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 191,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 191° to 11200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": null,
+        "atOrAbove": null,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4300,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to White Sulphur Springs airport at or above 9200 before proceeding on course.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

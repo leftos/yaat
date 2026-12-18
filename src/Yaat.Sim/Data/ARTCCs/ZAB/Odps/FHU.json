@@ -1,0 +1,457 @@
+{
+  "schema": 1,
+  "airport": "FHU",
+  "icao": "KFHU",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwys 3, 8, 12, climbing left turn, thence... ...all aircraft, intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME, continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+      "textHash": "6f9c98b01c090e3f44a4e15540ea1f952ec3a566a06372275c7f3fc913186f87",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 21,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": "FHU",
+          "radial": 21,
+          "dme": 12.76,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 201,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwys 3, 8, 12, climbing left turn, thence... ...all aircraft, intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME, continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+      "textHash": "6f9c98b01c090e3f44a4e15540ea1f952ec3a566a06372275c7f3fc913186f87",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 21,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": "FHU",
+          "radial": 21,
+          "dme": 12.76,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 201,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwys 3, 8, 12, climbing left turn, thence... ...all aircraft, intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME, continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+      "textHash": "6f9c98b01c090e3f44a4e15540ea1f952ec3a566a06372275c7f3fc913186f87",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 21,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": "FHU",
+          "radial": 21,
+          "dme": 12.76,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 201,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 26, 30, climbing right turn, thence... ...all aircraft, intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME, continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+      "textHash": "661cc0729f7c6c0c7f5b4032dcaa5347050a245a5a19458be4465c80ea8768b3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 21,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": "FHU",
+          "radial": 21,
+          "dme": 12.76,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 201,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sierra Vista Muni-Libby AAF",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 26, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Sierra Vista Muni-Libby AAF airport at or above 7400’ MSL then intercept and proceed on FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME. Continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 21,
+            "fix": {
+              "ident": "TOMBS",
+              "navaid": "FHU",
+              "radial": 21,
+              "dme": 12.76
+            },
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "intercept and proceed on FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "TOMBS",
+              "navaid": "FHU",
+              "radial": 21,
+              "dme": 12.76
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 201,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 26, 30, climbing right turn, thence... ...all aircraft, intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME, continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500 before proceeding on course.",
+      "textHash": "661cc0729f7c6c0c7f5b4032dcaa5347050a245a5a19458be4465c80ea8768b3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 21,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": "FHU",
+          "radial": 21,
+          "dme": 12.76,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept FHU VOR/DME R-021 to TOMBS INT/FHU 12.76 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TOMBS",
+            "navaid": "FHU",
+            "radial": 21,
+            "dme": 12.76
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 201,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in TOMBS holding pattern (hold north, left turns, 201° inbound) to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

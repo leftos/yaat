@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "airport": "9K2",
+  "icao": "PFKK",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7: climb on a heading between 247° CW to 071° from DER.",
+      "textHash": "88ae6752b10915e49ca5feaaa2cb361200d94bf9b5b65880bc9c7298ebc5f81e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 247,
+        "to": 71,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25: climb on a heading between 260° CW to 067° from DER. VCOA all runways: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
+      "textHash": "0f7cfab3b2d5569b9732124b9f60d4e2cb0b5fa30ef888e4af1c258cc420fdae",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 260,
+        "to": 67,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Kokhanok",
+        "atOrAbove": 2700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2700,
+          "visibilitySm": 3
+        },
+        "text": "Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "VCOA all runways: obtain ATC approval for VCOA when requesting IFR clearance"
+        }
+      ]
+    }
+  ]
+}

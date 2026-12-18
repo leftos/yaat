@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "airport": "LPC",
+  "icao": "KLPC",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing right turn. All aircraft climb to 6000 on GVO R-278 to GVO VORTAC. Aircraft departing GVO R-120 CW R-020 climb on course, all others climb in GVO holding pattern (northwest, right turn, 127° inbound) to depart GVO VORTAC at or above MEA for route of flight.",
+      "textHash": "0af021a55e3c9fd9572f2871ed1d5aa52b5b4de5828cdf258966b6cdb80da9b5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 98,
+          "fix": {
+            "ident": "GVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GVO",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on GVO R-278 to GVO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 127,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GVO holding pattern (northwest, right turn, 127° inbound) to depart GVO VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing GVO R-120 CW R-020",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 120,
+            "to": 20,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GVO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "SXC",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "RZS",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AFOXY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "GOLET",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Lompoc",
+        "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 7, obtain ATC approval for VCOA when requesting IFR clearance, climb in visual conditions to cross Lompoc airport at or above 1400.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, turn right heading 130°. All aircraft climb to 6000 on GVO R-278 to GVO VORTAC. Aircraft departing GVO R-120 CW R-020 climb on course, all others climb in GVO holding pattern (northwest, right turn, 127° inbound) to depart GVO VORTAC at or above MEA for route of flight.",
+      "textHash": "2213acb6315f4323abe5a3fe45c04416f8227bccf2ec19536d20db1dbd2e8d49",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 130,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 130°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 98,
+          "fix": {
+            "ident": "GVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GVO",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on GVO R-278 to GVO VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GVO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 127,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GVO holding pattern (northwest, right turn, 127° inbound) to depart GVO VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing GVO R-120 CW R-020",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 120,
+            "to": 20,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GVO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T261",
+              "toward": "FABEG",
+              "mea": 6200,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "T261",
+              "toward": "SXC",
+              "mea": 6500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "RZS",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "AFOXY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "GOLET",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

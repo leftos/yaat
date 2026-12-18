@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SRR",
+  "icao": "KSRR",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use CAPITAN DEPARTURE.",
+      "textHash": "84384989a5a61b23d6a3405a58f1b175ab3d5d7065404a6f5bb3284dcc96306d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CAPITAN",
+        "sidId": "CAP2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

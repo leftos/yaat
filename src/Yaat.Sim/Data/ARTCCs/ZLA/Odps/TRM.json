@@ -1,0 +1,1030 @@
+{
+  "schema": 1,
+  "airport": "TRM",
+  "icao": "KTRM",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing right turn to intercept TRM VORTAC R-136 to MECCA, thence… …aircraft departing MECCA on TRM VORTAC R-101 CW R-139, climb on course. All others turn left direct TRM VORTAC and climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA for route of flight. DME required.",
+      "textHash": "6c1764bfabae2fdc038e8991ad91c0d1e6bae3837b4383176367722763f7f43a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 136,
+          "fix": {
+            "ident": "MECCA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 136,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM VORTAC R-136 to MECCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 289,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MECCA on TRM VORTAC R-101 CW R-139",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 101,
+            "to": 139,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TRM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SHADI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "EED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "HENOM",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "PSP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V432",
+              "toward": "PKE",
+              "mea": 9000,
+              "mca": 4500,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "CORLA",
+              "mea": 8400,
+              "mca": 7700,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "SHADI",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing left turn heading 100° to intercept TRM VORTAC R-136 to MECCA, thence… …aircraft departing MECCA on TRM VORTAC R-101 CW R-139, climb on course. All others turn left direct TRM VORTAC and climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA for route of flight. DME required.",
+      "textHash": "206d3d97ba44d5015e9ae48967454464d53291c5f8265e5002536e13480c48f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 100,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 100°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 136,
+          "fix": {
+            "ident": "MECCA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 136,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM VORTAC R-136 to MECCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 289,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MECCA on TRM VORTAC R-101 CW R-139",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 101,
+            "to": 139,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TRM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SHADI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "EED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "HENOM",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "PSP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V432",
+              "toward": "PKE",
+              "mea": 9000,
+              "mca": 4500,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "CORLA",
+              "mea": 8400,
+              "mca": 7700,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "SHADI",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 30, 35, climbing right turn heading 180° to intercept TRM VORTAC R-136 to MECCA, thence… …aircraft departing MECCA on TRM VORTAC R-101 CW R-139, climb on course. All others turn left direct TRM VORTAC and climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA for route of flight. DME required.",
+      "textHash": "75aa3448c1fdc98481360de32a2b661f56e0cfd4d337a07e56c9b288b36967ef",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 136,
+          "fix": {
+            "ident": "MECCA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 136,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM VORTAC R-136 to MECCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 289,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MECCA on TRM VORTAC R-101 CW R-139",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 101,
+            "to": 139,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TRM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SHADI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "EED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "HENOM",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "PSP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V432",
+              "toward": "PKE",
+              "mea": 9000,
+              "mca": 4500,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "CORLA",
+              "mea": 8400,
+              "mca": 7700,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "SHADI",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwys 30, 35, climbing right turn heading 180° to intercept TRM VORTAC R-136 to MECCA, thence… …aircraft departing MECCA on TRM VORTAC R-101 CW R-139, climb on course. All others turn left direct TRM VORTAC and climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA for route of flight. DME required.",
+      "textHash": "75aa3448c1fdc98481360de32a2b661f56e0cfd4d337a07e56c9b288b36967ef",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 136,
+          "fix": {
+            "ident": "MECCA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "TRM",
+          "radial": 136,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept TRM VORTAC R-136 to MECCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TRM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TRM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 289,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TRM VORTAC holding pattern (hold east, right turns, 289° inbound) until reaching MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MECCA on TRM VORTAC R-101 CW R-139",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 101,
+            "to": 139,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TRM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SHADI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "EED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "PKE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "SLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "HENOM",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V137",
+              "toward": "PSP",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V432",
+              "toward": "PKE",
+              "mea": 9000,
+              "mca": 4500,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "CONES",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V514",
+              "toward": "WARNE",
+              "mea": 9000,
+              "mca": 7500,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "CORLA",
+              "mea": 8400,
+              "mca": 7700,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "SHADI",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    }
+  ]
+}

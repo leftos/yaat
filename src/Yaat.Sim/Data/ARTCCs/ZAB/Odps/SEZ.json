@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SEZ",
+  "icao": "KSEZ",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "21",
+      "text": "Rwy 21, use BYTER (RNAV) DEPARTURE.",
+      "textHash": "54c7360ccb84d2f8fa0c40bc95b777bea4ffc52704e3d15dd4cd52ed99c7d8b2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "BYTER",
+        "sidId": "BYTER1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

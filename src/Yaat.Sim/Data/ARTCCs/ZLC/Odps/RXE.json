@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "airport": "RXE",
+  "icao": "KRXE",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn on heading 215° and IDA VOR/DME R-015 to RIGBY INT to MEA for route of flight, if not at MEA continue climb in RIGBY INT holding pattern (hold north, right turn, 195° inbound) to cross RIGBY INT at or above MEA before proceeding on course.",
+      "textHash": "f51156ba241ac3d532a614a01bc27fe4428502301c1267f1a817fa633cc4fda9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 215,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 215°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 195,
+          "fix": {
+            "ident": "RIGBY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IDA",
+          "radial": 15,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and IDA VOR/DME R-015 to RIGBY INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIGBY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 195,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RIGBY INT holding pattern (hold north, right turn, 195° inbound) to cross RIGBY INT at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIGBY",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V21",
+              "toward": "DBS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "IDA",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "IDA",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "SABAT",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        },
+        {
+          "conditional": "if not at MEA"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn on heading 165° and IDA VOR/DME R-015 to RIGBY INT to MEA for route of flight before proceeding on course.",
+      "textHash": "dabf1729b47adea0ff2f3dec72120e16713e013edb101964e40207af5980b90c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 165,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 165°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 195,
+          "fix": {
+            "ident": "RIGBY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IDA",
+          "radial": 15,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and IDA VOR/DME R-015 to RIGBY INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

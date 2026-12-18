@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "4R3",
+  "icao": null,
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, for climb in visual conditions: cross Jackson Muni airport at or above 1000 MSL before proceeding on course.",
+      "textHash": "b115947f6d8e341da12c6a29755a04b5966ec0fb477e21bae4408c71ba6ce34d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Jackson Muni",
+        "atOrAbove": 1000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1100,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Jackson Muni airport at or above 1000 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "L18",
+  "icao": null,
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use FALLBROOK DEPARTURE.",
+      "textHash": "f84a3d7d6b5c6f8a79f5900cab8051a1b85d364326e34acf2c429bd256342cf3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "FALLBROOK",
+        "sidId": "FALL1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

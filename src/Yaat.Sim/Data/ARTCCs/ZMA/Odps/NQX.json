@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "airport": "NQX",
+  "icao": "KNQX",
+  "artcc": "ZMA",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, diverse departure authorized, climb on heading between 035° CCW to 218° from DER.",
+      "textHash": "f1b34d5c87476e43c302ae25977648552c199f9e340c4ab838e5ba9acd2ed4b3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 35,
+        "to": 218,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, diverse departure authorized, climb on heading between 080° CW to 259° from DER.",
+      "textHash": "dfb776f1acf11032db49562724bebd2dfd31e3707f87207d52a4c5abeff43467",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 80,
+        "to": 259,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "14",
+      "text": "Rwy 14, diverse departure authorized, climb on heading between 080° CW to 316° from DER.",
+      "textHash": "ab832e59a24389eba88a6b4e80d04ef29a4e3d86dff2f9c6ec2c0259ab5b27c6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 80,
+        "to": 316,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, diverse departure authorized, climb on heading between 080° CW to 035° from DER.",
+      "textHash": "3e416e4dbb140f3715fc716d91b14461d16b4b6626415824491d26b1021171e5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 80,
+        "to": 35,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, diverse departure authorized, climb on heading between 080° CW to 035° from DER.",
+      "textHash": "fe2be0c25b988ff2597cfd617c78f4d7f17a071fc8e4580266d34727dce5b7fd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 80,
+        "to": 35,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, diverse departure authorized, climb on heading between 035° CCW to 137° from DER.",
+      "textHash": "d26f0a9f56cefa0947391037e129e969a841e93864324a0367eeb472937369e0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 35,
+        "to": 137,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    }
+  ]
+}

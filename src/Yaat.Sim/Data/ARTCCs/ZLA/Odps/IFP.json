@@ -1,0 +1,489 @@
+{
+  "schema": 1,
+  "airport": "IFP",
+  "icao": "KIFP",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb on heading 164° and EED VORTAC R-331 to EED VORTAC. All aircraft climb in EED VORTAC holding pattern (E, right turns, 257° inbound) to cross EED VORTAC at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "d62321172bbcad7dcfd8d40b075377aa55fa584a67e521a2612a9d63ce028546",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 164,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 164°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 151,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "EED",
+          "radial": 331,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and EED VORTAC R-331 to EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 257,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED VORTAC holding pattern (E, right turns, 257° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Laughlin/Bullhead Intl",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 16, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Laughlin/Bullhead Intl airport at or above 2300, then continue climbing on heading 155 and EED VORTAC R-335 to EED VORTAC.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 155,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on heading 155",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 155,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EED",
+            "radial": 335,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and EED VORTAC R-335 to EED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climb on heading 344° to 2200, then climbing right turn direct EED VORTAC. All aircraft climb in EED VORTAC holding pattern (E, right turns, 257° inbound) to cross EED VORTAC at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "84f38dc877b363ef937652cf5f3ef307669d77167db37f80c65c2b53a9522522",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 344,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 344° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 257,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in EED VORTAC holding pattern (E, right turns, 257° inbound) to cross EED VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EED",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J236",
+              "toward": "TBC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J236",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "CHILY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "HEC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J8",
+              "toward": "CADDU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "CLIPP",
+              "mea": 8000,
+              "mca": null,
+              "moca": 5900
+            },
+            {
+              "airway": "V12",
+              "toward": "MEMPE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V135",
+              "toward": "GORSY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7100
+            },
+            {
+              "airway": "V135",
+              "toward": "PKE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "PATOK",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "TNP",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V237",
+              "toward": "UNPAS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Laughlin/Bullhead Intl",
+        "atOrAbove": 2300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 34, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Laughlin/Bullhead Intl airport at or above 2300, then continue climbing on heading 155 and EED VORTAC R-335 to EED VORTAC.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 155,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on heading 155",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 155,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EED",
+            "radial": 335,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and EED VORTAC R-335 to EED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

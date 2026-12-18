@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "airport": "BDG",
+  "icao": "KBDG",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing left turn heading 090° to intercept DVC R-223 to DVC VORTAC, continue climb to MEA of intended route.",
+      "textHash": "97b488f01fc0e30bc9984c9f8e0fd2545695a59fd2d97bccf2f383e34feb6fb1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 90,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 090°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 43,
+          "fix": {
+            "ident": "DVC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DVC",
+          "radial": 223,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DVC R-223 to DVC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing right turn heading 035° to intercept DVC R-237 to DVC VORTAC, continue climb to MEA of intended route.",
+      "textHash": "a854c3542703e5269deab6e6a75def4a41cc66b697fb7267e69a827ed0674ea9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 35,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 035°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 57,
+          "fix": {
+            "ident": "DVC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DVC",
+          "radial": 237,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DVC R-237 to DVC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Blanding Muni",
+        "atOrAbove": 10400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4700,
+          "visibilitySm": 5
+        },
+        "text": "Rwy 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Blanding Muni airport at or above 10400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "GIC",
+  "icao": "KGIC",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "26",
+      "text": "Rwy 26, use MELLR DEPARTURE.",
+      "textHash": "949c436340b53ebce87f1067a0c4efc0720ed723fd0faf4866f89a6d332ac827",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MELLR",
+        "sidId": "MELLR1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

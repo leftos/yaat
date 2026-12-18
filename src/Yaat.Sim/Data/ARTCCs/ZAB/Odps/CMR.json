@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "airport": "CMR",
+  "icao": "KCMR",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb on heading 178° to 7100, then climbing left turn on a heading between 360° CW 030° from DER.",
+      "textHash": "c3aa4d29ddffe27c1d9dfb69f50981e83d00ff8ed512ee4f3e3cd1ec918167ca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 178,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 178° to 7100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 360,
+        "to": 30,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "H A Clark Meml Fld",
+        "atOrAbove": 9900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3400,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 18, 36, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross H A Clark Meml Fld airport at or above 9900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb on heading 358° to 7700, then climbing left turn on a heading between 250° CW 350° from DER.",
+      "textHash": "7d129f9f6f361b3ff8cd405c87d858dcaf8113269db2fc98e6c7e3546de0a8d7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 358,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 358° to 7700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 250,
+        "to": 350,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "H A Clark Meml Fld",
+        "atOrAbove": 9900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3400,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 18, 36, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross H A Clark Meml Fld airport at or above 9900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

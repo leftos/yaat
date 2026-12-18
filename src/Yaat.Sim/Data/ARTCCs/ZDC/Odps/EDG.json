@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "airport": "EDG",
+  "icao": "KEDG",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Departure visually to the IDF.",
+      "textHash": "b301ed3468ac8b8b7017a7a28e70d6eb4af1ef2432c9e05079fe7e3a8d526d89",
+      "status": "unparsed",
+      "guards": [],
+      "unparsed": "Departure visually to the IDF",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

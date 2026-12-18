@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "MML",
+  "icao": "KMML",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, for climb in visual conditions, cross Southwest Minnesota Rgnl Marshall/Ryan Fld airport at or above 2000 MSL before proceeding on course.",
+      "textHash": "65c7f74a88dc8d0077ba186f1a7611eb1c242db98286f6d50c6440cde75d72a4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Southwest Minnesota Rgnl Marshall/Ryan Fld",
+        "atOrAbove": 2000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions, cross Southwest Minnesota Rgnl Marshall/Ryan Fld airport at or above 2000 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

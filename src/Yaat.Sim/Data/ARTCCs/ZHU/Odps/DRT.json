@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "DRT",
+  "icao": "KDRT",
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-3",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb to 1500 prior to left turn.",
+      "textHash": "b65eb0d392ff1683d7cff73caed952e66e8b13a786d740d6fdf93d8b200694fd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 1500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

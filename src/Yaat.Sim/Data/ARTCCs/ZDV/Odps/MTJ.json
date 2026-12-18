@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "MTJ",
+  "icao": "KMTJ",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use MONTROSE DEPARTURE.",
+      "textHash": "388e9407acbe98eb2abb40509a0b79e290ffd95c4759f15d402bf08cf6891475",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MONTROSE",
+        "sidId": "MTJ2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "airport": "SJU",
+  "icao": "TJSJ",
+  "artcc": "ZSU",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb on a heading between 258° CW to 108° from DER, or min climb of 352’ per NM to 5000 for headings 109° through 257°.",
+      "textHash": "34c9c8ab911bc7cb9624da8c6bf5b0735c37eadcd9d2bae8379d1c17b9ba54cd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 258,
+        "to": 108,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 352,
+            "to": 5000,
+            "for": "headings 109° through 257°"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb on a heading between 282° CW to 105° from DER, or min climb of 357’ per NM to 4900 for headings 106° through 281°.",
+      "textHash": "323643133037f86de1272b7cfc16a603539c89d4850d40dc7b060dd414f83ac5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 282,
+        "to": 105,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 357,
+            "to": 4900,
+            "for": "headings 106° through 281°"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb on a heading between 258° CW to 077° from DER, or min climb of 304’ per NM to 4800 for headings 078° through 257°.",
+      "textHash": "30ca57c4afa7c4a4a3e88beb79fffdf9547af60014eb7c661526fc29d0d814e6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 258,
+        "to": 77,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 304,
+            "to": 4800,
+            "for": "headings 078° through 257°"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "28",
+      "text": "Rwy 28, climb on a heading between 261° CW to 101° from DER, or min climb of 311’ per NM to 4800 for headings 102° through 260°.",
+      "textHash": "e28d0a5ab42c75cecab540ad8e52de47fb6156da5a52b2ba58977d13903a1060",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 261,
+        "to": 101,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 311,
+            "to": 4800,
+            "for": "headings 102° through 260°"
+          }
+        }
+      ]
+    }
+  ]
+}

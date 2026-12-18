@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "airport": "GKT",
+  "icao": "KGKT",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climbing left turn to intercept VXV VORTAC R-090 to VXV VORTAC to 5000 before proceeding on course.",
+      "textHash": "4406831a876ffc27727918e694e815d9a6bd44f51097c32ed5fe8b3401c262fc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 270,
+          "fix": {
+            "ident": "VXV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VXV",
+          "radial": 90,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept VXV VORTAC R-090 to VXV VORTAC to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Gatlinburg-Pigeon Forge",
+        "atOrAbove": 1900,
+        "crossDirection": "westbound",
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 10, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Gatlinburg-Pigeon Forge airport westbound at or above 1900 climb on VXV VORTAC R-120 to VXV VORTAC to 5000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 300,
+            "fix": {
+              "ident": "VXV",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "VXV",
+            "radial": 120,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 5000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on VXV VORTAC R-120 to VXV VORTAC to 5000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwy 28, climb on heading 282° to intercept VXV VORTAC R-090 then to VXV VORTAC to 5000 before proceeding on course.",
+      "textHash": "f178b3423545c37cf1759293524cc1d5d96724485ef8879cb3121488f9e71dd4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 282,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 282°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 270,
+          "fix": {
+            "ident": "VXV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "VXV",
+          "radial": 90,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept VXV VORTAC R-090 to VXV VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

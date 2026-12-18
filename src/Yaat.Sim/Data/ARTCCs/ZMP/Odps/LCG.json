@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "LCG",
+  "icao": "KLCG",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-2",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 175° to 2000 before turning right.",
+      "textHash": "9c19224b1137b5daea363cebca582cc86f287eb14c59042d50213975fa181d8c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 175,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 175° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Wayne Muni/ Stan Morris Fld",
+        "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 18, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Wayne Muni/ Stan Morris Fld at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb heading 228° to 2000 before turning right.",
+      "textHash": "7e6ba3586917d069728eb5fe0994aa03406f1c03afb3147700266fb6b7a1e466",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 228,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 228° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Wayne Muni/ Stan Morris Fld",
+        "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 18, 23, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Wayne Muni/ Stan Morris Fld at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

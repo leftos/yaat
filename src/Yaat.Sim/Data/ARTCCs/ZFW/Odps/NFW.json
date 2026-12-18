@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "airport": "NFW",
+  "icao": "KNFW",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-2",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18,",
+      "textHash": "7b57c385b7c3767bc555f12c11b74f65a4efd192a3afe779c506d1c925bb2e8c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb of 210’/NM to 1000’ or 300-1¾; Alternatively, with std takeoff mins and std 200’/NM climb gradient, takeoff must occur no later than 1300’ prior to DER"
+        }
+      ]
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36,",
+      "textHash": "7a0f0f6ac3fe66415cf40328dcdd18f6bb6e623ca85fdcce54331b26764ce33f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb of 211’/NM to 900’ or 300-1½; Alternatively, with std takeoff mins and std 200’/NM climb gradient, takeoff must occur no later than 1400’ prior to DER"
+        }
+      ]
+    }
+  ]
+}

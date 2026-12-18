@@ -1,0 +1,594 @@
+{
+  "schema": 1,
+  "airport": "BFI",
+  "icao": "KBFI",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "14L",
+      "text": "Rwy 14L, climbing right turn thence... ...all aircraft climb direct to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+      "textHash": "4b70b4f0dfa43f9ecf4b1604f0ff24d110fbaac70d582c0ded5869b8ca4f3a03",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to SEA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Boeing Fld/ King County Intl",
+        "atOrAbove": 900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Boeing Fld/ King County Intl airport at or above 900, then climb to 3000 via SEA R-344 to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 164,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 344,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-344 to SEA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 290,
+              "turn": "L",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "14R",
+      "text": "Rwy 14R, climbing right turn thence... ...all aircraft climb direct to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+      "textHash": "f646539dbbe88c2152d1aba75f6b328c52f597372b83de3f92433d790c88b92f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to SEA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Boeing Fld/ King County Intl",
+        "atOrAbove": 900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Boeing Fld/ King County Intl airport at or above 900, then climb to 3000 via SEA R-344 to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 164,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 344,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-344 to SEA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 290,
+              "turn": "L",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32L",
+      "text": "Rwy 32L, climbing left turn thence... ...all aircraft climb direct to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+      "textHash": "84f37cf82f342f72c2922f9730bedb6039cb7c329bc434dc197235f2b7e0736c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to SEA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Boeing Fld/ King County Intl",
+        "atOrAbove": 900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Boeing Fld/ King County Intl airport at or above 900, then climb to 3000 via SEA R-344 to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 164,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 344,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-344 to SEA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 290,
+              "turn": "L",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32R",
+      "text": "Rwy 32R, climbing left turn thence… ...all aircraft climb direct to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+      "textHash": "6de7c9621abea1579ddc3ba99192fd2718ec79946a52b25fbe35665692677c54",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to SEA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Boeing Fld/ King County Intl",
+        "atOrAbove": 900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Boeing Fld/ King County Intl airport at or above 900, then climb to 3000 via SEA R-344 to SEA VORTAC, continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000 before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 164,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SEA",
+            "radial": 344,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via SEA R-344 to SEA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SEA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 290,
+              "turn": "L",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in SEA VORTAC holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above 3000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

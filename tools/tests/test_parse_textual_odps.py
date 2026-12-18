@@ -257,7 +257,7 @@ def _runway(text: str) -> str:
                 "south, left turn, 346\u00b0 inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW "
                 "R-113, 4300; R-114 CW R-143, 2900."
             ),
-            "DF(R) >CEC | HA >CEC hold346L [branch@1,on_course_when@1,sector_altitudes]",
+            "DF(R) >CEC | HA >CEC hold346L @4300 [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-CEC-12",
         ),
         pytest.param(
@@ -267,7 +267,7 @@ def _runway(text: str) -> str:
                 "inbound) to cross MTU VOR/DME; R-151 CW R-290 at or above 8000; R-291 CW R-039 at or above 10000. "
                 "Then climb on course."
             ),
-            "DF(R) >MTU | HA >MTU hold213R +OC [branch@1,on_course_when@1,sector_altitudes]",
+            "DF(R) >MTU | HA >MTU hold213R @10000 +OC [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-74V-7",
         ),
         pytest.param(
@@ -277,7 +277,7 @@ def _runway(text: str) -> str:
                 "holding pattern (hold northeast, right turns, 210\u00b0 inbound) to cross PDZ VORTAC at or above: R-141 "
                 "CW R-230 4000, R-281 CW R-090 6700."
             ),
-            "DF(R) >PDZ | HA >PDZ hold210R [branch@1,on_course_when@1,sector_altitudes]",
+            "DF(R) >PDZ | HA >PDZ hold210R @6700 [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-AJO-25",
         ),
         pytest.param(
@@ -1709,7 +1709,7 @@ def test_a_second_crossing_at_a_fix_whose_leg_has_an_altitude_is_a_cross_note() 
                 "ATC prior to departure."
             ),
             (
-                "DF >CHE | HA >CHE hold108R VCOA@8500{CF c67 CHER247 >CHE | HA >CHE hold108R}<bra"
+                "DF >CHE | HA >CHE hold108R @11600 VCOA@8500{CF c67 CHER247 >CHE | HA >CHE hold108R @11600}<bra"
                 "nch@1,on_course_when@1,sector_altitudes,vcoa_notify_atc> [branch@1,on_course_when@1,sector_altitudes,vcoa_notify_atc]"
             ),
             id="vcoa_tail_after_a_stray_full_stop-CAG-7",
@@ -1955,12 +1955,9 @@ def test_fix_round_2_shape(text: str, expected: str) -> None:
     ("text", "guard"),
     [
         pytest.param(
-            (
-                "Rwy 27, climb to 12000 on heading 276\u00b0 and the ETL R-096 to ETL VOR/DME. For aircraft departing "
-                "V-382 southeast bound, continue climb-in-hold to 14200."
-            ),
+            ("Rwy 27, climb direct ETL VOR/DME. For aircraft departing V-382 southeast bound, continue climb-in-hold to 14200."),
             "hold_without_pattern",
-            id="hold_without_pattern-TEX-27",
+            id="hold_without_pattern_after_a_leg_without_a_course-TEX-27",
         ),
         pytest.param(
             (
@@ -2349,3 +2346,234 @@ def test_group_scoped_state_case_table(text: str, expected: str) -> None:
     clause = odps.parse_clause(_runway(text), text, None, None)
     assert clause["status"] == "parsed", (clause["unparsed"], clause["guards"])
     assert _group_sig(clause) == expected
+
+
+# --- VCOA minimums of a clause, ruling R-D (YAAT-3918): cycle 2612 records -------------------------------------------
+
+VBG_TAKEOFF_MINIMUMS = "Rwy 12, 300-1\u00bc w/min climb of 310\u2019/NM to 3300 or std w/min climb of 330\u2019/NM to 3200."
+VBG_VCOA = (
+    "Rwys 12, 30, for climb in visual conditions 1700-2\u00bd. Obtain ATC approval for VCOA when requesting IFR clearance. Climb in "
+    "visual conditions to cross Vandenberg airport at or above 1900 before proceeding on course. Remain within 4 NM of Vandenberg "
+    "airport during climb in visual conditions. NOTE: Aircrews must notify ATC prior to executing this VCOA procedure."
+)
+VBG = {"30": "Rwy 30, use VANDENBERG THREE DEPARTURE."}
+N23_TAKEOFF_MINIMUMS = (
+    "Rwy 7, std w/min climb of 340\u2019 per NM to 2300 or 1600-3 for VCOA. Rwy 25, 600-2\u00bd w/min climb of 290\u2019 per NM to 2000 "
+    "or std w/min climb of 550\u2019 per NM to 1800 or 1600-3 for VCOA."
+)
+N23 = {
+    "7": "Rwy 7, climb heading 071\u00b0 to 2300 before proceeding on course.",
+    "25": "Rwy 25, climb heading 251\u00b0 to 2000 before proceeding on course.",
+    "ALL": (
+        "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Sidney Muni "
+        "airport at or above 2500 before proceeding on course."
+    ),
+}
+GAD_TAKEOFF_MINIMUMS = (
+    "Rwy 6, std w/min climb of 245\u2019/NM to 1600, or 1300-3 for VCOA. Rwy 24, std w/min climb of 310\u2019/NM to 2200, or 1300-3 for VCOA."
+)
+GAD = {
+    "ALL": (
+        "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Northeast "
+        "Alabama Rgnl airport at or above 1700 before proceeding on course."
+    )
+}
+EED_TAKEOFF_MINIMUMS = (
+    "Rwy 11, std w/min climb of 235\u2019 per NM to 2800, or 2600-3 for climb in visual conditions. Rwy 20, std w/min climb of 420\u2019 "
+    "per NM to 3700, or 2600-3 for climb in visual conditions. Rwy 29, std w/min climb of 390\u2019 per NM to 2200, or 2600-3 for climb "
+    "in visual conditions."
+)
+EED = {
+    "2": (
+        "Rwy 2, climb heading 015\u00b0 to 1700, then climbing right turn direct EED VORTAC, thence... ...climb in EED holding pattern "
+        "(hold NW, right turns, 139\u00b0 inbound) to cross EED VORTAC at or above MEA for route of flight before proceeding on course. "
+        "Or for climb in visual conditions cross Needles airport at or above 3400 before proceeding on course. When executing VCOA, "
+        "notify ATC prior to departure."
+    )
+}
+OVE_VCOA = (
+    "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport "
+    "south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course."
+)
+OVE_2_31 = "Rwys 2, 31, climbing left turn to 5000 on heading 200\u00b0 direct ILA VORTAC before proceeding on course."
+OVE_13_20 = "Rwys 13, 20, climbing right turn to 5000 on heading 210\u00b0 direct ILA VORTAC before proceeding on course."
+OVE = {"2": OVE_2_31, "13": OVE_13_20, "20": OVE_13_20, "31": OVE_2_31}
+JWN_TAKEOFF_MINIMUMS = (
+    "Rwy 2, std w/min climb of 207\u2019 per NM to 1500, or alternatively, with std takeoff minimums and a normal 200\u2019 per NM climb "
+    "gradient, departure must occur no later than 1900\u2019 prior to DER."
+)
+JWN_VCOA = (
+    "Rwy 2, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross "
+    "John C Tune airport at or above 2300 before proceeding on course."
+)
+JWN = {
+    "2": "Rwy 2, climb heading 018\u00b0 to 2300 before turning right.",
+    "20": "Rwy 20, climb heading 198\u00b0 to 2400 before proceeding on course.",
+}
+LLN_TAKEOFF_MINIMUMS = "Rwy 35, 400-2\u00bc or std w/min climb of 251\u2019 per NM to 4000."
+LLN = {"26": "Rwy 26, for climb in visual conditions cross Levelland Muni airport at or above 4400 before proceeding on course."}
+ILI_TAKEOFF_MINIMUMS = "Rwy 36, std w/min climb of 400\u2019 per NM to 2900, or 3000-3 for climb in visual conditions."
+ILI_VCOA = "Cross Iliamna airport at or above 2900 MSL before proceeding on course."
+ILI_HOLD = "Climb in ILI NDB/DME holding pattern (south, right turn, 006\u00b0 inbound) to 4500 before proceeding enroute."
+ILI = {
+    "8": f"Rwy 8, climb to 2100, then climbing right turn via 281\u00b0 bearing to ILI NDB. {ILI_HOLD}",
+    "18": f"Rwy 18, climb to 2100, then climbing left turn via 331\u00b0 bearing to ILI NDB. {ILI_HOLD}",
+    "26": f"Rwy 26, climb heading 243\u00b0 to 2100, then climbing left turn via 044\u00b0 bearing to ILI NDB. {ILI_HOLD}",
+    "36": f"Rwy 36, climb to 2900, then climbing left turn via 141\u00b0 bearing to ILI NDB. {ILI_HOLD}",
+}
+
+
+def _airport_record(departure_by_runway: dict[str, str], takeoff_minimums: str | None, vcoa: str | None) -> dict[str, Any]:
+    return {
+        "ident": "TEST",
+        "icao": None,
+        "referral": None,
+        "departure_by_runway": {runway: [{"text": text, "takeoff_minimums": None}] for runway, text in departure_by_runway.items()},
+        "sections": {"takeoff_minimums": takeoff_minimums, "vcoa": vcoa},
+    }
+
+
+def _clause_vcoa_minimums(record: dict[str, Any], runway: str) -> dict[str, Any] | None:
+    (clause,) = [clause for clause in odps.parse_airport(record) if clause["runway"] == runway]
+    assert clause["vcoa"] is not None, clause
+    return clause["vcoa"]["minimums"]
+
+
+@pytest.mark.parametrize(
+    ("record", "runway", "minimums"),
+    [
+        pytest.param(_airport_record(VBG, VBG_TAKEOFF_MINIMUMS, VBG_VCOA), "30", {"ceiling_ft": 1700, "visibility_sm": 2.5}, id="d-VBG-30"),
+        pytest.param(_airport_record(N23, N23_TAKEOFF_MINIMUMS, None), "ALL", {"ceiling_ft": 1600, "visibility_sm": 3}, id="e-N23-ALL"),
+        pytest.param(_airport_record(GAD, GAD_TAKEOFF_MINIMUMS, None), "ALL", {"ceiling_ft": 1300, "visibility_sm": 3}, id="e-GAD-ALL"),
+        pytest.param(_airport_record(EED, EED_TAKEOFF_MINIMUMS, None), "2", {"ceiling_ft": 2600, "visibility_sm": 3}, id="e-EED-2"),
+        pytest.param(_airport_record(OVE, OVE_TAKEOFF_MINIMUMS, OVE_VCOA), "2", {"ceiling_ft": 1000, "visibility_sm": 2.5}, id="a-OVE-2"),
+        pytest.param(_airport_record(OVE, OVE_TAKEOFF_MINIMUMS, OVE_VCOA), "13", {"ceiling_ft": 1000, "visibility_sm": 2.5}, id="e-OVE-13"),
+        pytest.param(_airport_record(OVE, OVE_TAKEOFF_MINIMUMS, OVE_VCOA), "20", {"ceiling_ft": 1000, "visibility_sm": 2.5}, id="e-OVE-20"),
+        pytest.param(_airport_record(OVE, OVE_TAKEOFF_MINIMUMS, OVE_VCOA), "31", None, id="b-OVE-31"),
+        pytest.param(_airport_record(JWN, JWN_TAKEOFF_MINIMUMS, JWN_VCOA), "2", None, id="b-JWN-2"),
+        pytest.param(_airport_record(LLN, LLN_TAKEOFF_MINIMUMS, None), "26", None, id="e_none-LLN-26"),
+        pytest.param(_airport_record(ILI, ILI_TAKEOFF_MINIMUMS, ILI_VCOA), "8", {"ceiling_ft": 3000, "visibility_sm": 3}, id="e-ILI-8"),
+        pytest.param(_airport_record(ILI, ILI_TAKEOFF_MINIMUMS, ILI_VCOA), "18", {"ceiling_ft": 3000, "visibility_sm": 3}, id="e-ILI-18"),
+        pytest.param(_airport_record(ILI, ILI_TAKEOFF_MINIMUMS, ILI_VCOA), "26", {"ceiling_ft": 3000, "visibility_sm": 3}, id="e-ILI-26"),
+        pytest.param(_airport_record(ILI, ILI_TAKEOFF_MINIMUMS, ILI_VCOA), "36", {"ceiling_ft": 3000, "visibility_sm": 3}, id="a-ILI-36"),
+    ],
+)
+def test_clause_vcoa_minimums_follow_ruling_r_d(record: dict[str, Any], runway: str, minimums: dict[str, Any] | None) -> None:
+    assert _clause_vcoa_minimums(record, runway) == minimums
+
+
+def test_vbg_12_without_a_departure_clause_takes_the_minimums_of_its_vcoa_paragraph() -> None:
+    """VBG 12 has a non-VCOA TAKEOFF MINIMUMS entry and no DEPARTURE clause; its VCOA paragraph gives 1700-2\u00bd (rules d before b)."""
+    minimums = odps.vcoa_minimums_by_runway(VBG_TAKEOFF_MINIMUMS)
+    assert odps.clause_vcoa_minimums("12", minimums, VBG_VCOA) == {"ceiling_ft": 1700, "visibility_sm": 2.5}
+
+
+def test_vcoa_minimums_after_for_climb_in_visual_conditions() -> None:
+    assert odps.vcoa_minimums("Rwys 12, 30, for climb in visual conditions 1700-2\u00bd. Obtain ATC approval") == {
+        "ceiling_ft": 1700,
+        "visibility_sm": 2.5,
+    }
+
+
+def test_two_different_vcoa_minimums_elsewhere_give_none() -> None:
+    minimums = {"6": {"ceiling_ft": 1300, "visibility_sm": 3}, "24": {"ceiling_ft": 1500, "visibility_sm": 3}}
+    assert odps.clause_vcoa_minimums("ALL", minimums, None) is None
+
+
+# --- loader warnings: a hold's altitude from its sector crossings, a hold with no pattern, heading 000 -------------------
+
+CAG_7 = (
+    "Rwy 7, climb direct to CHE VOR/DME, or for climb in visual conditions, cross Craig-Moffat airport at or above "
+    "8500 then proceed on CHE R-247 to CHE VOR/DME, thence.... ...aircraft departing CHE VOR/DME on radials "
+    "214\u00b0 CW 296\u00b0 climb on course. All other aircraft climb in holding pattern (hold NW, right turns, "
+    "108\u00b0 inbound) to cross CHE VOR/DME at or above; radials 297\u00b0 CW 076\u00b0 11500, radials 077\u00b0 "
+    "CW 114\u00b0 10200, radials 115\u00b0 CW 213\u00b0 11600. When executing VCOA, notify ATC prior to departure."
+)
+
+
+SBD_6 = (
+    "Rwy 6, climbing right turn. All aircraft climb direct PDZ VORTAC. Aircraft departing PDZ R-091 CW R-140 and "
+    "R-231 CW R-280 climb on course. All others continue climb in PDZ holding pattern (Hold NE, right turns, "
+    "210\u00b0 inbound) to cross PDZ VORTAC at or above: R-281 CW R-090, 7700; R-141 CW R-230, 4900."
+)
+
+
+REI_26 = (
+    "Rwy 26, climbing left turn direct PDZ VORTAC. Aircraft departing PDZ VORTAC R-091 CW R-140 and R-231 CW R-280 "
+    "climb on course. All others continue to PDZ VORTAC holding pattern (hold NE, right turns, 210\u00b0 inbound) "
+    "to cross PDZ VORTAC at or above, R-281 CW R-090, 7700 and continue climb on course; R-141 CW R-230, 4900 and "
+    "continue climb on course."
+)
+
+
+IGM_ALL = (
+    "Climb northbound on IGM R-010 until reaching 6000; reverse course to the left and continue climb to 9000 "
+    "direct to IGM. If unable to cross IGM at 9000 continue climb in IGM holding pattern (SW, left turns, "
+    "027\u00b0 inbound)."
+)
+
+
+TEX_27 = (
+    "Rwy 27, climb to 12000 on heading 276\u00b0 and the ETL R-096 to ETL VOR/DME. For aircraft departing V-382 "
+    "southeast bound, continue climb-in-hold to 14200."
+)
+
+
+IWK_36 = "Rwy 36, climb on heading 000\u00b0 to 2000 before turning right."
+
+
+def _holds(legs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [leg for leg in legs if leg["type"] == "HA"]
+
+
+def _sector_notes(clause: dict[str, Any]) -> list[dict[str, Any]]:
+    return [note["sector_altitudes"] for note in clause["notes"] if "sector_altitudes" in note]
+
+
+def test_craig_7_hold_climbs_to_the_highest_sector_crossing_in_the_ifr_path_and_the_vcoa() -> None:
+    clause = odps.parse_clause("7", CAG_7, None, None)
+    sectors = [{"from": 297, "to": 76, "at_or_above": 11500}, {"from": 77, "to": 114, "at_or_above": 10200}]
+    sectors.append({"from": 115, "to": 213, "at_or_above": 11600})
+    assert _sector_notes(clause) == [{"fix": "CHE", "sectors": sectors}]
+    holds = _holds(clause["legs"]) + _holds(clause["vcoa"]["legs"])
+    assert [hold["altitude"] for hold in holds] == [{"at_or_above": 11600, "at_or_below": None}] * 2
+
+
+def test_san_bernardino_6_hold_climbs_to_the_highest_sector_crossing() -> None:
+    clause = odps.parse_clause("6", SBD_6, None, None)
+    sectors = [{"from": 281, "to": 90, "at_or_above": 7700}, {"from": 141, "to": 230, "at_or_above": 4900}]
+    assert _sector_notes(clause) == [{"fix": "PDZ", "sectors": sectors}]
+    assert [hold["altitude"]["at_or_above"] for hold in _holds(clause["legs"])] == [7700]
+
+
+def test_rialto_26_reads_both_sectors_each_followed_by_continue_climb_on_course() -> None:
+    clause = odps.parse_clause("26", REI_26, None, None)
+    sectors = [{"from": 281, "to": 90, "at_or_above": 7700}, {"from": 141, "to": 230, "at_or_above": 4900}]
+    assert _sector_notes(clause) == [{"fix": "PDZ", "sectors": sectors}]
+    assert [hold["altitude"]["at_or_above"] for hold in _holds(clause["legs"])] == [7700]
+
+
+def test_imperial_hold_if_unable_to_cross_climbs_to_the_crossing_altitude() -> None:
+    clause = odps.parse_clause("ALL", IGM_ALL, None, None)
+    assert [hold["altitude"]["at_or_above"] for hold in _holds(clause["legs"])] == [9000]
+
+
+def test_tex_27_climb_in_hold_without_a_pattern_holds_right_turns_and_leaves_the_course_to_the_export() -> None:
+    clause = odps.parse_clause("27", TEX_27, None, None)
+    assert [hold["hold"] for hold in _holds(clause["legs"])] == [{"inbound_course": None, "turn": "R", "side": None}]
+    assert "hold_without_pattern" not in clause["guards"]
+
+
+@pytest.mark.parametrize("text", ["for climb in visual conditions 1700-2500 MSL", "for climb in visual conditions 3000 12 NM"])
+def test_minimums_after_for_climb_in_visual_conditions_end_at_a_boundary(text: str) -> None:
+    assert odps.vcoa_minimums(text) is None
+
+
+def test_an_all_runways_vcoa_entry_applies_to_a_runway_with_its_own_non_vcoa_entry() -> None:
+    minimums = odps.vcoa_minimums_by_runway("Rwy 9, 300-1. All runways, 1000-3 for VCOA.")
+    vcoa = "Rwy 9, climb in visual conditions to cross Example airport at or above 2000 before proceeding on course."
+    assert odps.clause_vcoa_minimums("9", minimums, vcoa) == {"ceiling_ft": 1000, "visibility_sm": 3}
+
+
+def test_heading_000_is_heading_360() -> None:
+    assert [leg["heading"] for leg in odps.parse_clause("36", IWK_36, None, None)["legs"]] == [360]

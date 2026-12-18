@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "airport": "RLD",
+  "icao": "KRLD",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwys 1, 8, climbing left turn heading 220° to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT /PSC 32.51 DME before proceeding on course.",
+      "textHash": "d6719595c8ca57f3446d5c0614d44a526ce3e86550c17df7a5c73e6cf487d51a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 273,
+          "fix": {
+            "ident": "PAPPS",
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51
+          },
+          "navaid": "PSC",
+          "radial": 273,
+          "dme": 32.51,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT /PSC 32.51 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Richland",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Richland airport at or above 4800 then on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 273,
+            "fix": {
+              "ident": "PAPPS",
+              "navaid": "PSC",
+              "radial": 273,
+              "dme": 32.51
+            },
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwys 1, 8, climbing left turn heading 220° to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT /PSC 32.51 DME before proceeding on course.",
+      "textHash": "d6719595c8ca57f3446d5c0614d44a526ce3e86550c17df7a5c73e6cf487d51a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 273,
+          "fix": {
+            "ident": "PAPPS",
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51
+          },
+          "navaid": "PSC",
+          "radial": 273,
+          "dme": 32.51,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT /PSC 32.51 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Richland",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Richland airport at or above 4800 then on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 273,
+            "fix": {
+              "ident": "PAPPS",
+              "navaid": "PSC",
+              "radial": 273,
+              "dme": 32.51
+            },
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climbing right turn heading 310° to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+      "textHash": "29bb68f37addf03d502349e84ad576add823fc9e3f9cdc9135776676f5aa3768",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 310°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 273,
+          "fix": {
+            "ident": "PAPPS",
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51
+          },
+          "navaid": "PSC",
+          "radial": 273,
+          "dme": 32.51,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT/PSC 32.51 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Richland",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Richland airport at or above 4800 then on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 273,
+            "fix": {
+              "ident": "PAPPS",
+              "navaid": "PSC",
+              "radial": 273,
+              "dme": 32.51
+            },
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn heading 290° to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+      "textHash": "b694cc6ef078365b1aae990a122624fe0a747bd17f98a721d3484b3eed8de8c9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 290,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 290°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 273,
+          "fix": {
+            "ident": "PAPPS",
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51
+          },
+          "navaid": "PSC",
+          "radial": 273,
+          "dme": 32.51,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PSC VOR/DME R-273 to 6000 to PAPPS INT/PSC 32.51 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Richland",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Richland airport at or above 4800 then on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 273,
+            "fix": {
+              "ident": "PAPPS",
+              "navaid": "PSC",
+              "radial": 273,
+              "dme": 32.51
+            },
+            "navaid": "PSC",
+            "radial": 273,
+            "dme": 32.51,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PSC VOR/DME R-273 to PAPPS INT/PSC 32.51 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

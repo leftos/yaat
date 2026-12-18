@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "airport": "XNO",
+  "icao": "KXNO",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "CAUTION:",
+      "textHash": "7319bd1c36dc0974e9f5456e8848707be7f81dfa6025a2a453f04609cfcf997d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "caution": true
+        }
+      ]
+    },
+    {
+      "runway": "5",
+      "text": "Rwy 5/23, diverse departure procedures NA at night.",
+      "textHash": "029dad22dfa79e28b5ffa5c951fc8967c44f8e5ba9090f401f161034553d2c18",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "at night",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 5/23, diverse departure procedures NA at night.",
+      "textHash": "029dad22dfa79e28b5ffa5c951fc8967c44f8e5ba9090f401f161034553d2c18",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "at night",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,342 @@
+{
+  "schema": 1,
+  "airport": "BUR",
+  "icao": "KBUR",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwys 8, 15, climbing right turn direct VNY VOR/DME. All aircraft continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100, then westbound on V326 to GINNA or eastbound on V186 to DARTS.",
+      "textHash": "555acf0030085f24f3eca66ff1b8657bfbe77d9396926670c0b35eed748832dc",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "westbound | to GINNA or eastbound | to DARTS",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VNY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 295,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V326"
+        },
+        {
+          "airway": "V186"
+        }
+      ]
+    },
+    {
+      "runway": "15",
+      "text": "Rwys 8, 15, climbing right turn direct VNY VOR/DME. All aircraft continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100, then westbound on V326 to GINNA or eastbound on V186 to DARTS.",
+      "textHash": "555acf0030085f24f3eca66ff1b8657bfbe77d9396926670c0b35eed748832dc",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "westbound | to GINNA or eastbound | to DARTS",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VNY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 295,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V326"
+        },
+        {
+          "airway": "V186"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb direct VNY VOR/DME. All aircraft continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100, then westbound on V326 to GINNA or eastbound on V186 to DARTS.",
+      "textHash": "2fc476aada05ad34b7a2d406e7a5255103b4367ca31002a0966b1385a5f17772",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "westbound | to GINNA or eastbound | to DARTS",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VNY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 295,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V326"
+        },
+        {
+          "airway": "V186"
+        }
+      ]
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing left turn direct VNY VOR/DME. All aircraft continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100, then westbound on V326 to GINNA or eastbound on V186 to DARTS.",
+      "textHash": "51b0a554fde423c1efcd8c894e6fe5ddf95e0a73d791f287844f7ec7799fb29b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "westbound | to GINNA or eastbound | to DARTS",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VNY VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VNY",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 295,
+            "turn": "L",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in VNY holding pattern (SE, left turns, 295° inbound) to cross VNY VOR/DME at or above 5100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V326"
+        },
+        {
+          "airway": "V186"
+        }
+      ]
+    }
+  ]
+}

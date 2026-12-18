@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SEE",
+  "icao": "KSEE",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use MISSION BAY DEPARTURE.",
+      "textHash": "c362d6a5b6d3c387ff7a316f09415a341725873463e1ba53176ac5c3b39f6a32",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MISSION BAY",
+        "sidId": "MZB2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

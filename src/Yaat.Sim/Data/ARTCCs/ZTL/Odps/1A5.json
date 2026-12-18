@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "airport": "1A5",
+  "icao": null,
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-2",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwys 7, 25, for climb in visual conditions remain within 3 NM of Macon County airport to cross airport south bound at or above 7600 via ODF R-349 to ODF VORTAC.",
+      "textHash": "79adc483066a70edcf9e6832e2e3ce8f386fd2b84226891355020c74346e8c54",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "for | in visual conditions remain within 3 NM of Macon County airport to cross airport south bound at or above 7600",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 169,
+          "fix": {
+            "ident": "ODF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ODF",
+          "radial": 349,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via ODF R-349 to ODF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwys 7, 25, for climb in visual conditions remain within 3 NM of Macon County airport to cross airport south bound at or above 7600 via ODF R-349 to ODF VORTAC.",
+      "textHash": "79adc483066a70edcf9e6832e2e3ce8f386fd2b84226891355020c74346e8c54",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "for | in visual conditions remain within 3 NM of Macon County airport to cross airport south bound at or above 7600",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 169,
+          "fix": {
+            "ident": "ODF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ODF",
+          "radial": 349,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via ODF R-349 to ODF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

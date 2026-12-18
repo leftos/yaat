@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "airport": "PNA",
+  "icao": "KPNA",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing right turn to 10000 on heading 190° and BPI VOR/DME R-046 to BPI VOR/DME before proceeding on course.",
+      "textHash": "74cc95f453fdfd2a0a481f21d4321f8a9aa99747e86dcd3ec62281944ba64079",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 190,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 190°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 226,
+          "fix": {
+            "ident": "BPI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BPI",
+          "radial": 46,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BPI VOR/DME R-046 to BPI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing left turn to 10000 on heading 230° and BPI VOR/DME R-026 to BPI VOR/DME before proceeding on course.",
+      "textHash": "e89acd40dd71927ac8abf41975be44cf4a95b3207ef61296e912e47c9e3937a3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 230,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 230°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 206,
+          "fix": {
+            "ident": "BPI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BPI",
+          "radial": 26,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and BPI VOR/DME R-026 to BPI VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ralph Wenz Fld",
+        "atOrAbove": 11900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5000,
+          "visibilitySm": 5
+        },
+        "text": "Rwy 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ralph Wenz Fld airport at or above 11900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "airport": "DIJ",
+  "icao": "KDIJ",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwys 4, 22, use LAMON (RNAV) DEPARTURE.",
+      "textHash": "e78d0f64811fd3a3e63b5647490ce0cc52ae3c50fe84cc82f0810bd34a377808",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LAMON",
+        "sidId": "LAMON4"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwys 4, 22, use LAMON (RNAV) DEPARTURE.",
+      "textHash": "e78d0f64811fd3a3e63b5647490ce0cc52ae3c50fe84cc82f0810bd34a377808",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LAMON",
+        "sidId": "LAMON4"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

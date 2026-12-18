@@ -1,0 +1,564 @@
+{
+  "schema": 1,
+  "airport": "RNT",
+  "icao": "KRNT",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb heading 157° to 3000 then climbing right turn to intercept SEA R-180 to SEA VORTAC, thence... ...continue climb in SEA holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "9c089c9f9e38c692362130216999911f9aaeaebf0b9b4336348e4cab5f8fd142",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 157,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 157° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 0,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SEA",
+          "radial": 180,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-180 to SEA VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SEA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J12",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J5",
+              "toward": "CFKFL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J5",
+              "toward": "TAOMA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J503",
+              "toward": "CASCD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J505",
+              "toward": "FLAAK",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "ARRIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "WANTA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "LMT",
+              "mea": 31000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "ELMAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J90",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q902",
+              "toward": "ROSLN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T487",
+              "toward": "LOFAL",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "TAGOR",
+              "mea": 8500,
+              "mca": 6300,
+              "moca": 5000
+            },
+            {
+              "airway": "V2",
+              "toward": "VAMPS",
+              "mea": 8400,
+              "mca": 4300,
+              "moca": 3100
+            },
+            {
+              "airway": "V23",
+              "toward": "MCKEN",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "PAE",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "HOOME",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "VAMPS",
+              "mea": 8400,
+              "mca": 4300,
+              "moca": 3100
+            },
+            {
+              "airway": "V4",
+              "toward": "BLAKO",
+              "mea": 10000,
+              "mca": 6200,
+              "moca": 3100
+            },
+            {
+              "airway": "V4",
+              "toward": "LOFAL",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2800
+            },
+            {
+              "airway": "V495",
+              "toward": "CIDUG",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climb heading 337° to 3000 then climbing left turn to intercept SEA R-340 to SEA VORTAC, thence... ...continue climb in SEA holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "6bd994456e6968b0ad3c7bcaa9fe9bced2919719ce2cf3760174ca6ab9164e03",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 337,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 337° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 160,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SEA",
+          "radial": 340,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-340 to SEA VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SEA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 290,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SEA holding pattern (hold east, left turns, 290° inbound) to cross SEA VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SEA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J12",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "ALDER",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J20",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J5",
+              "toward": "CFKFL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J5",
+              "toward": "TAOMA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J503",
+              "toward": "CASCD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J505",
+              "toward": "FLAAK",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "ARRIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "WANTA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "LMT",
+              "mea": 31000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "ELMAA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J70",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J90",
+              "toward": "NORMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q902",
+              "toward": "ROSLN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T487",
+              "toward": "LOFAL",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V120",
+              "toward": "TAGOR",
+              "mea": 8500,
+              "mca": 6300,
+              "moca": 5000
+            },
+            {
+              "airway": "V2",
+              "toward": "VAMPS",
+              "mea": 8400,
+              "mca": 4300,
+              "moca": 3100
+            },
+            {
+              "airway": "V23",
+              "toward": "MCKEN",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "PAE",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "HOOME",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V298",
+              "toward": "VAMPS",
+              "mea": 8400,
+              "mca": 4300,
+              "moca": 3100
+            },
+            {
+              "airway": "V4",
+              "toward": "BLAKO",
+              "mea": 10000,
+              "mca": 6200,
+              "moca": 3100
+            },
+            {
+              "airway": "V4",
+              "toward": "LOFAL",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2800
+            },
+            {
+              "airway": "V495",
+              "toward": "CIDUG",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

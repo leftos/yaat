@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "airport": "TIW",
+  "icao": "KTIW",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, turn right, climb via heading 230° to intercept OLM R-009 then direct OLM VORTAC.",
+      "textHash": "fe57eb5053116e50c608fd886391b736f91811d51e1df29c490acba45629f9dc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 230,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 230°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 9,
+          "fix": null,
+          "navaid": "OLM",
+          "radial": 9,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept OLM R-009",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OLM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, turn left, climb via heading 270° to intercept SEA R-230 then direct CARRO INT. Continue climb in holding (SW, right turns, 047° inbound) to MEA or assigned altitude for route of flight.",
+      "textHash": "3355dd12c37832c0b988d230286683d79a9718e8626aa73b7e49f4bd3bb5193b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 270,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 270°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 230,
+          "fix": null,
+          "navaid": "SEA",
+          "radial": 230,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SEA R-230",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CARRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CARRO INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CARRO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 47,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in holding (SW, right turns, 047° inbound) to MEA or assigned altitude",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CARRO",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V165",
+              "toward": "JUVGA",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5000
+            },
+            {
+              "airway": "V165",
+              "toward": "OLM",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V27",
+              "toward": "HOOME",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V27",
+              "toward": "ZOLGI",
+              "mea": 3200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "JUVGA",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5000
+            },
+            {
+              "airway": "V287",
+              "toward": "OLM",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "ZK547",
+              "toward": "JUYCU",
+              "mea": 2800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "ZK549",
+              "toward": "DBOSS",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

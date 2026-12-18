@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "HNM",
+  "icao": "PHHN",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use LINDBERG DEPARTURE.",
+      "textHash": "a5b121b9bd5b4beab07b6320d25a472323571a021a04c696fcc057faf0dd2b34",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "LINDBERG",
+        "sidId": "LNBRG2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

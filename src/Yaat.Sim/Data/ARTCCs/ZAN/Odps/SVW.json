@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "airport": "SVW",
+  "icao": "PASV",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA. CAUTION: Uncontrolled airspace below 700’ AGL within 3 NM of Sparrevohn LRRS airport.",
+      "textHash": "38f681e4e70b21e1a011af16e2f7fe5038ae67ac1c74fb8426a63df667083623",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "caution": "Uncontrolled airspace below 700' AGL within 3 NM of Sparrevohn LRRS airport"
+        }
+      ]
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Sparrevohn LRRS at or above 3600’ MSL before proceeding on course. Remain within 3 NM of Sparrevohn LRRS during climb in visual conditions.",
+      "textHash": "fcf9924c75f3fc92ce6de17734d2e058b985571e7f3c1a0fdd193d40c30b8147",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sparrevohn LRRS",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Climb in visual conditions to cross Sparrevohn LRRS at or above 3600' MSL before proceeding on course. Remain within 3 NM of Sparrevohn LRRS during climb in visual conditions.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_remain_within": "Remain within 3 NM of Sparrevohn LRRS during climb in visual conditions"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "obtain ATC approval for VCOA when requesting IFR clearance"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, NA.",
+      "textHash": "51420f3fe882eeff911ca26f256a79633baa243f4bbd68c7d0f5e645acdc107e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

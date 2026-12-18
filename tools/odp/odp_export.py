@@ -1,4 +1,5 @@
-"""Export the parsed textual ODPs into the ARTCC sidecars: one `Odps/{FAA ident}.json` per airport.
+"""Export the parsed textual ODPs into the ARTCC sidecars: one `Odps/{FAA ident}.json` per airport
+(`{FAA ident}_.json` when the ident is a reserved Windows device name).
 
     uv run tools/odp/build_textual_odps.py export --legs <parse out>/<cycle> --artcc ZOA [--artcc ...] \
         [--cache-dir .tmp/odp] --out src/Yaat.Sim/Data/ARTCCs
@@ -12,6 +13,7 @@ fix whose altitude is symbolic (MEA, MCA, MOCA). Output is LF, 2-space indent, f
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -460,6 +462,17 @@ def _referral(name: str | None, airport: str | None, lookup: nasr.Nasr | None) -
     return {"name": name, "sidId": sid_id}
 
 
+def fill_hold_courses(legs: list[dict[str, Any]]) -> None:
+    """A hold the parser left without an inbound course (the standard pattern of a climb-in-hold whose pattern the text never
+    gives) holds on the course of the leg reaching its fix, as the course checks left it."""
+    for previous, leg in itertools.pairwise(legs):
+        hold = leg["hold"]
+        if (hold is None) or (hold["inboundCourse"] is not None):
+            continue
+        if (previous["fix"] or {}).get("ident") == (leg["fix"] or {}).get("ident"):
+            hold["inboundCourse"] = previous["course"]
+
+
 def procedure_record(
     clause: dict[str, Any], *, airport: str | None = None, lookup: nasr.Nasr | None = None, checks: list[CourseCheck] | None = None
 ) -> dict[str, Any]:
@@ -489,6 +502,9 @@ def procedure_record(
         checks.extend(check_courses(legs, airport, clause["runway"], lookup))
         if vcoa is not None:
             checks.extend(check_courses(vcoa["legs"], airport, clause["runway"], lookup, vcoa=True))
+    fill_hold_courses(legs)
+    if vcoa is not None:
+        fill_hold_courses(vcoa["legs"])
     record = {
         "runway": clause["runway"],
         "text": clause["text"],
@@ -599,13 +615,21 @@ def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
     return [head, *unresolved, *unknown, *no_minimums]
 
 
+RESERVED_DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))})
+
+
+def sidecar_file_name(ident: str) -> str:
+    """The sidecar file name of an airport: `{IDENT}.json`, or `{IDENT}_.json` when the ident is a reserved Windows device name."""
+    return f"{ident}_.json" if ident.upper() in RESERVED_DEVICE_NAMES else f"{ident}.json"
+
+
 def write_artcc(artcc: str, documents: Sequence[dict[str, Any]], out_dir: Path) -> list[str]:
     """Write the ARTCC's Odps files and remove any other file in its Odps folder; return the removal lines."""
     folder = out_dir / artcc / "Odps"
     folder.mkdir(parents=True, exist_ok=True)
     written = set()
     for document in documents:
-        path = folder / f"{document['airport']}.json"
+        path = folder / sidecar_file_name(document["airport"])
         path.write_text(dumps(document), encoding="utf-8", newline="\n")
         written.add(path.name)
     removed = []
@@ -640,7 +664,7 @@ def export(legs_documents: Sequence[dict[str, Any]], artccs: Sequence[str], look
         legs_documents: The parse command's `.legs.json` documents of one cycle.
         artccs: The ARTCC ids to export, e.g. ["ZOA"]; their stale files are removed.
         lookup: The NASR tables of the same cycle.
-        out_dir: The ARTCCs data root; files go to `{out_dir}/{ARTCC}/Odps/{IDENT}.json`.
+        out_dir: The ARTCCs data root; files go to `{out_dir}/{ARTCC}/Odps/` named by `sidecar_file_name`.
 
     Returns:
         Per ARTCC, the summary line, the unresolved referrals, the unknown minimums and the removed files.

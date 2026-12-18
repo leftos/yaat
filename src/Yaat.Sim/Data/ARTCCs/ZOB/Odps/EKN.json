@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "EKN",
+  "icao": "KEKN",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ELKINS DEPARTURE.",
+      "textHash": "e4d218a4fbaa7f43240811036dff16249b288a40fc1e5514bdb7b9a2984be495",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ELKINS",
+        "sidId": "EKN1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

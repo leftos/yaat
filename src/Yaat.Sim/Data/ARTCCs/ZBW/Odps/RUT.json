@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "airport": "RUT",
+  "icao": "KRUT",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb on 013°course to DYO NDB, cross DYO NDB at or above 6000, if not at 6000, depart DYO NDB on bearing 325° to 6000 before proceeding on course. For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "9edab6c747f2c7e8f585c8a0aa5b89097e29dc7d09bcb1036b4849d41ff259ef",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "depart DYO NDB on bearing 325°",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 13,
+          "fix": {
+            "ident": "DYO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on 013° course to DYO NDB cross DYO NDB at or above 6000 to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rutland/Southern Vermont Rgnl",
+        "atOrAbove": 4300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3600,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "conditional": "if not at 6000"
+        }
+      ]
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb heading 194° to 1400, then climbing right turn on 025° course to DYO NDB, cross DYO NDB at or above 6000, if not at 6000, depart DYO NDB on bearing 325° to 6000 before proceeding on course. For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "0200ba4f256a268db826d34de4b026fd8a4a72912dd97669e73d84af9affbe7b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "depart DYO NDB on bearing 325°",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 194,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 194° to 1400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 25,
+          "fix": {
+            "ident": "DYO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on 025° course to DYO NDB cross DYO NDB at or above 6000 to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rutland/Southern Vermont Rgnl",
+        "atOrAbove": 4300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3600,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "conditional": "if not at 6000"
+        }
+      ]
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 329° to 1600, then climbing right turn on 025° course to DYO NDB, cross DYO NDB at or above 6000, if not at 6000, depart DYO NDB on bearing 325° to 6000 before proceeding on course. For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "f4dcb68251cbbc460c5cc427ba5ea9f4d90ddeadff2c3f86e643100665c7a69c",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "depart DYO NDB on bearing 325°",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 329,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 329° to 1600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 25,
+          "fix": {
+            "ident": "DYO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on 025° course to DYO NDB cross DYO NDB at or above 6000 to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Rutland/Southern Vermont Rgnl",
+        "atOrAbove": 4300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3600,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "conditional": "if not at 6000"
+        }
+      ]
+    }
+  ]
+}

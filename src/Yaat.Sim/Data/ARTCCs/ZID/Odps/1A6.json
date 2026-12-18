@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "airport": "1A6",
+  "icao": null,
+  "artcc": "ZID",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb via heading 103° to 3500 before proceeding on course. For climb in visual conditions: cross Middlesboro/Bell County airport at or above 3500 before proceeding on course.",
+      "textHash": "8b8e02e630afaf8c9f9f187444f63d131c5e60abe200700220f7ce3d2f63aab1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 103,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 103° to 3500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Middlesboro/Bell County",
+        "atOrAbove": 3500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Middlesboro/Bell County airport at or above 3500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,744 @@
+{
+  "schema": 1,
+  "airport": "OLM",
+  "icao": "KOLM",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb heading 089° to 1000, then climbing left turn direct OLM VORTAC, thence... ...continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "955b4e9ebbd78448347d2cc8fcad3f744ab5b4612c69c4fffb671aa78838ca86",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 89,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 089° to 1000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OLM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 356,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OLM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "CFXKC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "HQM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "SUMMA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "TOU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V165",
+              "toward": "CETRA",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "OZEYO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "DOCRA",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V287",
+              "toward": "TONNO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb heading 176° to 1200, then climbing right turn direct OLM VORTAC, thence... ...continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "b6ca2fa8ef026992617d1690f8fb9704389c2f3bbe93a883e7c14f8a6723678f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 176,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 176° to 1200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OLM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 356,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OLM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "CFXKC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "HQM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "SUMMA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "TOU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V165",
+              "toward": "CETRA",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "OZEYO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "DOCRA",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V287",
+              "toward": "TONNO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing left turn direct OLM VORTAC, thence... ...continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "b1ddc062de41e887c55d006ee00f7ddfd2e952e77539d8991267068d8e049faf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OLM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 356,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OLM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "CFXKC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "HQM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "SUMMA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "TOU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V165",
+              "toward": "CETRA",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "OZEYO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "DOCRA",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V287",
+              "toward": "TONNO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing right turn direct OLM VORTAC, thence... ...continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "9ab39cd56aeeb003adda28b8814906ab22d2dd318153d286899e399b67dce29a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OLM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OLM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 356,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in OLM VORTAC holding pattern (south, right turn, 356° inbound) to cross OLM VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OLM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "CFXKC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "UBG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "HQM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J34",
+              "toward": "RADDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "SUMMA",
+              "mea": 24000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J54",
+              "toward": "TOU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V165",
+              "toward": "CETRA",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "OZEYO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "DOCRA",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V204",
+              "toward": "MCKEN",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "CARRO",
+              "mea": 4000,
+              "mca": null,
+              "moca": 2000
+            },
+            {
+              "airway": "V287",
+              "toward": "TONNO",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

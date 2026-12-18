@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "ASE",
+  "icao": "KASE",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, use SARDD DEPARTURE.",
+      "textHash": "a88c9fcc5ca53e561b2562e96787bdc533d01a2128d601ee07efae0180f16531",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SARDD",
+        "sidId": "SARDD3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

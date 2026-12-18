@@ -257,16 +257,30 @@ public class CtoVcoaTests
     }
 
     [Fact]
-    public void Oroville13_NoPublishedVcoaMinimums_IsRefused()
+    public void Oroville31_NoPublishedVcoaMinimums_IsRefused()
     {
-        AircraftState ac = Spawn("KOVE", "I S P 13 RBL");
+        AircraftState ac = Spawn("KOVE", "I S P 31 RBL");
 
         AssertRefused(
             ac,
-            "CTO VCOA13",
-            $"The runway 13 VCOA at {AirportOf(ac)} has no published VCOA minimums, which YAAT needs to fly it",
+            "CTO VCOA31",
+            $"The runway 31 VCOA at {AirportOf(ac)} has no published VCOA minimums, which YAAT needs to fly it",
             null,
             null
+        );
+    }
+
+    [Fact]
+    public void Oroville13_BorrowsRunway2sVcoaMinimums_IsCleared()
+    {
+        AircraftState ac = Spawn("KOVE", "I S P 13 RBL");
+
+        CommandResult result = Cto(ac, "CTO VCOA13", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(
+            "Cleared for takeoff runway 13, climb in visual conditions over the airport, remain within 2½ miles of OVE during the climb",
+            result.Message
         );
     }
 

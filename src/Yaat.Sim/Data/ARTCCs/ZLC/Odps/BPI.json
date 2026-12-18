@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "airport": "BPI",
+  "icao": "KBPI",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb on a heading between 046° CW to 200° from DER.",
+      "textHash": "f63dd1d573cf5bf13072209e15772a49a8cb4c88f21a09d9ba45171107e7b133",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 46,
+        "to": 200,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climb on a heading between 313° CW to 356° from DER.",
+      "textHash": "5f13d3fe0f7e47e9a2af9fd58505059652cb21fe97f63b30376082fb18e05371",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 313,
+        "to": 356,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Miley Meml Fld",
+        "atOrAbove": 10800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4000,
+          "visibilitySm": 5
+        },
+        "text": "Rwy 32, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Miley Meml Fld airport at or above 10800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

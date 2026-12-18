@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "airport": "SHV",
+  "icao": "KSHV",
+  "artcc": "ZFW",
+  "cycle": "2612",
+  "volume": "SC-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, obtain ATC approval for VOCA when requesting IFR clearance. Climb in visual conditions to cross Shreveport Rgnl airport at or above 1000 before proceeding on course",
+      "textHash": "5d819750e66f3bd14365d68e676d953656a4062662556e600d31b6f232e8d96a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Shreveport Rgnl",
+        "atOrAbove": 1000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "Climb in visual conditions to cross Shreveport Rgnl airport at or above 1000 before proceeding on course",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "obtain ATC approval for VOCA when requesting IFR clearance"
+        }
+      ]
+    }
+  ]
+}

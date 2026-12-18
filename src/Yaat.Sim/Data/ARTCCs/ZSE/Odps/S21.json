@@ -1,0 +1,375 @@
+{
+  "schema": 1,
+  "airport": "S21",
+  "icao": null,
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb on heading 182° to 7000 before turning left direct DSD VORTAC, to cross DSD VORTAC at or above MEA for route of flight.",
+      "textHash": "1ace48ed8772b6e1b16932fee0cd8c51fd1fedb04d29d86989669008f4786bf8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 182,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 182° to 7000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct DSD VORTAC to cross DSD VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Sunriver",
+        "atOrAbove": 8700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4700,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Sunriver airport at or above 8700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb direct DSD VORTAC, to cross DSD VORTAC at or above MEA for route of flight.",
+      "textHash": "d1283412bee7333851fa9ed60051884677196e2db0028d1fca3eb19f7d18f050",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct DSD VORTAC to cross DSD VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Sunriver",
+        "atOrAbove": 8700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4700,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Sunriver airport at or above 8700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

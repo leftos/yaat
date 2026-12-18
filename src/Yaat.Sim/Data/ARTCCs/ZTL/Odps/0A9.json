@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "airport": "0A9",
+  "icao": null,
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 244° to 3300 before proceeding on course.",
+      "textHash": "d81b87cc6a26028134c47a7516a6deb17c303a9d45a1c00c3aba721f4d6aa3af",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 244,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 244° to 3300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "William B Greene Jr Rgnl",
+        "atOrAbove": 4900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 24, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross William B Greene Jr Rgnl airport at or above 4900 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

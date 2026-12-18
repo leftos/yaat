@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "E38",
+  "icao": null,
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SC-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ODKAE DEPARTURE.",
+      "textHash": "3d2601509f81fee481b83bfd1af22bfaf6a852a22b4235fc95eee13c899fa2ca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ODKAE",
+        "sidId": "ODKAE1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

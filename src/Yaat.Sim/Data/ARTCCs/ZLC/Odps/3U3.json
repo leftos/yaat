@@ -1,0 +1,484 @@
+{
+  "schema": 1,
+  "airport": "3U3",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwys 4, 35, climbing right turn to 10200 via heading 130° and CPN VOR/DME R-340 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound), or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+      "textHash": "5afc3f35ca090c8ab2f83ec4fc52eaedacd12b3cf04542c75acc3366c5ed00bb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 130,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 130°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 160,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 340,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and CPN VOR/DME R-340 to CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bowman Fld",
+        "atOrAbove": 7700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 129,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 309,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed via CPN R-309 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 10200,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwys 4, 35, climbing right turn to 10200 via heading 130° and CPN VOR/DME R-340 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound), or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+      "textHash": "5afc3f35ca090c8ab2f83ec4fc52eaedacd12b3cf04542c75acc3366c5ed00bb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 130,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 130°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 160,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 340,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and CPN VOR/DME R-340 to CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bowman Fld",
+        "atOrAbove": 7700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 129,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 309,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed via CPN R-309 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 10200,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing left turn to 10200 via heading 100° and CPN VOR/DME R-335 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound), or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+      "textHash": "79478ee506b844aaf25a84268d989c07b9770c29f5ddd89edc22f44be2d746c8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 100,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 100°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 155,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 335,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and CPN VOR/DME R-335 to CPN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10200,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bowman Fld",
+        "atOrAbove": 7700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2800,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Bowman Fld airport at or above 7700 then proceed via CPN R-309 to CPN VOR/DME, continue climb-in-hold to 10200 (north, left turn, 166° inbound).",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 129,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 309,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed via CPN R-309 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 10200,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb-in-hold to 10200 (north, left turn, 166° inbound)",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

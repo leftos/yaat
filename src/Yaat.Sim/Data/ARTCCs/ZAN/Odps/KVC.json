@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "KVC",
+  "icao": "PAVC",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, use COLD BAY (RNAV) DEPARTURE.",
+      "textHash": "61c2b9ceda61d5e489db023e9a1aaad3658cd805206671da2c7466fabb9f3a54",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "COLD BAY",
+        "sidId": "COLD2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

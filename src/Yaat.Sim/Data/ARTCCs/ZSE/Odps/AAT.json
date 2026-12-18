@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AAT",
+  "icao": "KAAT",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use BACHS DEPARTURE.",
+      "textHash": "ccc15ebfbe06317ed797613397011b41bc2a3a84f96ad2ee370df963b08c7f5a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "BACHS",
+        "sidId": "BACHS2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "airport": "FOM",
+  "icao": "KFOM",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing left turn to 9600 on DTA R-141 to DTA VORTAC, climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA for route of flight or for climb in visual conditions cross Fillmore Muni airport Northwest bound at or above 6600, then climb to 9600 on DTA R-146 to DTA VORTAC. Continue climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA for route of flight.",
+      "textHash": "c8742736d11013f5b85382cb46695f32c04aeea4f39e9cdda532407d81e3ab0f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 321,
+          "fix": {
+            "ident": "DTA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DTA",
+          "radial": 141,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on DTA R-141 to DTA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DTA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 4,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DTA",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J148",
+              "toward": "KROST",
+              "mea": 27000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J148",
+              "toward": "MTU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J199",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J199",
+              "toward": "OFFIG",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "EKR",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "PAWLY",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "RUBOY",
+              "mea": 10300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "ZIBRA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "RUBOY",
+              "mea": 10300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "ZIBRA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "JULIK",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "WADOK",
+              "mea": 11500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Fillmore Muni",
+        "atOrAbove": 6600,
+        "crossDirection": "Northwest bound",
+        "minimums": {
+          "ceilingFt": 1800,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Fillmore Muni airport Northwest bound at or above 6600, then climb to 9600 on DTA R-146 to DTA VORTAC. Continue climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 326,
+            "fix": {
+              "ident": "DTA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DTA",
+            "radial": 146,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9600,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on DTA R-146 to DTA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "DTA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 4,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn to 9600 on DTA R-152 to DTA VORTAC, climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA for route of flight.",
+      "textHash": "38eab89f26b7dc7623e59405cdc9baf09219dc42bb1f28d5e67a2f6cb942f301",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 332,
+          "fix": {
+            "ident": "DTA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DTA",
+          "radial": 152,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on DTA R-152 to DTA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DTA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 4,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DTA VORTAC holding pattern (South, left turns, 004° inbound) to cross DTA VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DTA",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J148",
+              "toward": "KROST",
+              "mea": 27000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J148",
+              "toward": "MTU",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J199",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J199",
+              "toward": "OFFIG",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "EKR",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "PAWLY",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "RUBOY",
+              "mea": 10300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "ZIBRA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "RUBOY",
+              "mea": 10300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "ZIBRA",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "JULIK",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "WADOK",
+              "mea": 11500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

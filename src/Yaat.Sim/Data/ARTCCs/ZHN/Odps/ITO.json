@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "ITO",
+  "icao": "PHTO",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use PARIS DEPARTURE.",
+      "textHash": "58749d080f73675319dead723719c6013901ba42f862447cb3e1110135b72adc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PARIS",
+        "sidId": "PARIS4"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PEV",
+  "icao": "PAPE",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, use CILAC (RNAV) DEPARTURE.",
+      "textHash": "d3db27095c631cb9686b9a63f47db105abfdc582b6fff994c823659ace79af2c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CILAC",
+        "sidId": "CILAC3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

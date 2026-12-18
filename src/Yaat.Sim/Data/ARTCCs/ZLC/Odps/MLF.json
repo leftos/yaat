@@ -1,0 +1,608 @@
+{
+  "schema": 1,
+  "airport": "MLF",
+  "icao": "KMLF",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "16",
+      "text": "Rwy 16, climb direct MLF VORTAC, thence......aircraft departing on V235 or V21 southbound proceed on course....all other aircraft climb to 11000 on MLF VORTAC R-168, then right turn direct MLF VORTAC. Continue climb-in-hold, right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "e1abf09411a399aa0f066c630dbdfb0e6ef0916259ea8d8a42ff9a63fde8565a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MLF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MLF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": null,
+          "navaid": "MLF",
+          "radial": 168,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on MLF VORTAC R-168",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MLF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MLF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MLF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 348,
+            "turn": "R",
+            "side": null
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb-in-hold right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on V235 or V21 southbound",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MLF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J107",
+              "toward": "BERYL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J107",
+              "toward": "URNUW",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "HVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RSK",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J80",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J80",
+              "toward": "SAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J9",
+              "toward": "BERYL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J9",
+              "toward": "FRNZY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T298",
+              "toward": "DETAN",
+              "mea": 11900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T298",
+              "toward": "WOOOP",
+              "mea": 11700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "BERYL",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "BEVRR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "BEVRR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "DETAN",
+              "mea": 14000,
+              "mca": 12000,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ILC",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climbing left turn to intercept MLF VORTAC R-310 to MLF VORTAC, thence... ...aircraft departing on V235 or V21 southbound; proceed on course....all other aircraft, climb-in-hold, MLF VORTAC, right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA for route of flight....or climb in visual conditions to cross Milford Muni/Ben and Judy Briscoe Fld airport southbound at or above 6400, then climb on MLF VORTAC R-345 to MLF VORTAC. Aircraft departing on V235 and V21 southbound; proceed on course. All other aircraft climb to 11000 on MLF VORTAC R-168, then, right turn direct MLF VORTAC. Continue climb-in-hold, right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "eab98bffb9d9b295e6e7c6d14eef0df014d04377ce26685d8e14d77e37b2b08f",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "MLF VORTAC",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 130,
+          "fix": {
+            "ident": "MLF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MLF",
+          "radial": 310,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MLF VORTAC R-310 to MLF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MLF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 348,
+            "turn": "R",
+            "side": null
+          },
+          "speedMaxKias": null,
+          "source": "climb-in-hold right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on V235 or V21 southbound",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "all other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "MLF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J107",
+              "toward": "BERYL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J107",
+              "toward": "URNUW",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "HVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J58",
+              "toward": "RSK",
+              "mea": 33000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J80",
+              "toward": "ILC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J80",
+              "toward": "SAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J9",
+              "toward": "BERYL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J9",
+              "toward": "FRNZY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T298",
+              "toward": "DETAN",
+              "mea": 11900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T298",
+              "toward": "WOOOP",
+              "mea": 11700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "BERYL",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "BEVRR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "BEVRR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "DETAN",
+              "mea": 14000,
+              "mca": 12000,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ILC",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Milford Muni/Ben and Judy Briscoe Fld",
+        "atOrAbove": 6400,
+        "crossDirection": "southbound",
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
+        "text": "or climb in visual conditions to cross Milford Muni/Ben and Judy Briscoe Fld airport southbound at or above 6400, then climb on MLF VORTAC R-345 to MLF VORTAC. Aircraft departing on V235 and V21 southbound; proceed on course. All other aircraft climb to 11000 on MLF VORTAC R-168, then, right turn direct MLF VORTAC. Continue climb-in-hold, right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 165,
+            "fix": {
+              "ident": "MLF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "MLF",
+            "radial": 345,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on MLF VORTAC R-345 to MLF VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 168,
+            "fix": null,
+            "navaid": "MLF",
+            "radial": 168,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on MLF VORTAC R-168",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "DF",
+            "turn": "R",
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "MLF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct MLF VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "MLF",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 348,
+              "turn": "R",
+              "side": null
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb-in-hold right turns, 348° inbound to cross MLF VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "on_course_when": {
+              "when": "departing on V235 and V21 southbound",
+              "leg": 1
+            }
+          },
+          {
+            "branch": {
+              "when": "All other aircraft",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

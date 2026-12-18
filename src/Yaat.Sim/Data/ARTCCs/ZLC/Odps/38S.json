@@ -1,0 +1,432 @@
+{
+  "schema": 1,
+  "airport": "38S",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwys 13, 31, climbing right turn heading 218° to 9700 to intercept CPN VOR/DME R-339 to CPN VOR/DME and hold, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course, or for climb in visual conditions cross Deer Lodge-City-County airport at or above 6800 then proceed on CPN R-339 to CPN VOR/DME, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "9289ce7828bd2eda037ab8db6ca1b977bec9ee5dc75d939215262013f9b8f402",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 218,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 218° to 9700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 159,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 339,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CPN VOR/DME R-339 to CPN VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CPN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V113",
+              "toward": "NUNZU",
+              "mea": 13000,
+              "mca": null,
+              "moca": 10800
+            },
+            {
+              "airway": "V113",
+              "toward": "SLIPP",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "DIVID",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "GLUES",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "HIA",
+              "mea": 10500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "UBIJO",
+              "mea": 13000,
+              "mca": null,
+              "moca": 11300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Deer Lodge-City-County",
+        "atOrAbove": 6800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Deer Lodge-City-County airport at or above 6800 then proceed on CPN R-339 to CPN VOR/DME, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 159,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 339,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on CPN R-339 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwys 13, 31, climbing right turn heading 218° to 9700 to intercept CPN VOR/DME R-339 to CPN VOR/DME and hold, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course, or for climb in visual conditions cross Deer Lodge-City-County airport at or above 6800 then proceed on CPN R-339 to CPN VOR/DME, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "9289ce7828bd2eda037ab8db6ca1b977bec9ee5dc75d939215262013f9b8f402",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 218,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 218° to 9700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 159,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "CPN",
+          "radial": 339,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept CPN VOR/DME R-339 to CPN VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CPN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 166,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "and hold continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "CPN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V113",
+              "toward": "NUNZU",
+              "mea": 13000,
+              "mca": null,
+              "moca": 10800
+            },
+            {
+              "airway": "V113",
+              "toward": "SLIPP",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "DIVID",
+              "mea": 10000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "GLUES",
+              "mea": 9200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "HIA",
+              "mea": 10500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "UBIJO",
+              "mea": 13000,
+              "mca": null,
+              "moca": 11300
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Deer Lodge-City-County",
+        "atOrAbove": 6800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Deer Lodge-City-County airport at or above 6800 then proceed on CPN R-339 to CPN VOR/DME, continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 159,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "CPN",
+            "radial": 339,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on CPN R-339 to CPN VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "CPN",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 166,
+              "turn": "L",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb-in-hold (hold north, left turn, 166° inbound) to cross CPN VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

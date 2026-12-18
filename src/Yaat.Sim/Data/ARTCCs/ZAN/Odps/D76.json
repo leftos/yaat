@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "airport": "D76",
+  "icao": "PFNO",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing left turn to a heading between 244° CW to 286° from DER to 3800 before proceeding on course, or min climb of 320’ per NM to 2500 for a heading between 287° CW to 243°.",
+      "textHash": "a35d3f3e24d6e50463462b69b06a642319720df6a863b62a9b92a37ff92f4748",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 244,
+        "to": 286,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": {
+          "atOrAbove": 3800,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 320,
+            "to": 2500,
+            "for": "a heading between 287° CW to 243°"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb on a heading between 110° CW to 314° from DER to 3700 before proceeding on course, or min climb of 240’ per NM to 2300 for a heading between 315° CW to 063°, and min climb of 240’ per NM to 2300 for a heading between 064° CW to 109°.",
+      "textHash": "2bf5bdd5aea1a322fbf4686420b7142fcfc6dda2e6924bfdbacfcdb06760474c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 110,
+        "to": 314,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 3700,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 240,
+            "to": 2300,
+            "for": "a heading between 315° CW to 063°, and min climb of 240' per NM to 2300 for a heading between 064° CW to 109°"
+          }
+        }
+      ]
+    }
+  ]
+}

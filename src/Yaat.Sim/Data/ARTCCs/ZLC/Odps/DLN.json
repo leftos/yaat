@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "airport": "DLN",
+  "icao": "KDLN",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn heading 042° thence … ...climb to 8900 on DLN R-005 to YARUP/DLN 19 DME fix. Aircraft departing north on V21 continue climb to MEA and proceed on course. Aircraft departing south on V121 and V21-257, climbing left turn heading 140° to intercept DLN R-005 southbound, cross DLN VOR/DME at or above 10000 before proceeding on course. or for climb in visual conditions cross Dillon airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "48d7318633eab88117a4d4a7e77614a13b50edc3f7b05016995f8b58bc03d1e7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 42,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 042°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 5,
+          "fix": {
+            "ident": "YARUP",
+            "navaid": "DLN",
+            "radial": 5,
+            "dme": 19
+          },
+          "navaid": "DLN",
+          "radial": 5,
+          "dme": 19,
+          "altitude": {
+            "atOrAbove": 8900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on DLN R-005 to YARUP/DLN 19 DME fix",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 140°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "DLN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DLN",
+          "radial": 5,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DLN R-005 southbound cross DLN VOR/DME at or above 10000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "Aircraft departing north on V21",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing south on V121 and V21-257",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Dillon",
+        "atOrAbove": 9000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Dillon airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, for climb in visual conditions cross Dillon airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "9a25fc44df530293c0dd1d53302ebd907be34475899c9df3c1c1d10cecd3c4e2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Dillon",
+        "atOrAbove": 9000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions cross Dillon airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing right turn thence… ...climb to 8900 on DLN R-005 to YARUP/DLN 19 DME fix. Aircraft departing north on V21 continue climb to MEA and proceed on course. Aircraft departing south on V121 and V21-257, climbing left turn heading 140° to intercept DLN R-005 southbound, cross DLN VOR/DME at or above 10000 before proceeding on course.",
+      "textHash": "297b8f75c6d9b7e6ac8ad2a47c6f6c8f937cd7772a2773e92ecf0b10c245b693",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 5,
+          "fix": {
+            "ident": "YARUP",
+            "navaid": "DLN",
+            "radial": 5,
+            "dme": 19
+          },
+          "navaid": "DLN",
+          "radial": 5,
+          "dme": 19,
+          "altitude": {
+            "atOrAbove": 8900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on DLN R-005 to YARUP/DLN 19 DME fix",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 140°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "DLN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DLN",
+          "radial": 5,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DLN R-005 southbound cross DLN VOR/DME at or above 10000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "Aircraft departing north on V21",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Aircraft departing south on V121 and V21-257",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

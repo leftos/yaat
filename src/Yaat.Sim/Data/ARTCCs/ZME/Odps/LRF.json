@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "airport": "LRF",
+  "icao": "KLRF",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "25",
+      "text": "Rwy 25,",
+      "textHash": "d0f63505f54ed41715416bf8d3256d029ab61287952ae8310a81349e6643e5a3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "300-1½ or std w/min climb of 208’/NM to 600; Alternatively, with std takeoff mins and std 200’/NM climb gradient, takeoff must occur no later than 1300’ prior to DER"
+        }
+      ]
+    }
+  ]
+}

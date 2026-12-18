@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "MUE",
+  "icao": "PHMU",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use KAMUELA DEPARTURE.",
+      "textHash": "0655beee8083727f2d6b744273e562f227ebb13e52c4f3190232797324063acc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "KAMUELA",
+        "sidId": "KAMUE1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "TRI",
+  "icao": "KTRI",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use TRICITIES DEPARTURE.",
+      "textHash": "37f2c6e9a72fb29227c8ae354d3f68be567919ee96156885151119ab7f57d12b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "TRICITIES",
+        "sidId": "TRI3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

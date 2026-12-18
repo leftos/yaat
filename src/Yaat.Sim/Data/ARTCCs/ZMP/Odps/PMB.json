@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "airport": "PMB",
+  "icao": "KPMB",
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "NC-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb runway heading 3200 before turning left.",
+      "textHash": "eaa64b1baaf8c4369da7e261a6e09778dbf74e92eb1f4a86b53345ab1c9a08dd",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "3200",
+      "legs": [
+        {
+          "type": "VM",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

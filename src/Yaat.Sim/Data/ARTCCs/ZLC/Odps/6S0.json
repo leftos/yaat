@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "airport": "6S0",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing right turn heading 220° to intercept LVM VOR/DME R-070 to LVM VOR/DME before proceeding on course.",
+      "textHash": "333b3c748dd5a74e6ad3e111f0bad933005ff9e1ead4065f1156328973894702",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 220,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 220°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 250,
+          "fix": {
+            "ident": "LVM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LVM",
+          "radial": 70,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LVM VOR/DME R-070 to LVM VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climbing left turn direct LVM VOR/DME, continue climb in LVM holding pattern (hold east, right turns, 250° inbound) to cross LVM VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "4c50be70b026d5b12716dfefe16f861ede6dc0091838c965cc1f107f45002e50",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LVM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LVM VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LVM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 250,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in LVM holding pattern (hold east, right turns, 250° inbound) to cross LVM VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LVM",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V2",
+              "toward": "NUKUW",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V2",
+              "toward": "SUBKY",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "ZUBLI",
+              "mea": 10900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "SUBKY",
+              "mea": 9700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "ZUBLI",
+              "mea": 10900,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,646 @@
+{
+  "schema": 1,
+  "airport": "TWF",
+  "icao": "KTWF",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "26",
+      "text": "Rwy 26, aircraft departing on TWF VORTAC R-240 CW 080° climb on course. All others climb heading 258° to 6000 then climbing right turn direct TWF VORTAC. Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA for direction of flight.",
+      "textHash": "672d0d0083d38a22e2c3d220783b1f3954694dc1105ded862c65d6b12d20666c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 258,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 258° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TWF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 113,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on TWF VORTAC R-240 CW 080°",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TWF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J12",
+              "toward": "DNJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J12",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BOI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V142",
+              "toward": "MURTH",
+              "mea": 13000,
+              "mca": 12000,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "LITKE",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "OYXOJ",
+              "mea": 11000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "IXUVE",
+              "mea": 13000,
+              "mca": 7700,
+              "moca": 11000
+            },
+            {
+              "airway": "V293",
+              "toward": "WALIL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "YIRUR",
+              "mea": 8600,
+              "mca": 6500,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "FERUD",
+              "mea": 12000,
+              "mca": 10100,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "TOXEE",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, aircraft departing on TWF VORTAC R-260 CW 080° climb on course. All others climb heading 078° to 6000 then climbing right turn direct TWF VORTAC. Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA for direction of flight.",
+      "textHash": "03fd3ffd141899facb0a10f17c7474bf5e3f60fe78d55216383ff89d68114fe6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 78,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 078° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TWF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 113,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on TWF VORTAC R-260 CW 080°",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TWF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J12",
+              "toward": "DNJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J12",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BOI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V142",
+              "toward": "MURTH",
+              "mea": 13000,
+              "mca": 12000,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "LITKE",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "OYXOJ",
+              "mea": 11000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "IXUVE",
+              "mea": 13000,
+              "mca": 7700,
+              "moca": 11000
+            },
+            {
+              "airway": "V293",
+              "toward": "WALIL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "YIRUR",
+              "mea": 8600,
+              "mca": 6500,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "FERUD",
+              "mea": 12000,
+              "mca": 10100,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "TOXEE",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, aircraft departing on TWF VORTAC R-240 CW 080° climb on course. All others climb heading 303° to 6000 then climbing right turn direct TWF VORTAC. Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA for direction of flight.",
+      "textHash": "31d1fa6eae9c870f6c6e2756b6febd8259534123b789f30e1e3ff3ddfcfd41f4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 303,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 303° to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TWF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TWF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 113,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in holding pattern (hold NW, right turns, 113° inbound) to MCA or MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing on TWF VORTAC R-240 CW 080°",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "TWF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J12",
+              "toward": "DNJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J12",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "BOI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "TCH",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V142",
+              "toward": "MURTH",
+              "mea": 13000,
+              "mca": 12000,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "LITKE",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V253",
+              "toward": "OYXOJ",
+              "mea": 11000,
+              "mca": 9000,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "APGUH",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "IXUVE",
+              "mea": 13000,
+              "mca": 7700,
+              "moca": 11000
+            },
+            {
+              "airway": "V293",
+              "toward": "WALIL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "YIRUR",
+              "mea": 8600,
+              "mca": 6500,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "FERUD",
+              "mea": 12000,
+              "mca": 10100,
+              "moca": null
+            },
+            {
+              "airway": "V484",
+              "toward": "TOXEE",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

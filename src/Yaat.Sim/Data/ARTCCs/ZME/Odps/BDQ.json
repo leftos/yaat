@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "BDQ",
+  "icao": "KBDQ",
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, for climb in visual conditions cross Morrilton Muni airport at or above 1100 MSL before proceeding on course.",
+      "textHash": "77d8a91e3e828abd6231900ef0a9dce6ee1179213e7a2f45271145042da5b388",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Morrilton Muni",
+        "atOrAbove": 1100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions cross Morrilton Muni airport at or above 1100 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

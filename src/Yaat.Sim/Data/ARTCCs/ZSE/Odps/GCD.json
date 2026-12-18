@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "airport": "GCD",
+  "icao": "KGCD",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, climbing left turn to 12000 heading 270° and IMB R-100 to IMB VOR/DME, climb in IMB VOR/DME holding pattern (E, right turns, 280° inbound) to cross IMB VOR/DME at or above MEA for route of flight.",
+      "textHash": "78cdd9ad8bd308d6d3596d593b607d0d881a29dc0ab6bc6912075374745d627e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 270,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 270°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 280,
+          "fix": {
+            "ident": "IMB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "IMB",
+          "radial": 100,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 12000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and IMB R-100 to IMB VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "IMB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 280,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in IMB VOR/DME holding pattern (E, right turns, 280° inbound) to cross IMB VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "IMB",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J15",
+              "toward": "BOI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "TIMEE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "GEG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J3",
+              "toward": "LKV",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "LTJ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "REO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q35",
+              "toward": "KOATA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JONWE",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V497",
+              "toward": "DOWCY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V497",
+              "toward": "RENCE",
+              "mea": 7300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "POTSY",
+              "mea": 15000,
+              "mca": 8500,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ROAMS",
+              "mea": 9200,
+              "mca": null,
+              "moca": 8200
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

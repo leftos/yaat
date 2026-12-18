@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "airport": "JAU",
+  "icao": "KJAU",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb heading 049° to 3400 before proceeding on course.",
+      "textHash": "dd5c62ee510859d3551edb971473c9e767a3b04e9ae3ee9c88e9d7b284fd7b37",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 49,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 049° to 3400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Colonel Tommy C Stiner Airfield",
+        "atOrAbove": 2600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "Rwy 5, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Colonel Tommy C Stiner Airfield at or above 2600 then proceed on VXV R-336 to 3400 before proceeding on course. Do not exceed 210K until established on VXV R-336 southeast bound.",
+        "legs": [
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 156,
+            "fix": null,
+            "navaid": "VXV",
+            "radial": 336,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3400,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on VXV R-336 to 3400",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
+          {
+            "speed_max_kias": 210,
+            "until": "until established on VXV R-336 southeast bound"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

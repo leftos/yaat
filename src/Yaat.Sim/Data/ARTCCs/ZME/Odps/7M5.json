@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "airport": "7M5",
+  "icao": null,
+  "artcc": "ZME",
+  "cycle": "2612",
+  "volume": "SC-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing right turn to 3000 via FSM R-064 to FSM VORTAC before proceeding on course.",
+      "textHash": "205a17f6a2fede732de6a7f91760edbfcf79a3a335b7257cb02ecb8bb6a3c1d9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 244,
+          "fix": {
+            "ident": "FSM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FSM",
+          "radial": 64,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via FSM R-064 to FSM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn to 3000 via FSM R-064 to FSM VORTAC before proceeding on course, or for climb in visual conditions cross Ozark/Franklin County airport southwest bound at or above 1400 then climb to 3000 via FSM R-064 to FSM VORTAC before proceeding on course.",
+      "textHash": "2f72c1f95ccbd554c88f92924f59528268040b5d98e276f4cdee9af1cefec2c9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 244,
+          "fix": {
+            "ident": "FSM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FSM",
+          "radial": 64,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via FSM R-064 to FSM VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Ozark/Franklin County",
+        "atOrAbove": 1400,
+        "crossDirection": "southwest bound",
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Ozark/Franklin County airport southwest bound at or above 1400 then climb to 3000 via FSM R-064 to FSM VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 244,
+            "fix": {
+              "ident": "FSM",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "FSM",
+            "radial": 64,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 3000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via FSM R-064 to FSM VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "Y31",
+  "icao": null,
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "EC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, for climb in visual conditions cross West Branch Community airport at or above 1700 before proceeding on course.",
+      "textHash": "fc8ccdab30aca14c5651e690da25a924859546a9816ba2c658cb97c9e1230285",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "West Branch Community",
+        "atOrAbove": 1700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions cross West Branch Community airport at or above 1700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

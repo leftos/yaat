@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "airport": "LGF",
+  "icao": "KLGF",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwys 6, 18, 36, climbing right turn to 3600, intercept BZA VORTAC R-055 to BZA. Do not exceed 240K until intercepting BZA R-055.",
+      "textHash": "2df6b4ab6f56cd47fa233b1f10bf23678061b579ac01939029f3b6c35de7b1d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 235,
+          "fix": {
+            "ident": "BZA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BZA",
+          "radial": 55,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "intercept BZA VORTAC R-055 to BZA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until intercepting BZA R-055"
+        }
+      ]
+    },
+    {
+      "runway": "18",
+      "text": "Rwys 6, 18, 36, climbing right turn to 3600, intercept BZA VORTAC R-055 to BZA. Do not exceed 240K until intercepting BZA R-055.",
+      "textHash": "2df6b4ab6f56cd47fa233b1f10bf23678061b579ac01939029f3b6c35de7b1d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 235,
+          "fix": {
+            "ident": "BZA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BZA",
+          "radial": 55,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "intercept BZA VORTAC R-055 to BZA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until intercepting BZA R-055"
+        }
+      ]
+    },
+    {
+      "runway": "36",
+      "text": "Rwys 6, 18, 36, climbing right turn to 3600, intercept BZA VORTAC R-055 to BZA. Do not exceed 240K until intercepting BZA R-055.",
+      "textHash": "2df6b4ab6f56cd47fa233b1f10bf23678061b579ac01939029f3b6c35de7b1d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 235,
+          "fix": {
+            "ident": "BZA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BZA",
+          "radial": 55,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "intercept BZA VORTAC R-055 to BZA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until intercepting BZA R-055"
+        }
+      ]
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb to 3600 direct to BZA VORTAC.",
+      "textHash": "6768ea8a6140b7b656d300ac072dfa5f198d8c4aedcfcd37bca85d8f24d1fafd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BZA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to BZA VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

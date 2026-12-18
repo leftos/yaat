@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "airport": "SBD",
+  "icao": "KSBD",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing right turn. All aircraft climb direct PDZ VORTAC. Aircraft departing PDZ R-091 CW R-140 and R-231 CW R-280 climb on course. All others continue climb in PDZ holding pattern (Hold NE, right turns, 210° inbound) to cross PDZ VORTAC at or above: R-281 CW R-090, 7700; R-141 CW R-230, 4900.",
+      "textHash": "e26aa7410e8f57cd5f9e6a68e5aefb1e3a74d9aec0246a8f2a03abaa169bef5b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 210,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDZ holding pattern (Hold NE, right turns, 210° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing PDZ R-091 CW R-140 and R-231 CW R-280",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 91,
+            "to": 140,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "PDZ",
+            "sectors": [
+              {
+                "from": 281,
+                "to": 90,
+                "at_or_above": 7700
+              },
+              {
+                "from": 141,
+                "to": 230,
+                "at_or_above": 4900
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climbing left turn. All aircraft climb direct PDZ VORTAC. Aircraft departing PDZ R-091 CW R-140 and R-231 CW R-280 climb on course. All others continue climb in PDZ holding pattern (Hold NE, right turns, 210° inbound) to cross PDZ VORTAC at or above: R-281 CW R-090, 7700; R-141 CW R-230, 4900.",
+      "textHash": "bff3231a16a3429486d6b6659b292e12cc23f9c8fc7b96df34252bb08a6fb558",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 210,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDZ holding pattern (Hold NE, right turns, 210° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing PDZ R-091 CW R-140 and R-231 CW R-280",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 91,
+            "to": 140,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "PDZ",
+            "sectors": [
+              {
+                "from": 281,
+                "to": 90,
+                "at_or_above": 7700
+              },
+              {
+                "from": 141,
+                "to": 230,
+                "at_or_above": 4900
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

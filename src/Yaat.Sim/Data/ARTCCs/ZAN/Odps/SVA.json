@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "airport": "SVA",
+  "icao": "PASA",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, aircraft departing via ULL R-260 CW R-080 climb on course, all others climb via ULL R-059 to 2200 before turning South.",
+      "textHash": "e5abefdac1cb2fb487fdee1994e6a7fe0cb73011e906e1647affd72f755c6b74",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 59,
+          "fix": null,
+          "navaid": "ULL",
+          "radial": 59,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via ULL R-059 to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "south",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing via ULL R-260 CW R-080",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 260,
+            "to": 80,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, aircraft departing via ULL R-260 CW R-080 climb on course. All others climbing right turn direct ULL VOR/DME then via ULL R-059 to 2200 before turning South. For climb in visual conditions: cross Savoonga airport at or above 1500, then proceed on ULL R-059 to 2200.",
+      "textHash": "bd8f96e9ff8b7ab98f9bee5d95ff9a5c9aa8c4b089a5d022e254903bc8b9b8ef",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ULL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ULL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 59,
+          "fix": null,
+          "navaid": "ULL",
+          "radial": 59,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via ULL R-059 to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": "south",
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing via ULL R-260 CW R-080",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 260,
+            "to": 80,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Savoonga",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1600,
+          "visibilitySm": 2.5
+        },
+        "text": "For climb in visual conditions: cross Savoonga airport at or above 1500, then proceed on ULL R-059 to 2200.",
+        "legs": [
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 59,
+            "fix": null,
+            "navaid": "ULL",
+            "radial": 59,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 2200,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on ULL R-059 to 2200",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

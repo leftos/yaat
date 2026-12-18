@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "airport": "LAM",
+  "icao": "KLAM",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climb heading 092° to intercept SAF R-354. Northbound climbing to 11000 on V83. Southbound climbing to 9000 on V83.",
+      "textHash": "6bf16cdd1c708d6677267be6dc6198a3315a0ac3e0da9a62729ff65814dd01e0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 92,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 092°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "FM",
+          "turn": null,
+          "heading": null,
+          "course": 354,
+          "fix": null,
+          "navaid": "SAF",
+          "radial": 354,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SAF R-354",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "Northbound",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "Southbound",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V83"
+        }
+      ]
+    }
+  ]
+}

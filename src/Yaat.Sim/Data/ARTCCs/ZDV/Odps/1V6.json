@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "airport": "1V6",
+  "icao": null,
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climb on heading 113° and PUB R-274 to PUB VORTAC before proceeding on course.",
+      "textHash": "7522beea41dfb681eaeca0c36a3abbe64900089c7e867afd4eec5a7d1e46d5f6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 113,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 113°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 94,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 274,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and PUB R-274 to PUB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing left turn to intercept PUB R-274 to PUB VORTAC before proceeding on course. Do not exceed 210 KIAS until established on PUB R-274 eastbound.",
+      "textHash": "b3a9c8b01cdacb9a7c5c891c9581deba09f3c7b2dd076cd6400a9197299f73d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 94,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 274,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 210,
+          "source": "to intercept PUB R-274 to PUB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "speed_max_kias": 210,
+          "until": "until established on PUB R-274 eastbound"
+        }
+      ]
+    }
+  ]
+}

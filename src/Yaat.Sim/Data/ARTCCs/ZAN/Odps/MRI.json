@@ -1,0 +1,762 @@
+{
+  "schema": 1,
+  "airport": "MRI",
+  "icao": "PAMR",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing left turn to intercept BGQ VORTAC R-152 to BGQ VORTAC thence... ...climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight before proceeding on course.",
+      "textHash": "7918eeec7be555c94904d0ca1c1d32e5aa90b2fd39a4a102742c684c3fe8d10c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 332,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BGQ",
+          "radial": 152,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept BGQ VORTAC R-152 to BGQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 175,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BGQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J115",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J115",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J124",
+              "toward": "GKN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "AMOTT",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "SURES",
+              "mea": 7000,
+              "mca": 2700,
+              "moca": null
+            },
+            {
+              "airway": "T372",
+              "toward": "WUNTU",
+              "mea": 6600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T381",
+              "toward": "TKA",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "SURES",
+              "mea": 7500,
+              "mca": 2600,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "MATTA",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V491",
+              "toward": "URTOW",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V510",
+              "toward": "TAGER",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3400
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn to intercept BGQ VORTAC R-152 to BGQ VORTAC thence... ...climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight before proceeding on course.",
+      "textHash": "88aabc693596c8f1e4b7f57652fc6ed08eba924ecbf5863b632a4ae07516ba51",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 332,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BGQ",
+          "radial": 152,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept BGQ VORTAC R-152 to BGQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 175,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BGQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J115",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J115",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J124",
+              "toward": "GKN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "AMOTT",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "SURES",
+              "mea": 7000,
+              "mca": 2700,
+              "moca": null
+            },
+            {
+              "airway": "T372",
+              "toward": "WUNTU",
+              "mea": 6600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T381",
+              "toward": "TKA",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "SURES",
+              "mea": 7500,
+              "mca": 2600,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "MATTA",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V491",
+              "toward": "URTOW",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V510",
+              "toward": "TAGER",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3400
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn direct BGQ VORTAC thence... ...climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight before proceeding on course.",
+      "textHash": "74e2eedea6778b2a5d7087835d725c01208b5cbe2b731ae53149cce95a312584",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BGQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 175,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BGQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J115",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J115",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J124",
+              "toward": "GKN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "AMOTT",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "SURES",
+              "mea": 7000,
+              "mca": 2700,
+              "moca": null
+            },
+            {
+              "airway": "T372",
+              "toward": "WUNTU",
+              "mea": 6600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T381",
+              "toward": "TKA",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "SURES",
+              "mea": 7500,
+              "mca": 2600,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "MATTA",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V491",
+              "toward": "URTOW",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V510",
+              "toward": "TAGER",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3400
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn direct BGQ VORTAC thence... ...climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight before proceeding on course.",
+      "textHash": "da70c0e187d576534a7a8d700f403e205b58ee2eae6605fa5dcd29db4cccbe7b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BGQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BGQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 175,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in BGQ VORTAC holding pattern (hold north, right turn 175° inbound) to MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BGQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J115",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J115",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J124",
+              "toward": "GKN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "CAWIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q43",
+              "toward": "TED",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "AMOTT",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T227",
+              "toward": "SURES",
+              "mea": 7000,
+              "mca": 2700,
+              "moca": null
+            },
+            {
+              "airway": "T372",
+              "toward": "WUNTU",
+              "mea": 6600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T381",
+              "toward": "TKA",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "SURES",
+              "mea": 7500,
+              "mca": 2600,
+              "moca": null
+            },
+            {
+              "airway": "V438",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "MATTA",
+              "mea": 7000,
+              "mca": 5000,
+              "moca": null
+            },
+            {
+              "airway": "V456",
+              "toward": "TED",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V491",
+              "toward": "URTOW",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V510",
+              "toward": "TAGER",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3400
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

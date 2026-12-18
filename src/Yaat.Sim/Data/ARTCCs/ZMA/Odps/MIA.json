@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "MIA",
+  "icao": "KMIA",
+  "artcc": "ZMA",
+  "cycle": "2612",
+  "volume": "SE-3",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing right turn to intercept DHP VORTAC R-125 to 1300 before turning left.",
+      "textHash": "dbc3f578ee4ca7642a98cec7a70589cefe271cab21e8ef91ead9951788371186",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 125,
+          "fix": null,
+          "navaid": "DHP",
+          "radial": 125,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DHP VORTAC R-125 to 1300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

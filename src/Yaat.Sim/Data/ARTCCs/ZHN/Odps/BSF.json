@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "airport": "BSF",
+  "icao": "PHSF",
+  "artcc": "ZHN",
+  "cycle": "2612",
+  "volume": "PC-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27: climb hdg 271° to join UPP VORTAC R-154 to UPP, climb and maintain at or above 8000 before proceeding on course.",
+      "textHash": "c8f516d202891782745ed88fea4705a1f9beb2d03f6fa0036e0cde616f898283",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 271,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 271°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 334,
+          "fix": {
+            "ident": "UPP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "UPP",
+          "radial": 154,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to join UPP VORTAC R-154 to UPP climb and maintain at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

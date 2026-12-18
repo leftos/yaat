@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "airport": "DRO",
+  "icao": "KDRO",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing right turn to 9000 heading 160° and DRO VOR/DME R-125 to RESER INT, or for climb in visual conditions: Cross Durango-La Plata County airport Southeast bound at or above 8200 MSL, then proceed on DRO VOR/DME R-125 to RESER INT.",
+      "textHash": "2476afbdd06d5ec0fcda4d0aa2337a305078b164681a5620f0281e2a1f5a8c4a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 160,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 160°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 125,
+          "fix": {
+            "ident": "RESER",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DRO",
+          "radial": 125,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and DRO VOR/DME R-125 to RESER INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Durango-La Plata County",
+        "atOrAbove": 8200,
+        "crossDirection": "Southeast bound",
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions: Cross Durango-La Plata County airport Southeast bound at or above 8200 MSL, then proceed on DRO VOR/DME R-125 to RESER INT.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 125,
+            "fix": {
+              "ident": "RESER",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DRO",
+            "radial": 125,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on DRO VOR/DME R-125 to RESER INT",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climbing right turn to 9500 heading 280° and DRO VOR/DME R-235 to MARKE INT.",
+      "textHash": "c1ddb3b1ef282f455edcd07d6d4829c6adf14e1d91dc40870d4132155344fd18",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 280,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 280°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 235,
+          "fix": {
+            "ident": "MARKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DRO",
+          "radial": 235,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and DRO VOR/DME R-235 to MARKE INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

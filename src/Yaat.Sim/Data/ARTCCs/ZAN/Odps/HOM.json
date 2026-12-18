@@ -1,0 +1,326 @@
+{
+  "schema": 1,
+  "airport": "HOM",
+  "icao": "PAHO",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb on heading 038° to 2000, then climbing right turn heading 240° to intercept and track outbound on HOM VOR/ DME R-210 thence... ...northeast through southwest bound (020 CW 210) climb to 2600 on HOM VOR/DME R·210 then right turn direct HOM VOR/ DME cross HOM VOR/DME at or above 4000, then climb on course....southwest through northeast bound (211 CW 019) climb to 2600 on HOM VOR/DME R-210 outbound then climb on course.",
+      "textHash": "a79b6695eb3f3f976b0c9ed9a4e091ca99dbd999fe750b9ae644de2b657b4000",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 38,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 038° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 240,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 240°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept and track outbound on HOM VOR/DME R-210",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HOM VOR/DME R-210",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HOM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HOM VOR/DME cross HOM VOR/DME at or above 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HOM VOR/DME R-210 outbound",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "northeast through southwest bound (020 CW 210)",
+          "leg": 3,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "southwest through northeast bound (211 CW 019)",
+          "leg": 5,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Homer",
+        "atOrAbove": 3700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3800,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 4, obtain ATC approval for VCOA when requesting IFR clearance: climb in visual conditions to cross Homer airport at or above 3700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn heading 245° to intercept HOM VOR/DME R·210 thence... ...northeast through southwest bound (020 CW 210) climb to 2600 on HOM VOR/DME R·210 then right turn direct HOM VOR/ DME cross HOM VOR/DME at or above 4000, then climb on course....southwest through northeast bound (211 CW 019) climb to 2600 on HOM VOR/DME R-210 outbound then climb on course.",
+      "textHash": "5db595fba9e88da498ff48710623f7b5aa0d8d37f133622c00c936c5a2e17db6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 245,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 245°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CI",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept HOM VOR/DME R-210",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HOM VOR/DME R-210",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HOM",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HOM VOR/DME cross HOM VOR/DME at or above 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 210,
+          "fix": null,
+          "navaid": "HOM",
+          "radial": 210,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HOM VOR/DME R-210 outbound",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "northeast through southwest bound (020 CW 210)",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "southwest through northeast bound (211 CW 019)",
+          "leg": 4,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

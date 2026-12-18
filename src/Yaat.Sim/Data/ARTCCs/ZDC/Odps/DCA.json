@@ -1,0 +1,313 @@
+{
+  "schema": 1,
+  "airport": "DCA",
+  "icao": "KDCA",
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-3",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climbing left turn as soon as practical to intercept DCA VOR/DME R-328. Maintain 5000 or as assigned.",
+      "textHash": "28b52736ec9e634778878ee6ee4d39d2b66e4affe4a3f936c16dd6fcf00fff2b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "as soon as practical",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "L",
+          "heading": null,
+          "course": 328,
+          "fix": null,
+          "navaid": "DCA",
+          "radial": 328,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DCA VOR/DME R-328",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        }
+      ]
+    },
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing right turn as soon as practical to intercept DCA VOR/DME R-070. Maintain 2000 or as assigned.",
+      "textHash": "9d6c669acde6788707c82e521981f3455703dc7c6984cad17805a8e460fd2f35",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "as soon as practical",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 70,
+          "fix": null,
+          "navaid": "DCA",
+          "radial": 70,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DCA VOR/DME R-070",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        }
+      ]
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb on heading 154° to 5000 or as assigned.",
+      "textHash": "b1d7150bda6303d0e26369ed9a15d665748974a4bbb6630013047225537045b6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 154,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 154° to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        }
+      ]
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb on heading 187° to 500 before turning right. Maintain 5000 or as assigned.",
+      "textHash": "2809e921532e4c13e73249f2691f66c3786ad0ef4f261db27bcb374ec195425e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 187,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 187° to 500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        },
+        {
+          "climb_to": 5000
+        }
+      ]
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb on heading 217° to 3000 or as assigned.",
+      "textHash": "b63cd6522d82261e11fd3115f428fdfb9216e7bf285eb9eb92ee7894cd01a56d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 217,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 217° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        }
+      ]
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb on DCA VOR/DME R-328. Maintain 5000 or as assigned.",
+      "textHash": "06b33987e1bab9fa0609d0565cc097c39ba28a57cf3c422921b12a28b6381495",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 328,
+          "fix": null,
+          "navaid": "DCA",
+          "radial": 328,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on DCA VOR/DME R-328",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "or_as_assigned": "or as assigned"
+        }
+      ]
+    }
+  ]
+}

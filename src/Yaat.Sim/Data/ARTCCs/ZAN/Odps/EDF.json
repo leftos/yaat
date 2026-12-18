@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "airport": "EDF",
+  "icao": "PAED",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb on hdg between 246° CW 001° from DER, maintain ATC assigned altitude.",
+      "textHash": "926c812b2bfdd96400b9b480cd383d70a055aca037368b259813f85ae6c9959e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 246,
+        "to": 1,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb on hdg between 266° CW 015° from DER, maintain ATC assigned altitude.",
+      "textHash": "06bff2bd41b444658843244bff8e143ca66096423cb091560f0627abedd342f8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 266,
+        "to": 15,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb on hdg between 182° CW 010° from DER, maintain ATC assigned altitude.",
+      "textHash": "a8dd7a8bc809e06ef4e438e9bd3e4a062b19275cf7560f110368a4ebcf918775",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 182,
+        "to": 10,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    }
+  ]
+}

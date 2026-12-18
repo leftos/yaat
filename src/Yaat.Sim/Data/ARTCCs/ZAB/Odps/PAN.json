@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "airport": "PAN",
+  "icao": "KPAN",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwys 6, 24, for climb in visual conditions: Cross Payson airport at or above 7500 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "4743ad59fe68333c6826f41edcfd6221dfce763003506dce15adc721a588ef25",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Payson",
+        "atOrAbove": 7500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: Cross Payson airport at or above 7500 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwys 6, 24, for climb in visual conditions: Cross Payson airport at or above 7500 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "4743ad59fe68333c6826f41edcfd6221dfce763003506dce15adc721a588ef25",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Payson",
+        "atOrAbove": 7500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2500,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: Cross Payson airport at or above 7500 MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

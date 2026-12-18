@@ -1,0 +1,670 @@
+{
+  "schema": 1,
+  "airport": "BJC",
+  "icao": "KBJC",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climb on a heading between 350° CW to 160° from DER. All other courses, climbing right turn heading 147° to intercept DEN VOR/DME R-284 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "6f08619eb129c9a5e803ee667ba1475aa45b5ae47979571a1e1be759f2a9527c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 147,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 147°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 104,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 284,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-284 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 350,
+        "to": 160,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "12L",
+      "text": "Rwys 12L/R, climb on a heading between 160° CCW to 350° from DER. All other courses, climb heading 115° to intercept DEN VOR/DME R-275 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "3748984fbdd0414ec375025cfedfdaa6a1868ac90be0806c5c0082b177d7511f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 115,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 115°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 95,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 275,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-275 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 160,
+        "to": 350,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "12R",
+      "text": "Rwys 12L/R, climb on a heading between 160° CCW to 350° from DER. All other courses, climb heading 115° to intercept DEN VOR/DME R-275 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "3748984fbdd0414ec375025cfedfdaa6a1868ac90be0806c5c0082b177d7511f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 115,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 115°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 95,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 275,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-275 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 160,
+        "to": 350,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb on a heading between 160° CCW to 026° from DER. All other courses, climbing left turn heading 044° to intercept DEN VOR/DME R-272 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "a5702b5873aac0b4128dd286543633bd604465fc4fec1574029fdf7a985636c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 44,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 044°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 92,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 272,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-272 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 160,
+        "to": 26,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30R",
+      "text": "Rwy 30R, climb on a heading between 350° CW to 113° from DER. All other courses, climbing right turn heading 142° to intercept DEN VOR/DME R-280 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "46f806eabe3bdf048f735129dcdbe03911e7c4e6c3f29b57468824958abc0898",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 142,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 142°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 100,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 280,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-280 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 350,
+        "to": 113,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30L",
+      "text": "Rwy 30L, climb on a heading between 350° CW to 113° from DER. All other courses, climbing right turn heading 142° to intercept DEN VOR/DME R-279 to DEN VOR/DME, thence... ...climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500 before proceeding on course.",
+      "textHash": "910784eb721ad312918ff191f30d80c0015feabb40787089cffb13af85b9341a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 142,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 142°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 99,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DEN",
+          "radial": 279,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DEN VOR/DME R-279 to DEN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DEN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 16500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 343,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in DEN VOR/DME holding pattern (hold south, right turn, 343° inbound) to 16500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 350,
+        "to": 113,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "legsForOtherCourses",
+          "when": null,
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

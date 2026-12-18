@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "airport": "LND",
+  "icao": "KLND",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb on heading between 320° CW to 130° from DER to 6000 before proceeding on course.",
+      "textHash": "35ec05c62b6c193a2f1bfee864ae36f775952fed344d8a28c059d6acdd11857f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 320,
+        "to": 130,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 6000,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing right turn to intercept RIW VOR R-220 to 8500 before proceeding on course. Do not exceed 240K until established direct RIW VOR.",
+      "textHash": "1f367dd7fa64ddac6e043114d24d803c0f0ade5cae7f71b7adbc0e9640222ab4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 220,
+          "fix": null,
+          "navaid": "RIW",
+          "radial": 220,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "to intercept RIW VOR R-220 to 8500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Hunt Fld",
+        "atOrAbove": 11600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 6200,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 22, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Hunt Fld at or above 11600 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until established direct RIW VOR"
+        }
+      ]
+    }
+  ]
+}

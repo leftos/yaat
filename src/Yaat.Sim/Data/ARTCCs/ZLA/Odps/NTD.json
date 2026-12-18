@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "airport": "NTD",
+  "icao": "KNTD",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, diverse departures authorized 220° to 270° CW. Right turns on departure NA. Turn left to assigned hdg within 3 DME of NTD TACAN. Do not exceed 300K until established on assigned hdg.",
+      "textHash": "6fad3d574ed5920e6a0bf32d83b6505abc8643bd73c23e79a26e525f8b0f4cbd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 220,
+        "to": 270,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": {
+        "turn": "L",
+        "withinDme": 3,
+        "navaid": "NTD"
+      },
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        },
+        {
+          "turn_not_authorised": "Right"
+        },
+        {
+          "speed_max_kias": 300,
+          "until": "until established on assigned heading"
+        }
+      ]
+    },
+    {
+      "runway": "9",
+      "text": "Rwy 9, diverse departures NA.",
+      "textHash": "0b53422149b92f7cb9fc04eedcb5fe5a0ffb995a08aac1c17c1f40c39a07397e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, diverse departures authorized 140° to 290°.",
+      "textHash": "b6fc1a9005f9446462d95de03ee4bac7fde751c1ead21559cf2bcbe71546c11d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 140,
+        "to": 290,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, diverse departures authorized 140° to 290° CW. Right turns on departure NA. Turn left to assigned hdg. Do not exceed 310K until established on assigned hdg. CAUTION: Mountainous terrain NW thru SE.",
+      "textHash": "091370a06b953bf68c280e766143970b37ba615902cdb180b92deec1829b7601",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 140,
+        "to": 290,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": {
+        "turn": "L",
+        "withinDme": null,
+        "navaid": null
+      },
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        },
+        {
+          "turn_not_authorised": "Right"
+        },
+        {
+          "speed_max_kias": 310,
+          "until": "until established on assigned heading"
+        },
+        {
+          "caution": "Mountainous terrain NW thru SE"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,498 @@
+{
+  "schema": 1,
+  "airport": "CEC",
+  "icao": "KCEC",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwys 12, 18, climbing right turn, thence... ...climb direct CEC VORTAC. Aircraft departing CEC R-144 CW R-350 climb on course. All others continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW R-113, 4300; R-114 CW R-143, 2900.",
+      "textHash": "b374ff9c3700b7645f412b6fc8e2639ef3c69321ee1b6d3983df028de983bd81",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CEC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CEC R-144 CW R-350",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 144,
+            "to": 350,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CEC",
+            "sectors": [
+              {
+                "from": 351,
+                "to": 48,
+                "at_or_above": 2900
+              },
+              {
+                "from": 49,
+                "to": 113,
+                "at_or_above": 4300
+              },
+              {
+                "from": 114,
+                "to": 143,
+                "at_or_above": 2900
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "18",
+      "text": "Rwys 12, 18, climbing right turn, thence... ...climb direct CEC VORTAC. Aircraft departing CEC R-144 CW R-350 climb on course. All others continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW R-113, 4300; R-114 CW R-143, 2900.",
+      "textHash": "b374ff9c3700b7645f412b6fc8e2639ef3c69321ee1b6d3983df028de983bd81",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CEC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CEC R-144 CW R-350",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 144,
+            "to": 350,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CEC",
+            "sectors": [
+              {
+                "from": 351,
+                "to": 48,
+                "at_or_above": 2900
+              },
+              {
+                "from": 49,
+                "to": 113,
+                "at_or_above": 4300
+              },
+              {
+                "from": 114,
+                "to": 143,
+                "at_or_above": 2900
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 30, 36, climbing left turn, thence... ...climb direct CEC VORTAC. Aircraft departing CEC R-144 CW R-350 climb on course. All others continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW R-113, 4300; R-114 CW R-143, 2900.",
+      "textHash": "aadd4edc31817a64c149e1718f5b6aba1bdb4323f7f7006d78f193b79aee593e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CEC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CEC R-144 CW R-350",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 144,
+            "to": 350,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CEC",
+            "sectors": [
+              {
+                "from": 351,
+                "to": 48,
+                "at_or_above": 2900
+              },
+              {
+                "from": 49,
+                "to": 113,
+                "at_or_above": 4300
+              },
+              {
+                "from": 114,
+                "to": 143,
+                "at_or_above": 2900
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "36",
+      "text": "Rwys 30, 36, climbing left turn, thence... ...climb direct CEC VORTAC. Aircraft departing CEC R-144 CW R-350 climb on course. All others continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW R-113, 4300; R-114 CW R-143, 2900.",
+      "textHash": "aadd4edc31817a64c149e1718f5b6aba1bdb4323f7f7006d78f193b79aee593e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct CEC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "CEC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 346,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in CEC VORTAC holding pattern (hold south, left turn, 346° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing CEC R-144 CW R-350",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 144,
+            "to": 350,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "CEC",
+            "sectors": [
+              {
+                "from": 351,
+                "to": 48,
+                "at_or_above": 2900
+              },
+              {
+                "from": 49,
+                "to": 113,
+                "at_or_above": 4300
+              },
+              {
+                "from": 114,
+                "to": 143,
+                "at_or_above": 2900
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

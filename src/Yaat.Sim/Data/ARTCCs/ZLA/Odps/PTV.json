@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "airport": "PTV",
+  "icao": "KPTV",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing right turn thence... ...climb direct TTE VOR/DME. Aircraft departing TTE VOR/DME R-146 CW R-330 climb on course. All other aircraft climb in TTE VOR/DME holding pattern (hold northwest, right turn, 143° inbound) to cross TTE R-331 CW R-060, 8600; R-061 CW R-145, 7000.",
+      "textHash": "cb16eae4d1dc4b34c238c08d4c5ddbace4b88fe115995bad2e9d99bb08c859bf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TTE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TTE VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TTE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 143,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TTE VOR/DME holding pattern (hold northwest, right turn, 143° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing TTE VOR/DME R-146 CW R-330",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 146,
+            "to": 330,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "TTE",
+            "sectors": [
+              {
+                "from": 331,
+                "to": 60,
+                "at_or_above": 8600
+              },
+              {
+                "from": 61,
+                "to": 145,
+                "at_or_above": 7000
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climbing left turn thence... ...climb direct TTE VOR/DME. Aircraft departing TTE VOR/DME R-146 CW R-330 climb on course. All other aircraft climb in TTE VOR/DME holding pattern (hold northwest, right turn, 143° inbound) to cross TTE R-331 CW R-060, 8600; R-061 CW R-145, 7000.",
+      "textHash": "a1935f90809347c739a7cedf26963d1bad3b3f64b4e242e0e206ee8f26532f6f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TTE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct TTE VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "TTE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8600,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 143,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in TTE VOR/DME holding pattern (hold northwest, right turn, 143° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing TTE VOR/DME R-146 CW R-330",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 146,
+            "to": 330,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All other aircraft",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "TTE",
+            "sectors": [
+              {
+                "from": 331,
+                "to": 60,
+                "at_or_above": 8600
+              },
+              {
+                "from": 61,
+                "to": 145,
+                "at_or_above": 7000
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

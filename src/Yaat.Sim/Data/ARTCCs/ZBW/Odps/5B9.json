@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "airport": "5B9",
+  "icao": null,
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb on heading 353° to intercept MPV VOR/DME R-088 westbound to 4700 before proceeding on course.",
+      "textHash": "04608d126a621712a98e8b353bc963a787603448653c1a75cf964865541f4bf5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 353,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 353°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 268,
+          "fix": null,
+          "navaid": "MPV",
+          "radial": 88,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MPV VOR/DME R-088 westbound to 4700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Dean Meml",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 1, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Dean Meml airport heading 353° at or above 1500 to intercept MPV VOR/DME R-088 westbound to 4700 before proceeding on course.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 353,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "heading 353",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 268,
+            "fix": null,
+            "navaid": "MPV",
+            "radial": 88,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 4700,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "to intercept MPV VOR/DME R-088 westbound to 4700",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

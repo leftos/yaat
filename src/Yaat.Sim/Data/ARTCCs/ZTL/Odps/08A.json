@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "08A",
+  "icao": null,
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, for climb in visual conditions cross Wetumpka Muni airport at or above 1000 before proceeding on course.",
+      "textHash": "de1d5427f8f5644582936cd0d54c7c7fce5b0a52a73287c43633e8edabfa738e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Wetumpka Muni",
+        "atOrAbove": 1000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions cross Wetumpka Muni airport at or above 1000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

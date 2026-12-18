@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "airport": "GAD",
+  "icao": "KGAD",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Northeast Alabama Rgnl airport at or above 1700 before proceeding on course.",
+      "textHash": "ed7ee9861a80afd1d5c69dc4342aad4d8eb09af5c8d9ec1051c265bee24a3483",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Northeast Alabama Rgnl",
+        "atOrAbove": 1700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Climb in visual conditions to cross Northeast Alabama Rgnl airport at or above 1700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "obtain ATC approval for VCOA when requesting IFR clearance"
+        }
+      ]
+    }
+  ]
+}

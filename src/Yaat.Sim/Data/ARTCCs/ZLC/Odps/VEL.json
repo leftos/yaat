@@ -1,0 +1,320 @@
+{
+  "schema": 1,
+  "airport": "VEL",
+  "icao": "KVEL",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing left turn direct VEL VOR/DME, thence... ...on VEL VOR/DME R-142 to ENSEN INT/VEL 9.7 DME and hold (hold SE, right turn, 322° inbound). Continue climb-in-hold to the MEA/MCA for route of flight.",
+      "textHash": "723203eb4285990b8abc1b04b9bb4128b62d9ae4454fc35c8871df4f4285af5b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VEL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VEL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 142,
+          "fix": {
+            "ident": "ENSEN",
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": 9.7
+          },
+          "navaid": "VEL",
+          "radial": 142,
+          "dme": 9.7,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on VEL VOR/DME R-142 to ENSEN INT/VEL 9.7 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENSEN",
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": 9.7
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 322,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (hold SE, right turn, 322° inbound) Continue climb-in-hold to the MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ENSEN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V391",
+              "toward": "BONGO",
+              "mea": 8400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "VEL",
+              "mea": 8400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Vernal Rgnl",
+        "atOrAbove": 7300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance: Climb in visual conditions to cross Vernal Rgnl airport at or above 7300, then continue climb on VEL VOR/DME R-142 until reaching the MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 142,
+            "fix": null,
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on VEL VOR/DME R-142 until reaching the MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing right turn direct VEL VOR/DME, thence... ...on VEL VOR/DME R-142 to ENSEN INT/VEL 9.7 DME and hold (hold SE, right turn, 322° inbound). Continue climb-in-hold to the MEA/MCA for route of flight.",
+      "textHash": "15fb8cd7451df974500eeb0b1c76fd18443263970da7d293f7855ad3e7e79bff",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "VEL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct VEL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 142,
+          "fix": {
+            "ident": "ENSEN",
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": 9.7
+          },
+          "navaid": "VEL",
+          "radial": 142,
+          "dme": 9.7,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on VEL VOR/DME R-142 to ENSEN INT/VEL 9.7 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENSEN",
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": 9.7
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 322,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (hold SE, right turn, 322° inbound) Continue climb-in-hold to the MEA/MCA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ENSEN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V391",
+              "toward": "BONGO",
+              "mea": 8400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V391",
+              "toward": "VEL",
+              "mea": 8400,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Vernal Rgnl",
+        "atOrAbove": 7300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance: Climb in visual conditions to cross Vernal Rgnl airport at or above 7300, then continue climb on VEL VOR/DME R-142 until reaching the MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 142,
+            "fix": null,
+            "navaid": "VEL",
+            "radial": 142,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on VEL VOR/DME R-142 until reaching the MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

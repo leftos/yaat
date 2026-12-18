@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SLQ",
+  "icao": "PASL",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, use SPARREVOHN DEPARTURE.",
+      "textHash": "4ad60be29c03e7e5ecf28a4da0198ea403c7dffe94a69abb53fb6f7fd25b2981",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SPARREVOHN",
+        "sidId": "SQA1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,868 @@
+{
+  "schema": 1,
+  "airport": "SAF",
+  "icao": "KSAF",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwys 2, 10, 33, climbing right turn direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "bc6ee41ca134924a4fc283f6d2ed28ef215406c12d07de9e091e380070eb00a8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    },
+    {
+      "runway": "10",
+      "text": "Rwys 2, 10, 33, climbing right turn direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "bc6ee41ca134924a4fc283f6d2ed28ef215406c12d07de9e091e380070eb00a8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    },
+    {
+      "runway": "33",
+      "text": "Rwys 2, 10, 33, climbing right turn direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "bc6ee41ca134924a4fc283f6d2ed28ef215406c12d07de9e091e380070eb00a8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "bfa641d3817625c2c5e77480f1285f3e8b9dd671547f01b9445897fa9be4e0c5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 20, 28, climbing left turn direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "042b6728f3a3db9fe1c6cbbe3b8bc570f9e4bc438ed1a683fd113e707684a6db",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    },
+    {
+      "runway": "28",
+      "text": "Rwys 20, 28, climbing left turn direct SAF VORTAC, thence… ...continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA for direction of flight. Pilots shall notify SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center prior to flying this departure procedure.",
+      "textHash": "042b6728f3a3db9fe1c6cbbe3b8bc570f9e4bc438ed1a683fd113e707684a6db",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAF VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAF",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 332,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SAF VORTAC holding pattern (hold se, right turns, 332° inbound) to cross SAF VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAF",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V263",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "FTI",
+              "mea": 12700,
+              "mca": 11600,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "LIYIR",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "ECISA",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V62",
+              "toward": "HEGMI",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "LACRO",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "VECUT",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "notify": "SAF Air Traffic Control Tower or Albuquerque Air Route Traffic Control Center"
+        }
+      ]
+    }
+  ]
+}

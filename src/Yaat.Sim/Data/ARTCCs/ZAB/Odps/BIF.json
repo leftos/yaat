@@ -1,0 +1,530 @@
+{
+  "schema": 1,
+  "airport": "BIF",
+  "icao": "KBIF",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SC-3",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing right turn to intercept ELP VORTAC R-330 to ELP, thence... Continue climb in ELP holding pattern (hold east, left turns, 261° inbound) to cross ELP at or above MEA for route of flight before proceeding on course. Procedure NA for TACAN-only equipped aircraft.",
+      "textHash": "3b86923b60235e18d3a085f0c4cecfcc86dd5fb98bfd20684a108eb22c6d9572",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "Procedure | for TACAN-only equipped aircraft",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 150,
+          "fix": {
+            "ident": "ELP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ELP",
+          "radial": 330,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ELP VORTAC R-330 to ELP",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ELP holding pattern (hold east, left turns, 261° inbound) to cross ELP at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ELP",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J141",
+              "toward": "KEYLO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J183",
+              "toward": "PEQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J2",
+              "toward": "ALIBY",
+              "mea": 25000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J2",
+              "toward": "FIGMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J26",
+              "toward": "FARCY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J26",
+              "toward": "SUMMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "ALIBY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "LINZY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J86",
+              "toward": "FIGMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J86",
+              "toward": "RUTER",
+              "mea": 27000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q13",
+              "toward": "VERNO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "FNLAY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "SWIMS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q4",
+              "toward": "PEQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q4",
+              "toward": "SKTTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "CUS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "GIFEN",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V16",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V198",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V198",
+              "toward": "TYLAN",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V222",
+              "toward": "GIFEN",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V280",
+              "toward": "FARCY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 6300
+            },
+            {
+              "airway": "V280",
+              "toward": "WHOLE",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V66",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V66",
+              "toward": "TYLAN",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climbing left turn to intercept ELP VORTAC R-240 to ELP, thence... Continue climb in ELP holding pattern (hold east, left turns, 261° inbound) to cross ELP at or above MEA for route of flight before proceeding on course. Procedure NA for TACAN-only equipped aircraft.",
+      "textHash": "70f67d2ca95916f6b054f40f3482d23fef38f6377ca1d64e5808e23538bbb3d2",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "Procedure | for TACAN-only equipped aircraft",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 60,
+          "fix": {
+            "ident": "ELP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ELP",
+          "radial": 240,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept ELP VORTAC R-240 to ELP",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ELP",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 261,
+            "turn": "L",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in ELP holding pattern (hold east, left turns, 261° inbound) to cross ELP at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ELP",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J141",
+              "toward": "KEYLO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J183",
+              "toward": "PEQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J2",
+              "toward": "ALIBY",
+              "mea": 25000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J2",
+              "toward": "FIGMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J26",
+              "toward": "FARCY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J26",
+              "toward": "SUMMY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "ALIBY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "LINZY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J86",
+              "toward": "FIGMO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J86",
+              "toward": "RUTER",
+              "mea": 27000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q13",
+              "toward": "VERNO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "FNLAY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q166",
+              "toward": "SWIMS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q4",
+              "toward": "PEQ",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q4",
+              "toward": "SKTTR",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "CUS",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "GIFEN",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V16",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V198",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V198",
+              "toward": "TYLAN",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V222",
+              "toward": "GIFEN",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V280",
+              "toward": "FARCY",
+              "mea": 8000,
+              "mca": null,
+              "moca": 6300
+            },
+            {
+              "airway": "V280",
+              "toward": "WHOLE",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V66",
+              "toward": "HANCH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V66",
+              "toward": "TYLAN",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

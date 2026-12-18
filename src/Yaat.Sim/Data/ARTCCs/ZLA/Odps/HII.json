@@ -1,0 +1,328 @@
+{
+  "schema": 1,
+  "airport": "HII",
+  "icao": "KHII",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climbing right turn heading 300° to intercept EED VORTAC R-155 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course or... ...for climb in visual conditions: cross Lake Havasu City airport northwest bound at or above 2300, then Intercept EED VORTAC R-138 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "ded6e5505bd32e8704d81537e85c26d62a0533dc2a26240e9e0367af595c1edd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 300,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 300°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 335,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "EED",
+          "radial": 155,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept EED VORTAC R-155 to EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 257,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lake Havasu City",
+        "atOrAbove": 2300,
+        "crossDirection": "northwest bound",
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
+        "text": "or … … for climb in visual conditions: cross Lake Havasu City airport northwest bound at or above 2300, then Intercept EED VORTAC R-138 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 318,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EED",
+            "radial": 138,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "Intercept EED VORTAC R-138 to EED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 6100,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 257,
+              "turn": "R",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climbing left turn heading 290° to intercept EED VORTAC R-155 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course or... ...for climb in visual conditions: cross Lake Havasu City airport northwest bound at or above 2300, then Intercept EED VORTAC R-138 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "0484038e456f338e0069f33cdb95d29ea693d03ec050abea40d9cca18f6978a5",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 290,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 290°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 335,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "EED",
+          "radial": 155,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept EED VORTAC R-155 to EED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6100,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 257,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lake Havasu City",
+        "atOrAbove": 2300,
+        "crossDirection": "northwest bound",
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
+        "text": "or … … for climb in visual conditions: cross Lake Havasu City airport northwest bound at or above 2300, then Intercept EED VORTAC R-138 to EED VORTAC, continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 318,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EED",
+            "radial": 138,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "Intercept EED VORTAC R-138 to EED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "EED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 6100,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 257,
+              "turn": "R",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in EED VORTAC holding pattern (East, right turns, 257° inbound) to cross EED VORTAC at or above 6100",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

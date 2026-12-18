@@ -1,0 +1,1838 @@
+{
+  "schema": 1,
+  "airport": "ABQ",
+  "icao": "KABQ",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwys 3, 30, climbing left turn direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "9fb2bca2ad8826f22ca83d976237c9c6fd322aad5018f55e1fed20ad6c97b57e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 3, 30, climbing left turn direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "9fb2bca2ad8826f22ca83d976237c9c6fd322aad5018f55e1fed20ad6c97b57e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        }
+      ]
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing right turn direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight. (Do not exceed 250 KTS until ABQ VORTAC).",
+      "textHash": "ab5549dcc0075cbb1892680321dde2ce1decd997c16932eaecba86c5c3fc63c8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": 250,
+          "source": "continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        },
+        {
+          "speed_max_kias": 250,
+          "until": "until ABQ VORTAC)"
+        }
+      ]
+    },
+    {
+      "runway": "12",
+      "text": "Rwys 12, 21, climbing right turn direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "723496575ae5b874dc23587205553c01be7ec0d5095ce333589e71d7f2ada305",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwys 12, 21, climbing right turn direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "723496575ae5b874dc23587205553c01be7ec0d5095ce333589e71d7f2ada305",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ABQ VORTAC holding pattern (hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb direct ABQ VORTAC. If required, continue climb in ABQ VORTAC holding pattern. (Hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "df7ad7bddda76d810658de3012ad90e091a888d333289dd1ab6e03393b41b76b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ABQ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ABQ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 77,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ABQ VORTAC holding pattern (Hold W, left turns, 077° inbound) to cross ABQ VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ABQ",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J13",
+              "toward": "FRIHO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J13",
+              "toward": "TCS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CNX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J15",
+              "toward": "CURLY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J18",
+              "toward": "SJN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J57",
+              "toward": "ONM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "LORAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J72",
+              "toward": "MIERA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "ZUN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "HEGMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V12",
+              "toward": "OTO",
+              "mea": 12000,
+              "mca": 10700,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "AWASH",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "ACOMA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V190",
+              "toward": "DULKE",
+              "mea": 13000,
+              "mca": 11500,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V234",
+              "toward": "STONY",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "BUPNY",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V263",
+              "toward": "FRIHO",
+              "mea": 9500,
+              "mca": 8300,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V291",
+              "toward": "HEXEM",
+              "mea": 8300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CUBBA",
+              "mea": 8600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V60",
+              "toward": "CYOTE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "NODME",
+              "mea": 9600,
+              "mca": 8200,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ONM",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "BEANN",
+              "mea": 12000,
+              "mca": 10000,
+              "moca": null
+            },
+            {
+              "airway": "V68",
+              "toward": "PEDRA",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": [
+        {
+          "conditional": "If required"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "airport": "PUW",
+  "icao": "KPUW",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "5",
+      "text": "Rwy 5, climb heading 050° to 3100 then climbing left turn direct PUW VOR/DME, continue climb in PUW VOR/DME holding pattern (southwest, left turns, 032° inbound) to cross PUW VOR/DME at or above MEA for direction of flight.",
+      "textHash": "ec9a52a0217f7539a75f41039bca4e514a7816e827a40a1f69d5d9f57ba80d39",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 50,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 050° to 3100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PUW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 32,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUW VOR/DME holding pattern (southwest, left turns, 032° inbound) to cross PUW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V253",
+              "toward": "CISOV",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "LEKIC",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "V536",
+              "toward": "PENAE",
+              "mea": 9100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Pullman/Moscow Rgnl",
+        "atOrAbove": 4500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4600,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 5, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Pullman/Moscow Rgnl airport at or above 4500 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "23",
+      "text": "Rwy 23, climbing left turn to intercept PUW VOR/DME R-018 to PUW VOR/DME, continue climb in PUW VOR/DME holding pattern (southwest, left turns, 032° inbound) to cross PUW VOR/DME at or above MEA for direction of flight.",
+      "textHash": "f7f1a28ca7c3088ec1be9638d34f5326b9d5fe2b5cc9cef79806d3024ce5c845",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 198,
+          "fix": {
+            "ident": "PUW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUW",
+          "radial": 18,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PUW VOR/DME R-018 to PUW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 32,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUW VOR/DME holding pattern (southwest, left turns, 032° inbound) to cross PUW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V253",
+              "toward": "CISOV",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5600
+            },
+            {
+              "airway": "V253",
+              "toward": "WHELE",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "LEKIC",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5700
+            },
+            {
+              "airway": "V536",
+              "toward": "PENAE",
+              "mea": 9100,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

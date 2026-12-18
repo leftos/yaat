@@ -1,0 +1,701 @@
+{
+  "schema": 1,
+  "airport": "RIR",
+  "icao": "KRIR",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb via heading 064° to 4000 then right turn direct PDZ VORTAC, or for climb in visual conditions cross Flabob airport Southwest bound at or above 2700 then via PDZ R-039 to PDZ VORTAC. All aircraft climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "cac2f5cdf64bda3eed365489f9653a2226bb620f264eadea6999b97325d1593e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 64,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 064° to 4000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 258,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDZ",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J50",
+              "toward": "BOILE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "CIVET",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JUGLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "SETER",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "NIKKL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "TIFNI",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V197",
+              "toward": "POM",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "KNDAL",
+              "mea": 7000,
+              "mca": null,
+              "moca": 5300
+            },
+            {
+              "airway": "V388",
+              "toward": "RNDAL",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V442",
+              "toward": "RRIZE",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8100
+            },
+            {
+              "airway": "V8",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Flabob",
+        "atOrAbove": 2700,
+        "crossDirection": "Southwest bound",
+        "minimums": {
+          "ceilingFt": 2100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Flabob airport Southwest bound at or above 2700 then via PDZ R-039 to PDZ VORTAC.  All aircraft climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 219,
+            "fix": {
+              "ident": "PDZ",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PDZ",
+            "radial": 39,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via PDZ R-039 to PDZ VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PDZ",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 258,
+              "turn": "R",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb via heading 244° and PDZ R-031 to PDZ VORTAC, or for climb in visual conditions cross Flabob airport Southwest bound at or above 2700 then via PDZ R-039 to PDZ VORTAC. All aircraft climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "b9ef21cfb104dc570272ddc721b9f5a68751ffcdc36b3e7716c865350f2fe268",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 244,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 244°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 211,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PDZ",
+          "radial": 31,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and PDZ R-031 to PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 258,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PDZ",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J50",
+              "toward": "BOILE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J50",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "CIVET",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J74",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J93",
+              "toward": "JUGLI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J96",
+              "toward": "YCDIL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "SETER",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T306",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V16",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "NIKKL",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V186",
+              "toward": "TIFNI",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V197",
+              "toward": "POM",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "EDITS",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V370",
+              "toward": "WISUP",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "KNDAL",
+              "mea": 7000,
+              "mca": null,
+              "moca": 5300
+            },
+            {
+              "airway": "V388",
+              "toward": "RNDAL",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V442",
+              "toward": "RRIZE",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8100
+            },
+            {
+              "airway": "V8",
+              "toward": "CIVET",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "EBITE",
+              "mea": 5300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Flabob",
+        "atOrAbove": 2700,
+        "crossDirection": "Southwest bound",
+        "minimums": {
+          "ceilingFt": 2100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions cross Flabob airport Southwest bound at or above 2700 then via PDZ R-039 to PDZ VORTAC.  All aircraft climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 219,
+            "fix": {
+              "ident": "PDZ",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PDZ",
+            "radial": 39,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via PDZ R-039 to PDZ VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "PDZ",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 258,
+              "turn": "R",
+              "side": "E"
+            },
+            "speedMaxKias": null,
+            "source": "climb in PDZ VORTAC holding pattern (hold East, right turns, 258° inbound) to cross PDZ VORTAC at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -29,6 +29,7 @@ ARTCCs/
       koak-nimi.cifp
     Odps/
       MER.json
+      NUL_.json
     SurfaceTempData/
       SFO.json
   ZMA/
@@ -36,7 +37,7 @@ ARTCCs/
       fll.json
 ```
 
-Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `Odps/` is read by `OdpLoader` as `{FAA ident}.json` and each file on its airport's first lookup; `SurfaceTempData/` is looked up by facility id rather than scanned; `SectorSlices/` reads its one `index.json` and the `.geojson` files it names). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
+Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `Odps/` is read by `OdpLoader` as `{FAA ident}.json` (`{FAA ident}_.json` for a reserved Windows device name) and each file on its airport's first lookup; `SurfaceTempData/` is looked up by facility id rather than scanned; `SectorSlices/` reads its one `index.json` and the `.geojson` files it names). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
 
 The categories below describe the JSON schema for each. None are required; an ARTCC folder may contain any subset.
 
@@ -768,7 +769,7 @@ Fragment SIDs and STARs are listed in the STT context when the current cycle lac
 
 ## Odps
 
-The FAA's textual obstacle departure procedures (ODPs), one `{FAA ident}.json` per airport (`MER.json`, `O41.json`; an ident that starts with a digit keeps it, `1O2.json`). Unlike the other categories these are generated, never hand-written: `tools/odp/build_textual_odps.py` extracts the FAA takeoff-minimums PDFs, parses each runway clause into coded legs and `export` writes the files (see `tools/odp/README.md`), re-run each chart cycle.
+The FAA's textual obstacle departure procedures (ODPs), one `{FAA ident}.json` per airport (`MER.json`, `O41.json`; an ident that starts with a digit keeps it, `1O2.json`), in every ARTCC's folder. An airport whose FAA ident is a reserved Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) is `{FAA ident}_.json` (`NUL_.json`) with its `airport` field bare; `OdpLoader` strips one trailing `_` for the airport key. Unlike the other categories these are generated, never hand-written: `tools/odp/build_textual_odps.py` extracts the FAA takeoff-minimums PDFs, parses each runway clause into coded legs and `export` writes the files (see `tools/odp/README.md`), re-run each chart cycle.
 
 `CTO ODP{runway}` and `CTO VCOA{runway}` fly them; no other command does.
 
@@ -793,7 +794,7 @@ Top level: `schema` (`1`), `airport` (FAA ident), `icao` (or `null`), `artcc`, `
 
 - `airport` and `atOrAbove`: the airport to climb over as the text names it, and the altitude to cross it at or above (feet or a symbol).
 - `crossDirection`: the compass word the text gives for crossing the airport (`"eastbound"`, `"south-westbound"`), or `null`. The pilot crosses within 45 degrees of it.
-- `minimums`: `{ceilingFt, visibilitySm}`, the VCOA weather minimums from the runway's takeoff-minimums text (`2200-3 for climb in visual conditions`), or `null` when none is published. `CTO VCOA` is refused without them; the airport's weather below them refuses it too, and the published visibility sets the climb's radius (0.869 nautical miles per statute mile, the climbing turns staying within it of the airport).
+- `minimums`: `{ceilingFt, visibilitySm}`, the VCOA weather minimums: the runway's own VCOA minimums in the takeoff-minimums text (`2200-3 for climb in visual conditions`), else an "All runways" entry, else the minimums in its VCOA paragraph, else (for an ALL clause or a runway with no entry) the airport's VCOA minimums when every runway that publishes them agrees; `null` when none is published, and for a runway whose own entry is not a VCOA one and nothing else gives any. `CTO VCOA` is refused without them; the airport's weather below them refuses it too, and the published visibility sets the climb's radius (0.869 nautical miles per statute mile, the climbing turns staying within it of the airport).
 - `legs` and `onCourse`: what the VCOA flies after crossing the airport, in the leg schema above; `onCourse` false means the route ends at the last leg's fix and loads the filed route there.
 - `notes`: one-key objects; `{"vcoa_atc_approval": true}` and `vcoa_notify_atc` are informational. A note that makes the climb depend on a branch, a radial-sector altitude, a conditional, a hold for further clearance, a radius limit or a climb to the MEA is refused as a feature YAAT does not fly yet.
 

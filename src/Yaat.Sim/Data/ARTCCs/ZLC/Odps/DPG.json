@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "airport": "DPG",
+  "icao": "KDPG",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb heading 122° to 5700, then climbing right turn on a heading between 202° CW to 302° to 10,000 before proceeding on course.",
+      "textHash": "e96c21242a0a12475870cb32defc8d3ec33cf13aa12925fa221768b52c96a359",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 122,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 122° to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 202,
+        "to": 302,
+        "clockwise": true,
+        "turn": "R",
+        "altitude": {
+          "atOrAbove": 10000,
+          "atOrBelow": null
+        },
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climbing left turn on a heading between 267° CW to 300° to 10,000 before proceeding on course.",
+      "textHash": "e3bee1b08689e0b7b60649facaf29c8b6f61637de99cf1e5fe8c1c569020bcd8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 267,
+        "to": 300,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": {
+          "atOrAbove": 10000,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

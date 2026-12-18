@@ -1,0 +1,771 @@
+{
+  "schema": 1,
+  "airport": "SHR",
+  "icao": "KSHR",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing left turn to intercept SHR R-109 to SHR VOR/DME, thence… …continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "1aa7cd15efdcfdd61936ab6c91901c05ecdfbc7b2036cf5b2959afa15e625bca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 289,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SHR",
+          "radial": 109,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SHR R-109 to SHR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 136,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SHR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V247",
+              "toward": "FOURS",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V247",
+              "toward": "ZAGHI",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "HERKA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "SHERZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "WETON",
+              "mea": 10900,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Sheridan County",
+        "atOrAbove": 5300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Sheridan County airport at or above 5300, then proceed on SHR R-132 to SHR VOR/DME. Continue climb in SHR VOR/ DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 312,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SHR",
+            "radial": 132,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on SHR R-132 to SHR VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 136,
+              "turn": "L",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climbing left turn heading 330° to intercept SHR R-109 to SHR VOR/DME, thence… …continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "d9fa1423e83bf17a0047159ad000b9adba7f2089c4111425756ced1caef1bdc4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 330,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 330°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 289,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SHR",
+          "radial": 109,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SHR R-109 to SHR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 136,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SHR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V247",
+              "toward": "FOURS",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V247",
+              "toward": "ZAGHI",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "HERKA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "SHERZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "WETON",
+              "mea": 10900,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Sheridan County",
+        "atOrAbove": 5300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Sheridan County airport at or above 5300, then proceed on SHR R-132 to SHR VOR/DME. Continue climb in SHR VOR/ DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 312,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SHR",
+            "radial": 132,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on SHR R-132 to SHR VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 136,
+              "turn": "L",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climbing right turn to intercept SHR R-156 to SHR VOR/DME, thence… …continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "34dba65a60f91eb7362ec44874fc8d291203fe29a94f5c0c8f25ce81f91ccf98",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 336,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SHR",
+          "radial": 156,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SHR R-156 to SHR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 136,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SHR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V247",
+              "toward": "FOURS",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V247",
+              "toward": "ZAGHI",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "HERKA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "SHERZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "WETON",
+              "mea": 10900,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Sheridan County",
+        "atOrAbove": 5300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1400,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 15, 24, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Sheridan County airport at or above 5300, then proceed on SHR R-132 to SHR VOR/DME. Continue climb in SHR VOR/ DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 312,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SHR",
+            "radial": 132,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on SHR R-132 to SHR VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SHR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 136,
+              "turn": "L",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb heading 326° to intercept SHR R-109 to SHR VOR/DME, thence… …continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "4cc728d4ba56e02f698ad5fb71f34ef93b684179665b7ab4cbd12ff5ac05b445",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 326,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 326°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 289,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SHR",
+          "radial": 109,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SHR R-109 to SHR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SHR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 136,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in SHR VOR/DME holding pattern (hold northwest, left turns, 136° inbound) to cross SHR VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SHR",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V247",
+              "toward": "FOURS",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V247",
+              "toward": "ZAGHI",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "HERKA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "SHERZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "PARBE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V86",
+              "toward": "WETON",
+              "mea": 10900,
+              "mca": null,
+              "moca": 7000
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

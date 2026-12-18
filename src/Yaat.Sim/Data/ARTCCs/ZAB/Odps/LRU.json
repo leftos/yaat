@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "airport": "LRU",
+  "icao": "KLRU",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climb on heading between 250° CW 040° from DER.",
+      "textHash": "0e4951773438726614c75499e354994393b8256219d0288a4d3753f7e0a1ccdd",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 250,
+        "to": 40,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Las Cruces Intl",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 8, 22, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Las Cruces Intl airport at or above 7400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb on heading between 110° CW 260° from DER.",
+      "textHash": "4895bdaac229cb053edaf77972974d80561ea136ff86f071d501b1c5b2e2e2c8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 110,
+        "to": 260,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Las Cruces Intl",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 8, 22, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Las Cruces Intl airport at or above 7400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb on heading between 120° CW 300° from DER.",
+      "textHash": "c511404e311b09ba994fde4eae6ba87acc37a67a168e09e4713a4922ec068967",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 120,
+        "to": 300,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb on heading between 220° CW 040° from DER.",
+      "textHash": "8f53065e10e2a1a8da48e904d74750e0cad4e14ebdde04251e79592305002f8d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 220,
+        "to": 40,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Las Cruces Intl",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 8, 22, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Las Cruces Intl airport at or above 7400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb on heading between 260° CW 040° from DER.",
+      "textHash": "acd25986d07c423104fac70bcf0df25ade4fac6363d82ab50c784481af812192",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 260,
+        "to": 40,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Las Cruces Intl",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 8, 22, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Las Cruces Intl airport at or above 7400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb on heading between 130° CW 300° from DER.",
+      "textHash": "a473bae0b8f7167ad61aaf7cee304e25862b2b3182c1214b797eb0805cee5f42",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 130,
+        "to": 300,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Las Cruces Intl",
+        "atOrAbove": 7400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 4, 8, 22, 26, 30, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Las Cruces Intl airport at or above 7400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

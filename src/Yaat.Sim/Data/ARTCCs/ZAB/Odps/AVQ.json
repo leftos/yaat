@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "airport": "AVQ",
+  "icao": "KAVQ",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "21",
+      "text": "Rwy 21, climb to 6500 via heading 360° and TUS R-308 to TOTEC INT/TUS 57 DME, then as filed.",
+      "textHash": "bc8b515257cbc57eb3777fda0e6d121fa56f43baa963266f7b0ec8d6dfeaea0a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 360°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 308,
+          "fix": {
+            "ident": "TOTEC",
+            "navaid": "TUS",
+            "radial": 308,
+            "dme": 57
+          },
+          "navaid": "TUS",
+          "radial": 308,
+          "dme": 57,
+          "altitude": {
+            "atOrAbove": 6500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and TUS R-308 to TOTEC INT/TUS 57 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climb to 6500 via heading 303° intercept TUS R-308 above 3500, to TOTEC INT/TUS 57 DME, then as filed.",
+      "textHash": "493ecd6655fc7aec0876a6b058c6a274103d29a4e9a98d7015949917407fd27b",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "above 3500",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 303,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 303°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 308,
+          "fix": {
+            "ident": "TOTEC",
+            "navaid": "TUS",
+            "radial": 308,
+            "dme": 57
+          },
+          "navaid": "TUS",
+          "radial": 308,
+          "dme": 57,
+          "altitude": {
+            "atOrAbove": 6500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept TUS R-308 to TOTEC INT/TUS 57 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

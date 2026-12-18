@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "05K",
+  "icao": "PAKX",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "24L",
+      "text": "Rwy 24L, use MARVN DEPARTURE (RNAV).",
+      "textHash": "42ad1c59a16b2ba5ee62127e6ff9bd9cac52af0b0afe48a3ad522cb6f39c2889",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MARVN",
+        "sidId": "MARVN1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

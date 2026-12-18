@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "airport": "HIE",
+  "icao": "KHIE",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climbing left turn direct GMA NDB thence... or for climb in visual conditions, cross Mount Washington Rgnl airport at or above 4000’ MSL, then on course 250° to GMA NDB, thence... ...climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500’ MSL before proceeding on course.",
+      "textHash": "981efa25c277f2fc2cf4eb24941761aba958f1488a0413d2d74b2dee985083eb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GMA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GMA NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GMA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 104,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mount Washington Rgnl",
+        "atOrAbove": 4000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Mount Washington Rgnl airport at or above 4000' MSL, then on course 250° to GMA NDB, thence …  … climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 250,
+            "fix": {
+              "ident": "GMA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on course 250° to GMA NDB",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "GMA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 5500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 104,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwy 28, climb direct GMA NDB thence...or for climb in visual conditions, cross Mount Washington Rgnl airport at or above 4000’ MSL, then on course 250° to GMA NDB, thence... ...climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500’ MSL before proceeding on course.",
+      "textHash": "316d275cd170b830018b25f4eca76b1f2d5bfb4d72b5754b304d17d37c2ac034",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GMA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct GMA NDB",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "GMA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5500,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 104,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mount Washington Rgnl",
+        "atOrAbove": 4000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Mount Washington Rgnl airport at or above 4000' MSL, then on course 250° to GMA NDB, thence …  … climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 250,
+            "fix": {
+              "ident": "GMA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on course 250° to GMA NDB",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "GMA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 5500,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 104,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "climb in GMA NDB holding pattern (hold West, left turns, 104° bearing inbound) to cross GMA NDB at or above 5500' MSL",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

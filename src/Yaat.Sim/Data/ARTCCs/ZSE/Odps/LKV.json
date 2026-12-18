@@ -1,0 +1,333 @@
+{
+  "schema": 1,
+  "airport": "LKV",
+  "icao": "KLKV",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn heading 310° to intercept LKV VORTAC R-158 to LKV VORTAC. Do not exceed 240K until established on the LKV VORTAC R-158, or for climb in visual conditions, cross Lake County airport at or above 7200, then proceed on LKV VORTAC R-147 to LKV VORTAC. When executing VCOA, notify ATC prior to departure, thence... ...continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700.",
+      "textHash": "5218c7a78f75c83b45ae7217f33c4cc64c4d5c1aa0ca4bd2121085b34d7bf0d8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 240,
+          "source": "heading 310°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 338,
+          "fix": {
+            "ident": "LKV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LKV",
+          "radial": 158,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LKV VORTAC R-158 to LKV VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LKV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lake County",
+        "atOrAbove": 7200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Lake County airport at or above 7200, then proceed on LKV VORTAC R-147 to LKV VORTAC. When executing VCOA, notify ATC prior to departure, thence …  … continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 327,
+            "fix": {
+              "ident": "LKV",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "LKV",
+            "radial": 147,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on LKV VORTAC R-147 to LKV VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "LKV",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9700,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 148,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 240,
+          "until": "until established on the LKV VORTAC R-158"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 351° to intercept LKV VORTAC R-130 to LKV VORTAC, or for climb in visual conditions, cross Lake County airport at or above 7200, then proceed on LKV VORTAC R-147 to LKV VORTAC. When executing VCOA, notify ATC prior to departure, thence... ...continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700.",
+      "textHash": "f854b1c05db917cd865e74cadb42afbec33aae9d64948b57cd9bfe11611f31d3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 351,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 351°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 310,
+          "fix": {
+            "ident": "LKV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LKV",
+          "radial": 130,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LKV VORTAC R-130 to LKV VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LKV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 148,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lake County",
+        "atOrAbove": 7200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2600,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Lake County airport at or above 7200, then proceed on LKV VORTAC R-147 to LKV VORTAC. When executing VCOA, notify ATC prior to departure, thence …  … continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 327,
+            "fix": {
+              "ident": "LKV",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "LKV",
+            "radial": 147,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on LKV VORTAC R-147 to LKV VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "LKV",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9700,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 148,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in holding pattern (hold NW, right turns, 148° inbound) to cross LKV VORTAC at or above 9700",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,534 @@
+{
+  "schema": 1,
+  "airport": "MFR",
+  "icao": "KMFR",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climbing right turn direct OED VORTAC, or for climb in visual conditions, cross Rogue Valley Intl/Medford airport at or above 4100 before proceeding direct OED VORTAC. When executing VCOA, notify ATC prior to departure. Thence… ...all aircraft climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA for direction of flight.",
+      "textHash": "b73fdb82a33beedaecaf799fadd8ea86e7093c37cd1b0de792a9da91ad5203cc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 153,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OED",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "DREWS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J1",
+              "toward": "HANDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "HANDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "HQM",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "NIECE",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GYPSE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "V121",
+              "toward": "UZEHE",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V122",
+              "toward": "BRUTE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V122",
+              "toward": "GNATS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "LIPWO",
+              "mea": 10000,
+              "mca": 7000,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "UZEHE",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "AZURE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V287",
+              "toward": "KLAMA",
+              "mea": 12000,
+              "mca": 7000,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PITON",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "CUTTR",
+              "mea": 10500,
+              "mca": 5100,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Rogue Valley Intl/Medford",
+        "atOrAbove": 4100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Rogue Valley Intl/Medford airport at or above 4100 before proceeding direct OED VORTAC. When executing VCOA, notify ATC prior to departure. Thence …  … all aircraft climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA for direction of flight.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "OED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct OED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "OED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 153,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climbing right turn direct OED VORTAC, or for climb in visual conditions, cross Rogue Valley Intl/Medford airport at or above 4100 before proceeding direct OED VORTAC. When executing VCOA, notify ATC prior to departure. Thence… ...all aircraft climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA for direction of flight.",
+      "textHash": "625fa164c2116d2b8f77e06b3cc8aac2c4ac7f814b7bab46a83a0ff37de34303",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OED VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OED",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 153,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OED",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J1",
+              "toward": "DREWS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J1",
+              "toward": "HANDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "HANDY",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "HQM",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "NIECE",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "GYPSE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "V121",
+              "toward": "UZEHE",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V122",
+              "toward": "BRUTE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V122",
+              "toward": "GNATS",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "LIPWO",
+              "mea": 10000,
+              "mca": 7000,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "UZEHE",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "AZURE",
+              "mea": 8000,
+              "mca": null,
+              "moca": 7400
+            },
+            {
+              "airway": "V287",
+              "toward": "KLAMA",
+              "mea": 12000,
+              "mca": 7000,
+              "moca": null
+            },
+            {
+              "airway": "V448",
+              "toward": "PITON",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "CUTTR",
+              "mea": 10500,
+              "mca": 5100,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Rogue Valley Intl/Medford",
+        "atOrAbove": 4100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2900,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions, cross Rogue Valley Intl/Medford airport at or above 4100 before proceeding direct OED VORTAC. When executing VCOA, notify ATC prior to departure. Thence …  … all aircraft climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA for direction of flight.",
+        "legs": [
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "OED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "direct OED VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "OED",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 153,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb in OED VORTAC holding pattern (hold NW, right turns, 153° inbound) to cross OED VORTAC at or above MEA or MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

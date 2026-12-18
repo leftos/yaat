@@ -1,0 +1,326 @@
+{
+  "schema": 1,
+  "airport": "ENN",
+  "icao": "PANN",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "4L",
+      "text": "Rwy 4L, climbing right turn on heading 136° to 1900 then climbing right turn direct ENN VORTAC thence... ...continue climb in ENN VORTAC holding pattern (hold southwest, left turns, 042° inbound) to MEA for direction of flight before proceeding on course.",
+      "textHash": "b12cb904e73f2c44ac4610c419ec4d329f26adfb63d3b458328f88a01cc62275",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 136,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 136° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ENN VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 42,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ENN VORTAC holding pattern (hold southwest, left turns, 042° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ENN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T222",
+              "toward": "FAI",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3200
+            },
+            {
+              "airway": "T222",
+              "toward": "HEMRO",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T236",
+              "toward": "RAMPA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T399",
+              "toward": "WHYTT",
+              "mea": 3300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "OLSEE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 4400
+            },
+            {
+              "airway": "V480",
+              "toward": "FAI",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3000
+            },
+            {
+              "airway": "V480",
+              "toward": "MEFRA",
+              "mea": null,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V504",
+              "toward": "RAMPA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "22R",
+      "text": "Rwy 22R, climb on heading 226° to 1800 then climbing left turn direct ENN VORTAC thence... ...continue climb in ENN VORTAC holding pattern (hold southwest, left turns, 042° inbound) to MEA for direction of flight before proceeding on course.",
+      "textHash": "ea4f3c571549699c867a0b39950a59e1acd867fc327cf8aab5401613e6bfd86e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 226,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 226° to 1800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct ENN VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ENN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 42,
+            "turn": "L",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in ENN VORTAC holding pattern (hold southwest, left turns, 042° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "ENN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T222",
+              "toward": "FAI",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3200
+            },
+            {
+              "airway": "T222",
+              "toward": "HEMRO",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T236",
+              "toward": "RAMPA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T399",
+              "toward": "WHYTT",
+              "mea": 3300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V452",
+              "toward": "OLSEE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 4400
+            },
+            {
+              "airway": "V480",
+              "toward": "FAI",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3000
+            },
+            {
+              "airway": "V480",
+              "toward": "MEFRA",
+              "mea": null,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V504",
+              "toward": "RAMPA",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

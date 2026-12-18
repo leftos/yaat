@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "airport": "HND",
+  "icao": "KHND",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "17L",
+      "text": "Rwys 17L/R, climbing right turn on LAS R-157 to LAS VORTAC before proceeding on course, do not exceed 200K until passing LAS VORTAC.",
+      "textHash": "5b46080959992bb53f6b2d2b7a432bb03c0283eb48f3694ca0ebbce3dc91b598",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 337,
+          "fix": {
+            "ident": "LAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAS",
+          "radial": 157,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 200,
+          "source": "on LAS R-157 to LAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Henderson Exec",
+        "atOrAbove": 5300,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "All Runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Henderson Exec airport eastbound at or above 5300, then proceed on BLD R-249 to BLD VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 69,
+            "fix": {
+              "ident": "BLD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BLD",
+            "radial": 249,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on BLD R-249 to BLD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 200,
+          "until": "until passing LAS VORTAC"
+        }
+      ]
+    },
+    {
+      "runway": "17R",
+      "text": "Rwys 17L/R, climbing right turn on LAS R-157 to LAS VORTAC before proceeding on course, do not exceed 200K until passing LAS VORTAC.",
+      "textHash": "5b46080959992bb53f6b2d2b7a432bb03c0283eb48f3694ca0ebbce3dc91b598",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 337,
+          "fix": {
+            "ident": "LAS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAS",
+          "radial": 157,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 200,
+          "source": "on LAS R-157 to LAS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Henderson Exec",
+        "atOrAbove": 5300,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "All Runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Henderson Exec airport eastbound at or above 5300, then proceed on BLD R-249 to BLD VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 69,
+            "fix": {
+              "ident": "BLD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BLD",
+            "radial": 249,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on BLD R-249 to BLD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 200,
+          "until": "until passing LAS VORTAC"
+        }
+      ]
+    },
+    {
+      "runway": "35L",
+      "text": "Rwys 35L/R, climbing right turn on BLD R-257 to BLD VORTAC before proceeding on course, do not exceed 200K until passing BLD VORTAC.",
+      "textHash": "9cd29e9c1c71659e2f6f29e28de30d428c02ae04cea9a9485a80f2cc101b8cca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 77,
+          "fix": {
+            "ident": "BLD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BLD",
+          "radial": 257,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 200,
+          "source": "on BLD R-257 to BLD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Henderson Exec",
+        "atOrAbove": 5300,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "All Runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Henderson Exec airport eastbound at or above 5300, then proceed on BLD R-249 to BLD VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 69,
+            "fix": {
+              "ident": "BLD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BLD",
+            "radial": 249,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on BLD R-249 to BLD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 200,
+          "until": "until passing BLD VORTAC"
+        }
+      ]
+    },
+    {
+      "runway": "35R",
+      "text": "Rwys 35L/R, climbing right turn on BLD R-257 to BLD VORTAC before proceeding on course, do not exceed 200K until passing BLD VORTAC.",
+      "textHash": "9cd29e9c1c71659e2f6f29e28de30d428c02ae04cea9a9485a80f2cc101b8cca",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 77,
+          "fix": {
+            "ident": "BLD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BLD",
+          "radial": 257,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 200,
+          "source": "on BLD R-257 to BLD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Henderson Exec",
+        "atOrAbove": 5300,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "All Runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Henderson Exec airport eastbound at or above 5300, then proceed on BLD R-249 to BLD VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 69,
+            "fix": {
+              "ident": "BLD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BLD",
+            "radial": 249,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on BLD R-249 to BLD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 200,
+          "until": "until passing BLD VORTAC"
+        }
+      ]
+    }
+  ]
+}

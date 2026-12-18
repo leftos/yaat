@@ -1,0 +1,333 @@
+{
+  "schema": 1,
+  "airport": "BVU",
+  "icao": "KBVU",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climbing right turn on heading 180° thence... ... intercept BLD VORTAC R-150, continue climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+      "textHash": "6f4f7fc5ac6ae6ca69dcb896141ba4c1534b0d374d4c5c9adc12ef03e0e06b2c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 180°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 150,
+          "fix": {
+            "ident": "LYNSY",
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21
+          },
+          "navaid": "BLD",
+          "radial": 150,
+          "dme": 21,
+          "altitude": {
+            "atOrAbove": 7600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BLD VORTAC R-150 climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "BLD VORTAC",
+        "atOrAbove": 4100,
+        "crossDirection": "southeast bound",
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 9, 15, 27, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross BLD VORTAC southeast bound at or above 4100 then on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 150,
+            "fix": {
+              "ident": "LYNSY",
+              "navaid": "BLD",
+              "radial": 150,
+              "dme": 21
+            },
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climbing left turn on heading 140° thence... ... intercept BLD VORTAC R-150, continue climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+      "textHash": "f8401a402959efc2f97a367dbbb131610216b11a6df5ffc3a36cbdff82cef110",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 140°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 150,
+          "fix": {
+            "ident": "LYNSY",
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21
+          },
+          "navaid": "BLD",
+          "radial": 150,
+          "dme": 21,
+          "altitude": {
+            "atOrAbove": 7600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BLD VORTAC R-150 climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "BLD VORTAC",
+        "atOrAbove": 4100,
+        "crossDirection": "southeast bound",
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 9, 15, 27, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross BLD VORTAC southeast bound at or above 4100 then on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 150,
+            "fix": {
+              "ident": "LYNSY",
+              "navaid": "BLD",
+              "radial": 150,
+              "dme": 21
+            },
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climbing left turn on heading 140°. Do not exceed 200 KIAS until turn completion, thence... ... intercept BLD VORTAC R-150, continue climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+      "textHash": "b88bd223e5bec1e83614a53a765f13f579e652295dd8b7dddfcf8669b7ccb18a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": 200,
+          "source": "on heading 140°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 150,
+          "fix": {
+            "ident": "LYNSY",
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21
+          },
+          "navaid": "BLD",
+          "radial": 150,
+          "dme": 21,
+          "altitude": {
+            "atOrAbove": 7600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BLD VORTAC R-150 climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "BLD VORTAC",
+        "atOrAbove": 4100,
+        "crossDirection": "southeast bound",
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 9, 15, 27, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross BLD VORTAC southeast bound at or above 4100 then on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 150,
+            "fix": {
+              "ident": "LYNSY",
+              "navaid": "BLD",
+              "radial": 150,
+              "dme": 21
+            },
+            "navaid": "BLD",
+            "radial": 150,
+            "dme": 21,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 200,
+          "until": "until turn completion"
+        }
+      ]
+    }
+  ]
+}

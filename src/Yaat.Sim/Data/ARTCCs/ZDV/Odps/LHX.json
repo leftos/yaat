@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "airport": "LHX",
+  "icao": "KLHX",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb via heading 080°. All aircraft, intercept LAA R-238 (V210) to LAA VOR/DME. When at or above 8000 proceed on course.",
+      "textHash": "814d0c337b590d050d55f75cc209e2569b6563609f48c581f86574aa7c3b4be8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 80,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 080°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 58,
+          "fix": {
+            "ident": "LAA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAA",
+          "radial": 238,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept LAA R-238 (V210) to LAA VOR/DME When at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V210"
+        }
+      ]
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climb via heading 120°. All aircraft, intercept LAA R-238 (V210) to LAA VOR/DME. When at or above 8000 proceed on course.",
+      "textHash": "03ff10d9c2bfe757cfb9cb7ac77ac6e5741f1fd44cd754a436d6198aef33582c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 120,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 120°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 58,
+          "fix": {
+            "ident": "LAA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAA",
+          "radial": 238,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept LAA R-238 (V210) to LAA VOR/DME When at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V210"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, turn left heading 160°. All aircraft, intercept LAA R-238 (V210) to LAA VOR/DME. When at or above 8000 proceed on course.",
+      "textHash": "867455e934b1fffa1202332e7c5808b31fa38ac7222d93c2f98926ab2953db37",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 160,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 160°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 58,
+          "fix": {
+            "ident": "LAA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAA",
+          "radial": 238,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept LAA R-238 (V210) to LAA VOR/DME When at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V210"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, turn left heading 140°. All aircraft, intercept LAA R-238 (V210) to LAA VOR/DME. When at or above 8000 proceed on course.",
+      "textHash": "377720d80374e8eaebeb509e3b1405dab0e6547db672b04f063e0689d0ccf1db",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 140°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 58,
+          "fix": {
+            "ident": "LAA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LAA",
+          "radial": 238,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept LAA R-238 (V210) to LAA VOR/DME When at or above 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "airway": "V210"
+        }
+      ]
+    }
+  ]
+}

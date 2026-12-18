@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "airport": "MVL",
+  "icao": "KMVL",
+  "artcc": "ZBW",
+  "cycle": "2612",
+  "volume": "NE-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb heading 029° to 4300 before proceeding on course. For climb in visual conditions: cross Morrisville-Stowe State airport at or above 4100’ MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "30aaba16a4de94719a996bb771a4255e571f45326ab0bcf79a5fb8b413bf3dac",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 29,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 029° to 4300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Morrisville-Stowe State",
+        "atOrAbove": 4100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Morrisville-Stowe State airport at or above 4100' MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climbing right turn heading 040° to 5000 before proceeding on course. For climb in visual conditions: cross Morrisville-Stowe State airport at or above 4100’ MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "a384023ae9b356f3ada5dd7138b5c10b100f7fee8bee0caaa855fb5a1b9379b9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 40,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 040° to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Morrisville-Stowe State",
+        "atOrAbove": 4100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions: cross Morrisville-Stowe State airport at or above 4100' MSL before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

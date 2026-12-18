@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "PQL",
+  "icao": "KPQL",
+  "artcc": "ZHU",
+  "cycle": "2612",
+  "volume": "SC-4",
+  "procedures": [
+    {
+      "runway": "35",
+      "text": "Rwy 35, for climb in visual conditions: cross Trent Lott Intl airport at or above 800’ MSL before proceeding on course.",
+      "textHash": "5766a5e1927ff6358967743bc3cdbb934af9fc831748ee40a4dcf093cf9e6437",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Trent Lott Intl",
+        "atOrAbove": 800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 900,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Trent Lott Intl airport at or above 800' MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

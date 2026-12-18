@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "airport": "BTT",
+  "icao": "PABT",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb heading 016° to 2500 then climbing left turn to 3600 direct BTT VOR/DME, continue climb in BTT holding pattern (hold south, left turn, 338° inbound) to cross BTT VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "27fc1f9eec3f84b2f4e66a7868cd74161ce787358e7256b5c07437ad23d48262",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 16,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 016° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BTT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BTT holding pattern (hold south, left turn, 338° inbound) to cross BTT VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BTT",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J139",
+              "toward": "SCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J515",
+              "toward": "BRW",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J515",
+              "toward": "FAI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T232",
+              "toward": "HORAG",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "T232",
+              "toward": "OCOCU",
+              "mea": 9000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "T233",
+              "toward": "ENCOR",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T238",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T240",
+              "toward": "JEVUM",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T277",
+              "toward": "JIGTI",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "T374",
+              "toward": "FYU",
+              "mea": 6700,
+              "mca": 4700,
+              "moca": null
+            },
+            {
+              "airway": "T374",
+              "toward": "WEPSI",
+              "mea": 4600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T375",
+              "toward": "FEDEN",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HORAG",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V445",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V504",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb heading 196° to 2000 then climbing left turn to 3600 direct BTT VOR/DME, continue climb in BTT VOR/DME holding pattern (hold south, left turn, 338° inbound) to cross BTT VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "19a8ed2ab2981c7c9cedb77d787c3d490632331258f41ce571ad1d12da2ffb1f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 196,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 196° to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BTT VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BTT",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 338,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BTT VOR/DME holding pattern (hold south, left turn, 338° inbound) to cross BTT VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BTT",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J139",
+              "toward": "SCC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J515",
+              "toward": "BRW",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J515",
+              "toward": "FAI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T232",
+              "toward": "HORAG",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5400
+            },
+            {
+              "airway": "T232",
+              "toward": "OCOCU",
+              "mea": 9000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "T233",
+              "toward": "ENCOR",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T238",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T240",
+              "toward": "JEVUM",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T277",
+              "toward": "JIGTI",
+              "mea": 6000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "T374",
+              "toward": "FYU",
+              "mea": 6700,
+              "mca": 4700,
+              "moca": null
+            },
+            {
+              "airway": "T374",
+              "toward": "WEPSI",
+              "mea": 4600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T375",
+              "toward": "FEDEN",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V444",
+              "toward": "HORAG",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V445",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V504",
+              "toward": "KANUT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

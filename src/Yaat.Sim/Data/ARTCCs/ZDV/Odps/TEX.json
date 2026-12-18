@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "airport": "TEX",
+  "icao": "KTEX",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "27",
+      "text": "Rwy 27, climb to 12000 on heading 276° and the ETL R-096 to ETL VOR/DME. For aircraft departing V-382 southeast bound, continue climb-in-hold to 14200.",
+      "textHash": "e2dcea7e09b017cc0fcaf29fcbf53f321767db32f189f9e7ea76fc38353bc6d2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 276,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 276°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 276,
+          "fix": {
+            "ident": "ETL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ETL",
+          "radial": 96,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 12000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and the ETL R-096 to ETL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "ETL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 14200,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 276,
+            "turn": "R",
+            "side": null
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold to 14200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "For aircraft departing V-382 southeast bound",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": null,
+        "atOrAbove": null,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5400,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 27, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Telluride Rgnl airport westbound or above 14300 then proceed on ETL R-096 to ETL VOR/DME.",
+        "legs": [],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

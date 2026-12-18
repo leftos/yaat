@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "airport": "DMA",
+  "icao": "KDMA",
+  "artcc": "ZAB",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb to 5700 and track 125°, intercept DMA R-122 to WUDAR (DMA R-122/16 DME) expect RADAR vectors.",
+      "textHash": "7bb88855bf676bfd475d6dc01af6c0c2022cf51f48211fd179862b116239c76d",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "track 125° | /16 DME",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 122,
+          "fix": {
+            "ident": "WUDAR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DMA",
+          "radial": 122,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept DMA R-122 to WUDAR",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 122,
+          "fix": null,
+          "navaid": "DMA",
+          "radial": 122,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "DMA R-122",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": true
+        }
+      ]
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb to 5500 and track 308°, intercept DMA R-313 to OTUKE (DMA R-313/16.4 DME) expect RADAR vectors.",
+      "textHash": "831b280644012bf6b1d88557d6f774ad907f1a5e7609b19b4e34fd960466b423",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "track 308° | /16 | 4 DME",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 313,
+          "fix": {
+            "ident": "OTUKE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DMA",
+          "radial": 313,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept DMA R-313 to OTUKE",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 313,
+          "fix": null,
+          "navaid": "DMA",
+          "radial": 313,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "DMA R-313",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "expect_radar_vectors": true
+        }
+      ]
+    }
+  ]
+}

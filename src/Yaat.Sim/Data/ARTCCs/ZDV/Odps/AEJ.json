@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AEJ",
+  "icao": "KAEJ",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, use PUEBLO (RNAV) DEPARTURE.",
+      "textHash": "95f185132c5cface13bb5d556b7ad4abfd7f47ba9a3a1563d6b50ae75f4167d4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PUEBLO",
+        "sidId": "PUBLO2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

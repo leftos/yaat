@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "airport": "MBA",
+  "icao": "PAMB",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing right turn to 2000 direct DLG VOR/DME, continue climb in DLG VOR/DME holding pattern (hold South, right turn, 011° inbound) to cross DLG VOR/DME at or above MEA for route of flight.",
+      "textHash": "870380b48dc8796757c72a18f15c39dffc94f5b0de90e2d6edd167c53f11102d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct DLG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 11,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in DLG VOR/DME holding pattern (hold South, right turn, 011° inbound) to cross DLG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DLG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J511",
+              "toward": "KOWOK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J603",
+              "toward": "ELF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q45",
+              "toward": "FAGIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q811",
+              "toward": "KOWOK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T219",
+              "toward": "BROUS",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5000
+            },
+            {
+              "airway": "T223",
+              "toward": "OCDIJ",
+              "mea": 2200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T223",
+              "toward": "PEDUJ",
+              "mea": 4000,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "T370",
+              "toward": "HUMRA",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T370",
+              "toward": "ITAWU",
+              "mea": 2800,
+              "mca": null,
+              "moca": 1500
+            },
+            {
+              "airway": "V351",
+              "toward": "PDN",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V453",
+              "toward": "ENYUJ",
+              "mea": 8000,
+              "mca": 2500,
+              "moca": 6500
+            },
+            {
+              "airway": "V453",
+              "toward": "UFTIV",
+              "mea": 2100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V454",
+              "toward": "QOPRI",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            },
+            {
+              "airway": "V462",
+              "toward": "OCDIJ",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2500
+            },
+            {
+              "airway": "V462",
+              "toward": "PEDUJ",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            },
+            {
+              "airway": "V603",
+              "toward": "ELF",
+              "mea": 2700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climbing left turn to 2000 direct DLG VOR/DME, continue climb in DLG VOR/DME holding pattern (hold South, right turn, 011° inbound) to cross DLG VOR/DME at or above MEA for route of flight.",
+      "textHash": "1bb3ac8f3ada6956476a33466eabe7998d084a2689e5821520bc6a9913de95d8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct DLG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DLG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 11,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in DLG VOR/DME holding pattern (hold South, right turn, 011° inbound) to cross DLG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DLG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J511",
+              "toward": "KOWOK",
+              "mea": 21000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J603",
+              "toward": "ELF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q45",
+              "toward": "FAGIN",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q811",
+              "toward": "KOWOK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T219",
+              "toward": "BROUS",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5000
+            },
+            {
+              "airway": "T223",
+              "toward": "OCDIJ",
+              "mea": 2200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T223",
+              "toward": "PEDUJ",
+              "mea": 4000,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "T370",
+              "toward": "HUMRA",
+              "mea": 3500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T370",
+              "toward": "ITAWU",
+              "mea": 2800,
+              "mca": null,
+              "moca": 1500
+            },
+            {
+              "airway": "V351",
+              "toward": "PDN",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V453",
+              "toward": "ENYUJ",
+              "mea": 8000,
+              "mca": 2500,
+              "moca": 6500
+            },
+            {
+              "airway": "V453",
+              "toward": "UFTIV",
+              "mea": 2100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V454",
+              "toward": "QOPRI",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            },
+            {
+              "airway": "V462",
+              "toward": "OCDIJ",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2500
+            },
+            {
+              "airway": "V462",
+              "toward": "PEDUJ",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4300
+            },
+            {
+              "airway": "V603",
+              "toward": "ELF",
+              "mea": 2700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

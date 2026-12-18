@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "airport": "CNY",
+  "icao": "KCNY",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing left turn to 6700 on OAB R-298, thence... ...climbing right turn to 10000 direct OAB VOR/DME. Continue climb in holding to 10000 at OAB VOR/DME (northwest, left turn, 118° inbound) before proceeding on course.",
+      "textHash": "ede2a4e16493f62aa54645413fe8e4e7d033efac5c1360ab0f214da1239db1fe",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "at OAB VOR/DME",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "L",
+          "heading": null,
+          "course": 298,
+          "fix": null,
+          "navaid": "OAB",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on OAB R-298",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OAB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OAB VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OAB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 118,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in holding to 10000 (northwest, left turn, 118° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Canyonlands Rgnl",
+        "atOrAbove": 9400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 3, 21, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Canyonlands Rgnl at or above 9400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climbing right turn to 6700 on OAB R-298, thence... ...climbing right turn to 10000 direct OAB VOR/DME. Continue climb in holding to 10000 at OAB VOR/DME (northwest, left turn, 118° inbound) before proceeding on course.",
+      "textHash": "a162bf684bc04250652c972c1755c3a695aab14d30dff9d895f8b52357c9a8c5",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "at OAB VOR/DME",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": "R",
+          "heading": null,
+          "course": 298,
+          "fix": null,
+          "navaid": "OAB",
+          "radial": 298,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on OAB R-298",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OAB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OAB VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OAB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 10000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 118,
+            "turn": "L",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in holding to 10000 (northwest, left turn, 118° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Canyonlands Rgnl",
+        "atOrAbove": 9400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 3, 21, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Canyonlands Rgnl at or above 9400 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

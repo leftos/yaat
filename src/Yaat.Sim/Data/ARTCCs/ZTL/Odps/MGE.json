@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "airport": "MGE",
+  "icao": "KMGE",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11,",
+      "textHash": "50a984bf05a444adfeee5e3e3f96404bddb3cf7ef7ac2dc5d8e49bbf65a92da1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb of 262’/NM to 1600"
+        }
+      ]
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29,",
+      "textHash": "aa59ab7b9d57d3c28f473ff9422f9f22f6b420190c2b5db76a6fab0033cd899d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "std w/min climb of 249’/NM to 2200"
+        }
+      ]
+    }
+  ]
+}

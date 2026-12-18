@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "airport": "69V",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climbing left turn direct PUC VOR/DME... ...continue climb in PUC VOR/DME holding pattern (hold south, RT, 009° inbound) to MEA for direction of flight.",
+      "textHash": "2ba43cb63ce68942342cabd06e8fbf85fd43f51968b3a560a0444055d22cb5b0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct PUC VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 9,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUC VOR/DME holding pattern (hold south, RT, 009° inbound) to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUC",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T298",
+              "toward": "EBOVE",
+              "mea": 13200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T298",
+              "toward": "MTU",
+              "mea": 11700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V134",
+              "toward": "ARBIH",
+              "mea": 13000,
+              "mca": 10200,
+              "moca": null
+            },
+            {
+              "airway": "V134",
+              "toward": "COPUK",
+              "mea": 11900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "FOSOV",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V208",
+              "toward": "MTU",
+              "mea": 11300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "airport": "EET",
+  "icao": "KEET",
+  "artcc": "ZTL",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "34",
+      "text": "Rwy 34, for climb in visual conditions: cross Shelby County airport at or above 1400 MSL before proceeding on course.",
+      "textHash": "8d45e32dcdfaaf35978eff086d2a6161c78d80d0e07fc295eb97ab1251b1fea7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Shelby County",
+        "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
+        "text": "for climb in visual conditions: cross Shelby County airport at or above 1400 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "airport": "W99",
+  "icao": null,
+  "artcc": "ZDC",
+  "cycle": "2612",
+  "volume": "NE-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "For climb in visual conditions, cross Grant County airport Northeast bound at or above 3200. Then climb to 5000 on ESL R-214 direct ESL VOR/DME. When executing VCOA, notify ATC prior to departure.",
+      "textHash": "8ac212e15b092b6fe25bc479882d0ddbd764d2455c245b674cb654c3f77589a0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Grant County",
+        "atOrAbove": 3200,
+        "crossDirection": "Northeast bound",
+        "minimums": {
+          "ceilingFt": 2400,
+          "visibilitySm": 3
+        },
+        "text": "For climb in visual conditions, cross Grant County airport Northeast bound at or above 3200. Then climb to 5000 on ESL R-214 direct ESL VOR/DME. When executing VCOA, notify ATC prior to departure.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 34,
+            "fix": {
+              "ident": "ESL",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "ESL",
+            "radial": 214,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 5000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on ESL R-214 direct ESL VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_notify_atc": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

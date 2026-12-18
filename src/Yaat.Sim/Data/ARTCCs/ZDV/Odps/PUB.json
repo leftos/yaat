@@ -1,0 +1,998 @@
+{
+  "schema": 1,
+  "airport": "PUB",
+  "icao": "KPUB",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "8R",
+      "text": "Rwy 8R, climb heading 080° to 5500, then climbing left turn to intercept PUB R-045 to PUB VORTAC, thence... ... continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA for route of flight.",
+      "textHash": "b4fa20f0b97215689fa23e37859c47c64c97d64155720453d285bea2d3bb733e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 80,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 080° to 5500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 225,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 45,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PUB R-045 to PUB VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 249,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUB",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "FQF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "TBE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "FLOOD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "GCK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "HLC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "RSK",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q37",
+              "toward": "IMMAS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V10",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "FSHER",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "RADIO",
+              "mea": 8200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "EYULE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb heading 170° to 5800, then climbing left turn on heading 050° and PUB R-185 to PUB VORTAC, thence... ... continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA for route of flight.",
+      "textHash": "79efbfb32e3c3cea54409becb6a0487df58ef2120179419c94265d3120a5a820",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 170,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 170° to 5800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 50,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 050°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 5,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 185,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and PUB R-185 to PUB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 249,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUB",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "FQF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "TBE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "FLOOD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "GCK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "HLC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "RSK",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q37",
+              "toward": "IMMAS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V10",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "FSHER",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "RADIO",
+              "mea": 8200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "EYULE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26L",
+      "text": "Rwy 26L, climb heading 260° to 5700, then climbing left turn on heading 070° and PUB R-225 to PUB VORTAC, thence... ... continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA for route of flight.",
+      "textHash": "a8aa2805c5e6148c1aafe3eef44c3d627d4571c478e596ef39346a1223062cbf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 260,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 260° to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 70,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 070°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 45,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 225,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and PUB R-225 to PUB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 249,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUB",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "FQF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "TBE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "FLOOD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "GCK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "HLC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "RSK",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q37",
+              "toward": "IMMAS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V10",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "FSHER",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "RADIO",
+              "mea": 8200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "EYULE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb heading 350° to 5200, then climbing right turn on heading 150° and PUB R-005 to PUB VORTAC, thence... ... continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA for route of flight.",
+      "textHash": "72ade641b9ad3e21f0bba556af483f7722b107e8fd8a5f5c07bde6774884a5cf",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 350,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 350° to 5200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 150,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 150°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 185,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PUB",
+          "radial": 5,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and PUB R-005 to PUB VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PUB",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 249,
+            "turn": "R",
+            "side": "E"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PUB VORTAC holding pattern (hold E, right turns, 249° inbound) to cross PUB VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PUB",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J104",
+              "toward": "FTI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "FQF",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J17",
+              "toward": "TBE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "FLOOD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J28",
+              "toward": "GCK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "HLC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J64",
+              "toward": "RSK",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q37",
+              "toward": "IMMAS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V10",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "FSHER",
+              "mea": 7800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORWAY",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V389",
+              "toward": "RADIO",
+              "mea": 8200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "EYULE",
+              "mea": 7700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V81",
+              "toward": "ZITUG",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "DRAKE",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V83",
+              "toward": "HUNER",
+              "mea": 8700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

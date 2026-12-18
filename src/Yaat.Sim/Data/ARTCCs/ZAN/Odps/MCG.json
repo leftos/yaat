@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "airport": "MCG",
+  "icao": "PAMC",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climb on heading 167° to 1700 then climbing left turn heading 021°,thence... ...climb to 4000 southeast bound on MCG R-104. Aircraft southeast bound (079° CW 119°) continue climb on course to MEA for route of flight. All others reverse course on the MCG R-104 to MCG VORTAC, then continue climb on course to MEA for route of flight.",
+      "textHash": "9f30180e298f5ba2af5e330a2a8056a73addf4f8c76537f65463af2418a371b4",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "reverse course",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 167,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 167° to 1700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 21,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 021°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 104,
+          "fix": null,
+          "navaid": "MCG",
+          "radial": 104,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "southeast bound on MCG R-104",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 284,
+          "fix": {
+            "ident": "MCG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MCG",
+          "radial": 104,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on the MCG R-104 to MCG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "southeast bound (079° CW 119°)",
+          "leg": 3,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 3,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mc Grath",
+        "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mc Grath airport at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climb on heading 347° to 2200 then climbing right turn heading 173° to MCG R-104, thence... ...climb to 4000 southeast bound on MCG R-104. Aircraft southeast bound (079° CW 119°) continue climb on course to MEA for route of flight. All others reverse course on the MCG R-104 to MCG VORTAC, then continue climb on course to MEA for route of flight.",
+      "textHash": "2cc76441af77657ae272d4d24ecbadf71ea78807e2d2217a0076c54782781f98",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "reverse course",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 347,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 347° to 2200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 173,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 173°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 104,
+          "fix": null,
+          "navaid": "MCG",
+          "radial": 104,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to MCG R-104 southeast bound on MCG R-104",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 284,
+          "fix": {
+            "ident": "MCG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MCG",
+          "radial": 104,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on the MCG R-104 to MCG VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "southeast bound (079° CW 119°)",
+          "leg": 3,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 3,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mc Grath",
+        "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mc Grath airport at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

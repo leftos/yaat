@@ -1,0 +1,628 @@
+{
+  "schema": 1,
+  "airport": "UAO",
+  "icao": "KUAO",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "17",
+      "text": "Rwy 17, climbing right turn, thence... or for climb in visual conditions cross Aurora State airport at or above 1500 thence... ...aircraft departing on V23 intercept BTG R-175 and climb on course. All others proceed direct UBG VOR/DME and hold (hold South, left turns, 003° lnbound) continue climb in hold to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "14b2c2dc40da034542aad0b0e67201e109da7c6985ce56ea48e7259af696662b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "FM",
+          "turn": "R",
+          "heading": null,
+          "course": 175,
+          "fix": null,
+          "navaid": "BTG",
+          "radial": 175,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BTG R-175",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "proceed direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 3,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft departing on V23",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Aurora State",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Aurora State airport at or above 1500 thence …  … aircraft departing on V23 intercept BTG R-175 and climb on course. All others proceed direct UBG VOR/DME and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "FM",
+            "turn": null,
+            "heading": null,
+            "course": 175,
+            "fix": null,
+            "navaid": "BTG",
+            "radial": 175,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "intercept BTG R-175",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct UBG VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 3,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "branch": {
+              "when": "aircraft departing on V23",
+              "leg": 0,
+              "on_course": true
+            }
+          },
+          {
+            "branch": {
+              "when": "All others",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn, thence... or for climb in visual conditions cross Aurora State airport at or above 1500 thence... ...aircraft departing on V23 intercept BTG R-175 and climb on course. All others proceed direct UBG VOR/DME and hold (hold South, left turns, 003° lnbound) continue climb in hold to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "dc4b49fbcead838fd7b37b1a110cac45fa873b917de89c0fc82a45eb4f888721",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "FM",
+          "turn": "L",
+          "heading": null,
+          "course": 175,
+          "fix": null,
+          "navaid": "BTG",
+          "radial": 175,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BTG R-175",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "proceed direct UBG VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "UBG",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 3,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "aircraft departing on V23",
+          "leg": 0,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "UBG",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "EUG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "OLM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "ARTTY",
+              "mea": 3900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "LOATH",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "HOGUM",
+              "mea": 4400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "RAWER",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "LUSEY",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V182",
+              "toward": "OSWEG",
+              "mea": 4100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V287",
+              "toward": "MCCOY",
+              "mea": 3600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "BREAF",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V495",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "CANBY",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V500",
+              "toward": "ENDZZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Aurora State",
+        "atOrAbove": 1500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 2.5
+        },
+        "text": "or for climb in visual conditions cross Aurora State airport at or above 1500 thence …  … aircraft departing on V23 intercept BTG R-175 and climb on course. All others proceed direct UBG VOR/DME and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course.",
+        "legs": [
+          {
+            "type": "FM",
+            "turn": null,
+            "heading": null,
+            "course": 175,
+            "fix": null,
+            "navaid": "BTG",
+            "radial": 175,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "intercept BTG R-175",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "DF",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed direct UBG VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "UBG",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 3,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "and hold (hold South, left turns, 003° inbound) continue climb in hold to cross UBG VOR/DME at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "branch": {
+              "when": "aircraft departing on V23",
+              "leg": 0,
+              "on_course": true
+            }
+          },
+          {
+            "branch": {
+              "when": "All others",
+              "leg": 1
+            }
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

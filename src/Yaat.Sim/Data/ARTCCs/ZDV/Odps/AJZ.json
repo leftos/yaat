@@ -1,0 +1,368 @@
+{
+  "schema": 1,
+  "airport": "AJZ",
+  "icao": "KAJZ",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, DME required, climbing right turn heading 212° to intercept MTJ VOR/DME R-297 to BRICK/MTJ 23.4 DME… ...climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300.",
+      "textHash": "8240554100e5f93c013146dba7870ba811a3db5911c35f7a6e72c0f3762de0f6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 212,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 212°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 297,
+          "fix": {
+            "ident": "BRICK",
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.4
+          },
+          "navaid": "MTJ",
+          "radial": 297,
+          "dme": 23.4,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MTJ VOR/DME R-297 to BRICK/MTJ 23.4 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRICK",
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.4
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 117,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Blake Fld",
+        "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3300,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. DME required, climb in visual conditions to cross Blake Fld airport at or above 8300, fly heading 248° and MTJ VOR/DME R-297 to BRICK/MTJ 23.44 DME, climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 248,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "fly heading 248°",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 297,
+            "fix": {
+              "ident": "BRICK",
+              "navaid": "MTJ",
+              "radial": 297,
+              "dme": 23.44
+            },
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.44,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and MTJ VOR/DME R-297 to BRICK/MTJ 23.44 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BRICK",
+              "navaid": "MTJ",
+              "radial": 297,
+              "dme": 23.44
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11300,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 117,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, DME required, climb on heading 212° to intercept MTJ VOR/DME R-297 to BRICK/MTJ 23.4 DME... ...climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300.",
+      "textHash": "cf38376d79d8952981968df72e7aec75fa43a6fb52e4a5b944b7a151ce7d8bac",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 212,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 212°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 297,
+          "fix": {
+            "ident": "BRICK",
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.4
+          },
+          "navaid": "MTJ",
+          "radial": 297,
+          "dme": 23.4,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MTJ VOR/DME R-297 to BRICK/MTJ 23.4 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BRICK",
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.4
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 11300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 117,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Blake Fld",
+        "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3300,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. DME required, climb in visual conditions to cross Blake Fld airport at or above 8300, fly heading 248° and MTJ VOR/DME R-297 to BRICK/MTJ 23.44 DME, climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 248,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "fly heading 248°",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 297,
+            "fix": {
+              "ident": "BRICK",
+              "navaid": "MTJ",
+              "radial": 297,
+              "dme": 23.44
+            },
+            "navaid": "MTJ",
+            "radial": 297,
+            "dme": 23.44,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and MTJ VOR/DME R-297 to BRICK/MTJ 23.44 DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BRICK",
+              "navaid": "MTJ",
+              "radial": 297,
+              "dme": 23.44
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 11300,
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 117,
+              "turn": "R",
+              "side": "NW"
+            },
+            "speedMaxKias": null,
+            "source": "climb-in-hold (hold NW, RT, 117° inbound) to cross BRICK at or above 11300",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "requires": "DME"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "airport": "SZT",
+  "icao": "KSZT",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing right turn heading 204° and on COE R-360 to cross COE VOR/DME at or above 9000.",
+      "textHash": "1b0517363c41b88471149d23c80220469e375a045c9814cf5256c5ea055f84cc",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 204,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 204°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 180,
+          "fix": {
+            "ident": "COE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "COE",
+          "radial": 360,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on COE R-360 to cross COE VOR/DME at or above 9000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sandpoint",
+        "atOrAbove": 5000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 2, 20, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Sandpoint airport at or above 5000, then on heading 184° and COE R-360 to cross COE VOR/DME at or above 9000.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 184,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on heading 184°",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 180,
+            "fix": {
+              "ident": "COE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "COE",
+            "radial": 360,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and COE R-360 to cross COE VOR/DME at or above 9000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climbing left turn heading 184° and on COE R-360 to cross COE VOR/DME at or above 9000.",
+      "textHash": "7a148d9a6f16ceb9c6aa243db6e63890ad69943b4ef6d40e37c8068d2bb3f307",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 184,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 184°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 180,
+          "fix": {
+            "ident": "COE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "COE",
+          "radial": 360,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on COE R-360 to cross COE VOR/DME at or above 9000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Sandpoint",
+        "atOrAbove": 5000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 2, 20, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Sandpoint airport at or above 5000, then on heading 184° and COE R-360 to cross COE VOR/DME at or above 9000.",
+        "legs": [
+          {
+            "type": "VI",
+            "turn": null,
+            "heading": 184,
+            "course": null,
+            "fix": null,
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on heading 184°",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 180,
+            "fix": {
+              "ident": "COE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "COE",
+            "radial": 360,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 9000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "and COE R-360 to cross COE VOR/DME at or above 9000",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

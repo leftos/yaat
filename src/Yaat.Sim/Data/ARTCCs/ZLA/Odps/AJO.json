@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "airport": "AJO",
+  "icao": "KAJO",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing right turn. All aircraft continue climb direct to PDZ VORTAC. Aircraft departing PDZ R-091 CW R-140 and R-231 CW R-280 climb on course. All others continue climb in PDZ VORTAC holding pattern (hold northeast, right turns, 210° inbound) to cross PDZ VORTAC at or above: R-141 CW R-230 4000, R-281 CW R-090 6700.",
+      "textHash": "ebe9b734afa6d9556540990a801216dd1e873d95b8a29648adb6727d38e77a2d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct to PDZ VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PDZ",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6700,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 210,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PDZ VORTAC holding pattern (hold northeast, right turns, 210° inbound)",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing PDZ R-091 CW R-140 and R-231 CW R-280",
+          "leg": 1,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 91,
+            "to": 140,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "sector_altitudes": {
+            "fix": "PDZ",
+            "sectors": [
+              {
+                "from": 141,
+                "to": 230,
+                "at_or_above": 4000
+              },
+              {
+                "from": 281,
+                "to": 90,
+                "at_or_above": 6700
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

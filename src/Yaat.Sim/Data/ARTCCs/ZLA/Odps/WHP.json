@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "WHP",
+  "icao": "KWHP",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use WHITEMAN DEPARTURE.",
+      "textHash": "bc383cee988ffa3c17c1b48d0715f50c28c4be8daaa829f37ae8ceb45c70dc07",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "WHITEMAN",
+        "sidId": "NOT ASSIGNED"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

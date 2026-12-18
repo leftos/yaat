@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "2P2",
+  "icao": null,
+  "artcc": "ZMP",
+  "cycle": "2612",
+  "volume": "EC-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use WINEP DEPARTURE.",
+      "textHash": "c9771f94c3c513331b93290d369f5c3ae3c71d976d2bef00c04261062804329d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "WINEP",
+        "sidId": "WINEP1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

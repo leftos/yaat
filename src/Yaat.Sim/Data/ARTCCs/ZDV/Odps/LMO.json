@@ -1,0 +1,311 @@
+{
+  "schema": 1,
+  "airport": "LMO",
+  "icao": "KLMO",
+  "artcc": "ZDV",
+  "cycle": "2612",
+  "volume": "SW-1",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climbing left turn heading 022° to intercept GLL VOR/DME R-221 to 7000… …all aircraft proceed on GLL VOR/DME R-221 to GLL VOR/DME. Cross GLL VOR/DME at or above the MEA/MCA for the route of flight.",
+      "textHash": "42281f54bc04fb4a4ebbade7c9030458515d056eefbdd93e346a44fb18339f93",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 22,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 022°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 41,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GLL",
+          "radial": 221,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GLL VOR/DME R-221 to 7000 proceed on GLL VOR/DME R-221 to GLL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "GLL",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GLL",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V101",
+              "toward": "LIBEL",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8900
+            },
+            {
+              "airway": "V207",
+              "toward": "SHOOP",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V220",
+              "toward": "NIWOT",
+              "mea": 17000,
+              "mca": 14500,
+              "moca": null
+            },
+            {
+              "airway": "V220",
+              "toward": "SYLVR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOYTT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "WISER",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CEDUK",
+              "mea": 7900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "KROMM",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V89",
+              "toward": "AIMES",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climbing right turn heading 063° to intercept GLL VOR/DME R-221 to 7000… …all aircraft proceed on GLL VOR/DME R-221 to GLL VOR/DME. Cross GLL VOR/DME at or above the MEA/MCA for the route of flight.",
+      "textHash": "ddc51815cf805fd651215f52aeb2ab725872848e8e2a0309935da629e30b15c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 63,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 063°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 41,
+          "fix": {
+            "ident": "GLL",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "GLL",
+          "radial": 221,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept GLL VOR/DME R-221 to 7000 proceed on GLL VOR/DME R-221 to GLL VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [
+        {
+          "fix": "GLL",
+          "atOrAbove": "MEA/MCA"
+        }
+      ],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "GLL",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V101",
+              "toward": "LIBEL",
+              "mea": 10000,
+              "mca": null,
+              "moca": 8900
+            },
+            {
+              "airway": "V207",
+              "toward": "SHOOP",
+              "mea": 7500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V220",
+              "toward": "NIWOT",
+              "mea": 17000,
+              "mca": 14500,
+              "moca": null
+            },
+            {
+              "airway": "V220",
+              "toward": "SYLVR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "HOYTT",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V4",
+              "toward": "WISER",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "CEDUK",
+              "mea": 7900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V611",
+              "toward": "KROMM",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V89",
+              "toward": "AIMES",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Vance Brand",
+        "atOrAbove": 12200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 7300,
+          "visibilitySm": 3
+        },
+        "text": "Rwy 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Vance Brand at or above 12200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AKW",
+  "icao": "PAKW",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, use KLAWOCK DEPARTURE.",
+      "textHash": "9f30dfeb7937bde960d36df8308a7a0c41878e4a8c261043c8967f50c2b7bb92",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "KLAWOCK",
+        "sidId": "KLWCK1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

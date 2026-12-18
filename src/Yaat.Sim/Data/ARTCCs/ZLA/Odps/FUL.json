@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "airport": "FUL",
+  "icao": "KFUL",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climbing right turn to 2300 direct SLI VORTAC, thence... ...climb in holding pattern (hold South, left turns, 351° inbound) until at or above MEA for direction of flight before proceeding course.",
+      "textHash": "470c925e724e83bc3fd22e9f5f34bb8303518a12f379b32f7a05e1554c1cc2d8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SLI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SLI VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SLI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 351,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold South, left turns, 351° inbound) until at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SLI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T245",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T247",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T249",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V21",
+              "toward": "SXC",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V283",
+              "toward": "JOGIT",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "JOGIT",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V394",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V459",
+              "toward": "DODGR",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V597",
+              "toward": "DODGR",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V597",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "TUSTI",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "WILMA",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V8",
+              "toward": "WILMA",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climbing left turn to 2300 direct SLI VORTAC, thence... ...climb in holding pattern (hold South, left turns, 351° inbound) until at or above MEA for direction of flight before proceeding course.",
+      "textHash": "5c04c749378725b10083aa8c44563271bec7ca5ca33cb78f556510dc787357b1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SLI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SLI VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SLI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 351,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "climb in holding pattern (hold South, left turns, 351° inbound) until at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SLI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J134",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J134",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J169",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "LAX",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J78",
+              "toward": "TRM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T245",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T247",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T249",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V21",
+              "toward": "SXC",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "POPPR",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V283",
+              "toward": "JOGIT",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V372",
+              "toward": "JOGIT",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V388",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V394",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V459",
+              "toward": "DODGR",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V597",
+              "toward": "DODGR",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V597",
+              "toward": "MIDDS",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "TUSTI",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V64",
+              "toward": "WILMA",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "AHEIM",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2200
+            },
+            {
+              "airway": "V8",
+              "toward": "WILMA",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

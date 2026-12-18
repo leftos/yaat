@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "5NN",
+  "icao": "PANO",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "20",
+      "text": "Rwy 20, use DUMZU DEPARTURE.",
+      "textHash": "6a596161de25e61537732473856da31d5e261af5ae6f35c6406dd623e5eca73d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "DUMZU",
+        "sidId": "DUMZU1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

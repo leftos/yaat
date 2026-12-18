@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "ELI",
+  "icao": "PFEL",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "19",
+      "text": "Rwy 19, use ELIM (RNAV) DEPARTURE.",
+      "textHash": "cb631df2286f74dd5436dacf4c0efa24c582ee39bb5307f99858beabecfb87ad",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ELIM",
+        "sidId": "MOS2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

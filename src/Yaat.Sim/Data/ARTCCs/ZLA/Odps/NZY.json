@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "airport": "NZY",
+  "icao": "KNZY",
+  "artcc": "ZLA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, diverse departures authorized 131° CW 184°. Make immediate right turn to assigned heading within 1.4 DME of NZY TACAN to avoid over flying the city of Coronado.",
+      "textHash": "c26d33d8138fe282ae4fc6dcdbee676f08b917d473878fd513a462fc7b747345",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 131,
+        "to": 184,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": {
+        "turn": "R",
+        "withinDme": 1.4,
+        "navaid": "NZY"
+      },
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "Std w/min climb of 223’ per NM to 500"
+        },
+        {
+          "diverse_departure": "authorized"
+        },
+        {
+          "avoid": "over flying the city of Coronado"
+        }
+      ]
+    },
+    {
+      "runway": "18",
+      "text": "Rwy 18, diverse departures authorized 131° CW 184°.",
+      "textHash": "4886cc7224ca6111fbaf0cb3c8e6552c2f0ab40005681f7b7052e8286799fb1b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 131,
+        "to": 184,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "authorized"
+        }
+      ]
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, diverse departures NA. Use published departure procedure.",
+      "textHash": "1824e55a58ce1ad08fcb45e26406bc762ac6582eb2c259a4550eb5a5de7b78c1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "use_published_departure": "Use published departure procedure"
+        }
+      ]
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, departure NA.",
+      "textHash": "119f1025e8b335bc54ecb3663865fe1c372e50f5472ba874a896a1367f985c97",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": {
+        "reason": null
+      },
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "airport": "LOR",
+  "icao": "KLOR",
+  "artcc": "ZJX",
+  "cycle": "2612",
+  "volume": "SE-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Helipad WHISKEY, from center of helipad, hover at 274’ MSL/30’ AGL, then climb hdg 183° to 700 before proceeding on course. Helipad ECHO, from center of helipad, climb hdg 125° to 700 before proceeding on course. Helipad BRAVO, from center of helipad, hover at 318’ MSL/35’ AGL, then climb hdg 183° to 700 before proceeding on course.",
+      "textHash": "4c57f07a7d35d55340f6bea6ed612a9072fc64670d40c372dbe9619b7f59f407",
+      "status": "partial",
+      "guards": [],
+      "unparsed": "Helipad WHISKEY | from center of helipad | hover at 274' MSL/30' AGL | Helipad ECHO | from center of helipad | Helipad BRAVO | from center of helipad | hover at 318' MSL/35' AGL",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 183,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 183° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 125,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 125° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 183,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 183° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

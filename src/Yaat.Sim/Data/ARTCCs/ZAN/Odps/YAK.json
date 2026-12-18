@@ -1,0 +1,530 @@
+{
+  "schema": 1,
+  "airport": "YAK",
+  "icao": "PAYA",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwys 2, 11, 20, 29, all aircraft climb to airway MEA for direction of flight direct YAK VOR/DME or OCC NDB, continue climb to MEA via assigned airway.",
+      "textHash": "8a87c481e80c8ece6b838b1ae470fb0748e4761b22947e94e1d788f3d033bdc6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "YAK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct YAK VOR/DME or OCC NDB climb to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "OCC"
+      ],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "YAK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J501",
+              "toward": "HOLIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "KATAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J507",
+              "toward": "CFZMR",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J541",
+              "toward": "FAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q16",
+              "toward": "MDO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "CENTA",
+              "mea": 2400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "WORTT",
+              "mea": 2700,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "WORTT",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "HOLIE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "LLMAR",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "11",
+      "text": "Rwys 2, 11, 20, 29, all aircraft climb to airway MEA for direction of flight direct YAK VOR/DME or OCC NDB, continue climb to MEA via assigned airway.",
+      "textHash": "8a87c481e80c8ece6b838b1ae470fb0748e4761b22947e94e1d788f3d033bdc6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "YAK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct YAK VOR/DME or OCC NDB climb to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "OCC"
+      ],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "YAK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J501",
+              "toward": "HOLIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "KATAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J507",
+              "toward": "CFZMR",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J541",
+              "toward": "FAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q16",
+              "toward": "MDO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "CENTA",
+              "mea": 2400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "WORTT",
+              "mea": 2700,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "WORTT",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "HOLIE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "LLMAR",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 2, 11, 20, 29, all aircraft climb to airway MEA for direction of flight direct YAK VOR/DME or OCC NDB, continue climb to MEA via assigned airway.",
+      "textHash": "8a87c481e80c8ece6b838b1ae470fb0748e4761b22947e94e1d788f3d033bdc6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "YAK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct YAK VOR/DME or OCC NDB climb to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "OCC"
+      ],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "YAK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J501",
+              "toward": "HOLIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "KATAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J507",
+              "toward": "CFZMR",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J541",
+              "toward": "FAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q16",
+              "toward": "MDO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "CENTA",
+              "mea": 2400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "WORTT",
+              "mea": 2700,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "WORTT",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "HOLIE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "LLMAR",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwys 2, 11, 20, 29, all aircraft climb to airway MEA for direction of flight direct YAK VOR/DME or OCC NDB, continue climb to MEA via assigned airway.",
+      "textHash": "8a87c481e80c8ece6b838b1ae470fb0748e4761b22947e94e1d788f3d033bdc6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "YAK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct YAK VOR/DME or OCC NDB climb to MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [
+        "OCC"
+      ],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "YAK",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J501",
+              "toward": "HOLIE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J501",
+              "toward": "KATAT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J507",
+              "toward": "CFZMR",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J541",
+              "toward": "FAKES",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "Q16",
+              "toward": "MDO",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "CENTA",
+              "mea": 2400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T269",
+              "toward": "WORTT",
+              "mea": 2700,
+              "mca": 2400,
+              "moca": null
+            },
+            {
+              "airway": "V319",
+              "toward": "WORTT",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "HOLIE",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V440",
+              "toward": "LLMAR",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

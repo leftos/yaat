@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "airport": "U55",
+  "icao": null,
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 185° to 9200 then left turn to intercept BCE VORTAC R-274, continue climb to 12000 to BCE VORTAC, or for climb in visual conditions: cross Panguitch Muni airport southeast bound at or above 8800’ MSL then via BCE R-320 to BCE VORTAC thence … …continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA for route of flight.",
+      "textHash": "88cc895544693918e77311fdd0a5dadf3b8221bd3f31920b4d84de19594f2cf4",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 185,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9200,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 185° to 9200",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 94,
+          "fix": {
+            "ident": "BCE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BCE",
+          "radial": 274,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 12000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept BCE VORTAC R-274 climb to 12000 to BCE VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BCE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 45,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BCE",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J100",
+              "toward": "NORRA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J100",
+              "toward": "SAKES",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J11",
+              "toward": "FREDD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J11",
+              "toward": "URNUW",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J196",
+              "toward": "RIFMN",
+              "mea": 36000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "ELY",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "BLD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "HVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "EYPUZ",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "HEGID",
+              "mea": 11600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "CABER",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "EHK",
+              "mea": 13300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "ETYIR",
+              "mea": 12300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "MOJVI",
+              "mea": 13300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Panguitch Muni",
+        "atOrAbove": 8800,
+        "crossDirection": "southeast bound",
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions: cross Panguitch Muni airport southeast bound at or above 8800' MSL then via BCE R-320 to BCE VORTAC thence …  … continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 140,
+            "fix": {
+              "ident": "BCE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BCE",
+            "radial": 320,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via BCE R-320 to BCE VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BCE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 45,
+              "turn": "R",
+              "side": "SW"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb heading 005° to 9500 then left turn to intercept BCE VORTAC R-323 (V257), continue climb to 12000 to BCE VORTAC, or for climb in visual conditions: cross Panguitch Muni airport southeast bound at or above 8800’ MSL then via BCE R-320 to BCE VORTAC thence… …continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA for route of flight.",
+      "textHash": "ce4d232354d86aeb998f02206a3059167a1c890beb4a906a81b9bc6099e70d29",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 5,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 005° to 9500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 143,
+          "fix": {
+            "ident": "BCE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "BCE",
+          "radial": 323,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 12000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept BCE VORTAC R-323 (V257) climb to 12000 to BCE VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BCE",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 45,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BCE",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J100",
+              "toward": "NORRA",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J100",
+              "toward": "SAKES",
+              "mea": 20000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J11",
+              "toward": "FREDD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J11",
+              "toward": "URNUW",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J196",
+              "toward": "RIFMN",
+              "mea": 36000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J523",
+              "toward": "ELY",
+              "mea": 22000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "BLD",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J60",
+              "toward": "HVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "EYPUZ",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V257",
+              "toward": "HEGID",
+              "mea": 11600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "CABER",
+              "mea": 11000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "EHK",
+              "mea": 13300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "ETYIR",
+              "mea": 12300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V8",
+              "toward": "MOJVI",
+              "mea": 13300,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Panguitch Muni",
+        "atOrAbove": 8800,
+        "crossDirection": "southeast bound",
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions: cross Panguitch Muni airport southeast bound at or above 8800' MSL then via BCE R-320 to BCE VORTAC thence …  … continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 140,
+            "fix": {
+              "ident": "BCE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "BCE",
+            "radial": 320,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "via BCE R-320 to BCE VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BCE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 45,
+              "turn": "R",
+              "side": "SW"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in BCE VORTAC holding pattern (hold southwest, right turn, 045° inbound) to cross BCE VORTAC at or above MEA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "airway": "V257"
+        }
+      ]
+    }
+  ]
+}

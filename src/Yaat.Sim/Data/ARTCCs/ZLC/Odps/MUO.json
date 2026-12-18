@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "airport": "MUO",
+  "icao": "KMUO",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, 30,",
+      "textHash": "7d472c6e120b4ab1d2e08227d617d0520515ca1ac9dfab5b2ec09acaa8cbf7ae",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "6700-3* *Or std w/min climb of 270/NM to 9100"
+        }
+      ]
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 12, 30,",
+      "textHash": "7d472c6e120b4ab1d2e08227d617d0520515ca1ac9dfab5b2ec09acaa8cbf7ae",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "takeoff_minimums": "6700-3* *Or std w/min climb of 270/NM to 9100"
+        }
+      ]
+    }
+  ]
+}

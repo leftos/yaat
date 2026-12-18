@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "UNK",
+  "icao": "PAUN",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use UNALAKLEET DEPARTURE.",
+      "textHash": "a76ba0cfffc9da4c77aa8049c04f5a1fb8a1397ef9dbb4cd0689c1aa77a8f89e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "UNALAKLEET",
+        "sidId": "UNK1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

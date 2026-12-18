@@ -1,0 +1,278 @@
+{
+  "schema": 1,
+  "airport": "PUC",
+  "icao": "KPUC",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwy 1, climb to 6400 then climbing right turn on a heading between 144° CW to 187°, maintain 210 KIAS until completion of turn, thence... ...continue climb to assigned altitude for direction of flight.",
+      "textHash": "90f9facfba2f8ae4f2ca5e03705a724f013a58072c3534a40c7ee134ffdfaa36",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6400,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 6400",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 144,
+        "to": 187,
+        "clockwise": true,
+        "turn": "R",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": 210
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Carbon County Rgnl/Buck Davis Fld",
+        "atOrAbove": 9100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 1, 33, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Carbon County Rgnl/Buck Davis Fld airport at or above 9100 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "speed_max_kias": 210,
+          "until": "until completion of turn"
+        },
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb on a heading between 129° CW to 196°, thence... ...continue climb to assigned altitude for direction of flight.",
+      "textHash": "f27ac9d1b5c7edd1b39a056f1221a5c1c9a71ef5864304fcf68c3036924c26c1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 129,
+        "to": 196,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "19",
+      "text": "Rwy 19, climb on a heading between 195° CCW to 128°, thence... ...continue climb to assigned altitude for direction of flight.",
+      "textHash": "61316048419869e4f68cd8529fca511c977fa15a07c4ae3ccb71322462d2009a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 195,
+        "to": 128,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb on a heading between 179° CCW to 127°, thence... ...continue climb to assigned altitude for direction of flight.",
+      "textHash": "db9560ca3d060c484cf401ff241b9958212843b5bdb612c1f9a2f8092bcdb465",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 179,
+        "to": 127,
+        "clockwise": false,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb to 6300 then climbing left turn on a heading between 178° CCW to 148°, thence... ...continue climb to assigned altitude for direction of flight.",
+      "textHash": "14d77e410abc23db012086da3fb9e7fc36f4d491e5756d3245190aaaa1ebdda0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 6300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 178,
+        "to": 148,
+        "clockwise": false,
+        "turn": "L",
+        "altitude": null,
+        "leg": 1,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Carbon County Rgnl/Buck Davis Fld",
+        "atOrAbove": 9100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 1, 33, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Carbon County Rgnl/Buck Davis Fld airport at or above 9100 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "assigned"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "airport": "UTO",
+  "icao": "PAIM",
+  "artcc": "ZAN",
+  "cycle": "2612",
+  "volume": "AK-1",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA. CAUTION: Uncontrolled airspace below 700’ AGL within 4 NM of Indian Mountain LRRS airport.",
+      "textHash": "27eceac14e0e5009e08cbd31667eba79cc14c062745ca4cca1cad4b43dbb4c53",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "caution": "Uncontrolled airspace below 700' AGL within 4 NM of Indian Mountain LRRS airport"
+        }
+      ]
+    },
+    {
+      "runway": "7",
+      "text": "Rwy 7, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Indian Mountain LRRS at or above 4600’ MSL before proceeding on course. Remain within 3 NM of Indian Mountain LRRS during climb in visual conditions.",
+      "textHash": "f810670f16b8ddc764874e5ba7a5ca2595657d2f5e020fe2723fba69c7468043",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Indian Mountain LRRS",
+        "atOrAbove": 4600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "Climb in visual conditions to cross Indian Mountain LRRS at or above 4600' MSL before proceeding on course. Remain within 3 NM of Indian Mountain LRRS during climb in visual conditions.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_remain_within": "Remain within 3 NM of Indian Mountain LRRS during climb in visual conditions"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "vcoa_atc_approval": "obtain ATC approval for VCOA when requesting IFR clearance"
+        }
+      ]
+    }
+  ]
+}

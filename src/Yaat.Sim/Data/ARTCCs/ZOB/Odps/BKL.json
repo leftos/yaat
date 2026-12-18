@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "BKL",
+  "icao": "KBKL",
+  "artcc": "ZOB",
+  "cycle": "2612",
+  "volume": "EC-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use ZEYOU DEPARTURE.",
+      "textHash": "1669fddcfc53a88af7d6cf3e6f80fdfbf1f9789c0edb918db88d528842f226c6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "ZEYOU",
+        "sidId": "ZEYOU1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

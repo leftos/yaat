@@ -1,0 +1,932 @@
+{
+  "schema": 1,
+  "airport": "S33",
+  "icao": null,
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "4",
+      "text": "Rwy 4, climbing left turn on heading 210° to intercept DSD VORTAC R-348 to DSD VORTAC, continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "a0062a416afa02e9c48fefa9b1dfea647271680bf4dfeb09b1101d83178a633a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 210°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DSD",
+          "radial": 348,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DSD VORTAC R-348 to DSD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "16",
+      "text": "Rwy 16, climbing right turn on heading 210° to intercept DSD VORTAC R-348 to DSD VORTAC, continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "c0db98c7ae824e536581585bcf71e91d384f4cd0da5fc8b982a9689eba59f0ea",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 210°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DSD",
+          "radial": 348,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DSD VORTAC R-348 to DSD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Madras Muni",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 16, 22, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Madras Muni airport at or above 3600, then proceed on DSD VORTAC R-356 to DSD VORTAC. Continue climb in DSD holding pattern (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 176,
+            "fix": {
+              "ident": "DSD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DSD",
+            "radial": 356,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on DSD VORTAC R-356 to DSD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "DSD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 168,
+              "turn": "R",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in DSD holding pattern (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "22",
+      "text": "Rwy 22, climb on heading 216° to intercept DSD VORTAC R-348 to DSD VORTAC, continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "eaafcdaf6ac01e1274ff4cd86b0ae36360089475ba35ee1958b8aa7d2af5725f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 216,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 216°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DSD",
+          "radial": 348,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DSD VORTAC R-348 to DSD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Madras Muni",
+        "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 16, 22, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Madras Muni airport at or above 3600, then proceed on DSD VORTAC R-356 to DSD VORTAC. Continue climb in DSD holding pattern (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 176,
+            "fix": {
+              "ident": "DSD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "DSD",
+            "radial": 356,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on DSD VORTAC R-356 to DSD VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "DSD",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 168,
+              "turn": "R",
+              "side": "N"
+            },
+            "speedMaxKias": null,
+            "source": "Continue climb in DSD holding pattern (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "34",
+      "text": "Rwy 34, climbing left turn on heading 210° to intercept DSD VORTAC R-348 to DSD VORTAC, continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "44ed9307779ace6abe3710dc6cbe2d346cb474cf457c3530cf6a0668cd115ee1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 210,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 210°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 168,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "DSD",
+          "radial": 348,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept DSD VORTAC R-348 to DSD VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "DSD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 168,
+            "turn": "R",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb-in-hold (hold north, right turns, 168° inbound) to cross DSD VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "DSD",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J159",
+              "toward": "BTG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "MLLRR",
+              "mea": 6300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "TUPSE",
+              "mea": 6800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "JABOT",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V121",
+              "toward": "SNOKY",
+              "mea": 13000,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "BOTTL",
+              "mea": 12500,
+              "mca": 9300,
+              "moca": null
+            },
+            {
+              "airway": "V165",
+              "toward": "URBIA",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MLLRR",
+              "mea": 7000,
+              "mca": null,
+              "moca": 6500
+            },
+            {
+              "airway": "V25",
+              "toward": "OCTAD",
+              "mea": 12000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V269",
+              "toward": "SAKKO",
+              "mea": 9500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "DUMMP",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V536",
+              "toward": "EENIE",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V595",
+              "toward": "DRACK",
+              "mea": 10500,
+              "mca": 7900,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

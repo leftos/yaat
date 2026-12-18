@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "airport": "HIF",
+  "icao": "KHIF",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Diverse departures NA, use RADAR vectors or published Departure Procedures (DP) for obstacle avoidance.",
+      "textHash": "978c5dc5b58a5df072fdfcbfe0681ad669efb2f2f2e0fd870a48924f7ce5a416",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "diverse_departure": "NA"
+        },
+        {
+          "use_published_departure": "use RADAR vectors or published Departure Procedures (DP) for obstacle avoidance"
+        }
+      ]
+    }
+  ]
+}

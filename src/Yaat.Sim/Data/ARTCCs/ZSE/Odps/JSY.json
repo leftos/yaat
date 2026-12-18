@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "airport": "JSY",
+  "icao": "KJSY",
+  "artcc": "ZSE",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "33",
+      "text": "Rwy 33, climb on a heading between 318° CW 022° from DER to 12000 before proceeding on course.",
+      "textHash": "373e3f7ced6cc7d7c423b84284d5e33f0b114533dfc42c7eeacea8ac4bb65f13",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 318,
+        "to": 22,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 12000,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

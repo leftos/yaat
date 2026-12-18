@@ -1,0 +1,592 @@
+{
+  "schema": 1,
+  "airport": "CDC",
+  "icao": "KCDC",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwys 2, 8, climbing left turn direct EHK VOR/DME, thence... ...continue climb on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+      "textHash": "95cbd7be5418ca06c86d2b98666426d547b76ca2f8a28123d2179ba8dfff3518",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EHK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EHK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 278,
+          "fix": null,
+          "navaid": "EHK",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EHK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "MATZO",
+              "mea": 12400,
+              "mca": 11400,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BCE",
+              "mea": 13300,
+              "mca": 12100,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BERYL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "8",
+      "text": "Rwys 2, 8, climbing left turn direct EHK VOR/DME, thence... ...continue climb on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+      "textHash": "95cbd7be5418ca06c86d2b98666426d547b76ca2f8a28123d2179ba8dfff3518",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EHK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EHK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 278,
+          "fix": null,
+          "navaid": "EHK",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EHK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "MATZO",
+              "mea": 12400,
+              "mca": 11400,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BCE",
+              "mea": 13300,
+              "mca": 12100,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BERYL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Cedar City Rgnl",
+        "atOrAbove": 9700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 20, 26, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Cedar City Rgnl airport at or above 9700, then proceed on EHK VOR/DME R-180 direct EHK VOR/DME, then on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "EHK",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EHK",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on EHK VOR/DME R-180 direct EHK VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 278,
+            "fix": null,
+            "navaid": "EHK",
+            "radial": 278,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 20, 26, climbing right turn direct EHK VOR/DME, thence... ...continue climb on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+      "textHash": "405ed3328a5ddbc8594f30488615b552656c54d66f52a0f3d57fe62a5fb91565",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EHK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EHK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 278,
+          "fix": null,
+          "navaid": "EHK",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EHK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "MATZO",
+              "mea": 12400,
+              "mca": 11400,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BCE",
+              "mea": 13300,
+              "mca": 12100,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BERYL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Cedar City Rgnl",
+        "atOrAbove": 9700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 20, 26, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Cedar City Rgnl airport at or above 9700, then proceed on EHK VOR/DME R-180 direct EHK VOR/DME, then on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "EHK",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EHK",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on EHK VOR/DME R-180 direct EHK VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 278,
+            "fix": null,
+            "navaid": "EHK",
+            "radial": 278,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 20, 26, climbing right turn direct EHK VOR/DME, thence... ...continue climb on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+      "textHash": "405ed3328a5ddbc8594f30488615b552656c54d66f52a0f3d57fe62a5fb91565",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "EHK",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct EHK VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 278,
+          "fix": null,
+          "navaid": "EHK",
+          "radial": 278,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "EHK",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V235",
+              "toward": "CUSAK",
+              "mea": 10000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V235",
+              "toward": "MATZO",
+              "mea": 12400,
+              "mca": 11400,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BCE",
+              "mea": 13300,
+              "mca": 12100,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "BERYL",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Cedar City Rgnl",
+        "atOrAbove": 9700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4200,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 8, 20, 26, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Cedar City Rgnl airport at or above 9700, then proceed on EHK VOR/DME R-180 direct EHK VOR/DME, then on EHK VOR/DME R-278 until reaching the MEA/MCA for direction of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "EHK",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "EHK",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "proceed on EHK VOR/DME R-180 direct EHK VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "CA",
+            "turn": null,
+            "heading": null,
+            "course": 278,
+            "fix": null,
+            "navaid": "EHK",
+            "radial": 278,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on EHK VOR/DME R-278 until reaching the MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

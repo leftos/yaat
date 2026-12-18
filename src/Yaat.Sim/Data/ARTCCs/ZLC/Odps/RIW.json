@@ -1,0 +1,594 @@
+{
+  "schema": 1,
+  "airport": "RIW",
+  "icao": "KRIW",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "NW-1",
+  "procedures": [
+    {
+      "runway": "1",
+      "text": "Rwys 1, 10, 19, 28, climbing right turn direct RIW VOR/DME, continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA for route of flight.",
+      "textHash": "4ea7f6482d2e857ef5f4529df361d45a90ca9c676b7a1bd59d9a35408bca1c32",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RIW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 293,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "FETIK",
+              "mea": 7500,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "T317",
+              "toward": "HONOX",
+              "mea": 8300,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V138",
+              "toward": "HUNTZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "HONOX",
+              "mea": 12000,
+              "mca": null,
+              "moca": 10000
+            },
+            {
+              "airway": "V330",
+              "toward": "ARUXY",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V330",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "10",
+      "text": "Rwys 1, 10, 19, 28, climbing right turn direct RIW VOR/DME, continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA for route of flight.",
+      "textHash": "4ea7f6482d2e857ef5f4529df361d45a90ca9c676b7a1bd59d9a35408bca1c32",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RIW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 293,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "FETIK",
+              "mea": 7500,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "T317",
+              "toward": "HONOX",
+              "mea": 8300,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V138",
+              "toward": "HUNTZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "HONOX",
+              "mea": 12000,
+              "mca": null,
+              "moca": 10000
+            },
+            {
+              "airway": "V330",
+              "toward": "ARUXY",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V330",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "19",
+      "text": "Rwys 1, 10, 19, 28, climbing right turn direct RIW VOR/DME, continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA for route of flight.",
+      "textHash": "4ea7f6482d2e857ef5f4529df361d45a90ca9c676b7a1bd59d9a35408bca1c32",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RIW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 293,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "FETIK",
+              "mea": 7500,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "T317",
+              "toward": "HONOX",
+              "mea": 8300,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V138",
+              "toward": "HUNTZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "HONOX",
+              "mea": 12000,
+              "mca": null,
+              "moca": 10000
+            },
+            {
+              "airway": "V330",
+              "toward": "ARUXY",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V330",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwys 1, 10, 19, 28, climbing right turn direct RIW VOR/DME, continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA for route of flight.",
+      "textHash": "4ea7f6482d2e857ef5f4529df361d45a90ca9c676b7a1bd59d9a35408bca1c32",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct RIW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "RIW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 293,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in RIW VOR/DME holding pattern (hold se, rt, 293° inbound) to cross RIW VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIW",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "T317",
+              "toward": "FETIK",
+              "mea": 7500,
+              "mca": null,
+              "moca": 7500
+            },
+            {
+              "airway": "T317",
+              "toward": "HONOX",
+              "mea": 8300,
+              "mca": null,
+              "moca": 7800
+            },
+            {
+              "airway": "V138",
+              "toward": "HUNTZ",
+              "mea": 9000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V187",
+              "toward": "HONOX",
+              "mea": 12000,
+              "mca": null,
+              "moca": 10000
+            },
+            {
+              "airway": "V330",
+              "toward": "ARUXY",
+              "mea": 8800,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V330",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "FETIK",
+              "mea": 9600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V85",
+              "toward": "JUMKO",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}
