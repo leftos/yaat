@@ -338,6 +338,22 @@ public class CtoOdpTests
     public void Placerville23_HnwV338Swr_ClimbsInTheHnwHoldToTheMea() =>
         AssertFliesTheClimbHold(new ClimbHoldCase("KPVF", "I S P 23 HNW.V338.SWR", "23", "HNW", 11200, "SWR"), holds: true);
 
+    /// <summary>
+    /// Firebaugh 12 intercepts PXN R-061 to MENDO inbound (course 241) and hands over at MENDO; the spawn type reaches 3000
+    /// before MENDO, so it flies no lap of the climb hold.
+    /// </summary>
+    [Fact]
+    public void Firebaugh12_Prb_FliesInboundToMendoAndCrossesItAt3000() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("F34", "I S P 12 PRB", "12", "MENDO", 3000, "PRB"), holds: false);
+
+    /// <summary>
+    /// Oakdale 10 intercepts LIN R-124 to WRAPS inbound (course 304) and hands over at WRAPS; the spawn type reaches 4000
+    /// before WRAPS, so it flies no lap of the climb hold.
+    /// </summary>
+    [Fact]
+    public void Oakdale10_WrapsV23Honez_FliesInboundToWrapsAndCrossesItAt4000() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("O27", "I S P 10 WRAPS.V23.HONEZ", "10", "WRAPS", 4000, "HONEZ"), holds: false);
+
     [Fact]
     public void Oakdale10_WrapsV23Honez_EndsInTheWrapsHoldToTheMea() =>
         AssertClearedWithTheClimbHold("O27", "I S P 10 WRAPS.V23.HONEZ", "10", "WRAPS", 4000);

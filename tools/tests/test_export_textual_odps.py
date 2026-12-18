@@ -103,7 +103,8 @@ def test_vcoa_crossing_direction_nut_tree_20_eastbound_oroville_2_south_westboun
 def test_oroville_31_has_no_vcoa_minimums_and_the_summary_lists_each_runway_without() -> None:
     procedures = _procedures("oroville-ove")
     documents = [
-        odp_export.airport_document(airport, _legs_document("oroville-ove"), "ZOA", None) for airport in _legs_document("oroville-ove")["airports"]
+        odp_export.airport_document(airport, _legs_document("oroville-ove"), "ZOA", None, [])
+        for airport in _legs_document("oroville-ove")["airports"]
     ]
     assert procedures["31"]["vcoa"]["minimums"] is None
     assert procedures["2"]["vcoa"]["minimums"] == {"ceilingFt": 1000, "visibilitySm": 2.5}
@@ -281,3 +282,168 @@ def test_summary_counts_an_unknown_minimum_altitude_and_lists_it() -> None:
         "ZOA: 1 airports, 1 procedures, 1 parsed, 0 referrals (0 unresolved), 1 minimum altitudes (1 unknown), 0 VCOAs (0 without minimums)",
         "  unknown minimum altitude XYZ 12 FOO MEA",
     ]
+
+
+# --- an intercept leg's course: which way along the radial the fix lies ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("airport", "intercept", "course"),
+    [
+        ("F34", ("PXN", 61, "MENDO"), 241),  # MENDO lies between PXN and Firebaugh on R-061: inbound
+        ("O27", ("LIN", 124, "WRAPS"), 304),  # WRAPS lies between LIN and Oakdale on R-124: inbound
+        ("MRY", ("SNS", 225, "SNS"), 45),
+        ("FAT", ("FRA", 230, "FRA"), 50),
+        ("PVF", ("HNW", 276, "HNW"), 96),
+    ],
+)
+def test_intercept_course_flies_toward_the_fix_from_the_airport(
+    lookup: nasr.Nasr, airport: str, intercept: tuple[str, int, str], course: int
+) -> None:
+    navaid, radial, fix = intercept
+    leg = {"type": "CF", "course": radial, "navaid": navaid, "radial": radial, "fix": {"ident": fix}}
+    assert odp_export.intercept_course(leg, None, airport, lookup) == course
+
+
+def test_intercept_with_a_direction_word_keeps_the_parser_course_and_is_not_checked(lookup: nasr.Nasr) -> None:
+    # CHD 4L: "to intercept TFD VORTAC R-350 southbound to TFD VORTAC", parsed as 170
+    source = "to intercept TFD VORTAC R-350 southbound to TFD VORTAC"
+    parsed = 170
+    leg = {"type": "CF", "course": parsed, "navaid": "TFD", "radial": 350, "fix": {"ident": "TFD"}, "source": source}
+    assert odp_export.check_courses([leg], "CHD", "4L", lookup) == []
+    assert leg["course"] == parsed
+
+
+def test_intercept_to_the_navaid_itself_without_a_cue_flies_inbound(lookup: nasr.Nasr) -> None:
+    # BKE 8: "to BKE VOR/DME R-066 to BKE VOR/DME"; the airport lies 0.2 NM south of the VOR
+    leg = {"type": "CF", "course": 66, "navaid": "BKE", "radial": 66, "fix": {"ident": "BKE"}, "source": "to BKE VOR/DME R-066 to BKE VOR/DME"}
+    inbound = (leg["radial"] + 180) % 360
+    assert odp_export.intercept_course(leg, None, "BKE", lookup) == inbound
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "to intercept PXN R- 061 inbound to MENDO INT",
+        "to intercept PXN radial 061 inbound to MENDO INT",
+        "to intercept PXN R-061.5 southbound to MENDO INT",
+        "to intercept PXN R-061 \u00b0 outbound to MENDO INT",
+        "and LIN VOR/DME R-124 (V-23) northbound to WRAPS INT",
+    ],
+)
+def test_direction_cue_reads_every_radial_form_the_parser_reads(source: str) -> None:
+    assert odp_export.has_direction_cue({"source": source})
+
+
+def test_direction_cue_is_absent_from_a_bare_radial_to_a_fix() -> None:
+    assert not odp_export.has_direction_cue({"source": "to intercept the PXN VORTAC R-061 to MENDO INT"})
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "intercept PXN R-061 EASTO INT",  # a fix named EAST-something, not a direction
+        "intercept PXN R-061 westerly to MENDO",
+        "PXN VOR 061 inbound",  # the R of VOR is no radial
+    ],
+)
+def test_direction_cue_needs_whole_words(source: str) -> None:
+    assert not odp_export.has_direction_cue({"source": source})
+
+
+def _cf(navaid: str, radial: int, fix: str, source: str) -> dict[str, Any]:
+    return {"type": "CF", "course": radial, "navaid": navaid, "radial": radial, "fix": {"ident": fix}, "source": source}
+
+
+def test_bishop_26_bih_r322_to_nikol_is_flown_outbound(lookup: nasr.Nasr) -> None:
+    checks: list[odp_export.CourseCheck] = []
+    clause = next(clause for clause in odps.parse_airport(_record("bishop-bih")) if clause["runway"] == "26")
+    procedure = odp_export.procedure_record(clause, airport="BIH", lookup=lookup, checks=checks)
+    nikol = next(leg for leg in procedure["legs"] if (leg["fix"] or {}).get("ident") == "NIKOL")
+    assert (nikol["navaid"], nikol["radial"], nikol["course"]) == ("BIH", 322, 322)
+    assert [(check.fix, check.old, check.new) for check in checks] == [("NIKOL", 322, 322)]
+
+
+def test_long_beach_8l_takes_p_from_the_previous_fix_sli_and_flies_r210_outbound(lookup: nasr.Nasr) -> None:
+    legs = [
+        {"type": "VA", "course": None, "navaid": None, "radial": None, "fix": None, "source": "on heading 076\u00b0 to 800"},
+        {"type": "DF", "course": None, "navaid": None, "radial": None, "fix": {"ident": "SLI"}, "source": "direct SLI VORTAC"},
+        _cf("SLI", 210, "PADDR", "on SLI VORTAC R-210 to PADDR INT"),
+    ]
+    checks = odp_export.check_courses(legs, "LGB", "8L", lookup)
+    assert legs[-1]["course"] == legs[-1]["radial"]
+    assert [(check.fix, check.new) for check in checks] == [("PADDR", 210)]
+
+
+def test_a_vot_sharing_the_ident_never_wins_the_radial(lookup: nasr.Nasr) -> None:
+    # the LAX VOT stands 9 NM from LGB, nearer than the LAX VORTAC; LGB 26L flies LAX VORTAC R-145 to PADDR
+    long_beach = lookup.airport_position("LGB")
+    assert long_beach is not None
+    assert lookup.navaid_position("LAX", long_beach) == (33.93314911, -118.43201277)
+    leg = _cf("LAX", 145, "PADDR", "and LAX VORTAC R-145 to PADDR INT")
+    assert odp_export.intercept_course(leg, None, "LGB", lookup) == leg["radial"]
+
+
+def test_a_leg_without_a_position_keeps_its_course_and_reports_it(lookup: nasr.Nasr) -> None:
+    leg = _cf("OGD", 197, "STACO", "and OGD VORTAC R-197 to STACO INT")  # TVY 17; no TVY, OGD or STACO rows in the fixture
+    checks = odp_export.check_courses([leg], "TVY", "17", lookup)
+    assert leg["course"] == leg["radial"]
+    assert odp_export.course_lines(checks) == [
+        "odp-export: no position for TVY (TVY Rwy 17); course left at 197",
+        "odp-export: 0 intercept legs checked, 0 course reversed",
+    ]
+
+
+SANDERSON_5 = (
+    "Rwy 5, climbing right turn to intercept SEA R-230 to CARRO intersection. Or for climb in visual conditions: cross Sanderson Fld "
+    "northeast bound at or above 1600, thence via SEA R-230 to cross CARRO intersection at or above 4000."
+)
+
+
+def test_sanderson_5_vcoa_leg_sea_r230_to_carro_is_checked_and_flown_inbound(lookup: nasr.Nasr) -> None:
+    checks: list[odp_export.CourseCheck] = []
+    procedure = odp_export.procedure_record(odps.parse_clause("5", SANDERSON_5, None, None), airport="SHN", lookup=lookup, checks=checks)
+    inbound = (230 + 180) % 360
+    assert [leg["course"] for leg in procedure["legs"] if leg["type"] == "CF"] == [inbound]
+    assert [leg["course"] for leg in procedure["vcoa"]["legs"] if leg["type"] == "CF"] == [inbound]
+    assert odp_export.course_lines(checks) == [
+        "odp-export: 2 intercept legs checked, 2 course reversed",
+        "  SHN Rwy 5 CF CARRO SEA R-230: 230 -> 050",
+        "  SHN Rwy 5 VCOA CF CARRO SEA R-230: 230 -> 050",
+    ]
+
+
+def test_course_lines_list_the_unpositioned_legs_then_the_count_then_the_reversals() -> None:
+    checks = [
+        odp_export.CourseCheck("F34", "12", "MENDO", "PXN", 61, 61, 241),
+        odp_export.CourseCheck("MRY", "10L", "SNS", "SNS", 225, 45, 45),
+        odp_export.CourseCheck("TVY", "17", "STACO", "OGD", 197, 197, 197, missing="OGD"),
+        odp_export.CourseCheck("SHN", "23", "CARRO", "SEA", 230, 230, 50, vcoa=True),
+    ]
+    assert odp_export.course_lines(checks) == [
+        "odp-export: no position for OGD (TVY Rwy 17); course left at 197",
+        "odp-export: 3 intercept legs checked, 2 course reversed",
+        "  F34 Rwy 12 CF MENDO PXN R-061: 061 -> 241",
+        "  SHN Rwy 23 VCOA CF CARRO SEA R-230: 230 -> 050",
+    ]
+
+
+def test_procedure_record_with_a_lookup_requires_the_checks_list(lookup: nasr.Nasr) -> None:
+    with pytest.raises(ValueError, match="checks"):
+        odp_export.procedure_record(odps.parse_clause("5", SANDERSON_5, None, None), airport="SHN", lookup=lookup)
+
+
+def test_firebaugh_from_the_previous_fix_pxn_flies_r061_outbound_to_mendo(lookup: nasr.Nasr) -> None:
+    # from the airport the same leg flies inbound (241, the Firebaugh 12 case): only the previous fix PXN makes it outbound
+    legs = [
+        {"type": "DF", "course": None, "navaid": None, "radial": None, "fix": {"ident": "PXN"}, "source": "direct PXN VORTAC"},
+        _cf("PXN", 61, "MENDO", "to intercept the PXN VORTAC R-061 to MENDO INT"),
+    ]
+    checks = odp_export.check_courses(legs, "F34", "12", lookup)
+    assert [(check.fix, check.new, check.missing) for check in checks] == [("MENDO", 61, None)]
+
+
+def test_a_fix_at_the_navaid_flies_inbound_without_looking_up_the_previous_fix(lookup: nasr.Nasr) -> None:
+    # synthetic: the fixture's PXNSY stands at the PXN VORTAC; no fix NOSUCH exists
+    leg = _cf("PXN", 61, "PXNSY", "to intercept PXN R-061 to PXNSY")
+    assert odp_export.intercept_course(leg, "NOSUCH", "F34", lookup) == (61 + 180) % 360

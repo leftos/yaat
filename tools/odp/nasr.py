@@ -1,8 +1,9 @@
 """Readers for the FAA 28-day NASR subscription CSVs the ODP export needs.
 
-The export takes three facts from NASR: the ARTCC responsible for an airport (`APT_BASE.csv`), the airway
-segments that leave a fix with their minimum altitudes (`AWY_SEG_ALT.csv`), and the computer code of an
-obstacle departure named by a "Use NAME DEPARTURE" referral (`DP_BASE.csv`). The CSV zip for an AIRAC cycle is
+The export takes four facts from NASR: the ARTCC responsible for an airport (`APT_BASE.csv`), the airway
+segments that leave a fix with their minimum altitudes (`AWY_SEG_ALT.csv`), the computer code of an
+obstacle departure named by a "Use NAME DEPARTURE" referral (`DP_BASE.csv`), and the positions of airports,
+navaids (`NAV_BASE.csv`) and fixes (`FIX_BASE.csv`). The CSV zip for an AIRAC cycle is
 downloaded once into the cache directory and reused.
 """
 
@@ -10,10 +11,11 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import shutil
 import urllib.request
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -24,11 +26,14 @@ HTTP_TIMEOUT = 300
 AIRAC_EPOCH = date(2025, 1, 23)  # AIRAC 2501
 CYCLE_DAYS = 28
 CYCLE_ID_LENGTH = 4
-TABLES = ("APT_BASE.csv", "AWY_SEG_ALT.csv", "DP_BASE.csv")
+TABLES = ("APT_BASE.csv", "AWY_SEG_ALT.csv", "DP_BASE.csv", "NAV_BASE.csv", "FIX_BASE.csv")
 COMPASS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 FULL_CIRCLE = 360
 QUARTER_CIRCLE = 90
 APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'"})
+Position = tuple[float, float]  # latitude, longitude in decimal degrees
+Located = tuple[Position, str]  # a position and its NAV_TYPE ("" for airports and fixes)
+VOR_FAMILY = frozenset({"VOR", "VORTAC", "VOR/DME", "TACAN"})  # the navaids that have radials
 
 
 def cycle_date(cycle: str) -> date:
@@ -87,6 +92,25 @@ def _rows(source: Path, table: str) -> Iterator[dict[str, str]]:
         return
     with zipfile.ZipFile(source) as archive, archive.open(table) as raw:
         yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline=""))
+
+
+def _positions(rows: Iterable[dict[str, str]], key: str) -> dict[str, list[Located]]:
+    positions: dict[str, list[Located]] = {}
+    for row in rows:
+        latitude, longitude = row["LAT_DECIMAL"].strip(), row["LONG_DECIMAL"].strip()
+        if latitude and longitude:
+            positions.setdefault(row[key].strip(), []).append(((float(latitude), float(longitude)), (row.get("NAV_TYPE") or "").strip()))
+    return positions
+
+
+def _nearest(rows: Sequence[Located], near: Position) -> Position | None:
+    scale = math.cos(math.radians(near[0]))  # a degree of longitude is shorter than one of latitude
+    nearest = min(rows, key=lambda row: (row[0][0] - near[0]) ** 2 + ((row[0][1] - near[1]) * scale) ** 2, default=None)
+    return None if nearest is None else nearest[0]
+
+
+def _radial_sources(rows: Sequence[Located]) -> list[Located]:
+    return [row for row in rows if row[1] in VOR_FAMILY]
 
 
 def _feet(text: str) -> int | None:
@@ -195,13 +219,17 @@ class Nasr:
     """The NASR facts the export reads, loaded from a CSV zip or a directory of CSVs."""
 
     def __init__(self, source: Path) -> None:
-        """Read the three tables from a NASR CSV zip or a directory holding them.
+        """Read the tables from a NASR CSV zip or a directory holding them.
 
         Args:
-            source: The zip, or a directory with APT_BASE.csv, AWY_SEG_ALT.csv and DP_BASE.csv.
+            source: The zip, or a directory with the files TABLES names.
         """
-        self._artcc = {row["ARPT_ID"].strip(): row["RESP_ARTCC_ID"].strip() for row in _rows(source, "APT_BASE.csv")}
-        self._icao = {row["ICAO_ID"].strip(): row["ARPT_ID"].strip() for row in _rows(source, "APT_BASE.csv") if row["ICAO_ID"].strip()}
+        airports = list(_rows(source, "APT_BASE.csv"))
+        self._artcc = {row["ARPT_ID"].strip(): row["RESP_ARTCC_ID"].strip() for row in airports}
+        self._icao = {row["ICAO_ID"].strip(): row["ARPT_ID"].strip() for row in airports if row["ICAO_ID"].strip()}
+        self._airports = _positions(airports, "ARPT_ID")
+        self._navaids = _positions(_rows(source, "NAV_BASE.csv"), "NAV_ID")
+        self._fixes = _positions(_rows(source, "FIX_BASE.csv"), "FIX_ID")
         self.artccs = frozenset(artcc for artcc in self._artcc.values() if artcc)
         self._segments = list(_rows(source, "AWY_SEG_ALT.csv"))
         self._departures = list(_rows(source, "DP_BASE.csv"))
@@ -209,6 +237,40 @@ class Nasr:
     def artcc_of(self, ident: str) -> str | None:
         """The ARTCC responsible for an airport, by FAA ident (or ICAO id); None when NASR does not list it."""
         return self._artcc.get(ident) or self._artcc.get(self._icao.get(ident, ""))
+
+    def airport_position(self, ident: str) -> Position | None:
+        """An airport's reference point, by FAA ident (or ICAO id); None when NASR does not list it."""
+        positions = self._airports.get(ident) or self._airports.get(self._icao.get(ident, ""))
+        return positions[0][0] if positions else None
+
+    def navaid_position(self, ident: str, near: Position) -> Position | None:
+        """The position of the VOR, VORTAC, VOR/DME or TACAN a radial is read from; of several, the one nearest `near`.
+
+        A VOT, NDB or marker sharing the ident never answers: none of them has radials.
+
+        Args:
+            ident: The navaid ident, e.g. "PXN".
+            near: The position that picks among several rows, the departure airport's.
+
+        Returns:
+            The position, or None.
+        """
+        return _nearest(_radial_sources(self._navaids.get(ident, [])), near)
+
+    def fix_position(self, ident: str, near: Position) -> Position | None:
+        """A fix's position, or a navaid's when no fix has the ident; of several rows, the one nearest `near`.
+
+        Of navaid rows, a VOR-family one wins over a VOT, NDB or marker sharing the ident.
+
+        Args:
+            ident: The fix or navaid ident, e.g. "MENDO" or "SNS".
+            near: The position that picks among several rows, the departure airport's.
+
+        Returns:
+            The position, or None when NASR has neither.
+        """
+        navaids = self._navaids.get(ident, [])
+        return _nearest(self._fixes.get(ident) or _radial_sources(navaids) or navaids, near)
 
     def segments_at(self, fix: str) -> list[Segment]:
         """Every airway segment that leaves the fix, with its MEA, MCA at the fix and MOCA for that direction.
