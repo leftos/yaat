@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (37/66 done)
+### 1 Defects (38/72 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -978,7 +978,12 @@
 - [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
 - [ ] YAAT-3925 The departure procedure starts at field elevation + 400 ft, not 400 ft above the departure end of the runway
 - [ ] YAAT-3929 Textual ODP extractor: split a runway head merged into the previous sentence (0S9 'Rwy 9, 300-1 Rwy 27, ...')
-- [ ] YAAT-3933 Textual ODP export: LND 22 'climbing right turn ... direct RIW VOR' exported as an outbound course leg (CA RIW c220) · release vNext
+- [ ] YAAT-3944 A CFIX speed issued in a climb hold restores the hold's 310 kt ceiling after the hold ends
+- [ ] YAAT-3945 Textual ODP: fly a fix-less radial CA/CI leg along the navaid's radial, not a line through the leg's start · release vNext
+- [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
+- [ ] YAAT-3955 Typed compound commands are dry-run without phase notifications between commands (H270, SPD refused under an ODP limit) · release vNext
+- [ ] YAAT-3956 Audit the textual ODP fix-less radial legs flown outbound from a remote navaid (direction from text vs geometry) · release vNext
+- [ ] YAAT-3958 Textual ODP: a CFIX speed at a hold fix ignores the lower in-hold limit the aircraft already slows to there · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1281,6 +1286,9 @@
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
+- [ ] YAAT-3951 vStrips: a Find button in the header for touch devices (mock first) · release vNext
+- [ ] YAAT-3959 Raise the minimum client version for the release that changes PullRpo's return (YAAT-3957) · release vNext
+- [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room'
 
 ## Taxi append
 
@@ -2085,6 +2093,7 @@
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
 - [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
+- [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 
 ## Design files
 
