@@ -1,0 +1,380 @@
+t=1 PSH1 Pushback limit=- yield=-
+t=1 ARR1 Taxiing limit=- yield=-
+t=2 PSH1 Pushback limit=- yield=-
+t=2 ARR1 Taxiing limit=- yield=-
+t=3 PSH1 Pushback limit=- yield=-
+t=3 ARR1 Taxiing limit=- yield=-
+t=4 PSH1 Pushback limit=- yield=-
+t=4 ARR1 Taxiing limit=- yield=-
+t=5 PSH1 Pushback limit=- yield=-
+t=5 ARR1 Taxiing limit=- yield=-
+t=6 PSH1 Pushback limit=- yield=-
+t=6 ARR1 Taxiing limit=- yield=-
+t=7 PSH1 Pushback limit=- yield=-
+t=7 ARR1 Taxiing limit=- yield=-
+t=8 PSH1 Pushback limit=- yield=-
+t=8 ARR1 Taxiing limit=- yield=-
+t=9 PSH1 Pushback limit=- yield=-
+t=9 ARR1 Taxiing limit=- yield=-
+t=10 PSH1 Pushback limit=- yield=-
+t=10 ARR1 Taxiing limit=- yield=-
+t=11 PSH1 Pushback limit=- yield=-
+t=11 ARR1 Taxiing limit=- yield=-
+t=12 PSH1 Pushback limit=- yield=-
+t=12 ARR1 Taxiing limit=- yield=-
+t=13 PSH1 Pushback limit=- yield=-
+t=13 ARR1 Taxiing limit=- yield=-
+t=14 PSH1 Pushback limit=- yield=-
+t=14 ARR1 Taxiing limit=- yield=-
+t=15 PSH1 Pushback limit=- yield=-
+t=15 ARR1 Taxiing limit=- yield=-
+t=16 PSH1 Pushback limit=- yield=-
+t=16 ARR1 Taxiing limit=- yield=-
+t=17 PSH1 Pushback limit=- yield=-
+t=17 ARR1 Taxiing limit=- yield=-
+t=18 PSH1 Pushback limit=- yield=-
+t=18 ARR1 Taxiing limit=- yield=-
+t=19 PSH1 Pushback limit=- yield=-
+t=19 ARR1 Taxiing limit=- yield=-
+t=20 PSH1 Pushback limit=- yield=-
+t=20 ARR1 Taxiing limit=- yield=-
+t=21 PSH1 Pushback limit=- yield=-
+t=21 ARR1 Taxiing limit=- yield=-
+t=22 PSH1 Pushback limit=- yield=-
+t=22 ARR1 Taxiing limit=- yield=-
+t=23 PSH1 Pushback limit=- yield=-
+t=23 ARR1 Taxiing limit=- yield=-
+t=24 PSH1 Pushback limit=- yield=-
+t=24 ARR1 Taxiing limit=- yield=-
+t=25 PSH1 Pushback limit=- yield=-
+t=25 ARR1 Taxiing limit=- yield=-
+t=26 PSH1 Pushback limit=- yield=-
+t=26 ARR1 Taxiing limit=- yield=-
+t=27 PSH1 Pushback limit=- yield=-
+t=27 ARR1 Taxiing limit=- yield=-
+t=28 PSH1 Pushback limit=- yield=-
+t=28 ARR1 Taxiing limit=- yield=-
+t=29 PSH1 Pushback limit=- yield=-
+t=29 ARR1 Taxiing limit=- yield=-
+t=30 PSH1 Pushback limit=- yield=-
+t=30 ARR1 Taxiing limit=- yield=-
+t=31 PSH1 Pushback limit=- yield=-
+t=31 ARR1 Taxiing limit=- yield=-
+t=32 PSH1 Pushback limit=- yield=-
+t=32 ARR1 Taxiing limit=- yield=-
+t=33 PSH1 Pushback limit=- yield=-
+t=33 ARR1 Taxiing limit=- yield=-
+t=34 PSH1 Pushback limit=- yield=-
+t=34 ARR1 Taxiing limit=- yield=-
+t=35 PSH1 Pushback limit=- yield=-
+t=35 ARR1 Taxiing limit=- yield=-
+t=36 PSH1 Pushback limit=- yield=-
+t=36 ARR1 Taxiing limit=- yield=-
+t=37 PSH1 Pushback limit=- yield=-
+t=37 ARR1 Taxiing limit=- yield=-
+t=38 PSH1 Pushback limit=- yield=-
+t=38 ARR1 Taxiing limit=- yield=-
+t=39 PSH1 Pushback limit=- yield=-
+t=39 ARR1 Taxiing limit=- yield=-
+t=40 PSH1 Pushback limit=- yield=-
+t=40 ARR1 Taxiing limit=- yield=-
+t=41 PSH1 Pushback limit=- yield=-
+t=41 ARR1 Taxiing limit=- yield=-
+t=42 PSH1 Pushback limit=- yield=-
+t=42 ARR1 Taxiing limit=- yield=-
+t=43 PSH1 Pushback limit=- yield=-
+t=43 ARR1 Taxiing limit=- yield=-
+t=44 PSH1 Pushback limit=- yield=-
+t=44 ARR1 Taxiing limit=- yield=-
+t=45 PSH1 Pushback limit=- yield=-
+t=45 ARR1 Taxiing limit=- yield=-
+t=46 PSH1 Pushback limit=- yield=-
+t=46 ARR1 Taxiing limit=- yield=-
+t=47 PSH1 Pushback limit=- yield=-
+t=47 ARR1 Taxiing limit=- yield=-
+t=48 PSH1 Pushback limit=- yield=-
+t=48 ARR1 Taxiing limit=- yield=-
+t=49 PSH1 Pushback limit=- yield=-
+t=49 ARR1 Taxiing limit=- yield=-
+t=50 PSH1 Pushback limit=- yield=-
+t=50 ARR1 Taxiing limit=- yield=-
+t=51 PSH1 Pushback limit=- yield=-
+t=51 ARR1 Taxiing limit=- yield=-
+t=52 PSH1 Pushback limit=- yield=-
+t=52 ARR1 Taxiing limit=- yield=-
+t=53 PSH1 Pushback limit=- yield=-
+t=53 ARR1 Taxiing limit=- yield=-
+t=54 PSH1 Pushback limit=- yield=-
+t=54 ARR1 Taxiing limit=- yield=-
+t=55 PSH1 Pushback limit=- yield=-
+t=55 ARR1 Taxiing limit=- yield=-
+t=56 PSH1 Pushback limit=- yield=-
+t=56 ARR1 Taxiing limit=- yield=-
+t=57 PSH1 Pushback limit=- yield=-
+t=57 ARR1 Taxiing limit=- yield=-
+t=58 PSH1 Pushback limit=- yield=-
+t=58 ARR1 Taxiing limit=- yield=-
+t=59 PSH1 Pushback limit=- yield=-
+t=59 ARR1 Taxiing limit=- yield=-
+t=60 PSH1 Pushback limit=- yield=-
+t=60 ARR1 Taxiing limit=- yield=-
+t=61 PSH1 Pushback limit=- yield=-
+t=61 ARR1 Taxiing limit=- yield=-
+t=62 PSH1 Pushback limit=- yield=-
+t=62 ARR1 Taxiing limit=- yield=-
+t=63 PSH1 Pushback limit=- yield=-
+t=63 ARR1 Taxiing limit=- yield=-
+t=64 PSH1 Pushback limit=- yield=-
+t=64 ARR1 Taxiing limit=- yield=-
+t=65 PSH1 Pushback limit=- yield=-
+t=65 ARR1 Taxiing limit=- yield=-
+t=66 PSH1 Pushback limit=- yield=-
+t=66 ARR1 Taxiing limit=- yield=-
+t=67 PSH1 Pushback limit=- yield=-
+t=67 ARR1 Taxiing limit=- yield=-
+t=68 PSH1 Pushback limit=- yield=-
+t=68 ARR1 Taxiing limit=- yield=-
+t=69 PSH1 Pushback limit=- yield=-
+t=69 ARR1 At Parking limit=- yield=-
+t=70 PSH1 Pushback limit=- yield=-
+t=70 ARR1 At Parking limit=- yield=-
+t=71 PSH1 Pushback limit=- yield=-
+t=71 ARR1 At Parking limit=- yield=-
+t=72 PSH1 Pushback limit=- yield=-
+t=72 ARR1 At Parking limit=- yield=-
+t=73 PSH1 Pushback limit=- yield=-
+t=73 ARR1 At Parking limit=- yield=-
+t=74 PSH1 Pushback limit=- yield=-
+t=74 ARR1 At Parking limit=- yield=-
+t=75 PSH1 Pushback limit=- yield=-
+t=75 ARR1 At Parking limit=- yield=-
+t=76 PSH1 Pushback limit=- yield=-
+t=76 ARR1 At Parking limit=- yield=-
+t=77 PSH1 Pushback limit=- yield=-
+t=77 ARR1 At Parking limit=- yield=-
+t=78 PSH1 Pushback limit=- yield=-
+t=78 ARR1 At Parking limit=- yield=-
+t=79 PSH1 Pushback limit=- yield=-
+t=79 ARR1 At Parking limit=- yield=-
+t=80 PSH1 Pushback limit=- yield=-
+t=80 ARR1 At Parking limit=- yield=-
+t=81 PSH1 Pushback limit=- yield=-
+t=81 ARR1 At Parking limit=- yield=-
+t=82 PSH1 Pushback limit=- yield=-
+t=82 ARR1 At Parking limit=- yield=-
+t=83 PSH1 Pushback limit=- yield=-
+t=83 ARR1 At Parking limit=- yield=-
+t=84 PSH1 Pushback limit=- yield=-
+t=84 ARR1 At Parking limit=- yield=-
+t=85 PSH1 Pushback limit=- yield=-
+t=85 ARR1 At Parking limit=- yield=-
+t=86 PSH1 Pushback limit=- yield=-
+t=86 ARR1 At Parking limit=- yield=-
+t=87 PSH1 Pushback limit=- yield=-
+t=87 ARR1 At Parking limit=- yield=-
+t=88 PSH1 Pushback limit=- yield=-
+t=88 ARR1 At Parking limit=- yield=-
+t=89 PSH1 Pushback limit=- yield=-
+t=89 ARR1 At Parking limit=- yield=-
+t=90 PSH1 Pushback limit=- yield=-
+t=90 ARR1 At Parking limit=- yield=-
+t=91 PSH1 Pushback limit=- yield=-
+t=91 ARR1 At Parking limit=- yield=-
+t=92 PSH1 Pushback limit=- yield=-
+t=92 ARR1 At Parking limit=- yield=-
+t=93 PSH1 Pushback limit=- yield=-
+t=93 ARR1 At Parking limit=- yield=-
+t=94 PSH1 Pushback limit=- yield=-
+t=94 ARR1 At Parking limit=- yield=-
+t=95 PSH1 Pushback limit=- yield=-
+t=95 ARR1 At Parking limit=- yield=-
+t=96 PSH1 Pushback limit=- yield=-
+t=96 ARR1 At Parking limit=- yield=-
+t=97 PSH1 Pushback limit=- yield=-
+t=97 ARR1 At Parking limit=- yield=-
+t=98 PSH1 Pushback limit=- yield=-
+t=98 ARR1 At Parking limit=- yield=-
+t=99 PSH1 Pushback limit=- yield=-
+t=99 ARR1 At Parking limit=- yield=-
+t=100 PSH1 Pushback limit=- yield=-
+t=100 ARR1 At Parking limit=- yield=-
+t=101 PSH1 Pushback limit=- yield=-
+t=101 ARR1 At Parking limit=- yield=-
+t=102 PSH1 Pushback limit=- yield=-
+t=102 ARR1 At Parking limit=- yield=-
+t=103 PSH1 Pushback limit=- yield=-
+t=103 ARR1 At Parking limit=- yield=-
+t=104 PSH1 Pushback limit=- yield=-
+t=104 ARR1 At Parking limit=- yield=-
+t=105 PSH1 Pushback limit=- yield=-
+t=105 ARR1 At Parking limit=- yield=-
+t=106 PSH1 Pushback limit=- yield=-
+t=106 ARR1 At Parking limit=- yield=-
+t=107 PSH1 Pushback limit=- yield=-
+t=107 ARR1 At Parking limit=- yield=-
+t=108 PSH1 Pushback limit=- yield=-
+t=108 ARR1 At Parking limit=- yield=-
+t=109 PSH1 Pushback limit=- yield=-
+t=109 ARR1 At Parking limit=- yield=-
+t=110 PSH1 Pushback limit=- yield=-
+t=110 ARR1 At Parking limit=- yield=-
+t=111 PSH1 Pushback limit=- yield=-
+t=111 ARR1 At Parking limit=- yield=-
+t=112 PSH1 Pushback limit=- yield=-
+t=112 ARR1 At Parking limit=- yield=-
+t=113 PSH1 Pushback limit=- yield=-
+t=113 ARR1 At Parking limit=- yield=-
+t=114 PSH1 Pushback limit=- yield=-
+t=114 ARR1 At Parking limit=- yield=-
+t=115 PSH1 Pushback limit=- yield=-
+t=115 ARR1 At Parking limit=- yield=-
+t=116 PSH1 Pushback limit=- yield=-
+t=116 ARR1 At Parking limit=- yield=-
+t=117 PSH1 Pushback limit=- yield=-
+t=117 ARR1 At Parking limit=- yield=-
+t=118 PSH1 Pushback limit=- yield=-
+t=118 ARR1 At Parking limit=- yield=-
+t=119 PSH1 Pushback limit=- yield=-
+t=119 ARR1 At Parking limit=- yield=-
+t=120 PSH1 Pushback limit=- yield=-
+t=120 ARR1 At Parking limit=- yield=-
+t=121 PSH1 Pushback limit=- yield=-
+t=121 ARR1 At Parking limit=- yield=-
+t=122 PSH1 Pushback limit=- yield=-
+t=122 ARR1 At Parking limit=- yield=-
+t=123 PSH1 Pushback limit=- yield=-
+t=123 ARR1 At Parking limit=- yield=-
+t=124 PSH1 Pushback limit=- yield=-
+t=124 ARR1 At Parking limit=- yield=-
+t=125 PSH1 Pushback limit=- yield=-
+t=125 ARR1 At Parking limit=- yield=-
+t=126 PSH1 Pushback limit=- yield=-
+t=126 ARR1 At Parking limit=- yield=-
+t=127 PSH1 Pushback limit=- yield=-
+t=127 ARR1 At Parking limit=- yield=-
+t=128 PSH1 Pushback limit=- yield=-
+t=128 ARR1 At Parking limit=- yield=-
+t=129 PSH1 Pushback limit=- yield=-
+t=129 ARR1 At Parking limit=- yield=-
+t=130 PSH1 Pushback limit=- yield=-
+t=130 ARR1 At Parking limit=- yield=-
+t=131 PSH1 Pushback limit=- yield=-
+t=131 ARR1 At Parking limit=- yield=-
+t=132 PSH1 Pushback limit=- yield=-
+t=132 ARR1 At Parking limit=- yield=-
+t=133 PSH1 Pushback limit=- yield=-
+t=133 ARR1 At Parking limit=- yield=-
+t=134 PSH1 Pushback limit=- yield=-
+t=134 ARR1 At Parking limit=- yield=-
+t=135 PSH1 Pushback limit=- yield=-
+t=135 ARR1 At Parking limit=- yield=-
+t=136 PSH1 Pushback limit=- yield=-
+t=136 ARR1 At Parking limit=- yield=-
+t=137 PSH1 Pushback limit=- yield=-
+t=137 ARR1 At Parking limit=- yield=-
+t=138 PSH1 Pushback limit=- yield=-
+t=138 ARR1 At Parking limit=- yield=-
+t=139 PSH1 Pushback limit=- yield=-
+t=139 ARR1 At Parking limit=- yield=-
+t=140 PSH1 Pushback limit=- yield=-
+t=140 ARR1 At Parking limit=- yield=-
+t=141 PSH1 Pushback limit=- yield=-
+t=141 ARR1 At Parking limit=- yield=-
+t=142 PSH1 Pushback limit=- yield=-
+t=142 ARR1 At Parking limit=- yield=-
+t=143 PSH1 Pushback limit=- yield=-
+t=143 ARR1 At Parking limit=- yield=-
+t=144 PSH1 Pushback limit=- yield=-
+t=144 ARR1 At Parking limit=- yield=-
+t=145 PSH1 Pushback limit=- yield=-
+t=145 ARR1 At Parking limit=- yield=-
+t=146 PSH1 Pushback limit=- yield=-
+t=146 ARR1 At Parking limit=- yield=-
+t=147 PSH1 Pushback limit=- yield=-
+t=147 ARR1 At Parking limit=- yield=-
+t=148 PSH1 Pushback limit=- yield=-
+t=148 ARR1 At Parking limit=- yield=-
+t=149 PSH1 Pushback limit=- yield=-
+t=149 ARR1 At Parking limit=- yield=-
+t=150 PSH1 Pushback limit=- yield=-
+t=150 ARR1 At Parking limit=- yield=-
+t=151 PSH1 Pushback limit=- yield=-
+t=151 ARR1 At Parking limit=- yield=-
+t=152 PSH1 Pushback limit=- yield=-
+t=152 ARR1 At Parking limit=- yield=-
+t=153 PSH1 Pushback limit=- yield=-
+t=153 ARR1 At Parking limit=- yield=-
+t=154 PSH1 Pushback limit=- yield=-
+t=154 ARR1 At Parking limit=- yield=-
+t=155 PSH1 Pushback limit=- yield=-
+t=155 ARR1 At Parking limit=- yield=-
+t=156 PSH1 Pushback limit=- yield=-
+t=156 ARR1 At Parking limit=- yield=-
+t=157 PSH1 Pushback limit=- yield=-
+t=157 ARR1 At Parking limit=- yield=-
+t=158 PSH1 Pushback limit=- yield=-
+t=158 ARR1 At Parking limit=- yield=-
+t=159 PSH1 Pushback limit=- yield=-
+t=159 ARR1 At Parking limit=- yield=-
+t=160 PSH1 Pushback limit=- yield=-
+t=160 ARR1 At Parking limit=- yield=-
+t=161 PSH1 Pushback limit=- yield=-
+t=161 ARR1 At Parking limit=- yield=-
+t=162 PSH1 Pushback limit=- yield=-
+t=162 ARR1 At Parking limit=- yield=-
+t=163 PSH1 Pushback limit=- yield=-
+t=163 ARR1 At Parking limit=- yield=-
+t=164 PSH1 Pushback limit=- yield=-
+t=164 ARR1 At Parking limit=- yield=-
+t=165 PSH1 Pushback limit=- yield=-
+t=165 ARR1 At Parking limit=- yield=-
+t=166 PSH1 Pushback limit=- yield=-
+t=166 ARR1 At Parking limit=- yield=-
+t=167 PSH1 Pushback limit=- yield=-
+t=167 ARR1 At Parking limit=- yield=-
+t=168 PSH1 Pushback limit=- yield=-
+t=168 ARR1 At Parking limit=- yield=-
+t=169 PSH1 Pushback limit=- yield=-
+t=169 ARR1 At Parking limit=- yield=-
+t=170 PSH1 Pushback limit=- yield=-
+t=170 ARR1 At Parking limit=- yield=-
+t=171 PSH1 Pushback limit=- yield=-
+t=171 ARR1 At Parking limit=- yield=-
+t=172 PSH1 Pushback limit=- yield=-
+t=172 ARR1 At Parking limit=- yield=-
+t=173 PSH1 Pushback limit=- yield=-
+t=173 ARR1 At Parking limit=- yield=-
+t=174 PSH1 Pushback limit=- yield=-
+t=174 ARR1 At Parking limit=- yield=-
+t=175 PSH1 Pushback limit=- yield=-
+t=175 ARR1 At Parking limit=- yield=-
+t=176 PSH1 Pushback limit=- yield=-
+t=176 ARR1 At Parking limit=- yield=-
+t=177 PSH1 Pushback limit=- yield=-
+t=177 ARR1 At Parking limit=- yield=-
+t=178 PSH1 Pushback limit=- yield=-
+t=178 ARR1 At Parking limit=- yield=-
+t=179 PSH1 Pushback limit=- yield=-
+t=179 ARR1 At Parking limit=- yield=-
+t=180 PSH1 Pushback limit=- yield=-
+t=180 ARR1 At Parking limit=- yield=-
+t=181 PSH1 Pushback limit=- yield=-
+t=181 ARR1 At Parking limit=- yield=-
+t=182 PSH1 Pushback limit=- yield=-
+t=182 ARR1 At Parking limit=- yield=-
+t=183 PSH1 Pushback limit=- yield=-
+t=183 ARR1 At Parking limit=- yield=-
+t=184 PSH1 Pushback limit=- yield=-
+t=184 ARR1 At Parking limit=- yield=-
+t=185 PSH1 Pushback limit=- yield=-
+t=185 ARR1 At Parking limit=- yield=-
+t=186 PSH1 Pushback limit=- yield=-
+t=186 ARR1 At Parking limit=- yield=-
+t=187 PSH1 Pushback limit=- yield=-
+t=187 ARR1 At Parking limit=- yield=-
+t=188 PSH1 Pushback limit=- yield=-
+t=188 ARR1 At Parking limit=- yield=-
+t=189 PSH1 Pushback limit=- yield=-
+t=189 ARR1 At Parking limit=- yield=-
+t=190 PSH1 Holding After Pushback limit=- yield=-
+t=190 ARR1 At Parking limit=- yield=-

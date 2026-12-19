@@ -1,0 +1,52 @@
+t=1 N123AB Pushback limit=- yield=-
+t=1 UAL2 gone
+t=2 N123AB Pushback limit=- yield=-
+t=2 UAL2 gone
+t=3 N123AB Pushback limit=- yield=-
+t=3 UAL2 gone
+t=4 N123AB Pushback limit=- yield=-
+t=4 UAL2 gone
+t=5 N123AB Pushback limit=- yield=-
+t=5 UAL2 gone
+t=6 N123AB Pushback limit=- yield=-
+t=6 UAL2 gone
+t=7 N123AB Pushback limit=- yield=-
+t=7 UAL2 gone
+t=8 N123AB Pushback limit=- yield=-
+t=8 UAL2 gone
+t=9 N123AB Pushback limit=- yield=-
+t=9 UAL2 gone
+t=10 N123AB Pushback limit=- yield=-
+t=10 UAL2 gone
+t=11 N123AB Pushback limit=- yield=-
+t=11 UAL2 gone
+t=12 N123AB Pushback limit=- yield=-
+t=12 UAL2 Holding After Pushback limit=- yield=-
+t=13 N123AB Pushback limit=- yield=-
+t=13 UAL2 Holding After Pushback limit=- yield=-
+t=14 N123AB Pushback limit=- yield=-
+t=14 UAL2 Holding After Pushback limit=- yield=-
+t=15 N123AB Pushback limit=- yield=-
+t=15 UAL2 Holding After Pushback limit=- yield=-
+t=16 N123AB Pushback limit=- yield=-
+t=16 UAL2 Holding After Pushback limit=- yield=-
+t=17 N123AB Pushback limit=- yield=-
+t=17 UAL2 Holding After Pushback limit=- yield=-
+t=18 N123AB Pushback limit=- yield=-
+t=18 UAL2 Holding After Pushback limit=- yield=-
+t=19 N123AB Pushback limit=- yield=-
+t=19 UAL2 Holding After Pushback limit=- yield=-
+t=20 N123AB Pushback limit=4.89 yield=UAL2
+t=20 UAL2 Holding After Pushback limit=- yield=-
+t=21 N123AB Pushback limit=3.89 yield=UAL2
+t=21 UAL2 Holding After Pushback limit=- yield=-
+t=22 N123AB Pushback limit=2.89 yield=UAL2
+t=22 UAL2 Holding After Pushback limit=- yield=-
+t=23 N123AB Pushback limit=1.89 yield=UAL2
+t=23 UAL2 Holding After Pushback limit=- yield=-
+t=24 N123AB Pushback limit=0.89 yield=UAL2
+t=24 UAL2 Holding After Pushback limit=- yield=-
+t=25 N123AB Pushback limit=0.00 yield=UAL2
+t=25 UAL2 Holding After Pushback limit=- yield=-
+t=26 N123AB Holding After Pushback limit=- yield=- warn=[N123AB finished its push short, clear of UAL2]
+t=26 UAL2 Holding After Pushback limit=- yield=-

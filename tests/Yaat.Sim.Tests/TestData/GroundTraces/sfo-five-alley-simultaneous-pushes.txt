@@ -1,0 +1,206 @@
+t=1 PSH5A Pushback limit=- yield=-
+t=1 PSH5B Pushback limit=- yield=-
+t=2 PSH5A Pushback limit=- yield=-
+t=2 PSH5B Pushback limit=- yield=-
+t=3 PSH5A Pushback limit=- yield=-
+t=3 PSH5B Pushback limit=- yield=-
+t=4 PSH5A Pushback limit=- yield=-
+t=4 PSH5B Pushback limit=- yield=-
+t=5 PSH5A Pushback limit=- yield=-
+t=5 PSH5B Pushback limit=- yield=-
+t=6 PSH5A Pushback limit=- yield=-
+t=6 PSH5B Pushback limit=- yield=-
+t=7 PSH5A Pushback limit=- yield=-
+t=7 PSH5B Pushback limit=- yield=-
+t=8 PSH5A Pushback limit=- yield=-
+t=8 PSH5B Pushback limit=- yield=-
+t=9 PSH5A Pushback limit=- yield=-
+t=9 PSH5B Pushback limit=- yield=-
+t=10 PSH5A Pushback limit=- yield=-
+t=10 PSH5B Pushback limit=- yield=-
+t=11 PSH5A Pushback limit=- yield=-
+t=11 PSH5B Pushback limit=- yield=-
+t=12 PSH5A Pushback limit=- yield=-
+t=12 PSH5B Pushback limit=- yield=-
+t=13 PSH5A Pushback limit=- yield=-
+t=13 PSH5B Pushback limit=- yield=-
+t=14 PSH5A Pushback limit=- yield=-
+t=14 PSH5B Pushback limit=- yield=-
+t=15 PSH5A Pushback limit=- yield=-
+t=15 PSH5B Pushback limit=- yield=-
+t=16 PSH5A Pushback limit=- yield=-
+t=16 PSH5B Pushback limit=- yield=-
+t=17 PSH5A Pushback limit=- yield=-
+t=17 PSH5B Pushback limit=- yield=-
+t=18 PSH5A Pushback limit=- yield=-
+t=18 PSH5B Pushback limit=- yield=-
+t=19 PSH5A Pushback limit=- yield=-
+t=19 PSH5B Pushback limit=- yield=-
+t=20 PSH5A Pushback limit=- yield=-
+t=20 PSH5B Pushback limit=- yield=-
+t=21 PSH5A Pushback limit=- yield=-
+t=21 PSH5B Pushback limit=- yield=-
+t=22 PSH5A Pushback limit=- yield=-
+t=22 PSH5B Pushback limit=- yield=-
+t=23 PSH5A Pushback limit=- yield=-
+t=23 PSH5B Pushback limit=- yield=-
+t=24 PSH5A Pushback limit=- yield=-
+t=24 PSH5B Pushback limit=- yield=-
+t=25 PSH5A Pushback limit=- yield=-
+t=25 PSH5B Pushback limit=- yield=-
+t=26 PSH5A Pushback limit=- yield=-
+t=26 PSH5B Pushback limit=- yield=-
+t=27 PSH5A Pushback limit=- yield=-
+t=27 PSH5B Pushback limit=- yield=-
+t=28 PSH5A Pushback limit=- yield=-
+t=28 PSH5B Pushback limit=- yield=-
+t=29 PSH5A Pushback limit=- yield=-
+t=29 PSH5B Pushback limit=- yield=-
+t=30 PSH5A Pushback limit=- yield=-
+t=30 PSH5B Pushback limit=- yield=-
+t=31 PSH5A Pushback limit=- yield=-
+t=31 PSH5B Pushback limit=- yield=-
+t=32 PSH5A Pushback limit=- yield=-
+t=32 PSH5B Pushback limit=- yield=-
+t=33 PSH5A Pushback limit=- yield=-
+t=33 PSH5B Pushback limit=- yield=-
+t=34 PSH5A Pushback limit=- yield=-
+t=34 PSH5B Pushback limit=- yield=-
+t=35 PSH5A Pushback limit=- yield=-
+t=35 PSH5B Pushback limit=- yield=-
+t=36 PSH5A Pushback limit=- yield=-
+t=36 PSH5B Pushback limit=- yield=-
+t=37 PSH5A Pushback limit=- yield=-
+t=37 PSH5B Pushback limit=- yield=-
+t=38 PSH5A Pushback limit=- yield=-
+t=38 PSH5B Pushback limit=- yield=-
+t=39 PSH5A Pushback limit=- yield=-
+t=39 PSH5B Pushback limit=- yield=-
+t=40 PSH5A Pushback limit=- yield=-
+t=40 PSH5B Pushback limit=- yield=-
+t=41 PSH5A Pushback limit=- yield=-
+t=41 PSH5B Pushback limit=- yield=-
+t=42 PSH5A Pushback limit=- yield=-
+t=42 PSH5B Pushback limit=- yield=-
+t=43 PSH5A Pushback limit=- yield=-
+t=43 PSH5B Pushback limit=- yield=-
+t=44 PSH5A Pushback limit=- yield=-
+t=44 PSH5B Pushback limit=- yield=-
+t=45 PSH5A Pushback limit=- yield=-
+t=45 PSH5B Pushback limit=- yield=-
+t=46 PSH5A Pushback limit=- yield=-
+t=46 PSH5B Pushback limit=- yield=-
+t=47 PSH5A Pushback limit=- yield=-
+t=47 PSH5B Pushback limit=- yield=-
+t=48 PSH5A Pushback limit=- yield=-
+t=48 PSH5B Pushback limit=- yield=-
+t=49 PSH5A Pushback limit=- yield=-
+t=49 PSH5B Pushback limit=- yield=-
+t=50 PSH5A Pushback limit=- yield=-
+t=50 PSH5B Pushback limit=- yield=-
+t=51 PSH5A Pushback limit=- yield=-
+t=51 PSH5B Pushback limit=- yield=-
+t=52 PSH5A Pushback limit=- yield=-
+t=52 PSH5B Pushback limit=- yield=-
+t=53 PSH5A Pushback limit=- yield=-
+t=53 PSH5B Pushback limit=- yield=-
+t=54 PSH5A Pushback limit=- yield=-
+t=54 PSH5B Pushback limit=- yield=-
+t=55 PSH5A Pushback limit=- yield=-
+t=55 PSH5B Pushback limit=- yield=-
+t=56 PSH5A Pushback limit=- yield=-
+t=56 PSH5B Pushback limit=- yield=-
+t=57 PSH5A Pushback limit=- yield=-
+t=57 PSH5B Pushback limit=- yield=-
+t=58 PSH5A Pushback limit=- yield=-
+t=58 PSH5B Pushback limit=- yield=-
+t=59 PSH5A Pushback limit=- yield=-
+t=59 PSH5B Pushback limit=- yield=-
+t=60 PSH5A Pushback limit=- yield=-
+t=60 PSH5B Pushback limit=- yield=-
+t=61 PSH5A Pushback limit=- yield=-
+t=61 PSH5B Pushback limit=- yield=-
+t=62 PSH5A Pushback limit=- yield=-
+t=62 PSH5B Pushback limit=- yield=-
+t=63 PSH5A Pushback limit=- yield=-
+t=63 PSH5B Pushback limit=- yield=-
+t=64 PSH5A Pushback limit=- yield=-
+t=64 PSH5B Holding After Pushback limit=- yield=-
+t=65 PSH5A Pushback limit=- yield=-
+t=65 PSH5B Holding After Pushback limit=- yield=-
+t=66 PSH5A Pushback limit=- yield=-
+t=66 PSH5B Holding After Pushback limit=- yield=-
+t=67 PSH5A Pushback limit=- yield=-
+t=67 PSH5B Holding After Pushback limit=- yield=-
+t=68 PSH5A Pushback limit=- yield=-
+t=68 PSH5B Holding After Pushback limit=- yield=-
+t=69 PSH5A Pushback limit=- yield=-
+t=69 PSH5B Holding After Pushback limit=- yield=-
+t=70 PSH5A Pushback limit=- yield=-
+t=70 PSH5B Holding After Pushback limit=- yield=-
+t=71 PSH5A Pushback limit=- yield=-
+t=71 PSH5B Holding After Pushback limit=- yield=-
+t=72 PSH5A Pushback limit=- yield=-
+t=72 PSH5B Holding After Pushback limit=- yield=-
+t=73 PSH5A Pushback limit=- yield=-
+t=73 PSH5B Holding After Pushback limit=- yield=-
+t=74 PSH5A Pushback limit=- yield=-
+t=74 PSH5B Holding After Pushback limit=- yield=-
+t=75 PSH5A Pushback limit=- yield=-
+t=75 PSH5B Holding After Pushback limit=- yield=-
+t=76 PSH5A Pushback limit=- yield=-
+t=76 PSH5B Holding After Pushback limit=- yield=-
+t=77 PSH5A Pushback limit=- yield=-
+t=77 PSH5B Holding After Pushback limit=- yield=-
+t=78 PSH5A Pushback limit=- yield=-
+t=78 PSH5B Holding After Pushback limit=- yield=-
+t=79 PSH5A Pushback limit=- yield=-
+t=79 PSH5B Holding After Pushback limit=- yield=-
+t=80 PSH5A Pushback limit=- yield=-
+t=80 PSH5B Holding After Pushback limit=- yield=-
+t=81 PSH5A Pushback limit=- yield=-
+t=81 PSH5B Holding After Pushback limit=- yield=-
+t=82 PSH5A Pushback limit=- yield=-
+t=82 PSH5B Holding After Pushback limit=- yield=-
+t=83 PSH5A Pushback limit=- yield=-
+t=83 PSH5B Holding After Pushback limit=- yield=-
+t=84 PSH5A Pushback limit=- yield=-
+t=84 PSH5B Holding After Pushback limit=- yield=-
+t=85 PSH5A Pushback limit=- yield=-
+t=85 PSH5B Holding After Pushback limit=- yield=-
+t=86 PSH5A Pushback limit=- yield=-
+t=86 PSH5B Holding After Pushback limit=- yield=-
+t=87 PSH5A Pushback limit=- yield=-
+t=87 PSH5B Holding After Pushback limit=- yield=-
+t=88 PSH5A Pushback limit=- yield=-
+t=88 PSH5B Holding After Pushback limit=- yield=-
+t=89 PSH5A Pushback limit=- yield=-
+t=89 PSH5B Holding After Pushback limit=- yield=-
+t=90 PSH5A Pushback limit=- yield=-
+t=90 PSH5B Holding After Pushback limit=- yield=-
+t=91 PSH5A Pushback limit=- yield=-
+t=91 PSH5B Holding After Pushback limit=- yield=-
+t=92 PSH5A Pushback limit=- yield=-
+t=92 PSH5B Holding After Pushback limit=- yield=-
+t=93 PSH5A Pushback limit=- yield=-
+t=93 PSH5B Holding After Pushback limit=- yield=-
+t=94 PSH5A Pushback limit=- yield=-
+t=94 PSH5B Holding After Pushback limit=- yield=-
+t=95 PSH5A Pushback limit=- yield=-
+t=95 PSH5B Holding After Pushback limit=- yield=-
+t=96 PSH5A Pushback limit=- yield=-
+t=96 PSH5B Holding After Pushback limit=- yield=-
+t=97 PSH5A Pushback limit=- yield=-
+t=97 PSH5B Holding After Pushback limit=- yield=-
+t=98 PSH5A Pushback limit=- yield=-
+t=98 PSH5B Holding After Pushback limit=- yield=-
+t=99 PSH5A Pushback limit=- yield=-
+t=99 PSH5B Holding After Pushback limit=- yield=-
+t=100 PSH5A Pushback limit=- yield=-
+t=100 PSH5B Holding After Pushback limit=- yield=-
+t=101 PSH5A Pushback limit=- yield=-
+t=101 PSH5B Holding After Pushback limit=- yield=-
+t=102 PSH5A Pushback limit=- yield=-
+t=102 PSH5B Holding After Pushback limit=- yield=-
+t=103 PSH5A Holding After Pushback limit=- yield=-
+t=103 PSH5B Holding After Pushback limit=- yield=-
