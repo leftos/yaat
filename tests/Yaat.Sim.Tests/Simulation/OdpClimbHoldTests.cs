@@ -965,7 +965,12 @@ public sealed class OdpClimbHoldTests
         double altitude
     )
     {
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.CcrHoldPath(), runwayMagnetic: null, airport: "KCCR");
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(
+            ProcedureLegResolverTests.CcrHoldPath(),
+            runwayMagnetic: null,
+            airport: "KCCR",
+            openTurn: null
+        );
         legs = holdLegOnly ? [.. legs.Where(l => l.Type == ProcedureLegType.HoldToAltitude)] : legs;
         legs =
         [

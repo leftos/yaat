@@ -171,7 +171,7 @@ public static class OdpAvailability
     /// </summary>
     public static VcoaCheck Vcoa(OdpRequest request, string runway)
     {
-        string? refusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(request, runway, null, null));
+        string? refusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(request, runway, null, null, null));
         OdpVcoaEntry? vcoa = NavigationDatabase
             .Instance.Odps.For(request.Airport)
             ?.ClausesFor(runway)

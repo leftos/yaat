@@ -31,9 +31,16 @@ internal sealed record OdpResolution(DepartureRouteResult? Route, string? Refusa
 
 /// <summary>
 /// What <c>CTO VCOAnn</c> is judged on (<see cref="OdpRouteResolver.RefuseVcoa"/>): the flight plan's part, the runway, the
-/// altitude the clearance assigns (null for none) and the airport's METAR (null for none: no weather gate).
+/// altitude the clearance assigns (null for none), the airport's METAR (null for none: no weather gate) and the controller's turn
+/// (null for none).
 /// </summary>
-internal sealed record VcoaQuery(OdpRequest Request, string Runway, int? AssignedAltitude, MetarParser.ParsedMetar? Metar);
+internal sealed record VcoaQuery(
+    OdpRequest Request,
+    string Runway,
+    int? AssignedAltitude,
+    MetarParser.ParsedMetar? Metar,
+    TurnDirection? RequestedTurn
+);
 
 /// <summary>A referral's SID as the navigation data carries it, and where it came from.</summary>
 internal sealed record OdpReferralSid(CifpSidProcedure Sid, ProcedureSource? Source);
@@ -99,13 +106,13 @@ internal static class OdpRouteResolver
     private static OdpResolution ResolveVcoaClearance(AircraftState aircraft, VcoaDeparture vcoa, int? assignedAltitude, WeatherProfile? weather)
     {
         var request = OdpRequest.From(aircraft);
-        var query = new VcoaQuery(request, vcoa.Runway, assignedAltitude, weather?.GetStationWeather(request.Airport));
+        var query = new VcoaQuery(request, vcoa.Runway, assignedAltitude, weather?.GetStationWeather(request.Airport), vcoa.Turn);
         if (RefuseVcoa(query) is { } refusal)
         {
             return Refused(refusal);
         }
 
-        if (BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude) is not { } route)
+        if (BuildVcoaRoute(aircraft, vcoa.Runway, vcoa.Turn, assignedAltitude) is not { } route)
         {
             return Refused($"YAAT cannot build the runway {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)} VCOA at {request.Airport}");
         }
@@ -278,11 +285,15 @@ internal static class OdpRouteResolver
         OdpPath flown = OdpSpeedLimits.WithLimits(clause.Notes, FlownPath(clause, path, odp));
         if ((clause.HeadingRange is not null) && (odp.InitialHeading is not null))
         {
-            return new OdpResolution(BuildRoute(aircraft, flown, null, place.Airport), null, null, null);
+            return new OdpResolution(BuildRoute(aircraft, flown, null, place.Airport, null), null, null, null);
         }
 
         double? runwayMagnetic = RunwayMagneticHeading(aircraft, place.Airport, odp.Runway);
-        return new OdpResolution(BuildRoute(aircraft, flown, runwayMagnetic, place.Airport), null, null, null) { MvaClimb = FlownMvaClimb(flown) };
+        TurnDirection? openTurn = OdpTurnRules.OpenTurn(clause, path, odp.Turn);
+        return new OdpResolution(BuildRoute(aircraft, flown, runwayMagnetic, place.Airport, openTurn), null, null, null)
+        {
+            MvaClimb = FlownMvaClimb(flown),
+        };
     }
 
     /// <summary>
@@ -292,7 +303,11 @@ internal static class OdpRouteResolver
     /// </summary>
     private static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
         ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
-            ? OdpPath.Of([RangeHeadingLeg(range, heading)], range.Altitude?.AtOrAbove?.Feet is not null, clause.OnCourseTurn)
+            ? OdpPath.Of(
+                [RangeHeadingLeg(range, heading, OdpTurnRules.FirstTurn(clause, path, odp.Turn))],
+                range.Altitude?.AtOrAbove?.Feet is not null,
+                clause.OnCourseTurn
+            )
             : WithHoldCrossings(clause.Crossings, path);
 
     /// <summary>
@@ -304,13 +319,14 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The one leg of a heading the controller gave inside the clause's range: a VA to the range's altitude, turning as the range
-    /// says, or, when the range gives no altitude, a VM held until the controller's next instruction; with the range's speed.
+    /// says, else as <paramref name="turn"/> (<see cref="OdpTurnRules.FirstTurn"/>), or, when the range gives no altitude, a VM held
+    /// until the controller's next instruction; with the range's speed.
     /// </summary>
-    private static OdpLegEntry RangeHeadingLeg(OdpHeadingRangeEntry range, MagneticHeading heading) =>
+    private static OdpLegEntry RangeHeadingLeg(OdpHeadingRangeEntry range, MagneticHeading heading, TurnDirection? turn) =>
         new()
         {
             Type = (range.Altitude?.AtOrAbove?.Feet is null) ? "VM" : "VA",
-            Turn = range.Turn,
+            Turn = range.Turn ?? OdpTurnRules.ToLetter(turn),
             Heading = HeadingDegrees(heading),
             Altitude = range.Altitude,
             SpeedMaxKias = range.SpeedMaxKias,
@@ -572,9 +588,14 @@ internal static class OdpRouteResolver
             : null;
     }
 
-    /// <summary>The refusals of the VCOA's flight: its climb (<see cref="RefuseVcoaClimb"/>), then its speed limit.</summary>
+    /// <summary>
+    /// The refusals of the VCOA's flight: a turn the clause bars (<see cref="OdpTurnRules.RefuseBarred"/>), its climb
+    /// (<see cref="RefuseVcoaClimb"/>), then its speed limit.
+    /// </summary>
     private static string? RefuseVcoaFlight(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place) =>
-        RefuseVcoaClimb(query, clause, vcoa, place) ?? RefuseVcoaSpeedLimit(query.Request, vcoa, place);
+        OdpTurnRules.RefuseBarred(clause, query.RequestedTurn, place)
+        ?? RefuseVcoaClimb(query, clause, vcoa, place)
+        ?? RefuseVcoaSpeedLimit(query.Request, vcoa, place);
 
     /// <summary>
     /// The refusal of the VCOA's speed notes: a limit whose end YAAT cannot read, else a limit below the type's minimum departure
@@ -732,7 +753,7 @@ internal static class OdpRouteResolver
             return refusal;
         }
 
-        return RefusePath(request, clause, odp, place, ref path);
+        return OdpTurnRules.Refuse(clause, path, odp.Turn, place) ?? RefusePath(request, clause, odp, place, ref path);
     }
 
     /// <summary>
@@ -1164,9 +1185,15 @@ internal static class OdpRouteResolver
     /// the filed route ahead. The path's own end (<see cref="OdpPath.OnCourse"/>, <see cref="OdpPath.OnCourseTurn"/>) closes the
     /// last leg.
     /// </summary>
-    private static DepartureRouteResult BuildRoute(AircraftState aircraft, OdpPath path, double? runwayMagnetic, string airport)
+    private static DepartureRouteResult BuildRoute(
+        AircraftState aircraft,
+        OdpPath path,
+        double? runwayMagnetic,
+        string airport,
+        TurnDirection? openTurn
+    )
     {
-        List<ProcedureLeg> legs = ProcedureLegsFor(path, runwayMagnetic, airport);
+        List<ProcedureLeg> legs = ProcedureLegsFor(path, runwayMagnetic, airport, openTurn);
         List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(BuildCifpLegs(path, runwayMagnetic));
         targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
@@ -1191,8 +1218,10 @@ internal static class OdpRouteResolver
     /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
     /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
     /// <param name="airport">The procedure's airport, which a hold's published inbound course is read with.</param>
+    /// <param name="openTurn">The first turn the clause leaves open (<see cref="OdpTurnRules.OpenTurn"/>), written where it is flown
+    /// (<see cref="OdpTurnRules.WithFirstTurn"/>); null for none.</param>
     /// <returns>The procedure legs, in order.</returns>
-    internal static List<ProcedureLeg> ProcedureLegsFor(OdpPath path, double? runwayMagnetic, string airport)
+    internal static List<ProcedureLeg> ProcedureLegsFor(OdpPath path, double? runwayMagnetic, string airport, TurnDirection? openTurn)
     {
         List<CifpLeg> cifpLegs = BuildCifpLegs(path, runwayMagnetic);
         List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs, airport), cifpLegs);
@@ -1201,7 +1230,7 @@ internal static class OdpRouteResolver
             legs[^1] = WithOnCourse(legs[^1], path.OnCourseTurn, path.OnCourse);
         }
 
-        return legs;
+        return OdpTurnRules.WithFirstTurn(legs, openTurn);
     }
 
     /// <summary>
@@ -1287,7 +1316,7 @@ internal static class OdpRouteResolver
         }
 
         double? runwayMagnetic = RunwayMagneticHeading(aircraft, request.Airport, runway);
-        List<ProcedureLeg> vcoaLegs = ProcedureLegsFor(vcoa.Path, runwayMagnetic, request.Airport);
+        List<ProcedureLeg> vcoaLegs = ProcedureLegsFor(vcoa.Path, runwayMagnetic, request.Airport, null);
         List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(BuildCifpLegs(vcoa.Path, runwayMagnetic));
         targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);

@@ -2047,6 +2047,19 @@ public static class CommandDescriber
         return result;
     }
 
+    /// <summary>
+    /// An obstacle departure or VCOA as the controller types it after CTO: " ODP32 TL 270", " ODP32", " VCOA32 TR"; "" for any other
+    /// departure.
+    /// </summary>
+    private static string ObstacleDepartureCanonical(DepartureInstruction departure) =>
+        departure switch
+        {
+            OdpDeparture odp => $" ODP{odp.Runway}{OdpTurnRules.TokenSuffix(odp.Turn)}"
+                + ((odp.InitialHeading is { } heading) ? $" {heading.ToDisplayInt():000}" : ""),
+            VcoaDeparture vcoa => $" VCOA{vcoa.Runway}{OdpTurnRules.TokenSuffix(vcoa.Turn)}",
+            _ => "",
+        };
+
     private static string FormatCtoCanonical(ClearedForTakeoffCommand cto)
     {
         string suffix = cto.Departure switch
@@ -2068,9 +2081,7 @@ public static class CommandDescriber
             DirectFixDeparture { Direction: TurnDirection.Right } dfd => $" TRDCT {dfd.FixName}",
             DirectFixDeparture dfd => $" DCT {dfd.FixName}",
             ClosedTrafficDeparture ct => $" {DescribeClosedTrafficModifier(ct)}",
-            OdpDeparture { InitialHeading: { } heading } odp => $" ODP{odp.Runway} {heading.ToDisplayInt():000}",
-            OdpDeparture odp => $" ODP{odp.Runway}",
-            VcoaDeparture vcoa => $" VCOA{vcoa.Runway}",
+            OdpDeparture or VcoaDeparture => ObstacleDepartureCanonical(cto.Departure),
             _ => "",
         };
 
@@ -2214,9 +2225,7 @@ public static class CommandDescriber
                 $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic runway "
                     + RunwayIdentifier.ToDisplayDesignator(ct.RunwayId),
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
-            OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
-            OdpDeparture => ", obstacle departure procedure",
-            VcoaDeparture => DepartureClearanceHandler.VcoaSuffix,
+            OdpDeparture or VcoaDeparture => DepartureClearanceHandler.ObstacleDepartureSuffix(cto.Departure),
             _ => "",
         };
         if (cto.AssignedAltitude is not null)

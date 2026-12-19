@@ -112,6 +112,47 @@ public class CtoOdpResponseTests
     [Fact]
     public void Status_Vcoa_NamesTheRunway() => Assert.Equal("Departing 31, VCOA 31, ↑ 3,000", StatusOf(new VcoaDeparture("31")));
 
+    [Fact]
+    public void Status_OdpWithTurn() => Assert.Equal("Departing 31, ODP 31 TL, ↑ 3,000", StatusOf(new OdpDeparture("31", null, TurnDirection.Left)));
+
+    [Fact]
+    public void Status_VcoaWithTurn() => Assert.Equal("Departing 31, VCOA 31 TR, ↑ 3,000", StatusOf(new VcoaDeparture("31", TurnDirection.Right)));
+
+    [Fact]
+    public void Suffix_OdpWithTurn()
+    {
+        Assert.Equal(
+            ", obstacle departure procedure, turn left",
+            DepartureClearanceHandler.FormatDepartureInstructionSuffix(new OdpDeparture("32", null, TurnDirection.Left))
+        );
+        Assert.Equal(
+            ", obstacle departure procedure, turn left heading 270",
+            DepartureClearanceHandler.FormatDepartureInstructionSuffix(new OdpDeparture("32", new MagneticHeading(270), TurnDirection.Left))
+        );
+        Assert.Equal(
+            DepartureClearanceHandler.VcoaSuffix + ", turn right",
+            DepartureClearanceHandler.FormatDepartureInstructionSuffix(new VcoaDeparture("32", TurnDirection.Right))
+        );
+    }
+
+    [Fact]
+    public void Readback_OdpWithTurn_LeadsWithTheTurnThenTheRunway()
+    {
+        PilotSpeechText readback = ReadbackOf("CTO ODP32 TL");
+
+        Assert.Equal("turn left, runway 32, cleared for takeoff", readback.Terminal);
+        Assert.Equal("turn left, runway three two, cleared for takeoff, november four three six mike sierra.", readback.Tts);
+    }
+
+    [Fact]
+    public void Readback_OdpWithTurnAndHeading()
+    {
+        PilotSpeechText readback = ReadbackOf("CTO ODP32 TL 270");
+
+        Assert.Equal("turn left heading 270, runway 32, cleared for takeoff", readback.Terminal);
+        Assert.Equal("turn left heading two seven zero, runway three two, cleared for takeoff, november four three six mike sierra.", readback.Tts);
+    }
+
     /// <summary>An IFR jet lined up on KMER 31, in an engine with the MER runway fixture.</summary>
     private static (SimulationEngine Engine, AircraftState Aircraft) LinedUpAtMerced31()
     {

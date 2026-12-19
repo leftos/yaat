@@ -624,6 +624,9 @@ public static class SnapshotSchemaMigrator
         //   InitialClimbPhaseDto OdpSpeedLimitKts/OdpPriorSpeedCeilingKts/OdpOwnedSpeedCeilingKts/OdpSpeedLimitCancelled, the same hold
         //   from liftoff. Each written only when set; absent reads as a ceiling not owned and no limit held, as pre-change phases flew.
 
+        // V62 (no bump): OdpDepartureDto.Turn and VcoaDepartureDto.Turn, the controller's TL/TR; absent reads as no direction.
+        //   DepartureProcedurePhaseDto.DirectTurnPending, a DF leg's published turn still to fly; absent reads false.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

@@ -531,9 +531,10 @@ public static class AircraftStatusDescriber
             FlyHeadingDeparture fh => FormatHeadingLateral(fh.Direction, fh.MagneticHeading),
             RelativeTurnDeparture rt => $"{rt.Direction.ToString().ToLowerInvariant()} turn {rt.Degrees}°",
             RunwayHeadingDeparture => "runway heading",
-            OdpDeparture { InitialHeading: { } h } odp => $"ODP {RunwayIdentifier.ToDisplayDesignator(odp.Runway)}, " + FormatHeadingLateral(null, h),
-            OdpDeparture odp => $"ODP {RunwayIdentifier.ToDisplayDesignator(odp.Runway)}",
-            VcoaDeparture vcoa => $"VCOA {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)}",
+            OdpDeparture { InitialHeading: { } h } odp =>
+                $"ODP {RunwayIdentifier.ToDisplayDesignator(odp.Runway)}{OdpTurnRules.TokenSuffix(odp.Turn)}, " + FormatHeadingLateral(null, h),
+            OdpDeparture odp => $"ODP {RunwayIdentifier.ToDisplayDesignator(odp.Runway)}{OdpTurnRules.TokenSuffix(odp.Turn)}",
+            VcoaDeparture vcoa => $"VCOA {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)}{OdpTurnRules.TokenSuffix(vcoa.Turn)}",
             DefaultDeparture => string.IsNullOrEmpty(i.NavigatingTo) ? "runway heading" : $"→ {i.NavigatingTo}",
             null => !string.IsNullOrEmpty(i.NavigatingTo) ? $"→ {i.NavigatingTo}"
             : i.AssignedHeading.HasValue ? $"hdg {i.AssignedHeading.Value.ToDisplayString()}"

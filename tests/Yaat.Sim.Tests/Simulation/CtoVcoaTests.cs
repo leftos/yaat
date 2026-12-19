@@ -117,6 +117,33 @@ public class CtoVcoaTests
     }
 
     [Fact]
+    public void Merced13_VcoaTurnRight_OrbitsRight() =>
+        Assert.Equal(TurnDirection.Right, AssertFlies(Spawn("KMER", "I S P 13 FRA"), "CTO VCOA13 TR", null)[0].Turn);
+
+    [Fact]
+    public void Merced13_VcoaTurnLeft_OrbitsLeft() =>
+        Assert.Equal(TurnDirection.Left, AssertFlies(Spawn("KMER", "I S P 13 FRA"), "CTO VCOA13 TL", null)[0].Turn);
+
+    [Fact]
+    public void Merced13_VcoaTurnRight_ReadsBackTheTurnThenTheRunway_KeepingTheLimit()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+
+        CommandResult result = Cto(ac, "CTO VCOA13 TR", null);
+
+        Assert.True(result.Success, result.Message);
+        string limit = $"remain within 3 miles of {AirportOf(ac)} during the climb";
+        Assert.Equal($"Cleared for takeoff runway 13, climb in visual conditions over the airport, {limit}, turn right", result.Message);
+        PilotSpeechText readback = ReadbackOf(ac, "CTO VCOA13 TR");
+        Assert.Equal("turn right, runway 13, cleared for takeoff, remain within 3 miles of MER during the climb", readback.Terminal);
+        Assert.Equal(
+            "turn right, runway one three, cleared for takeoff, remain within three miles of Castle Airport during the climb, "
+                + "november two five one two seven.",
+            readback.Tts
+        );
+    }
+
+    [Fact]
     public void Monterey10L_LimitIsTwoAndAHalfMiles_WrittenAsAFraction_SpokenInWords()
     {
         AircraftState ac = Spawn("KMRY", "I S P 10L SNS.V25.CASRA");
@@ -352,10 +379,10 @@ public class CtoVcoaTests
     }
 
     [Fact]
-    public void Concord19R_OnCourseInTheClimbHold_EndsTheOdp_AndTurnsOnCourseNow()
+    public void Concord1L_OnCourseInTheClimbHold_EndsTheOdp_AndTurnsOnCourseNow()
     {
-        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.ALTAM");
-        Assert.True(Cto(ac, "CTO ODP19R", null).Success);
+        AircraftState ac = Spawn("KCCR", "I S P 1L CCR.ALTAM");
+        Assert.True(Cto(ac, "CTO ODP1L", null).Success);
 
         FlyUntil(ac, a => a.Phases!.CurrentPhase is DepartureProcedurePhase { InClimbHold: true }, 3_600, "in the climb hold");
 

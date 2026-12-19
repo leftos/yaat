@@ -131,9 +131,9 @@ internal static partial class DepartureCommandParser
     }
 
     /// <summary>
-    /// The obstacle departure forms, <c>ODP{runway} [heading] [altitude]</c> and <c>VCOA{runway} [altitude]</c>, with the
-    /// command's runway set to the procedure's; null when the first token is neither. A heading after <c>ODP{runway}</c> is exactly
-    /// three digits (001-360), as the bare CTO heading is.
+    /// The obstacle departure forms, <c>ODP{runway} [TL|TR] [heading] [altitude]</c> and <c>VCOA{runway} [TL|TR] [altitude]</c>, with
+    /// the command's runway set to the procedure's; null when the first token is neither. A heading after <c>ODP{runway}</c> is
+    /// exactly three digits (001-360), as the bare CTO heading is.
     /// </summary>
     private static PR? TryParseObstacleDeparture(string[] tokens)
     {
@@ -149,16 +149,46 @@ internal static partial class DepartureCommandParser
         }
 
         bool isOdp = match.Groups[1].Value.Equals("ODP", StringComparison.OrdinalIgnoreCase);
-        MagneticHeading? heading = (isOdp && (tokens.Length > 1)) ? TryParseThreeDigitHeading(tokens[1]) : null;
-        int consumed = heading is null ? 1 : 2;
+        (TurnDirection? turn, MagneticHeading? heading, int consumed) = ReadObstacleModifiers(tokens, isOdp);
         if (!TryResolveTrailingAltitude(tokens, consumed, "CTO", out int? alt, out string? error))
         {
             return PR.Fail(error);
         }
 
-        DepartureInstruction departure = isOdp ? new OdpDeparture(runway, heading) : new VcoaDeparture(runway);
+        DepartureInstruction departure = isOdp ? new OdpDeparture(runway, heading, turn) : new VcoaDeparture(runway, turn);
         return PR.Ok(new ClearedForTakeoffCommand(departure, alt) { Runway = runway });
     }
+
+    /// <summary>
+    /// What follows the procedure token: the controller's turn (<c>TL</c>/<c>TR</c>, only right after it), then for an obstacle
+    /// departure a three-digit heading; with how many tokens, the procedure token included, they take.
+    /// </summary>
+    private static (TurnDirection? Turn, MagneticHeading? Heading, int Consumed) ReadObstacleModifiers(string[] tokens, bool isOdp)
+    {
+        int consumed = 1;
+        TurnDirection? turn = (tokens.Length > consumed) ? ObstacleTurnToken(tokens[consumed]) : null;
+        if (turn is not null)
+        {
+            consumed++;
+        }
+
+        MagneticHeading? heading = (isOdp && (tokens.Length > consumed)) ? TryParseThreeDigitHeading(tokens[consumed]) : null;
+        if (heading is not null)
+        {
+            consumed++;
+        }
+
+        return (turn, heading, consumed);
+    }
+
+    /// <summary>The turn a <c>TL</c> or <c>TR</c> token gives, in any case; null for any other token.</summary>
+    private static TurnDirection? ObstacleTurnToken(string token) =>
+        token.ToUpperInvariant() switch
+        {
+            "TL" => TurnDirection.Left,
+            "TR" => TurnDirection.Right,
+            _ => null,
+        };
 
     /// <summary>A heading written as exactly three digits, 001 to 360, or null for any other token.</summary>
     private static MagneticHeading? TryParseThreeDigitHeading(string token) =>

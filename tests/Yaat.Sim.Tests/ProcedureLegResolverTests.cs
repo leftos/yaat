@@ -200,7 +200,7 @@ public class ProcedureLegResolverTests
     [Fact]
     public void KccrClimbHold_ProcedureLegsFor_KeepsTheHoldAfterTheDirect()
     {
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(CcrHoldPath(), runwayMagnetic: null, airport: "KCCR");
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(CcrHoldPath(), runwayMagnetic: null, airport: "KCCR", openTurn: null);
 
         Assert.Equal(2, legs.Count);
         Assert.Equal(ProcedureLegType.DirectToFix, legs[0].Type);
@@ -242,7 +242,7 @@ public class ProcedureLegResolverTests
         OdpPath path = CcrHoldPath();
         OdpPath directAtTheAltitude = path with { Altitudes = [3400, .. path.Altitudes.Skip(1)] };
 
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(directAtTheAltitude, runwayMagnetic: null, airport: "KCCR");
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(directAtTheAltitude, runwayMagnetic: null, airport: "KCCR", openTurn: null);
 
         ProcedureLeg only = Assert.Single(legs);
         Assert.Equal(ProcedureLegType.DirectToFix, only.Type);
@@ -260,7 +260,7 @@ public class ProcedureLegResolverTests
         OdpCrossingEntry[] crossings = [new() { Fix = "CCR", AtOrAbove = new OdpAltitudeValue(4000, null) }];
         OdpPath path = OdpRouteResolver.WithHoldCrossings(crossings, CcrHoldPath());
 
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(path, runwayMagnetic: null, airport: "KCCR");
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(path, runwayMagnetic: null, airport: "KCCR", openTurn: null);
 
         Assert.Equal([ProcedureLegType.DirectToFix, ProcedureLegType.HoldToAltitude], legs.Select(l => l.Type));
         Assert.Equal(4000, legs[1].TargetAltitudeFt);

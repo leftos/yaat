@@ -771,7 +771,7 @@ Fragment SIDs and STARs are listed in the STT context when the current cycle lac
 
 The FAA's textual obstacle departure procedures (ODPs), one `{FAA ident}.json` per airport (`MER.json`, `O41.json`; an ident that starts with a digit keeps it, `1O2.json`), in every ARTCC's folder. An airport whose FAA ident is a reserved Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`) is `{FAA ident}_.json` (`NUL_.json`) with its `airport` field bare; `OdpLoader` strips one trailing `_` for the airport key. Unlike the other categories these are generated, never hand-written: `tools/odp/build_textual_odps.py` extracts the FAA takeoff-minimums PDFs, parses each runway clause into coded legs and `export` writes the files (see `tools/odp/README.md`), re-run each chart cycle.
 
-`CTO ODP{runway}` and `CTO VCOA{runway}` fly them; no other command does.
+`CTO ODP{runway}` and `CTO VCOA{runway}` fly them; no other command does. A leg's `turn` on a `DF` leg, or `onCourseTurn`, is flown as published (the long way up to 270 degrees); the controller's `TL`/`TR` only fills a turn the data leaves open.
 
 `OdpLoader` (`Data/Odps/`) reads a file into an `OdpAirport` on the airport's first lookup, indexed by FAA and ICAO id. A malformed entry gives a warning and marks the clause uncoded, never an exception, so the sim refuses it with the reason. Restart YAAT to pick up edits.
 
@@ -784,11 +784,11 @@ Top level: `schema` (`1`), `airport` (FAA ident), `icao` (or `null`), `artcc`, `
 | `legs` | The coded legs in flying order: `type` (ARINC 424 path terminator: `VA`, `VI`, `VM`, `CA`, `CF`, `DF`, `VD`, `CD`, `FM`, `CI`, `HA`...), `turn` (`"L"`/`"R"`), `heading` (`null` on a `VA`/`VI` is runway heading), `course`, `fix`, `navaid`, `radial`, `dme`, `altitude` (`{atOrAbove, atOrBelow}`, feet or a symbol `MEA`/`MCA`/`MOCA`), `hold`, `speedMaxKias` (the highest indicated airspeed in knots, see the speed limits below), `interceptAfter`, `interceptAirway` |
 | `hold` (on an `HA` leg) | `{inboundCourse, turn, side}`: the holding pattern a climb in a hold flies at the leg's fix, to the leg's altitude |
 | `onCourse`, `onCourseTurn`, `onCourseDirection` | Whether the clause ends by proceeding on course, the turn onto it, and the direction its text names |
-| `headingRange`, `headingRangeAlternatives`, `assignedHeading` | A clause that climbs on a range of headings (`{from, to, clockwise, turn, altitude, speedMaxKias}`) or ends on an assigned heading; `CTO ODP{runway} {hdg}` must name a heading in the range |
+| `headingRange`, `headingRangeAlternatives`, `assignedHeading` | A clause that climbs on a range of headings (`{from, to, clockwise, turn, altitude, speedMaxKias}`) or ends on an assigned heading (`assignedHeading.turn` is the turn onto it, used when the range has none); `CTO ODP{runway} {hdg}` must name a heading in the range. The range's `turn`, else the `assignedHeading`'s, is the published turn, and `CTO ODP{runway} TL`/`TR` against it is refused |
 | `referral`, `notAuthorised` | `{name, sidId}` for "use NAME DEPARTURE" (flown as the SID, as if assigned), and `{reason}` for a runway that does not authorise departures |
 | `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` | Branches by course or route, crossings, altitudes that depend on the route after a fix, and the airway minimums (`MEA`, `MCA`, `MOCA`) behind each symbolic altitude, from NASR |
 | `vcoa` | The climb in visual conditions over the airport, or `null` (below) |
-| `notes` | Every other note, verbatim, one-key objects |
+| `notes` | Every other note, verbatim, one-key objects; `{"turn_not_authorised": "Right"}` (the direction as a word, any case) bars that direction (`CTO ODP` flies the other way and refuses a `TR`), `{"turn_either": true}` leaves the first turn open to the controller's `TL`/`TR` over any turn the legs or range publish |
 
 `vcoa` is `{airport, atOrAbove, crossDirection, minimums, text, legs, onCourse, notes, unparsed}`:
 

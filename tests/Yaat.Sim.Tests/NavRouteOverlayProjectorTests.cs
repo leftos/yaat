@@ -373,7 +373,7 @@ public class NavRouteOverlayProjectorTests
     [Fact]
     public void BuildShapes_DepartureClimbHold_DrawsTheRacetrackAroundTheFix()
     {
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.CcrHoldPath(), null, "KCCR");
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.CcrHoldPath(), null, "KCCR", null);
         LatLon ccr = Assert.IsType<LatLon>(legs[1].FixPosition);
         var ac = new AircraftState
         {

@@ -1870,7 +1870,7 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// A VCOA's 7110.65 4-3-2.b limit read back after the VCOA (<see cref="OdpRouteResolver.VcoaLimit"/>): written "remain
+    /// A VCOA's 7110.65 4-3-2.c.2 limit read back after the VCOA (<see cref="OdpRouteResolver.VcoaLimit"/>): written "remain
     /// within 2½ miles of MRY during the climb", spoken with the miles in words (<see cref="LegLengthWords"/>: "two and one
     /// half") and the airport by name (<see cref="PhraseologyVerbalizer.SpellAirportName"/>); nothing for any other departure,
     /// or a VCOA with no published minimums.
@@ -1895,22 +1895,10 @@ public static partial class PilotResponder
         TakeoffRunwayWording runwayWording
     )
     {
-        var term = new StringBuilder(lead);
-        var tts = new StringBuilder(lead);
-        string runwayId = ResolveTakeoffRunwayId(aircraft);
-        if (runwayWording.IncludeRunway && !string.IsNullOrWhiteSpace(runwayId))
-        {
-            term.Append(" runway ").Append(PhraseologyVerbalizer.CompactRunway(runwayId));
-            tts.Append(" runway ").Append(PhraseologyVerbalizer.SpellRunway(runwayId));
-        }
-
-        if (runwayWording.Intersection is { } intersection)
-        {
-            term.Append(" at ").Append(intersection);
-            tts.Append(" at ").Append(PhraseologyVerbalizer.SpellTaxiway(intersection));
-        }
-
-        PilotSpeechText departureClause = BuildDepartureInstructionClause(departure);
+        PilotSpeechText opening = TakeoffLead(aircraft, lead, departure, runwayWording);
+        var term = new StringBuilder(opening.Terminal);
+        var tts = new StringBuilder(opening.Tts);
+        PilotSpeechText departureClause = (ObstacleTurnClause(departure) is null) ? BuildDepartureInstructionClause(departure) : Lit("");
         if (!string.IsNullOrWhiteSpace(departureClause.Tts))
         {
             term.Append(", ").Append(departureClause.Terminal);
@@ -1929,6 +1917,68 @@ public static partial class PilotResponder
         // the pilot acknowledges the clearance without echoing it. The advisory still appears
         // controller-side via CommandDescriber.
         return new PilotSpeechText(term.ToString(), tts.ToString());
+    }
+
+    /// <summary>
+    /// The opening of a takeoff clearance's readback: the lead then the runway and its intersection ("cleared for takeoff runway 32
+    /// at E"), or, for an obstacle departure or VCOA given a turn, the turn first ("turn left heading 270, runway 32 at E, cleared for
+    /// takeoff"), whose procedure words are then dropped.
+    /// </summary>
+    private static PilotSpeechText TakeoffLead(
+        AircraftState aircraft,
+        string lead,
+        DepartureInstruction departure,
+        TakeoffRunwayWording runwayWording
+    )
+    {
+        var term = new StringBuilder();
+        var tts = new StringBuilder();
+        string runwayId = ResolveTakeoffRunwayId(aircraft);
+        if (runwayWording.IncludeRunway && !string.IsNullOrWhiteSpace(runwayId))
+        {
+            term.Append(" runway ").Append(PhraseologyVerbalizer.CompactRunway(runwayId));
+            tts.Append(" runway ").Append(PhraseologyVerbalizer.SpellRunway(runwayId));
+        }
+
+        if (runwayWording.Intersection is { } intersection)
+        {
+            term.Append(" at ").Append(intersection);
+            tts.Append(" at ").Append(PhraseologyVerbalizer.SpellTaxiway(intersection));
+        }
+
+        if (ObstacleTurnClause(departure) is not { } turn)
+        {
+            return new PilotSpeechText(lead + term, lead + tts);
+        }
+
+        string separator = (term.Length > 0) ? "," : "";
+        return new PilotSpeechText($"{turn.Terminal}{separator}{term}, {lead}", $"{turn.Tts}{separator}{tts}, {lead}");
+    }
+
+    /// <summary>
+    /// The controller's turn on an obstacle departure or VCOA as the readback leads with it, "turn left" or, with the obstacle
+    /// departure's heading, "turn left heading 270"; null for none or any other departure.
+    /// </summary>
+    private static PilotSpeechText? ObstacleTurnClause(DepartureInstruction departure)
+    {
+        (TurnDirection? turn, MagneticHeading? heading) = departure switch
+        {
+            OdpDeparture odp => (odp.Turn, odp.InitialHeading),
+            VcoaDeparture vcoa => (vcoa.Turn, (MagneticHeading?)null),
+            _ => ((TurnDirection?)null, (MagneticHeading?)null),
+        };
+        if (turn is not { } direction)
+        {
+            return null;
+        }
+
+        string words = $"turn {TurnDirectionWord(direction)}";
+        return (heading is { } h)
+            ? new PilotSpeechText(
+                $"{words} heading {PhraseologyVerbalizer.HeadingNumber(h)}",
+                $"{words} heading {PhraseologyVerbalizer.HeadingDigits(h)}"
+            )
+            : Lit(words);
     }
 
     private static string ResolveTakeoffRunwayId(AircraftState aircraft)

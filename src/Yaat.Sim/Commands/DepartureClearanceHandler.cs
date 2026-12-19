@@ -1742,6 +1742,35 @@ internal static class DepartureClearanceHandler
     /// <summary>The takeoff clearance's words for a VCOA (<see cref="VcoaDeparture"/>), as its message and description append them.</summary>
     internal const string VcoaSuffix = ", climb in visual conditions over the airport";
 
+    /// <summary>
+    /// The takeoff clearance's words for an obstacle departure or a VCOA, as its message and description append them: the procedure,
+    /// then the controller's turn and heading (", obstacle departure procedure, turn left heading 270"); "" for any other departure.
+    /// </summary>
+    internal static string ObstacleDepartureSuffix(DepartureInstruction departure) =>
+        departure switch
+        {
+            OdpDeparture odp => ", obstacle departure procedure" + ObstacleTurnAndHeading(odp.Turn, odp.InitialHeading),
+            VcoaDeparture vcoa => VcoaSuffix + ObstacleTurnAndHeading(vcoa.Turn, null),
+            _ => "",
+        };
+
+    /// <summary>", turn left", ", heading 270", ", turn left heading 270", or "" for neither.</summary>
+    private static string ObstacleTurnAndHeading(TurnDirection? turn, MagneticHeading? heading)
+    {
+        string turnText = turn switch
+        {
+            TurnDirection.Left => ", turn left",
+            TurnDirection.Right => ", turn right",
+            _ => "",
+        };
+        if (heading is not { } h)
+        {
+            return turnText;
+        }
+
+        return $"{((turn is null) ? "," : turnText)} heading {h.ToDisplayInt():000}";
+    }
+
     internal static string FormatDepartureInstructionSuffix(DepartureInstruction departure)
     {
         return departure switch
@@ -1765,9 +1794,7 @@ internal static class DepartureClearanceHandler
             ClosedTrafficDeparture ct when ct.RunwayId is not null =>
                 $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic runway {RunwayIdentifier.ToDisplayDesignator(ct.RunwayId)}",
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
-            OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
-            OdpDeparture => ", obstacle departure procedure",
-            VcoaDeparture => VcoaSuffix,
+            OdpDeparture or VcoaDeparture => ObstacleDepartureSuffix(departure),
             _ => "",
         };
     }
@@ -2037,7 +2064,7 @@ internal static class DepartureClearanceHandler
 
             case VcoaDeparture vcoa:
                 // The takeoff clearance has already refused one that cannot be flown (OdpRouteResolver.RefuseVcoa).
-                return WithWarningsPending(aircraft, OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude));
+                return WithWarningsPending(aircraft, OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, vcoa.Turn, assignedAltitude));
 
             default:
                 return null;
@@ -2820,8 +2847,8 @@ internal static class DepartureClearanceHandler
 
         if (departure is VcoaDeparture vcoa)
         {
-            odpRefusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(OdpRequest.From(aircraft), vcoa.Runway, assignedAltitude, null));
-            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude) : null;
+            odpRefusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(OdpRequest.From(aircraft), vcoa.Runway, assignedAltitude, null, vcoa.Turn));
+            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, vcoa.Turn, assignedAltitude) : null;
         }
 
         odpRefusal = null;

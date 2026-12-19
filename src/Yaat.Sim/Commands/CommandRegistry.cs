@@ -550,10 +550,14 @@ public static class CommandRegistry
                     O("ML270", [L("ML270"), Opt("altitude", "alt")], "Left 270 on departure"),
                     O(
                         "ODP",
-                        [R("odp", "ODP + runway, e.g. ODP30"), Opt("heading", "001-360"), Opt("altitude", "alt")],
+                        [R("odp", "ODP + runway, e.g. ODP30"), Opt("turn", "TL or TR"), Opt("heading", "001-360"), Opt("altitude", "alt")],
                         "Fly the runway's obstacle departure procedure"
                     ),
-                    O("VCOA", [R("vcoa", "VCOA + runway, e.g. VCOA28R"), Opt("altitude", "alt")], "Climb in visual conditions over the airport"),
+                    O(
+                        "VCOA",
+                        [R("vcoa", "VCOA + runway, e.g. VCOA28R"), Opt("turn", "TL or TR"), Opt("altitude", "alt")],
+                        "Climb in visual conditions over the airport"
+                    ),
                     O("Runway", [R("runway", "runway designator")], "Cleared for takeoff on the named runway, then any form above"),
                 ],
                 [Mod("CWT", null, false), Mod("IMM", null, false), Mod("WD", null, false), Mod("ND", null, false)]

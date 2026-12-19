@@ -372,6 +372,10 @@ public sealed class OdpDepartureDto : DepartureInstructionDto
 
     /// <summary>The controller's initial heading (degrees magnetic) for a procedure that assigns one; null otherwise.</summary>
     public double? InitialHeadingDeg { get; init; }
+
+    /// <summary>The controller's turn direction, "L" or "R"; null (absent) for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Turn { get; init; }
 }
 
 /// <summary>The runway's visual climb over airport (<c>CTO VCOA30</c>).</summary>
@@ -379,6 +383,10 @@ public sealed class VcoaDepartureDto : DepartureInstructionDto
 {
     /// <summary>The runway whose VCOA is flown.</summary>
     public required string Runway { get; init; }
+
+    /// <summary>The controller's turn direction, "L" or "R"; null (absent) for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Turn { get; init; }
 }
 
 public sealed class PatternExitDepartureDto : DepartureInstructionDto
@@ -2736,6 +2744,11 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     public LatLon? LegEntryPosition { get; init; }
     public double? PreviousSignedCrossTrack { get; init; }
     public double LegElapsedSeconds { get; init; }
+
+    /// <summary>A direct-to-fix leg's published turn still to fly (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only
+    /// when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DirectTurnPending { get; init; }
 
     /// <summary>A controller "maintain" interrupting the SID's vertical navigation
     /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when set, and absent reads as

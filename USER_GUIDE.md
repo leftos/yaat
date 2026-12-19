@@ -532,6 +532,8 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   The VCOA row has the pilot climb in circles over the airport, within the distance the published VCOA visibility allows (the readback says "remain within 3 miles of the airport during the climb"), until at the published altitude, then cross the airport and go on course. A heading, a direct or On course sent during a climb in a hold or the VCOA climb cancels the procedure and the aircraft turns from where it is.
 
+  The flyout rows give no turn direction. Where the procedure leaves the first turn open, add `TL` or `TR` right after the procedure in the Custom box (`CTO ODP32 TL`, `CTO VCOA13 TR`) and the pilot reads back "turn left, runway 32, cleared for takeoff". A turn the procedure publishes is flown as published, so a `TL`/`TR` against it, or against a direction it bars, is refused with the reason ("Unable right turn, right turns not authorized on the runway 32 departure at KMRY").
+
   A row the sim would refuse is not shown. Typing the command in the Custom box instead gets the refusal, with its reason, as a message to you, as does a VCOA row sent into weather below its minimums.
 
   ![The Cleared for takeoff flyout for a B738 lined up on KFAT 29L, offering Obstacle departure (CTO ODP29L) and VCOA: climb over Fresno Yosemite Intl to 6000 (CTO VCOA29L) under Fly runway heading](docs/user-guide/img/whats-new-odp-vcoa-flyout.png)

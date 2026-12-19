@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -1405,10 +1406,10 @@ public class CtoOdpTests
     }
 
     [Theory]
-    [InlineData("19R")]
-    [InlineData("1L")]
-    public void Concord_RouteOutsideTheOnCourseSector_ClimbsInTheCcrHoldTo3400(string runway) =>
-        AssertFliesTheClimbHold(new ClimbHoldCase("KCCR", $"I S P {runway} CCR.ALTAM", runway, "CCR", 3400, "ALTAM"), holds: true);
+    [InlineData("19R", false)]
+    [InlineData("1L", true)]
+    public void Concord_RouteOutsideTheOnCourseSector_ReachesCcrAtOrAbove3400(string runway, bool holds) =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KCCR", $"I S P {runway} CCR.ALTAM", runway, "CCR", 3400, "ALTAM"), holds);
 
     [Fact]
     public void Placerville23_RouteInsideTheOnCourseSector_FliesToHnwThenOnCourse()
@@ -1471,8 +1472,28 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_ClimbsInTheCcrHold()
+    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_CrossesCcrAtOrAbove3400_NoClimbHold()
     {
+        AircraftState first = Spawn("KCCR", "I S P 19R CCR.SAC");
+        first.FlightPlan.Route = "";
+        Assert.True(Cto(first, "CTO ODP19R", null).Success);
+        TurnDirection? preferred = null;
+        FlyWhile(
+            first,
+            a =>
+            {
+                if (ProcedureOf(a) is not { ActiveLegIndex: 0 })
+                {
+                    return true;
+                }
+
+                preferred = a.Targets.PreferredTurnDirection;
+                return false;
+            },
+            600
+        );
+        Assert.Equal(TurnDirection.Left, preferred);
+
         AircraftState ac = Spawn("KCCR", "I S P 19R CCR.SAC");
         ac.FlightPlan.Route = "";
 
@@ -1482,7 +1503,7 @@ public class CtoOdpTests
         Assert.Equal("Cleared for takeoff runway 19R, obstacle departure procedure", result.Message);
         ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
         AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "CCR", 3400);
-        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 3400, null, expectHold: true);
+        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 3400, null, expectHold: false);
     }
 
     [Theory]
@@ -1598,6 +1619,332 @@ public class CtoOdpTests
         ProcedureLeg hold = Assert.Single(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
         Assert.Equal(new ProcedureSpeedLimit(175, ProcedureSpeedLimitEnd.InHold, null), hold.SpeedLimit);
         Assert.All(legs.Where(l => l != hold), l => Assert.Null(l.SpeedLimit));
+    }
+
+    /// <summary>
+    /// Flies the aircraft from its takeoff clearance, one second a tick, while <paramref name="keepGoing"/>, run after each tick's
+    /// phases, says so; fails when it still does after <paramref name="seconds"/>.
+    /// </summary>
+    private static void FlyWhile(AircraftState ac, Func<AircraftState, bool> keepGoing, int seconds)
+    {
+        PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
+        var ctx = new PhaseContext
+        {
+            ActiveRunways = minimal.ActiveRunways,
+            Aircraft = ac,
+            Targets = ac.Targets,
+            Category = minimal.Category,
+            DeltaSeconds = 1.0,
+            Runway = minimal.Runway,
+            FieldElevation = minimal.FieldElevation,
+            Logger = minimal.Logger,
+        };
+        for (int t = 0; t < seconds; t++)
+        {
+            PhaseRunner.Tick(ac, ctx);
+            if (!keepGoing(ac))
+            {
+                return;
+            }
+
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        Assert.Fail($"the flight did not reach what the test waits for within {seconds} s");
+    }
+
+    private static DepartureProcedurePhase? ProcedureOf(AircraftState ac) => ac.Phases!.CurrentPhase as DepartureProcedurePhase;
+
+    /// <summary>How far, in degrees, the aircraft's heading is off the true bearing to <paramref name="fix"/>.</summary>
+    private static double DegreesOffTheBearingTo(AircraftState ac, string fix)
+    {
+        (double lat, double lon) =
+            NavigationDatabase.Instance.GetFixPosition(fix) ?? throw new InvalidOperationException($"{fix} missing from navdata");
+        return ac.TrueHeading.AbsAngleTo(new TrueHeading(GeoMath.BearingTo(ac.Position, new LatLon(lat, lon))));
+    }
+
+    [Fact]
+    public void Ntd27_RightTurnsNotAuthorised_FliesHeading290TheLongWayLeft()
+    {
+        AircraftState ac = Spawn("KNTD", "I S P 27 VTU");
+
+        CommandResult result = Cto(ac, "CTO ODP27 290", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(TurnDirection.Left, Climb(ac).DepartureProcedureLegs![0].Turn);
+        bool passedSouth = false;
+        FlyWhile(
+            ac,
+            a =>
+            {
+                if (ProcedureOf(a) is null)
+                {
+                    return true;
+                }
+
+                double heading = a.MagneticHeading.Degrees;
+                passedSouth |= (heading >= 90) && (heading <= 240);
+                return Math.Abs(((heading - 290 + 540) % 360) - 180) >= 10;
+            },
+            900
+        );
+        Assert.True(passedSouth, "the turn onto 290 did not pass between 090 and 240");
+    }
+
+    [Fact]
+    public void Ntd27_TurnRight_IsRefused()
+    {
+        AircraftState ac = Spawn("KNTD", "I S P 27 VTU");
+
+        AssertRefused(ac, "CTO ODP27 TR 290", $"Unable right turn, right turns not authorized on the runway 27 departure at {AirportOf(ac)}", null);
+    }
+
+    [Fact]
+    public void Ntd27_TurnLeft_IsCleared()
+    {
+        AircraftState ac = Spawn("KNTD", "I S P 27 VTU");
+
+        CommandResult result = Cto(ac, "CTO ODP27 TL 290", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(TurnDirection.Left, Climb(ac).DepartureProcedureLegs![0].Turn);
+    }
+
+    [Theory]
+    [InlineData("TL", TurnDirection.Left)]
+    [InlineData("TR", TurnDirection.Right)]
+    public void Laa18_TurnEither_TheTurnSetsTheFirstLeg(string token, TurnDirection expected)
+    {
+        AircraftState ac = Spawn("KLAA", "I S P 18 PUB");
+
+        CommandResult result = Cto(ac, $"CTO ODP18 {token}", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg first = Climb(ac).DepartureProcedureLegs![0];
+        Assert.Equal(ProcedureLegType.DirectToFix, first.Type);
+        Assert.Equal(expected, first.Turn);
+    }
+
+    [Fact]
+    public void Laa8_TurnRight_ContradictsThePublishedLeftTurn_IsRefused()
+    {
+        AircraftState ac = Spawn("KLAA", "I S P 8 PUB");
+
+        AssertRefused(ac, "CTO ODP8 TR", $"Unable right turn, the runway 8 obstacle departure at {AirportOf(ac)} turns left", null);
+    }
+
+    [Fact]
+    public void Mer13_TurnRight_ContradictsThePublishedLeftTurn_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+
+        AssertRefused(ac, "CTO ODP13 TR", $"Unable right turn, the runway 13 obstacle departure at {AirportOf(ac)} turns left", null);
+    }
+
+    [Fact]
+    public void Ccr1L_TurnRight_IsRefused()
+    {
+        AircraftState ac = Spawn("KCCR", "I S P 1L CCR.SAC");
+
+        AssertRefused(ac, "CTO ODP1L TR", $"Unable right turn, the runway 1L obstacle departure at {AirportOf(ac)} turns left", null);
+    }
+
+    [Fact]
+    public void Kaun7_TurnLeft_IsRefused_FliesTheYubbaDeparture()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
+
+        AssertRefused(ac, "CTO ODP7 TL", $"Unable left turn, the runway 7 obstacle departure at {AirportOf(ac)} flies the YUBBA1 departure", null);
+    }
+
+    [Fact]
+    public void Toa29R_NothingPublishedAndNotOnCourse_TurnLeft_HasNoTurnToChoose()
+    {
+        AircraftState ac = Spawn("KTOA", "I S P 29R SLI");
+
+        AssertRefused(ac, "CTO ODP29R TL", $"Unable left turn, the runway 29R obstacle departure at {AirportOf(ac)} has no turn to choose", null);
+    }
+
+    [Fact]
+    public void Laa8_PublishedLeftTurnDirectLaa_IsFlownLeft()
+    {
+        AircraftState ac = Spawn("KLAA", "I S P 8 PUB");
+        Assert.True(Cto(ac, "CTO ODP8", null).Success);
+        double off = 0;
+        TurnDirection? preferred = null;
+
+        FlyWhile(
+            ac,
+            a =>
+            {
+                if (ProcedureOf(a) is null)
+                {
+                    return true;
+                }
+
+                off = DegreesOffTheBearingTo(a, "LAA");
+                preferred = a.Targets.PreferredTurnDirection;
+                return false;
+            },
+            600
+        );
+
+        _output.WriteLine($"first procedure tick: {off:F1} deg off the bearing to LAA, preferred {preferred}");
+        Assert.True(off >= 10, $"the heading is only {off:F1} deg off the bearing to LAA: no turn to fly");
+        Assert.Equal(TurnDirection.Left, preferred);
+    }
+
+    [Fact]
+    public void Haf12_DirectOsiAfterTheClimb_TurnsLeftAsPublished()
+    {
+        AircraftState ac = Spawn("KHAF", "I S P 12 OSI");
+        Assert.True(Cto(ac, "CTO ODP12", null).Success);
+        double off = 0;
+        TurnDirection? preferred = null;
+
+        FlyWhile(
+            ac,
+            a =>
+            {
+                if (ProcedureOf(a) is not { ActiveLegIndex: 1 } phase)
+                {
+                    return true;
+                }
+
+                Assert.Equal(ProcedureLegType.DirectToFix, phase.Legs[1].Type);
+                off = DegreesOffTheBearingTo(a, "OSI");
+                preferred = a.Targets.PreferredTurnDirection;
+                return false;
+            },
+            900
+        );
+
+        _output.WriteLine($"first DF tick: {off:F1} deg off the bearing to OSI, preferred {preferred}");
+        Assert.True(off >= 10, $"the heading is only {off:F1} deg off the bearing to OSI: no turn to fly");
+        Assert.Equal(TurnDirection.Left, preferred);
+    }
+
+    [Fact]
+    public void Laa8_OnceTheTurnIsDone_NoTurnIsPreferredForTheRestOfTheLeg()
+    {
+        AircraftState ac = Spawn("KLAA", "I S P 8 PUB");
+        Assert.True(Cto(ac, "CTO ODP8", null).Success);
+        bool turned = false;
+        var afterTheTurn = new List<TurnDirection?>();
+
+        FlyWhile(
+            ac,
+            a =>
+            {
+                if (ProcedureOf(a) is not { ActiveLegIndex: 0 })
+                {
+                    return !turned;
+                }
+
+                turned |= DegreesOffTheBearingTo(a, "LAA") < 10;
+                if (turned)
+                {
+                    afterTheTurn.Add(a.Targets.PreferredTurnDirection);
+                }
+
+                return true;
+            },
+            1200
+        );
+
+        Assert.True(turned);
+        Assert.NotEmpty(afterTheTurn);
+        Assert.All(afterTheTurn, Assert.Null);
+    }
+
+    [Fact]
+    public void Laa8_DirectTurnPending_SurvivesTheSnapshotRoundTrip()
+    {
+        AircraftState ac = Spawn("KLAA", "I S P 8 PUB");
+        Assert.True(Cto(ac, "CTO ODP8", null).Success);
+        DepartureProcedurePhase? phase = null;
+        FlyWhile(
+            ac,
+            a =>
+            {
+                phase = ProcedureOf(a);
+                return phase is null;
+            },
+            600
+        );
+
+        string json = JsonSerializer.Serialize(phase!.ToSnapshot(), RecordingJsonOptions.Default);
+        DepartureProcedurePhaseDto dto = Assert.IsType<DepartureProcedurePhaseDto>(
+            JsonSerializer.Deserialize<DepartureProcedurePhaseDto>(json, RecordingJsonOptions.Default)
+        );
+        Assert.True(dto.DirectTurnPending);
+        Assert.True(Assert.IsType<DepartureProcedurePhaseDto>(DepartureProcedurePhase.FromSnapshot(dto).ToSnapshot()).DirectTurnPending);
+
+        JsonObject node = JsonNode.Parse(json)!.AsObject();
+        node.Remove(node.Select(p => p.Key).Single(k => k.Equals("DirectTurnPending", StringComparison.OrdinalIgnoreCase)));
+        DepartureProcedurePhaseDto absent = Assert.IsType<DepartureProcedurePhaseDto>(
+            JsonSerializer.Deserialize<DepartureProcedurePhaseDto>(node.ToJsonString(), RecordingJsonOptions.Default)
+        );
+        Assert.False(Assert.IsType<DepartureProcedurePhaseDto>(DepartureProcedurePhase.FromSnapshot(absent).ToSnapshot()).DirectTurnPending);
+    }
+
+    [Theory]
+    [InlineData(5.0, false)]
+    [InlineData(10.0, true)]
+    [InlineData(193.0, true)]
+    [InlineData(270.0, true)]
+    [InlineData(271.0, false)]
+    [InlineData(341.0, false)]
+    [InlineData(355.0, false)]
+    public void PublishedDirectTurn_IsArmedOnlyFrom10To270DegreesThatWay(double codedWay, bool armed)
+    {
+        Assert.Equal(armed, DepartureProcedurePhase.ArmsPublishedTurn(TurnDirection.Right, 100.0, (100.0 + codedWay) % 360.0));
+        Assert.Equal(armed, DepartureProcedurePhase.ArmsPublishedTurn(TurnDirection.Left, 100.0, (100.0 - codedWay + 360.0) % 360.0));
+    }
+
+    [Fact]
+    public void Fbr22_FixAheadOnTheLeft_TurnsTheShortWay()
+    {
+        AircraftState ac = Spawn("KFBR", "I S P 22 OCS");
+        CommandResult result = Cto(ac, "CTO ODP22", 15_000);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(TurnDirection.Right, Climb(ac).DepartureProcedureLegs![0].Turn);
+        (double lat, double lon) =
+            NavigationDatabase.Instance.GetFixPosition("FBR") ?? throw new InvalidOperationException("FBR missing from navdata");
+        var fbr = new LatLon(lat, lon);
+        double? codedWay = null;
+        double? lastHeading = null;
+        double totalTurn = 0;
+        bool preferredRight = false;
+
+        FlyWhile(
+            ac,
+            a =>
+            {
+                if (ProcedureOf(a) is not { ActiveLegIndex: 0 })
+                {
+                    return codedWay is null;
+                }
+
+                double heading = a.TrueHeading.Degrees;
+                if (codedWay is null)
+                {
+                    codedWay = ((GeoMath.BearingTo(a.Position, fbr) - heading) % 360.0 + 360.0) % 360.0;
+                    _output.WriteLine($"first DF tick: codedWay (right) to FBR {codedWay:F1} deg, {GeoMath.DistanceNm(a.Position, fbr):F2} NM");
+                    Assert.True(codedWay > 180.0, $"FBR is not on the left at the first DF tick (codedWay {codedWay:F1})");
+                }
+
+                preferredRight |= a.Targets.PreferredTurnDirection == TurnDirection.Right;
+                totalTurn += (lastHeading is { } last) ? new TrueHeading(last).AbsAngleTo(new TrueHeading(heading)) : 0;
+                lastHeading = heading;
+                return true;
+            },
+            900
+        );
+
+        _output.WriteLine($"heading change before FBR: {totalTurn:F1} deg");
+        Assert.False(preferredRight);
+        Assert.True(totalTurn < 90.0, $"the heading turned {totalTurn:F1} deg before FBR");
     }
 }
 

@@ -197,7 +197,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             ProcedureLegType.HeadingToRadial => FlyToRadial(ctx, leg, asTrack: false),
             ProcedureLegType.HoldToAltitude => FlyClimbHold(ctx, leg),
             ProcedureLegType.ClimbOverAirport => FlyClimbOverAirport(ctx, leg),
-            _ => FlyToFix(ctx, leg),
+            _ => FlyDirectLeg(ctx, leg),
         };
 
         if (sequence)
@@ -231,6 +231,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         _legElapsedSeconds = 0;
         _legEntryPosition = ctx.Aircraft.Position;
         _previousSignedCrossTrack = null;
+        _directTurnPending = false;
         ctx.Targets.PreferredTurnDirection = null;
         if (_legIndex < Legs.Count)
         {
@@ -256,6 +257,12 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         {
             // FlyClimbHold steers a climb hold leg: direct to the fix until the climb hold starts, then the hold's own course and
             // turn. FlyClimbOverAirport steers a VCOA's climb over the airport, whose Turn is its orbit's direction.
+            return;
+        }
+
+        if (leg.Type == ProcedureLegType.DirectToFix)
+        {
+            ArmDirectTurn(ctx, leg);
             return;
         }
 
@@ -1261,6 +1268,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             LegEntryPosition = _legEntryPosition,
             PreviousSignedCrossTrack = _previousSignedCrossTrack,
             LegElapsedSeconds = _legElapsedSeconds,
+            DirectTurnPending = _directTurnPending,
             ControllerAltitude = _controllerAltitude ? true : null,
             ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
             VcoaOrbitCentre = _vcoaOrbitCentre,
@@ -1289,6 +1297,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         phase._legEntryPosition = dto.LegEntryPosition;
         phase._previousSignedCrossTrack = dto.PreviousSignedCrossTrack;
         phase._legElapsedSeconds = dto.LegElapsedSeconds;
+        phase._directTurnPending = dto.DirectTurnPending;
         phase._controllerAltitude = dto.ControllerAltitude ?? false;
         phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
         phase._vcoaOrbitCentre = dto.VcoaOrbitCentre;

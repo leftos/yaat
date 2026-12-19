@@ -269,9 +269,10 @@ public abstract record DepartureInstruction
             },
             OdpDepartureDto odp => new OdpDeparture(
                 odp.Runway,
-                odp.InitialHeadingDeg.HasValue ? new MagneticHeading(odp.InitialHeadingDeg.Value) : null
+                odp.InitialHeadingDeg.HasValue ? new MagneticHeading(odp.InitialHeadingDeg.Value) : null,
+                OdpTurnRules.FromLetter(odp.Turn)
             ),
-            VcoaDepartureDto vcoa => new VcoaDeparture(vcoa.Runway),
+            VcoaDepartureDto vcoa => new VcoaDeparture(vcoa.Runway, OdpTurnRules.FromLetter(vcoa.Turn)),
             DefaultDepartureDto => new DefaultDeparture(),
             _ => new DefaultDeparture(),
         };
@@ -387,20 +388,28 @@ public record PatternExitDeparture(PatternEntryLeg ExitLeg, PatternDirection Dir
 /// </summary>
 /// <param name="Runway">The runway whose obstacle departure is flown, normalised as <see cref="Arguments.RunwayArgument.TryParse"/> gives it.</param>
 /// <param name="InitialHeading">The controller's initial heading for a procedure that assigns one; null otherwise.</param>
-public record OdpDeparture(string Runway, MagneticHeading? InitialHeading) : DepartureInstruction
+/// <param name="Turn">The controller's turn direction (<c>TL</c>/<c>TR</c>) for the first turn the procedure leaves open; null for none.</param>
+public record OdpDeparture(string Runway, MagneticHeading? InitialHeading, TurnDirection? Turn = null) : DepartureInstruction
 {
     internal override string? ObstacleDepartureRunway => Runway;
 
-    public override DepartureInstructionDto ToSnapshot() => new OdpDepartureDto { Runway = Runway, InitialHeadingDeg = InitialHeading?.Degrees };
+    public override DepartureInstructionDto ToSnapshot() =>
+        new OdpDepartureDto
+        {
+            Runway = Runway,
+            InitialHeadingDeg = InitialHeading?.Degrees,
+            Turn = OdpTurnRules.ToLetter(Turn),
+        };
 }
 
 /// <summary>Climb in visual conditions over the airport: the runway's visual climb over airport (<c>CTO VCOA30</c>).</summary>
 /// <param name="Runway">The runway whose VCOA is flown, normalised as <see cref="Arguments.RunwayArgument.TryParse"/> gives it.</param>
-public record VcoaDeparture(string Runway) : DepartureInstruction
+/// <param name="Turn">The controller's turn direction (<c>TL</c>/<c>TR</c>) for the climb over the airport; null for none.</param>
+public record VcoaDeparture(string Runway, TurnDirection? Turn = null) : DepartureInstruction
 {
     internal override string? ObstacleDepartureRunway => Runway;
 
-    public override DepartureInstructionDto ToSnapshot() => new VcoaDepartureDto { Runway = Runway };
+    public override DepartureInstructionDto ToSnapshot() => new VcoaDepartureDto { Runway = Runway, Turn = OdpTurnRules.ToLetter(Turn) };
 }
 
 // Tower commands
