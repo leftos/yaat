@@ -299,16 +299,17 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The path a clause that passed its refusals flies: the one leg of the heading the controller gave inside its range
     /// (<see cref="RangeHeadingLeg"/>), ending on course when the range gives an altitude, else its path with each hold's altitude
-    /// raised to the crossings at its fix (<see cref="WithHoldCrossings"/>).
+    /// raised to the resolved crossings at its fix and its crossing floors
+    /// (<see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
     /// </summary>
-    private static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
+    internal static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
         ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
             ? OdpPath.Of(
                 [RangeHeadingLeg(range, heading, OdpTurnRules.FirstTurn(clause, path, odp.Turn))],
                 range.Altitude?.AtOrAbove?.Feet is not null,
                 clause.OnCourseTurn
             )
-            : WithHoldCrossings(clause.Crossings, path);
+            : WithHoldCrossings(path.Crossings, path);
 
     /// <summary>
     /// The path's first climb to the rounded MVA (<see cref="OdpPath.MvaClimbs"/>) that is flown: a climb hold an earlier leg
@@ -776,7 +777,8 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, then for a clause that is not a referral the
     /// heading rules (<see cref="RefuseHeading"/>), an altitude not known for the route, which otherwise resolves the path's
-    /// altitudes, and the clause's speed limit (<see cref="RefuseSpeedLimit"/>).
+    /// altitudes, the clause's speed limit (<see cref="RefuseSpeedLimit"/>), and a crossing the type is predicted to reach below
+    /// its altitude (<see cref="OdpClimbPerformance.RefuseCrossings"/>).
     /// </summary>
     private static string? RefusePath(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
     {
@@ -788,7 +790,8 @@ internal static class OdpRouteResolver
 
         return RefuseHeading(clause, odp, place)
             ?? ResolveAltitudes(request, clause, place, ref path)
-            ?? RefuseSpeedLimit(request, clause, odp, place, path);
+            ?? RefuseSpeedLimit(request, clause, odp, place, path)
+            ?? OdpClimbPerformance.RefuseCrossings(request, clause, odp, place, path);
     }
 
     /// <summary>
@@ -939,7 +942,7 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// Resolves the path's altitudes for the filed route (<see cref="OdpMinimumAltitudes.Resolve"/>); refused for the first symbol
-    /// (MEA, MCA, MOCA) on the path, a crossing or a route altitude that no airway minimum gives for the route.
+    /// (MEA, MCA, MOCA) on the path or a crossing that no rule gives for the route, or a symbolic route altitude.
     /// </summary>
     private static string? ResolveAltitudes(OdpRequest request, OdpProcedure clause, OdpPlace place, ref OdpPath path)
     {
@@ -1049,7 +1052,8 @@ internal static class OdpRouteResolver
             }
 
             int? atOrAbove = hold ? HoldExitAltitude(path, i) : path.Altitudes[i];
-            legs.Add(ToCifpLeg(path.Legs[i], i, atOrAbove, runwayMagnetic, path.SpeedLimits.ElementAtOrDefault(i)));
+            CifpLeg leg = ToCifpLeg(path.Legs[i], i, atOrAbove, runwayMagnetic, path.SpeedLimits.ElementAtOrDefault(i));
+            legs.Add(leg with { OdpCrossingAtOrAboveFt = path.CrossingFloors.ElementAtOrDefault(i) });
         }
 
         return legs;
@@ -1071,7 +1075,7 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The altitude an HA leg's hold is left at: the highest of its own at-or-above altitude (a clause crossing at its fix folded in
-    /// by <see cref="WithHoldCrossings"/>) and those of the earlier legs ending at its fix.
+    /// by <see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>) and those of the earlier legs ending at its fix.
     /// </summary>
     private static int? HoldExitAltitude(OdpPath path, int index) => EarlierAtFix(path, index).Append(path.Altitudes[index]).Max();
 
@@ -1083,7 +1087,25 @@ internal static class OdpRouteResolver
     /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
     /// <returns>The path, its HA legs' altitudes raised to the crossings at their fixes.</returns>
     internal static OdpPath WithHoldCrossings(IReadOnlyList<OdpCrossingEntry> crossings, OdpPath path) =>
-        path with
+        WithHoldCrossings(
+            [
+                .. crossings
+                    .Select(c => ((c.Fix is { } fix) && (c.AtOrAbove?.Feet is { } feet)) ? new OdpResolvedCrossing(fix, feet) : null)
+                    .OfType<OdpResolvedCrossing>(),
+            ],
+            path
+        );
+
+    /// <summary>
+    /// The path with each HA leg's altitude raised to a crossing at its fix, so the hold is left at or above both, and each leg's
+    /// crossing floor (<see cref="OdpPath.CrossingFloors"/>, <see cref="CrossingFloor"/>); the other legs' altitudes are unchanged.
+    /// </summary>
+    /// <param name="crossings">The clause's crossings at their altitudes for the filed route (<see cref="OdpPath.Crossings"/>).</param>
+    /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
+    /// <returns>The path, its HA legs' altitudes raised to the crossings at their fixes, with its crossing floors.</returns>
+    internal static OdpPath WithHoldCrossings(IReadOnlyList<OdpResolvedCrossing> crossings, OdpPath path)
+    {
+        OdpPath raised = path with
         {
             Altitudes =
             [
@@ -1092,12 +1114,28 @@ internal static class OdpRouteResolver
                 ),
             ],
         };
+        return raised with { CrossingFloors = [.. path.Legs.Select((_, i) => CrossingFloor(crossings, raised, i))] };
+    }
 
-    /// <summary>The at-or-above altitudes of the clause's crossings at <paramref name="leg"/>'s fix.</summary>
-    private static IEnumerable<int?> CrossingsAt(IReadOnlyList<OdpCrossingEntry> crossings, OdpLegEntry leg) =>
-        crossings
-            .Where(c => (c.Fix is { } fix) && string.Equals(fix, leg.Fix?.Ident, StringComparison.OrdinalIgnoreCase))
-            .Select(c => c.AtOrAbove?.Feet);
+    /// <summary>The altitudes of the crossings at <paramref name="leg"/>'s fix.</summary>
+    private static IEnumerable<int?> CrossingsAt(IReadOnlyList<OdpResolvedCrossing> crossings, OdpLegEntry leg) =>
+        crossings.Where(c => string.Equals(c.Fix, leg.Fix?.Ident, StringComparison.OrdinalIgnoreCase)).Select(c => (int?)c.AltitudeFt);
+
+    /// <summary>
+    /// The crossing floor of the leg at <paramref name="index"/>: the highest crossing at its fix when it is the last leg other than
+    /// an HA to end there and no climb hold at that fix is flown (an HA an earlier leg meets is not, <see cref="HoldMetEarlier"/>);
+    /// null otherwise, and for an HA leg, which leaves the fix at or above the crossing.
+    /// </summary>
+    private static int? CrossingFloor(IReadOnlyList<OdpResolvedCrossing> crossings, OdpPath path, int index)
+    {
+        OdpLegEntry leg = path.Legs[index];
+        bool endedLater = path.Legs.Skip(index + 1).Any(later => (!IsHold(later)) && SameFix(later, leg));
+        return (IsHold(leg) || endedLater || HoldFlownAt(path, leg)) ? null : CrossingsAt(crossings, leg).Max();
+    }
+
+    /// <summary>Whether an HA leg at <paramref name="leg"/>'s fix is flown: one no earlier leg meets (<see cref="HoldMetEarlier"/>).</summary>
+    private static bool HoldFlownAt(OdpPath path, OdpLegEntry leg) =>
+        Enumerable.Range(0, path.Legs.Count).Any(i => IsHold(path.Legs[i]) && SameFix(path.Legs[i], leg) && (!HoldMetEarlier(path, i)));
 
     /// <summary>
     /// One leg as a CIFP leg: the heading or course (runway heading on a heading or course leg that gives none), the altitudes, the

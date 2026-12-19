@@ -203,6 +203,12 @@ public sealed record CifpLeg(
     /// (<see cref="ProcedureLeg.SpeedLimit"/>); null on every other leg. Transient: never written to a snapshot or a cache.
     /// </summary>
     public ProcedureSpeedLimit? OdpSpeedLimit { get; init; }
+
+    /// <summary>
+    /// The crossing floor an obstacle departure's leg carries onto the procedure leg it resolves to
+    /// (<see cref="ProcedureLeg.CrossingAtOrAboveFt"/>); null on every other leg. Transient: never written to a snapshot or a cache.
+    /// </summary>
+    public int? OdpCrossingAtOrAboveFt { get; init; }
 }
 
 public static class CifpLegExtensions

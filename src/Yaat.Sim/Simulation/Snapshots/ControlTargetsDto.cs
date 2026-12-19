@@ -210,6 +210,10 @@ public sealed class ProcedureLegDto
     /// <summary>An obstacle departure leg's speed limit and its end; written only when set, and absent reads as none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProcedureSpeedLimitDto? SpeedLimit { get; init; }
+
+    /// <summary>An obstacle departure crossing floor at the leg's fix, in feet; written only when set, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CrossingAtOrAboveFt { get; init; }
 }
 
 /// <summary>

@@ -36,6 +36,13 @@ public sealed record OdpRequest(
     /// </summary>
     public int? GivenAltitudeFt { get; init; }
 
+    /// <summary>
+    /// The magnetic declination the sim keeps at the aircraft (east positive), refreshed with the session's magnetic model day, so
+    /// a judgement replays exactly; null when the sim has not refreshed it, or a client builds the request, which then reads the
+    /// declination at the display evaluation day (<see cref="MagneticDeclination.EvaluationDateUtc"/>).
+    /// </summary>
+    public double? DeclinationDeg { get; init; }
+
     /// <summary>The request for <paramref name="aircraft"/>'s flight plan, at its assigned runway's airport, else its departure.</summary>
     internal static OdpRequest From(AircraftState aircraft) =>
         new(
@@ -46,7 +53,10 @@ public sealed record OdpRequest(
             aircraft.Callsign,
             aircraft.FlightPlan.Altitude.CruiseFeet,
             aircraft.AircraftType
-        );
+        )
+        {
+            DeclinationDeg = (aircraft.DeclinationCachePosition is not null) ? aircraft.Declination : null,
+        };
 }
 
 /// <summary>What kind of clause an accepted obstacle departure flies.</summary>

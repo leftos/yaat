@@ -338,6 +338,34 @@ public sealed class OdpClimbHoldTests
     }
 
     [Fact]
+    public void ProcedureLegDto_RoundTripsTheCrossingFloor()
+    {
+        var floored = new ProcedureLeg
+        {
+            Type = ProcedureLegType.CourseToFix,
+            FixName = "GLL",
+            CourseMagnetic = 41,
+            CrossingAtOrAboveFt = 17000,
+        };
+        var plain = new ProcedureLeg
+        {
+            Type = ProcedureLegType.CourseToFix,
+            FixName = "GLL",
+            CourseMagnetic = 41,
+        };
+
+        string flooredJson = JsonSerializer.Serialize(floored.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(flooredJson, RecordingJsonOptions.Default)!);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+
+        Assert.Contains("CrossingAtOrAboveFt", flooredJson, StringComparison.Ordinal);
+        Assert.Equal(17000, restored.CrossingAtOrAboveFt);
+        Assert.DoesNotContain("CrossingAtOrAboveFt", plainJson, StringComparison.Ordinal);
+        Assert.Null(plainRestored.CrossingAtOrAboveFt);
+    }
+
+    [Fact]
     public void ProcedureLeg_CopyConstructor_KeepsEveryField()
     {
         var leg = new ProcedureLeg
@@ -364,10 +392,12 @@ public sealed class OdpClimbHoldTests
             CrossingCourseMagnetic = 90,
             AirportId = "KIZA",
             SpeedLimit = new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null),
+            CrossingAtOrAboveFt = 17000,
         };
 
         var copy = new ProcedureLeg(leg);
 
+        Assert.Equal(17000, copy.CrossingAtOrAboveFt);
         Assert.Equal(
             JsonSerializer.Serialize(leg.ToSnapshot(), RecordingJsonOptions.Default),
             JsonSerializer.Serialize(copy.ToSnapshot(), RecordingJsonOptions.Default)

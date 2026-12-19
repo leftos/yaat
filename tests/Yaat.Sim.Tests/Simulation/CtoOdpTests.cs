@@ -443,6 +443,114 @@ public class CtoOdpTests
         Assert.True(result.Success, result.Message);
     }
 
+    /// <summary>
+    /// NOW 8 crosses JIGEB at or above the MEA/MCA for the route of flight: T487 toward ROSLN gives 5,400, which an SR22 is
+    /// predicted to reach at JIGEB, so the clearance flies with the crossing on the CF leg to JIGEB.
+    /// </summary>
+    [Fact]
+    public void Now8_SymbolicCrossing_ResolvesToTheMea_AndIsCleared()
+    {
+        AircraftState ac = Spawn("KNOW", "I S P 8 JIGEB.T487.ROSLN SR22");
+
+        CommandResult result = Cto(ac, "CTO ODP8", null);
+
+        Assert.True(result.Success, result.Message);
+        AssertCrossingFloor(ac, "JIGEB", 5400);
+    }
+
+    /// <summary>NOW 8's MEA/MCA crossing at JIGEB resolves to 5,400 for T487 toward ROSLN, whatever the type.</summary>
+    [Fact]
+    public void Now8_SymbolicCrossingAtJigeb_ResolvesTo5400ViaT487TowardRosln()
+    {
+        AircraftState ac = Spawn("KNOW", "I S P 8 JIGEB.T487.ROSLN C172");
+        var request = OdpRequest.From(ac);
+        OdpProcedure? clause = OdpRouteResolver.Judge(request, new OdpDeparture("8", null)).Clause;
+        Assert.NotNull(clause);
+        OdpPath? path = OdpGroupSelector.Select(request, clause, request.Airport, out _);
+        Assert.NotNull(path);
+        var query = new OdpAltitudeQuery(["JIGEB", "T487", "ROSLN"], null, request.Airport);
+
+        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown);
+
+        Assert.Null(unknown);
+        Assert.NotNull(resolved);
+        Assert.Equal([new OdpResolvedCrossing("JIGEB", 5400)], resolved.Crossings);
+    }
+
+    /// <summary>
+    /// LMO 29 crosses GLL at or above the MEA/MCA for the route of flight: V220 toward NIWOT gives the MEA 17,000 (MCA 14,500), which
+    /// a C172's still-air climb does not reach by GLL, and no climb hold is published there.
+    /// </summary>
+    [Fact]
+    public void Lmo29_C172ViaV220_IsRefusedUnableToCrossGll()
+    {
+        AircraftState ac = Spawn("KLMO", "I S P 29 GLL.V220.NIWOT C172");
+
+        AssertRefused(ac, "CTO ODP29", $"Unable to cross GLL at or above 17,000 on the runway 29 obstacle departure at {AirportOf(ac)}", null);
+    }
+
+    [Fact]
+    public void Lmo29_B738ViaV220_IsCleared()
+    {
+        AircraftState ac = Spawn("KLMO", "I L J 29 GLL.V220.NIWOT B738");
+
+        CommandResult result = Cto(ac, "CTO ODP29", null);
+
+        Assert.True(result.Success, result.Message);
+        AssertCrossingFloor(ac, "GLL", 17000);
+    }
+
+    /// <summary>V4 toward HOYTT gives 7,000 at GLL, which the C172 reaches.</summary>
+    [Fact]
+    public void Lmo29_C172ViaV4_IsCleared()
+    {
+        AircraftState ac = Spawn("KLMO", "I S P 29 GLL.V4.HOYTT C172");
+
+        CommandResult result = Cto(ac, "CTO ODP29", null);
+
+        Assert.True(result.Success, result.Message);
+        AssertCrossingFloor(ac, "GLL", 7000);
+    }
+
+    /// <summary>
+    /// SIY 17 departs MOG at or above the MEA, which no airway gives there: the altitude the clearance gives (CTO ODP17 110 is
+    /// 11,000) stands in for it. The C172 cannot reach it in the 2.7 NM to MOG, but the published hold at MOG climbs to it, so the
+    /// clearance flies with the hold raised to 11,000 and no crossing floor.
+    /// </summary>
+    [Fact]
+    public void Siy17_C172_HoldPublishedAtMog_IsClearedThoughShort()
+    {
+        AircraftState ac = Spawn("KSIY", "I S P 17 MOG C172");
+
+        CommandResult result = Cto(ac, "CTO ODP17 110", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        ProcedureLeg hold = Assert.Single(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
+        Assert.Equal("MOG", hold.FixName);
+        Assert.Equal(11000, hold.TargetAltitudeFt);
+        Assert.DoesNotContain(legs, l => l.CrossingAtOrAboveFt is not null);
+    }
+
+    /// <summary>
+    /// SIY 17 with CTO ODP17 140: the crossing at MOG, 14,000, raises the published hold at MOG to 14,000, above the C172's
+    /// 13,000 ft ceiling, so the hold cannot make the crossing (AIM 5-2-9.e.6) and the clearance is refused.
+    /// </summary>
+    [Fact]
+    public void Siy17_C172_HoldAboveItsCeiling_IsRefused()
+    {
+        AircraftState ac = Spawn("KSIY", "I S P 17 MOG C172");
+
+        AssertRefused(ac, "CTO ODP17 140", $"Unable to cross MOG at or above 14,000 on the runway 17 obstacle departure at {AirportOf(ac)}", null);
+    }
+
+    private static void AssertCrossingFloor(AircraftState ac, string fix, int feet)
+    {
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.CrossingAtOrAboveFt is not null);
+        Assert.Equal(fix, leg.FixName);
+        Assert.Equal(feet, leg.CrossingAtOrAboveFt);
+    }
+
     [Fact]
     public void ProcedureLegDto_RoundTripsOnCourseTurnAndJoinsRouteAhead()
     {

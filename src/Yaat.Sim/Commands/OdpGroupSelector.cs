@@ -22,6 +22,15 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
 
     /// <summary>Each leg's speed limit, in leg order (<see cref="OdpSpeedLimits.Assign"/>); empty, or null at a leg, for none.</summary>
     internal IReadOnlyList<ProcedureSpeedLimit?> SpeedLimits { get; init; } = [];
+
+    /// <summary>The clause's crossings at their altitudes for the filed route (<see cref="OdpMinimumAltitudes.ResolveCrossings"/>).</summary>
+    internal IReadOnlyList<OdpResolvedCrossing> Crossings { get; init; } = [];
+
+    /// <summary>
+    /// Each leg's crossing floor, in leg order: the crossing at the fix of the last leg ending there, null at every other leg and
+    /// wherever a climb hold at that fix is flown (<see cref="OdpRouteResolver.WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
+    /// </summary>
+    internal IReadOnlyList<int?> CrossingFloors { get; init; } = [];
 }
 
 /// <summary>

@@ -8,14 +8,16 @@ namespace Yaat.Sim.Commands;
 /// The altitudes an obstacle departure's legs climb to for the filed route: a route altitude whose route matches the route after
 /// the leg's fix (airway, then direction by the 90 degree rule), else the leg's own, a symbol (MEA, MCA, MOCA) resolved by the
 /// MEA rule from the airway minimums of the segment the route leaves the fix by. A leg's MEA/MCA no airway gives (a direct route)
-/// stands in as the altitude the clearance gives, else the MVA at the leg's fix rounded up to the next 1,000 ft.
+/// stands in as the altitude the clearance gives, else the MVA at the leg's fix rounded up to the next 1,000 ft. A clause's
+/// crossings resolve by the same rule; a symbolic route altitude is not resolved.
 /// </summary>
 internal static class OdpMinimumAltitudes
 {
     /// <summary>
     /// <paramref name="path"/> with every leg's at-or-above altitude resolved; null with <paramref name="unknown"/> naming the
-    /// symbol and its fix when one is not known for the route (no airway, no altitude given, no MVA at the fix), or a crossing
-    /// or route altitude is symbolic. The legs resolved from the MVA are the path's <see cref="OdpPath.MvaClimbs"/>, in order.
+    /// symbol and its fix when one is not known for the route (no airway, no altitude given, no MVA at the fix), a crossing's is
+    /// not (<see cref="ResolveCrossings"/>), or a route altitude is symbolic. The legs resolved from the MVA are the path's
+    /// <see cref="OdpPath.MvaClimbs"/>, in order; its crossings are <see cref="OdpPath.Crossings"/>.
     /// </summary>
     internal static OdpPath? Resolve(OdpProcedure clause, OdpPath path, OdpAltitudeQuery query, out (string Symbol, string? Fix)? unknown)
     {
@@ -45,8 +47,18 @@ internal static class OdpMinimumAltitudes
             }
         }
 
+        return Completed(clause, path with { Altitudes = altitudes, MvaClimbs = mvaClimbs }, query, out unknown);
+    }
+
+    /// <summary>
+    /// <paramref name="path"/> with the clause's crossings resolved (<see cref="ResolveCrossings"/>); null with
+    /// <paramref name="unknown"/> naming a symbolic route altitude, which nothing resolves yet, or a crossing no rule gives.
+    /// </summary>
+    private static OdpPath? Completed(OdpProcedure clause, OdpPath path, OdpAltitudeQuery query, out (string Symbol, string? Fix)? unknown)
+    {
         unknown = SymbolicElsewhere(clause);
-        return (unknown is null) ? path with { Altitudes = altitudes, MvaClimbs = mvaClimbs } : null;
+        IReadOnlyList<OdpResolvedCrossing>? crossings = (unknown is null) ? ResolveCrossings(clause, query, out unknown) : null;
+        return (crossings is null) ? null : path with { Crossings = crossings };
     }
 
     /// <summary>
@@ -65,14 +77,79 @@ internal static class OdpMinimumAltitudes
             return (given, null);
         }
 
-        NavigationDatabase navDb = NavigationDatabase.Instance;
-        if ((navDb.ResolveFixOrFrd(fix) is not { } at) || (MvaAt(new LatLon(at.Lat, at.Lon), query.Airport) is not { } mva))
+        if (MvaAtFix(fix, query.Airport) is not { } mva)
         {
             return (null, null);
         }
 
         int rounded = RoundUpToThousand(mva);
         return (rounded, new OdpMvaClimb(index, fix, mva, rounded));
+    }
+
+    /// <summary>The MVA at the fix (<see cref="MvaAt"/>); null when the fix is not known or no MVA is charted there.</summary>
+    private static int? MvaAtFix(string fix, string airport)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        return (navDb.ResolveFixOrFrd(fix) is { } at) ? MvaAt(new LatLon(at.Lat, at.Lon), airport) : null;
+    }
+
+    /// <summary>
+    /// The clause's crossings at their altitudes for the filed route, by the rule a leg's altitude is resolved by: a crossing's
+    /// feet, else its symbol from the airway minimums of the segment the route leaves its fix by, else for an MEA/MCA the altitude
+    /// the clearance gives, else the MVA at its fix rounded up to the next 1,000 ft (<see cref="StandIn"/>, with no climb of its
+    /// own: a leg's climb at the same fix is the one notice). Null with <paramref name="unknown"/> naming the first symbol none
+    /// of these gives, and its fix.
+    /// </summary>
+    internal static IReadOnlyList<OdpResolvedCrossing>? ResolveCrossings(
+        OdpProcedure clause,
+        OdpAltitudeQuery query,
+        out (string Symbol, string? Fix)? unknown
+    )
+    {
+        unknown = null;
+        List<OdpResolvedCrossing> resolved = [];
+        foreach (OdpCrossingEntry crossing in clause.Crossings)
+        {
+            if ((crossing.Fix is not { } fix) || (crossing.AtOrAbove is not { } above))
+            {
+                continue;
+            }
+
+            if ((above.Feet ?? SymbolAltitude(clause, above.Symbol, fix, query)) is not { } feet)
+            {
+                unknown = (above.Symbol ?? "MEA", fix);
+                return null;
+            }
+
+            resolved.Add(new OdpResolvedCrossing(fix, feet));
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
+    /// A crossing's symbol at <paramref name="fix"/>: the airway minimum it names for the filed route, else for an MEA/MCA the
+    /// altitude the clearance gives, else the MVA at the fix rounded up; null when none is known.
+    /// </summary>
+    private static int? SymbolAltitude(OdpProcedure clause, string? symbol, string fix, OdpAltitudeQuery query)
+    {
+        if (symbol is null)
+        {
+            return null;
+        }
+
+        (string? airway, string? toward) = AfterFix(query.Route, fix);
+        if (Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) is { } minimum)
+        {
+            return minimum;
+        }
+
+        if (!NamesMeaOrMca(symbol))
+        {
+            return null;
+        }
+
+        return query.GivenAltitudeFt ?? ((MvaAtFix(fix, query.Airport) is { } mva) ? RoundUpToThousand(mva) : null);
     }
 
     private static bool NamesMeaOrMca(string symbol) => symbol.Split('/').Any(part => (Same(part.Trim(), "MEA")) || (Same(part.Trim(), "MCA")));
@@ -108,17 +185,14 @@ internal static class OdpMinimumAltitudes
     /// <summary>The altitude rounded up to the next 1,000 ft; an exact thousand stays.</summary>
     internal static int RoundUpToThousand(int feet) => (feet + 999) / 1000 * 1000;
 
-    /// <summary>The first symbolic crossing or route altitude, which nothing resolves yet; null when there is none.</summary>
+    /// <summary>The first symbolic route altitude, which nothing resolves yet; null when there is none.</summary>
     private static (string Symbol, string? Fix)? SymbolicElsewhere(OdpProcedure clause)
     {
-        IEnumerable<(string? Symbol, string? Fix)> symbols = clause
-            .Crossings.Select(c => (c.AtOrAbove?.Symbol, c.Fix))
-            .Concat(clause.RouteAltitudes.Select(r => (r.AtOrAbove?.Symbol, r.Fix)));
-        foreach ((string? symbol, string? fix) in symbols)
+        foreach (OdpRouteAltitudeEntry entry in clause.RouteAltitudes)
         {
-            if (symbol is not null)
+            if (entry.AtOrAbove?.Symbol is { } symbol)
             {
-                return (symbol, fix);
+                return (symbol, entry.Fix);
             }
         }
 
@@ -261,3 +335,6 @@ internal sealed record OdpAltitudeQuery(string[] Route, int? GivenAltitudeFt, st
 /// the altitude climbed to.
 /// </summary>
 internal sealed record OdpMvaClimb(int LegIndex, string Fix, int MvaFt, int AltitudeFt);
+
+/// <summary>A clause crossing at its altitude for the filed route: the fix, and the feet it is crossed at or above.</summary>
+internal sealed record OdpResolvedCrossing(string Fix, int AltitudeFt);

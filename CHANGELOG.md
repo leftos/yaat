@@ -4,7 +4,7 @@
 
 ### Added
 
-- CTO ODP{rwy} and VCOA{rwy} fly obstacle departures or visual climbs anywhere with their speed limits, take a TL/TR turn, and refuse types too fast.
+- CTO ODP{rwy} and VCOA{rwy} fly obstacle departures or visual climbs with their speed limits, take a TL/TR turn, and refuse types that cannot make them.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 - In vStrips, holding the left mouse button still on a strip or empty rack for half a second opens its menu, as a long-press does on touch.

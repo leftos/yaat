@@ -67,6 +67,18 @@ public class OdpAvailabilityTests
         Assert.Null(check.Refusal);
     }
 
+    /// <summary>As CtoOdpTests.Lmo29_C172ViaV220_IsRefusedUnableToCrossGll: the offer is refused with the clearance's text.</summary>
+    [Fact]
+    public void Lmo29_C172ViaV220_OfferRefusalMatchesTheClearance()
+    {
+        AircraftState ac = Spawn("KLMO", "I S P 29 GLL.V220.NIWOT C172");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "29");
+
+        Assert.False(check.Accepted);
+        Assert.Equal($"Unable to cross GLL at or above 17,000 on the runway 29 obstacle departure at {AirportOf(ac)}", check.Refusal);
+    }
+
     /// <summary>As CtoOdpTests' KAUN 7 cases: <c>CTO ODP7</c> flies the YUBBA1 departure.</summary>
     [Fact]
     public void Auburn7_Referral_IsAccepted_NamingYubba1()

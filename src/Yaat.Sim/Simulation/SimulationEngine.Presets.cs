@@ -895,6 +895,10 @@ public sealed partial class SimulationEngine
 
         PresetOverride?.Invoke(loaded);
 
+        // A preset is judged before the aircraft's first tick: its declination is the session's from the start, so a preset
+        // judged by it (CTO ODP's climb prediction) replays the same on any day.
+        FlightPhysics.RefreshDeclinationCache(loaded.State, scenario.MagneticModelDateUtc);
+
         // Backstop for filed flight plans missing a destination: fall back to the
         // scenario's primary airport so arrivals show up in STARS arrival lists.
         // Skipped for cold-call aircraft (HasFlightPlan == false) — those must

@@ -69,6 +69,9 @@ public sealed class RunwayInfo
     public double EndLatitude => IsEnd1 ? Lat2 : Lat1;
     public double EndLongitude => IsEnd1 ? Lon2 : Lon1;
 
+    /// <summary>The elevation in feet MSL of the far end (<see cref="EndLatitude"/>, <see cref="EndLongitude"/>): a departure's DER.</summary>
+    public double EndElevationFt => IsEnd1 ? Elevation2Ft : Elevation1Ft;
+
     /// <summary>
     /// Physical pavement length (feet), threshold to threshold. Derived from the two ends' coordinates
     /// rather than stored, so it cannot drift from the geometry every other calculation uses, and it is

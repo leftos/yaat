@@ -627,6 +627,8 @@ public static class SnapshotSchemaMigrator
         // V62 (no bump): OdpDepartureDto.Turn and VcoaDepartureDto.Turn, the controller's TL/TR; absent reads as no direction.
         //   DepartureProcedurePhaseDto.DirectTurnPending, a DF leg's published turn still to fly; absent reads false.
 
+        // V62 (no bump): ProcedureLegDto.CrossingAtOrAboveFt, an ODP crossing floor at the leg's fix; absent reads null.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

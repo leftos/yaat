@@ -149,6 +149,7 @@ internal static class ProcedureLegResolver
             // Deduplicate an adjacent repeat of the same fix.
             if (result.Count > 0 && string.Equals(result[^1].FixName, leg.FixIdentifier, StringComparison.OrdinalIgnoreCase))
             {
+                result[^1] = WithCrossingOf(result[^1], leg);
                 previousFixPos = fixPos;
                 continue;
             }
@@ -221,10 +222,20 @@ internal static class ProcedureLegResolver
 
     /// <summary>
     /// <paramref name="built"/> with the obstacle departure rules its CIFP leg carries (its speed limit,
-    /// <see cref="CifpLeg.OdpSpeedLimit"/>); <paramref name="built"/> itself when it carries none.
+    /// <see cref="CifpLeg.OdpSpeedLimit"/>, and its crossing floor, <see cref="CifpLeg.OdpCrossingAtOrAboveFt"/>);
+    /// <paramref name="built"/> itself when it carries neither.
     /// </summary>
     private static ProcedureLeg WithOdpRules(ProcedureLeg built, CifpLeg leg) =>
-        (leg.OdpSpeedLimit is null) ? built : new ProcedureLeg(built) { SpeedLimit = leg.OdpSpeedLimit };
+        ((leg.OdpSpeedLimit is null) && (leg.OdpCrossingAtOrAboveFt is null))
+            ? built
+            : new ProcedureLeg(built) { SpeedLimit = leg.OdpSpeedLimit, CrossingAtOrAboveFt = leg.OdpCrossingAtOrAboveFt };
+
+    /// <summary>
+    /// The kept leg of an adjacent repeat of its fix with the dropped CIFP leg's crossing floor (<see cref="CifpLeg.OdpCrossingAtOrAboveFt"/>),
+    /// which belongs on the last leg ending at the fix; the kept leg itself when the dropped one carries none.
+    /// </summary>
+    private static ProcedureLeg WithCrossingOf(ProcedureLeg kept, CifpLeg dropped) =>
+        (dropped.OdpCrossingAtOrAboveFt is { } floor) ? new ProcedureLeg(kept) { CrossingAtOrAboveFt = floor } : kept;
 
     /// <summary>
     /// An HA leg as a <see cref="ProcedureLegType.HoldToAltitude"/> when an <paramref name="airport"/> is given: the hold fix, the

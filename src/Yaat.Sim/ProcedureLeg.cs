@@ -113,6 +113,7 @@ public sealed class ProcedureLeg
         CrossingCourseMagnetic = source.CrossingCourseMagnetic;
         AirportId = source.AirportId;
         SpeedLimit = source.SpeedLimit;
+        CrossingAtOrAboveFt = source.CrossingAtOrAboveFt;
     }
 
     public required ProcedureLegType Type { get; init; }
@@ -217,6 +218,13 @@ public sealed class ProcedureLeg
     /// </summary>
     public ProcedureSpeedLimit? SpeedLimit { get; init; }
 
+    /// <summary>
+    /// An obstacle departure crossing at this leg's fix: the altitude in feet the procedure crosses it at or above ("cross GLL at
+    /// or above the MEA/MCA for the route of flight"), resolved for the filed route; null on every other leg, and where a climb
+    /// hold at the fix is flown, which leaves the fix at or above it.
+    /// </summary>
+    public int? CrossingAtOrAboveFt { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -262,6 +270,7 @@ public sealed class ProcedureLeg
             CrossingCourseMagnetic = CrossingCourseMagnetic,
             AirportId = AirportId,
             SpeedLimit = SpeedLimitDto(SpeedLimit),
+            CrossingAtOrAboveFt = CrossingAtOrAboveFt,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -310,6 +319,7 @@ public sealed class ProcedureLeg
             CrossingCourseMagnetic = dto.CrossingCourseMagnetic,
             AirportId = dto.AirportId,
             SpeedLimit = SpeedLimitOf(dto.SpeedLimit),
+            CrossingAtOrAboveFt = dto.CrossingAtOrAboveFt,
         };
 
     private static ProcedureSpeedLimitDto? SpeedLimitDto(ProcedureSpeedLimit? limit) =>
