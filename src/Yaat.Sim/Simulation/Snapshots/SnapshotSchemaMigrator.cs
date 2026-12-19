@@ -617,6 +617,13 @@ public static class SnapshotSchemaMigrator
         // V62 (no bump): ProcedureLegDto.SpeedLimit, an obstacle departure leg's speed limit and its end; absent reads as none,
         //   as pre-change legs flew.
 
+        // V62 (no bump): DepartureProcedurePhaseDto SpeedLimitKts/PriorSpeedCeilingKts/SpeedLimitEndedLeg/SpeedLimitAltitudeReached, the
+        //   obstacle departure speed limit held in flight, each written only when set; absent reads as none held, as pre-change phases flew.
+
+        // V62 (no bump): DepartureProcedurePhaseDto.OwnedSpeedCeilingKts, the speed ceiling the limit's hold wrote while it is its own;
+        //   InitialClimbPhaseDto OdpSpeedLimitKts/OdpPriorSpeedCeilingKts/OdpOwnedSpeedCeilingKts/OdpSpeedLimitCancelled, the same hold
+        //   from liftoff. Each written only when set; absent reads as a ceiling not owned and no limit held, as pre-change phases flew.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

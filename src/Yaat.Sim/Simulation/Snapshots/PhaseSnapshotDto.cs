@@ -1833,6 +1833,22 @@ public sealed class InitialClimbPhaseDto : PhaseDto
     public List<ProcedureLegDto>? DepartureProcedureLegs { get; init; }
     public bool ProceduralDeparture { get; init; }
 
+    /// <summary>The obstacle departure speed limit held from liftoff, knots; written only while one is held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OdpSpeedLimitKts { get; init; }
+
+    /// <summary>The speed ceiling found when the limit was first held, put back when it ends; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OdpPriorSpeedCeilingKts { get; init; }
+
+    /// <summary>The speed ceiling the limit's hold wrote, while that ceiling is its own; written only while it is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OdpOwnedSpeedCeilingKts { get; init; }
+
+    /// <summary>A lateral instruction took the aircraft off the obstacle departure before it started; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OdpSpeedLimitCancelled { get; init; }
+
     /// <summary>
     /// The departure turn gate altitude (MSL) the phase computed at its start for every departure with a runway: field + 400 ft
     /// IFR, field + pattern altitude - 300 ft VFR. Null with no runway, and in a snapshot taken before the field existed: the
@@ -2738,6 +2754,26 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// <summary>The climb-over-airport leg has reached its altitude and flies to cross the field; written only when true.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? VcoaCrossing { get; init; }
+
+    /// <summary>The obstacle departure speed limit held as the speed ceiling, knots; written only while one is held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? SpeedLimitKts { get; init; }
+
+    /// <summary>The speed ceiling found when the limit was first held, put back when it ends; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PriorSpeedCeilingKts { get; init; }
+
+    /// <summary>The speed ceiling the limit's hold wrote, while that ceiling is its own; written only while it is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OwnedSpeedCeilingKts { get; init; }
+
+    /// <summary>The leg whose "established" speed limit has ended; written only once one has.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpeedLimitEndedLeg { get; init; }
+
+    /// <summary>An altitude speed limit's altitude has been reached; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SpeedLimitAltitudeReached { get; init; }
 }
 
 /// <summary>

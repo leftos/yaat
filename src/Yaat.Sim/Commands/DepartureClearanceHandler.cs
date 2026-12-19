@@ -2878,7 +2878,7 @@ internal static class DepartureClearanceHandler
                 continue;
             }
 
-            phases.Phases[i] = new InitialClimbPhase
+            var rebuilt = new InitialClimbPhase
             {
                 Departure = climb.Departure,
                 AssignedAltitude = climb.AssignedAltitude,
@@ -2891,6 +2891,8 @@ internal static class DepartureClearanceHandler
                 IsVfr = aircraft.FlightPlan.IsVfr,
                 CruiseAltitude = aircraft.FiledCruiseAltitudeFt ?? 0,
             };
+            rebuilt.TakeOverSpeedLimitHold(climb);
+            phases.Phases[i] = rebuilt;
         }
     }
 
@@ -2942,6 +2944,8 @@ internal static class DepartureClearanceHandler
             IsVfr = aircraft.FlightPlan.IsVfr,
             CruiseAltitude = aircraft.FiledCruiseAltitudeFt ?? 0,
         };
+        // A rebuild after liftoff keeps the obstacle departure speed limit the takeoff holds.
+        newClimb.TakeOverSpeedLimitHold(existing);
 
         for (int i = 0; i < aircraft.Phases.Phases.Count; i++)
         {

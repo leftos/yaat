@@ -4,7 +4,7 @@
 
 ### Added
 
-- CTO ODP{rwy} and CTO VCOA{rwy} fly a runway's obstacle departure or visual climb in every ARTCC, refusing a type too fast for its speed limit.
+- CTO ODP{rwy} and CTO VCOA{rwy} fly a runway's obstacle departure or visual climb in every ARTCC, holding its speed limits and refusing types or speeds too fast for them.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 - In vStrips, holding the left mouse button still on a strip or empty rack for half a second opens its menu, as a long-press does on touch.

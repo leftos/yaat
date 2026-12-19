@@ -379,14 +379,13 @@ internal static class FlightCommandHandler
             return ApplyTaxiSpeed(cmd, aircraft);
         }
 
-        // The pilot refuses a speed on the approach in two places: inside the final gate ON FINAL per §5-7-1.b.4 (the
-        // published FAF or 5 nm, whichever is closer; only arrivals on
-        // an approach / cleared to land are gated — a departure, which also carries an AssignedRunway, and a go-around
-        // climbing out are not), and above 200 KIAS in a procedure turn (AIM 5-4-9.a.3). SPEEDF (cmd.Force) is the
-        // controller override of both.
-        if (RefuseSpeedOnTheApproach(cmd, aircraft) is { } onTheApproach)
+        // The pilot refuses a speed in three places: inside the final gate ON FINAL per §5-7-1.b.4 (the published FAF or
+        // 5 nm, whichever is closer; only arrivals on an approach / cleared to land are gated — a departure, which also carries
+        // an AssignedRunway, and a go-around climbing out are not), above 200 KIAS in a procedure turn (AIM 5-4-9.a.3), and
+        // above an obstacle departure speed limit (AIM 5-2-9.h.11). SPEEDF (cmd.Force) is the controller override of all three.
+        if (RefuseSpeedAboveAProcedureCap(cmd, aircraft) is { } aboveACap)
         {
-            return onTheApproach;
+            return aboveACap;
         }
 
         // ATC can't assign a helicopter below the radar-speed minimum; floor a plain SPD to it.
@@ -461,12 +460,19 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>
-    /// The pilot's refusal of a speed on the approach: inside the §5-7-1.b.4 final gate unless forced (SPEEDF), or above the
-    /// procedure turn's 200 KIAS in the turn (<see cref="RefuseAboveProcedureTurnCap"/>); null when neither applies. A forced
-    /// speed (SPEEDF) is the instructor's override and is refused by neither.
+    /// The pilot's refusal of a speed a procedure caps: inside the §5-7-1.b.4 final gate, above the procedure turn's 200 KIAS in
+    /// the turn (<see cref="RefuseAboveProcedureTurnCap"/>), or above an obstacle departure speed limit in force
+    /// (<see cref="RefuseAboveOdpSpeedLimit"/>); null when none applies. A forced speed (SPEEDF) is the instructor's override and is
+    /// refused by none.
     /// </summary>
-    private static CommandResult? RefuseSpeedOnTheApproach(SpeedCommand cmd, AircraftState aircraft) =>
-        cmd.Force ? null : (RefuseInsideFinalGate(aircraft) ?? RefuseAboveProcedureTurnCap(aircraft, cmd));
+    private static CommandResult? RefuseSpeedAboveAProcedureCap(SpeedCommand cmd, AircraftState aircraft) =>
+        cmd.Force
+            ? null
+            : (
+                RefuseInsideFinalGate(aircraft)
+                ?? RefuseAboveProcedureTurnCap(aircraft, cmd)
+                ?? RefuseAboveOdpSpeedLimit(aircraft, cmd.Speed, DepartureProcedurePhase.OdpSpeedLimitInForce(aircraft))
+            );
 
     /// <summary>
     /// "Unable, procedure turn": an exact speed or a floor above <see cref="ProcedureTurnPhase.MaxPtIasKts"/> given in the
@@ -481,6 +487,21 @@ internal static class FlightCommandHandler
             && (cmd.Speed > ProcedureTurnPhase.MaxPtIasKts)
         )
             ? new CommandResult(false, "Unable, procedure turn") { PilotUnable = PilotResponder.BuildUnable(aircraft, "procedure turn") }
+            : null;
+
+    /// <summary>
+    /// "Unable, departure procedure speed limit": a speed above the obstacle departure speed limit that binds it
+    /// (<paramref name="limit"/>: for SPD the one in force, <see cref="DepartureProcedurePhase.OdpSpeedLimitInForce"/>, whatever its
+    /// modifier; for a crossing speed the one its fix must meet), which ATC cannot cancel or amend (AIM 5-2-9.h.11). One at or below
+    /// it is flown, and outlives the limit. A forced speed (SPDN, SPEEDF) does not come here and is flown. Null with no speed, no
+    /// limit, or a speed at or below it.
+    /// </summary>
+    internal static CommandResult? RefuseAboveOdpSpeedLimit(AircraftState aircraft, int? speed, int? limit) =>
+        ((speed is { } kts) && (limit is { } bound) && (kts > bound))
+            ? new CommandResult(false, $"Unable, departure procedure speed limit {limit} knots")
+            {
+                PilotUnable = PilotResponder.BuildUnable(aircraft, $"departure procedure speed limit {limit} knots"),
+            }
             : null;
 
     /// <summary>

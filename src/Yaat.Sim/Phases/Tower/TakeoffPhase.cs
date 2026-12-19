@@ -282,7 +282,11 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         ctx.Targets.TargetAltitude = _fieldElevation + CompletionAgl;
         ctx.Targets.DesiredVerticalRate = climbRate;
         PatternWaypoints? circuit = PatternCompression.UpcomingCircuit(ctx.Aircraft.Phases);
-        ctx.Targets.TargetSpeed = PatternCompression.TakeoffClimbSpeed(circuit, ctx.AircraftType, ctx.Category);
+        ctx.Targets.TargetSpeed = Math.Min(
+            PatternCompression.TakeoffClimbSpeed(circuit, ctx.AircraftType, ctx.Category),
+            InitialClimbPhase.LiftoffSpeedLimitKias(ctx.Aircraft.Phases) ?? double.MaxValue
+        );
+        InitialClimbPhase.HoldLiftoffSpeedLimit(ctx);
 
         // Heading remains the runway heading throughout the airborne portion of
         // TakeoffPhase. The assigned departure heading (relative turn / fly heading /
@@ -292,6 +296,19 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
     }
 
     private static bool TickAirborneClimb(double agl) => agl >= CompletionAgl;
+
+    /// <summary>A speed command airborne ends the obstacle departure speed limit hold's ownership of the speed ceiling.</summary>
+    public override void OnCommandAccepted(CanonicalCommandType cmd, PhaseContext ctx) =>
+        InitialClimbPhase.QueuedSpeedCeiling(ctx.Aircraft.Phases)?.OnCommandAccepted(cmd);
+
+    /// <summary>A takeoff cleared short of the initial climb ends the obstacle departure speed limit held from liftoff.</summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if (endStatus != PhaseStatus.Completed)
+        {
+            InitialClimbPhase.QueuedSpeedCeiling(ctx.Aircraft.Phases)?.Release(ctx);
+        }
+    }
 
     /// <summary>
     /// The pilot's unable to a PA on the runway (lining up, lined up and waiting, the takeoff roll): there is no altitude to

@@ -15,7 +15,7 @@ namespace Yaat.Sim.Phases.Tower;
 /// <c>FlightPhysics.UpdateNavigation</c>. A heading or direct-to command takes the aircraft off the
 /// procedure (the phase yields immediately).
 /// </summary>
-public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
+public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRoute
 {
     private static readonly ILogger Log = SimLog.CreateLogger("DepartureProcedurePhase");
 
@@ -141,6 +141,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
 
         _legEntryPosition = ctx.Aircraft.Position;
         ApplyActiveLegHeading(ctx);
+        ApplyLegSpeedLimit(ctx);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
@@ -174,6 +175,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         _legElapsedSeconds += ctx.DeltaSeconds;
         ProcedureLeg leg = Legs[_legIndex];
         ApplyLegAltitudeCap(ctx, leg);
+        ApplyLegSpeedLimit(ctx);
         bool sequence = leg.Type switch
         {
             ProcedureLegType.HeadingToAltitude => FlyToAltitude(ctx, leg, asTrack: false),
@@ -896,6 +898,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     private bool Finish(PhaseContext ctx)
     {
         ctx.Targets.PreferredTurnDirection = null;
+        ReleaseSpeedLimit(ctx);
         // Release any leg altitude cap — the remaining route's own crossing restrictions are
         // enforced by FlightPhysics.UpdateNavigation from here. A climb via target or a controller
         // altitude assignment outlives the coded legs, and so does the SID's published initial
@@ -1098,6 +1101,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
 
     public override void OnCommandAccepted(CanonicalCommandType cmd, PhaseContext ctx)
     {
+        SpeedCeilingHold.OnCommandAccepted(cmd);
         bool keptOnCourse = (cmd == CanonicalCommandType.OnCourse) && _onCourseKept;
         _onCourseKept = false;
 
@@ -1130,6 +1134,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             _overridden = true;
             EndClimbHold(ctx);
             EndVcoaClimb(ctx);
+            ReleaseSpeedLimit(ctx);
             ApplyAbandonedReverts(ctx);
         }
         if ((IsAltitudeFamilyCommand(cmd)) || (cmd == CanonicalCommandType.ForceAltitude))
@@ -1147,6 +1152,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     {
         EndClimbHold(ctx);
         EndVcoaClimb(ctx);
+        ReleaseSpeedLimit(ctx);
         if (!_handedOver && !_overridden)
         {
             ApplyAbandonedReverts(ctx);
@@ -1185,6 +1191,11 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
             VcoaOrbitCentre = _vcoaOrbitCentre,
             VcoaCrossing = _vcoaCrossing ? true : null,
+            SpeedLimitKts = SpeedCeilingHold.LimitKts,
+            PriorSpeedCeilingKts = SpeedCeilingHold.PriorCeiling,
+            OwnedSpeedCeilingKts = SpeedCeilingHold.OwnedCeiling,
+            SpeedLimitEndedLeg = _speedLimitEndedOnLeg,
+            SpeedLimitAltitudeReached = TrueOrNull(_speedLimitAltitudeReached),
         };
 
     public static DepartureProcedurePhase FromSnapshot(DepartureProcedurePhaseDto dto)
@@ -1208,6 +1219,9 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
         phase._vcoaOrbitCentre = dto.VcoaOrbitCentre;
         phase._vcoaCrossing = dto.VcoaCrossing ?? false;
+        phase.SpeedCeilingHold.Restore(dto.SpeedLimitKts, dto.PriorSpeedCeilingKts, dto.OwnedSpeedCeilingKts, cancelled: false);
+        phase._speedLimitEndedOnLeg = dto.SpeedLimitEndedLeg;
+        phase._speedLimitAltitudeReached = dto.SpeedLimitAltitudeReached == true;
         // Deterministic from Legs/AssignedAltitude/CruiseAltitude (all restored above) — recompute
         // rather than persist. OnStart is not called on restore.
         phase._climbCeiling = phase.ResolveClimbCeiling();

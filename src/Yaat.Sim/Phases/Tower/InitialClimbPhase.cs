@@ -89,6 +89,10 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             DepartureProcedureLegs = DepartureProcedureLegs?.Select(l => l.ToSnapshot()).ToList(),
             ProceduralDeparture = _proceduralDeparture,
             TurnGateAltitude = _turnGateAltitude,
+            OdpSpeedLimitKts = _odpSpeedCeiling.LimitKts,
+            OdpPriorSpeedCeilingKts = _odpSpeedCeiling.PriorCeiling,
+            OdpOwnedSpeedCeilingKts = _odpSpeedCeiling.OwnedCeiling,
+            OdpSpeedLimitCancelled = _odpSpeedCeiling.Cancelled ? true : null,
         };
 
     public static InitialClimbPhase FromSnapshot(InitialClimbPhaseDto dto)
@@ -123,6 +127,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         phase._rvSidActive = dto.RvSidActive;
         phase._rvSidHandoffElapsed = dto.RvSidHandoffElapsed;
         phase._proceduralDeparture = dto.ProceduralDeparture;
+        phase._odpSpeedCeiling.Restore(
+            dto.OdpSpeedLimitKts,
+            dto.OdpPriorSpeedCeilingKts,
+            dto.OdpOwnedSpeedCeilingKts,
+            dto.OdpSpeedLimitCancelled == true
+        );
         // A snapshot from before the gate was snapshotted: a still-armed deferred turn keeps its gate, anything else has none.
         phase._turnGateAltitude = dto.TurnGateAltitude ?? (dto.VfrTurnApplied ? null : dto.VfrTurnAltitude);
         return phase;
@@ -186,6 +196,60 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     /// </summary>
     public List<ProcedureLeg>? DepartureProcedureLegs { get; init; }
 
+    /// <summary>
+    /// The obstacle departure speed limit held as the speed ceiling from liftoff, handed to the
+    /// <see cref="DepartureProcedurePhase"/> at the gate (<see cref="SpawnDepartureProcedure"/>), which then holds it.
+    /// </summary>
+    private DepartureProcedurePhase.OdpSpeedCeiling _odpSpeedCeiling = new();
+
+    /// <summary>
+    /// The obstacle departure speed limit in force from liftoff, knots: the first departure procedure leg's limit of the
+    /// <see cref="InitialClimbPhase"/> in <paramref name="phases"/>; null when it flies no procedure leg, the first carries none, or
+    /// a lateral instruction took it off the procedure.
+    /// </summary>
+    internal static int? LiftoffSpeedLimitKias(PhaseList? phases) => QueuedClimb(phases)?.LiftoffLimitKias;
+
+    /// <summary>The obstacle departure speed limit hold of the <see cref="InitialClimbPhase"/> in <paramref name="phases"/>.</summary>
+    internal static DepartureProcedurePhase.OdpSpeedCeiling? QueuedSpeedCeiling(PhaseList? phases) => QueuedClimb(phases)?._odpSpeedCeiling;
+
+    /// <summary>Holds the first leg's limit as the speed ceiling at liftoff, for the initial climb that follows.</summary>
+    internal static void HoldLiftoffSpeedLimit(PhaseContext ctx) => QueuedClimb(ctx.Aircraft.Phases)?.HoldSpeedLimitFromLiftoff(ctx);
+
+    /// <summary>The departure procedure legs of the <see cref="InitialClimbPhase"/> in <paramref name="phases"/>.</summary>
+    internal static List<ProcedureLeg>? QueuedProcedureLegs(PhaseList? phases) => QueuedClimb(phases)?.DepartureProcedureLegs;
+
+    /// <summary>
+    /// Carries the obstacle departure speed limit hold over from <paramref name="replaced"/>, the pending climb this one rebuilds
+    /// (a flight plan amendment after liftoff), so a limit the takeoff holds keeps its owner; one the rebuilt climb no longer
+    /// carries is released on its first tick (<see cref="HoldSpeedLimitFromLiftoff"/>).
+    /// </summary>
+    internal void TakeOverSpeedLimitHold(InitialClimbPhase replaced) => _odpSpeedCeiling = replaced._odpSpeedCeiling;
+
+    private static InitialClimbPhase? QueuedClimb(PhaseList? phases) => phases?.Phases.OfType<InitialClimbPhase>().FirstOrDefault();
+
+    private int? LiftoffLimitKias => _odpSpeedCeiling.Cancelled ? null : FirstLegLimitKias(DepartureProcedureLegs);
+
+    private static int? FirstLegLimitKias(List<ProcedureLeg>? legs) => (legs is { Count: > 0 }) ? legs[0].SpeedLimit?.MaxKias : null;
+
+    /// <summary><paramref name="speed"/>, capped at the first departure procedure leg's speed limit, flown from liftoff.</summary>
+    private double CapToLiftoffLimit(double speed) => Math.Min(speed, LiftoffLimitKias ?? double.MaxValue);
+
+    /// <summary>
+    /// Holds the first leg's limit as the speed ceiling while the procedure is still to be flown, and releases one held when there is
+    /// none (an amended route that dropped the procedure).
+    /// </summary>
+    private void HoldSpeedLimitFromLiftoff(PhaseContext ctx)
+    {
+        if (LiftoffLimitKias is { } kts)
+        {
+            _odpSpeedCeiling.Hold(ctx, kts);
+        }
+        else
+        {
+            _odpSpeedCeiling.Release(ctx);
+        }
+    }
+
     public override void OnStart(PhaseContext ctx)
     {
         _fieldElevation = ctx.FieldElevation;
@@ -206,7 +270,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         }
 
         // Start at initial climb speed; tick-based scheduling will ramp up through altitude bands
-        double initialSpeed = AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category);
+        double initialSpeed = CapToLiftoffLimit(AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category));
         ctx.Targets.TargetSpeed = initialSpeed;
 
         // Radar vectors SID: fly published heading, defer nav route until handoff + 5s.
@@ -346,8 +410,11 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             }
         }
 
-        // Update speed target based on current altitude band
-        double appropriateSpeed = AircraftPerformance.DefaultSpeed(ctx.AircraftType, ctx.Category, ctx.Aircraft.Altitude, ctx.Targets.TargetAltitude);
+        // Update speed target based on current altitude band, under the obstacle departure speed limit held from liftoff
+        HoldSpeedLimitFromLiftoff(ctx);
+        double appropriateSpeed = CapToLiftoffLimit(
+            AircraftPerformance.DefaultSpeed(ctx.AircraftType, ctx.Category, ctx.Aircraft.Altitude, ctx.Targets.TargetAltitude)
+        );
         if (ctx.Targets.TargetSpeed is null && Math.Abs(ctx.Aircraft.IndicatedAirspeed - appropriateSpeed) > 5)
         {
             ctx.Targets.TargetSpeed = appropriateSpeed;
@@ -479,6 +546,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
     public override void OnCommandAccepted(CanonicalCommandType cmd, PhaseContext ctx)
     {
+        _odpSpeedCeiling.OnCommandAccepted(cmd);
         bool keptOnCourse = (cmd == CanonicalCommandType.OnCourse) && _onCourseKept;
         _onCourseKept = false;
         if (keptOnCourse)
@@ -516,6 +584,8 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             List<NavigationTarget>? abandoned = PendingRoute;
             _rvSidActive = false;
             _deferredTurnApplied = true;
+            // A vector cancels the obstacle departure, and its speed limit with it.
+            _odpSpeedCeiling.Cancel(ctx);
             ApplyAbandonedReverts(ctx, abandoned);
         }
     }
@@ -530,6 +600,9 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         // navigation) would then inherit the stale direction and turn the
         // long way around to the next heading.
         ctx.Targets.PreferredTurnDirection = null;
+
+        // Ended short of the departure procedure, which would hold the speed limit on: the limit ends here.
+        _odpSpeedCeiling.Release(ctx);
 
         // Ended with the route still pending (the chain cleared before its handover): the route is abandoned.
         ApplyAbandonedReverts(ctx, PendingRoute);
@@ -565,11 +638,13 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     {
         var proc = new DepartureProcedurePhase
         {
-            Legs = DepartureProcedureLegs!,
+            Legs = [.. DepartureProcedureLegs!],
             PostRoute = DepartureRoute,
             AssignedAltitude = AssignedAltitude,
             CruiseAltitude = CruiseAltitude,
+            SpeedCeilingHold = _odpSpeedCeiling,
         };
+        _odpSpeedCeiling = new DepartureProcedurePhase.OdpSpeedCeiling();
         ctx.Aircraft.Phases?.InsertAfterCurrent(proc);
         if (Log.IsEnabled(LogLevel.Debug))
         {

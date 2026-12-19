@@ -326,7 +326,8 @@ internal static class NavigationCommandHandler
                 AssignedSpeed: targets.AssignedSpeed,
                 AssignedSpeedFromMach: targets.AssignedSpeedFromMach,
                 Floor: targets.SpeedFloor,
-                Ceiling: targets.SpeedCeiling
+                // Under an obstacle departure speed limit the ceiling is the limit's, not one to restore past the fix.
+                Ceiling: DepartureProcedurePhase.CeilingUnderOdpLimit(aircraft)
             );
         }
 
@@ -768,8 +769,9 @@ internal static class NavigationCommandHandler
     /// 5 nm, whichever is closer, as a plain SPD is
     /// (7110.65 §5-7-1.b.4; a crossing with no speed is an altitude instruction and is accepted), a crossing speed the type
     /// cannot fly, and, while a SID handover is pending, a fix off the pending route or a coded-leg fix already behind the
-    /// aircraft (<see cref="RefuseOffPendingRoute"/>), and under a descend via a crossing that needs a climb
-    /// (<see cref="DescendViaClimbRefusal"/>). Null when the crossing may go ahead.
+    /// aircraft (<see cref="RefuseOffPendingRoute"/>), under a descend via a crossing that needs a climb
+    /// (<see cref="DescendViaClimbRefusal"/>), and a crossing speed above an obstacle departure speed limit at a fix the limit
+    /// binds (<see cref="RefuseCrossingAboveOdpLimit"/>). Null when the crossing may go ahead.
     /// </summary>
     private static CommandResult? RefuseCrossFix(
         CrossFixCommand cmd,
@@ -778,7 +780,7 @@ internal static class NavigationCommandHandler
         List<NavigationTarget>? pendingRoute
     )
     {
-        if (RefuseCrossingSpeed(aircraft, ctx, cmd.Speed, cmd.Altitude) is { } speedRefused)
+        if ((RefuseCrossingSpeed(aircraft, ctx, cmd.Speed, cmd.Altitude) ?? RefuseCrossingAboveOdpLimit(cmd, aircraft)) is { } speedRefused)
         {
             return speedRefused;
         }
@@ -795,6 +797,14 @@ internal static class NavigationCommandHandler
 
         return DescendViaClimbRefusal(cmd, aircraft);
     }
+
+    /// <summary>
+    /// "Unable, departure procedure speed limit": a crossing speed above the obstacle departure speed limit the crossing must meet
+    /// (<see cref="DepartureProcedurePhase.OdpLimitForCrossingAt"/>), which it would amend (AIM 5-2-9.h.11), named in the unable.
+    /// One at a fix beyond every limit is accepted: a limit still held caps the speed until it releases.
+    /// </summary>
+    private static CommandResult? RefuseCrossingAboveOdpLimit(CrossFixCommand cmd, AircraftState aircraft) =>
+        FlightCommandHandler.RefuseAboveOdpSpeedLimit(aircraft, cmd.Speed, DepartureProcedurePhase.OdpLimitForCrossingAt(aircraft, cmd.FixName));
 
     /// <summary>
     /// Refuses as unable, under a descend via, an "at" or at-or-above crossing whose floor lies above the present altitude.

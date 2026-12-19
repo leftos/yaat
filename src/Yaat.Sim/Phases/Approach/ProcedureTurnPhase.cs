@@ -404,7 +404,7 @@ public sealed class ProcedureTurnPhase : Phase
     {
         // A forced speed above the cap is flown. Who imposed a ceiling still standing is left as it was, so OnEnd releases
         // the right one.
-        if (ForcedSpeedOverridesCap(ctx.Targets))
+        if (ForcedSpeedOverridesCap(ctx.Targets, MaxPtIasKts))
         {
             return;
         }
@@ -419,14 +419,15 @@ public sealed class ProcedureTurnPhase : Phase
     /// <summary>
     /// A forced speed the cap would override: SPDN (<see cref="ControlTargets.SpeedLimitsLifted"/>), or SPEEDF
     /// (<see cref="ControlTargets.SpeedOverridesFinalGate"/>) whose floor, or whose exact assignment, is above
-    /// <see cref="MaxPtIasKts"/>. The assignment is read, not <see cref="ControlTargets.TargetSpeed"/>, which physics retires
-    /// on arrival; an assignment that is a ceiling (the ceiling still equal to it) needs no more than the cap.
+    /// <paramref name="cap"/> (<see cref="MaxPtIasKts"/> in a procedure turn). The assignment is read, not
+    /// <see cref="ControlTargets.TargetSpeed"/>, which physics retires on arrival; an assignment that is a ceiling (the ceiling still
+    /// equal to it) needs no more than the cap.
     /// </summary>
-    private static bool ForcedSpeedOverridesCap(ControlTargets targets) =>
+    internal static bool ForcedSpeedOverridesCap(ControlTargets targets, double cap) =>
         targets.SpeedLimitsLifted
         || (
             targets.SpeedOverridesFinalGate
-            && ((targets.SpeedFloor > MaxPtIasKts) || ((targets.AssignedSpeed > MaxPtIasKts) && (targets.SpeedCeiling != targets.AssignedSpeed)))
+            && ((targets.SpeedFloor > cap) || ((targets.AssignedSpeed > cap) && (targets.SpeedCeiling != targets.AssignedSpeed)))
         );
 
     /// <summary>
