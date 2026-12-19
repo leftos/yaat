@@ -765,6 +765,8 @@ internal static class NavigationCommandHandler
         aircraft.Phases?.CurrentPhase is IPendingDepartureRoute { PendingRoute: { } pending } ? pending : null;
 
     /// <summary>
+    /// First, an "at" or at-or-above crossing the aircraft would climb to above its type's ceiling
+    /// (<see cref="RefuseCrossingAboveCeiling"/>). Then:
     /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside the final approach fix or
     /// 5 nm, whichever is closer, as a plain SPD is
     /// (7110.65 §5-7-1.b.4; a crossing with no speed is an altitude instruction and is accepted), a crossing speed the type
@@ -780,9 +782,16 @@ internal static class NavigationCommandHandler
         List<NavigationTarget>? pendingRoute
     )
     {
-        if ((RefuseCrossingSpeed(aircraft, ctx, cmd.Speed, cmd.Altitude) ?? RefuseCrossingAboveOdpLimit(cmd, aircraft)) is { } speedRefused)
+        if (
+            (
+                RefuseCrossingAboveCeiling(cmd, aircraft)
+                ?? RefuseCrossingSpeed(aircraft, ctx, cmd.Speed, cmd.Altitude)
+                ?? RefuseCrossingAboveOdpLimit(cmd, aircraft)
+            ) is
+            { } refused
+        )
         {
-            return speedRefused;
+            return refused;
         }
 
         if ((pendingRoute is null) && (RefusePassedRouteFix(aircraft, cmd.FixName) is { } passed))
@@ -797,6 +806,13 @@ internal static class NavigationCommandHandler
 
         return DescendViaClimbRefusal(cmd, aircraft);
     }
+
+    /// <summary>
+    /// "Unable 15000, maximum altitude 13000": an "at" or at-or-above crossing above the type's ceiling
+    /// (<see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>). An at-or-below bound is never refused.
+    /// </summary>
+    private static CommandResult? RefuseCrossingAboveCeiling(CrossFixCommand cmd, AircraftState aircraft) =>
+        (cmd.AltType == CrossFixAltitudeType.AtOrBelow) ? null : FlightCommandHandler.RefuseAboveCeiling(aircraft, cmd.Altitude);
 
     /// <summary>
     /// "Unable, departure procedure speed limit": a crossing speed above the obstacle departure speed limit the crossing must meet
@@ -2425,6 +2441,11 @@ internal static class NavigationCommandHandler
 
     internal static CommandResult DispatchClimbVia(ClimbViaCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
+        if (RefuseClimbViaAboveCeiling(cmd, aircraft, ctx) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         // "Climb via the [SID]" only requires the SID to be in the cleared route (AIM 5-2-9). If no SID
         // is active yet — e.g. the aircraft was given runway heading (CTO RH) or vectored off and then
         // re-cleared DCT to a downstream SID fix — activate the one in the filed route and overlay its
@@ -2457,6 +2478,62 @@ internal static class NavigationCommandHandler
         }
 
         return CommandDispatcher.Ok("Climb via SID");
+    }
+
+    /// <summary>
+    /// Refuses a climb via as a whole when its cleared top (<see cref="ClearedClimbViaTopFt"/>), capped at the filed cruise
+    /// altitude (<see cref="EffectiveClimbViaTopFt"/>), is above the type's ceiling
+    /// (<see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>), before anything changes. With no SID active yet
+    /// the top is judged on a snapshot copy that has the filed SID activated, as the climb via would activate it; with none to
+    /// activate nothing is refused here. Null when the climb via may go ahead.
+    /// </summary>
+    internal static CommandResult? RefuseClimbViaAboveCeiling(ClimbViaCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (FlightCommandHandler.CeilingFt(aircraft) is null)
+        {
+            return null;
+        }
+
+        AircraftState judged = aircraft;
+        if ((cmd.Altitude is null) && (aircraft.Procedure.ActiveSidId is null))
+        {
+            judged = AircraftState.FromSnapshot(aircraft.ToSnapshot(), ctx.GroundLayout);
+            if (!TryActivateFiledSid(judged, ctx.TransmissionId))
+            {
+                return null;
+            }
+        }
+
+        return (ClearedClimbViaTopFt(cmd, judged, ctx.ArtccConfig) is { } top)
+            ? FlightCommandHandler.RefuseAboveCeiling(aircraft, EffectiveClimbViaTopFt(aircraft, top))
+            : null;
+    }
+
+    /// <summary>
+    /// The altitude a climb via to <paramref name="topFt"/> is judged on against the type's ceiling: the lesser of that top and the
+    /// filed cruise altitude (<see cref="AircraftState.FiledCruiseAltitudeFt"/>), when one was filed.
+    /// </summary>
+    internal static int EffectiveClimbViaTopFt(AircraftState aircraft, int topFt) => Math.Min(topFt, aircraft.FiledCruiseAltitudeFt ?? topFt);
+
+    /// <summary>
+    /// The climb via top a pilot is cleared to and can say unable to: <c>CVIA nnn</c>'s altitude, else the SID's TDLS top, else
+    /// the highest ceiling the SID publishes on its flown legs (<see cref="PublishedClimbViaCeilingFt"/>). Null when the top would
+    /// be <see cref="ClimbViaDefaultTopFt"/>, YAAT's stand-in for a SID that publishes no ceiling, which nobody cleared.
+    /// </summary>
+    private static int? ClearedClimbViaTopFt(ClimbViaCommand cmd, AircraftState aircraft, ArtccConfigRoot? artccConfig)
+    {
+        if (cmd.Altitude is { } assigned)
+        {
+            return assigned;
+        }
+
+        string departure = aircraft.FlightPlan.Departure ?? "";
+        if (artccConfig.GetSidTdlsTopAltitude(departure, aircraft.Procedure.ActiveSidId, FiledSidTransition(aircraft)) is { } tdls)
+        {
+            return tdls.AltitudeFt;
+        }
+
+        return (ResolveActiveSid(aircraft) is { } sid) ? PublishedClimbViaCeilingFt(sid, aircraft) : null;
     }
 
     /// <summary>
@@ -2623,13 +2700,15 @@ internal static class NavigationCommandHandler
     /// at-or-above floor on those legs sits above it; with no ceiling, or a floor above it, <see cref="ClimbViaDefaultTopFt"/>.
     /// An at-or-above is a floor under a climb via, never its top. Null when the SID cannot be resolved.
     /// </summary>
-    internal static int? PublishedClimbViaTopFt(AircraftState aircraft)
-    {
-        if (ResolveActiveSid(aircraft) is not { } sid)
-        {
-            return null;
-        }
+    internal static int? PublishedClimbViaTopFt(AircraftState aircraft) =>
+        (ResolveActiveSid(aircraft) is { } sid) ? (PublishedClimbViaCeilingFt(sid, aircraft) ?? ClimbViaDefaultTopFt) : null;
 
+    /// <summary>
+    /// The highest ceiling <paramref name="sid"/> publishes on the legs <paramref name="aircraft"/> flies (an at, a glideslope
+    /// intercept, an at-or-below, or a between's upper bound); null with none, or with an at-or-above floor on those legs above it.
+    /// </summary>
+    private static int? PublishedClimbViaCeilingFt(CifpSidProcedure sid, AircraftState aircraft)
+    {
         int ceiling = 0;
         int floor = 0;
         foreach (CifpAltitudeRestriction restriction in FlownSidLegs(sid, aircraft).Select(l => l.Altitude).OfType<CifpAltitudeRestriction>())
@@ -2644,7 +2723,7 @@ internal static class NavigationCommandHandler
             }
         }
 
-        return ((ceiling > 0) && (floor <= ceiling)) ? ceiling : ClimbViaDefaultTopFt;
+        return ((ceiling > 0) && (floor <= ceiling)) ? ceiling : null;
     }
 
     /// <summary>

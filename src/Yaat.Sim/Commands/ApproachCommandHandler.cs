@@ -93,6 +93,14 @@ public static class ApproachCommandHandler
     /// </summary>
     public static CommandResult TryClearedApproach(ClearedApproachCommand cmd, AircraftState aircraft, int transmissionId)
     {
+        if (
+            (cmd.CrossFixAltType != CrossFixAltitudeType.AtOrBelow)
+            && (FlightCommandHandler.RefuseAboveCeiling(aircraft, cmd.CrossFixAltitude) is { } refused)
+        )
+        {
+            return refused;
+        }
+
         ResolvedApproach resolved = ResolveApproach(cmd.ApproachId, cmd.AirportCode, aircraft);
         CommandResult cleared = WithApproachReadback(
             TryClearedApproachCore(cmd, aircraft, resolved, transmissionId),
@@ -964,6 +972,11 @@ public static class ApproachCommandHandler
 
     public static CommandResult TryPtac(PositionTurnAltitudeClearanceCommand cmd, AircraftState aircraft)
     {
+        if (FlightCommandHandler.RefuseAboveCeiling(aircraft, cmd.Altitude) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         ResolvedApproach resolved = ResolveApproach(cmd.ApproachId, null, aircraft);
         if (!resolved.Success)
         {

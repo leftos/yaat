@@ -404,6 +404,14 @@ internal static class DepartureClearanceHandler
         AircraftState aircraft,
         LinedUpAndWaitingPhase luaw,
         DispatchContext ctx
+    ) => FlightCommandHandler.RefuseAboveCeiling(aircraft, cto.AssignedAltitude) ?? ClearForTakeoff(cto, aircraft, luaw, ctx);
+
+    /// <summary>The takeoff clearance from position (<see cref="TryClearedForTakeoff"/>), its altitude within the type's ceiling.</summary>
+    private static CommandResult ClearForTakeoff(
+        ClearedForTakeoffCommand cto,
+        AircraftState aircraft,
+        LinedUpAndWaitingPhase luaw,
+        DispatchContext ctx
     )
     {
         if (aircraft.Phases?.AssignedRunway is not { } assignedRunway)
@@ -490,6 +498,17 @@ internal static class DepartureClearanceHandler
     /// <see cref="LineUpFromHoldShort"/>); elsewhere <see cref="ClearNamingRunway"/> has judged it.
     /// </param>
     internal static CommandResult TryDepartureClearance(
+        AircraftState aircraft,
+        DepartureRequest request,
+        DispatchContext ctx,
+        GroundCommandHandler.TaxiDispatch taxiDispatch,
+        ILogger logger
+    ) =>
+        FlightCommandHandler.RefuseAboveCeiling(aircraft, request.AssignedAltitude)
+        ?? ClearForDeparture(aircraft, request, ctx, taxiDispatch, logger);
+
+    /// <summary>A departure clearance (<see cref="TryDepartureClearance"/>), its altitude within the type's ceiling.</summary>
+    private static CommandResult ClearForDeparture(
         AircraftState aircraft,
         DepartureRequest request,
         DispatchContext ctx,
@@ -3279,6 +3298,16 @@ internal static class DepartureClearanceHandler
     /// <paramref name="validateDctFixes"/> a direct folded into it is checked against the programmed fixes first.
     /// </summary>
     internal static CommandResult TryClearedTakeoffPresent(
+        ClearedTakeoffPresentCommand ctopp,
+        AircraftState aircraft,
+        AirportGroundLayout? groundLayout,
+        bool validateDctFixes
+    ) =>
+        FlightCommandHandler.RefuseAboveCeiling(aircraft, ctopp.AssignedAltitude)
+        ?? TakeOffFromPresentPosition(ctopp, aircraft, groundLayout, validateDctFixes);
+
+    /// <summary>The takeoff from present position (<see cref="TryClearedTakeoffPresent"/>), its altitude within the type's ceiling.</summary>
+    private static CommandResult TakeOffFromPresentPosition(
         ClearedTakeoffPresentCommand ctopp,
         AircraftState aircraft,
         AirportGroundLayout? groundLayout,

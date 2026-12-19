@@ -64,6 +64,60 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
+    /// The refusal of the first command, in any block, that climbs the aircraft above its type's ceiling
+    /// (<see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>), judged by the same rule as its handler: a
+    /// conditional, queued or deferred block is judged when it is issued, as the first block is, so the whole transmission is
+    /// refused and nothing is queued. <see cref="PlanDispatchRoute"/> asks here before it routes anything. Null when every
+    /// altitude is within the ceiling.
+    /// </summary>
+    internal static CommandResult? AboveCeilingAtIssue(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        foreach (ParsedCommand cmd in compound.Blocks.SelectMany(b => b.Commands))
+        {
+            if (AboveCeilingRefusalOf(cmd, aircraft, ctx) is { } refused)
+            {
+                return WithRejectedCommand(refused, cmd);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// One command's ceiling refusal, as its handler gives it: a climb via by <see cref="NavigationCommandHandler.RefuseClimbViaAboveCeiling"/>,
+    /// every other command by the altitude it clears the aircraft to.
+    /// </summary>
+    private static CommandResult? AboveCeilingRefusalOf(ParsedCommand cmd, AircraftState aircraft, DispatchContext ctx) =>
+        (cmd is ClimbViaCommand via)
+            ? NavigationCommandHandler.RefuseClimbViaAboveCeiling(via, aircraft, ctx)
+            : FlightCommandHandler.RefuseAboveCeiling(aircraft, AltitudeCommandClimbFt(cmd) ?? ClearanceClimbFt(cmd));
+
+    /// <summary>The altitude an altitude, expedite or crossing command clears the aircraft to; null for none, or a bound at or below.</summary>
+    private static int? AltitudeCommandClimbFt(ParsedCommand cmd) =>
+        cmd switch
+        {
+            ClimbMaintainCommand { Modifier: not AltitudeAssignmentModifier.AtOrBelow } cm => cm.Altitude,
+            DescendMaintainCommand dm => dm.Altitude,
+            ExpediteCommand exp => exp.Altitude,
+            CrossFixCommand { AltType: not CrossFixAltitudeType.AtOrBelow } cfix => cfix.Altitude,
+            ConstrainedForceDirectToCommand dctf => FlightCommandHandler.HighestClimbConstraintFt(dctf),
+            _ => null,
+        };
+
+    /// <summary>The altitude a takeoff, approach or route clearance clears the aircraft to; null for none, or a bound at or below.</summary>
+    private static int? ClearanceClimbFt(ParsedCommand cmd) =>
+        cmd switch
+        {
+            ClearedForTakeoffCommand cto => cto.AssignedAltitude,
+            ClearedTakeoffPresentCommand ctopp => ctopp.AssignedAltitude,
+            PositionTurnAltitudeClearanceCommand ptac => ptac.Altitude,
+            ClearedApproachCommand { CrossFixAltType: not CrossFixAltitudeType.AtOrBelow } capp => capp.CrossFixAltitude,
+            ClearedIntoMilitaryRouteCommand { AtOrBelow: false } cmtr => cmtr.AltitudeFt,
+            ClearedOutOfMilitaryRouteCommand xmtr => xmtr.AltitudeFt,
+            _ => null,
+        };
+
+    /// <summary>
     /// Applies <paramref name="firstBlock"/> to the dry-run <paramref name="clone"/> in order, returning the first refusal or
     /// null. With <paramref name="judgeLaterAtGate"/>, every command but the block's phase-gate driver
     /// (<see cref="FindPhaseGateDriverIndex(ParsedBlock)"/>, which <see cref="DispatchWithPhase"/> has already judged) is judged at
@@ -198,9 +252,11 @@ public static partial class CommandDispatcher
     /// (<see cref="PlanDispatchRoute"/>, then the phase gate on a clone) and its context — the transmission id handed back
     /// afterwards, the boundary hold lifted as <see cref="DispatchCompoundCore"/> lifts it — so a compound an immediate dispatch
     /// applies without the dry run (a phase-transparent or in-place route, a tower command the phase gate handles) gets no refusal
-    /// here and is judged when its deferral fires, and so does every pre-gate refusal but the go-around fold's. That refusal alone
-    /// is a pure function of the typed block and is returned at issue; the others (the takeoff-clearance fold, a carried crossing)
-    /// read aircraft state such as the held-short taxiway and are judged when the deferral fires. That fire-time dispatch runs
+    /// here and is judged when its deferral fires, and so does every pre-gate refusal but the two that stand at issue
+    /// (<see cref="DispatchRoutePlan.StandsAtIssue"/>): the go-around fold's, which depends only on the typed block, and the
+    /// above-ceiling refusal, which also reads the aircraft's type, altitude and active SID, and is judged on every route. The
+    /// others (the takeoff-clearance fold, a carried crossing) read aircraft state such as the held-short taxiway and are judged
+    /// when the deferral fires. That fire-time dispatch runs
     /// under the deferred context (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and
     /// the fire-time "[Deferred] could not apply" warning stays the backstop.
     /// <para>
@@ -320,9 +376,11 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// Judges <paramref name="compound"/> on the route the dispatch would send it down. The go-around fold's refusal alone is
-    /// returned as it stands, being a pure function of the typed block; every other pre-gate refusal reads aircraft state and is
-    /// judged when the deferral fires. A conditional compound is additive and supersedes nothing on any route.
+    /// Judges <paramref name="compound"/> on the route the dispatch would send it down. A refusal that stands at issue
+    /// (<see cref="DispatchRoutePlan.StandsAtIssue"/>) is returned as it is: the go-around fold's, which depends only on the
+    /// typed block, and the above-ceiling refusal, which also reads the aircraft's type, altitude and active SID. Every other
+    /// pre-gate refusal reads aircraft state a deferral can change and is judged when the deferral fires. A conditional
+    /// compound is additive and supersedes nothing on any route.
     /// </summary>
     private static IssueJudgement JudgeOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool judgesSupersede)
     {
@@ -334,7 +392,7 @@ public static partial class CommandDispatcher
 
         return plan.Route switch
         {
-            DispatchRoute.Refused => new IssueJudgement(plan.FoldRefusal ? plan.Refusal : null, SupersededAxes.None),
+            DispatchRoute.Refused => new IssueJudgement(plan.StandsAtIssue ? plan.Refusal : null, SupersededAxes.None),
             DispatchRoute.DryRun or DispatchRoute.PhaseGate => JudgePastTheGate(plan, aircraft, judgesSupersede),
             _ => new IssueJudgement(null, judgesSupersede ? SupersededOnBypassRoute(plan, aircraft) : SupersededAxes.None),
         };

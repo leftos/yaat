@@ -175,7 +175,15 @@ internal static class FlightCommandHandler
         return CommandDispatcher.Ok($"Force heading {cmd.MagneticHeading.Degrees:000}");
     }
 
-    internal static CommandResult ApplyClimbMaintain(ClimbMaintainCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout)
+    internal static CommandResult ApplyClimbMaintain(ClimbMaintainCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout) =>
+        ((cmd.Modifier != AltitudeAssignmentModifier.AtOrBelow) ? RefuseAboveCeiling(aircraft, cmd.Altitude) : null)
+        ?? AssignAltitude(cmd, aircraft, groundLayout);
+
+    /// <summary>
+    /// A CM once judged against the type's ceiling (<see cref="ApplyClimbMaintain"/>). PA comes here directly: the altitude it
+    /// keeps is the present one, never a climb.
+    /// </summary>
+    private static CommandResult AssignAltitude(ClimbMaintainCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout)
     {
         if (cmd.Modifier != AltitudeAssignmentModifier.None)
         {
@@ -208,7 +216,7 @@ internal static class FlightCommandHandler
     {
         int altitude = ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft);
         string prev = PreviousAltitude(aircraft, altitude);
-        CommandResult result = ApplyClimbMaintain(new ClimbMaintainCommand(altitude), aircraft, groundLayout);
+        CommandResult result = AssignAltitude(new ClimbMaintainCommand(altitude), aircraft, groundLayout);
         var speech = new PilotSpeechText(
             $"maintain {PhraseologyVerbalizer.CompactAltitude(altitude)}",
             $"maintain {PhraseologyVerbalizer.AltitudeWords(altitude)}"
@@ -337,6 +345,11 @@ internal static class FlightCommandHandler
 
     internal static CommandResult ApplyDescendMaintain(DescendMaintainCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout)
     {
+        if (RefuseAboveCeiling(aircraft, cmd.Altitude) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         string prev = PreviousAltitude(aircraft, cmd.Altitude);
         CancelViaClearances(aircraft);
         aircraft.Procedure.IsExpediting = false;
@@ -488,6 +501,39 @@ internal static class FlightCommandHandler
         )
             ? new CommandResult(false, "Unable, procedure turn") { PilotUnable = PilotResponder.BuildUnable(aircraft, "procedure turn") }
             : null;
+
+    /// <summary>The type's ceiling (<see cref="AircraftPerformance.Ceiling"/>) rounded down to 100 ft; null for a type with no profile.</summary>
+    internal static int? CeilingFt(AircraftState aircraft) =>
+        (AircraftPerformance.Ceiling(aircraft.AircraftType) is { } ceiling) ? (int)(Math.Floor(ceiling / 100.0) * 100) : null;
+
+    /// <summary>
+    /// "Unable 17000, maximum altitude 13000": an altitude above the type's ceiling (<see cref="CeilingFt"/>) is refused when the
+    /// instruction is issued, before anything changes, and the pilot names the ceiling
+    /// (<see cref="PilotResponder.BuildUnableAboveCeiling"/>). Null when the altitude is at or below the ceiling, or the type has
+    /// no profile, or when the aircraft, already above it, descends to it (<see cref="AltitudeDirection.Descends"/>): only a climb above
+    /// the ceiling is refused. The callers leave out an at-or-below bound, present altitude and the force altitude, which are always flown.
+    /// </summary>
+    internal static CommandResult? RefuseAboveCeiling(AircraftState aircraft, int altitudeFt)
+    {
+        if ((CeilingFt(aircraft) is not { } ceilingFt) || (altitudeFt <= ceilingFt) || AltitudeDirection.Descends(aircraft, altitudeFt))
+        {
+            return null;
+        }
+
+        string compactCeiling = PhraseologyVerbalizer.CompactAltitude(ceilingFt);
+        return new CommandResult(false, $"Unable {PhraseologyVerbalizer.CompactAltitude(altitudeFt)}, maximum altitude {compactCeiling}.")
+        {
+            PilotUnable = PilotResponder.BuildUnableAboveCeiling(aircraft, altitudeFt, ceilingFt),
+        };
+    }
+
+    /// <summary><see cref="RefuseAboveCeiling(AircraftState, int)"/> for an altitude a command may leave out; null with none.</summary>
+    internal static CommandResult? RefuseAboveCeiling(AircraftState aircraft, int? altitudeFt) =>
+        (altitudeFt is { } feet) ? RefuseAboveCeiling(aircraft, feet) : null;
+
+    /// <summary>The highest "at" or at-or-above altitude a constrained direct-to sets; 0 when it sets none.</summary>
+    internal static int HighestClimbConstraintFt(ConstrainedForceDirectToCommand cmd) =>
+        cmd.AltitudeConstraints.Values.Where(c => c.AltType != CrossFixAltitudeType.AtOrBelow).Select(c => c.AltitudeFt).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// "Unable, departure procedure speed limit": a speed above the obstacle departure speed limit that binds it
@@ -1036,6 +1082,11 @@ internal static class FlightCommandHandler
 
     internal static CommandResult ApplyExpedite(ExpediteCommand cmd, AircraftState aircraft, AirportGroundLayout? groundLayout)
     {
+        if (RefuseAboveCeiling(aircraft, cmd.Altitude) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         // Runway-exit expedite: a just-landed aircraft (flaring/rolling-out/exiting,
         // no taxi route yet) clears the runway as fast as possible. Keyed on the
         // active landing/exit phase so it never hijacks expedite-descent on short
@@ -2023,6 +2074,11 @@ internal static class FlightCommandHandler
     /// </summary>
     private static CommandResult? RefuseConstrainedDirect(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
+        if (RefuseAboveCeiling(aircraft, HighestClimbConstraintFt(cmd)) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         if ((cmd.SpeedConstraints is { Count: > 0 }) && (RefuseInsideFinalGate(aircraft) is { } insideFinal))
         {
             return insideFinal;

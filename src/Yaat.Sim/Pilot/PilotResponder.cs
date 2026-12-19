@@ -3349,6 +3349,25 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// Pilot refusal of an altitude above the type's ceiling, naming the ceiling: "unable 17000, maximum altitude 13000". The
+    /// terminal line carries both altitudes in their compact form (<see cref="PhraseologyVerbalizer.CompactAltitude"/>), the
+    /// spoken line reads them as words (<see cref="PhraseologyVerbalizer.AltitudeWords"/>).
+    /// </summary>
+    /// <param name="aircraft">The refusing aircraft, for its spoken callsign.</param>
+    /// <param name="altitudeFt">The altitude refused.</param>
+    /// <param name="ceilingFt">The type's ceiling, the highest altitude it can fly.</param>
+    public static PilotSpeechText BuildUnableAboveCeiling(AircraftState aircraft, int altitudeFt, int ceilingFt)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string compactAltitude = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
+        string compactCeiling = PhraseologyVerbalizer.CompactAltitude(ceilingFt);
+        return new PilotSpeechText(
+            $"unable {compactAltitude}, maximum altitude {compactCeiling}.",
+            $"{spoken}, unable {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}, maximum altitude {PhraseologyVerbalizer.AltitudeWords(ceilingFt)}."
+        );
+    }
+
+    /// <summary>
     /// A pilot's unable built to be said on its own (<see cref="BuildUnable"/>, <see cref="BuildUnableSpeedLimit"/>) as a
     /// clause of a readback: without the spoken callsign that opens it and the full stop that ends it.
     /// </summary>

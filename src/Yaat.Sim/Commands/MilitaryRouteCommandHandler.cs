@@ -18,7 +18,11 @@ public static class MilitaryRouteCommandHandler
     /// §9-2-6.a "CLEARED INTO IR (designator)". Installs <see cref="MilitaryRoutePhase"/> over the
     /// span from the cleared entry point to the cleared exit point.
     /// </summary>
-    internal static CommandResult DispatchClearedInto(ClearedIntoMilitaryRouteCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    internal static CommandResult DispatchClearedInto(ClearedIntoMilitaryRouteCommand cmd, AircraftState aircraft, DispatchContext ctx) =>
+        (cmd.AtOrBelow ? null : FlightCommandHandler.RefuseAboveCeiling(aircraft, cmd.AltitudeFt)) ?? ClearInto(cmd, aircraft, ctx);
+
+    /// <summary>The clearance into a route (<see cref="DispatchClearedInto"/>), its altitude within the type's ceiling.</summary>
+    private static CommandResult ClearInto(ClearedIntoMilitaryRouteCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         MilitaryRoute? route = navDb.GetMilitaryRoute(cmd.Designator);
@@ -308,6 +312,11 @@ public static class MilitaryRouteCommandHandler
     /// </summary>
     internal static CommandResult DispatchClearedOutOf(ClearedOutOfMilitaryRouteCommand cmd, AircraftState aircraft)
     {
+        if (FlightCommandHandler.RefuseAboveCeiling(aircraft, cmd.AltitudeFt) is { } aboveCeiling)
+        {
+            return aboveCeiling;
+        }
+
         AircraftMilitaryRoute state = aircraft.MilitaryRoute;
         if (state.Designator is null)
         {

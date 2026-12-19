@@ -2994,6 +2994,10 @@ In a step led by a tower command, such as `CTO, SPD 230`, a later command the ai
 
 A queued or conditional step is judged the same way when it fires: every command of it, the first one and a step of one command included, against the aircraft's phase at that moment. A command the phase will not take refuses the step with the same text it gets when typed, nothing of the step applies, and the rest of the line is dropped. For example, `TAXI B3; AT B3 FH 270` warns `aircraft is taxiing; only HOLD/RES, CROSS, HS, SPD, or FOLLOWG apply, or issue a new TAXI — rest of transmission discarded` when the aircraft reaches B3. To give a speed with a takeoff clearance, put it in its own step: `CTO; SPD 230`.
 
+#### When the clearance is above the aircraft's ceiling
+
+A climb above the aircraft type's ceiling is refused the moment you send it, whole, wherever it sits in the line (after a `;`, behind `WAIT`, in an `AT` block or behind a takeoff clearance): nothing applies and nothing queues. The response reads `Unable 17000, maximum altitude 13000.` and the pilot says it too, in solo training aloud (from FL180 up, `Unable FL200, maximum altitude FL180.`). An altitude equal to the ceiling is flown, and a descent is never refused, so an aircraft above its ceiling can still be cleared down. The commands are listed in [COMMANDS.md](COMMANDS.md#speed-management).
+
 #### Chaining behind a hold or a follow
 
 `HOLDP`, the VFR holds (`HPPL`, `HFIXR`, …), and `FOLLOW` keep going until *you* end them — there is no natural finish for the next step to wait for. So in `HOLDP OAK 180 1M R; FH 090`, the heading cannot fly until the hold ends, and YAAT tells you so the moment you send it:

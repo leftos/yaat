@@ -677,10 +677,12 @@ public static partial class CommandDispatcher
         public CommandResult? Refusal { get; init; }
 
         /// <summary>
-        /// Whether <see cref="Refusal"/> is the go-around fold's: a pure function of the typed block, so it stands at issue
-        /// time, unlike every other pre-gate refusal, which reads aircraft state and is judged when a deferral fires.
+        /// Whether <see cref="Refusal"/> stands at issue time, so <see cref="JudgeAtIssue"/> returns it: the go-around fold's
+        /// refusal, which depends only on the typed block, and the above-ceiling refusal (<see cref="PlanAboveCeilingRefusal"/>),
+        /// which also reads the aircraft's type, altitude and active SID. Every other pre-gate refusal reads aircraft state a
+        /// deferral can change and is judged when the deferral fires.
         /// </summary>
-        public bool FoldRefusal { get; init; }
+        public bool StandsAtIssue { get; init; }
 
         public Phase? PhaseBefore { get; init; }
 
@@ -693,7 +695,20 @@ public static partial class CommandDispatcher
     /// the issue-time verdict and the dispatch cannot route a command differently.
     /// </summary>
     private static DispatchRoutePlan PlanDispatchRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx) =>
-        PlanGateOrTransparentRoute(compound, ctx) ?? PlanNoPhaseRoute(compound, aircraft, ctx) ?? PlanRewrittenRoute(compound, aircraft, ctx);
+        PlanAboveCeilingRefusal(compound, aircraft, ctx)
+        ?? PlanGateOrTransparentRoute(compound, ctx)
+        ?? PlanNoPhaseRoute(compound, aircraft, ctx)
+        ?? PlanRewrittenRoute(compound, aircraft, ctx);
+
+    /// <summary>
+    /// A transmission that climbs the aircraft above its type's ceiling in any block (<see cref="AboveCeilingAtIssue"/>) is refused
+    /// before any route is chosen, so a deferral (a leading WAIT, a give-way), a clear-in-place, the phase gate's queued blocks and
+    /// <see cref="JudgeAtIssue"/> all meet the same refusal, which stands at issue (<see cref="DispatchRoutePlan.StandsAtIssue"/>).
+    /// </summary>
+    private static DispatchRoutePlan? PlanAboveCeilingRefusal(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx) =>
+        (AboveCeilingAtIssue(compound, aircraft, ctx) is { } refusal)
+            ? new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = refusal, StandsAtIssue = true }
+            : null;
 
     /// <summary>
     /// The deferral gates and the phase-transparent routes. Phase-transparent commands (squawk, ident, say, RFIS/RTIS, etc.)
@@ -794,7 +809,7 @@ public static partial class CommandDispatcher
         (CompoundCommand foldedCompound, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldTransmission(compound);
         if (goAroundRefusal is not null)
         {
-            return new DispatchRoutePlan(DispatchRoute.Refused, foldedCompound, ctx) { Refusal = goAroundRefusal, FoldRefusal = true };
+            return new DispatchRoutePlan(DispatchRoute.Refused, foldedCompound, ctx) { Refusal = goAroundRefusal, StandsAtIssue = true };
         }
 
         compound = NormalizeCrossThenClearanceAtCrossingHold(foldedCompound, aircraft, phaseBefore, hadPendingCrossing, ctx);
