@@ -551,6 +551,264 @@ public class CtoOdpTests
         Assert.Equal(feet, leg.CrossingAtOrAboveFt);
     }
 
+    private const string Lmo29ViaV4 = "I S P 29 GLL.V4.HOYTT C172";
+    private const string UnableAtGll = "unable to cross GLL at or above 7,000, entering the hold at GLL to climb, leaving ";
+    private const string LeavingGll = "leaving GLL at ";
+    private const double LastHalfMileFt = 6650;
+
+    /// <summary>
+    /// LMO 29 via V4 crosses GLL at or above 7,000 and publishes no hold there. Put down to 6,200 a mile out, the C172 reaches GLL
+    /// low, says so, and climbs in a hold at GLL; it leaves the hold at GLL at or above 7,000, says so, and the procedure hands over.
+    /// </summary>
+    [Fact]
+    public void Lmo29_C172ArrivingLowAtGll_ClimbsInAnUnplannedHold_WithBothCalls()
+    {
+        AircraftState ac = Spawn("KLMO", Lmo29ViaV4);
+        Assert.True(Cto(ac, "CTO ODP29", null).Success);
+        var low = new LowAtGll(6200, 1.0);
+
+        FlyUntilTheProcedureHandsOver(ac, _ => { }, low.Observe, 3600);
+
+        string said = string.Join(" | ", ac.PendingWarnings);
+        _output.WriteLine($"arrived {low.ArrivedFt:F0} ft, left {low.LeftFt:F0} ft {low.LeftNm:F2} NM from GLL: {said}");
+        Assert.True(low.ArrivedFt < 7000, $"arrived at GLL at {low.ArrivedFt:F0} ft");
+        ProcedureLeg hold = Assert.IsType<ProcedureLeg>(low.Hold);
+        Assert.True(hold.UnplannedCrossingHold);
+        Assert.Equal(ProcedureLegType.HoldToAltitude, hold.Type);
+        Assert.Equal("GLL", hold.FixName);
+        Assert.Equal(TurnDirection.Right, hold.Turn);
+        Assert.Equal(7000, hold.TargetAltitudeFt);
+        Assert.Null(hold.HoldLegMinutes);
+        Assert.True(hold.JoinsRouteAhead);
+        int unable = ac.PendingWarnings.FindIndex(w => w.StartsWith(UnableAtGll, StringComparison.Ordinal));
+        int leaving = ac.PendingWarnings.FindIndex(w => w.StartsWith(LeavingGll, StringComparison.Ordinal));
+        Assert.True(unable >= 0, said);
+        Assert.Equal(7000, low.HoldTargetFt);
+        Assert.EndsWith(" for 7,000.", ac.PendingWarnings[unable], StringComparison.Ordinal);
+        Assert.True(leaving > unable, said);
+        Assert.EndsWith(", proceeding on course.", ac.PendingWarnings[leaving], StringComparison.Ordinal);
+        Assert.True(low.LeftFt >= 7000, $"left the hold at {low.LeftFt:F0} ft");
+        Assert.True(low.LeftNm < 1.0, $"left the hold {low.LeftNm:F2} NM from GLL");
+        Assert.IsNotType<DepartureProcedurePhase>(ac.Phases!.CurrentPhase);
+    }
+
+    [Fact]
+    public void Lmo29_SnapshotInTheUnplannedHold_RestoresAsATwin()
+    {
+        AircraftState ac = Spawn("KLMO", Lmo29ViaV4);
+        AircraftState twin = Spawn("KLMO", Lmo29ViaV4);
+        Assert.True(SeededCto(ac, "CTO ODP29").Success);
+        Assert.True(SeededCto(twin, "CTO ODP29").Success);
+        PhaseContext ctx = FlightContext(ac);
+        PhaseContext twinCtx = FlightContext(twin);
+        var low = new LowAtGll(6200, 1.0);
+        var twinLow = new LowAtGll(6200, 1.0);
+        int restoredAt = -1;
+        var diverged = new List<string>();
+
+        for (int t = 0; (t < 3600) && ((restoredAt < 0) || (t - restoredAt < 180)); t++)
+        {
+            PhaseRunner.Tick(ac, ctx);
+            PhaseRunner.Tick(twin, twinCtx);
+            low.Observe(ac);
+            twinLow.Observe(twin);
+            if ((restoredAt < 0) && (low.InHoldSeconds >= 10) && (ac.Phases!.CurrentPhase is DepartureProcedurePhase phase))
+            {
+                string json = JsonSerializer.Serialize(phase.ToSnapshot(), RecordingJsonOptions.Default);
+                Assert.Contains("UnplannedCrossingHold", json, StringComparison.Ordinal);
+                var restored = DepartureProcedurePhase.FromSnapshot(
+                    Assert.IsType<DepartureProcedurePhaseDto>(
+                        JsonSerializer.Deserialize<DepartureProcedurePhaseDto>(json, RecordingJsonOptions.Default)
+                    )
+                );
+                ac.Phases.Phases[ac.Phases.Phases.IndexOf(phase)] = restored;
+                restoredAt = t;
+            }
+
+            if ((restoredAt >= 0) && ((ac.Position != twin.Position) || (ac.Altitude != twin.Altitude)))
+            {
+                diverged.Add($"t={t}: alt {ac.Altitude:F3}/{twin.Altitude:F3} apart {GeoMath.DistanceNm(ac.Position, twin.Position):F6} NM");
+            }
+
+            FlightPhysics.Update(ac, 1.0);
+            FlightPhysics.Update(twin, 1.0);
+        }
+
+        Assert.True(restoredAt >= 0, "setup: the unplanned hold at GLL never flew 10 s");
+        Assert.Empty(diverged);
+    }
+
+    [Fact]
+    public void Lmo29_VectorOutOfTheUnplannedHold_MakesNoLeavingCall()
+    {
+        AircraftState ac = Spawn("KLMO", Lmo29ViaV4);
+        Assert.True(Cto(ac, "CTO ODP29", null).Success);
+        var low = new LowAtGll(6200, 1.0);
+        bool vectored = false;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => { },
+            aircraft =>
+            {
+                low.Observe(aircraft);
+                if ((!vectored) && (low.InHoldSeconds >= 10))
+                {
+                    vectored = true;
+                    Assert.True(SeededSend(aircraft, "FH 270").Success);
+                }
+            },
+            3600
+        );
+
+        Assert.True(vectored, "setup: the unplanned hold at GLL never flew 10 s");
+        Assert.Contains(ac.PendingWarnings, w => w.StartsWith(UnableAtGll, StringComparison.Ordinal));
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.StartsWith(LeavingGll, StringComparison.Ordinal));
+    }
+
+    private static PhaseContext FlightContext(AircraftState ac)
+    {
+        PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
+        return new PhaseContext
+        {
+            ActiveRunways = minimal.ActiveRunways,
+            Aircraft = ac,
+            Targets = ac.Targets,
+            Category = minimal.Category,
+            DeltaSeconds = 1.0,
+            Runway = minimal.Runway,
+            FieldElevation = minimal.FieldElevation,
+            Logger = minimal.Logger,
+        };
+    }
+
+    private static CommandResult SeededCto(AircraftState ac, string text) =>
+        CommandDispatcher.Dispatch(Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse(text).Value), ac, TestDispatch.Context(new Random(1)));
+
+    private static CommandResult SeededSend(AircraftState ac, string text)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(text);
+        Assert.True(parsed.IsSuccess, $"parse failed for '{text}': {parsed.Reason}");
+        return CommandDispatcher.DispatchCompound(Assert.IsType<CompoundCommand>(parsed.Value), ac, TestDispatch.Context(new Random(1)));
+    }
+
+    /// <summary>
+    /// Watches an LMO 29 flight toward GLL: puts it at <paramref name="lowFt"/> (when set) once within <paramref name="withinNm"/> of
+    /// GLL on the leg ending there, and records where that leg sequenced, the altitude, climb target and seconds of the unplanned
+    /// hold, and where the leaving call was made.
+    /// </summary>
+    private sealed class LowAtGll(double? lowFt, double withinNm)
+    {
+        private bool _forced;
+        private bool _onGllLeg;
+        private LatLon? _gll;
+
+        public double? SequencedFt { get; private set; }
+        public double? SequencedFpm { get; private set; }
+        public double? SequencedKts { get; private set; }
+        public double? SequencedNm { get; private set; }
+        public double? ArrivedFt { get; private set; }
+        public double? HoldTargetFt { get; private set; }
+        public ProcedureLeg? Hold { get; private set; }
+        public int InHoldSeconds { get; private set; }
+        public double? LeftFt { get; private set; }
+        public double? LeftNm { get; private set; }
+
+        public string Sequenced => $"sequenced at {SequencedFt:F0} ft, {SequencedFpm:F0} fpm, {SequencedKts:F0} kt, {SequencedNm:F3} NM from GLL";
+
+        public void Observe(AircraftState ac)
+        {
+            bool onGllLeg = (ac.Phases!.CurrentPhase is DepartureProcedurePhase phase) && ObservePhase(ac, phase);
+            if (_onGllLeg && (!onGllLeg) && (SequencedFt is null) && (_gll is { } fix))
+            {
+                SequencedFt = ac.Altitude;
+                SequencedFpm = ac.VerticalSpeed;
+                SequencedKts = ac.GroundSpeed;
+                SequencedNm = GeoMath.DistanceNm(ac.Position, fix);
+            }
+
+            _onGllLeg = onGllLeg;
+            if ((LeftFt is null) && (_gll is { } gll) && ac.PendingWarnings.Any(w => w.StartsWith(LeavingGll, StringComparison.Ordinal)))
+            {
+                LeftFt = ac.Altitude;
+                LeftNm = GeoMath.DistanceNm(ac.Position, gll);
+            }
+        }
+
+        /// <summary>Observes the procedure; true while its active leg is the course to GLL.</summary>
+        private bool ObservePhase(AircraftState ac, DepartureProcedurePhase phase)
+        {
+            if ((Hold is null) && (phase.Legs.FirstOrDefault(l => l.UnplannedCrossingHold) is { } hold))
+            {
+                Hold = hold;
+                ArrivedFt = ac.Altitude;
+                HoldTargetFt = ac.Targets.TargetAltitude;
+            }
+
+            if (phase.ActiveLegIndex >= phase.Legs.Count)
+            {
+                return false;
+            }
+
+            ProcedureLeg leg = phase.Legs[phase.ActiveLegIndex];
+            InHoldSeconds += leg.UnplannedCrossingHold ? 1 : 0;
+            if ((leg.Type != ProcedureLegType.CourseToFix) || (leg.FixName != "GLL") || (leg.FixPosition is not { } fix))
+            {
+                return false;
+            }
+
+            _gll = fix;
+            if ((lowFt is { } low) && (!_forced) && (GeoMath.DistanceNm(ac.Position, fix) < withinNm))
+            {
+                ac.Altitude = low;
+                _forced = true;
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// LMO 29 via V4 under CM 050: the controller's altitude is below the GLL crossing, so the C172 flies through GLL at its
+    /// assigned altitude with no hold and neither call.
+    /// </summary>
+    [Fact]
+    public void Lmo29_MaintainBelowTheCrossing_FliesThroughGllWithNoHold()
+    {
+        AircraftState ac = Spawn("KLMO", Lmo29ViaV4);
+        Assert.True(Cto(ac, "CTO ODP29", null).Success);
+        var watch = new LowAtGll(null, 0);
+
+        FlyUntilTheProcedureHandsOver(ac, aircraft => Assert.True(SeededSend(aircraft, "CM 050").Success), watch.Observe, 3600);
+
+        Assert.True(watch.SequencedFt < 7000, watch.Sequenced);
+        Assert.Null(watch.Hold);
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.StartsWith("unable to cross GLL", StringComparison.Ordinal));
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.StartsWith(LeavingGll, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// LMO 29 via V4, the C172 put at LastHalfMileFt within 1.0 NM of GLL: it sequences the leg half a mile out below 7,000, but its
+    /// climb reaches 7,000 by GLL, so it flies no hold and makes neither call.
+    /// </summary>
+    [Fact]
+    public void Lmo29_ReachingTheCrossingInTheLastHalfMile_FliesNoHold()
+    {
+        AircraftState ac = Spawn("KLMO", Lmo29ViaV4);
+        Assert.True(Cto(ac, "CTO ODP29", null).Success);
+        var watch = new LowAtGll(LastHalfMileFt, 1.0);
+
+        FlyUntilTheProcedureHandsOver(ac, _ => { }, watch.Observe, 3600);
+
+        Assert.True(watch.SequencedFt < 7000, watch.Sequenced);
+        double atFixFt =
+            watch.SequencedFt!.Value + (Math.Max(0, watch.SequencedFpm!.Value) * watch.SequencedNm!.Value / watch.SequencedKts!.Value * 60);
+        Assert.True(atFixFt >= 7000, $"{watch.Sequenced}: projected {atFixFt:F0} ft at GLL");
+        Assert.Null(watch.Hold);
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.StartsWith("unable to cross GLL", StringComparison.Ordinal));
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.StartsWith(LeavingGll, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ProcedureLegDto_RoundTripsOnCourseTurnAndJoinsRouteAhead()
     {

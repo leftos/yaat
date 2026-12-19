@@ -114,6 +114,7 @@ public sealed class ProcedureLeg
         AirportId = source.AirportId;
         SpeedLimit = source.SpeedLimit;
         CrossingAtOrAboveFt = source.CrossingAtOrAboveFt;
+        UnplannedCrossingHold = source.UnplannedCrossingHold;
     }
 
     public required ProcedureLegType Type { get; init; }
@@ -225,6 +226,13 @@ public sealed class ProcedureLeg
     /// </summary>
     public int? CrossingAtOrAboveFt { get; init; }
 
+    /// <summary>
+    /// Set on a <see cref="ProcedureLegType.HoldToAltitude"/> leg the departure inserted in flight at a crossing fix
+    /// (<see cref="CrossingAtOrAboveFt"/>) the aircraft reached below the crossing: no hold is published there, so the pilot says so
+    /// on entering it and on leaving it. False on every other leg.
+    /// </summary>
+    public bool UnplannedCrossingHold { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -271,6 +279,7 @@ public sealed class ProcedureLeg
             AirportId = AirportId,
             SpeedLimit = SpeedLimitDto(SpeedLimit),
             CrossingAtOrAboveFt = CrossingAtOrAboveFt,
+            UnplannedCrossingHold = UnplannedCrossingHold ? true : null,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -320,6 +329,7 @@ public sealed class ProcedureLeg
             AirportId = dto.AirportId,
             SpeedLimit = SpeedLimitOf(dto.SpeedLimit),
             CrossingAtOrAboveFt = dto.CrossingAtOrAboveFt,
+            UnplannedCrossingHold = dto.UnplannedCrossingHold == true,
         };
 
     private static ProcedureSpeedLimitDto? SpeedLimitDto(ProcedureSpeedLimit? limit) =>

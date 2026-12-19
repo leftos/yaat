@@ -4,6 +4,7 @@
 
 ### Added
 
+- A departure reaching an obstacle departure's crossing fix too low climbs in a hold there, telling the RPO as it enters and leaves.
 - A pilot cleared to climb above its type's ceiling answers "unable, maximum altitude" and the whole transmission is refused.
 - CTO ODP{rwy} and VCOA{rwy} fly obstacle departures or visual climbs with their speed limits, take a TL/TR turn, and refuse types that cannot make them.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.

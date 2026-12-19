@@ -2879,6 +2879,55 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The pilot's call on reaching an obstacle departure's crossing fix below the crossing altitude, with no hold published there:
+    /// it climbs in a hold at the fix, leaving the present altitude (the last hundred feet passed) for its climb target (rounded to
+    /// 100 ft). Output: <c>"[N123AB] unable to cross GLL at or above 7,000, entering the hold at GLL to climb, leaving 6,200 for 7,000."</c>
+    /// </summary>
+    public static PilotSpeechText BuildUnableCrossingEnteringHold(
+        AircraftState aircraft,
+        string fixName,
+        int crossingFt,
+        double presentFt,
+        double targetFt
+    )
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string fix = PhraseologyVerbalizer.FixDisplayText(fixName);
+        string spokenFix = PhraseologyVerbalizer.SpellFix(fixName);
+        int present = (int)(Math.Floor(presentFt / 100.0) * 100);
+        int target = RoundedToHundred(targetFt);
+        string crossing = PilotSayBuilder.PlainAltitude(crossingFt);
+        string spokenCrossing = PhraseologyVerbalizer.AltitudeWords(crossingFt);
+        return new PilotSpeechText(
+            $"unable to cross {fix} at or above {crossing}, entering the hold at {fix} to climb, leaving {PilotSayBuilder.PlainAltitude(present)} "
+                + $"for {PilotSayBuilder.PlainAltitude(target)}.",
+            $"{spoken}, unable to cross {spokenFix} at or above {spokenCrossing}, entering the hold at {spokenFix} to climb, leaving "
+                + $"{PhraseologyVerbalizer.AltitudeWords(present)} for {PhraseologyVerbalizer.AltitudeWords(target)}."
+        );
+    }
+
+    /// <summary>
+    /// The pilot's call on leaving the climb hold it entered at an obstacle departure's crossing fix
+    /// (<see cref="BuildUnableCrossingEnteringHold"/>): "proceeding to" the next fix when the procedure has one, else "proceeding on
+    /// course". The present altitude is rounded to 100 ft. Output: <c>"[N123AB] leaving GLL at 7,000, proceeding on course."</c>
+    /// </summary>
+    public static PilotSpeechText BuildLeavingCrossingHold(AircraftState aircraft, string fixName, double presentFt, string? nextFix)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        int present = RoundedToHundred(presentFt);
+        string onward = (nextFix is null) ? "on course" : $"to {PhraseologyVerbalizer.FixDisplayText(nextFix)}";
+        string spokenOnward = (nextFix is null) ? "on course" : $"to {PhraseologyVerbalizer.SpellFix(nextFix)}";
+        return new PilotSpeechText(
+            $"leaving {PhraseologyVerbalizer.FixDisplayText(fixName)} at {PilotSayBuilder.PlainAltitude(present)}, proceeding {onward}.",
+            $"{spoken}, leaving {PhraseologyVerbalizer.SpellFix(fixName)} at {PhraseologyVerbalizer.AltitudeWords(present)}, "
+                + $"proceeding {spokenOnward}."
+        );
+    }
+
+    /// <summary>An altitude in feet rounded to the nearest 100 ft, as a pilot reports a present altitude.</summary>
+    private static int RoundedToHundred(double altitudeFt) => (int)(Math.Round(altitudeFt / 100.0) * 100);
+
+    /// <summary>
     /// Deferred pilot report for <c>REPORT REACHING {altitude}</c>, voiced when the climb or descent reaches it: "level
     /// {altitude}" when the aircraft levelled on it (<paramref name="levelOnIt"/>) or it is the assigned altitude (AIM
     /// 5-3-1.b.2(a)), else "passing {altitude} for {assigned}" (7110.65 6-6-2), with no "for" part when nothing is assigned.

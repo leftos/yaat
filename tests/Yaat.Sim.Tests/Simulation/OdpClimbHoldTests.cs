@@ -366,6 +366,38 @@ public sealed class OdpClimbHoldTests
     }
 
     [Fact]
+    public void ProcedureLegDto_RoundTripsTheUnplannedCrossingHold()
+    {
+        var unplanned = new ProcedureLeg
+        {
+            Type = ProcedureLegType.HoldToAltitude,
+            FixName = "GLL",
+            HoldInboundTrueDeg = 49,
+            Turn = TurnDirection.Right,
+            TargetAltitudeFt = 7000,
+            UnplannedCrossingHold = true,
+        };
+        var plain = new ProcedureLeg
+        {
+            Type = ProcedureLegType.HoldToAltitude,
+            FixName = "GLL",
+            HoldInboundTrueDeg = 49,
+            Turn = TurnDirection.Right,
+            TargetAltitudeFt = 7000,
+        };
+
+        string unplannedJson = JsonSerializer.Serialize(unplanned.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(unplannedJson, RecordingJsonOptions.Default)!);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+
+        Assert.Contains("UnplannedCrossingHold", unplannedJson, StringComparison.Ordinal);
+        Assert.True(restored.UnplannedCrossingHold);
+        Assert.DoesNotContain("UnplannedCrossingHold", plainJson, StringComparison.Ordinal);
+        Assert.False(plainRestored.UnplannedCrossingHold);
+    }
+
+    [Fact]
     public void ProcedureLeg_CopyConstructor_KeepsEveryField()
     {
         var leg = new ProcedureLeg
@@ -393,11 +425,13 @@ public sealed class OdpClimbHoldTests
             AirportId = "KIZA",
             SpeedLimit = new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null),
             CrossingAtOrAboveFt = 17000,
+            UnplannedCrossingHold = true,
         };
 
         var copy = new ProcedureLeg(leg);
 
         Assert.Equal(17000, copy.CrossingAtOrAboveFt);
+        Assert.True(copy.UnplannedCrossingHold);
         Assert.Equal(
             JsonSerializer.Serialize(leg.ToSnapshot(), RecordingJsonOptions.Default),
             JsonSerializer.Serialize(copy.ToSnapshot(), RecordingJsonOptions.Default)

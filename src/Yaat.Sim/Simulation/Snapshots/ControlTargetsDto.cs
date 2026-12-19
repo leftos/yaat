@@ -214,6 +214,10 @@ public sealed class ProcedureLegDto
     /// <summary>An obstacle departure crossing floor at the leg's fix, in feet; written only when set, and absent reads as none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? CrossingAtOrAboveFt { get; init; }
+
+    /// <summary>A climb hold inserted in flight at a crossing fix reached low; written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? UnplannedCrossingHold { get; init; }
 }
 
 /// <summary>

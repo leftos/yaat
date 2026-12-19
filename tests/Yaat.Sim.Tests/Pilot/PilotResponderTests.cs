@@ -2711,6 +2711,39 @@ public class PilotResponderTests
     }
 
     [Fact]
+    public void BuildUnableCrossingEnteringHold_FloorsThePresentAltitude_AndSaysTheClimbTarget()
+    {
+        AircraftState ac = MakeAircraft("N123AB");
+
+        PilotSpeechText result = PilotResponder.BuildUnableCrossingEnteringHold(ac, "GLL", 7000, 6299, 9040);
+
+        Assert.Equal("unable to cross GLL at or above 7,000, entering the hold at GLL to climb, leaving 6,200 for 9,000.", result.Terminal);
+        string fix = PhraseologyVerbalizer.SpellFix("GLL");
+        string crossing = PhraseologyVerbalizer.AltitudeWords(7000);
+        Assert.EndsWith(
+            $", unable to cross {fix} at or above {crossing}, entering the hold at {fix} to climb, leaving "
+                + $"{PhraseologyVerbalizer.AltitudeWords(6200)} for {PhraseologyVerbalizer.AltitudeWords(9000)}.",
+            result.Tts
+        );
+        Assert.False(result.Tts.StartsWith("unable", StringComparison.Ordinal), result.Tts);
+    }
+
+    [Fact]
+    public void BuildLeavingCrossingHold_ProceedsOnCourse_OrToTheNextFix()
+    {
+        AircraftState ac = MakeAircraft("N123AB");
+
+        PilotSpeechText onCourse = PilotResponder.BuildLeavingCrossingHold(ac, "GLL", 7040, null);
+        PilotSpeechText toNext = PilotResponder.BuildLeavingCrossingHold(ac, "GLL", 7040, "HOYTT");
+
+        Assert.Equal("leaving GLL at 7,000, proceeding on course.", onCourse.Terminal);
+        Assert.Equal("leaving GLL at 7,000, proceeding to HOYTT.", toNext.Terminal);
+        string leaving = $", leaving {PhraseologyVerbalizer.SpellFix("GLL")} at {PhraseologyVerbalizer.AltitudeWords(7000)}, ";
+        Assert.EndsWith($"{leaving}proceeding on course.", onCourse.Tts);
+        Assert.EndsWith($"{leaving}proceeding to {PhraseologyVerbalizer.SpellFix("HOYTT")}.", toNext.Tts);
+    }
+
+    [Fact]
     public void BuildGoingAround_ReasonIsTerminalOnly_NotSpoken()
     {
         // The reason is a sim-internal diagnostic — it belongs in the controller-facing terminal

@@ -628,6 +628,7 @@ public static class SnapshotSchemaMigrator
         //   DepartureProcedurePhaseDto.DirectTurnPending, a DF leg's published turn still to fly; absent reads false.
 
         // V62 (no bump): ProcedureLegDto.CrossingAtOrAboveFt, an ODP crossing floor at the leg's fix; absent reads null.
+        // V62 (no bump): ProcedureLegDto.UnplannedCrossingHold, a climb hold inserted at a crossing fix reached low; absent reads false.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
