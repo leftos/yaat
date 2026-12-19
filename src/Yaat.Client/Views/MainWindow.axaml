@@ -1334,7 +1334,7 @@
                 <Border Margin="0,2" Padding="8" Background="{DynamicResource YaatHoverBrush}" CornerRadius="4">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0">
-                      <TextBlock FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" Text="{Binding Name}" />
+                      <TextBlock FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" Text="{Binding DisplayName}" />
                       <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="CID: " />
                         <Run Text="{Binding Cid}" />

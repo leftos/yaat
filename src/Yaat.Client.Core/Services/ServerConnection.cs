@@ -1268,10 +1268,10 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         return await _connection!.InvokeAsync<List<RpoLobbyClientDto>>("GetRpoLobbyClients");
     }
 
-    public async Task<bool> PullRpoAsync(string connectionId)
+    public async Task<PullRpoResultDto> PullRpoAsync(string connectionId)
     {
         EnsureConnected();
-        return await _connection!.InvokeAsync<bool>("PullRpo", connectionId);
+        return await _connection!.InvokeAsync<PullRpoResultDto>("PullRpo", connectionId);
     }
 
     public async Task<bool> KickMemberAsync(string cid)
@@ -2523,7 +2523,16 @@ public record CrcLobbyClientDto(string ClientId, string? Cid, string? DisplayNam
 
 public record CrcLobbyChangedDto(List<CrcLobbyClientDto> Clients);
 
-public record RpoLobbyClientDto(string ConnectionId, string Cid, string Name, string Rating);
+/// <summary>A YAAT desktop client waiting in the lobby to be pulled in as an RPO; <c>IsInstructor</c> marks a mentor-classified user.</summary>
+public record RpoLobbyClientDto(string ConnectionId, string Cid, string Name, string Rating, bool IsInstructor)
+{
+    /// <summary>The name the RPO lobby list shows: an instructor's carries " (instructor)".</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => IsInstructor ? $"{Name} (instructor)" : Name;
+}
+
+/// <summary>The outcome of a pull: <c>Error</c> is null when the user was pulled, else the plain reason it was refused.</summary>
+public record PullRpoResultDto(string? Error);
 
 public record RpoLobbyChangedDto(List<RpoLobbyClientDto> Clients);
 

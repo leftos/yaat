@@ -63,12 +63,12 @@ filled automatically and not prompted for.
   `ScenarioRatingClassifier.IsInstructorOrAbove`) run sessions: create rooms, load/unload scenarios, kick.
 - **Everyone else gets limited access.** They wait in the lobby until a session runner pulls them into a room:
   `PullRpo(connectionId)` records an invite on the room (`TrainingRoom.Invite`) and pushes
-  `RoomAvailableForCid`, which the client auto-joins. `JoinRoom` rejects an uninvited limited "main"
+  `RoomAvailableForCid`, which the client auto-joins. A training staff member or instructor who is waiting in the lobby is pullable the same way (`RpoLobbyClientDto.IsInstructor`) and keeps their own tier once in the room. `JoinRoom` rejects an uninvited limited "main"
   client (`CanJoinRoomCore`); `CreateRoom`, `LoadScenario`, `UnloadScenarioAircraft`/`ConfirmUnloadScenario`,
   and `KickMember` throw `HubException` for them (`RequireTrainingStaffOrInstructor`). The vStrips/vTDLS
   position tools join freely (they follow the main client).
-- The session runner's **Room Members** modal lists waiting RPOs (`GetRpoLobbyClients` + the `RpoLobbyChanged`
-  broadcast) and CRC clients alongside each other for one-click pull.
+- The session runner's **Room Members** modal lists every waiting main-client controller, instructors included (`GetRpoLobbyClients` + the `RpoLobbyChanged`
+  broadcast; vStrips/vTDLS connections never appear) and CRC clients alongside each other for one-click pull.
 
 CRC trainees on `/hubs/client` are unaffected — they're not rating-gated.
 

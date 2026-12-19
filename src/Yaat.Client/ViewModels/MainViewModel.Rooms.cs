@@ -687,10 +687,12 @@ public partial class MainViewModel
     {
         try
         {
-            bool ok = await _connection.PullRpoAsync(connectionId);
-            if (!ok)
+            // Read before the call: the lobby broadcast that comes with a refusal can drop the target before the reply.
+            string name = RpoLobbyNameOf(connectionId);
+            PullRpoResultDto result = await _connection.PullRpoAsync(connectionId);
+            if (result.Error is { } reason)
             {
-                StatusText = "Failed to pull RPO — they may already be in a room";
+                StatusText = $"Could not pull {name}: {reason}";
             }
         }
         catch (Exception ex)
@@ -698,6 +700,18 @@ public partial class MainViewModel
             _log.LogError(ex, "PullRpo failed");
             StatusText = $"Pull error: {ex.Message}";
         }
+    }
+
+    /// <summary>The lobby name of the client on <paramref name="connectionId"/>, else its CID, for the pull's status line.</summary>
+    private string RpoLobbyNameOf(string connectionId)
+    {
+        RpoLobbyClientDto? client = RpoLobbyClients.FirstOrDefault(c => c.ConnectionId == connectionId);
+        if (client is null)
+        {
+            return "them";
+        }
+
+        return string.IsNullOrWhiteSpace(client.Name) ? client.Cid : client.Name;
     }
 
     [RelayCommand]

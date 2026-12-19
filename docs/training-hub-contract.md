@@ -188,8 +188,8 @@ both the wrapper name and the hub method's own semantics** — grep for the stri
 | `KickCrcClientAsync(id)` | `KickCrcClient` | `KickCrcClient(id)` `:2726` (mentor/instructor only; a client with a CID is kicked as `KickMember` kicks its CID, one with no CID is only unbound) |
 | `KickMemberAsync(cid)` | `KickMember` | `KickMember(cid)` `:2790` (kicks the whole CID: every training-hub, CRC and Tower Cab 3D connection of it leaves the room and the CID is banned from it until a `PullRpo`/`PullCrcClient` clears the ban; refuses the caller's own CID and the creator; returns false for a CID with nothing in the room; serialized with pulls per room) |
 | `GetCrcRoomMembersAsync()` | `GetCrcRoomMembers` | `GetCrcRoomMembers()` `:2906` |
-| `GetRpoLobbyClientsAsync()` | `GetRpoLobbyClients` | `GetRpoLobbyClients()` (mentor-only) |
-| `PullRpoAsync(connectionId)` | `PullRpo` | `PullRpo(connectionId)` (mentor-only; invites/re-admits + auto-joins; clears the kick block) |
+| `GetRpoLobbyClientsAsync()` | `GetRpoLobbyClients` | `GetRpoLobbyClients()` (mentor-only; every main client not in a room, each `RpoLobbyClientDto` carrying `IsInstructor`) |
+| `PullRpoAsync(connectionId)` | `PullRpo` | `PullRpo(connectionId)` (mentor-only; invites/re-admits + auto-joins, an instructor target with their own powers; clears the kick block; returns `PullRpoResultDto { Error }`, `Error` null on success, else "you are not in a room", "they are not connected to the lobby" (also a vStrips/vTDLS-only connection) or "they are already in a room") |
 | heartbeat loop (`RunHeartbeat`) | `Heartbeat` | `Heartbeat()` `:2552` (no-op) |
 
 `SpawnAircraft` / `DeleteAircraft` are **not** standalone hub methods (the legacy yaat-server CLAUDE.md list is stale on
@@ -253,7 +253,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `PilotTransmissionBroadcast` | `PilotTransmissionBroadcastDto` (its trailing `SpeechRateFactor` is the load factor from `PilotSpeechRate.LoadFactor`: 1.1 when the frequency is busy, else 1.0) | `PilotTransmissionReceived` — the client multiplies its Speech Speed setting by `SpeechRateFactor` (`PilotSpeechRateNudge.Apply`) |
 | `RoomMemberChanged` | `RoomMemberChangedDto` (carries `RoomMemberDto` — see **Room membership** below) | `RoomMemberChanged` — **not** the client's only source of members; `ApplyRoomState` seeds from `RoomStateDto.Members` because this push can beat the join response |
 | `CrcLobbyChanged` | `CrcLobbyChangedDto` | `CrcLobbyChanged` |
-| `RpoLobbyChanged` | `RpoLobbyChangedDto` | `RpoLobbyChanged` (waiting non-mentor RPOs + kicked users pending re-admit) |
+| `RpoLobbyChanged` | `RpoLobbyChangedDto` | `RpoLobbyChanged` (every waiting main client, instructors flagged `IsInstructor`, kicked users included) |
 | `CrcRoomMembersChanged` | `CrcRoomMembersChangedDto` | `CrcRoomMembersChanged` |
 | `WeatherChanged` | `WeatherChangedDto` (`Name`, `WindLayers`, `Precipitation`, `Metars`, `SourceJson`, then `WindGridCycleUtc` and `WindGridForecastHours`: the GFS run and forecast hour of the grid the weather flies on, read from the registered `GriddedWindField`, both null when it names none) | `WeatherChanged` — a load's own broadcast carries that load's weather JSON in `SourceJson` (`RoomEngine` sets `WeatherSourceJson` before broadcasting); the client keys the METAR header's winds-aloft line on it |
 | `ArrivalGeneratorsChanged` | `ArrivalGeneratorsChangedDto` | `ArrivalGeneratorsChanged` |

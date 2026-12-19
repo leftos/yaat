@@ -400,8 +400,7 @@ A kick is of the whole CID: `KickMember(cid)` (also what `KickCrcClient` calls f
 
 `KickCrcClient` for a CRC client with no CID only unbinds that client (mentor or instructor only, like the other kick and pull methods).
 The ban lasts the room's lifetime and survives a planned restart (the kicked and invited CIDs are saved in the room's snapshot). `KickMember` sends each CRC client it unbinds one `ReceiveServerMessage` from "SERVER" with `TrainingRoom.KickedFromRoomMessage` (the text `JoinRoom` also throws). A kicked user re-enters only when an instructor pulls them: `PullRpo` and `PullCrcClient` clear the ban (`room.ClearKick(cid)`) for the puller's room, `PullRpo` for a CID the lobby lists, `PullCrcClient` for a lobby CRC client once it is bound.
-A kicked user (mentor or RPO) surfaces in the global RPO lobby (`BuildRpoLobby` +
-`TrainingRoomManager.IsCidKickedFromAnyRoom`) so the instructor who kicked them can pull them back.
+A kicked user (mentor or RPO) surfaces in the global RPO lobby again, as does every other connected main client not in a room: `BuildRpoLobby` lists them all, mentor-classified users flagged `IsInstructor`, and no longer consults `IsCidKickedFromAnyRoom`. `PullRpo` refuses, with a reason it returns and logs (`PullRpo refused: caller … target …: …`), a caller in no room, a target that is not a connected main client with a CID, and a target already in a room.
 
 Kicks and pulls of a room are serialized by `TrainingRoom.KickPullAsync`, which runs only the decision (the kick's check, ban, snapshots and unbinds; a pull's bind and lift of the ban); the replays, `KickedFromRoom` sends and announcements run after it. So a pull's lift never lands between a kick's ban and its unbinds.
 

@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Instructors and training staff can now be pulled into a room as an RPO, listed as "(instructor)" in the lobby; a refused pull says why.
 - TAXI after a push beside a parked aircraft no longer holds the aircraft for good when its turn about keeps clear of it.
 - A tow or push now stops for a parked aircraft beside or behind it that its wings or tail would hit, not only one ahead.
 - A taxiing aircraft whose turn would pass too close to an aircraft under tow holds before the turn and lets the tow finish first.
