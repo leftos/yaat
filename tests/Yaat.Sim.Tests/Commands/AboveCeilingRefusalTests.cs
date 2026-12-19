@@ -302,6 +302,50 @@ public sealed class AboveCeilingRefusalTests
         Assert.False(ac.Procedure.SidViaMode);
     }
 
+    /// <summary>
+    /// KSJC's TECKY4 from runways 12 publishes TECKY at or above 13,000. A P28A (ceiling 12,000) filed for 6,000 and cleared
+    /// "except maintain" 15,000 is judged at the mandatory floor it would have to climb to, 13,000, not at its cruise, and
+    /// is refused.
+    /// </summary>
+    [Fact]
+    public void Cvia_PublishedFloorAboveCeilingWithCruiseBelow_IsRefusedAtTheFloor()
+    {
+        (double Lat, double Lon) nevse = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("NEVSE"));
+        var ac = new AircraftState
+        {
+            Callsign = "N28PA",
+            AircraftType = "P28A",
+            Position = new LatLon(nevse.Lat, nevse.Lon),
+            TrueHeading = new TrueHeading(90),
+            TrueTrack = new TrueHeading(90),
+            Altitude = 3000,
+            IndicatedAirspeed = 100,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KSJC",
+                Destination = "KSAC",
+                Route = "TECKY4 JFREE",
+                FlightRules = "IFR",
+            },
+            FiledCruiseAltitudeFt = 6000,
+        };
+        ac.Procedure.ActiveSidId = "TECKY4";
+        ac.Procedure.DepartureRunway = "12B";
+
+        CommandResult result = Send(ac, "CVIA 150");
+
+        AssertRefused(
+            result,
+            new Refusal(
+                "Unable 13000, maximum altitude 12000.",
+                "unable 13000, maximum altitude 12000.",
+                ", unable one three thousand, maximum altitude one two thousand."
+            )
+        );
+        Assert.False(ac.Procedure.SidViaMode);
+        Assert.Null(ac.Procedure.ClimbViaTargetFt);
+    }
+
     [Fact]
     public void Cto_C172With170_ThroughDispatch_IsRefused()
     {

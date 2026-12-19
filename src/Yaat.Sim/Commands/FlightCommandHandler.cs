@@ -1644,13 +1644,14 @@ internal static class FlightCommandHandler
         (keepsSid && (aircraft.Procedure.ActiveSidId is not null)) || (keepsStar && (aircraft.Procedure.ActiveStarId is not null));
 
     /// <summary>
-    /// An OC that ends the SID with no vector, under a climb via, leaves the via's top altitude assigned, so the aircraft
+    /// An OC that ends the SID with no vector, under a climb via, leaves the top the via flies to, or the altitude held
+    /// above it (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>), assigned, so the aircraft
     /// keeps climbing to it rather than levelling off (a vector, when there was one, already stopped the climb via). Shared
     /// by the route rejoin (<see cref="EndProceduresNotKept"/>) and the direct to the destination.
     /// </summary>
     private static void CarryClimbViaTop(AircraftState aircraft)
     {
-        if ((aircraft.Targets.AssignedMagneticHeading is null) && (aircraft.Procedure.ClimbViaTargetFt is { } top))
+        if ((aircraft.Targets.AssignedMagneticHeading is null) && (FlightPhysics.HeldClimbViaTopFt(aircraft) is { } top))
         {
             aircraft.Targets.AssignedAltitude = top;
             aircraft.Targets.TargetAltitude = top;

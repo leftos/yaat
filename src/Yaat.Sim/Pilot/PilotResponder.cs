@@ -4682,7 +4682,11 @@ public static partial class PilotResponder
         // (altitude)" instead (AIM 5-2-9.h.5).
         if (SpeaksClimbVia(aircraft))
         {
-            return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
+            // Level at a top a lower filed cruise held below the cleared one vacates nothing: "level" (AIM 5-3-1.b.2.a),
+            // never "for" an altitude already reached, which AIM 5-2-9.h.9 keeps for a top still being climbed to.
+            return LevelBelowClimbViaTop(aircraft, altitudeFt)
+                ? LevelClause(altTerm, altTts, altitudeFt, isDeparture: true)
+                : BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
         }
 
         // A SID departure under a "maintain" is held at its TDLS initial altitude, which is no assigned altitude, and, under
@@ -4701,9 +4705,27 @@ public static partial class PilotResponder
             return ($"leaving {altTerm}, {verb}{towardsTerm}", $"leaving {altTts}, {verb}{towardsTts}", climbing);
         }
 
-        // Level. FL form already reads as a maintained level, so the "level" verb is dropped above FL180.
-        return altitudeFt >= 18000 ? (altTerm, altTts, false) : ($"level {altTerm}", $"level {altTts}", false);
+        return LevelClause(altTerm, altTts, altitudeFt, isDeparture: false);
     }
+
+    /// <summary>
+    /// The level form of the vertical-state clause, "level (altitude)"; the FL form already reads as a maintained level, so
+    /// the "level" verb is dropped at and above FL180.
+    /// </summary>
+    private static (string Term, string Tts, bool IsDeparture) LevelClause(string altTerm, string altTts, int altitudeFt, bool isDeparture) =>
+        altitudeFt >= 18000 ? (altTerm, altTts, isDeparture) : ($"level {altTerm}", $"level {altTts}", isDeparture);
+
+    /// <summary>
+    /// Whether the aircraft is level under a climb via at the top it holds (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>)
+    /// below the cleared top (<see cref="AircraftProcedure.SidViaCeiling"/>, else <see cref="AircraftProcedure.ClimbViaTargetFt"/>):
+    /// within <see cref="VerticalTrendThresholdFt"/> of <paramref name="altitudeFt"/>. A climb via level at its cleared top
+    /// keeps the via form.
+    /// </summary>
+    private static bool LevelBelowClimbViaTop(AircraftState aircraft, int altitudeFt) =>
+        (FlightPhysics.HeldClimbViaTopFt(aircraft) is { } held)
+        && ((aircraft.Procedure.SidViaCeiling ?? aircraft.Procedure.ClimbViaTargetFt) is { } clearedTop)
+        && (held < clearedTop)
+        && (Math.Abs(held - altitudeFt) <= VerticalTrendThresholdFt);
 
     /// <summary>
     /// True when the check-in names the SID in the climb-via form: a SID departure under a climb via in force
@@ -4725,9 +4747,10 @@ public static partial class PilotResponder
         (aircraft.Procedure.ClimbViaTopFromTdls) && NavigationCommandHandler.ActiveSidHasRadarVectorSegment(aircraft);
 
     /// <summary>
-    /// The altitude a SID departure is held to when the via form does not speak: its TDLS initial altitude, or the
-    /// climb-via target a radar-vector SID under a TDLS-default climb via was cleared to (AIM 5-2-9.h.5;
-    /// 7110.65 4-3-2.e.5). Null when no SID is flying in via mode.
+    /// The altitude a SID departure is held to when the via form does not speak: its TDLS initial altitude, or, for a
+    /// radar-vector SID under a TDLS-default climb via, the altitude that via climbs to (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5):
+    /// its top capped at a lower filed cruise, or the altitude held above that
+    /// (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>). Null when no SID is flying in via mode.
     /// </summary>
     private static double? SidHeldAltitudeFt(AircraftState aircraft)
     {
@@ -4736,9 +4759,22 @@ public static partial class PilotResponder
             return null;
         }
 
-        return (RadarVectorSidUnderTdlsVia(aircraft) && (aircraft.Procedure.ClimbViaTargetFt is { } viaTarget))
+        return (RadarVectorSidUnderTdlsVia(aircraft) && (FlightPhysics.HeldClimbViaTopFt(aircraft) is { } viaTarget))
             ? viaTarget
             : aircraft.Procedure.SidInitialAltitudeFt;
+    }
+
+    /// <summary>
+    /// The altitude a climb-via check-in names after "for": the top the via flies to, or the altitude held above it
+    /// (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>), when a lower filed cruise caps it below the
+    /// "except maintain" altitude (<see cref="AircraftProcedure.SidViaCeiling"/>), or below the clearance's top with none;
+    /// otherwise the "except maintain" altitude, null with none.
+    /// </summary>
+    private static double? ViaClimbToAltitude(AircraftState aircraft)
+    {
+        int? exceptMaintain = aircraft.Procedure.SidViaCeiling;
+        int? clearedTop = exceptMaintain ?? aircraft.Procedure.ClimbViaTargetFt;
+        return ((FlightPhysics.HeldClimbViaTopFt(aircraft) is { } held) && (clearedTop is { } top) && (held < top)) ? held : exceptMaintain;
     }
 
     private static (string Term, string Tts, bool IsDeparture) BuildViaClause(
@@ -4754,9 +4790,10 @@ public static partial class PilotResponder
         (string? procTerm, string? procTts) = PhraseologyVerbalizer.ProcedureName(procedureId);
         // "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except maintain"
         // altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
-        // Example 2); otherwise it is the assigned altitude.
+        // Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
+        // (ViaClimbToAltitude). Otherwise it is the assigned altitude.
         bool climbVia = isDeparture && (aircraft.Procedure.ClimbViaTargetFt is not null);
-        double? forAltitude = climbVia ? aircraft.Procedure.SidViaCeiling : aircraft.Targets.AssignedAltitude;
+        double? forAltitude = climbVia ? ViaClimbToAltitude(aircraft) : aircraft.Targets.AssignedAltitude;
         (string? forTerm, string? forTts) = AltitudeClause(forAltitude);
         string leadTerm = forTerm.Length == 0 ? $"leaving {altTerm}" : $"leaving {altTerm} for{forTerm}";
         string leadTts = forTts.Length == 0 ? $"leaving {altTts}" : $"leaving {altTts} for{forTts}";

@@ -22,11 +22,12 @@ namespace Yaat.Sim.Tests.Simulation;
 /// (YAAT-958; 7110.65 4-3-2, 4-5-7.h.10 Example 1, h.11 NOTE 1; AIM 5-2-9.h.8-9; P/CG TOP ALTITUDE). The top altitude is
 /// the "except maintain" altitude; else the TDLS climb-via text's "EXC MAINT" altitude; else the TDLS initial altitude;
 /// else the highest ceiling the SID publishes on its flown legs, or FL190 when it publishes none or an at-or-above floor
-/// sits above it. A TDLS value is never raised by a published altitude;
-/// the top is never filed cruise, the CTO altitude or the TDLS initial-altitude menu, and never a descent. The climb goes
+/// sits above it. A TDLS value is never raised by a published altitude; a lower filed cruise altitude lowers the top
+/// flown, never below a floor still ahead; the top is never the CTO altitude or the TDLS initial-altitude menu, and never
+/// a descent. The climb goes
 /// on to it past every at-or-above restriction, held only under a ceiling still ahead. CVIA also drops pending CFIX
 /// reverts and restores the published restrictions, keeping a CFIX restated in its own transmission. Real KOAK / KSFO /
-/// KSTS navdata and the committed ZOA ARTCC snapshot.
+/// KSJC / KSTS navdata and the committed ZOA ARTCC snapshot.
 /// </summary>
 public class ClimbViaTopAltitudeTests
 {
@@ -157,27 +158,7 @@ public class ClimbViaTopAltitudeTests
         Assert.Null(zoa.GetSidTdlsTopAltitude("KSTS", "CHRRO1", "RBL"));
         const int highest = 15000;
 
-        LatLon enrqz = FixPosition("ENRQZ");
-        LatLon rblFix = FixPosition("RBL");
-        var ac = new AircraftState
-        {
-            Callsign = "SKW3301",
-            AircraftType = "B738",
-            Position = enrqz,
-            TrueHeading = new TrueHeading(GeoMath.BearingTo(enrqz, rblFix)),
-            TrueTrack = new TrueHeading(GeoMath.BearingTo(enrqz, rblFix)),
-            Altitude = 9000,
-            IndicatedAirspeed = 250,
-            FlightPlan = new AircraftFlightPlan
-            {
-                Departure = "KSTS",
-                Destination = "KRDD",
-                Route = "CHRRO1 RBL",
-                Altitude = PlannedAltitude.Ifr(35000),
-                FlightRules = "IFR",
-            },
-        };
-        ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "RBL", Position = rblFix });
+        AircraftState ac = Chrro1AtEnrqz(filedCruiseFt: null);
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: zoa);
 
         DispatchLine(ac, "CM 100", ctx);
@@ -194,6 +175,576 @@ public class ClimbViaTopAltitudeTests
 
         _output.WriteLine($"highest={highest} finalAlt={ac.Altitude:F0}");
         Assert.InRange(ac.Altitude, highest - LevelToleranceFt, highest + LevelToleranceFt);
+    }
+
+    /// <summary>
+    /// KSJC's SJC3 carries a plain TDLS initial altitude of 5,000, with no "EXC MAINT": a bare CVIA on it with a 4,000 filed
+    /// cruise keeps 5,000 as its top and flies to the lesser of the two, 4,000, and levels there.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_SidTdlsTopAboveFiledCruise_ClimbsToFiledCruiseAndLevels()
+    {
+        ArtccConfigRoot zoa = LoadZoa();
+        TdlsSidTopAltitude? tdls = zoa.GetSidTdlsTopAltitude("KSJC", "SJC3", "AVE");
+        Assert.Equal(new TdlsSidTopAltitude(5000, IsExceptMaintain: false), Assert.NotNull(tdls));
+        AircraftState ac = SidDeparture("KSJC", "SJC3", "RW30B", "AVE", "MOONY", 2000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 4000;
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: zoa));
+
+        Assert.Equal("SJC3", ac.Procedure.ActiveSidId);
+        Assert.Equal(5000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(4000, FlightPhysics.ClimbViaAltitude(ac));
+        Assert.Null(ac.Procedure.SidViaCeiling);
+        Assert.Null(ac.Targets.AssignedAltitude);
+
+        double maxAltitude = ac.Altitude;
+        for (int t = 0; t < 600; t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+            maxAltitude = Math.Max(maxAltitude, ac.Altitude);
+        }
+
+        _output.WriteLine($"top=5000 filed=4000 maxAlt={maxAltitude:F0} finalAlt={ac.Altitude:F0}");
+        Assert.True(maxAltitude < 4000 + LevelToleranceFt, $"climbed past the filed cruise to {maxAltitude:F0}");
+        Assert.InRange(ac.Altitude, 4000 - LevelToleranceFt, 4000 + LevelToleranceFt);
+    }
+
+    /// <summary>
+    /// CHRRO1 at KSTS publishes ENRQZ at or below 15,000 and has no TDLS value: a bare CVIA with a 12,000 filed cruise keeps
+    /// 15,000 as its top and flies to the lesser of the published top and the cruise, 12,000.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_PublishedTopAboveFiledCruise_ClimbsToFiledCruise()
+    {
+        ArtccConfigRoot zoa = LoadZoa();
+        Assert.Null(zoa.GetSidTdlsTopAltitude("KSTS", "CHRRO1", "RBL"));
+        AircraftState ac = Chrro1AtEnrqz(filedCruiseFt: 12000);
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: zoa);
+
+        DispatchLine(ac, "CM 100", ctx);
+        DispatchLine(ac, "CVIA", ctx);
+
+        Assert.Equal("CHRRO1", ac.Procedure.ActiveSidId);
+        Assert.Equal(15000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, FlightPhysics.ClimbViaAltitude(ac));
+        Assert.Null(ac.Targets.AssignedAltitude);
+
+        for (int t = 0; t < 600; t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        _output.WriteLine($"published=15000 filed=12000 finalAlt={ac.Altitude:F0}");
+        Assert.InRange(ac.Altitude, 12000 - LevelToleranceFt, 12000 + LevelToleranceFt);
+    }
+
+    /// <summary>
+    /// "CVIA 120" with an 8,000 filed cruise: the controller-assigned "except maintain" 12,000 stays the top and the
+    /// <see cref="AircraftProcedure.SidViaCeiling"/>, and the aircraft flies to the lesser of it and the cruise, 8,000.
+    /// </summary>
+    [Fact]
+    public void ClimbViaExceptMaintain_AssignedTopAboveFiledCruise_ClimbsToFiledCruise()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 8000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+
+        DispatchLine(ac, "CVIA 120", ctx);
+
+        Assert.Equal(12000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, ac.Procedure.SidViaCeiling);
+        Assert.Equal(8000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// NUEVO8's SNS transition carries "CLB VIA SID EXC MAINT 10000FT" at KOAK: a bare CVIA with a 6,000 filed cruise keeps
+    /// the "except maintain" 10,000 as its top and its <see cref="AircraftProcedure.SidViaCeiling"/>, and flies to 6,000.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_TdlsExceptMaintainAboveFiledCruise_ClimbsToFiledCruise()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 6000;
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(10000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(10000, ac.Procedure.SidViaCeiling);
+        Assert.Equal(6000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// TRUKN2's TDLS default climb via with no "except maintain"
+    /// (<see cref="NavigationCommandHandler.TryPutTdlsClimbViaInForce"/> with none) keeps the SID's published top, FL190,
+    /// and flies to the lesser of it and the 10,000 filed cruise.
+    /// </summary>
+    [Fact]
+    public void TdlsDefaultClimbVia_PublishedTopAboveFiledCruise_ClimbsToFiledCruise()
+    {
+        AircraftState ac = SidDeparture("KSFO", "TRUKN2", "RW01B", "DEDHD", "TYDYE", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 10000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+
+        Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, null));
+
+        Assert.True(ac.Procedure.ClimbViaTopFromTdls);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(10000, FlightPhysics.ClimbViaAltitude(ac));
+        Assert.Null(ac.Procedure.SidViaCeiling);
+    }
+
+    /// <summary>
+    /// The TDLS default climb via with an "except maintain" of 10,000 on NUEVO8 SNS
+    /// (<see cref="NavigationCommandHandler.TryPutTdlsClimbViaInForce"/>) and a 6,000 filed cruise keeps 10,000 as its top
+    /// and its <see cref="AircraftProcedure.SidViaCeiling"/>, and flies to 6,000.
+    /// </summary>
+    [Fact]
+    public void TdlsDefaultClimbVia_ExceptMaintainAboveFiledCruise_FliesTheFiledCruise()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 6000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+
+        Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, 10000));
+
+        Assert.Equal(10000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(10000, ac.Procedure.SidViaCeiling);
+        Assert.Equal(6000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// A TDLS-default climb via on KLAS GIDGT4 with a 12,000 filed cruise: its top worked out again for runway 1L at the
+    /// takeoff clearance (<see cref="NavigationCommandHandler.ReResolveTdlsClimbViaTop"/>) is the published FL190, and the
+    /// aircraft flies to the lesser of it and the cruise, 12,000, as it did under runway 8's 14,000.
+    /// </summary>
+    [Fact]
+    public void GidgtRunwayChange_TdlsViaWithLowerFiledCruise_FliesTheCappedTop()
+    {
+        AircraftState ac = SidDeparture("KLAS", "GIDGT4", "RW08B", "TUKRR", "AYVUH", 5000, sidAlreadyActive: true);
+        ac.FiledCruiseAltitudeFt = 12000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: TestArtccConfig.LoadZla());
+        Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, null));
+        Assert.Equal(14000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, FlightPhysics.ClimbViaAltitude(ac));
+
+        ac.Procedure.DepartureRunway = "01L";
+        DepartureClearanceHandler.StoreSidInitialAltitude(ac, ctx, clearanceAltitude: null, isTakeoffClearance: true);
+
+        Assert.Equal(19000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// Present altitude 7,040 above the 6,000 filed cruise and below the 10,000 SID top: the top stays 10,000 and the
+    /// aircraft holds the altitude it has, never commanding a descent to the cruise.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_PresentAltitudeAboveFiledCruise_HoldsPresentAltitude()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 7040, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 6000;
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        _output.WriteLine($"alt={ac.Altitude:F0} top={ac.Procedure.ClimbViaTargetFt} flown={FlightPhysics.ClimbViaAltitude(ac):F0}");
+        Assert.Equal(10000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(ac.Altitude, FlightPhysics.ClimbViaAltitude(ac));
+
+        double minAltitude = ac.Altitude;
+        for (int t = 0; t < 60; t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+            minAltitude = Math.Min(minAltitude, ac.Altitude);
+        }
+
+        Assert.True(minAltitude >= 7040 - LevelToleranceFt, $"CVIA sent the aircraft down to {minAltitude:F0}");
+    }
+
+    /// <summary>No filed cruise altitude: a bare CVIA climbs to the SID top as before (NUEVO8 SNS at KOAK: 10,000).</summary>
+    [Fact]
+    public void BareClimbVia_NoFiledCruise_ClimbsToSidTop()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
+        Assert.Null(ac.FiledCruiseAltitudeFt);
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(10000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(10000, ac.Procedure.SidViaCeiling);
+        Assert.Equal(10000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// HUSSH3 TIPRE publishes REBAS at or above 8,000 and no ceiling, so a bare CVIA's top is FL190. Filed for 6,000, the
+    /// aircraft never levels below that mandatory floor: it climbs to 8,000, crosses REBAS there and holds 8,000 past it,
+    /// never descending to the cruise, and checks in "for eight thousand", the altitude it climbs to.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_FiledCruiseBelowPublishedFloor_ClimbsToTheFloorAndHoldsItPastTheFix()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: true);
+        ac.FiledCruiseAltitudeFt = 6000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+        DispatchLine(ac, "CM 080", ctx);
+        DispatchLine(ac, "CVIA", ctx);
+
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 8000), RouteFix(ac, "REBAS").AltitudeRestriction);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Null(ac.Procedure.SidViaCeiling);
+        Assert.Equal(8000, FlightPhysics.ClimbViaAltitude(ac));
+
+        PilotSpeechText line = Assert.IsType<PilotSpeechText>(
+            PilotResponder.BuildAirborneCheckIn(ac, CheckInScenario(), KoakPosition, AirspaceDatabase.Default, NoAirports)
+        );
+        _output.WriteLine(line.Terminal);
+        (string procTerm, _) = PhraseologyVerbalizer.ProcedureName(Assert.IsType<string>(ac.Procedure.ActiveSidId));
+        Assert.Contains(
+            $"leaving {PhraseologyVerbalizer.CompactAltitude(3000)} for {PhraseologyVerbalizer.CompactAltitude(8000)}"
+                + $", climbing via the {procTerm} departure",
+            line.Terminal
+        );
+        Assert.Contains(" for eight thousand, climbing via", line.Tts);
+
+        double atRebas = FlyPastFix(ac, "REBAS", 900);
+        double maxAltitude = ac.Altitude;
+        double minAltitude = ac.Altitude;
+        for (int t = 0; t < 600; t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+            maxAltitude = Math.Max(maxAltitude, ac.Altitude);
+            minAltitude = Math.Min(minAltitude, ac.Altitude);
+        }
+
+        _output.WriteLine($"atRebas={atRebas:F0} past REBAS min={minAltitude:F0} max={maxAltitude:F0} finalAlt={ac.Altitude:F0}");
+        Assert.InRange(atRebas, 8000 - LevelToleranceFt, 8000 + LevelToleranceFt);
+        Assert.True(minAltitude >= 8000 - LevelToleranceFt, $"descended past REBAS to {minAltitude:F0}");
+        Assert.True(maxAltitude < 8000 + LevelToleranceFt, $"climbed past REBAS to {maxAltitude:F0}");
+    }
+
+    /// <summary>
+    /// KSJC's LOUPE1 from runway 30L publishes LOUPE at 5,000. Filed for 4,000, a bare CVIA crosses LOUPE at 5,000: an "at"
+    /// altitude above the cruise is a floor the cruise never lowers.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_FiledCruiseBelowPublishedAtAltitude_CrossesAtIt()
+    {
+        AircraftState ac = SidDeparture("KSJC", "LOUPE1", "RW30L", "HRNER", "STCLR", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 4000;
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.At, 5000), RouteFix(ac, "LOUPE").AltitudeRestriction);
+        Assert.Equal(5000, FlightPhysics.ClimbViaAltitude(ac));
+
+        double atLoupe = FlyPastFix(ac, "LOUPE", 900);
+        _output.WriteLine($"top={ac.Procedure.ClimbViaTargetFt} atLoupe={atLoupe:F0}");
+        Assert.InRange(atLoupe, 5000 - LevelToleranceFt, 5000 + LevelToleranceFt);
+    }
+
+    /// <summary>
+    /// KSJC's TECKY4 from runways 12 publishes TECKY at or above 13,000 and no ceiling (top FL190, no ARTCC config here).
+    /// While the departure phase still flies its coded legs (the runway's heading leg), with nothing on the live route, the
+    /// floor on its pending route lifts the top flown above the 6,000 filed cruise to 13,000, and the aircraft climbs there.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_FloorOnThePendingRouteWhileCodedLegsFly_LiftsTheTopFlownAboveFiledCruise()
+    {
+        Departure departure = StartRunwayDeparture(AirportRunway("KSJC", "12"), "TECKY4 JFREE", null, null, filedCruiseFt: 6000);
+        AircraftState ac = departure.Aircraft;
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared));
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+
+        var floor = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 13000);
+        double? codedLegTarget = null;
+        for (int t = 0; t < 900; t++)
+        {
+            PhaseRunner.Tick(ac, departure.Context);
+            FlightPhysics.Update(ac, 1.0);
+            if (
+                (codedLegTarget is null)
+                && (ac.Phases?.CurrentPhase is DepartureProcedurePhase { PendingRoute: { } pending } procedure)
+                && (procedure.ActiveLegIndex < procedure.Legs.Count)
+                && (ac.Targets.NavigationRoute.Count == 0)
+                && pending.Exists(f => (f.Name == "TECKY") && (f.AltitudeRestriction == floor))
+            )
+            {
+                codedLegTarget = FlightPhysics.ClimbViaAltitude(ac);
+            }
+        }
+
+        _output.WriteLine($"coded-leg target={codedLegTarget:F0} finalAlt={ac.Altitude:F0}");
+        Assert.Equal(13000.0, Assert.NotNull(codedLegTarget));
+        Assert.InRange(ac.Altitude, 13000 - LevelToleranceFt, 13000 + LevelToleranceFt);
+    }
+
+    /// <summary>
+    /// "CVIA 230" with a 10,000 filed cruise, then "climb via SID except cross TIPRE at or above 12,000": the crossing lies
+    /// between the cruise and the top, so it assigns nothing (7110.65 4-5-7.h.9) and the aircraft crosses TIPRE at or above
+    /// 12,000.
+    /// </summary>
+    [Fact]
+    public void ClimbViaExceptMaintain_CrossingFloorBetweenCruiseAndTop_IsFlownAndAssignsNothing()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 10000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+
+        DispatchLine(ac, "CVIA 230", ctx);
+        DispatchLine(ac, "CFIX TIPRE A120", ctx);
+
+        Assert.Null(ac.Targets.AssignedAltitude);
+        Assert.Equal(23000, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, FlightPhysics.ClimbViaAltitude(ac));
+
+        double atTipre = ac.Altitude;
+        for (int t = 0; (t < 1800) && ac.Targets.NavigationRoute.Exists(f => f.Name == "TIPRE"); t++)
+        {
+            Assert.Null(ac.Targets.AssignedAltitude);
+            FlightPhysics.Update(ac, 1.0);
+            atTipre = ac.Altitude;
+        }
+
+        _output.WriteLine($"atTipre={atTipre:F0}");
+        Assert.False(ac.Targets.NavigationRoute.Exists(f => f.Name == "TIPRE"), "the aircraft did not pass TIPRE");
+        Assert.True(atTipre >= 12000 - LevelToleranceFt, $"crossed TIPRE at {atTipre:F0}, below 12,000");
+    }
+
+    /// <summary>
+    /// A bare CVIA on HUSSH3 TIPRE (top FL190, REBAS at or above 8,000) filed for 10,000 checks in naming the altitude it
+    /// climbs to: "leaving 3,000 for 10,000, climbing via the HUSSH3 departure".
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_CheckIn_FiledCruiseBelowTheTop_NamesTheCruise()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: true);
+        ac.FiledCruiseAltitudeFt = 10000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+        DispatchLine(ac, "CM 080", ctx);
+        DispatchLine(ac, "CVIA", ctx);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+
+        PilotSpeechText line = Assert.IsType<PilotSpeechText>(
+            PilotResponder.BuildAirborneCheckIn(ac, CheckInScenario(), KoakPosition, AirspaceDatabase.Default, NoAirports)
+        );
+        _output.WriteLine($"{line.Terminal} | {line.Tts}");
+
+        (string procTerm, _) = PhraseologyVerbalizer.ProcedureName(Assert.IsType<string>(ac.Procedure.ActiveSidId));
+        Assert.Contains(
+            $"leaving {PhraseologyVerbalizer.CompactAltitude(3000)} for {PhraseologyVerbalizer.CompactAltitude(10000)}"
+                + $", climbing via the {procTerm} departure",
+            line.Terminal
+        );
+        Assert.Contains(" for one zero thousand, climbing via", line.Tts);
+    }
+
+    /// <summary>
+    /// HUSSH3 TIPRE filed for 6,000 under a bare CVIA, held at 8,000 past REBAS, its filed route amended so that "OC" ends
+    /// the SID: rejoining a filed route whose next fix (TIPRE) is off the filed SID, or, with no filed fix at all,
+    /// proceeding direct to the destination. Either way the altitude it holds, 8,000, is left assigned, never the 6,000
+    /// cruise below it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BareClimbVia_HeldAboveFiledCruisePastTheFloor_OcAssignsTheAltitudeHeld(bool noFiledFixAhead)
+    {
+        AircraftState ac = Hussh3FiledSixThousandPastRebas();
+        ac.FlightPlan.Route = noFiledFixAhead ? "" : "TIPRE";
+
+        CommandResult oc = DispatchLineResult(ac, "OC", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+        _output.WriteLine($"OC -> {oc.Message}; assigned={ac.Targets.AssignedAltitude}");
+        Assert.True(oc.Success, oc.Message);
+        Assert.StartsWith(
+            noFiledFixAhead ? "Proceed on course: no filed route fix ahead, direct KLAS" : "Proceed on course, direct TIPRE, then filed route",
+            oc.Message
+        );
+        Assert.Null(ac.Procedure.ActiveSidId);
+
+        Assert.Equal(8000, ac.Targets.AssignedAltitude);
+        double minAltitude = ac.Altitude;
+        for (int t = 0; t < 300; t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+            minAltitude = Math.Min(minAltitude, ac.Altitude);
+        }
+
+        Assert.True(minAltitude >= 8000 - LevelToleranceFt, $"descended after OC to {minAltitude:F0}");
+    }
+
+    /// <summary>
+    /// The same aircraft, holding 8,040 past REBAS, flies on to TIPRE, the route's end: the climb via ends with the altitude
+    /// it holds assigned as a round value, 8,000.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_HeldAboveFiledCruise_RouteEnds_AssignsTheRoundAltitudeHeld()
+    {
+        AircraftState ac = Hussh3FiledSixThousandPastRebas();
+        // Staged: a hold that settled off a round value, which the per-tick hold keeps as it is.
+        ac.Altitude = 8040;
+
+        FlyPastFix(ac, "TIPRE", 1800);
+        FlyPhysics(ac, 30);
+        _output.WriteLine($"alt={ac.Altitude:F1} assigned={ac.Targets.AssignedAltitude} via={ac.Procedure.ClimbViaTargetFt}");
+
+        Assert.Null(ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(8000, ac.Targets.AssignedAltitude);
+    }
+
+    /// <summary>
+    /// The same aircraft checking in past REBAS (a late handoff) is level at the altitude it holds, below the FL190 top:
+    /// "level eight thousand" (AIM 5-3-1.b.2.a), vacating nothing and never naming the 6,000 cruise below it.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_HeldAboveFiledCruise_CheckInNamesTheAltitudeHeld()
+    {
+        AircraftState ac = Hussh3FiledSixThousandPastRebas();
+
+        PilotSpeechText line = Assert.IsType<PilotSpeechText>(
+            PilotResponder.BuildAirborneCheckIn(ac, CheckInScenario(), KoakPosition, AirspaceDatabase.Default, NoAirports)
+        );
+        _output.WriteLine($"{line.Terminal} | {line.Tts}");
+
+        Assert.Contains("level eight thousand", line.Tts);
+        Assert.DoesNotContain("leaving", line.Tts);
+        Assert.DoesNotContain("six thousand", line.Tts);
+    }
+
+    /// <summary>
+    /// HUSSH3 TIPRE filed for 10,000 under a bare CVIA (top FL190), level at its cruise before TIPRE with route left to fly,
+    /// checks in "level one zero thousand": no altitude vacated, and no "climbing via" a top it is not climbing to.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_LevelAtFiledCruiseBelowTheTop_CheckInIsLevel()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 10000;
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+        for (int t = 0; (t < 900) && (Math.Abs(ac.Altitude - 10000) > 20); t++)
+        {
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        FlyPhysics(ac, 30);
+        _output.WriteLine($"alt={ac.Altitude:F1} route=[{string.Join(" ", ac.Targets.NavigationRoute.Select(f => f.Name))}]");
+        Assert.InRange(ac.Altitude, 10000 - LevelToleranceFt, 10000 + LevelToleranceFt);
+        Assert.Contains(ac.Targets.NavigationRoute, f => f.Name == "TIPRE");
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+
+        PilotSpeechText line = Assert.IsType<PilotSpeechText>(
+            PilotResponder.BuildAirborneCheckIn(ac, CheckInScenario(), KoakPosition, AirspaceDatabase.Default, NoAirports)
+        );
+        _output.WriteLine($"{line.Terminal} | {line.Tts}");
+
+        Assert.Contains("level one zero thousand", line.Tts);
+        Assert.DoesNotContain("leaving", line.Tts);
+        Assert.DoesNotContain("climbing via", line.Tts);
+    }
+
+    /// <summary>
+    /// KSFO's MOLEN9 from runways 19 codes SIPLY at or above 2,500 as a course leg between two heading legs. Filed for 2,000,
+    /// the climb via flies to 2,500 while SIPLY is still ahead on the coded legs and is no route target; the pending route's
+    /// copy of SIPLY's restriction is taken off first, so only the coded leg can give that floor.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_FloorOnACodedLeg_LiftsTheTopFlownAboveFiledCruise()
+    {
+        Departure departure = StartRunwayDeparture(AirportRunway("KSFO", "19"), "MOLEN9 ENI", LoadZoa(), null, filedCruiseFt: 2000);
+        AircraftState ac = departure.Aircraft;
+        Dispatch(ac, "CVIA");
+        var floor = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 2500);
+
+        int? flownWhileSiplyCoded = null;
+        for (int t = 0; (t < 300) && (flownWhileSiplyCoded is null); t++)
+        {
+            PhaseRunner.Tick(ac, departure.Context);
+            FlightPhysics.Update(ac, 1.0);
+            if (ac.Phases?.CurrentPhase is not DepartureProcedurePhase { PendingRoute: { } pending } procedure)
+            {
+                continue;
+            }
+
+            int siply = procedure.Legs.FindIndex(l => l.FixName == "SIPLY");
+            Assert.True((siply >= 0) && (procedure.Legs[siply].AltitudeRestriction == floor), "setup: SIPLY must be a coded leg at or above 2,500");
+            if ((siply >= procedure.ActiveLegIndex) && !ac.Targets.NavigationRoute.Exists(f => f.Name == "SIPLY"))
+            {
+                foreach (NavigationTarget fix in pending.Where(f => f.Name == "SIPLY"))
+                {
+                    fix.AltitudeRestriction = null;
+                }
+
+                flownWhileSiplyCoded = FlightPhysics.FlownClimbViaTopFt(ac);
+                _output.WriteLine($"t={t} leg={procedure.ActiveLegIndex} siply={siply} alt={ac.Altitude:F0} top={ac.Procedure.ClimbViaTargetFt}");
+            }
+        }
+
+        Assert.Equal(2500, flownWhileSiplyCoded);
+    }
+
+    /// <summary>
+    /// The TDLS default climb via on NUEVO8 SNS with an "except maintain" of 10,000 and a 6,000 filed cruise checks in
+    /// naming the altitude it climbs to. NUEVO8 is a radar-vector SID, so the TDLS default via is spoken as a plain climb,
+    /// "climbing to six thousand", never the 10,000 top it does not climb to (AIM 5-2-9.h.5).
+    /// </summary>
+    [Fact]
+    public void TdlsDefaultClimbVia_ExceptMaintainAboveFiledCruise_CheckInNamesTheCruise()
+    {
+        AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 6000;
+        DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
+        Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, 10000));
+        FlyPhysics(ac, 10);
+
+        PilotSpeechText line = Assert.IsType<PilotSpeechText>(
+            PilotResponder.BuildAirborneCheckIn(ac, CheckInScenario(), KoakPosition, AirspaceDatabase.Default, NoAirports)
+        );
+        _output.WriteLine($"{line.Terminal} | {line.Tts}");
+
+        Assert.Contains("climbing to six thousand.", line.Tts);
+        Assert.DoesNotContain("one zero thousand", line.Tts);
+    }
+
+    /// <summary>
+    /// A HUSSH3 TIPRE departure out of KOAK filed for 10,000, still in its initial climb with the SID route pending: a bare
+    /// CVIA, then "cross TIPRE at or above 12,000" on the pending route, lifts the top flown to 12,000.
+    /// </summary>
+    [Fact]
+    public void BareClimbVia_CrossingFloorOnTheInitialClimbPendingRoute_LiftsTheTopFlown()
+    {
+        Departure departure = StartKoak30Departure(LoadZoa(), new KoakDeparture("KLAS", "HUSSH3 TIPRE", null, false, new DefaultDeparture(), 450));
+        AircraftState ac = departure.Aircraft;
+        ac.FiledCruiseAltitudeFt = 10000;
+
+        Dispatch(ac, "CVIA");
+        Dispatch(ac, "CFIX TIPRE A120");
+
+        InitialClimbPhase climb = Assert.IsType<InitialClimbPhase>(Assert.IsType<PhaseList>(ac.Phases).CurrentPhase);
+        List<NavigationTarget> pending = Assert.IsType<List<NavigationTarget>>(climb.PendingRoute);
+        Assert.Equal(AtOrAboveAtc(12000), pending.Find(f => f.Name == "TIPRE")?.AltitudeRestriction);
+        Assert.DoesNotContain(ac.Targets.NavigationRoute, f => f.Name == "TIPRE");
+        Assert.Null(ac.Targets.AssignedAltitude);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(12000, FlightPhysics.FlownClimbViaTopFt(ac));
+    }
+
+    /// <summary>
+    /// A HUSSH3 TIPRE departure at HUSSH at 3,000, filed for 6,000, under a bare CVIA (top FL190), flown past REBAS (at or
+    /// above 8,000) and holding 8,000 with TAMMM and TIPRE still to fly.
+    /// </summary>
+    private AircraftState Hussh3FiledSixThousandPastRebas()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FiledCruiseAltitudeFt = 6000;
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+        double atRebas = FlyPastFix(ac, "REBAS", 900);
+        FlyPhysics(ac, 30);
+        _output.WriteLine(
+            $"setup: atRebas={atRebas:F0} alt={ac.Altitude:F1} route=[{string.Join(" ", ac.Targets.NavigationRoute.Select(f => f.Name))}]"
+        );
+        Assert.InRange(ac.Altitude, 8000 - LevelToleranceFt, 8000 + LevelToleranceFt);
+        Assert.NotNull(ac.Procedure.ClimbViaTargetFt);
+        Assert.Contains(ac.Targets.NavigationRoute, f => f.Name == "TIPRE");
+        return ac;
     }
 
     /// <summary>
@@ -2024,6 +2575,37 @@ public class ClimbViaTopAltitudeTests
         return new LatLon(position.Lat, position.Lon);
     }
 
+    /// <summary>
+    /// A CHRRO1 departure out of KSTS at ENRQZ at 9,000, its route RBL as a bare fix, filed for FL350 with
+    /// <paramref name="filedCruiseFt"/> as the pilot's filed altitude (<see cref="AircraftState.FiledCruiseAltitudeFt"/>).
+    /// </summary>
+    private static AircraftState Chrro1AtEnrqz(int? filedCruiseFt)
+    {
+        LatLon enrqz = FixPosition("ENRQZ");
+        LatLon rblFix = FixPosition("RBL");
+        var ac = new AircraftState
+        {
+            Callsign = "SKW3301",
+            AircraftType = "B738",
+            Position = enrqz,
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(enrqz, rblFix)),
+            TrueTrack = new TrueHeading(GeoMath.BearingTo(enrqz, rblFix)),
+            Altitude = 9000,
+            IndicatedAirspeed = 250,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KSTS",
+                Destination = "KRDD",
+                Route = "CHRRO1 RBL",
+                Altitude = PlannedAltitude.Ifr(35000),
+                FlightRules = "IFR",
+            },
+            FiledCruiseAltitudeFt = filedCruiseFt,
+        };
+        ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "RBL", Position = rblFix });
+        return ac;
+    }
+
     private static NavigationTarget RouteFix(AircraftState aircraft, string name) => aircraft.Targets.NavigationRoute.First(f => f.Name == name);
 
     private static bool CarriesClimbVia(CommandBlock block) => block.ParsedCommands?.Exists(c => c is ClimbViaCommand) is true;
@@ -2307,32 +2889,38 @@ public class ClimbViaTopAltitudeTests
     }
 
     /// <summary>A KSJC runway 30 as the navdata publishes it, with the 30 end as end 1.</summary>
-    private static RunwayInfo Ksjc30()
+    private static RunwayInfo Ksjc30() => AirportRunway("KSJC", "30");
+
+    /// <summary>
+    /// A runway at <paramref name="airport"/> whose designator starts with <paramref name="end"/>, as the navdata publishes it,
+    /// with that end as end 1.
+    /// </summary>
+    private static RunwayInfo AirportRunway(string airport, string end)
     {
-        IReadOnlyList<RunwayInfo> runways = NavigationDatabase.Instance.GetRunways(NavigationDatabase.NormalizeAirport("KSJC"));
+        IReadOnlyList<RunwayInfo> runways = NavigationDatabase.Instance.GetRunways(NavigationDatabase.NormalizeAirport(airport));
         if (runways.Count == 0)
         {
-            runways = NavigationDatabase.Instance.GetRunways("KSJC");
+            runways = NavigationDatabase.Instance.GetRunways(airport);
         }
 
         RunwayInfo? phys = runways.FirstOrDefault(r =>
-            r.Id.End1.StartsWith("30", StringComparison.Ordinal) || r.Id.End2.StartsWith("30", StringComparison.Ordinal)
+            r.Id.End1.StartsWith(end, StringComparison.Ordinal) || r.Id.End2.StartsWith(end, StringComparison.Ordinal)
         );
         Assert.NotNull(phys);
-        bool thirtyIsEnd2 = !phys.Id.End1.StartsWith("30", StringComparison.Ordinal);
+        bool endIsEnd2 = !phys.Id.End1.StartsWith(end, StringComparison.Ordinal);
         return new RunwayInfo
         {
-            AirportId = "KSJC",
+            AirportId = airport,
             Id = phys.Id,
-            Designator = thirtyIsEnd2 ? phys.Id.End2 : phys.Id.End1,
-            Lat1 = thirtyIsEnd2 ? phys.Lat2 : phys.Lat1,
-            Lon1 = thirtyIsEnd2 ? phys.Lon2 : phys.Lon1,
-            Elevation1Ft = thirtyIsEnd2 ? phys.Elevation2Ft : phys.Elevation1Ft,
-            TrueHeading1 = thirtyIsEnd2 ? phys.TrueHeading2 : phys.TrueHeading1,
-            Lat2 = thirtyIsEnd2 ? phys.Lat1 : phys.Lat2,
-            Lon2 = thirtyIsEnd2 ? phys.Lon1 : phys.Lon2,
-            Elevation2Ft = thirtyIsEnd2 ? phys.Elevation1Ft : phys.Elevation2Ft,
-            TrueHeading2 = thirtyIsEnd2 ? phys.TrueHeading1 : phys.TrueHeading2,
+            Designator = endIsEnd2 ? phys.Id.End2 : phys.Id.End1,
+            Lat1 = endIsEnd2 ? phys.Lat2 : phys.Lat1,
+            Lon1 = endIsEnd2 ? phys.Lon2 : phys.Lon1,
+            Elevation1Ft = endIsEnd2 ? phys.Elevation2Ft : phys.Elevation1Ft,
+            TrueHeading1 = endIsEnd2 ? phys.TrueHeading2 : phys.TrueHeading1,
+            Lat2 = endIsEnd2 ? phys.Lat1 : phys.Lat2,
+            Lon2 = endIsEnd2 ? phys.Lon1 : phys.Lon2,
+            Elevation2Ft = endIsEnd2 ? phys.Elevation1Ft : phys.Elevation2Ft,
+            TrueHeading2 = endIsEnd2 ? phys.TrueHeading1 : phys.TrueHeading2,
             WidthFt = phys.WidthFt,
         };
     }
@@ -2480,8 +3068,19 @@ public class ClimbViaTopAltitudeTests
     /// </summary>
     private static Departure StartSjc3Departure(ArtccConfigRoot artccConfig, int? ctoAltitude)
     {
-        RunwayInfo rwy = Ksjc30();
+        Departure departure = StartRunwayDeparture(Ksjc30(), "SJC3 AVE", artccConfig, ctoAltitude, filedCruiseFt: null);
+        Assert.Equal(5000, departure.Aircraft.Procedure.SidInitialAltitudeFt);
+        return departure;
+    }
 
+    /// <summary>
+    /// Clears a departure out of the airport of <paramref name="rwy"/> from it on <paramref name="route"/> for takeoff with
+    /// <paramref name="ctoAltitude"/> or none, filed with <paramref name="filedCruiseFt"/> as the pilot's filed altitude, and
+    /// puts it airborne just past the DER in its initial climb, its TDLS initial altitude resolved from
+    /// <paramref name="artccConfig"/>.
+    /// </summary>
+    private static Departure StartRunwayDeparture(RunwayInfo rwy, string route, ArtccConfigRoot? artccConfig, int? ctoAltitude, int? filedCruiseFt)
+    {
         var ac = new AircraftState
         {
             Callsign = "SWA2210",
@@ -2492,13 +3091,14 @@ public class ClimbViaTopAltitudeTests
             IsOnGround = true,
             FlightPlan = new AircraftFlightPlan
             {
-                Departure = "KSJC",
+                Departure = rwy.AirportId,
                 Destination = "KLAS",
-                Route = "SJC3 AVE",
+                Route = route,
                 Altitude = PlannedAltitude.Ifr(35000),
                 FlightRules = "IFR",
             },
             Phases = new PhaseList { AssignedRunway = rwy },
+            FiledCruiseAltitudeFt = filedCruiseFt,
         };
         DepartureClearanceHandler.StoreSidInitialAltitude(
             ac,
@@ -2506,7 +3106,6 @@ public class ClimbViaTopAltitudeTests
             ctoAltitude,
             isTakeoffClearance: true
         );
-        Assert.Equal(5000, ac.Procedure.SidInitialAltitudeFt);
 
         var holding = new HoldingInPositionPhase();
         ac.Phases.Add(holding);

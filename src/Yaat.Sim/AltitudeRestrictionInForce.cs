@@ -106,7 +106,7 @@ internal static class AltitudeRestrictionInForce
     }
 
     /// <summary>The lowest altitude <paramref name="restriction"/> allows at its fix, or null when it sets no floor.</summary>
-    private static int? Floor(CifpAltitudeRestriction restriction) =>
+    internal static int? Floor(CifpAltitudeRestriction restriction) =>
         restriction.Type switch
         {
             CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.GlideSlopeIntercept =>

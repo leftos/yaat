@@ -505,15 +505,16 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// The altitude a climb via flies to now (7110.65 4-5-7.h.10 NOTEs; AIM 5-2-9 Examples 6-7): its top altitude
-    /// (<see cref="AircraftProcedure.ClimbViaTargetFt"/>), lowered by the lowest ceiling on a route fix still ahead — an
+    /// The altitude a climb via flies to now (7110.65 4-5-7.h.10 NOTEs; AIM 5-2-9 Examples 6-7): the top it flies to
+    /// (<see cref="FlownClimbViaTopFt(AircraftState)"/>), lowered by the lowest ceiling on a route fix still ahead — an
     /// at, an at-or-below, or the upper bound of a between restriction. An at-or-above restriction is never the target:
-    /// the climb to the top altitude meets it. An aircraft already above a ceiling ahead holds its altitude, since a via
-    /// clearance never commands a descent. Null when no climb via is in force.
+    /// the climb to the top altitude meets it. An aircraft already above that, and below the clearance's top
+    /// (<see cref="AircraftProcedure.ClimbViaTargetFt"/>), holds its altitude, since a via clearance never commands a
+    /// descent: past a floor that held it above a lower filed cruise, it stays where it is. Null when no climb via is in force.
     /// </summary>
     internal static double? ClimbViaAltitude(AircraftState aircraft)
     {
-        if (aircraft.Procedure.ClimbViaTargetFt is not { } top)
+        if ((aircraft.Procedure.ClimbViaTargetFt is not { } clearedTop) || (FlownClimbViaTopFt(aircraft) is not { } top))
         {
             return null;
         }
@@ -533,7 +534,126 @@ public static partial class FlightPhysics
             }
         }
 
-        return Math.Max(target, Math.Min(top, aircraft.Altitude));
+        return Math.Max(target, Math.Min(clearedTop, aircraft.Altitude));
+    }
+
+    /// <summary>
+    /// The top a climb via flies to: its top (<see cref="AircraftProcedure.ClimbViaTargetFt"/>) capped at a lower filed
+    /// cruise altitude (<see cref="AircraftState.FiledCruiseAltitudeFt"/>), never below the highest floor still ahead and in
+    /// force (<see cref="HighestFloorAheadFt"/>), by <see cref="CappedClimbViaTopFt"/>. Null when no climb via is in force.
+    /// </summary>
+    internal static int? FlownClimbViaTopFt(AircraftState aircraft)
+    {
+        if (aircraft.Procedure.ClimbViaTargetFt is not { } top)
+        {
+            return null;
+        }
+
+        if ((aircraft.FiledCruiseAltitudeFt is not { } cruise) || (cruise >= top))
+        {
+            return top;
+        }
+
+        return CappedClimbViaTopFt(top, cruise, HighestFloorAheadFt(aircraft));
+    }
+
+    /// <summary>
+    /// The one rule for the top a climb via flies to: the lesser of the clearance's top
+    /// <paramref name="topFt"/> and the filed cruise <paramref name="cruiseFt"/>, never below <paramref name="floorFt"/>, the
+    /// highest floor still ahead, and never above the top. With no filed cruise the top, uncapped.
+    /// </summary>
+    internal static int CappedClimbViaTopFt(int topFt, int? cruiseFt, int? floorFt) =>
+        (cruiseFt is { } cruise) ? Math.Min(topFt, Math.Max(cruise, floorFt ?? cruise)) : topFt;
+
+    /// <summary>
+    /// The top a reader that runs once (an OC that ends the SID, the via's end, a check-in) names or assigns under a climb
+    /// via: the top flown (<see cref="FlownClimbViaTopFt(AircraftState)"/>), or, for an aircraft already above it and below
+    /// the clearance's top (<see cref="AircraftProcedure.ClimbViaTargetFt"/>), present altitude rounded to the nearest
+    /// 100 ft, so it never names or assigns a descent. The per-tick target (<see cref="ClimbViaAltitude"/>) keeps its
+    /// unrounded hold. Null when no climb via is in force.
+    /// </summary>
+    internal static int? HeldClimbViaTopFt(AircraftState aircraft)
+    {
+        if ((aircraft.Procedure.ClimbViaTargetFt is not { } clearedTop) || (FlownClimbViaTopFt(aircraft) is not { } flown))
+        {
+            return null;
+        }
+
+        int present = (int)(Math.Round(aircraft.Altitude / 100.0, MidpointRounding.AwayFromZero) * 100);
+        return Math.Max(flown, Math.Min(clearedTop, present));
+    }
+
+    /// <summary>
+    /// The highest floor still ahead and in force (<see cref="AltitudeRestrictionInForce.Floor"/>,
+    /// <see cref="AltitudeRestrictionInForce.IsInForce"/>), published or a controller's crossing: on the departure procedure
+    /// phase's coded legs from the active one, then on the pending route of the current departure phase
+    /// (<see cref="Phases.Tower.IPendingDepartureRoute"/>, the initial climb's included) past the coded legs already flown,
+    /// then on the live route. Null with none.
+    /// </summary>
+    private static int? HighestFloorAheadFt(AircraftState aircraft)
+    {
+        int? highest = null;
+        if (aircraft.Phases?.CurrentPhase is Phases.Tower.IPendingDepartureRoute { PendingRoute: { } pending } departure)
+        {
+            var procedure = departure as Phases.Tower.DepartureProcedurePhase;
+            highest = HighestCodedLegFloorFt(aircraft, procedure);
+            foreach (NavigationTarget fix in pending)
+            {
+                if ((procedure is null) || !CodedFixFlown(procedure, fix.Name))
+                {
+                    highest = HigherFloor(aircraft, fix.AltitudeRestriction, highest);
+                }
+            }
+        }
+
+        foreach (NavigationTarget fix in aircraft.Targets.NavigationRoute)
+        {
+            highest = HigherFloor(aircraft, fix.AltitudeRestriction, highest);
+        }
+
+        return highest;
+    }
+
+    /// <summary>The highest floor in force on <paramref name="procedure"/>'s coded legs from the active one; null with none or no phase.</summary>
+    private static int? HighestCodedLegFloorFt(AircraftState aircraft, Phases.Tower.DepartureProcedurePhase? procedure)
+    {
+        int? highest = null;
+        for (int i = procedure?.ActiveLegIndex ?? 0; (procedure is not null) && (i < procedure.Legs.Count); i++)
+        {
+            highest = HigherFloor(aircraft, procedure.Legs[i].AltitudeRestriction, highest);
+        }
+
+        return highest;
+    }
+
+    /// <summary>Whether <paramref name="fixName"/> is the fix of a coded leg before the active one.</summary>
+    private static bool CodedFixFlown(Phases.Tower.DepartureProcedurePhase procedure, string fixName)
+    {
+        int flown = Math.Min(procedure.ActiveLegIndex, procedure.Legs.Count);
+        for (int i = 0; i < flown; i++)
+        {
+            if (string.Equals(procedure.Legs[i].FixName, fixName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The higher of <paramref name="highest"/> and the floor of <paramref name="restriction"/> when it is in force.</summary>
+    private static int? HigherFloor(AircraftState aircraft, CifpAltitudeRestriction? restriction, int? highest)
+    {
+        if (
+            (restriction is null)
+            || (AltitudeRestrictionInForce.Floor(restriction) is not { } floor)
+            || !AltitudeRestrictionInForce.IsInForce(aircraft, restriction)
+        )
+        {
+            return highest;
+        }
+
+        return Math.Max(highest ?? floor, floor);
     }
 
     /// <summary>
@@ -560,6 +680,8 @@ public static partial class FlightPhysics
         bool legsOwnAltitude = aircraft.Phases?.CurrentPhase is not Phases.Tower.DepartureProcedurePhase;
         if (legsOwnAltitude && !aircraft.Targets.HasRouteToFly && (Math.Abs(aircraft.Altitude - climbVia) <= ClimbViaTopReachedToleranceFt))
         {
+            // Read before the via is cleared: the top flown, or the altitude held above it, as a round value.
+            double held = HeldClimbViaTopFt(aircraft) ?? climbVia;
             aircraft.Procedure.ClimbViaTargetFt = null;
             aircraft.Procedure.ClimbViaTransmissionId = null;
             aircraft.Procedure.SidViaMode = false;
@@ -569,7 +691,7 @@ public static partial class FlightPhysics
             aircraft.Procedure.DepartureRunway = null;
             // The top is where the aircraft stays: the assigned altitude keeps it there for anything that rebuilds the
             // target from it after the via is gone.
-            aircraft.Targets.AssignedAltitude = climbVia;
+            aircraft.Targets.AssignedAltitude = held;
         }
 
         return true;

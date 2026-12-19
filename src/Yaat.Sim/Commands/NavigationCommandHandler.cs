@@ -2481,9 +2481,10 @@ internal static class NavigationCommandHandler
     }
 
     /// <summary>
-    /// Refuses a climb via as a whole when its cleared top (<see cref="ClearedClimbViaTopFt"/>), capped at the filed cruise
-    /// altitude (<see cref="EffectiveClimbViaTopFt"/>), is above the type's ceiling
-    /// (<see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>), before anything changes. With no SID active yet
+    /// Refuses a climb via as a whole when the top it would fly to is above the type's ceiling: its cleared top
+    /// (<see cref="ClearedClimbViaTopFt"/>) capped at a lower filed cruise altitude, never below the highest floor the SID
+    /// publishes on its flown legs (<see cref="FlightPhysics.CappedClimbViaTopFt"/>, <see cref="PublishedClimbViaFloorFt"/>), by
+    /// <see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>, before anything changes. With no SID active yet
     /// the top is judged on a snapshot copy that has the filed SID activated, as the climb via would activate it; with none to
     /// activate nothing is refused here. Null when the climb via may go ahead.
     /// </summary>
@@ -2504,16 +2505,23 @@ internal static class NavigationCommandHandler
             }
         }
 
-        return (ClearedClimbViaTopFt(cmd, judged, ctx.ArtccConfig) is { } top)
-            ? FlightCommandHandler.RefuseAboveCeiling(aircraft, EffectiveClimbViaTopFt(aircraft, top))
-            : null;
+        if (ClearedClimbViaTopFt(cmd, judged, ctx.ArtccConfig) is not { } top)
+        {
+            return null;
+        }
+
+        int flownTop = FlightPhysics.CappedClimbViaTopFt(top, aircraft.FiledCruiseAltitudeFt, PublishedClimbViaFloorFt(judged));
+        return FlightCommandHandler.RefuseAboveCeiling(aircraft, flownTop);
     }
 
     /// <summary>
-    /// The altitude a climb via to <paramref name="topFt"/> is judged on against the type's ceiling: the lesser of that top and the
-    /// filed cruise altitude (<see cref="AircraftState.FiledCruiseAltitudeFt"/>), when one was filed.
+    /// The highest floor (an at, an at-or-above, or a between's lower bound) the active SID publishes on the legs
+    /// <paramref name="aircraft"/> flies; null with none, or when the SID cannot be resolved.
     /// </summary>
-    internal static int EffectiveClimbViaTopFt(AircraftState aircraft, int topFt) => Math.Min(topFt, aircraft.FiledCruiseAltitudeFt ?? topFt);
+    private static int? PublishedClimbViaFloorFt(AircraftState aircraft) =>
+        (ResolveActiveSid(aircraft) is { } sid)
+            ? FlownSidLegs(sid, aircraft).Select(l => l.Altitude).OfType<CifpAltitudeRestriction>().Max(AltitudeRestrictionInForce.Floor)
+            : null;
 
     /// <summary>
     /// The climb via top a pilot is cleared to and can say unable to: <c>CVIA nnn</c>'s altitude, else the SID's TDLS top, else

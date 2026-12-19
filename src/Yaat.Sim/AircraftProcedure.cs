@@ -92,7 +92,7 @@ public class AircraftProcedure
     public int? SidInitialAltitudeFt { get; set; }
 
     /// <summary>
-    /// The altitude a climb via clearance climbs to, resolved once when it is issued — a <c>CVIA</c>, or a bare takeoff
+    /// The top of the climb via clearance, uncapped, resolved once when it is issued — a <c>CVIA</c>, or a bare takeoff
     /// clearance whose sent PDC (<see cref="SentPdcAltitudeKind"/>), else whose SID transition's TDLS default, is a climb
     /// via ("CLIMB VIA SID EXC MAINT 4000FT" acting as <c>CVIA 040</c>): <c>CVIA nnn</c>'s
     /// altitude; else the TDLS climb-via text's "EXC MAINT" altitude for the SID and filed transition; else that
@@ -101,7 +101,9 @@ public class AircraftProcedure
     /// TDLS-default via (<see cref="ClimbViaTopFromTdls"/>) has its top worked out again at each line-up or takeoff
     /// clearance, for the departure runway then set. A TDLS value is never raised by a published
     /// altitude; the TDLS initial-altitude menu and <see cref="SidInitialAltitudeFt"/> never take part. Never below present
-    /// altitude rounded up to 100 ft. In flight a ceiling still ahead lowers it; a floor never raises it. While set it
+    /// altitude rounded up to 100 ft. The top flown is capped at a lower filed cruise altitude, never below a floor still
+    /// ahead (<see cref="FlightPhysics.FlownClimbViaTopFt(AircraftState)"/>). In flight a ceiling still ahead lowers it; a
+    /// floor never raises it above the top. While set it
     /// outranks every other departure climb target (the CTO altitude, the procedure phase's ceiling, filed cruise). A route
     /// that ends at the SID's last constrained fix keeps it in force, the fix's ceiling applying only up to the fix; reaching
     /// the top clears it, with the top left as the assigned altitude. Cleared with <see cref="SidViaCeiling"/> by any later
