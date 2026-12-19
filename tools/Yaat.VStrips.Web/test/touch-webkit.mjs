@@ -12,6 +12,10 @@
 // returns the strip, two fingers pan the racks and pinch the zoom (saved in
 // localStorage), vTDLS rows and buttons answer taps,
 // and (in desktop Chromium) the landing form text is selectable with a mouse.
+// Its drag check runs only after the same strip was tapped, so a first-ever
+// drag is not covered there; the headless test
+// DragStrip_MovesWithoutLeftButtonFlag_StillDragsFromFirstContact covers the
+// touch-display Mac case (a drag whose moves carry no left-button flag).
 //
 // Avalonia.Browser renders to a canvas, so every check is a pointer sequence
 // at a coordinate plus a screenshot under .tmp/wk/ (read them to confirm) and,

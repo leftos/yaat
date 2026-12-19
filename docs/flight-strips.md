@@ -1099,6 +1099,7 @@ invariants below are load-bearing; each has a regression test in
   move, lift or capture loss from any other pointer leaves the press and the
   live drag alone, and a press by another pointer during a drag is ignored.
   A mouse press or drag, and a pen's in the printer queue, is never cancelled by fingers; in the bays a pen never presses a drag (it inks, see Strip ink), and fingers are ignored while its stroke is written.
+- **A touch-display Mac drags as an emulated mouse.** Avalonia.Native reports `PointerType.Mouse` for a finger there, and AppKit's moves carry no held-button flag (`[NSEvent pressedMouseButtons]` ignores touch), so a drag must start from the first contact. `MovePress` and `MoveDrag` cancel on a buttonless move only when the gesture's earlier moves reported the left button held (the `_heldFlagSeen` latch, `ReleasedElsewhere`): a real mouse whose release was lost, or one released while the right button is held, still cancels, and a gesture whose moves never carry the flag keeps going. Long-press and the two-finger pan and pinch need a touch pointer and are not available there.
 - **A second finger cancels the first finger's press or drag.** The strip
   returns to its slot, nothing is dispatched, and the long-press is dropped.
   The second contact needs no travel threshold. A finger already scrolling the
@@ -1119,9 +1120,9 @@ invariants below are load-bearing; each has a regression test in
 
 **Headless test protocol.** Drive the gesture through the real headless
 mouse device (`window.MouseDown`/`MouseMove`/`MouseUp`), not hand-raised
-routed events — those don't reproduce capture semantics. Mid-drag
-`MouseMove` calls need `RawInputModifiers.LeftMouseButton`, or
-`IsLeftButtonPressed` reads false and the drag cancels itself. The drop's
+routed events — those don't reproduce capture semantics. Pass
+`RawInputModifiers.LeftMouseButton` on the mid-drag `MouseMove` calls of an ordinary mouse-drag test: a gesture whose moves carried the flag and then
+stop carrying it cancels (the held-flag latch above), while one whose moves never carry it keeps going, as a touch-display Mac's does. The drop's
 command dispatch arrives after the settle delay, so pump with
 `WaitForCaptured` rather than asserting straight after `MouseUp`.
 
@@ -1292,7 +1293,7 @@ wwwroot/app.css                  # Page chrome (status footer, landing form) and
 runtimeconfig.template.json      # net10.0-browser runtime config (JsonSerializerIsReflectionEnabledByDefault=true so SignalR JoinRoom works in WASM).
 test/smoke.mjs                   # Headless WASM smoke test (Playwright).
 test/live.mjs                    # Live-server smoke test against a running yaat-server instance.
-test/touch-webkit.mjs            # Headless WebKit touch check (Playwright, iPad Pro 11 profile) of the vStrips and vTDLS apps: tap, 10 px touch drag, long-press menus, no page scroll or zoom under a drag, pan from a strip or its annotation box, rack scroll from empty space (starts after about 5 px), a second finger returning a dragged strip, two-finger pan and pinch (zoom saved in localStorage), and a finger already scrolling the racks joining a pinch. Screenshots under .tmp/wk/. Run npm install in test/ once, publish both web projects into the server's wwwroot (dotnet publish tools/Yaat.VStrips.Web -c Release, and tools/Yaat.VTdls.Web), build the server, and start it from src/Yaat.Server with ASPNETCORE_URLS=http://localhost:5131, ASPNETCORE_ENVIRONMENT=Development and Yaat__Auth__RequireVatsimAuth=false, its output to a log under .tmp: node tools/Yaat.VStrips.Web/test/touch-webkit.mjs http://localhost:5131 (--explore stops after the first screenshots).
+test/touch-webkit.mjs            # Headless WebKit touch check (Playwright, iPad Pro 11 profile) of the vStrips and vTDLS apps: tap, 10 px touch drag, long-press menus, no page scroll or zoom under a drag, pan from a strip or its annotation box, rack scroll from empty space (starts after about 5 px), a second finger returning a dragged strip, two-finger pan and pinch (zoom saved in localStorage), and a finger already scrolling the racks joining a pinch. Its drag check runs only after a tap, so a first-ever drag is covered by `VStripsDragGestureTests` instead. Screenshots under .tmp/wk/. Rig lessons: the long-press menu opens below the press point and the right-click menu above it; a mouse press on a clipped bay button scrolls the bay bar into view, which can fake a scroll check; hand-built PointerEvents have an empty `getCoalescedEvents()` and trip Avalonia.Browser on ink strokes, so prefer trusted CDP touch in Chromium (834x1194, hasTouch, not mobile). Run npm install in test/ once, publish both web projects into the server's wwwroot (dotnet publish tools/Yaat.VStrips.Web -c Release, and tools/Yaat.VTdls.Web), build the server, and start it from src/Yaat.Server with ASPNETCORE_URLS=http://localhost:5131, ASPNETCORE_ENVIRONMENT=Development and Yaat__Auth__RequireVatsimAuth=false, its output to a log under .tmp: node tools/Yaat.VStrips.Web/test/touch-webkit.mjs http://localhost:5131 (--explore stops after the first screenshots).
 ```
 
 ### Yaat.Sim (`src/Yaat.Sim/`)

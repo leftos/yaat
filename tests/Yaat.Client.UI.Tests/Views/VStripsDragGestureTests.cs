@@ -605,6 +605,155 @@ public class VStripsDragGestureTests
         }
     }
 
+    /// <summary>
+    /// A finger drag on a Mac with a touch display reaches Avalonia.Native as AppKit's emulated
+    /// mouseDown/mouseDragged, and Avalonia.Native reads the held buttons from
+    /// [NSEvent pressedMouseButtons], which a touch does not register in: the press arrives as a
+    /// left-button press and every move with no LeftMouseButton modifier (the browser on that Mac
+    /// reports buttons=0 on its pointermoves the same way). The press selects the strip; the drag
+    /// must start from that first contact too, not need a separate tap first.
+    /// </summary>
+    [AvaloniaFact]
+    public void DragStrip_MovesWithoutLeftButtonFlag_StillDragsFromFirstContact()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = VStripsViewInteractionTests.MakeVm();
+        VStripsViewInteractionTests.SeedBays(vm, VStripsViewInteractionTests.SimpleConfig());
+        VStripsViewInteractionTests.SeedStripsInBay(
+            (VStripsViewModel)vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        vm.SetConnected(true);
+        (Window? window, VStripsView? view) = VStripsViewInteractionTests.BootView((VStripsViewModel)vm);
+        try
+        {
+            Point start = StripPoint((Window)window, (VStripsView)view, "S1");
+            Border rack1 = RackBorder((VStripsView)view, rackIndex: 1);
+            Point target = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), window)!.Value;
+            ContentPresenter source = StripControl((VStripsView)view, "S1").FindAncestorOfType<ContentPresenter>()!;
+
+            window.MouseDown(start, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            for (int i = 1; i <= 4; i++)
+            {
+                double t = i / 4.0;
+                // RawInputModifiers.None: the move carries no held-button flag, as AppKit's touch emulation delivers it.
+                window.MouseMove(new Point(start.X + ((target.X - start.X) * t), start.Y + ((target.Y - start.Y) * t)), RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal("S1", vm.SelectedStrip?.Id);
+            Assert.False(source.IsVisible, "the moves never promoted the press to a drag: the source strip was never lifted");
+
+            window.MouseUp(target, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            WaitForCaptured(captured, 1);
+            (string Callsign, string Command) entry = Assert.Single(captured);
+            Assert.Equal("STRIP S1 FAC1/GROUND/2/1", entry.Command);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>
+    /// A real mouse whose moves report the held left button and then stop reporting it was
+    /// released somewhere our PointerReleased never arrived (another window took the release, or
+    /// the left button lifted while the right stayed down): the press ends, it does not become a
+    /// drag, and the lift sends nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public void DragStrip_HeldFlagThenButtonlessMove_CancelsThePress()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = VStripsViewInteractionTests.MakeVm();
+        VStripsViewInteractionTests.SeedBays(vm, VStripsViewInteractionTests.SimpleConfig());
+        VStripsViewInteractionTests.SeedStripsInBay(
+            (VStripsViewModel)vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        vm.SetConnected(true);
+        (Window? window, VStripsView? view) = VStripsViewInteractionTests.BootView((VStripsViewModel)vm);
+        try
+        {
+            Point start = StripPoint((Window)window, (VStripsView)view, "S1");
+            Border rack1 = RackBorder((VStripsView)view, rackIndex: 1);
+            Point target = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), window)!.Value;
+            ContentPresenter source = StripControl((VStripsView)view, "S1").FindAncestorOfType<ContentPresenter>()!;
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(new Point(start.X + 1, start.Y), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(target, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(source.IsVisible, "a buttonless move after a held-flag move promoted the cancelled press to a drag");
+
+            window.MouseUp(target, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(captured);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>
+    /// The same lost release mid-drag: once a move has reported the held left button, a later move
+    /// without it cancels the drag, restoring the strip and emitting nothing on the lift.
+    /// </summary>
+    [AvaloniaFact]
+    public void DragStrip_HeldFlagThenButtonlessMoveMidDrag_CancelsTheDrag()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = VStripsViewInteractionTests.MakeVm();
+        VStripsViewInteractionTests.SeedBays(vm, VStripsViewInteractionTests.SimpleConfig());
+        VStripsViewInteractionTests.SeedStripsInBay(
+            (VStripsViewModel)vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        vm.SetConnected(true);
+        (Window? window, VStripsView? view) = VStripsViewInteractionTests.BootView((VStripsViewModel)vm);
+        try
+        {
+            Point start = StripPoint((Window)window, (VStripsView)view, "S1");
+            Border rack1 = RackBorder((VStripsView)view, rackIndex: 1);
+            Point target = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), window)!.Value;
+            ContentPresenter source = StripControl((VStripsView)view, "S1").FindAncestorOfType<ContentPresenter>()!;
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(new Point(start.X + 20, start.Y - 20), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(source.IsVisible, "precondition: a held-flag move did not promote the press to a drag");
+
+            window.MouseMove(target, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(source.IsVisible, "a buttonless move after a held-flag move did not cancel the drag");
+
+            window.MouseUp(target, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(captured);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // ── helpers ─────────────────────────────────────────────────
 
     // A passing run never waits this out: the slowest observed drop dispatch

@@ -18,6 +18,7 @@
 - A plain PUSH beside a parked aircraft pushes further back when that clears the taxi-out turn it will fly, else notes "(taxi out blocked by …)".
 - TAXI after a push beside a parked aircraft no longer reports the taxiway unreachable when it can start from another nearby point.
 - A push stuck beside an aircraft that finished its own push now finishes short near its end, or holds with a notice until that aircraft leaves.
+- vStrips on a touch-display Mac drags a strip from the first touch instead of needing a tap on it first.
 
 ## v0.21.6-beta [2026/12/16]
 
