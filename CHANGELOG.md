@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Pistons, turboprops and helicopters climb more slowly as they get higher and level off at their service ceiling.
 - Departures fly a SID's or obstacle departure's published turn to a fix, the long way if charted, unless that turn exceeds 270°.
 - Instructors and training staff can now be pulled into a room as an RPO, listed as "(instructor)" in the lobby; a refused pull says why.
 - TAXI after a push beside a parked aircraft no longer holds the aircraft for good when its turn about keeps clear of it.

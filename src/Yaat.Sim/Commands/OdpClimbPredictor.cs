@@ -193,6 +193,9 @@ internal static class OdpClimbPredictor
         private readonly double _climbSpeedKias;
         private readonly double _turnRateDegPerSec;
         private readonly double _ceilingFt;
+        private readonly double _initialClimbRateFpm;
+        private readonly bool _decaysToCeiling;
+        private readonly double _takeoffClimbTopFt;
         private int _armedLeg = -1;
         private TurnDirection? _publishedTurn;
 
@@ -204,6 +207,9 @@ internal static class OdpClimbPredictor
             _climbSpeedKias = AircraftPerformance.InitialClimbSpeed(type, category);
             _turnRateDegPerSec = AircraftPerformance.TurnRate(type, category);
             _ceilingFt = AircraftPerformance.Ceiling(type) ?? double.MaxValue;
+            _initialClimbRateFpm = AircraftPerformance.InitialClimbRate(type, category);
+            _decaysToCeiling = AircraftPerformance.DecaysToCeiling(type);
+            _takeoffClimbTopFt = start.DerElevationFt + TurnHeightFt;
             Position = start.Der;
             Previous = start.Der;
             AltitudeFt = start.DerElevationFt + DerCrossingHeightFt;
@@ -233,7 +239,24 @@ internal static class OdpClimbPredictor
             double tasKts = WindInterpolator.IasToTas(kias, AltitudeFt);
             Previous = Position;
             Position = GeoMath.ProjectPoint(Position, new TrueHeading(HeadingTrueDeg), tasKts / 3600.0);
-            AltitudeFt = Math.Min(AltitudeFt + (AircraftPerformance.ClimbRate(_type, _category, AltitudeFt) / 60.0), _ceilingFt);
+            AltitudeFt = Math.Min(AltitudeFt + (ClimbRateNowFpm() / 60.0), _ceilingFt);
+        }
+
+        /// <summary>
+        /// The climb rate flown this second. Up to 400 ft above the field the takeoff commands the initial climb rate
+        /// (<c>TakeoffPhase.SetInitialClimbTargets</c>, cleared when <c>InitialClimbPhase</c> starts there), which the physics caps
+        /// for a type whose rate decays to its ceiling at <see cref="AircraftPerformance.DecayingClimbRateHeadroom"/> times its
+        /// rate at its altitude; above it, and for any other type, the profile rate.
+        /// </summary>
+        private double ClimbRateNowFpm()
+        {
+            double profileFpm = AircraftPerformance.ClimbRate(_type, _category, AltitudeFt);
+            if (!_decaysToCeiling || (AltitudeFt >= _takeoffClimbTopFt))
+            {
+                return profileFpm;
+            }
+
+            return Math.Min(_initialClimbRateFpm, profileFpm * AircraftPerformance.DecayingClimbRateHeadroom);
         }
 
         /// <summary>

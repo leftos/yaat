@@ -178,6 +178,8 @@ public class MissedApproachCodedLegsTests(ITestOutputHelper output)
         Assert.False(va.IsCourse);
         Assert.Equal(va, restored.Phases?.ActiveApproach?.MissedApproachFirstLegCourse);
 
+        // The go-around turns the VA heading true once, with the declination as it starts (GoAroundPhase.ArmMissedApproachTurn).
+        double vaTrueDeg = va.TrueDirection(aircraft.Declination).Degrees;
         Send(engine, aircraft, "GA");
         Send(resumed, restored, "GA");
         bool flewTheVa = false;
@@ -189,7 +191,7 @@ public class MissedApproachCodedLegsTests(ITestOutputHelper output)
             Assert.Equal(aircraft.Targets.TargetTrueHeading?.Degrees, restored.Targets.TargetTrueHeading?.Degrees);
             double apart = GeoMath.DistanceNm(aircraft.Position, restored.Position);
             Assert.True(apart <= 1e-6, $"t={t}: the restored aircraft is {apart:E2} NM from the uninterrupted one");
-            flewTheVa |= aircraft.Targets.TargetTrueHeading?.Degrees == va.TrueDirection(aircraft.Declination).Degrees;
+            flewTheVa |= (aircraft.Phases?.CurrentPhase is GoAroundPhase) && (aircraft.Targets.TargetTrueHeading?.Degrees == vaTrueDeg);
         }
 
         Assert.True(flewTheVa, "past the MAP the go-around never flew the VA heading");

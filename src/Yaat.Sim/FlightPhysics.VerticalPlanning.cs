@@ -554,7 +554,13 @@ public static partial class FlightPhysics
         {
             state.RateFpm = SteeperRate(
                 state.RateFpm,
-                BoundCrossingRate(feetToBound, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate, leg.StandardRate * 2.0)
+                BoundCrossingRate(
+                    feetToBound,
+                    leg.SequencingDistNm,
+                    aircraft.GroundSpeed,
+                    leg.StandardRate,
+                    PlannedClimbMaxRate(aircraft, leg.StandardRate)
+                )
             );
         }
     }
@@ -660,21 +666,30 @@ public static partial class FlightPhysics
             return null;
         }
 
-        return NeededClimbRate(Math.Min(floorFt, t) - aircraft.Altitude, leg.SequencingDistNm, aircraft.GroundSpeed, leg.StandardRate);
+        double maxRateFpm = PlannedClimbMaxRate(aircraft, leg.StandardRate);
+        return NeededClimbRate(Math.Min(floorFt, t) - aircraft.Altitude, leg.SequencingDistNm, aircraft.GroundSpeed, maxRateFpm);
     }
 
     /// <summary>
-    /// The climb rate that covers <paramref name="altDelta"/> where the fix sequences, capped at twice
-    /// <paramref name="standardRate"/>; no minimum, so a gentle rate if there is plenty of distance. Almost at the sequencing
+    /// The fastest climb rate the climb planner plans: twice <paramref name="standardRate"/>, or
+    /// <see cref="AircraftPerformance.DecayingClimbRateHeadroom"/> times it for a type whose climb rate decays to its ceiling
+    /// (<see cref="AircraftPerformance.DecaysToCeiling(string)"/>), which climbs no faster than it can at its present altitude.
+    /// </summary>
+    private static double PlannedClimbMaxRate(AircraftState aircraft, double standardRate) =>
+        standardRate * (AircraftPerformance.DecaysToCeiling(aircraft.AircraftType) ? AircraftPerformance.DecayingClimbRateHeadroom : 2.0);
+
+    /// <summary>
+    /// The climb rate that covers <paramref name="altDelta"/> where the fix sequences, capped at <paramref name="maxRateFpm"/>
+    /// (<see cref="PlannedClimbMaxRate"/>); no minimum, so a gentle rate if there is plenty of distance. Almost at the sequencing
     /// point the time is floored at one physics tick: on track the required rate holds steady and arrives on the last tick,
     /// never steepening into the level-off. Null when nothing is left to climb.
     /// </summary>
-    private static double? NeededClimbRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double standardRate) =>
-        NeededRate(altDelta, sequencingDistNm, groundSpeedKts, standardRate * 2.0);
+    private static double? NeededClimbRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double maxRateFpm) =>
+        NeededRate(altDelta, sequencingDistNm, groundSpeedKts, maxRateFpm);
 
     /// <summary>
     /// The rate magnitude that covers <paramref name="altDelta"/> where the fix sequences, capped at
-    /// <paramref name="maxRateFpm"/>; the shared formula of <see cref="NeededClimbRate"/> (twice the standard rate) and the
+    /// <paramref name="maxRateFpm"/>; the shared formula of <see cref="NeededClimbRate"/> (<see cref="PlannedClimbMaxRate"/>) and the
     /// descent planners (<see cref="PlannedDescentMaxRate"/>). Null when nothing is left to cover.
     /// </summary>
     private static double? NeededRate(double altDelta, double sequencingDistNm, double groundSpeedKts, double maxRateFpm)

@@ -374,22 +374,12 @@ public static partial class FlightPhysics
         // hold is derived every tick and changes no stored target, so the cleared descent resumes on its own.
         bool heldForSpeed = HoldsAtTenThousandForSpeed(aircraft, cat, clearedGoal, rate);
         LogSpeedHoldRelease(aircraft, clearedGoal, heldForSpeed);
-        double goal = heldForSpeed ? Math.Max(clearedGoal, TenThousandFt) : clearedGoal;
+        double goal = CeilingClimbGoal(aircraft, heldForSpeed ? Math.Max(clearedGoal, TenThousandFt) : clearedGoal, out bool clamped);
         double diff = goal - current;
 
         if (Math.Abs(diff) < AltitudeSnapFt)
         {
-            if (heldForSpeed)
-            {
-                LevelAtTenThousandForSpeed(aircraft, goal);
-                return;
-            }
-
-            aircraft.Altitude = goal;
-            aircraft.VerticalSpeed = 0;
-            aircraft.Targets.TargetAltitude = null;
-            aircraft.Targets.DesiredVerticalRate = null;
-            aircraft.Procedure.IsExpediting = false;
+            LevelAtGoal(aircraft, goal, heldForSpeed, clamped);
             return;
         }
 
@@ -427,6 +417,49 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
+    /// The climb goal a decaying type (<see cref="AircraftPerformance.DecaysToCeiling(string)"/>) can reach: a goal above its service
+    /// ceiling is clamped to the ceiling (or to the present altitude when already above it), the stored targets left as they
+    /// are. <paramref name="clamped"/> is true when the goal was clamped.
+    /// </summary>
+    private static double CeilingClimbGoal(AircraftState aircraft, double goal, out bool clamped)
+    {
+        clamped = false;
+        if ((goal <= aircraft.Altitude) || (AircraftPerformance.DecayingCeilingFt(aircraft.AircraftType) is not { } ceilingFt))
+        {
+            return goal;
+        }
+
+        double cap = Math.Max(ceilingFt, aircraft.Altitude);
+        clamped = goal > cap;
+        return clamped ? cap : goal;
+    }
+
+    /// <summary>
+    /// Levels the aircraft at <paramref name="goal"/>. Reaching a cleared altitude ends the altitude change (the target, the
+    /// commanded rate and expedite are cleared); a 10,000 ft speed hold or a goal clamped at the type's ceiling keeps them, so
+    /// the clearance the aircraft could not yet reach still stands.
+    /// </summary>
+    private static void LevelAtGoal(AircraftState aircraft, double goal, bool heldForSpeed, bool clamped)
+    {
+        if (heldForSpeed)
+        {
+            LevelAtTenThousandForSpeed(aircraft, goal);
+            return;
+        }
+
+        aircraft.Altitude = goal;
+        aircraft.VerticalSpeed = 0;
+        if (clamped)
+        {
+            return;
+        }
+
+        aircraft.Targets.TargetAltitude = null;
+        aircraft.Targets.DesiredVerticalRate = null;
+        aircraft.Procedure.IsExpediting = false;
+    }
+
+    /// <summary>
     /// The vertical rate (fpm, unsigned) <see cref="UpdateAltitude"/> flies before the level-off taper, and whether it is
     /// the type's profile rate. A phase (or the instructor) owns DesiredVerticalRate; the step climb/descent planners own
     /// PlannedVerticalRate, which is recomputed every tick and only exists while a constrained fix is still in the route.
@@ -440,8 +473,8 @@ public static partial class FlightPhysics
             // 7110.65 §4-5-7 NOTE 4: "'Expedite' is not to be used in lieu of appropriate
             // restrictions." A phase-commanded rate (a glidepath) and a planner-commanded rate (a
             // computed crossing-restriction rate) ARE the appropriate restriction — both are flown
-            // verbatim and expedite never scales either.
-            return (Math.Abs(desired), false);
+            // verbatim and expedite never scales either, though a decaying type climbs no faster than it can.
+            return (CommandedRate(aircraft, cat, desired, climbing), false);
         }
 
         double rate = climbing
@@ -460,6 +493,22 @@ public static partial class FlightPhysics
         }
 
         return (rate, true);
+    }
+
+    /// <summary>
+    /// The commanded rate's magnitude; climbing, a decaying type (<see cref="AircraftPerformance.DecaysToCeiling(string)"/>) flies no
+    /// faster than its profile rate at its present altitude times <see cref="AircraftPerformance.DecayingClimbRateHeadroom"/>.
+    /// </summary>
+    private static double CommandedRate(AircraftState aircraft, AircraftCategory cat, double desired, bool climbing)
+    {
+        double rate = Math.Abs(desired);
+        if (!climbing || !AircraftPerformance.DecaysToCeiling(aircraft.AircraftType))
+        {
+            return rate;
+        }
+
+        double ableFpm = AircraftPerformance.ClimbRate(aircraft.AircraftType, cat, aircraft.Altitude) * AircraftPerformance.DecayingClimbRateHeadroom;
+        return Math.Min(rate, ableFpm);
     }
 
     /// <summary>

@@ -2998,6 +2998,8 @@ A queued or conditional step is judged the same way when it fires: every command
 
 A climb above the aircraft type's ceiling is refused the moment you send it, whole, wherever it sits in the line (after a `;`, behind `WAIT`, in an `AT` block or behind a takeoff clearance): nothing applies and nothing queues. The response reads `Unable 17000, maximum altitude 13000.` and the pilot says it too, in solo training aloud (from FL180 up, `Unable FL200, maximum altitude FL180.`). An altitude equal to the ceiling is flown, and a descent is never refused, so an aircraft above its ceiling can still be cleared down. The commands are listed in [COMMANDS.md](COMMANDS.md#speed-management).
 
+A piston, a turboprop and the H60 climb more slowly the higher they go: the rate falls steadily to a trickle at the type's ceiling (100 fpm for a piston or helicopter, at least 300 fpm for a turboprop) and the aircraft then levels there. A higher altitude cleared earlier stays assigned and the aircraft holds the ceiling. Such a type also climbs no faster than about 15% above what it can do at its present height, so a takeoff, a go-around or a crossing restriction never forces an impossible rate. Jets are unchanged.
+
 #### Chaining behind a hold or a follow
 
 `HOLDP`, the VFR holds (`HPPL`, `HFIXR`, …), and `FOLLOW` keep going until *you* end them — there is no natural finish for the next step to wait for. So in `HOLDP OAK 180 1M R; FH 090`, the heading cannot fly until the hold ends, and YAAT tells you so the moment you send it:

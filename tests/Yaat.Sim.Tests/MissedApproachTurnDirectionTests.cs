@@ -78,9 +78,10 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
         );
         Assert.Equal(TurnDirection.Left, aircraft.Targets.PreferredTurnDirection);
 
-        double turned = TurnTo(engine, aircraft, () => new TrueHeading(GeoMath.BearingTo(aircraft.Position, gri)), maxLeftStepDeg: 360.0);
-        output.WriteLine($"turned {turned:F0} deg toward GRI");
-        Assert.True(turned < -150.0, $"turned {turned:F0} deg, not left as coded");
+        (double leftmost, double rightmost) = TurnsUntilSequenced(engine, aircraft, "GRI");
+        output.WriteLine($"turned {-leftmost:F0} deg left, {rightmost:F0} right, until GRI");
+        Assert.True(leftmost < -150.0, $"turned {-leftmost:F0} deg left toward GRI, not left as coded");
+        Assert.True(rightmost < 1.0, $"turned {rightmost:F0} deg right toward GRI, not left as coded");
     }
 
     /// <summary>

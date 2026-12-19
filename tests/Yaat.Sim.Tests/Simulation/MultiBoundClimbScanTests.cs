@@ -328,6 +328,48 @@ public class MultiBoundClimbScanTests
         Assert.Equal(expectedRate, ac.Targets.PlannedVerticalRate.Value, 0);
     }
 
+    /// <summary>
+    /// A C172 at 5,000 cleared to 12,000 with an at-or-above 10,000 at the next fix: the cleared altitude meets the bound, which
+    /// needs far more than the C172 can climb. A type whose rate decays to its ceiling is planned no faster than 1.15 times its
+    /// rate at its present altitude (not twice it).
+    /// </summary>
+    [Fact]
+    public void C172_MetBoundBeyondItsClimb_PlannedAtDecayingHeadroom()
+    {
+        AircraftState ac = NonViaDeparture(altitude: 5000, assigned: 12000);
+        ac.AircraftType = "C172";
+        Stamp(ac, 0, CifpAltitudeRestrictionType.AtOrAbove, 10000);
+        double ableFpm = AircraftPerformance.ClimbRate("C172", AircraftCategorization.Categorize("C172"), ac.Altitude);
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.NotNull(ac.Targets.PlannedVerticalRate);
+        _output.WriteLine($"planned {ac.Targets.PlannedVerticalRate:F0} fpm, profile {ableFpm:F0} fpm");
+        Assert.True(ac.Targets.PlannedVerticalRate.Value <= (ableFpm * 1.15) + 1, $"planned {ac.Targets.PlannedVerticalRate:F0} fpm");
+        Assert.True(ac.Targets.PlannedVerticalRate.Value >= ableFpm, $"planned {ac.Targets.PlannedVerticalRate:F0} fpm");
+    }
+
+    /// <summary>
+    /// A C172 at 5,000 cleared to 6,000 with a controller's at-or-above 10,000 at the next fix: the floor is unmet and becomes the
+    /// target, its needed rate (<c>NeededClimbRate</c>) far more than the C172 can climb, so it is capped at 1.15 times its rate.
+    /// </summary>
+    [Fact]
+    public void C172_UnmetFloorBeyondItsClimb_NeededRateCappedAtDecayingHeadroom()
+    {
+        AircraftState ac = NonViaDeparture(altitude: 5000, assigned: 6000);
+        ac.AircraftType = "C172";
+        Stamp(ac, 0, CifpAltitudeRestrictionType.AtOrAbove, 10000);
+        double ableFpm = AircraftPerformance.ClimbRate("C172", AircraftCategorization.Categorize("C172"), ac.Altitude);
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.Equal(10000, ac.Targets.TargetAltitude);
+        Assert.NotNull(ac.Targets.PlannedVerticalRate);
+        _output.WriteLine($"planned {ac.Targets.PlannedVerticalRate:F0} fpm, profile {ableFpm:F0} fpm");
+        Assert.True(ac.Targets.PlannedVerticalRate.Value <= (ableFpm * 1.15) + 1, $"planned {ac.Targets.PlannedVerticalRate:F0} fpm");
+        Assert.True(ac.Targets.PlannedVerticalRate.Value >= ableFpm, $"planned {ac.Targets.PlannedVerticalRate:F0} fpm");
+    }
+
     [Fact]
     public void FixSequencing_UsesScanClamp()
     {

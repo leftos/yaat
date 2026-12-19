@@ -16,6 +16,17 @@ namespace Yaat.Sim;
 /// </summary>
 public static class AircraftPerformance
 {
+    /// <summary>
+    /// The headroom a decaying type (<see cref="DecaysToCeiling(string)"/>) may climb above its profile rate at its present altitude
+    /// when a phase, the instructor or a planner commands a rate: no faster than this multiple of what the type can do there.
+    /// </summary>
+    public const double DecayingClimbRateHeadroom = 1.15;
+
+    private const double Fl150Ft = 15000;
+    private const double Fl240Ft = 24000;
+    private const double PistonCeilingClimbFpm = 100;
+    private const double TurbopropCeilingClimbMinFpm = 300;
+
     private static IProfileCorrectionAdapter _correctionAdapter = new PassthroughProfileCorrectionAdapter();
 
     /// <summary>
@@ -109,6 +120,22 @@ public static class AircraftPerformance
         return breakpoints[lastValid].Value;
     }
 
+    /// <summary>
+    /// True when the type's profile climb rate decays to its service ceiling: a profile exists and its climbRateFinal is 0
+    /// (pistons, turboprops and the H60). The one judge of "decaying type" for <see cref="ClimbRate"/> and the physics that
+    /// clamp a climb at the ceiling and cap a commanded climb rate to what the type can do.
+    /// </summary>
+    public static bool DecaysToCeiling(string aircraftType) => (AircraftProfileDatabase.Get(aircraftType) is { } p) && DecaysToCeiling(p);
+
+    /// <summary>
+    /// The service ceiling of a type whose climb rate decays to it (<see cref="DecaysToCeiling(string)"/>), from one profile lookup;
+    /// null for any other type.
+    /// </summary>
+    public static double? DecayingCeilingFt(string aircraftType) =>
+        ((AircraftProfileDatabase.Get(aircraftType) is { } p) && DecaysToCeiling(p)) ? p.Ceiling : null;
+
+    private static bool DecaysToCeiling(AircraftProfile p) => p.ClimbRateFinal == 0;
+
     public static double ClimbRate(string aircraftType, AircraftCategory cat, double altitudeFt)
     {
         AircraftProfile? p = AircraftProfileDatabase.Get(aircraftType);
@@ -119,6 +146,10 @@ public static class AircraftPerformance
 
         FaaAircraftRecord? acd = FaaAircraftDatabase.Get(aircraftType);
         double correctedInitial = _correctionAdapter.ClimbRateInitial(p, acd);
+        if (DecaysToCeiling(p))
+        {
+            return DecayingClimbRate(p, cat, correctedInitial, altitudeFt);
+        }
 
         ReadOnlySpan<(double, double)> breakpoints =
         [
@@ -129,6 +160,44 @@ public static class AircraftPerformance
         ];
         return InterpolateByAltitude(altitudeFt, breakpoints);
     }
+
+    /// <summary>
+    /// The climb rate of a type whose climbRateFinal is 0 (<see cref="DecaysToCeiling(string)"/>): linear from the corrected initial
+    /// rate at 0 ft through each upper band (FL150, FL240) that is set and below the ceiling, to the floor rate
+    /// (<see cref="CeilingFloorRate"/>) at the ceiling itself; 0 above it. The physics level a decaying type at its ceiling
+    /// (<c>FlightPhysics.CeilingClimbGoal</c>), so the floor rate never carries it past.
+    /// </summary>
+    private static double DecayingClimbRate(AircraftProfile p, AircraftCategory cat, double correctedInitial, double altitudeFt)
+    {
+        if (altitudeFt > p.Ceiling)
+        {
+            return 0;
+        }
+
+        Span<(double Alt, double Value)> anchors = stackalloc (double, double)[4];
+        int count = 0;
+        anchors[count++] = (0, correctedInitial);
+        if ((p.ClimbRateFl150 > 0) && (Fl150Ft < p.Ceiling))
+        {
+            anchors[count++] = (Fl150Ft, p.ClimbRateFl150);
+        }
+
+        if ((p.ClimbRateFl240 > 0) && (Fl240Ft < p.Ceiling))
+        {
+            anchors[count++] = (Fl240Ft, p.ClimbRateFl240);
+        }
+
+        anchors[count] = (p.Ceiling, CeilingFloorRate(p, cat, anchors[count - 1].Value));
+        count++;
+        return InterpolateByAltitude(altitudeFt, anchors[..count]);
+    }
+
+    /// <summary>
+    /// The climb rate a decaying type still makes at its service ceiling: 100 fpm for a helicopter (checked first) and for any
+    /// category but turboprop, and max(300, half the last anchor below the ceiling) for the turboprop category.
+    /// </summary>
+    private static double CeilingFloorRate(AircraftProfile p, AircraftCategory cat, double lastAnchorFpm) =>
+        (p.IsHelo || (cat != AircraftCategory.Turboprop)) ? PistonCeilingClimbFpm : Math.Max(TurbopropCeilingClimbMinFpm, lastAnchorFpm * 0.5);
 
     public static double DescentRate(string aircraftType, AircraftCategory cat, double altitudeFt)
     {

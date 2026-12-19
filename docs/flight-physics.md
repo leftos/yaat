@@ -240,12 +240,13 @@ The destination is the pilot's own `AircraftState.ClearedDestination`, never the
 - On the ground → `VerticalSpeed = 0`, return.
 - `goal = ResolveAltitudeGoal(aircraft)` clamps `TargetAltitude` between `AltitudeFloor` and `AltitudeCeiling`; if there is no
   `TargetAltitude` it synthesizes one only when the aircraft is below a floor or above a ceiling (with the snap deadband).
+- **Service ceiling of a decaying type.** For a piston, turboprop or H60 (`AircraftPerformance.DecaysToCeiling`) a climb goal above the type's ceiling is clamped to the ceiling (to the present altitude when already above it) by `CeilingClimbGoal`. On reaching the clamped goal the aircraft levels with `VerticalSpeed` 0 and keeps `TargetAltitude`, `DesiredVerticalRate` and expedite, so the higher clearance stays assigned. Jets are not clamped.
 - `|diff| < AltitudeSnapFt` (10 ft) → snap `Altitude`, zero VS, **null `TargetAltitude` and `DesiredVerticalRate`, clear `IsExpediting`**.
 - Rate = `|DesiredVerticalRate ?? PlannedVerticalRate|` if either is set (a phase's rate wins) — flown **verbatim**: per 7110.65 §4-5-7 NOTE 4 a phase/planner-commanded rate is the
   restriction and expedite never scales it. Else `AircraftPerformance.ClimbRate`/`DescentRate(...)`, where `IsExpediting` applies
   `CategoryPerformance.ExpediteVerticalRate`: climb **×1.15**, descent **×2.0**, clamped to per-category caps (jet 4,000 / TP 2,500 /
   piston climb 900, descent 1,500 / helo 1,500/1,200 fpm) with a descent floor (jet 2,500 / TP 1,500 / piston+helo 1,000), never
-  reducing the base rate.
+  reducing the base rate. A commanded rate is flown verbatim except for a decaying type climbing, which flies no more than `AircraftPerformance.DecayingClimbRateHeadroom` (×1.15) times its profile rate at its present altitude (`CommandedRate`); the profile rate itself falls to a floor at the ceiling ([aircraft-performance.md](aircraft-performance.md), Climb rate to the ceiling).
 - **Level-off taper** (AIM 4-4-10.d): in free flight (no active phase, no `DesiredVerticalRate`/`PlannedVerticalRate`), the rate tapers inside the last
   1,000 ft of the goal — `min(rate, max(500, 1.5 × |diff|))` fpm — so Mode C winds down instead of cutting from full rate to level in
   one tick. Phases are exempt end-to-end: approach/landing fly profile-rate segments below 1,000 ft AGL that must not be flattened.
@@ -271,7 +272,7 @@ A maintain (`DM`/`CM`, a `CTO` altitude, a TDLS maintain value) with no `CVIA`/`
 
 The climb scan (`FlightPhysics.PlanClimbScan`, shared by `UpdateClimbPlanning`, fix sequencing in `ApplyFixAltitudeConstraint` and `ReleaseClimbCeilingPastFix`) walks the route in order from the cleared altitude (the top altitude when none is assigned) and lowers the target by every in-force ceiling still ahead: an at, a glideslope intercept, an at-or-below, a window's top. A ceiling at or above the running target neither binds nor hides a later lower one; the first one below it binds, and floors beyond it wait until its fix sequences. A floor met by the cleared altitude no longer hides a later ceiling. The scan ends at a nearer restriction that needs a descent (more than `AltitudeSnapFt` below the aircraft), so no climb for a later one undoes that descent; a SID departure's crossing below the aircraft takes the descending path at fix sequencing.
 
-- **Rate.** A climb under a binding at-or-below runs at the profile rate, unless a floor or an At before the ceiling needs a steeper one; the steepest such rate wins, capped at 2× standard.
+- **Rate.** A climb under a binding at-or-below runs at the profile rate, unless a floor or an At before the ceiling needs a steeper one; the steepest such rate wins, capped at 2× standard (×1.15 for a decaying type, `PlannedClimbMaxRate`).
 - **Target.** A controller's at-or-above floor above the cleared altitude is complied with and becomes the target until its fix sequences; past it the aircraft flies its assigned altitude, whether it climbed or descended to the floor (`ReleaseDescentFloorPastFix`). With no assigned altitude, an in-force floor of any source, or a window's lower bound above the aircraft, is the altitude to climb to; an at-or-below, or a window the aircraft is already within, sets no target.
 - **Nothing acts.** When no bound acts the planner leaves the target alone, so an aircraft level at an approach floor is not sent back up.
 - **Past a ceiling's fix.** `ReleaseClimbCeilingPastFix` resumes the climb at once to the cleared altitude, even without a CFIX revert, and logs "past {Fix}, climb resumes to {Target}" at Debug on the FlightPhysics category.

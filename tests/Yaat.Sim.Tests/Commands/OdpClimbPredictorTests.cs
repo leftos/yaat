@@ -92,6 +92,24 @@ public class OdpClimbPredictorTests
     }
 
     /// <summary>
+    /// LMO 29 via V4 (KLMO, field 5,055 ft): up to the turn height the C172 flies the takeoff's commanded rate, its initial climb
+    /// rate capped at 1.15 times its rate at its altitude (about 550 fpm against its 479 fpm profile rate there), as the flown
+    /// takeoff does. It reaches the turn height sooner, so it turns sooner onto a shorter track: the profile rate alone predicted
+    /// 12,039.6 ft at the crossing, the commanded takeoff segment predicts 12,035.1.
+    /// </summary>
+    [Fact]
+    public void C172_Lmo29ViaV4_TakeoffSegmentAtCommandedRate()
+    {
+        (List<ProcedureLeg> legs, OdpPredictionStart start) = PathLegs("KLMO", "I S P 29 GLL.V4.HOYTT C172", "29");
+
+        double? c172 = Predict(legs, start, "C172");
+
+        _output.WriteLine($"C172 at GLL: {c172:F1} ft");
+        Assert.NotNull(c172);
+        Assert.Equal(12035.1, c172.Value, 0.5);
+    }
+
+    /// <summary>
     /// SMX 12 publishes a climbing left turn direct GLJ before the crossing at MQO: from the runway heading (about 130 true) to GLJ,
     /// northwest of the field, the left turn is the long way, within 270 degrees, so the sim flies it left (SMX 2's left turn to
     /// GLJ is the shorter way, so it cannot tell the two apart). The prediction flies it left too,

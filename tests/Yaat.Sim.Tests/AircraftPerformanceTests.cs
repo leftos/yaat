@@ -319,17 +319,84 @@ public sealed class AircraftPerformanceTests
     }
 
     [Fact]
-    public void Piston_ZeroHighAltBands_UsesLastValidValue()
+    public void Piston_ZeroHighAltBands_DecaysToCeiling()
     {
-        // C172: climbRateFl150=0, climbRateFl240=0, climbRateFinal=0
-        // Corrected initial = max(400, 13000/18=722) = 722
-        // Should use corrected rate at all altitudes since higher bands are zero
+        // C172: climbRateFl150=0, climbRateFl240=0, climbRateFinal=0, ceiling 13,000
+        // Corrected initial = max(400, 13000/18=722) = 722, decaying linearly to 100 fpm at the ceiling
         double rate = AircraftPerformance.ClimbRate("C172", AircraftCategory.Piston, 5000);
-        Assert.InRange(rate, 720, 725);
+        Assert.Equal(483, rate, 1.0);
 
+        // 722 - 622 * 12000 / 13000 = 148
         double high = AircraftPerformance.ClimbRate("C172", AircraftCategory.Piston, 12000);
-        Assert.InRange(high, 720, 725);
+        Assert.Equal(148, high, 1.0);
     }
+
+    [Theory]
+    // A type whose climbRateFinal is 0 decays linearly from its corrected initial rate through each upper band below its
+    // ceiling to a floor at the ceiling (100 fpm piston/helicopter, max(300, half the last anchor) turboprop), and 0 above
+    [InlineData("C172", AircraftCategory.Piston, 0, 722)]
+    [InlineData("C172", AircraftCategory.Piston, 5000, 483)]
+    [InlineData("C172", AircraftCategory.Piston, 10000, 244)]
+    [InlineData("C172", AircraftCategory.Piston, 13000, 100)]
+    [InlineData("C172", AircraftCategory.Piston, 14000, 0)]
+    [InlineData("SR22", AircraftCategory.Piston, 0, 1000)]
+    [InlineData("SR22", AircraftCategory.Piston, 5000, 750)]
+    [InlineData("SR22", AircraftCategory.Piston, 10000, 500)]
+    [InlineData("SR22", AircraftCategory.Piston, 18000, 100)]
+    [InlineData("SR22", AircraftCategory.Piston, 19000, 0)]
+    [InlineData("PC12", AircraftCategory.Turboprop, 0, 1765)]
+    [InlineData("PC12", AircraftCategory.Turboprop, 5000, 1510)]
+    [InlineData("PC12", AircraftCategory.Turboprop, 10000, 1255)]
+    [InlineData("PC12", AircraftCategory.Turboprop, 30000, 350)]
+    [InlineData("DH8C", AircraftCategory.Turboprop, 0, 1800)]
+    [InlineData("DH8C", AircraftCategory.Turboprop, 5000, 1600)]
+    [InlineData("DH8C", AircraftCategory.Turboprop, 10000, 1400)]
+    [InlineData("DH8C", AircraftCategory.Turboprop, 25000, 500)]
+    public void ClimbRate_DecayingType_DecaysToCeilingFloor(string type, AircraftCategory cat, double altitudeFt, double expectedFpm) =>
+        Assert.Equal(expectedFpm, AircraftPerformance.ClimbRate(type, cat, altitudeFt), 1.0);
+
+    [Theory]
+    // A jet and a non-jet whose climbRateFinal is set keep the interpolation they had before the decay (values recorded on
+    // the base): B738 3000/2000/2000/1500 at 0/15000/24000/41000; B06 1200 in every band
+    [InlineData("B738", AircraftCategory.Jet, 0, 3000)]
+    [InlineData("B738", AircraftCategory.Jet, 15000, 2000)]
+    [InlineData("B738", AircraftCategory.Jet, 30000, 1823.5294117647059)]
+    [InlineData("B738", AircraftCategory.Jet, 41000, 1500)]
+    [InlineData("B06", AircraftCategory.Helicopter, 0, 1200)]
+    [InlineData("B06", AircraftCategory.Helicopter, 13500, 1200)]
+    [InlineData("B06", AircraftCategory.Helicopter, 30000, 1200)]
+    public void ClimbRate_NonDecayingType_Unchanged(string type, AircraftCategory cat, double altitudeFt, double expectedFpm) =>
+        Assert.Equal(expectedFpm, AircraftPerformance.ClimbRate(type, cat, altitudeFt), 6);
+
+    [Theory]
+    // The ceiling floor keys on the category: a turboprop makes max(300, half its last band below the ceiling) there, whatever
+    // the FAA ACD says of its engine (PAY2 is listed Piston; D228, F50 and JS20 are not listed); a helicopter makes 100 first
+    // PAY2 ceiling 29,000: last band FL240 1,000 -> max(300, 500) = 500
+    [InlineData("PAY2", AircraftCategory.Turboprop, 500)]
+    // D228 ceiling 28,000: last band FL240 700 -> max(300, 350) = 350
+    [InlineData("D228", AircraftCategory.Turboprop, 350)]
+    // F50 ceiling 25,000: last band FL240 1,000 -> max(300, 500) = 500
+    [InlineData("F50", AircraftCategory.Turboprop, 500)]
+    // JS20 ceiling 25,000: last band FL240 1,000 -> max(300, 500) = 500
+    [InlineData("JS20", AircraftCategory.Turboprop, 500)]
+    // H60 (turboshaft, isHelo): 100 at its 19,000 ceiling, helicopter first
+    [InlineData("H60", AircraftCategory.Helicopter, 100)]
+    public void ClimbRate_AtCeiling_FloorKeyedOnCategory(string type, AircraftCategory expectedCat, double expectedFpm)
+    {
+        AircraftCategory cat = AircraftCategorization.Categorize(type);
+        Assert.Equal(expectedCat, cat);
+        double ceiling = Assert.IsType<double>(AircraftPerformance.Ceiling(type));
+        Assert.Equal(expectedFpm, AircraftPerformance.ClimbRate(type, cat, ceiling), 1.0);
+    }
+
+    [Theory]
+    [InlineData("C172", true)]
+    [InlineData("SR22", true)]
+    [InlineData("PC12", true)]
+    [InlineData("H60", true)]
+    [InlineData("B738", false)]
+    public void DecaysToCeiling_KeysOnZeroClimbRateFinal(string type, bool expected) =>
+        Assert.Equal(expected, AircraftPerformance.DecaysToCeiling(type));
 
     [Fact]
     public void InterpolateByAltitude_ExactBreakpoint_ReturnsExactValue()

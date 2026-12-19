@@ -116,6 +116,14 @@ whereas `climbRateInitial` is ground level. `AircraftPerformance.DescentRate` in
 `descentRateFl100` at 10,000 ft → `descentRateInitial` at `ceiling`. Anchoring "Initial" at 0 ft (a copy of the climb
 ladder) inverts both tails of every jet baseline.
 
+## Climb rate to the ceiling
+
+`AircraftPerformance.ClimbRate` interpolates the corrected `climbRateInitial` at 0 ft, `climbRateFl150` at FL150 and `climbRateFl240` at FL240 for most types; a zero upper band means "can't reach that altitude", so the last non-zero band holds and a type with `climbRateFinal` 0 used to keep that last rate up to the ceiling and stop nowhere.
+
+A type whose profile has `climbRateFinal` 0 (the pistons, the turboprops and the H60) is a *decaying* type (`AircraftPerformance.DecaysToCeiling`; `DecayingCeilingFt` is its service ceiling, null for any other type). Its rate falls linearly from the corrected initial rate at 0 ft, through each of the FL150 and FL240 bands that is set and below the ceiling, to a floor rate at the ceiling, and is 0 above it. The floor is 100 fpm for a piston and a helicopter and `max(300, half the last band's rate)` for the Turboprop category. Jets and any type whose `climbRateFinal` is not 0 keep the plain interpolation.
+
+The aircraft does not fly the floor rate through its ceiling: a climb goal above it is clamped to the ceiling, the aircraft levels there with a vertical speed of 0, and a higher clearance stays assigned. One already above its ceiling holds its altitude ([flight-physics.md](flight-physics.md), Vertical integration). A phase's commanded rate (takeoff, go-around), the instructor's and the crossing planner's are capped for these types at `AircraftPerformance.DecayingClimbRateHeadroom` (1.15) times the rate the type makes at its present altitude, and the ODP climb predictor flies the same cap.
+
 **Constant-CAS/constant-Mach schedule.** With no assigned speed, a profile whose `climbSpeedFinal` is a Mach number holds its `climbSpeedFl240` CAS up to the crossover and then flies that Mach (`AircraftPerformance.ClimbSpeed`), never exceeding it, even where the crossover sits below FL240. A profile whose `descentSpeedInitial` is a Mach number flies it above 10,000 ft down to the crossover, then holds its `descentSpeedFl100` CAS to 10,000 ft (`AircraftPerformance.DescentSpeed`); below 10,000 ft the descent ladder is unchanged. A profile with a CAS final or initial speed keeps the altitude interpolation.
 
 ## Speed limits (Vmo and Mmo)

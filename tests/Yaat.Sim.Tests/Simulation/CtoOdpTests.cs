@@ -554,7 +554,10 @@ public class CtoOdpTests
     private const string Lmo29ViaV4 = "I S P 29 GLL.V4.HOYTT C172";
     private const string UnableAtGll = "unable to cross GLL at or above 7,000, entering the hold at GLL to climb, leaving ";
     private const string LeavingGll = "leaving GLL at ";
-    private const double LastHalfMileFt = 6650;
+
+    // The C172 climbs about 400 fpm near 6,800 ft (its rate decays to the 13,000 ft ceiling): put at 6,800 within 1.0 NM of
+    // GLL it sequences the leg half a mile out below 7,000 and reaches 7,000 by GLL
+    private const double LastHalfMileFt = 6800;
 
     /// <summary>
     /// LMO 29 via V4 crosses GLL at or above 7,000 and publishes no hold there. Put down to 6,200 a mile out, the C172 reaches GLL
