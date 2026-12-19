@@ -46,7 +46,11 @@ public static class RunwayGeometry
     public static bool AreCloseParallels(RunwayInfo a, RunwayInfo b) =>
         AreParallelRunways(a, b) && (CenterlineSeparationNm(a, b) <= MaxSidestepCenterlineSeparationNm);
 
-    private static double CenterlineSeparationNm(RunwayInfo a, RunwayInfo b) =>
+    /// <summary>The perpendicular distance (NM) from <paramref name="a"/>'s extended centerline to <paramref name="b"/>'s threshold.</summary>
+    /// <param name="a">The runway whose centerline is the reference.</param>
+    /// <param name="b">The runway whose threshold is measured.</param>
+    /// <returns>The unsigned distance in nautical miles.</returns>
+    internal static double CenterlineSeparationNm(RunwayInfo a, RunwayInfo b) =>
         Math.Abs(
             GeoMath.SignedCrossTrackDistanceNm(
                 new LatLon(b.ThresholdLatitude, b.ThresholdLongitude),

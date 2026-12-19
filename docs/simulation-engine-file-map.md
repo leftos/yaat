@@ -155,6 +155,13 @@ TransportCommandHandler.cs     # Static dispatch of PAUSE / UNPAUSE / SIMRATE on
 # Soak/ — soak-testing harness pieces shared by the yaat-server soak runner and live attach (docs/plans/controller-ai/08)
 CapturedLogRecord.cs           # One captured log entry (level, category, formatted message, exception text, UTC stamp)
 CapturingSimLogProvider.cs     # Bounded ring-buffer ILoggerProvider: Warning+ tap registered on the same factory as SimLog.Initialize; Drain() per tick, DroppedCount on overflow
+ArrivalSpacingSampler.cs       # ArrivalSpacingSampler + ArrivalSpacingOptions (ThresholdNm, MaxFinalNm): fed a world snapshot per sim-second, it tracks every aircraft on final (FinalApproachPhase, or LandingPhase before touchdown, airborne, within MaxFinalNm) in its own runway's frame, pairs them (same runway = in-trail, parallel runways = parallel), and builds the ArrivalSpacingReport; deterministic from the samples (ordinal callsign order)
+ArrivalSpacingReport.cs        # The report records: arrivals, landing order per runway, pair records (in-trail flagged below-threshold / below-wake / landing-order swap), parallel overtakes (heavy-or-b757-overtook), runway relations
+ArrivalSpacingReportText.cs    # Internal: the fixed-width spacing.txt form (header, ARRIVALS, LANDING ORDER, FLAGGED IN-TRAIL, PARALLEL OVERTAKES, PARALLEL PAIRS)
+ArrivalPairTracker.cs          # Internal: one pair's running minima and order; the parallel stagger is the along-track difference in one runway's frame, its sign flip past a dead band is an overtake; the in-trail wake figure follows the order (7110.65 TBL 5-5-2)
+ArrivalClassification.cs       # Internal: the wake labels (CWT category, heavy or B757) the report puts on an aircraft type
+ArrivalSpawnCatalog.cs         # The scenario's authored aircraft by callsign: labels each arrival with how it spawned (starting-condition kind, spawn delay)
+FinalCourseFrame.cs            # Internal: a runway's final-approach frame (threshold, landing heading; distance and cross-track) and RunwayRelation (centerline separation, threshold offset of a parallel pair)
 
 # Testing/
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own
