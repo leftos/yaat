@@ -581,6 +581,10 @@ ESTABLISHED_RE = re.compile(
     rf"established\s+on\s+(?:the\s+)?(?:{IDENT}\s+)?(?:{NAVTYPE}\s+)?R-?(?P<r>\d{{3}})(?:\s+(?P<dir>{DIRECTION_WORD}\s?bound))?", re.I
 )
 ESTABLISHED_DIRECT_RE = re.compile(r"\bestablished\s+direct\s+(?P<nav>(?-i:[A-Z]{2,4}))\b", re.I)
+INTO_NAVAID_GAP_RE = re.compile(  # what turns or leaves a radial before "direct NAV" / "NAV holding": the radial is then flown outbound
+    r"\b(?:turn(?:s|ing)?|heading|direct|proceed(?:ing)?|courses?|before|thence|via|on|intercept|join|all|others?|or|aircraft|departures?)\b|\bR-?\s?\d|\bradial",
+    re.I,
+)
 COMPASS_BEARINGS = {"n": 0, "ne": 45, "e": 90, "se": 135, "s": 180, "sw": 225, "w": 270, "nw": 315}
 SHARED_TAIL_RE = re.compile(r"\u2026[\s.,]*(?P<second>\u2026)|(?P<all>\ball\s+aircraft\b)", re.I)  # in a normalised body ("thence.... ...")
 DANGLING_THENCE_RE = re.compile(r"\bthence\s*(?:\u2026\s*)*[,.;]?\s*$", re.I)
@@ -665,6 +669,7 @@ class ClauseState:
     sentences: int = 0  # the sentence ends ("." or ";") read so far
     on_course_sentence: int = 0  # the sentence the last on-course words were in
     after_crossing: bool = False  # a VCOA's legs: a climb (the visual climb) comes before the first leg
+    airport: str | None = None  # the departure airport's FAA ident: rule C never judges the airport's own navaid
 
     def note(self, key: str, value: Any) -> None:
         if {key: value} not in self.notes:
@@ -1110,6 +1115,35 @@ def direction_course(radial: int, word: str | None) -> int:
     return (radial + HALF_CIRCLE) % FULL_CIRCLE if difference > FULL_CIRCLE // 4 else radial
 
 
+def runs_into_navaid(match: re.Match[str], navaid: str) -> bool:
+    """True when the text after a radial runs straight into "direct NAV" or "NAV ... holding" of the radial's own navaid.
+
+    "and FAI VORTAC R-090 to 5000 direct FAI", "to intercept HZN R-220 to 8000. Continue climb in HZN VORTAC holding pattern":
+    a fix-less leg on that radial is flown inbound. A turn, heading, other radial or other direct between ("then climbing left
+    turn direct BLH VORTAC") leaves it outbound.
+
+    Args:
+        match: The radial's match; the text after it is read from the clause body it was matched in.
+        navaid: The radial's navaid ident.
+
+    Returns:
+        Whether the radial leads straight into the direct or the hold at its navaid.
+    """
+    after = match.string[match.end() :]
+    nav = re.escape(navaid)
+    into = re.search(rf"\b(?i:direct)\s+{nav}\b|\b{nav}\b[^.;]*?\b(?i:holding)\b", after)
+    return into is not None and INTO_NAVAID_GAP_RE.search(after[: into.start()]) is None
+
+
+def _fixless_course(leg: dict[str, Any]) -> int:
+    """The course of a radial leg ending at no fix: inbound when it runs into its navaid, else the branch's direction."""
+    if leg.get("_into_navaid"):
+        return (leg["radial"] + HALF_CIRCLE) % FULL_CIRCLE
+    if leg.get("_branch_direction"):
+        return direction_course(leg["radial"], leg["_branch_direction"])
+    return leg["course"]
+
+
 def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
     navaid = match["nav"] or state.navaid
     if navaid is None:
@@ -1130,6 +1164,7 @@ def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
     leg = _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
     if not (inbound or word):  # the branch's direction, resolved in finish_legs when the leg ends at no fix
         leg["_branch_direction"] = state.branch_direction
+        leg["_into_navaid"] = (navaid != state.airport) and runs_into_navaid(match, navaid)
     if match["awy"]:
         state.note("airway", match["awy"])
     return True
@@ -1643,8 +1678,8 @@ def finish_legs(state: ClauseState) -> list[dict[str, Any]]:
         last_of_group = index >= first_group and index + 1 in group_starts
         following = legs[index + 1] if index + 1 < len(legs) and not last_of_group else None
         leg["type"] = _leg_type(leg, following)
-        if leg.get("_branch_direction") and leg["fix"] is None:  # a leg ending at a fix keeps its radial's course
-            leg["course"] = direction_course(leg["radial"], leg["_branch_direction"])
+        if "_branch_direction" in leg and leg["fix"] is None:  # a leg ending at a fix keeps its radial's course
+            leg["course"] = _fixless_course(leg)
     starts = {value["leg"] for note in state.notes for value in note.values() if isinstance(value, dict) and "leg" in value}
     for index, leg in enumerate(legs[1:], start=1):
         previous = legs[index - 1]
@@ -1713,14 +1748,15 @@ def _on_course(state: ClauseState, legs: list[dict[str, Any]]) -> bool:
     return on_course
 
 
-def vcoa_record(text: str, tail: str = "", before: str = "") -> tuple[dict[str, Any] | None, list[str]]:
+def vcoa_record(text: str, tail: str = "", before: str = "", *, airport: str | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     """The VCOA's airport, crossing altitude and direction and the legs it flies after the crossing (the shared tail
     included); and the words it did not read. An ATC-approval sentence before the head (or in `before`, the VCOA
-    section's text no runway claimed) is the note `vcoa_atc_approval`; `minimums` is filled by parse_airport."""
+    section's text no runway claimed) is the note `vcoa_atc_approval`; `minimums` is filled by parse_airport.
+    `airport` is the departure airport's FAA ident, for rule C's own-navaid guard (see ClauseContext)."""
     head = VCOA_HEAD_RE.search(text)
     if head is None:
         return None, []
-    state = ClauseState(after_crossing=True)
+    state = ClauseState(after_crossing=True, airport=airport)
     if VCOA_ATC_APPROVAL_RE.search(f"{before} {text[: head.start()]}"):
         state.note("vcoa_atc_approval", True)
     crossed = re.fullmatch(rf"{IDENT}(?:\s+{NAVTYPE})?", head["apt"].strip())
@@ -1741,12 +1777,12 @@ def vcoa_record(text: str, tail: str = "", before: str = "") -> tuple[dict[str, 
     return record, runs
 
 
-def parse_vcoa(text: str | None, before: str = "") -> dict[str, Any] | None:
+def parse_vcoa(text: str | None, before: str = "", *, airport: str | None = None) -> dict[str, Any] | None:
     """The VCOA section's airport, crossing altitude and legs, with its text; `before` is the section's text no runway
-    claimed, read for the ATC-approval note."""
+    claimed, read for the ATC-approval note; `airport` is the departure airport's FAA ident (see ClauseContext)."""
     if not text:
         return None
-    record, _runs = vcoa_record(normalise_clause(text), before=before)
+    record, _runs = vcoa_record(normalise_clause(text), before=before, airport=airport)
     if record is None:
         return {
             "airport": None,
@@ -1800,14 +1836,31 @@ def clause_guards(ifr_text: str, legs: list[dict[str, Any]], vcoa_text: str, vco
     return guards
 
 
-def parse_clause(runway: str, text: str, vcoa_text: str | None, takeoff_minimums: str | None, *, vcoa_before: str = "") -> dict[str, Any]:
+@dataclass(frozen=True)
+class ClauseContext:
+    """What a runway clause's parse takes from its airport record.
+
+    Attributes:
+        airport: The departure airport's FAA ident: a fix-less radial of a navaid with that ident is never turned
+            inbound by running into its navaid (see runs_into_navaid), since the station stands on the field.
+        vcoa_before: The general VCOA text before the runway's own VCOA entry.
+    """
+
+    airport: str | None = None
+    vcoa_before: str = ""
+
+
+def parse_clause(
+    runway: str, text: str, vcoa_text: str | None, takeoff_minimums: str | None, *, context: ClauseContext | None = None
+) -> dict[str, Any]:
     """Parse one runway clause into coded legs; see tools/odp/README.md for the schema and the shape table."""
+    context = context or ClauseContext()
     ifr_text, vcoa_part, tail = split_vcoa(normalise_clause(text))
-    state = ClauseState()
+    state = ClauseState(airport=context.airport)
     if takeoff_minimums:
         state.note("takeoff_minimums", takeoff_minimums)
     legs, runs = _parse_text(state, ifr_text)
-    vcoa, vcoa_runs = vcoa_record(vcoa_part, tail) if vcoa_part else (None, [])
+    vcoa, vcoa_runs = vcoa_record(vcoa_part, tail, airport=context.airport) if vcoa_part else (None, [])
     on_course = _on_course(state, legs)
     if vcoa is not None and legs and not on_course and vcoa["on_course"] and not vcoa["legs"]:
         on_course = True  # "... to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course"
@@ -1825,7 +1878,7 @@ def parse_clause(runway: str, text: str, vcoa_text: str | None, takeoff_minimums
         "legs": legs,
         "on_course": on_course,
         "heading_range": state.heading_range,
-        "vcoa": vcoa or parse_vcoa(vcoa_text, vcoa_before),
+        "vcoa": vcoa or parse_vcoa(vcoa_text, context.vcoa_before, airport=context.airport),
         "referral": state.referral,
         "unparsed": REMAINDER_JOIN.join(runs),
         "guards": guards,
@@ -1893,7 +1946,9 @@ def parse_airport(record: dict[str, Any]) -> list[dict[str, Any]]:
         before = vcoa_split.general if (runway != "ALL") and (runway in vcoa_by_runway) else ""
         for text_clause in runway_clauses:
             runway_vcoa = _vcoa_for(vcoa_by_runway, runway)
-            clause = parse_clause(runway, text_clause["text"], runway_vcoa, text_clause["takeoff_minimums"], vcoa_before=before)
+            clause = parse_clause(
+                runway, text_clause["text"], runway_vcoa, text_clause["takeoff_minimums"], context=ClauseContext(record["ident"], before)
+            )
             if clause["vcoa"] is not None:
                 paragraph = _vcoa_for(vcoa_kept_by_runway, runway) or vcoa_kept.general
                 clause["vcoa"]["minimums"] = clause_vcoa_minimums(runway, minimums, paragraph)

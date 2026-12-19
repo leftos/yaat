@@ -58,6 +58,12 @@ HALF_CIRCLE = 180
 EARTH_RADIUS_NM = 3440.065
 NAVAID_AT_FIX_NM = 0.01  # a fix this close to the navaid is the navaid: flown inbound
 OFF_RADIAL_DEGREES = 5  # a fix further than this off its radial is reported off-radial
+HEADING_LEG_TYPES = frozenset({"VA", "VD", "VI", "VM"})
+FIXLESS_RADIAL_TYPES = frozenset({"CA", "CI"})
+TURN_MIN_DEGREES = 15  # rule A: a coded course within this of the heading flown into the leg is a small intercept, never the wrong way
+TURN_MAX_DEGREES = 165  # rule A: a larger one is a deliberate reversal (ALW 2)
+INTERCEPT_MAX_DEGREES = 90  # rule B: an intercept wider than this reaches only the reciprocal
+EXPLICIT_DIRECTION = re.compile(r"\b(?:inbound|outbound|north|south|east|west)", re.IGNORECASE)  # anywhere in the leg's text
 DIRECTION_CUE = re.compile(  # what the parser reads after a radial: "R-061 inbound", "R- 350 (V-23) southbound", "radial 231 northeast bound"
     rf"(?<![\w]){grammar._radial('r')}(?:\s*\({grammar.AIRWAY}\))?\s+(?:inbound|outbound|{grammar.DIRECTION_WORD}(?:\s?bound)?)(?![\w])",
     re.IGNORECASE,
@@ -97,6 +103,22 @@ class CourseCheck:
     missing: str | None = None
     vcoa: bool = False
     off_radial: int | None = None
+    rule: str | None = None
+    leg_type: str = "CF"
+
+    @classmethod
+    def clause(cls, airport: str, runway: str, *, vcoa: bool = False) -> CourseCheck:
+        """The airport, runway and VCOA mark a clause's checks share, its leg fields blank, for radial_flips.
+
+        Args:
+            airport: The departure airport's FAA ident.
+            runway: The clause's runway.
+            vcoa: True for the clause's visual climb over airport.
+
+        Returns:
+            The template check.
+        """
+        return cls(airport, runway, "", "", 0, 0, 0, vcoa=vcoa)
 
 
 def _bearing(start: nasr.Position, end: nasr.Position) -> float:
@@ -219,6 +241,107 @@ def _checked_leg(leg: dict[str, Any], previous: str | None, check: CourseCheck, 
         return replace(check, missing=error.ident)
 
 
+def _signed_turn(course: float, heading: float) -> float:
+    """The turn from heading to course in degrees, -180 to +180, positive right."""
+    return (course - heading + HALF_CIRCLE + FULL_CIRCLE) % FULL_CIRCLE - HALF_CIRCLE
+
+
+def _is_fixless_radial(leg: dict[str, Any]) -> bool:
+    """A CA/CI leg on a navaid's radial, coded outbound, whose text gives no direction."""
+    return (
+        (leg["type"] in FIXLESS_RADIAL_TYPES)
+        and bool(leg["navaid"])
+        and (leg["radial"] is not None)
+        and (leg["fix"] is None)
+        and (leg["course"] == leg["radial"])
+        and EXPLICIT_DIRECTION.search(leg.get("source") or "") is None
+    )
+
+
+def _is_turn_point(leg: dict[str, Any], text: str) -> bool:
+    """ "at the SMO R-154 turn left": the radial is where a turn happens, not a course (its parse is YAAT-3964)."""
+    pattern = rf"\bat\s+the\s+{re.escape(leg['navaid'])}\s+(?:[A-Z/]+\s+)?R-?\s?{leg['radial']:03d}\b"
+    return any(re.search(pattern, source, re.IGNORECASE) for source in (leg.get("source") or "", text))
+
+
+def _branch_layout(groups: Sequence[dict[str, Any]], count: int) -> tuple[frozenset[int], frozenset[int]]:
+    """The first leg of each group, and the legs of each branch named by a direction ("Northbound departures"), whose
+    radials fly the way the branch names whatever the angle."""
+    directed: set[int] = set()
+    for index, group in enumerate(groups):
+        if group["kind"] == "branch" and EXPLICIT_DIRECTION.search(group["when"] or ""):
+            # it ends where the next group starts, even at its own first leg: an empty branch ("Northbound departures
+            # proceed on course. All others ...") claims none of the next group's legs
+            end = min((later["leg"] for later in groups[index + 1 :] if later["leg"] >= group["leg"]), default=count)
+            directed.update(range(group["leg"], end))
+    return frozenset(group["leg"] for group in groups), frozenset(directed)
+
+
+def _heading_into(legs: list[dict[str, Any]], index: int, before: int, runway_heading: float | None, *, vcoa: bool) -> float | None:
+    """The heading flown into legs[index] from legs[before]: its heading or course, else the runway's when before is -1.
+
+    None inside a VCOA's first leg (it climbs over the airport), after a leg to the radial's own navaid (the station is
+    passed), and after any other leg.
+    """
+    if before < 0:
+        return None if vcoa else runway_heading
+    previous = legs[before]
+    if (previous["fix"] or {}).get("ident") == legs[index]["navaid"]:
+        return None
+    if previous["type"] in HEADING_LEG_TYPES:
+        return runway_heading if previous["heading"] is None else previous["heading"]
+    return previous["course"] if previous["type"] in COURSE_LEG_TYPES else None
+
+
+def _flip_rule(leg: dict[str, Any], heading: float | None, *, vcoa: bool) -> str | None:
+    """Rule A (the published turn reaches only the reciprocal) or B (the intercept is wider than 90 deg); None to keep the leg."""
+    if heading is None:
+        return None
+    turn = _signed_turn(leg["course"], heading)
+    if leg["turn"] == "R":
+        return "A" if -TURN_MAX_DEGREES < turn < -TURN_MIN_DEGREES else None
+    if leg["turn"] == "L":
+        return "A" if TURN_MIN_DEGREES < turn < TURN_MAX_DEGREES else None
+    if leg["turn"] or vcoa:  # a VCOA leg climbs over the airport: its angle to the runway says nothing (VEL 35)
+        return None
+    return "B" if abs(turn) > INTERCEPT_MAX_DEGREES else None
+
+
+def radial_flips(
+    legs: list[dict[str, Any]], check: CourseCheck, lookup: nasr.Nasr, *, text: str = "", groups: Sequence[dict[str, Any]] = ()
+) -> list[CourseCheck]:
+    """Flip each fix-less radial leg coded outbound whose turn or intercept angle reaches only the reciprocal (radial + 180).
+
+    d is the signed turn from the heading flown into the leg (see _heading_into; the runway's is its NASR magnetic
+    heading) to the coded course. Rule A: a published right turn with d between -165 and -15, or a left turn with d
+    between +15 and +165. Rule B, with no turn word and outside a VCOA: |d| over 90. A leg whose text gives a direction,
+    or whose radial the text names as a turn point ("at the SMO R-154"), or that flies in a branch named by a direction,
+    is kept. A later branch's first leg is flown into from the leg before the branches, not from the branch before it.
+
+    Args:
+        legs: The leg records, changed in place; CF courses already checked.
+        check: The clause's airport, runway and VCOA mark; the other fields are replaced per flip.
+        lookup: The NASR tables, for the runway heading.
+        text: The clause (or VCOA) text, read for "at the NAV R-nnn".
+        groups: The procedure's group records (`kind`, `when`, `leg`), for the branches.
+
+    Returns:
+        One check per flipped leg, its rule set.
+    """
+    runway_heading = lookup.runway_heading(check.airport, check.runway)
+    starts, directed = _branch_layout(groups, len(legs))
+    flips = []
+    for index, leg in enumerate(legs):
+        if not _is_fixless_radial(leg) or (index in directed) or _is_turn_point(leg, text):
+            continue
+        before = (min(starts) if index in starts else index) - 1  # the legs before the groups lead into each of them
+        rule = _flip_rule(leg, _heading_into(legs, index, before, runway_heading, vcoa=check.vcoa), vcoa=check.vcoa)
+        if rule is not None:
+            old, leg["course"] = leg["course"], (leg["course"] + HALF_CIRCLE) % FULL_CIRCLE
+            flips.append(replace(check, navaid=leg["navaid"], radial=leg["radial"], old=old, new=leg["course"], rule=rule, leg_type=leg["type"]))
+    return flips
+
+
 def check_courses(legs: list[dict[str, Any]], airport: str, runway: str, lookup: nasr.Nasr, *, vcoa: bool = False) -> list[CourseCheck]:
     """Set the course of each CF leg along a radial to a fix from NASR positions (see intercept_course).
 
@@ -254,7 +377,9 @@ def check_courses(legs: list[dict[str, Any]], airport: str, runway: str, lookup:
 
 
 def course_lines(checks: Sequence[CourseCheck]) -> list[str]:
-    """The stderr report: each leg left unchecked, the count line, then each reversed course and each off-radial leg."""
+    """The stderr report: each leg left unchecked, the count line, then each reversed course, each off-radial leg and each flip."""
+    flips = [check for check in checks if check.rule is not None]
+    checks = [check for check in checks if check.rule is None]
     missing = [check for check in checks if check.missing is not None]
     off_radial = [check for check in checks if (check.missing is None) and (check.off_radial is not None)]
     reversed_ = [check for check in checks if (check.missing is None) and (check.off_radial is None) and (check.new != check.old)]
@@ -262,12 +387,17 @@ def course_lines(checks: Sequence[CourseCheck]) -> list[str]:
         *(f"odp-export: no position for {c.missing} ({c.airport} Rwy {c.runway}{_vcoa_mark(c)}); course left at {c.old}" for c in missing),
         (
             f"odp-export: {len(checks) - len(missing) - len(off_radial)} intercept legs checked, {len(reversed_)} course reversed, "
-            f"{len(off_radial)} off-radial"
+            f"{len(off_radial)} off-radial{f', {len(flips)} fix-less radial legs flipped' if flips else ''}"
         ),
         *(f"  {c.airport} Rwy {c.runway}{_vcoa_mark(c)} CF {c.fix} {c.navaid} R-{c.radial:03d}: {c.old:03d} -> {c.new:03d}" for c in reversed_),
         *(
             f"odp-export: {c.airport} Rwy {c.runway}{_vcoa_mark(c)} CF {c.fix} lies {c.off_radial} deg off {c.navaid} R-{c.radial:03d}"
             for c in off_radial
+        ),
+        *(
+            f"odp-export: {c.airport} Rwy {c.runway}{_vcoa_mark(c)} {c.leg_type} {c.navaid} R-{c.radial:03d}: "
+            f"{c.old:03d} -> {c.new:03d} (rule {c.rule})"
+            for c in flips
         ),
     ]
 
@@ -496,12 +626,15 @@ def procedure_record(
     legs = [leg_record(leg) for leg in clause["legs"]]
     placed = _place_intercepts(legs, notes)
     vcoa = vcoa_record(clause["vcoa"])
+    groups = [group_record(_kind(note), note[_kind(note)]) for note in notes if _kind(note) in GROUP_KINDS]
     if (lookup is not None) and (airport is not None):
         if checks is None:
             raise ValueError("procedure_record: a lookup rewrites courses, so pass the checks list that reports them")
         checks.extend(check_courses(legs, airport, clause["runway"], lookup))
+        checks.extend(radial_flips(legs, CourseCheck.clause(airport, clause["runway"]), lookup, text=clause["text"], groups=groups))
         if vcoa is not None:
             checks.extend(check_courses(vcoa["legs"], airport, clause["runway"], lookup, vcoa=True))
+            checks.extend(radial_flips(vcoa["legs"], CourseCheck.clause(airport, clause["runway"], vcoa=True), lookup, text=vcoa["text"] or ""))
     fill_hold_courses(legs)
     if vcoa is not None:
         fill_hold_courses(vcoa["legs"])
@@ -524,7 +657,7 @@ def procedure_record(
         "orNextClause": bool(_values(notes, "or_next_clause")),
         "alternatives": _values(notes, "alternative"),
         "alternativeFixes": [fix for fixes in _values(notes, "alternative_fixes") for fix in fixes],
-        "groups": [group_record(_kind(note), note[_kind(note)]) for note in notes if _kind(note) in GROUP_KINDS],
+        "groups": groups,
         "crossings": [_cross(value) for value in _values(notes, "cross")],
         "routeAltitudes": [
             {"fix": value["fix"], "route": value["route"], "atOrAbove": value["at_or_above"]} for value in _values(notes, "route_altitude")

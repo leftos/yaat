@@ -177,6 +177,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | NAV R-NNN to NAV, NAV R-NNN inbound, NAV R-NNN direct NAV | `CF` course NNN+180 to the navaid |
 | NAV R-NNN to ALT, no fix | `CA` |
 | a speed note "until established direct NAV" with a no-fix leg on NAV's radial before it | the last such leg in the current branch flies inbound (course = radial + 180) and holds the speed limit; it does not fire when the search back first reaches a leg whose fix is NAV (a direct leg to NAV keeps the limit), and it matches case-insensitively |
+| a no-fix NAV R-NNN leg whose text runs straight into "direct NAV" or "NAV ... holding" of its own navaid ("FAI VORTAC R-090 to 5000 direct FAI", "HZN R-220 to 8000. Continue climb in HZN VORTAC holding pattern") | the leg flies inbound (course = radial + 180); a turn, heading, other radial, other direct, "on course" or an "all other"/"aircraft" branch between ("BLH R-120, then climbing left turn direct BLH VORTAC") leaves it on the radial, and so does a navaid whose ident is the departure airport's own (the station stands on the field) |
 | NAV R-NNN to NAV nn DME | `CD` |
 | a radial named again ("intercept TFD R-063, then via R-063 to TFD") | the same leg |
 | NNN° bearing from / on course NNN° | `CF` course NNN, ended by the fix that follows; "bearing to NDB" ends at the NDB |
@@ -275,15 +276,16 @@ Output is UTF-8, LF, 2-space indent and fixed key order, so two runs over the sa
 
 ### NASR
 
-`nasr.py` reads the FAA 28-day NASR CSV subscription of the cycle's effective date, `https://nfdc.faa.gov/webContent/28DaySub/extra/<DD>_<Mon>_<YYYY>_CSV.zip` (cycle 2612 is `26_Nov_2026_CSV.zip`). It is downloaded once into `<cache-dir>/<cycle>/` and reused; nfdc answers 503 to the default urllib User-Agent, so the download sends a browser one. Five tables are read:
+`nasr.py` reads the FAA 28-day NASR CSV subscription of the cycle's effective date, `https://nfdc.faa.gov/webContent/28DaySub/extra/<DD>_<Mon>_<YYYY>_CSV.zip` (cycle 2612 is `26_Nov_2026_CSV.zip`). It is downloaded once into `<cache-dir>/<cycle>/` and reused; nfdc answers 503 to the default urllib User-Agent, so the download sends a browser one. Six tables are read:
 
 - `APT_BASE.csv`: `RESP_ARTCC_ID` by `ARPT_ID` decides which ARTCC an airport belongs to (`ICAO_ID` is accepted too).
+- `APT_RWY_END.csv`: a runway end's `TRUE_ALIGNMENT` by `ARPT_ID` and `RWY_END_ID` (a leading zero ignored), less the airport's `APT_BASE` `MAG_VARN`, is the runway's magnetic heading the fix-less radial check below measures from.
 - `AWY_SEG_ALT.csv`: the airway segments that leave a fix. A row whose `FROM_POINT` is the fix leads toward its `TO_POINT` on `MAG_COURSE`; a row whose `TO_POINT` is the fix leads toward its `FROM_POINT` on `OPP_MAG_COURSE`. Airway-gap rows (`AWY_SEG_GAP_FLAG` `Y`) are skipped, and a blank course is unknown.
 
   The MEA is whichever of `MIN_ENROUTE_ALT` and `MIN_ENROUTE_ALT_OPPOSITE` has a `_DIR` direction (`W BND`, `NE BND`) within 90° of that course, either column being either direction; with no direction set it is `MIN_ENROUTE_ALT`, and with the course unknown (or no direction within 90°) the higher. Where neither is published (T routes), `GPS_MIN_ENROUTE_ALT` and `GPS_MIN_ENROUTE_ALT_OPPOSITE` are read the same way.
 
   The MCA is the highest `MIN_CROSS_ALT` (or `MIN_CROSS_ALT_OPPOSITE`) of the same airway whose `MIN_CROSS_ALT_NAV_PT` is the fix and whose direction (`W BND`) is within 90° of the segment's course; a blank direction applies both ways, and no MCA in NASR means none is published. The MOCA is `MIN_OBSTN_CLNC_ALT`.
-- `NAV_BASE.csv` and `FIX_BASE.csv`: the positions the intercept-course check below measures from. Only a `VOR`, `VORTAC`, `VOR/DME` or `TACAN` row answers for a radial's navaid (never a VOT, NDB or marker sharing the ident). A NASR directory passed to the export must hold both, besides `APT_BASE.csv`, `AWY_SEG_ALT.csv` and `DP_BASE.csv`.
+- `NAV_BASE.csv` and `FIX_BASE.csv`: the positions the intercept-course check below measures from. Only a `VOR`, `VORTAC`, `VOR/DME` or `TACAN` row answers for a radial's navaid (never a VOT, NDB or marker sharing the ident). A NASR directory passed to the export must hold both, besides `APT_BASE.csv`, `APT_RWY_END.csv`, `AWY_SEG_ALT.csv` and `DP_BASE.csv`.
 - `DP_BASE.csv`: a "Use NAME DEPARTURE" referral resolves to the part before the dot of `DP_COMPUTER_CODE` (`BACHS2.BACHS` gives `BACHS2`) of the rows whose `DP_NAME`, or `DP_NAME` followed by `AMENDMENT_NO` (`BINAL TWO`), equals the name (spaces removed, case ignored, typographic apostrophes read as plain ones) and whose `SERVED_ARPT` lists the airport. A name matching several codes, or none, stays unresolved.
 
 ### Intercept courses
@@ -293,6 +295,17 @@ The parser's `CF` course along a navaid's radial to a fix is checked against NAS
 Otherwise it flies inbound when the previous position lies beyond the fix along the navaid-to-fix line, else outbound (the radial). The previous position is the airport for the clause's first leg with a fix, else the nearest earlier fix. When a position is not found, the course stays as parsed.
 
 Every leg, a direction-cued one included, is also checked against its radial: when the bearing from the navaid to the fix differs from the radial plus the navaid's NASR magnetic variation by more than 5°, the leg is reported off-radial and kept as parsed. A clause naming the fix as the crossing of two radials ("JLI R-263/OCN R-083 to ROBNN") is parsed as a `CF` on the first navaid's radial.
+
+### Fix-less radial legs
+
+A `CA` or `CI` leg on a navaid's radial that ends at no fix, coded outbound (course = radial) and whose text has no direction word (inbound, outbound, a compass word), is checked against the heading flown into it. That heading is the previous heading leg's (the runway's when it flies runway heading) or the previous course leg's course; for the clause's first leg, the runway's magnetic heading from NASR. The first leg of a later branch or group is flown into from the leg before the groups (the runway's when there is none), not from the group before it. A VCOA's first leg, a leg after a leg to its own navaid (the station is passed), a leg after any other leg, and a leg in a branch named by a direction ("Northbound departures") are not checked.
+
+d is the signed turn from that heading to the coded course, -180 to +180, positive right. The leg flies the reciprocal (radial + 180) under:
+
+- rule A, when its published turn is right and d lies between -165 and -15, or left and d lies between +15 and +165 (a turn under 15° is a tidy-up, one over 165° a deliberate reversal);
+- rule B, when the leg has no turn word, is not in a VCOA (which climbs over the airport, not off the runway), and |d| is over 90.
+
+A radial the clause text names as a turn point ("at the SMO R-154 turn left") is not a course and is left alone.
 
 ### File
 
@@ -332,9 +345,10 @@ ZOA: <airports> airports, <n> procedures, <n> parsed, <n> referrals (<n> unresol
 The course check reports on stderr:
 
 - `odp-export: no position for <ident> (<airport> Rwy <rwy>[ VCOA]); course left at <course>` for each leg it could not place;
-- then `odp-export: <n> intercept legs checked, <k> course reversed, <m> off-radial`;
+- then `odp-export: <n> intercept legs checked, <k> course reversed, <m> off-radial`, followed by `, <f> fix-less radial legs flipped` when a fix-less radial leg flipped;
 - then one line per reversed leg, `  <airport> Rwy <rwy>[ VCOA] CF <fix> <navaid> R-<radial>: <old> -> <new>`;
 - one line per off-radial leg, `odp-export: <airport> Rwy <rwy>[ VCOA] CF <fix> lies <n> deg off <navaid> R-<radial>`;
+- one line per flipped fix-less radial leg, `odp-export: <airport> Rwy <rwy>[ VCOA] <type> <navaid> R-<radial>: <old> -> <new> (rule A|B)`;
 - and one line per ARTCC whose airports were not exported because it was not asked for, `odp-export: <n> airports of <artcc> not exported (<idents>)`.
 
 ### Tests

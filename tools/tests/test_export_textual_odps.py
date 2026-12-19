@@ -517,3 +517,268 @@ def test_a_hold_without_a_pattern_takes_the_checked_course_of_the_leg_reaching_i
     inbound = (61 + 180) % 360
     assert [leg["course"] for leg in procedure["legs"] if leg["type"] == "CF"] == [inbound]
     assert [leg["hold"] for leg in procedure["legs"] if leg["type"] == "HA"] == [{"inboundCourse": inbound, "turn": "R", "side": None}]
+
+
+# --- a fix-less radial leg: the reciprocal when its published turn or its intercept angle reaches only that ---------------
+
+
+def _radial(kind: str, navaid: str, radial: int, source: str, turn: str | None = None) -> dict[str, Any]:
+    return {"type": kind, "turn": turn, "heading": None, "course": radial, "fix": None, "navaid": navaid, "radial": radial, "source": source}
+
+
+def _heading(kind: str, heading: int | None, source: str, turn: str | None = None) -> dict[str, Any]:
+    return {"type": kind, "turn": turn, "heading": heading, "course": None, "fix": None, "navaid": None, "radial": None, "source": source}
+
+
+def _direct(fix: str, turn: str | None = None) -> dict[str, Any]:
+    return {
+        "type": "DF",
+        "turn": turn,
+        "heading": None,
+        "course": None,
+        "fix": {"ident": fix},
+        "navaid": None,
+        "radial": None,
+        "source": f"direct {fix}",
+    }
+
+
+def test_nasr_runway_heading_is_the_true_alignment_less_the_airport_variation(lookup: nasr.Nasr) -> None:
+    wray_17, miami_12 = 180 - 8, 119 + 5  # true alignment less the airport's variation: 8E, 5W
+    assert lookup.runway_heading("RYA", "17") == wray_17
+    assert lookup.runway_heading("MIA", "12") == miami_12
+    assert lookup.runway_heading("KRYA", "17") == wray_17
+    assert lookup.runway_heading("ALW", "2") == 36 - 14  # NASR's runway end is "02"
+    assert lookup.runway_heading("RYA", "8") is None  # no such runway end
+
+
+def test_wray_17_right_turn_via_ako_r084_reaches_only_the_reciprocal_and_flips_by_rule_a(lookup: nasr.Nasr) -> None:
+    # RYA 17 "climbing right turn via AKO VOR/DME R-084 to 7000": from runway 172 a right turn reaches 264, not 084
+    legs = [_radial("CA", "AKO", 84, "via AKO VOR/DME R-084 to 7000", "R")]
+    checks = odp_export.radial_flips(legs, odp_export.CourseCheck.clause("RYA", "17"), lookup)
+    assert legs[0]["course"] == (84 + 180) % 360
+    assert odp_export.course_lines(checks) == [
+        "odp-export: 0 intercept legs checked, 0 course reversed, 0 off-radial, 1 fix-less radial legs flipped",
+        "odp-export: RYA Rwy 17 CA AKO R-084: 084 -> 264 (rule A)",
+    ]
+
+
+def test_rochester_33_heading_250_to_intercept_con_r095_flips_by_rule_b(lookup: nasr.Nasr) -> None:
+    # DAW 33 "climb heading 327 to 800, then climbing left turn heading 250 to intercept CON VOR/DME R-095 to 3000": d is -155
+    legs = [
+        _heading("VA", 327, "climb heading 327\u00b0 to 800"),
+        _heading("VI", 250, "climbing left turn heading 250\u00b0", "L"),
+        _radial("CA", "CON", 95, "to intercept CON VOR/DME R-095 to 3000"),
+    ]
+    checks = odp_export.radial_flips(legs, odp_export.CourseCheck.clause("DAW", "33"), lookup)  # no DAW rows: the heading leg needs none
+    assert legs[-1]["course"] == (95 + 180) % 360
+    assert odp_export.course_lines(checks)[1:] == ["odp-export: DAW Rwy 33 CA CON R-095: 095 -> 275 (rule B)"]
+
+
+@pytest.mark.parametrize(
+    ("airport", "runway", "legs"),
+    [
+        # BLH 26 "climb to 1500 via heading 180 and BLH R-120, then climbing left turn direct BLH VORTAC": d is -60, kept
+        ("BLH", "26", [_heading("VI", 180, "via heading 180\u00b0", "L"), _radial("CA", "BLH", 120, "and BLH R-120"), _direct("BLH", "L")]),
+        # ALW 2 "climbing left turn ... on ALW VOR/DME R-201": a deliberate reversal, d is +179 from runway 022
+        ("ALW", "2", [_radial("CA", "ALW", 201, "on ALW VOR/DME R-201", "L"), _direct("ALW", "R")]),
+        # MIA 12 "climbing right turn to intercept DHP VORTAC R-125 to 1300": d is +1 from runway 124
+        ("MIA", "12", [_radial("CA", "DHP", 125, "to intercept DHP VORTAC R-125 to 1300", "R")]),
+    ],
+    ids=["BLH-26-angle-60", "ALW-2-reversal-179", "MIA-12-turn-1"],
+)
+def test_a_fixless_radial_inside_the_bounds_keeps_its_course(lookup: nasr.Nasr, airport: str, runway: str, legs: list[dict[str, Any]]) -> None:
+    courses = [leg["course"] for leg in legs]
+    assert odp_export.radial_flips(legs, odp_export.CourseCheck.clause(airport, runway), lookup) == []
+    assert [leg["course"] for leg in legs] == courses
+
+
+def test_a_vcoa_fixless_radial_is_not_judged_by_the_runway(lookup: nasr.Nasr) -> None:
+    # VEL 35 VCOA "cross Vernal Rgnl airport at or above 7300, then continue climb on VEL VOR/DME R-142": over the airport, not off runway 349
+    def leg() -> dict[str, Any]:
+        return _radial("CA", "VEL", 142, "on VEL VOR/DME R-142 until reaching the MEA/MCA")
+
+    vcoa = [leg()]
+    assert odp_export.radial_flips(vcoa, odp_export.CourseCheck.clause("VEL", "35", vcoa=True), lookup) == []
+    assert vcoa[0]["course"] == vcoa[0]["radial"]
+    main = [leg()]
+    odp_export.radial_flips(main, odp_export.CourseCheck.clause("VEL", "35"), lookup)
+    assert main[0]["course"] == (142 + 180) % 360  # the same leg off the runway would flip
+
+
+LAX_25L = (
+    "Rwys 25L/R, turbojet climb to 2000 heading 251\u00b0, then climbing left turn, thence\u2026 non-turbojet climb to 2000 heading 251\u00b0, "
+    "at the SMO R-154 turn left heading 200\u00b0, thence\u2026 ...climb direct SLI VORTAC, then climb on course."
+)
+
+
+def test_a_radial_the_text_names_as_a_turn_point_is_not_flipped(lookup: nasr.Nasr) -> None:
+    # LAX 25L "at the SMO R-154 turn left heading 200": a crossing radial parsed as a CI, d is -97
+    def legs() -> list[dict[str, Any]]:
+        return [
+            _heading("VA", 251, "climb to 2000 heading 251\u00b0"),
+            _heading("VI", 251, "climbing left turn", "L"),
+            _radial("CI", "SMO", 154, "SMO R-154"),
+            _heading("VA", 200, "turn left heading 200\u00b0", "L"),
+            _direct("SLI"),
+        ]
+
+    named = legs()
+    assert odp_export.radial_flips(named, odp_export.CourseCheck.clause("LAX", "25L"), lookup, text=LAX_25L) == []
+    assert named[2]["course"] == named[2]["radial"]
+    unnamed = legs()
+    odp_export.radial_flips(unnamed, odp_export.CourseCheck.clause("LAX", "25L"), lookup)
+    assert unnamed[2]["course"] == (154 + 180) % 360  # without the text's "at the SMO R-154" rule B would flip it
+
+
+FBK_7 = (
+    "Rwy 7, climbing right turn via hdg 186\u00b0 and FAI VORTAC R-090 to 5000 direct FAI (hold south, right turn, 348\u00b0 inbound) "
+    "continue climb in hold to 5000, before proceeding on course."
+)
+
+
+def test_a_radial_the_parser_turned_inbound_is_left_alone(lookup: nasr.Nasr) -> None:
+    checks: list[odp_export.CourseCheck] = []
+    procedure = odp_export.procedure_record(odps.parse_clause("7", FBK_7, None, None), airport="FBK", lookup=lookup, checks=checks)
+    assert [(leg["type"], leg["course"]) for leg in procedure["legs"] if leg["radial"] is not None] == [("CA", 270)]
+    assert checks == []
+
+
+def test_wray_35_left_turn_via_ako_r077_reaches_only_the_reciprocal_and_flips_by_rule_a(lookup: nasr.Nasr) -> None:
+    # RYA 35 "climbing left turn via AKO VOR/DME R-077 to 7000": from runway 352 a left turn reaches 257, not 077
+    legs = [_radial("CA", "AKO", 77, "via AKO VOR/DME R-077 to 7000", "L")]
+    checks = odp_export.radial_flips(legs, odp_export.CourseCheck.clause("RYA", "35"), lookup)
+    assert legs[0]["course"] == (77 + 180) % 360
+    assert [check.rule for check in checks] == ["A"]
+
+
+def test_pittsfield_8_runway_heading_leg_then_right_turn_via_ctr_r331_flips_by_rule_a(lookup: nasr.Nasr) -> None:
+    # PSF 8 "climb runway heading to 2000, then climbing right turn via CTR R-331": the heading leg has no heading, so the
+    # runway's (064 true, 15W: 079) is flown into the radial; 331 is a 108 deg left turn from it
+    legs = [_heading("VA", None, "climb runway heading to 2000"), _radial("CA", "CTR", 331, "via CTR R-331 to 3000", "R")]
+    odp_export.radial_flips(legs, odp_export.CourseCheck.clause("PSF", "8"), lookup)
+    assert legs[-1]["course"] == (331 + 180) % 360
+
+
+def _course(navaid: str, radial: int, course: int, fix: str) -> dict[str, Any]:
+    return {"type": "CF", "turn": None, "heading": None, "course": course, "fix": {"ident": fix}, "navaid": navaid, "radial": radial, "source": ""}
+
+
+def test_a_fixless_radial_after_a_course_leg_is_measured_from_that_course(lookup: nasr.Nasr) -> None:
+    # synthetic: a CF on course 100 to FOO, then ABC R-280 with no turn word: a 180 deg reversal from 100
+    legs = [_course("XYZ", 100, 100, "FOO"), _radial("CA", "ABC", 280, "via ABC R-280 to 6000")]
+    checks = odp_export.radial_flips(legs, odp_export.CourseCheck.clause("RYA", "17"), lookup)
+    assert legs[-1]["course"] == legs[0]["course"]
+    assert [check.rule for check in checks] == ["B"]
+
+
+def test_a_fixless_radial_after_a_leg_to_its_own_navaid_is_not_judged(lookup: nasr.Nasr) -> None:
+    # synthetic: inbound to TWF on R-240 (course 060), then out on TWF R-240: the station is passed, so 240 stays
+    legs = [_course("TWF", 240, 60, "TWF"), _radial("CA", "TWF", 240, "via TWF R-240 to 6000")]
+    assert odp_export.radial_flips(legs, odp_export.CourseCheck.clause("RYA", "17"), lookup) == []
+    assert legs[-1]["course"] == legs[-1]["radial"]
+
+
+def test_a_fixless_radial_whose_text_names_a_direction_is_not_judged(lookup: nasr.Nasr) -> None:
+    # HOM 4's words "track outbound on HOM VOR/DME R-210" come before the radial; from heading 030 R-210 is a reversal
+    legs = [_heading("VI", 30, "heading 030\u00b0"), _radial("CI", "HOM", 210, "to intercept and track outbound on HOM VOR/DME R-210")]
+    assert odp_export.radial_flips(legs, odp_export.CourseCheck.clause("RYA", "17"), lookup) == []
+    assert legs[-1]["course"] == legs[-1]["radial"]
+
+
+def test_a_vcoa_fixless_radial_after_a_heading_leg_is_not_judged_by_rule_b(lookup: nasr.Nasr) -> None:
+    # synthetic: the DAW 33 legs inside a VCOA; outside one rule B flips R-095 (test_rochester_33_...)
+    legs = [_heading("VI", 250, "heading 250\u00b0"), _radial("CA", "CON", 95, "to intercept CON VOR/DME R-095 to 3000")]
+    assert odp_export.radial_flips(legs, odp_export.CourseCheck.clause("DAW", "33", vcoa=True), lookup) == []
+    assert legs[-1]["course"] == legs[-1]["radial"]
+
+
+def test_a_radial_leg_already_coded_inbound_is_not_judged(lookup: nasr.Nasr) -> None:
+    # synthetic: CON R-095 coded inbound (275) after heading 100; judged, it would flip back to 095
+    leg = _radial("CA", "CON", 95, "to intercept CON VOR/DME R-095 to 3000")
+    inbound = (95 + 180) % 360
+    leg["course"] = inbound
+    legs = [_heading("VI", 100, "heading 100\u00b0"), leg]
+    assert odp_export.radial_flips(legs, odp_export.CourseCheck.clause("DAW", "33"), lookup) == []
+    assert leg["course"] == inbound
+
+
+RYA_17 = "Rwy 17, climbing right turn via AKO VOR/DME R-084 to 7000 before proceeding on course."
+
+
+def test_procedure_record_flips_the_fixless_radials_of_the_clause_and_of_its_vcoa(lookup: nasr.Nasr) -> None:
+    clause = odps.parse_clause("17", RYA_17, None, None)
+    # synthetic VCOA: a heading leg, then the clause's own AKO R-084 leg with its right turn
+    vcoa_legs = [
+        {**clause["legs"][0], "type": "VI", "turn": None, "heading": 172, "course": None, "navaid": None, "radial": None},
+        dict(clause["legs"][0]),
+    ]
+    clause["vcoa"] = {
+        "airport": "Wray",
+        "at_or_above": 5000,
+        "cross_direction": None,
+        "minimums": None,
+        "text": "",
+        "legs": vcoa_legs,
+        "on_course": True,
+        "notes": [],
+        "unparsed": "",
+    }
+    checks: list[odp_export.CourseCheck] = []
+    procedure = odp_export.procedure_record(clause, airport="RYA", lookup=lookup, checks=checks)
+    assert [leg["course"] for leg in procedure["legs"]] == [(84 + 180) % 360]
+    assert [leg["course"] for leg in procedure["vcoa"]["legs"]] == [None, (84 + 180) % 360]
+    assert odp_export.course_lines(checks)[1:] == [
+        "odp-export: RYA Rwy 17 CA AKO R-084: 084 -> 264 (rule A)",
+        "odp-export: RYA Rwy 17 VCOA CA AKO R-084: 084 -> 264 (rule A)",
+    ]
+
+
+def _branch_courses(text: str, lookup: nasr.Nasr) -> list[tuple[int, int]]:
+    checks: list[odp_export.CourseCheck] = []
+    procedure = odp_export.procedure_record(odps.parse_clause("26", text, None, None), airport="TWF", lookup=lookup, checks=checks)
+    assert checks == []
+    return [(leg["radial"], leg["course"]) for leg in procedure["legs"] if leg["radial"] is not None]
+
+
+def _branch_flips(text: str, lookup: nasr.Nasr) -> tuple[list[tuple[int, int]], list[str]]:
+    checks: list[odp_export.CourseCheck] = []
+    procedure = odp_export.procedure_record(odps.parse_clause("26", text, None, None), airport="TWF", lookup=lookup, checks=checks)
+    return [(leg["radial"], leg["course"]) for leg in procedure["legs"] if leg["radial"] is not None], odp_export.course_lines(checks)[1:]
+
+
+def test_a_later_branch_first_radial_is_measured_from_the_leg_before_the_branches(lookup: nasr.Nasr) -> None:
+    # synthetic: "All others" fly R-345 after the heading 240 leg (d +105: rule B), not after the northbound branch's R-010
+    # (d -25) nor from runway 26's 258 (d +87)
+    text = (
+        "Rwy 26, climb heading 240\u00b0 to 3000. Aircraft departing northbound climbing right turn heading 360\u00b0 to intercept TWF "
+        "R-010 to 6000. All others climb via TWF R-345 to 6000 before proceeding on course."
+    )
+    flipped = (345 + 180) % 360
+    assert _branch_flips(text, lookup) == ([(10, 10), (345, flipped)], [f"odp-export: TWF Rwy 26 CA TWF R-345: 345 -> {flipped:03d} (rule B)"])
+
+
+@pytest.mark.parametrize("opening", ["Northbound departures proceed on course.", "Aircraft departing on V4 proceed on course."])
+def test_a_branch_after_an_empty_one_is_judged_whatever_the_empty_one_names(lookup: nasr.Nasr, opening: str) -> None:
+    # synthetic: the empty first group claims no legs, so "All others ... left turn via TWF R-020" is judged: d +122 from 258
+    text = f"Rwy 26, climb heading 258\u00b0 to 3000. {opening} All others climbing left turn via TWF R-020 to 6000 before proceeding on course."
+    flipped = (20 + 180) % 360
+    assert _branch_flips(text, lookup) == ([(20, flipped)], [f"odp-export: TWF Rwy 26 CA TWF R-020: 020 -> {flipped:03d} (rule A)"])
+
+
+def test_every_radial_of_a_branch_named_by_a_direction_is_not_judged(lookup: nasr.Nasr) -> None:
+    # synthetic: R-275 after R-010 is a 95 deg turn, but the branch says northbound
+    text = (
+        "Rwy 26, climb heading 258\u00b0 to 3000. Northbound departures via TWF R-010 to 6000, then via TWF R-275 to 8000 before "
+        "proceeding on course. All others climb heading 258\u00b0 to 6000 before proceeding on course."
+    )
+    assert _branch_flips(text, lookup) == ([(10, 10), (275, 275)], [])
+
+
+def test_a_radial_in_a_branch_named_by_a_direction_is_not_judged(lookup: nasr.Nasr) -> None:
+    # synthetic: "Northbound departures via TWF R-010" flies R-010 northbound whatever the angle from heading 258
+    text = (
+        "Rwy 26, climb heading 258\u00b0 to 3000. Northbound departures via TWF R-010 to 6000 before proceeding on course. All others "
+        "climb heading 258\u00b0 to 6000 before proceeding on course."
+    )
+    assert _branch_courses(text, lookup) == [(10, 10)]

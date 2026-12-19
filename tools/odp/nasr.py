@@ -26,7 +26,7 @@ HTTP_TIMEOUT = 300
 AIRAC_EPOCH = date(2025, 1, 23)  # AIRAC 2501
 CYCLE_DAYS = 28
 CYCLE_ID_LENGTH = 4
-TABLES = ("APT_BASE.csv", "AWY_SEG_ALT.csv", "DP_BASE.csv", "NAV_BASE.csv", "FIX_BASE.csv")
+TABLES = ("APT_BASE.csv", "APT_RWY_END.csv", "AWY_SEG_ALT.csv", "DP_BASE.csv", "NAV_BASE.csv", "FIX_BASE.csv")
 COMPASS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 FULL_CIRCLE = 360
 QUARTER_CIRCLE = 90
@@ -110,6 +110,19 @@ def _positions(rows: Iterable[dict[str, str]], key: str, hemis_key: str) -> dict
             variation = _variation(row, hemis_key)
             positions.setdefault(row[key].strip(), []).append(((float(latitude), float(longitude)), (row.get("NAV_TYPE") or "").strip(), variation))
     return positions
+
+
+def _runway_key(runway: str) -> str:
+    return runway.strip().upper().lstrip("0")  # NASR's "08L" is the clause's "8L"
+
+
+def _alignments(rows: Iterable[dict[str, str]]) -> dict[tuple[str, str], float]:
+    """Each runway end's true alignment by (ARPT_ID, runway end without leading zeros); a blank alignment is left out."""
+    return {
+        (row["ARPT_ID"].strip(), _runway_key(row["RWY_END_ID"])): float(row["TRUE_ALIGNMENT"])
+        for row in rows
+        if (row.get("TRUE_ALIGNMENT") or "").strip()
+    }
 
 
 def _nearest_row(rows: Sequence[Located], near: Position) -> Located | None:
@@ -241,6 +254,7 @@ class Nasr:
         self._artcc = {row["ARPT_ID"].strip(): row["RESP_ARTCC_ID"].strip() for row in airports}
         self._icao = {row["ICAO_ID"].strip(): row["ARPT_ID"].strip() for row in airports if row["ICAO_ID"].strip()}
         self._airports = _positions(airports, "ARPT_ID", "MAG_HEMIS")
+        self._alignments = _alignments(_rows(source, "APT_RWY_END.csv"))
         self._navaids = _positions(_rows(source, "NAV_BASE.csv"), "NAV_ID", "MAG_VARN_HEMIS")
         self._fixes = _positions(_rows(source, "FIX_BASE.csv"), "FIX_ID", "MAG_VARN_HEMIS")
         self.artccs = frozenset(artcc for artcc in self._artcc.values() if artcc)
@@ -255,6 +269,24 @@ class Nasr:
         """An airport's reference point, by FAA ident (or ICAO id); None when NASR does not list it."""
         positions = self._airports.get(ident) or self._airports.get(self._icao.get(ident, ""))
         return positions[0][0] if positions else None
+
+    def runway_heading(self, ident: str, runway: str) -> float | None:
+        """A runway end's magnetic heading: its APT_RWY_END TRUE_ALIGNMENT less the airport's APT_BASE magnetic variation.
+
+        Args:
+            ident: The airport's FAA ident (or ICAO id), e.g. "RYA".
+            runway: The runway end, e.g. "17" or "8L"; a leading zero is ignored.
+
+        Returns:
+            The heading in degrees, 0 to 360; None when NASR lacks the runway end's alignment or the airport's variation.
+        """
+        airport = ident if ident in self._airports else self._icao.get(ident, ident)
+        true = self._alignments.get((airport, _runway_key(runway)))
+        positions = self._airports.get(airport)
+        variation = positions[0][2] if positions else None
+        if (true is None) or (variation is None):
+            return None
+        return (true - variation) % 360
 
     def navaid_position(self, ident: str, near: Position) -> Position | None:
         """The position of the VOR, VORTAC, VOR/DME or TACAN a radial is read from; of several, the one nearest `near`.

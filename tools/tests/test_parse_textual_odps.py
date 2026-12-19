@@ -179,6 +179,72 @@ def test_established_direct_turns_a_branch_leg_from_the_branch_direction_to_inbo
     assert [(leg.get("course"), leg.get("speed_max_kias")) for leg in legs] == [(None, None), (270, 240)]
 
 
+FBK_7 = (
+    "Rwy 7, climbing right turn via hdg 186\u00b0 and FAI VORTAC R-090 to 5000 direct FAI (hold south, right turn, 348\u00b0 inbound) "
+    "continue climb in hold to 5000, before proceeding on course."
+)
+SPZ_6 = (
+    "Rwy 6, climb heading 056\u00b0 to intercept HZN R-220 to 8000. Continue climb in HZN VORTAC holding pattern (hold northeast, rt, "
+    "211\u00b0 inbound) to cross HZN VORTAC at or above MEA for route of flight."
+)
+TIW_17 = "Rwy 17, turn right, climb via heading 230\u00b0 to intercept OLM R-009 then direct OLM VORTAC."
+BLH_26 = "Rwy 26, turn left, climb to 1500 via heading 180\u00b0 and BLH R-120, then climbing left turn direct BLH VORTAC, MCA 2000."
+
+
+def _fixless_radial_legs(runway: str, text: str) -> list[tuple[str, int, int]]:
+    return [(leg["navaid"], leg["radial"], leg["course"]) for leg in _legs(runway, text) if leg.get("radial") is not None and "fix" not in leg]
+
+
+@pytest.mark.parametrize(("runway", "text", "navaid", "radial"), [("7", FBK_7, "FAI", 90), ("6", SPZ_6, "HZN", 220), ("17", TIW_17, "OLM", 9)])
+def test_fixless_radial_running_straight_into_direct_or_holding_at_its_navaid_is_inbound(runway: str, text: str, navaid: str, radial: int) -> None:
+    assert _fixless_radial_legs(runway, text) == [(navaid, radial, (radial + 180) % 360)]
+
+
+def test_fixless_radial_with_a_turn_before_the_direct_to_its_navaid_stays_outbound() -> None:
+    assert _fixless_radial_legs("26", BLH_26) == [("BLH", 120, 120)]
+
+
+def test_fixless_radial_into_a_direct_to_the_airport_own_navaid_stays_outbound() -> None:
+    # synthetic: TWF's own VORTAC; rule C judges only a navaid away from the airport
+    clause = odps.parse_clause(
+        "26", "Rwy 26, climb via TWF R-240 to 6000, then direct TWF VORTAC.", None, None, context=odps.ClauseContext(airport="TWF")
+    )
+    assert [(leg["radial"], leg["course"]) for leg in clause["legs"] if leg["radial"] is not None] == [(240, 240)]
+
+
+TWF_26_VCOA_ONFIELD = (
+    "Rwy 26, climb heading 258\u00b0 to 6000 before proceeding on course, or for climb in visual conditions cross Joslin Field Magic "
+    "Valley airport at or above 5000, then via TWF R-240 to 6000, then direct TWF VORTAC."
+)
+
+
+def test_vcoa_fixless_radial_into_a_direct_to_the_airport_own_navaid_stays_outbound() -> None:
+    # synthetic: the own-navaid guard covers the VCOA's legs too
+    clause = odps.parse_clause("26", TWF_26_VCOA_ONFIELD, None, None, context=odps.ClauseContext(airport="TWF"))
+    assert [(leg["radial"], leg["course"]) for leg in clause["vcoa"]["legs"] if leg["radial"] is not None] == [(240, 240)]
+
+
+def test_parse_airport_reads_the_own_navaid_guard_from_the_record_ident() -> None:
+    # synthetic airport record: the clause has no airport of its own; the record's ident gives it
+    text = "Rwy 26, climb via TWF R-240 to 6000, then direct TWF VORTAC."
+    record = {
+        "ident": "TWF",
+        "icao": "KTWF",
+        "referral": None,
+        "sections": {},
+        "departure_by_runway": {"26": [{"text": text, "takeoff_minimums": None}]},
+    }
+    (clause,) = odps.parse_airport(record)
+    assert [(leg["radial"], leg["course"]) for leg in clause["legs"] if leg["radial"] is not None] == [(240, 240)]
+
+
+def test_fixless_radial_with_turning_before_the_direct_stays_outbound() -> None:
+    # synthetic: "turning left" is a turn word
+    text = "Rwy 8, climb heading 078\u00b0 to intercept TWF R-120 to 6000, then turning left direct TWF VORTAC."
+    clause = odps.parse_clause("8", text, None, None)
+    assert [(leg["radial"], leg["course"]) for leg in clause["legs"] if leg["radial"] is not None] == [(120, 120)]
+
+
 def test_heading_and_inbound_radial_then_climb_in_holding_pattern() -> None:
     assert _legs("10L", MRY_10L) == [
         {"type": "VI", "turn": "L", "heading": 45},
