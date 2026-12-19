@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -183,6 +184,196 @@ public class CtoOdpTests
             distances[^1] < distances[^31],
             $"distance at hand-over {distances[^1]:F1} NM is not less than 30 ticks earlier {distances[^31]:F1} NM"
         );
+    }
+
+    /// <summary>
+    /// The KLND runway 22 leg's course line: through RIW along 040, converted with RIW's declination (the radial's variation of
+    /// record), so the line is R-220 flown inbound.
+    /// </summary>
+    private static (LatLon Riw, TrueHeading Course) Lander22RadialLine()
+    {
+        (double lat, double lon) riw =
+            NavigationDatabase.Instance.GetFixPosition("RIW") ?? throw new InvalidOperationException("RIW missing from navdata");
+        var position = new LatLon(riw.lat, riw.lon);
+        double declination = RadialConversion.Declination(NavigationDatabase.Instance, "RIW", null, position);
+        return (position, new MagneticHeading(40).ToTrue(declination));
+    }
+
+    private static bool OnTheRiwLine(AircraftState ac, LatLon riw, TrueHeading course) =>
+        (ac.TrueHeading.AbsAngleTo(course) < 10.0) && (Math.Abs(GeoMath.SignedCrossTrackDistanceNm(ac.Position, riw, course)) <= 0.5);
+
+    [Fact]
+    public void Lander22_Jet_CapturesTheRiwR220Line()
+    {
+        AircraftState ac = Spawn("KLND", "I L J 22 RIW B738");
+        Assert.True(Cto(ac, "CTO ODP22", null).Success);
+        (LatLon riw, TrueHeading course) = Lander22RadialLine();
+        double closestOnCourse = double.MaxValue;
+        double worstAfterCapture = 0;
+        bool captured = false;
+        bool rolledOut = false;
+        double widestAfterRollout = 0;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => { },
+            aircraft =>
+            {
+                double crossTrack = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, riw, course));
+                if (aircraft.TrueHeading.AbsAngleTo(course) < 10.0)
+                {
+                    closestOnCourse = Math.Min(closestOnCourse, crossTrack);
+                }
+
+                captured |= OnTheRiwLine(aircraft, riw, course);
+                worstAfterCapture = captured ? Math.Max(worstAfterCapture, crossTrack) : worstAfterCapture;
+                double offCourse = aircraft.TrueHeading.AbsAngleTo(course);
+                rolledOut |= offCourse <= 45.5;
+                widestAfterRollout = rolledOut ? Math.Max(widestAfterRollout, offCourse) : widestAfterRollout;
+            },
+            1200
+        );
+
+        _output.WriteLine($"closest on course {closestOnCourse:F2} NM, worst after capture {worstAfterCapture:F2} NM");
+        Assert.True(captured, $"never established on RIW R-220: closest with the heading on course {closestOnCourse:F2} NM");
+        Assert.True(worstAfterCapture <= 0.5, $"left the RIW R-220 line after capture by {worstAfterCapture:F2} NM");
+        Assert.True(widestAfterRollout <= 45.5, $"turned {widestAfterRollout:F1} degrees off the course after the initial turn");
+    }
+
+    [Fact]
+    public void Lander22_Jet_HoldsTheLegAndThe240KnotLimitUntilEstablished()
+    {
+        AircraftState ac = Spawn("KLND", "I L J 22 RIW B738");
+        Assert.True(Cto(ac, "CTO ODP22", null).Success);
+        (LatLon riw, TrueHeading course) = Lander22RadialLine();
+        int tick = 0;
+        int? takeoffTick = null;
+        int? establishedTick = null;
+        double establishedAltitude = double.NaN;
+        double fastestBefore = 0;
+        bool passedTheAltitude = false;
+        string? legAtTheAltitude = null;
+        int? sequencedTick = null;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => { },
+            aircraft =>
+            {
+                tick++;
+                takeoffTick ??= aircraft.IsOnGround ? null : tick;
+                if ((establishedTick is null) && OnTheRiwLine(aircraft, riw, course))
+                {
+                    establishedTick = tick;
+                    establishedAltitude = aircraft.Altitude;
+                }
+
+                bool onLeg = aircraft.Phases!.CurrentPhase is DepartureProcedurePhase { ActiveLegIndex: 0 };
+                sequencedTick ??= ((takeoffTick is not null) && (!onLeg)) ? tick : null;
+                fastestBefore = (establishedTick is null) ? Math.Max(fastestBefore, aircraft.IndicatedAirspeed) : fastestBefore;
+                if ((!passedTheAltitude) && (aircraft.Altitude >= 8500))
+                {
+                    passedTheAltitude = true;
+                    legAtTheAltitude =
+                        (establishedTick is not null) ? null
+                        : (aircraft.Phases!.CurrentPhase is DepartureProcedurePhase phase) ? $"leg {phase.ActiveLegIndex}"
+                        : $"phase {aircraft.Phases.CurrentPhase?.Name}";
+                }
+            },
+            1200
+        );
+
+        string sinceTakeoff = (establishedTick - takeoffTick)?.ToString(CultureInfo.InvariantCulture) ?? "never";
+        _output.WriteLine($"established {sinceTakeoff} s after takeoff at {establishedAltitude:F0} ft; " + $"fastest before {fastestBefore:F1} KIAS");
+        Assert.NotNull(establishedTick);
+        Assert.True(fastestBefore <= 240.5, $"flew {fastestBefore:F1} KIAS before established on RIW R-220");
+        Assert.Equal("leg 0", legAtTheAltitude);
+        Assert.True(sequencedTick - establishedTick <= 30, $"the leg sequenced {sequencedTick - establishedTick} s after established");
+    }
+
+    /// <summary>The line a navaid-anchored ODP leg flies: through the navaid along the magnetic course, converted with its declination.</summary>
+    private static (LatLon Navaid, TrueHeading Course) RadialLine(string navaid, double courseMagnetic)
+    {
+        (double lat, double lon) pos =
+            NavigationDatabase.Instance.GetFixPosition(navaid) ?? throw new InvalidOperationException($"{navaid} missing from navdata");
+        var position = new LatLon(pos.lat, pos.lon);
+        double declination = RadialConversion.Declination(NavigationDatabase.Instance, navaid, null, position);
+        return (position, new MagneticHeading(courseMagnetic).ToTrue(declination));
+    }
+
+    [Fact]
+    public void PaineField16L_Jet_CapturesTheRadialWithoutOrbiting()
+    {
+        AircraftState ac = Spawn("KPAE", "I L J 16L PAE.V287.CVV B738");
+        Assert.True(Cto(ac, "CTO ODP16L", null).Success);
+        // The published leg ends at 3000 ft, before a B738 finishes its turn; flown to 10000 ft instead, the leg lasts through the
+        // convergence on the line, where the published right turn must not carry the aircraft round past its intercept heading.
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        legs[0] = new ProcedureLeg(legs[0]) { TargetAltitudeFt = 10000 };
+        (LatLon pae, TrueHeading course) = RadialLine("PAE", 236);
+        TrueHeading? previous = null;
+        double turned = 0;
+        bool captured = false;
+        bool sequenced = false;
+        bool sawLeg = false;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => { },
+            aircraft =>
+            {
+                bool onLeg = aircraft.Phases!.CurrentPhase is DepartureProcedurePhase { ActiveLegIndex: 0 };
+                sequenced |= (sawLeg) && (!onLeg);
+                sawLeg |= onLeg;
+                if ((aircraft.IsOnGround) || (sequenced))
+                {
+                    return;
+                }
+
+                turned += (previous is { } before) ? before.AbsAngleTo(aircraft.TrueHeading) : 0;
+                previous = aircraft.TrueHeading;
+                captured |=
+                    (aircraft.TrueHeading.AbsAngleTo(course) < 10.0)
+                    && (Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, pae, course)) <= 0.5);
+            },
+            1200
+        );
+
+        _output.WriteLine($"turned {turned:F0} degrees on the PAE R-236 leg, captured {captured}");
+        Assert.True(turned < 360, $"turned {turned:F0} degrees on the PAE R-236 leg (an orbit)");
+        Assert.True(captured, "never established on PAE R-236");
+    }
+
+    [Fact]
+    public void AnchoredCaLeg_NeverCapturing_SequencesAtTheGuard()
+    {
+        AircraftState ac = Spawn("KLND", "I L J 22 RIW B738");
+        Assert.True(Cto(ac, "CTO ODP22", null).Success);
+        // RIW moved 60 NM square to the line's right: at a 45-degree cut the aircraft closes on the line at about 3 NM a minute,
+        // so it cannot reach it inside the 600 s guard.
+        (LatLon riw, TrueHeading course) = Lander22RadialLine();
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        legs[0] = new ProcedureLeg(legs[0]) { FixPosition = GeoMath.ProjectPoint(riw, new TrueHeading(course.Degrees + 90), 60) };
+        int tick = 0;
+        int? startTick = null;
+        int? sequencedTick = null;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => startTick = tick,
+            aircraft =>
+            {
+                tick++;
+                bool onLeg = aircraft.Phases!.CurrentPhase is DepartureProcedurePhase { ActiveLegIndex: 0 };
+                sequencedTick ??= ((startTick is not null) && (!onLeg)) ? tick : null;
+            },
+            1200
+        );
+
+        int? onTheLeg = sequencedTick - startTick;
+        _output.WriteLine($"leg sequenced {onTheLeg} s after the procedure started");
+        Assert.NotNull(onTheLeg);
+        Assert.InRange(onTheLeg.Value, 599, 601);
     }
 
     [Fact]

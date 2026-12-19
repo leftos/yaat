@@ -206,7 +206,7 @@ public sealed partial class DepartureProcedurePhase
     /// other, heading within it of the leg's course and, on a course or track to a fix, within <see cref="OnCourseCrossTrackNm"/> of
     /// the course line through the fix.
     /// </summary>
-    private static bool EstablishedOnLeg(PhaseContext ctx, ProcedureLeg leg)
+    private bool EstablishedOnLeg(PhaseContext ctx, ProcedureLeg leg)
     {
         if ((leg.Type == ProcedureLegType.DirectToFix) || (leg.CourseMagnetic is null))
         {
@@ -221,17 +221,25 @@ public sealed partial class DepartureProcedurePhase
         ctx.Aircraft.TrueHeading.AbsAngleTo(new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, fix))) < HeadingEstablishedDeg;
 
     /// <summary>
-    /// Whether a course or track to a fix has the aircraft within <see cref="OnCourseCrossTrackNm"/> of its course line; true for any
-    /// other leg.
+    /// Whether a course or track to a fix, or a navaid-anchored CA/CI leg (<see cref="NavaidAnchored"/>, its line the navaid's radial
+    /// as <see cref="CourseLineTrue"/> converts it), has the aircraft within <see cref="OnCourseCrossTrackNm"/> of its course line;
+    /// true for any other leg.
     /// </summary>
-    private static bool OnCourseLine(PhaseContext ctx, ProcedureLeg leg) =>
-        (leg.Type is not (ProcedureLegType.CourseToFix or ProcedureLegType.TrackToFix))
-        || (leg.FixPosition is not { } fix)
-        || (leg.CourseMagnetic is not { } course)
-        || (
-            Math.Abs(GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, fix, new MagneticHeading(course).ToTrue(ctx.Aircraft.Declination)))
-            <= OnCourseCrossTrackNm
-        );
+    private bool OnCourseLine(PhaseContext ctx, ProcedureLeg leg)
+    {
+        bool radialLeg = NavaidAnchored(leg);
+        if (
+            ((leg.Type is not (ProcedureLegType.CourseToFix or ProcedureLegType.TrackToFix)) && (!radialLeg))
+            || (leg.FixPosition is not { } fix)
+            || (leg.CourseMagnetic is not { } course)
+        )
+        {
+            return true;
+        }
+
+        TrueHeading courseTrue = CourseLineTrue(ctx, leg, course, asTrack: radialLeg);
+        return Math.Abs(GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, fix, courseTrue)) <= OnCourseCrossTrackNm;
+    }
 
     /// <summary>
     /// The next leg's limit when the aircraft slows for it now: lower than <paramref name="current"/> (or none in force), in force on

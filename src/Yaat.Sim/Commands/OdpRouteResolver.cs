@@ -1219,20 +1219,32 @@ internal static class OdpRouteResolver
         {
             bool courseLeg = leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept;
             CifpLeg? source = (courseLeg && (courseLegs.Count > 0)) ? courseLegs.Dequeue() : null;
-            anchored.Add((source is null) ? leg : WithNavaidAnchor(leg, source.RecommendedNavaidId));
+            anchored.Add((source is null) ? leg : WithNavaidAnchor(leg, source));
         }
 
         return anchored;
     }
 
-    private static ProcedureLeg WithNavaidAnchor(ProcedureLeg leg, string? navaid)
+    /// <summary>
+    /// The leg anchored on its source's navaid: the navaid's position as its <see cref="ProcedureLeg.FixPosition"/>, the course line
+    /// the leg flies and intercepts, and the navaid's variation of record as its <see cref="ProcedureLeg.RadialDeclinationDeg"/>, so
+    /// the line is the published radial (<see cref="RadialConversion"/>). The leg unchanged when the navaid is not in the navdata.
+    /// </summary>
+    private static ProcedureLeg WithNavaidAnchor(ProcedureLeg leg, CifpLeg source)
     {
-        if (string.IsNullOrWhiteSpace(navaid) || (NavigationDatabase.Instance.GetFixPosition(navaid) is not { } pos))
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string? navaid = source.RecommendedNavaidId;
+        if (string.IsNullOrWhiteSpace(navaid) || (navDb.GetFixPosition(navaid) is not { } pos))
         {
             return leg;
         }
 
-        return new ProcedureLeg(leg) { FixPosition = new LatLon(pos.Lat, pos.Lon) };
+        var position = new LatLon(pos.Lat, pos.Lon);
+        return new ProcedureLeg(leg)
+        {
+            FixPosition = position,
+            RadialDeclinationDeg = RadialConversion.Declination(navDb, navaid, CifpNavaidRef.ForLeg(source), position),
+        };
     }
 
     /// <summary>

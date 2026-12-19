@@ -30,6 +30,13 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     private const double ClimbHoldEntryCourseDeg = 5.0;
     private const double MaxInterceptSeconds = 180.0;
 
+    /// <summary>
+    /// How long a navaid-anchored CA leg held past its altitude by an unended "until established" speed limit
+    /// (<see cref="HeldPastAltitude"/>) waits to establish on the radial before it sequences anyway. A judgement call, not a
+    /// published value.
+    /// </summary>
+    private const double MaxEstablishSeconds = 600.0;
+
     private int _legIndex;
     private bool _overridden;
 
@@ -266,21 +273,62 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         }
     }
 
-    private static bool HeadingEstablished(PhaseContext ctx, ProcedureLeg leg)
+    /// <summary>
+    /// Whether the heading is within <see cref="HeadingEstablishedDeg"/> of the leg's course: a navaid-anchored CA/CI leg's course
+    /// converted as its line is (<see cref="CourseLineTrue"/>), any other with the aircraft's declination.
+    /// </summary>
+    private bool HeadingEstablished(PhaseContext ctx, ProcedureLeg leg)
     {
         if (leg.CourseMagnetic is not { } course)
         {
             return true;
         }
-        TrueHeading target = new MagneticHeading(course).ToTrue(ctx.Aircraft.Declination);
+        TrueHeading target = CourseLineTrue(ctx, leg, course, asTrack: true);
         return ctx.Aircraft.TrueHeading.AbsAngleTo(target) < HeadingEstablishedDeg;
     }
 
     private bool FlyToAltitude(PhaseContext ctx, ProcedureLeg leg, bool asTrack)
     {
         SteerHeadingOrTrack(ctx, leg, asTrack);
-        return leg.TargetAltitudeFt is { } target && ctx.Aircraft.Altitude >= target;
+        return (leg.TargetAltitudeFt is { } target) && (ctx.Aircraft.Altitude >= target) && (!HeldPastAltitude(ctx, leg));
     }
+
+    /// <summary>
+    /// Whether a navaid-anchored CA leg (<see cref="NavaidAnchored"/>) that has reached its altitude stays active: while its
+    /// "until established" speed limit has not ended (<see cref="ActiveLimitEnded"/>), the leg holds until the aircraft is
+    /// established on the radial line, or, if the line is never captured, until <see cref="MaxEstablishSeconds"/> on the leg.
+    /// </summary>
+    private bool HeldPastAltitude(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (
+            (!NavaidAnchored(leg))
+            || (leg.SpeedLimit is not { End: ProcedureSpeedLimitEnd.Established } limit)
+            || (ActiveLimitEnded(ctx, leg, limit))
+        )
+        {
+            return false;
+        }
+
+        if (_legElapsedSeconds < MaxEstablishSeconds)
+        {
+            return true;
+        }
+
+        Log.LogWarning(
+            "[DepartureProcedure] {Callsign}: radial leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
+            ctx.Aircraft.Callsign,
+            _legIndex,
+            _legElapsedSeconds,
+            RadialCrossTrackNm(ctx, leg)
+        );
+        return false;
+    }
+
+    /// <summary>The signed cross-track distance from a navaid-anchored leg's line (<see cref="CourseLineTrue"/>), NaN without one.</summary>
+    private double RadialCrossTrackNm(PhaseContext ctx, ProcedureLeg leg) =>
+        ((leg.FixPosition is { } fix) && (leg.CourseMagnetic is { } course))
+            ? GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, fix, CourseLineTrue(ctx, leg, course, asTrack: true))
+            : double.NaN;
 
     private bool FlyToIntercept(PhaseContext ctx, ProcedureLeg leg, bool asTrack)
     {
@@ -298,7 +346,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             return false;
         }
 
-        TrueHeading courseTrue = new MagneticHeading(nextCourse).ToTrue(ctx.Aircraft.Declination);
+        TrueHeading courseTrue = CourseLineTrue(ctx, next, nextCourse, asTrack: true);
         double signed = GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, anchor, courseTrue);
         double turnRate = ctx.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(ctx.AircraftType, ctx.Category);
         double leadNm = TurnShape.InterceptLeadNm(
@@ -393,9 +441,11 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
     /// <summary>
     /// The declination a radial leg's termination radial converts with: the reference navaid's variation of record,
-    /// which <see cref="ProcedureLeg.RadialDeclinationDeg"/> carries. Only a leg restored from a pre-V43 snapshot
-    /// carries none — nothing recorded the navaid then — so it falls back to the aircraft's live declination, the
-    /// value that snapshot's flight was flown with, and so replays to the same crossing point.
+    /// which <see cref="ProcedureLeg.RadialDeclinationDeg"/> carries; a navaid-anchored CA/CI leg's course line
+    /// (<see cref="CourseLineTrue"/>) converts with it too. Only a radial leg restored from a pre-V43 snapshot, or an anchored
+    /// CA/CI leg restored from a snapshot saved before such legs recorded it, carries none — nothing recorded the navaid then —
+    /// so it falls back to the aircraft's live declination, the value that snapshot's flight was flown with, and so replays
+    /// the same way.
     /// </summary>
     private double ResolveRadialDeclination(PhaseContext ctx, ProcedureLeg leg)
     {
@@ -411,10 +461,10 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             {
                 Log.LogDebug(
                     "[DepartureProcedure] {Callsign}: radial leg {Idx} ({Radial:F1}°) carries no recorded declination "
-                        + "(restored from a pre-V43 snapshot) — converting with the live {Decl:F1}°",
+                        + "(restored from an older snapshot) — converting with the live {Decl:F1}°",
                     ctx.Aircraft.Callsign,
                     _legIndex,
-                    leg.TerminationRadialMagnetic ?? double.NaN,
+                    (NavaidAnchored(leg) ? leg.CourseMagnetic : leg.TerminationRadialMagnetic) ?? double.NaN,
                     ctx.Aircraft.Declination
                 );
             }
@@ -870,9 +920,9 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         {
             return;
         }
-        TrueHeading courseTrue = new MagneticHeading(course).ToTrue(ctx.Aircraft.Declination);
+        TrueHeading courseTrue = CourseLineTrue(ctx, leg, course, asTrack);
 
-        if (asTrack && _legEntryPosition is { } anchor)
+        if (asTrack && (CourseLineAnchor(leg) is { } anchor))
         {
             SteerCourseLine(ctx, anchor, courseTrue);
         }
@@ -881,15 +931,39 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             ctx.Targets.TargetTrueHeading = courseTrue;
         }
 
-        if (leg.Turn is { } turn && ctx.Aircraft.TrueHeading.AbsAngleTo(courseTrue) >= HeadingEstablishedDeg)
-        {
-            ctx.Targets.PreferredTurnDirection = turn;
-        }
-        else
-        {
-            ctx.Targets.PreferredTurnDirection = null;
-        }
+        TrueHeading turnGoal = TurnGoal(ctx, leg, courseTrue, asTrack);
+        ctx.Targets.PreferredTurnDirection =
+            ((leg.Turn is { } turn) && (ctx.Aircraft.TrueHeading.AbsAngleTo(turnGoal) >= HeadingEstablishedDeg)) ? turn : null;
     }
+
+    /// <summary>
+    /// The heading the published turn is judged against: a navaid-anchored leg steers an intercept heading up to 45 degrees off
+    /// its course that swings back as the line closes, so the turn holds only while the heading is still turning toward that
+    /// steering target, or it would carry the aircraft round past it; any other leg turns the published way until the heading
+    /// is near the course.
+    /// </summary>
+    private static TrueHeading TurnGoal(PhaseContext ctx, ProcedureLeg leg, TrueHeading courseTrue, bool asTrack) =>
+        ((asTrack) && (NavaidAnchored(leg)) && (ctx.Targets.TargetTrueHeading is { } target)) ? target : courseTrue;
+
+    /// <summary>
+    /// The point a course leg's line runs through: a navaid-anchored CA/CI leg's navaid (<see cref="NavaidAnchored"/>), else where
+    /// the leg began.
+    /// </summary>
+    private LatLon? CourseLineAnchor(ProcedureLeg leg) => NavaidAnchored(leg) ? leg.FixPosition : _legEntryPosition;
+
+    /// <summary>
+    /// The true course of a leg's line: a navaid-anchored CA/CI leg's course is the navaid's radial, converted with the navaid's
+    /// variation of record (<see cref="ResolveRadialDeclination"/>); any other converts with the aircraft's declination.
+    /// </summary>
+    private TrueHeading CourseLineTrue(PhaseContext ctx, ProcedureLeg leg, double course, bool asTrack) =>
+        new MagneticHeading(course).ToTrue(((asTrack) && (NavaidAnchored(leg))) ? ResolveRadialDeclination(ctx, leg) : ctx.Aircraft.Declination);
+
+    /// <summary>
+    /// Whether a course-to-altitude or course-to-intercept leg flies the line through a navaid (a textual ODP's radial leg, which
+    /// <c>OdpRouteResolver</c> anchors): a CIFP SID's CA/CI leg carries no fix position, and flies from where it began.
+    /// </summary>
+    private static bool NavaidAnchored(ProcedureLeg leg) =>
+        (leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept) && (leg.FixPosition is not null);
 
     /// <summary>Proportional cross-track steering onto a course line through an anchor (intrinsic wind correction).</summary>
     private static void SteerCourseLine(PhaseContext ctx, LatLon anchor, TrueHeading courseTrue) =>
