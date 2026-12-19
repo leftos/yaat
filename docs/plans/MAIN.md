@@ -407,7 +407,7 @@
 
 ## Speed control and performance limits
 
-### 1 Defects (29/49 done)
+### 1 Defects (30/52 done)
 - [ ] YAAT-3503 Map the F/A-18 variants F18H and F18S to a fighter profile, then give them the static takeoff
 - [ ] YAAT-1051 Gate final-approach speed refusals at the FAF or 5 nm, whichever is closer
 - [ ] YAAT-3105 EJA902 (C68A) flies 400 kt IAS near 12,000 ft, above its Vmo
@@ -426,6 +426,8 @@
 - [ ] YAAT-1843 Clear the speed stamp when the published overlay replaces a crossing speed
 - [ ] YAAT-2740 Let a departure accelerate past its last SID speed restriction
 - [ ] YAAT-3763 Keep an assigned speed when a final approach starts outside its FAS trigger
+- [ ] YAAT-3972 Piston climb rate never decays with altitude and never stops at the ceiling (C172 reaches 21,000 ft) · release vNext
+  - [ ] YAAT-3973 Decay piston, turboprop and H60 climb rates to the ceiling and level there · release vNext
 
 ### 2 Refinements and rulings (8/28 done)
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
@@ -458,6 +460,8 @@
 - [ ] YAAT-3604 Bare EXP on final inside 5 nm is accepted while speed commands are refused there
 - [ ] YAAT-3717 Approach chain speeds: clear controller crossings inside the final gate, honour DSR at a fix, keep lead-in SpeedType
 - [ ] YAAT-3719 Approach chain crossing speeds: end at the fix under an ATC speed, cancel on approach clearance, match the route's same-block rule
+- [ ] YAAT-3975 R22, R44 and B06 climb a flat 1200 fpm to their ceiling
+- [ ] YAAT-3976 The no-profile climb fallback has no ceiling (an unknown piston climbs to FL250)
 
 ## Crossing speeds and speed revert
 
@@ -949,7 +953,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (45/77 done)
+### 1 Defects (45/78 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -982,6 +986,7 @@
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
+- [ ] YAAT-3977 CVIA climbs to the SID top even when the filed cruise is lower · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1290,6 +1295,7 @@
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
 - [ ] YAAT-3959 Raise the minimum client version for the release that changes PullRpo's return (YAAT-3957) · release vNext
 - [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room'
+- [/] YAAT-3970 Stagger the S2-SFO-1 to -3 arrivals for the new SFO visual approach LTA, keeping only the deliberate tight pairs · release vNext
 
 ## Taxi append
 
@@ -2095,6 +2101,7 @@
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
 - [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
+- [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
 
 ## Design files
 
