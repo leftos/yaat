@@ -407,7 +407,7 @@
 
 ## Speed control and performance limits
 
-### 1 Defects (30/52 done)
+### 1 Defects (32/52 done)
 - [ ] YAAT-3503 Map the F/A-18 variants F18H and F18S to a fighter profile, then give them the static takeoff
 - [ ] YAAT-1051 Gate final-approach speed refusals at the FAF or 5 nm, whichever is closer
 - [ ] YAAT-3105 EJA902 (C68A) flies 400 kt IAS near 12,000 ft, above its Vmo
@@ -426,8 +426,6 @@
 - [ ] YAAT-1843 Clear the speed stamp when the published overlay replaces a crossing speed
 - [ ] YAAT-2740 Let a departure accelerate past its last SID speed restriction
 - [ ] YAAT-3763 Keep an assigned speed when a final approach starts outside its FAS trigger
-- [ ] YAAT-3972 Piston climb rate never decays with altitude and never stops at the ceiling (C172 reaches 21,000 ft) · release vNext
-  - [ ] YAAT-3973 Decay piston, turboprop and H60 climb rates to the ceiling and level there · release vNext
 
 ### 2 Refinements and rulings (8/28 done)
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
@@ -740,6 +738,7 @@
 - [ ] YAAT-3778 Scale InterceptCoursePhase's capture lead with the intercept angle
 - [ ] YAAT-3782 Name the runway landed on after a sidestep past the FAF sample in the landing report
 - [ ] YAAT-3784 Sample the approach grade at the cleared procedure's FAF, not the runway table's
+- [ ] YAAT-3979 DF leg after a missed-approach CA sequences its fix abeam 0.8 NM early while still turning (KGRI ILS 35, GRI)
 
 ## Direct-to, CFIX and crossings on approach
 
@@ -953,7 +952,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (45/78 done)
+### 1 Defects (45/79 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -986,7 +985,8 @@
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
-- [ ] YAAT-3977 CVIA climbs to the SID top even when the filed cruise is lower · release vNext
+- [/] YAAT-3977 CVIA climbs to the SID top even when the filed cruise is lower · release vNext
+- [ ] YAAT-3978 Cap a climb via only at a single-altitude or block filed cruise, recorded at filing · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1028,6 +1028,8 @@
 - [/] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
+- [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
+- [ ] YAAT-3982 Takeoff flyout judges the ODP with the flight-plan destination, CTO with the cleared one, after a destination amendment
 
 ## STT tuning
 
