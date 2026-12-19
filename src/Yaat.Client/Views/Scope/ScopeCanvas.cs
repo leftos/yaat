@@ -1120,11 +1120,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         return true;
     }
 
-    /// <summary>An Alt+left drag whose capture went elsewhere (Alt-Tab mid-drag) never gets its release: it ends here.</summary>
+    /// <summary>
+    /// An Alt+left drag, a RUNDOWN drag or a datablock drag whose capture went elsewhere (Alt-Tab mid-drag) never gets its
+    /// release: it ends here.
+    /// </summary>
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         CancelMeasureDrag();
         EndRundownDrag();
+        EndBlockDrag();
         base.OnPointerCaptureLost(e);
     }
 

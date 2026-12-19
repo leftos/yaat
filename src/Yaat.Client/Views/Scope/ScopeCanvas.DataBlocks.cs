@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Input;
 using SkiaSharp;
+using Yaat.Client.Input;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 
@@ -20,6 +21,7 @@ public sealed partial class ScopeCanvas
     private SKPoint _dragBlockStartOffset;
     private Point _dragBlockStartMouse;
     private bool _dragBlockThresholdMet;
+    private HeldButtonLatch _blockDragLatch;
 
     /// <summary>
     /// Asked at each datablock gesture: true suspends the drag and the Shift+click hide, as the armed Rings tool does, so its
@@ -83,6 +85,7 @@ public sealed partial class ScopeCanvas
         }
 
         _isDraggingBlock = true;
+        _blockDragLatch.Reset();
         _dragBlockCallsign = hit.Callsign;
         _dragBlockStartOffset = frame.Tracks.First(t => ReferenceEquals(t.Aircraft, hit)).BlockOffset;
         _dragBlockStartMouse = press.Pos;
@@ -113,8 +116,9 @@ public sealed partial class ScopeCanvas
     private static bool IsShiftClickWithoutAction(KeyModifiers modifiers) =>
         modifiers.HasFlag(KeyModifiers.Shift) && !PlatformHelper.HasActionModifier(modifiers);
 
-    // The drag follows the pointer while the left button is down; a move with the button up ends it, since a release that went
-    // to an overlay never reaches the canvas.
+    // The drag follows the pointer while the left button is down; a move with the button up ends it once the gesture has
+    // reported the button held, since a release that went to an overlay never reaches the canvas. A gesture whose moves
+    // never report it is the touch-display Mac's emulated finger drag, which keeps going.
     partial void MoveBlockDrag(in ScopeMove move)
     {
         if (!_isDraggingBlock)
@@ -122,7 +126,7 @@ public sealed partial class ScopeCanvas
             return;
         }
 
-        if (!move.Event.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (_blockDragLatch.ReleasedElsewhere(move.Event.GetCurrentPoint(this).Properties))
         {
             EndBlockDrag();
             return;
@@ -162,5 +166,6 @@ public sealed partial class ScopeCanvas
         _isDraggingBlock = false;
         _dragBlockCallsign = null;
         _dragBlockThresholdMet = false;
+        _blockDragLatch.Reset();
     }
 }

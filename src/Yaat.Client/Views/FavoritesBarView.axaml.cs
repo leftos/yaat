@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
+using Yaat.Client.Input;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.Theming;
@@ -47,6 +48,7 @@ public partial class FavoritesBarView : UserControl
     private Point _dragStartPoint;
     private DateTime _dragPressUtc;
     private DateTime _lastDragReorderUtc = DateTime.MinValue;
+    private HeldButtonLatch _favoriteDragLatch;
     private bool _suppressNextFavoriteClick;
     private bool _suppressPaletteTabFeedback;
     private readonly List<Flyout> _openEditorFlyouts = [];
@@ -75,6 +77,11 @@ public partial class FavoritesBarView : UserControl
     {
         IsPaletteModeProperty.Changed.AddClassHandler<FavoritesBarView>((view, _) => view.RebuildRoot());
     }
+
+    /// <summary>
+    /// The clock the drag-to-reorder hold delay reads; tests advance it by hand past the hold without waiting on wall time.
+    /// </summary>
+    internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
     internal bool IsEditorFlyoutOpen => _openEditorFlyouts.Count > 0;
 
@@ -730,10 +737,11 @@ public partial class FavoritesBarView : UserControl
             // button's own capture), so plain clicks did nothing (#287). Capture is deferred to the
             // moment a drag actually activates in OnFavoritePointerMoved.
             _pendingDragFavorite = entry;
+            _favoriteDragLatch.Reset();
             _activeDragFavorite = null;
             _lastDragTarget = null;
             _dragStartPoint = e.GetPosition(this);
-            _dragPressUtc = DateTime.UtcNow;
+            _dragPressUtc = UtcNow();
             _lastDragReorderUtc = DateTime.MinValue;
         }
     }
@@ -908,13 +916,13 @@ public partial class FavoritesBarView : UserControl
         }
 
         PointerPoint pointer = e.GetCurrentPoint(this);
-        if (!pointer.Properties.IsLeftButtonPressed)
+        if (_favoriteDragLatch.ReleasedElsewhere(pointer.Properties))
         {
             EndFavoriteDrag();
             return;
         }
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = UtcNow();
         Point currentPoint = e.GetPosition(this);
         if (_activeDragFavorite is null)
         {
@@ -974,8 +982,15 @@ public partial class FavoritesBarView : UserControl
 
     private void OnFavoritePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => EndFavoriteDrag();
 
+    // The hit test returns the topmost visual under the pointer (a button's content presenter), so the button is found
+    // among its visual ancestors.
     private FavoriteDisplayEntry? FindFavoriteAt(Point point) =>
-        this.GetVisualsAt(point).OfType<Button>().Select(button => button.Tag).OfType<FavoriteDisplayEntry>().FirstOrDefault();
+        this.GetVisualAt(point)
+            ?.GetSelfAndVisualAncestors()
+            .OfType<Button>()
+            .Select(button => button.Tag)
+            .OfType<FavoriteDisplayEntry>()
+            .FirstOrDefault();
 
     private void EndFavoriteDrag()
     {
@@ -994,6 +1009,7 @@ public partial class FavoritesBarView : UserControl
         _lastDragTarget = null;
         _capturedPointer?.Capture(null);
         _capturedPointer = null;
+        _favoriteDragLatch.Reset();
     }
 
     private void ShowAddFlyout(Button target, string prefillCommand, FavoriteCommandCategory category)

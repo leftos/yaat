@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Input;
 using SkiaSharp;
+using Yaat.Client.Input;
 
 namespace Yaat.Client.Views.Scope;
 
@@ -22,6 +23,7 @@ public sealed partial class ScopeCanvas
     private bool _isDraggingRundown;
     private Point _dragRundownStartOrigin;
     private Point _dragRundownStartMouse;
+    private HeldButtonLatch _rundownDragLatch;
 
     /// <summary>
     /// Fired on a right press on a RUNDOWN row, with the row and the press position: the entry's menu opens there. A right press
@@ -44,6 +46,7 @@ public sealed partial class ScopeCanvas
         }
 
         _isDraggingRundown = true;
+        _rundownDragLatch.Reset();
         _dragRundownStartOrigin = ClampRundownOrigin(RundownOrigin);
         _dragRundownStartMouse = press.Pos;
         handled = true;
@@ -66,8 +69,9 @@ public sealed partial class ScopeCanvas
         handled = true;
     }
 
-    // The list follows the pointer while the left button is down; a move with the button up ends the drag, since a release
-    // that went to an overlay never reaches the canvas.
+    // The list follows the pointer while the left button is down; a move with the button up ends the drag once the gesture
+    // has reported the button held, since a release that went to an overlay never reaches the canvas. A gesture whose moves
+    // never report it is the touch-display Mac's emulated finger drag, which keeps going.
     partial void MoveRundownDrag(in ScopeMove move)
     {
         if (!_isDraggingRundown)
@@ -75,9 +79,9 @@ public sealed partial class ScopeCanvas
             return;
         }
 
-        if (!move.Event.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (_rundownDragLatch.ReleasedElsewhere(move.Event.GetCurrentPoint(this).Properties))
         {
-            _isDraggingRundown = false;
+            EndRundownDrag();
             return;
         }
 
@@ -97,13 +101,18 @@ public sealed partial class ScopeCanvas
         }
 
         _isDraggingRundown = false;
+        _rundownDragLatch.Reset();
         handled = true;
     }
 
     private static SKPoint ToSkPoint(Point point) => new((float)point.X, (float)point.Y);
 
     // A lost capture (another control took the pointer) ends the drag where the last move left it.
-    private void EndRundownDrag() => _isDraggingRundown = false;
+    private void EndRundownDrag()
+    {
+        _isDraggingRundown = false;
+        _rundownDragLatch.Reset();
+    }
 
     // Keeps the origin inside [0, width - 40] x [0, height - 20]; before the canvas is laid out (under 40 x 20) no clamp
     // applies. The drag and the frame's layout share it.

@@ -24,6 +24,8 @@
 - vStrips on a touch-display Mac drags a strip from the first touch instead of needing a tap on it first.
 - A vertical mouse wheel or trackpad swipe over vStrips racks that only overflow sideways now scrolls them sideways.
 - vStrips pen ink keeps a stroke from a pen that does not report its tip as held.
+- On a touch-display Mac, dragging a datablock, the RUNDOWN list or a favorite, and the Airport Editor's Space pan no longer stop at the first move.
+- Dragging a favorite on the favorites bar to reorder it works again.
 
 ## v0.21.6-beta [2026/12/16]
 

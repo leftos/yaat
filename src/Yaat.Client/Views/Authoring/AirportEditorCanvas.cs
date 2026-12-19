@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using Yaat.Client.Input;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Imagery;
@@ -74,6 +75,12 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
 
     // The left button's press started a pan, which lasts until the button is released even if Space is released first.
     private bool _leftPanArmed;
+
+    // Tells a lost left-button release from a touch-display Mac finger pan, whose moves carry no left-button flag.
+    private HeldButtonLatch _leftPanLatch;
+
+    // The latch's verdict from the latest move, which IsPanHeld reads: true once a move reported the left button released unseen.
+    private bool _leftPanReleased;
 
     // A press whose release has not arrived: a capture loss seen while it is set came without its release.
     private bool _pressInProgress;
@@ -369,7 +376,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         };
 
     /// <inheritdoc />
-    protected override bool IsPanHeld(PointerPointProperties props) => props.IsMiddleButtonPressed || (props.IsLeftButtonPressed && _leftPanArmed);
+    protected override bool IsPanHeld(PointerPointProperties props) => props.IsMiddleButtonPressed || (_leftPanArmed && !_leftPanReleased);
 
     /// <summary>
     /// Fits the view to the box around every feature of the open map, with the viewport's own margin; a canvas not yet
@@ -474,6 +481,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         if (button == MouseButton.Left)
         {
             _leftPanArmed = _spaceHeld;
+            _leftPanLatch.Reset();
+            _leftPanReleased = false;
         }
 
         base.OnPointerPressed(e);
@@ -542,6 +551,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         if (e.InitialPressMouseButton == MouseButton.Left)
         {
             _leftPanArmed = false;
+            _leftPanLatch.Reset();
+            _leftPanReleased = false;
             if (!EndTangentDrag(e))
             {
                 EndDrag(e);
@@ -567,6 +578,11 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     /// <inheritdoc />
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        if (_leftPanArmed)
+        {
+            _leftPanReleased = _leftPanLatch.ReleasedElsewhere(e.GetCurrentPoint(this).Properties);
+        }
+
         base.OnPointerMoved(e);
         Point at = e.GetPosition(this);
         _pointerAt = at;
@@ -616,6 +632,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         {
             _spaceHeld = false;
             _leftPanArmed = false;
+            _leftPanLatch.Reset();
+            _leftPanReleased = false;
             _pressInProgress = false;
         }
 

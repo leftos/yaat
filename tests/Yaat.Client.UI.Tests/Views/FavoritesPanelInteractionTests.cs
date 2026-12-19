@@ -514,6 +514,174 @@ public class FavoritesPanelInteractionTests
             .OfType<CheckBox>()
             .Single(c => (c.Content as string) == content);
 
+    [AvaloniaFact]
+    public void FavoriteDrag_MovesWithoutLeftButtonFlag_StillDrags()
+    {
+        (
+            Window window,
+            FavoritesBarView bar,
+            MainViewModel vm,
+            HashSet<string> before,
+            FavoriteSet set,
+            FavoriteCommand first,
+            FavoriteCommand second
+        ) = ShowBarWithTwoFavorites("FPI-TouchDrag");
+        try
+        {
+            DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            bar.UtcNow = () => now;
+            Button source = FavoriteButton(bar, "FPI-DragFirst");
+            Button target = FavoriteButton(bar, "FPI-DragSecond");
+            Point from = ButtonCenter(window, source);
+            Point to = ButtonCenter(window, target);
+            // The reorder reads the hit test at the pointer, which sees the compositor's last rendered frame.
+            HitTest.RenderUntilHit(window, to, target);
+            Assert.Equal([first.Id, second.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+
+            window.MouseDown(from, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            now = now.Add(TimeSpan.FromMilliseconds(300));
+            for (int i = 1; i <= 4; i++)
+            {
+                double t = i / 4.0;
+                // RawInputModifiers.None: the move carries no held-button flag, as the touch-display Mac's emulated mouse delivers it.
+                window.MouseMove(new Point(from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t)), RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([second.Id, first.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+        }
+        finally
+        {
+            CloseAndCleanup(window, vm, before, set);
+        }
+    }
+
+    [AvaloniaFact]
+    public void FavoriteDrag_HeldFlagThenButtonlessMove_EndsTheDrag()
+    {
+        (
+            Window window,
+            FavoritesBarView bar,
+            MainViewModel vm,
+            HashSet<string> before,
+            FavoriteSet set,
+            FavoriteCommand first,
+            FavoriteCommand second
+        ) = ShowBarWithTwoFavorites("FPI-LostRelease");
+        try
+        {
+            DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            bar.UtcNow = () => now;
+            Button source = FavoriteButton(bar, "FPI-DragFirst");
+            Button target = FavoriteButton(bar, "FPI-DragSecond");
+            Point from = ButtonCenter(window, source);
+            Point to = ButtonCenter(window, target);
+            // The reorder reads the hit test at the pointer, which sees the compositor's last rendered frame.
+            HitTest.RenderUntilHit(window, to, target);
+            Assert.Equal([first.Id, second.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+
+            window.MouseDown(from, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            now = now.Add(TimeSpan.FromMilliseconds(300));
+            window.MouseMove(new Point(from.X + 10, from.Y), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            // A real mouse's release lost to another window: this move stops reporting the left button, so the drag ends.
+            window.MouseMove(to, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([first.Id, second.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+        }
+        finally
+        {
+            CloseAndCleanup(window, vm, before, set);
+        }
+    }
+
+    [AvaloniaFact]
+    public void FavoriteDrag_WithLeftButtonFlag_Reorders()
+    {
+        (
+            Window window,
+            FavoritesBarView bar,
+            MainViewModel vm,
+            HashSet<string> before,
+            FavoriteSet set,
+            FavoriteCommand first,
+            FavoriteCommand second
+        ) = ShowBarWithTwoFavorites("FPI-MouseDrag");
+        try
+        {
+            DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            bar.UtcNow = () => now;
+            Button source = FavoriteButton(bar, "FPI-DragFirst");
+            Button target = FavoriteButton(bar, "FPI-DragSecond");
+            Point from = ButtonCenter(window, source);
+            Point to = ButtonCenter(window, target);
+            // The reorder reads the hit test at the pointer, which sees the compositor's last rendered frame.
+            HitTest.RenderUntilHit(window, to, target);
+            Assert.Equal([first.Id, second.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+
+            window.MouseDown(from, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            now = now.Add(TimeSpan.FromMilliseconds(300));
+            for (int i = 1; i <= 4; i++)
+            {
+                double t = i / 4.0;
+                window.MouseMove(new Point(from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t)), RawInputModifiers.LeftMouseButton);
+                Dispatcher.UIThread.RunJobs();
+            }
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([second.Id, first.Id], vm.FavoriteStore.GetSet(set.Id)!.FavoriteIds);
+        }
+        finally
+        {
+            CloseAndCleanup(window, vm, before, set);
+        }
+    }
+
+    private static (
+        Window Window,
+        FavoritesBarView Bar,
+        MainViewModel Vm,
+        HashSet<string> Before,
+        FavoriteSet Set,
+        FavoriteCommand First,
+        FavoriteCommand Second
+    ) ShowBarWithTwoFavorites(string setName)
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        HashSet<string> before = [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id)];
+        FavoriteSet set = LoadedSet(vm, setName);
+        FavoriteCommand first = AddTo(vm, set.Id, RealButton("FPI-DragFirst"));
+        FavoriteCommand second = AddTo(vm, set.Id, RealButton("FPI-DragSecond"));
+        var bar = new FavoritesBarView();
+        var window = new Window
+        {
+            Width = 800,
+            Height = 200,
+            Content = bar,
+            DataContext = vm,
+        };
+        window.ShowAndRunLayout();
+        return (window, bar, vm, before, set, first, second);
+    }
+
+    private static Point ButtonCenter(Window window, Button button)
+    {
+        Point? center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+        Assert.NotNull(center);
+        return center.Value;
+    }
+
     private static (Window Window, FavoritesBarView Bar, FavoritesBarView Palette) ShowBarAndPalette(MainViewModel vm)
     {
         var bar = new FavoritesBarView();

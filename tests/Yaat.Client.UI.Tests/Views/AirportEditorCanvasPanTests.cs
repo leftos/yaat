@@ -376,6 +376,118 @@ public class AirportEditorCanvasPanTests
         }
     }
 
+    [AvaloniaFact]
+    public void ASpaceLeftDrag_MovesWithoutLeftButtonFlag_StillPans()
+    {
+        var canvas = new AirportEditorCanvas { Mode = AirportEditorMode.DrawRunway };
+        Window window = Show(canvas);
+        try
+        {
+            (double lat, double lon) grabbed = canvas.Viewport.ScreenToLatLon((float)Start.X, (float)Start.Y);
+            Point end = Start + Step;
+
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.MouseDown(Start, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            // RawInputModifiers.None: the move carries no held-button flag, as the touch-display Mac's emulated mouse delivers it.
+            window.MouseMove(end, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(end, MouseButton.Left);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            (double lat, double lon) underPointer = canvas.Viewport.ScreenToLatLon((float)end.X, (float)end.Y);
+            Assert.Equal(grabbed.lat, underPointer.lat, 9);
+            Assert.Equal(grabbed.lon, underPointer.lon, 9);
+            Assert.False(canvas.IsDrawing);
+        }
+        finally
+        {
+            window.Close();
+            canvas.Dispose();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ASpaceLeftDrag_HeldFlagThenButtonlessMove_EndsThePan()
+    {
+        var canvas = new AirportEditorCanvas { Mode = AirportEditorMode.DrawRunway };
+        Window window = Show(canvas);
+        try
+        {
+            (double lat, double lon) grabbed = canvas.Viewport.ScreenToLatLon((float)Start.X, (float)Start.Y);
+            Point first = Start + Step;
+            Point end = new(Start.X + (Step.X * 3), Start.Y + (Step.Y * 3));
+
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.MouseDown(Start, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(first, RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            // A real mouse's release lost to another window: this move stops reporting the left button, so the pan ends.
+            window.MouseMove(Start + (Step * 2), RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(end, MouseButton.Left);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            (double lat, double lon) underFirst = canvas.Viewport.ScreenToLatLon((float)first.X, (float)first.Y);
+            Assert.Equal(grabbed.lat, underFirst.lat, 9);
+            Assert.Equal(grabbed.lon, underFirst.lon, 9);
+            Assert.False(canvas.IsDrawing);
+        }
+        finally
+        {
+            window.Close();
+            canvas.Dispose();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ASpaceLeftPan_AfterAReleaseLostToAnotherWindow_StillPansOnTheNextPan()
+    {
+        var canvas = new AirportEditorCanvas { Mode = AirportEditorMode.DrawRunway };
+        Window window = Show(canvas);
+        try
+        {
+            double startLat = canvas.Viewport.CenterLat;
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            // First pan: the release never arrives (another window took it), so the pan is left stale.
+            window.MouseDown(Start, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(Start + Step, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEqual(startLat, canvas.Viewport.CenterLat);
+
+            Point secondStart = new(Start.X + 80, Start.Y + 60);
+            Point secondEnd = secondStart + Step;
+            (double lat, double lon) grabbed = canvas.Viewport.ScreenToLatLon((float)secondStart.X, (float)secondStart.Y);
+
+            window.MouseDown(secondStart, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(secondEnd, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(secondEnd, MouseButton.Left);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            (double lat, double lon) underPointer = canvas.Viewport.ScreenToLatLon((float)secondEnd.X, (float)secondEnd.Y);
+            Assert.Equal(grabbed.lat, underPointer.lat, 6);
+            Assert.Equal(grabbed.lon, underPointer.lon, 6);
+            Assert.False(canvas.IsDrawing);
+        }
+        finally
+        {
+            window.Close();
+            canvas.Dispose();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static Window Show(AirportEditorCanvas canvas)
     {
         var window = new Window

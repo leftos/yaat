@@ -124,6 +124,66 @@ public class ScopeRundownDragTests
     }
 
     [AvaloniaFact]
+    public void RundownDrag_MovesWithoutLeftButtonFlag_StillDrags()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = ShowScopeWithRows();
+        try
+        {
+            Point grab = CentreOfLine(view.Canvas, 0);
+            Point from = InWindow(view.Canvas, window, grab);
+            Point to = InWindow(view.Canvas, window, new Point(grab.X + 120, grab.Y + 60));
+            window.MouseDown(from, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            for (int i = 1; i <= 4; i++)
+            {
+                double t = i / 4.0;
+                // RawInputModifiers.None: the move carries no held-button flag, as the touch-display Mac's emulated mouse delivers it.
+                window.MouseMove(new Point(from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t)), RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(128, scope.RundownOrigin.X, 3);
+            Assert.Equal(250, scope.RundownOrigin.Y, 3);
+            Assert.Equal(128f, view.Canvas.CurrentFrame.Rundown.Lines[0].Rect.Left, 3f);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void RundownDrag_HeldFlagThenButtonlessMove_EndsTheDrag()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = ShowScopeWithRows();
+        try
+        {
+            Point grab = CentreOfLine(view.Canvas, 0);
+            Point from = InWindow(view.Canvas, window, grab);
+            window.MouseDown(from, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(InWindow(view.Canvas, window, new Point(grab.X + 10, grab.Y + 10)), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            // A real mouse's release lost to another window: this move stops reporting the left button, so the drag ends.
+            window.MouseMove(InWindow(view.Canvas, window, new Point(grab.X + 20, grab.Y + 20)), RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(InWindow(view.Canvas, window, new Point(grab.X + 200, grab.Y + 100)), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(InWindow(view.Canvas, window, new Point(grab.X + 200, grab.Y + 100)), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(18, scope.RundownOrigin.X, 3);
+            Assert.Equal(200, scope.RundownOrigin.Y, 3);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
     public void AnOriginPastTheCanvas_DrawsInsideIt()
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = ShowScopeWithRows();

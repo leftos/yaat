@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkiaSharp;
 using Xunit;
@@ -219,6 +220,106 @@ public class ScopeDataBlockTests
             Assert.True(scope.DataBlockState.ManualOffsets.TryGetValue(Callsign, out SKPoint offset));
             Assert.Equal(seed.X + 20, offset.X, 0.5);
             Assert.Equal(seed.Y + 20, offset.Y, 0.5);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ABlockDrag_MovesWithoutLeftButtonFlag_StillDrags()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            AddAircraft(main, view.Canvas, Callsign, new Point(300, 300));
+            SKPoint seed = Assert.Single(view.Canvas.CurrentFrame.Tracks).BlockOffset;
+            Point grab = CentreOf(view.Canvas, ScopeFieldSlot.Callsign);
+            Point inWindow = InWindow(view.Canvas, window, grab);
+
+            window.MouseDown(inWindow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            for (int i = 1; i <= 4; i++)
+            {
+                double t = i / 4.0;
+                // RawInputModifiers.None: the move carries no held-button flag, as the touch-display Mac's emulated mouse delivers it.
+                window.MouseMove(new Point(inWindow.X + (40 * t), inWindow.Y - (30 * t)), RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
+            window.MouseUp(new Point(inWindow.X + 40, inWindow.Y - 30), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(scope.DataBlockState.ManualOffsets.TryGetValue(Callsign, out SKPoint offset));
+            Assert.Equal(seed.X + 40, offset.X, 0.5);
+            Assert.Equal(seed.Y - 30, offset.Y, 0.5);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ABlockDrag_HeldFlagThenButtonlessMove_EndsTheDrag()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            AddAircraft(main, view.Canvas, Callsign, new Point(300, 300));
+            SKPoint seed = Assert.Single(view.Canvas.CurrentFrame.Tracks).BlockOffset;
+            Point grab = CentreOf(view.Canvas, ScopeFieldSlot.Callsign);
+            Point inWindow = InWindow(view.Canvas, window, grab);
+
+            window.MouseDown(inWindow, MouseButton.Left);
+            window.MouseMove(new Point(inWindow.X + 20, inWindow.Y + 20), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            // A real mouse's release lost to another window: this move stops reporting the left button, so the drag ends.
+            window.MouseMove(new Point(inWindow.X + 25, inWindow.Y + 25), RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(new Point(inWindow.X + 120, inWindow.Y + 120), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(new Point(inWindow.X + 120, inWindow.Y + 120), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(scope.DataBlockState.ManualOffsets.TryGetValue(Callsign, out SKPoint offset));
+            Assert.Equal(seed.X + 20, offset.X, 0.5);
+            Assert.Equal(seed.Y + 20, offset.Y, 0.5);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ABlockDrag_EndsWhenThePointerCaptureIsLost()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            AddAircraft(main, view.Canvas, Callsign, new Point(300, 300));
+            IPointer? pointer = null;
+            view.Canvas.AddHandler(
+                InputElement.PointerPressedEvent,
+                (_, e) => pointer = e.Pointer,
+                RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
+                handledEventsToo: true
+            );
+            Point grab = CentreOf(view.Canvas, ScopeFieldSlot.Callsign);
+            Point inWindow = InWindow(view.Canvas, window, grab);
+            window.MouseDown(inWindow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(pointer);
+
+            pointer.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(new Point(inWindow.X + 120, inWindow.Y + 120), RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(new Point(inWindow.X + 120, inWindow.Y + 120), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Empty(scope.DataBlockState.ManualOffsets);
         }
         finally
         {
