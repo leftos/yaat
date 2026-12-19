@@ -171,6 +171,8 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | heading H to NAV nn DME | `VD` |
 | direct FIX | `DF` |
 | intercept / via / on / and NAV R-NNN [outbound] to FIX | `CF` course NNN to FIX |
+| ... NAV R-NNN to NAV R-NNN/NAV2 R-MMM (two radials' crossing, no fix named; RIV 32 only in cycle 2612) | the open leg on NAV R-NNN is `CR`: course NNN, `navaid` NAV2 and `radial` MMM, the radial whose crossing ends it. With a fix named after it ("JLI VORTAC R-263/OCN VORTAC R-083 to ROBNN") it is a `CF` to the fix |
+| climb to ALT heading H, at the NAV R-NNN turn left heading H2 (LAX 25L/R only in cycle 2612) | the heading leg is `VR` heading H to ALT, `navaid` NAV and `radial` NNN the radial whose crossing ends it; the turn and H2 are the next leg |
 | NAV R-NNN westbound / northeast bound (no fix) | the course the direction word gives along the radial: R-088 westbound is 268, R-231 northeast bound is 051; the radial when the word agrees with it within 90°. A direction in "until established on R-336 southeast bound" sets that leg's course the same way |
 | ... R-297 to 7200, then right turn to intercept R-297 to BKE | two legs: `CA` to 7200, then `CF` to BKE with the turn. A radial named again without "intercept" ("... to 7000. All aircraft proceed on R-221 to GLL") is the same leg |
 | climb to airway MEA for direction of flight direct YAK | "for direction/route of flight" before a leg qualifies the altitude; it is not on course |
@@ -184,6 +186,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | a course with no fix and no altitude | `CI` when a leg of its own group follows, else `FM` (a branch's last course leg is `FM`; the shared legs before the groups lead into them) |
 | intercept V27 / V-23/T-261 / V107-301 | a course leg with `course` `null` and note `intercept_airway` (the loader takes the airway's course); `CF` when a fix follows, else `FM` |
 | cross FIX at or above ALT, depart FIX at or above ALT, at or above / at/above / at or below ALT, MCA ALT | the altitude of that fix's leg (or the last leg) |
+| cross FIX at or above: NAV R-a CW R-b or R-c CW R-d ALT. All others ALT2 (TTD 7/25 only in cycle 2612) | note `sector_altitudes`: the sectors joined by "or" share the altitude after them, and "all others" is every radial they leave out, clockwise from the end of the first sector; an open leg on FIX's own radial ends at FIX, flown inbound (`CF`, course = radial + 180) |
 | cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes`; when the crossing belongs to a climb in a hold, the hold's leg also carries the highest sector altitude as its altitude, and the sim refuses the clause for the note until it picks the altitude by bearing |
 | climb in FIX holding pattern, continue climb-in-hold, and hold, (hold W, LT, 084° inbound) | `HA` at the fix (or the last leg's fix) with `hold`; the "to ALT" / "to cross FIX at or above ALT" that follows is its altitude |
 | continue climb to ALT in FIX holding pattern | `HA` with that altitude |
@@ -203,6 +206,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | to ELF NDB or to intercept CDB VORTAC R-090 to CDB VORTAC | the first route is the legs; note `alternative` with the other route's words |
 | ... before proceeding on course or... (the clause ends on "or") | note `or_next_clause`: the runway's next clause is the alternative (usually the VCOA) |
 | Westbound aircraft ..., aircraft eastbound on G12 ..., for aircraft departing V-382 southeast bound, northwest bound climb ..., Takeoff Eastbound, Departures via GUP R-243 CW R-189 ... | note `branch` `{"when", "leg"}`: the legs from index `leg` on fly only for those aircraft, until the next branch. A direction that a radial or airway leg flies (`northwest bound via EHF R-324`, `southeast bound on MCG R-104`) is not a branch |
+| turbojet climb ..., non-turbojet climb ... (LAX 25L/R only in cycle 2612) | note `branch` `{"when": "turbojet" or "non-turbojet", "leg"}`; the legs after a shared tail (`thence... ...`) stay in the last branch, and the sim refuses the clause as a branch it cannot read |
 | then on / via / to / for assigned route (or airway), for vectors to assigned route, MEA of intended route | `on_course` |
 | maintain ATC assigned altitude | note `climb_to` `"assigned"` |
 | climb and maintain at or above ALT, when at or above ALT, to at or above ALT | the altitude of the last leg |
@@ -304,8 +308,6 @@ d is the signed turn from that heading to the coded course, -180 to +180, positi
 
 - rule A, when its published turn is right and d lies between -165 and -15, or left and d lies between +15 and +165 (a turn under 15° is a tidy-up, one over 165° a deliberate reversal);
 - rule B, when the leg has no turn word, is not in a VCOA (which climbs over the airport, not off the runway), and |d| is over 90.
-
-A radial the clause text names as a turn point ("at the SMO R-154 turn left") is not a course and is left alone.
 
 ### File
 

@@ -76,7 +76,7 @@
       "textHash": "dfe3896dbb4a45048546eb1d28c4241281aff8944404a38d2b8cdab62538b5bb",
       "status": "partial",
       "guards": [],
-      "unparsed": "For | in visual conditions | in visual conditions | Within 4 | 5 NM of March ARB | to cross March ARB | /PDZ | VCOA not available for Cat E aircraft",
+      "unparsed": "For | in visual conditions | in visual conditions | Within 4 | 5 NM of March ARB | to cross March ARB | VCOA not available for Cat E aircraft",
       "legs": [
         {
           "type": "DF",
@@ -103,34 +103,18 @@
           "interceptAirway": null
         },
         {
-          "type": "CI",
+          "type": "CR",
           "turn": null,
           "heading": null,
           "course": 153,
           "fix": null,
-          "navaid": "HDF",
-          "radial": 153,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "via HDF R-153 to HDF R-153",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 130,
-          "fix": null,
-          "navaid": "HDF",
+          "navaid": "PDZ",
           "radial": 130,
           "dme": null,
           "altitude": null,
           "hold": null,
           "speedMaxKias": null,
-          "source": "R-130",
+          "source": "via HDF R-153 to HDF R-153/PDZ R-130",
           "interceptAfter": false,
           "interceptAirway": null
         },

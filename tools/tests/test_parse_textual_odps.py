@@ -2696,3 +2696,65 @@ def test_an_all_runways_vcoa_entry_applies_to_a_runway_with_its_own_non_vcoa_ent
 
 def test_heading_000_is_heading_360() -> None:
     assert [leg["heading"] for leg in odps.parse_clause("36", IWK_36, None, None)["legs"]] == [360]
+
+
+# --- not a course: a radial/radial fix, crossing-altitude sectors, a turn point (YAAT-3962, YAAT-3963, YAAT-3964) -------------
+
+RIV_32 = (
+    "Rwy 32, climb left turn hdg between 150\u00b0 to 135\u00b0 CCW from der. Maximum 250K. For climb in visual conditions "
+    "obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions. Within 4.5 NM of March ARB, to "
+    "cross March ARB at or above 3700 MSL, then climb and maintain 6000 direct HDF VOR, then via HDF R-153 to HDF "
+    "R-153/PDZ R-130, direct SKYES INT. Do not exceed 250K until passing SKYES. VCOA not available for Cat E aircraft."
+)
+TTD_7 = (
+    "Rwy 7, climbing left turn to intercept BTG R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10NM to cross BTG "
+    "VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500."
+)
+TTD_VCOA = (
+    "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+    "Portland-Troutdale airport northwest bound at or above 1300, then climb on BTG R-125 to BTG VORTAC. Continue climb on "
+    "BTG R-329 within 10 NM to cross BTG VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500."
+)
+LAX_25 = (
+    "Rwys 25L/R, turbojet climb to 2000 heading 251\u00b0, then climbing left turn, thence\u2026 non-turbojet climb to 2000 "
+    "heading 251\u00b0, at the SMO R-154 turn left heading 200\u00b0, thence\u2026 ...climb direct SLI VORTAC, then climb on course."
+)
+
+
+def test_riverside_32_radial_radial_fix_ends_the_hdf_r153_leg_at_the_pdz_r130_crossing() -> None:
+    clause = odps.parse_clause("32", RIV_32, None, None)
+    legs = clause["legs"]
+    assert [leg["type"] for leg in legs] == ["DF", "CR", "DF"]
+    assert _compact(legs[1]) == {"type": "CR", "course": 153, "navaid": "PDZ", "radial": 130}
+    assert "PDZ" not in clause["unparsed"]
+
+
+def test_troutdale_sector_list_is_crossing_altitudes_at_btg_and_the_second_leg_to_btg_is_unread() -> None:
+    clause = odps.parse_clause("7", TTD_7, TTD_VCOA, None)
+    sectors = [{"from": 355, "to": 55, "at_or_above": 5000}, {"from": 85, "to": 115, "at_or_above": 5000}]
+    sectors += [{"from": 56, "to": 84, "at_or_above": 2500}, {"from": 116, "to": 354, "at_or_above": 2500}]
+    assert _sector_notes(clause) == [{"fix": "BTG", "sectors": sectors}]
+    assert _sector_notes(clause["vcoa"]) == [{"fix": "BTG", "sectors": sectors}]
+    for legs in (clause["legs"], clause["vcoa"]["legs"]):
+        legs_read = [(leg["type"], leg["course"], leg["radial"], (leg["fix"] or {}).get("ident")) for leg in legs]
+        assert legs_read == [("CF", 305, 125, "BTG")]
+    assert clause["unparsed"] == "on BTG R-329"
+    assert clause["vcoa"]["unparsed"] == "on BTG R-329"
+    assert "repeated_fix" in clause["guards"]
+    assert clause["status"] == "partial"
+
+
+def test_los_angeles_25_turn_point_is_a_heading_to_radial_leg_and_the_tail_after_the_engine_branches_is_guarded() -> None:
+    clause = odps.parse_clause("25L", LAX_25, None, None)
+    assert [note["branch"] for note in clause["notes"] if "branch" in note] == [
+        {"when": "turbojet", "leg": 0},
+        {"when": "non-turbojet", "leg": 1},
+    ]
+    assert _compact(clause["legs"][1:]) == [
+        {"type": "VR", "heading": 251, "navaid": "SMO", "radial": 154, "altitude": _alt(2000)},
+        {"type": "VM", "turn": "L", "heading": 200},
+        {"type": "DF", "fix": {"ident": "SLI"}},
+    ]
+    assert "shared_tail_after_branches" in clause["guards"]
+    assert clause["unparsed"] == "climbing left turn"  # the turbojet branch's turn, which the next branch drops
+    assert clause["status"] == "partial"

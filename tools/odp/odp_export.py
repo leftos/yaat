@@ -258,12 +258,6 @@ def _is_fixless_radial(leg: dict[str, Any]) -> bool:
     )
 
 
-def _is_turn_point(leg: dict[str, Any], text: str) -> bool:
-    """ "at the SMO R-154 turn left": the radial is where a turn happens, not a course (its parse is YAAT-3964)."""
-    pattern = rf"\bat\s+the\s+{re.escape(leg['navaid'])}\s+(?:[A-Z/]+\s+)?R-?\s?{leg['radial']:03d}\b"
-    return any(re.search(pattern, source, re.IGNORECASE) for source in (leg.get("source") or "", text))
-
-
 def _branch_layout(groups: Sequence[dict[str, Any]], count: int) -> tuple[frozenset[int], frozenset[int]]:
     """The first leg of each group, and the legs of each branch named by a direction ("Northbound departures"), whose
     radials fly the way the branch names whatever the angle."""
@@ -307,22 +301,19 @@ def _flip_rule(leg: dict[str, Any], heading: float | None, *, vcoa: bool) -> str
     return "B" if abs(turn) > INTERCEPT_MAX_DEGREES else None
 
 
-def radial_flips(
-    legs: list[dict[str, Any]], check: CourseCheck, lookup: nasr.Nasr, *, text: str = "", groups: Sequence[dict[str, Any]] = ()
-) -> list[CourseCheck]:
+def radial_flips(legs: list[dict[str, Any]], check: CourseCheck, lookup: nasr.Nasr, *, groups: Sequence[dict[str, Any]] = ()) -> list[CourseCheck]:
     """Flip each fix-less radial leg coded outbound whose turn or intercept angle reaches only the reciprocal (radial + 180).
 
     d is the signed turn from the heading flown into the leg (see _heading_into; the runway's is its NASR magnetic
     heading) to the coded course. Rule A: a published right turn with d between -165 and -15, or a left turn with d
     between +15 and +165. Rule B, with no turn word and outside a VCOA: |d| over 90. A leg whose text gives a direction,
-    or whose radial the text names as a turn point ("at the SMO R-154"), or that flies in a branch named by a direction,
-    is kept. A later branch's first leg is flown into from the leg before the branches, not from the branch before it.
+    or that flies in a branch named by a direction, is kept. A later branch's first leg is flown into from the leg before the
+    branches, not from the branch before it.
 
     Args:
         legs: The leg records, changed in place; CF courses already checked.
         check: The clause's airport, runway and VCOA mark; the other fields are replaced per flip.
         lookup: The NASR tables, for the runway heading.
-        text: The clause (or VCOA) text, read for "at the NAV R-nnn".
         groups: The procedure's group records (`kind`, `when`, `leg`), for the branches.
 
     Returns:
@@ -332,7 +323,7 @@ def radial_flips(
     starts, directed = _branch_layout(groups, len(legs))
     flips = []
     for index, leg in enumerate(legs):
-        if not _is_fixless_radial(leg) or (index in directed) or _is_turn_point(leg, text):
+        if not _is_fixless_radial(leg) or (index in directed):
             continue
         before = (min(starts) if index in starts else index) - 1  # the legs before the groups lead into each of them
         rule = _flip_rule(leg, _heading_into(legs, index, before, runway_heading, vcoa=check.vcoa), vcoa=check.vcoa)
@@ -631,10 +622,10 @@ def procedure_record(
         if checks is None:
             raise ValueError("procedure_record: a lookup rewrites courses, so pass the checks list that reports them")
         checks.extend(check_courses(legs, airport, clause["runway"], lookup))
-        checks.extend(radial_flips(legs, CourseCheck.clause(airport, clause["runway"]), lookup, text=clause["text"], groups=groups))
+        checks.extend(radial_flips(legs, CourseCheck.clause(airport, clause["runway"]), lookup, groups=groups))
         if vcoa is not None:
             checks.extend(check_courses(vcoa["legs"], airport, clause["runway"], lookup, vcoa=True))
-            checks.extend(radial_flips(vcoa["legs"], CourseCheck.clause(airport, clause["runway"], vcoa=True), lookup, text=vcoa["text"] or ""))
+            checks.extend(radial_flips(vcoa["legs"], CourseCheck.clause(airport, clause["runway"], vcoa=True), lookup))
     fill_hold_courses(legs)
     if vcoa is not None:
         fill_hold_courses(vcoa["legs"])

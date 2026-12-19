@@ -606,31 +606,6 @@ def test_a_vcoa_fixless_radial_is_not_judged_by_the_runway(lookup: nasr.Nasr) ->
     assert main[0]["course"] == (142 + 180) % 360  # the same leg off the runway would flip
 
 
-LAX_25L = (
-    "Rwys 25L/R, turbojet climb to 2000 heading 251\u00b0, then climbing left turn, thence\u2026 non-turbojet climb to 2000 heading 251\u00b0, "
-    "at the SMO R-154 turn left heading 200\u00b0, thence\u2026 ...climb direct SLI VORTAC, then climb on course."
-)
-
-
-def test_a_radial_the_text_names_as_a_turn_point_is_not_flipped(lookup: nasr.Nasr) -> None:
-    # LAX 25L "at the SMO R-154 turn left heading 200": a crossing radial parsed as a CI, d is -97
-    def legs() -> list[dict[str, Any]]:
-        return [
-            _heading("VA", 251, "climb to 2000 heading 251\u00b0"),
-            _heading("VI", 251, "climbing left turn", "L"),
-            _radial("CI", "SMO", 154, "SMO R-154"),
-            _heading("VA", 200, "turn left heading 200\u00b0", "L"),
-            _direct("SLI"),
-        ]
-
-    named = legs()
-    assert odp_export.radial_flips(named, odp_export.CourseCheck.clause("LAX", "25L"), lookup, text=LAX_25L) == []
-    assert named[2]["course"] == named[2]["radial"]
-    unnamed = legs()
-    odp_export.radial_flips(unnamed, odp_export.CourseCheck.clause("LAX", "25L"), lookup)
-    assert unnamed[2]["course"] == (154 + 180) % 360  # without the text's "at the SMO R-154" rule B would flip it
-
-
 FBK_7 = (
     "Rwy 7, climbing right turn via hdg 186\u00b0 and FAI VORTAC R-090 to 5000 direct FAI (hold south, right turn, 348\u00b0 inbound) "
     "continue climb in hold to 5000, before proceeding on course."

@@ -413,8 +413,11 @@
       "text": "Rwys 25L/R, turbojet climb to 2000 heading 251°, then climbing left turn, thence… non-turbojet climb to 2000 heading 251°, at the SMO R-154 turn left heading 200°, thence… ...climb direct SLI VORTAC, then climb on course.",
       "textHash": "80cbfbf6e52d6fb88c7a6f4f59b30513982d650219ec092025065c0cf18e1d8f",
       "status": "partial",
-      "guards": [],
-      "unparsed": "turbojet | non-turbojet | at the",
+      "guards": [
+        "vm_before_leg",
+        "shared_tail_after_branches"
+      ],
+      "unparsed": "climbing left turn",
       "legs": [
         {
           "type": "VA",
@@ -436,39 +439,26 @@
           "interceptAirway": null
         },
         {
-          "type": "VI",
-          "turn": "L",
+          "type": "VR",
+          "turn": null,
           "heading": 251,
           "course": null,
-          "fix": null,
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "heading 251°",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 154,
           "fix": null,
           "navaid": "SMO",
           "radial": 154,
           "dme": null,
-          "altitude": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
           "hold": null,
           "speedMaxKias": null,
-          "source": "SMO R-154",
+          "source": "heading 251° at the SMO R-154",
           "interceptAfter": false,
           "interceptAirway": null
         },
         {
-          "type": "VA",
+          "type": "VM",
           "turn": "L",
           "heading": 200,
           "course": null,
@@ -476,10 +466,7 @@
           "navaid": null,
           "radial": null,
           "dme": null,
-          "altitude": {
-            "atOrAbove": 2000,
-            "atOrBelow": null
-          },
+          "altitude": null,
           "hold": null,
           "speedMaxKias": null,
           "source": "heading 200°",
@@ -519,7 +506,26 @@
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "turbojet",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "non-turbojet",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
@@ -531,8 +537,11 @@
       "text": "Rwys 25L/R, turbojet climb to 2000 heading 251°, then climbing left turn, thence… non-turbojet climb to 2000 heading 251°, at the SMO R-154 turn left heading 200°, thence… ...climb direct SLI VORTAC, then climb on course.",
       "textHash": "80cbfbf6e52d6fb88c7a6f4f59b30513982d650219ec092025065c0cf18e1d8f",
       "status": "partial",
-      "guards": [],
-      "unparsed": "turbojet | non-turbojet | at the",
+      "guards": [
+        "vm_before_leg",
+        "shared_tail_after_branches"
+      ],
+      "unparsed": "climbing left turn",
       "legs": [
         {
           "type": "VA",
@@ -554,39 +563,26 @@
           "interceptAirway": null
         },
         {
-          "type": "VI",
-          "turn": "L",
+          "type": "VR",
+          "turn": null,
           "heading": 251,
           "course": null,
-          "fix": null,
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "heading 251°",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 154,
           "fix": null,
           "navaid": "SMO",
           "radial": 154,
           "dme": null,
-          "altitude": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
           "hold": null,
           "speedMaxKias": null,
-          "source": "SMO R-154",
+          "source": "heading 251° at the SMO R-154",
           "interceptAfter": false,
           "interceptAirway": null
         },
         {
-          "type": "VA",
+          "type": "VM",
           "turn": "L",
           "heading": 200,
           "course": null,
@@ -594,10 +590,7 @@
           "navaid": null,
           "radial": null,
           "dme": null,
-          "altitude": {
-            "atOrAbove": 2000,
-            "atOrBelow": null
-          },
+          "altitude": null,
           "hold": null,
           "speedMaxKias": null,
           "source": "heading 200°",
@@ -637,7 +630,26 @@
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [],
+      "groups": [
+        {
+          "kind": "branch",
+          "when": "turbojet",
+          "leg": 0,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "non-turbojet",
+          "leg": 1,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],

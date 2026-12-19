@@ -551,6 +551,8 @@ SECTOR_BODY = (
 )
 SECTOR = r"(?:[A-Z]{2,5}\s+)?" + re.sub(r"\(\?P<\w+>", "(?:", SECTOR_BODY)
 SECTOR_RE = re.compile(SECTOR_BODY, re.I)
+RADIAL_SECTOR = r"(?:[A-Z]{2,5}\s+)?R-?\d{3}\s+CW\s+R-?\d{3}"  # "BTG R-355 CW R-055", a sector with no altitude of its own
+RADIAL_SECTOR_RE = re.compile(r"R-?(?P<f>\d{3})\s+CW\s+R-?(?P<t>\d{3})", re.I)
 COMPASS = r"(?:north|south)?-?(?:east|west)?(?:\s?bound)?"
 DIRECTION_WORD = r"(?:(?:north|south)(?:east|west)?|east|west)"
 DIRECTION = rf"{DIRECTION_WORD}(?:\s+through\s+{DIRECTION_WORD})?\s?bound(?:\s*\(\d{{3}}\u00b0?\s+CW\s+\d{{3}}\u00b0?\))?"
@@ -670,6 +672,10 @@ class ClauseState:
     on_course_sentence: int = 0  # the sentence the last on-course words were in
     after_crossing: bool = False  # a VCOA's legs: a climb (the visual climb) comes before the first leg
     airport: str | None = None  # the departure airport's FAA ident: rule C never judges the airport's own navaid
+    turn_span: tuple[int, int] | None = None  # where the last turn's words are, for a turn a branch drops unread
+    dropped: list[tuple[int, int]] = field(default_factory=list)  # words read but not coded: they are reported as unparsed
+    guards: list[str] = field(default_factory=list)  # why the words read still cannot be flown as coded (see clause_guards)
+    engine_branches: bool = False  # a turbojet / non-turbojet branch opened
 
     def note(self, key: str, value: Any) -> None:
         if {key: value} not in self.notes:
@@ -750,7 +756,7 @@ def _open_course(state: ClauseState, closed: bool = False) -> dict[str, Any] | N
     """The last leg when it is a course leg still waiting for its fix: in this branch, and not ended by its altitude in a
     segment already closed ("R-297 to 7200, then right turn to intercept R-297 to BKE" is two legs)."""
     leg = state.legs[-1] if len(state.legs) > state.branch_start else None
-    if leg is None or not leg.get("_course") or leg["fix"] is not None:
+    if leg is None or not leg.get("_course") or leg["fix"] is not None or leg.get("_to_radial"):
         return None
     return None if leg["altitude"] and len(state.legs) - 1 < state.segment_start and not (closed or leg.get("_reopened")) else leg
 
@@ -1161,7 +1167,7 @@ def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
     word = match["cdir"] if re.search("north|south|east|west", match["cdir"] or "", re.I) else None
     inbound = (match["io"] or "").lower() == "inbound"
     course = (radial + HALF_CIRCLE) % FULL_CIRCLE if inbound else direction_course(radial, word)
-    leg = _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
+    leg = _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True, _span=match.span()))
     if not (inbound or word):  # the branch's direction, resolved in finish_legs when the leg ends at no fix
         leg["_branch_direction"] = state.branch_direction
         leg["_into_navaid"] = (navaid != state.airport) and runs_into_navaid(match, navaid)
@@ -1186,6 +1192,19 @@ def _h_two_radials(state: ClauseState, match: re.Match[str]) -> bool:
     )
     if not (inbound or word):  # the branch's direction, resolved in finish_legs when the leg ends at no fix
         leg["_branch_direction"] = state.branch_direction
+    return True
+
+
+def _h_radial_crossing(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "via HDF R-153 to HDF R-153/PDZ R-130": the crossing of the second radial is the fix that ends the open leg on the first,
+    which becomes a course to that radial (CR, its navaid and radial the second's); False when no open leg is on the first."""
+    course = _open_course(state)
+    if course is None or (course["navaid"], course["radial"]) != (match["nav"], int(match["r"])):
+        return False
+    course.update(navaid=match["nav2"], radial=int(match["r2"]), _to_radial=True)
+    course.pop("_branch_direction", None)
+    course.pop("_into_navaid", None)
+    _touch(course, match)
     return True
 
 
@@ -1245,6 +1264,19 @@ def _h_heading(state: ClauseState, match: re.Match[str]) -> bool:
     if heading is None:
         state.note("runway_heading", True)
     _add_leg(state, new_leg("VM", match.group(), heading=heading, _heading=True))
+    return True
+
+
+def _h_turn_point(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "climb to 2000 heading 251, at the SMO R-154 turn left heading 200": the heading leg before ends where it crosses the
+    radial (VR, the radial's navaid and radial its own), and the climb before the turn point is its; the turn is the next leg's."""
+    leg = state.legs[-1] if len(state.legs) > state.branch_start else None
+    if leg is None or not leg.get("_heading") or leg.get("_to_radial"):
+        return False
+    close_segment(state)
+    leg.update(navaid=match["nav"], radial=int(match["r"]), _to_radial=True)
+    _touch(leg, match)
+    state.navaid = match["nav"]
     return True
 
 
@@ -1349,6 +1381,65 @@ def _hold_to_highest_sector(state: ClauseState, fix: str, sectors: list[dict[str
         _set_altitude(hold, max(feet))
 
 
+def radial_gaps(sectors: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The radial sectors none of the given sectors covers, clockwise from the end of the first.
+
+    Args:
+        sectors: Sectors with integer "from" and "to" radials, each clockwise from "from" to "to", both included.
+
+    Returns:
+        The uncovered sectors as {"from", "to"} (both included, R-360 as 0); none when the sectors cover the circle.
+    """
+    covered = set()
+    for sector in sectors:
+        span = (sector["to"] - sector["from"]) % FULL_CIRCLE
+        covered.update((sector["from"] + step) % FULL_CIRCLE for step in range(span + 1))
+    gaps: list[dict[str, Any]] = []
+    for step in range(1, FULL_CIRCLE + 1):
+        radial = (sectors[0]["to"] + step) % FULL_CIRCLE
+        if radial in covered:
+            continue
+        if gaps and gaps[-1]["to"] == (radial - 1) % FULL_CIRCLE:
+            gaps[-1]["to"] = radial
+        else:
+            gaps.append({"from": radial, "to": radial})
+    return gaps
+
+
+def _h_shared_sector_altitude(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "to cross BTG VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500": radial sectors that share
+    the altitude after them, and "all others" the radials they leave out, as the crossing's sector altitudes; the open leg on
+    the navaid's radial ends at the navaid ("on BTG R-329 ... to cross BTG VORTAC" is flown inbound)."""
+    feet = altitude_value(match["sa"])
+    sectors = [{"from": int(s["f"]), "to": int(s["t"]), "at_or_above": feet} for s in RADIAL_SECTOR_RE.finditer(match["sectors"])]
+    if match["others"]:
+        sectors += [{**gap, "at_or_above": altitude_value(match["others"])} for gap in radial_gaps(sectors)]
+    state.notes.append({"sector_altitudes": {"fix": match["sx"], "sectors": sectors}})
+    course = _open_course(state)
+    if course is not None and course["navaid"] == match["sx"]:
+        _end_at_sector_fix(state, course, match)
+    return True
+
+
+def _guard(state: ClauseState, guard: str) -> None:
+    if guard not in state.guards:
+        state.guards.append(guard)
+
+
+def _end_at_sector_fix(state: ClauseState, course: dict[str, Any], match: re.Match[str]) -> None:
+    """End the open leg on the crossed navaid's radial there; when the leg before already ends at that navaid ("intercept BTG
+    R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10 NM to cross BTG VORTAC"), the leg is dropped unread, since a
+    second leg to the same fix is no path, and the clause gets the guard `repeated_fix`."""
+    before = state.legs[-2] if len(state.legs) - 1 > state.branch_start else None
+    if before is None or (before["fix"] or {}).get("ident") != match["sx"]:
+        _end_course(course, match, "sx")
+        return
+    state.legs.pop()
+    state.target = before
+    state.dropped.append(course["_span"])
+    _guard(state, "repeated_fix")
+
+
 def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
     course = _open_course(state)
     if course is None and state.turn is not None:  # "climbing left turn to BGQ VORTAC"
@@ -1407,12 +1498,22 @@ def _h_turn(state: ClauseState, match: re.Match[str]) -> bool:
         state.note("turn_either", True)
         return True
     state.turn = _turn(word)
+    state.turn_span = match.span()
     return True
 
 
 def _h_airway(state: ClauseState, match: re.Match[str]) -> bool:
     state.note("airway", match["awy"])
     return True
+
+
+def _h_engine_branch(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "turbojet climb ..., then climbing left turn, thence... non-turbojet climb ...": a branch by engine type. A turn still
+    pending when the next branch opens is dropped by it, so its words are reported unparsed."""
+    if state.turn is not None and state.turn_span is not None and _groups(state):
+        state.dropped.append(state.turn_span)
+    state.engine_branches = True
+    return _h_branch(state, match)
 
 
 def _h_shared_tail(state: ClauseState, match: re.Match[str]) -> bool:
@@ -1422,6 +1523,8 @@ def _h_shared_tail(state: ClauseState, match: re.Match[str]) -> bool:
         close_segment(state)
     state.branch_direction = None
     state.tail_notes = len(state.notes)
+    if state.engine_branches:  # the tail is coded into the last branch only: the branches before it lose it
+        _guard(state, "shared_tail_after_branches")
     return True
 
 
@@ -1466,6 +1569,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_route_on_course,
         ),
         (rf"(?P<when>{BRANCH})\s*[,-]?", _h_branch),
+        (rf"(?P<when>(?:non-?)?turbojet(?:\s+aircraft)?){BRANCH_VERB}", _h_engine_branch),  # "turbojet climb ...", "non-turbojet climb ..."
         (r"all\s+other(?:s|\s+aircraft)\b\s*,?", _h_all_others),
         (
             r"(?:then\s+)?(?:proceed\s+)?(?:(?:for\s+)?vectors\s+)?(?:on|via|to|for|of)\s+(?:the\s+)?(?:assigned|intended)\s+(?:route|airway)(?:\s+of\s+flight)?",
@@ -1543,6 +1647,14 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_course_sector,
         ),
         (rf"(?:to\s+)?(?:intercept|join)\s+(?:the\s+)?(?:airway\s+)?(?P<awy>{AIRWAY})", _h_airway_intercept),
+        (rf"at\s+the\s+(?P<nav>{IDENT})\s+(?:{NAVTYPE}\s+)?{_radial('r')}(?=\s*,?\s+turn\b)", _h_turn_point),
+        (
+            (
+                rf"to\s+(?:the\s+)?(?P<nav>{IDENT})\s+(?:{NAVTYPE}\s+)?{_radial('r')}\s*/\s*"
+                rf"(?P<nav2>{IDENT})\s+(?:{NAVTYPE}\s+)?{_radial('r2')}(?!\s+to\b)"
+            ),
+            _h_radial_crossing,
+        ),
         (
             (
                 rf"(?:(?P<icpt>(?:to\s+)?(?:intercept|join))\s+(?:and\s+(?:climb|proceed|track(?:\s+outbound)?)\s+(?:on|via)\s+)?(?:the\s+)?"
@@ -1568,6 +1680,13 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
         (rf"(?:proceed\s+)?(?:on|via)\s+(?:course\s+{_deg('c')}|{_deg('c2')}\s+course)", _h_course_degrees),
         (rf"(?:proceed\s+|turn\s+)?direct\s+(?:to\s+)?{_fix('d')}", _h_direct),
         (rf"(?:(?:on|via|to|fly)\s+)?(?:a\s+)?(?:runway\s+heading|straight\s+ahead|heading\s+{_deg('h')})(?:\s+from\s+DER)?", _h_heading),
+        (
+            (
+                rf"(?:to\s+)?cross\s+(?P<sx>{IDENT})(?:\s+{FIX_WORD})?\s+at\s+or\s+above\s*:\s*"
+                rf"(?P<sectors>{RADIAL_SECTOR}(?:\s+or\s+{RADIAL_SECTOR})+)\s+(?P<sa>\d{{3,5}})(?:\s*\.\s*all\s+others\s+(?P<others>\d{{3,5}}))?"
+            ),
+            _h_shared_sector_altitude,
+        ),
         (
             (
                 rf"(?:to\s+)?(?:cross|depart)\s+(?P<sx>{IDENT})(?:\s+{FIX_WORD})?(?:\s+at\s+or\s+above)?\s*[:;,]?\s*"
@@ -1643,6 +1762,8 @@ def _step(state: ClauseState, text: str, pos: int, leftover: list[tuple[int, int
 
 
 def _heading_leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> str:
+    if leg.get("_to_radial"):
+        return "VR"
     if leg.get("_dme"):
         return "VD"
     if leg["altitude"]:
@@ -1651,6 +1772,8 @@ def _heading_leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> 
 
 
 def _course_leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> str:
+    if leg.get("_to_radial"):
+        return "CR"
     if leg.get("_dme"):
         return "CD"
     if leg["fix"]:
@@ -1735,7 +1858,7 @@ def _parse_text(state: ClauseState, text: str) -> tuple[list[dict[str, Any]], li
     pos = 0
     while pos < len(text):
         pos = _step(state, text, pos, leftover)
-    return finish_legs(state), _merge_spans(text, leftover)
+    return finish_legs(state), _merge_spans(text, sorted(leftover + state.dropped))
 
 
 def _on_course(state: ClauseState, legs: list[dict[str, Any]]) -> bool:
@@ -1867,7 +1990,7 @@ def parse_clause(
     share_holds(legs, vcoa)
     complete_holds(legs)
     complete_holds((vcoa or {}).get("legs") or [])
-    guards = clause_guards(ifr_text, legs, vcoa_part, vcoa, tail)
+    guards = clause_guards(ifr_text, legs, vcoa_part, vcoa, tail) + state.guards
     runs = runs + vcoa_runs
     produced = bool(legs or on_course or state.heading_range or vcoa or state.referral or state.notes)
     status = ("partial" if produced else "unparsed") if runs else ("partial" if guards else "parsed") if produced else "unparsed"

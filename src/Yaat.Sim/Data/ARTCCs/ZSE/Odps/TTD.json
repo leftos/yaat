@@ -11,8 +11,10 @@
       "text": "Rwy 7, climbing left turn to intercept BTG R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10NM to cross BTG VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500.",
       "textHash": "7be54bf0ce7242d40aca66acafa1affcefdc235c312cf5f3ae696081ec1d6fae",
       "status": "partial",
-      "guards": [],
-      "unparsed": "to cross BTG VORTAC at or above | CW | or | CW | 5000 | 2500",
+      "guards": [
+        "repeated_fix"
+      ],
+      "unparsed": "on BTG R-329",
       "legs": [
         {
           "type": "CF",
@@ -34,86 +36,6 @@
           "source": "to intercept BTG R-125 to BTG VORTAC",
           "interceptAfter": false,
           "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 329,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 329,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "on BTG R-329",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 355,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 355,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "BTG R-355",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 55,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 55,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-055",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 85,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 85,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-085",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "FM",
-          "turn": null,
-          "heading": null,
-          "course": 115,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 115,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-115",
-          "interceptAfter": false,
-          "interceptAirway": null
         }
       ],
       "onCourse": false,
@@ -161,86 +83,6 @@
             "source": "on BTG R-125 to BTG VORTAC",
             "interceptAfter": false,
             "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 329,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 329,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "on BTG R-329",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 355,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 355,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "BTG R-355",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 55,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 55,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-055",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 85,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 85,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-085",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "FM",
-            "turn": null,
-            "heading": null,
-            "course": 115,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 115,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-115",
-            "interceptAfter": false,
-            "interceptAirway": null
           }
         ],
         "onCourse": false,
@@ -250,13 +92,67 @@
           },
           {
             "within_nm": "10"
+          },
+          {
+            "sector_altitudes": {
+              "fix": "BTG",
+              "sectors": [
+                {
+                  "from": 355,
+                  "to": 55,
+                  "at_or_above": 5000
+                },
+                {
+                  "from": 85,
+                  "to": 115,
+                  "at_or_above": 5000
+                },
+                {
+                  "from": 56,
+                  "to": 84,
+                  "at_or_above": 2500
+                },
+                {
+                  "from": 116,
+                  "to": 354,
+                  "at_or_above": 2500
+                }
+              ]
+            }
           }
         ],
-        "unparsed": "to cross BTG VORTAC at or above | CW | or | CW | 5000 | 2500"
+        "unparsed": "on BTG R-329"
       },
       "notes": [
         {
           "within_nm": "10"
+        },
+        {
+          "sector_altitudes": {
+            "fix": "BTG",
+            "sectors": [
+              {
+                "from": 355,
+                "to": 55,
+                "at_or_above": 5000
+              },
+              {
+                "from": 85,
+                "to": 115,
+                "at_or_above": 5000
+              },
+              {
+                "from": 56,
+                "to": 84,
+                "at_or_above": 2500
+              },
+              {
+                "from": 116,
+                "to": 354,
+                "at_or_above": 2500
+              }
+            ]
+          }
         }
       ]
     },
@@ -265,8 +161,10 @@
       "text": "Rwy 25, climbing right turn to intercept BTG R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10 NM to cross BTG VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500.",
       "textHash": "ff1b58aa2f927e416b8abfb5d4737b5d7d01f1dd5f540c3ecf3f27356eb8786f",
       "status": "partial",
-      "guards": [],
-      "unparsed": "to cross BTG VORTAC at or above | CW | or | CW | 5000 | 2500",
+      "guards": [
+        "repeated_fix"
+      ],
+      "unparsed": "on BTG R-329",
       "legs": [
         {
           "type": "CF",
@@ -288,86 +186,6 @@
           "source": "to intercept BTG R-125 to BTG VORTAC",
           "interceptAfter": false,
           "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 329,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 329,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "on BTG R-329",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 355,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 355,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "BTG R-355",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 55,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 55,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-055",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "CI",
-          "turn": null,
-          "heading": null,
-          "course": 85,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 85,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-085",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "FM",
-          "turn": null,
-          "heading": null,
-          "course": 115,
-          "fix": null,
-          "navaid": "BTG",
-          "radial": 115,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "R-115",
-          "interceptAfter": false,
-          "interceptAirway": null
         }
       ],
       "onCourse": false,
@@ -415,86 +233,6 @@
             "source": "on BTG R-125 to BTG VORTAC",
             "interceptAfter": false,
             "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 329,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 329,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "on BTG R-329",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 355,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 355,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "BTG R-355",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 55,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 55,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-055",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "CI",
-            "turn": null,
-            "heading": null,
-            "course": 85,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 85,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-085",
-            "interceptAfter": false,
-            "interceptAirway": null
-          },
-          {
-            "type": "FM",
-            "turn": null,
-            "heading": null,
-            "course": 115,
-            "fix": null,
-            "navaid": "BTG",
-            "radial": 115,
-            "dme": null,
-            "altitude": null,
-            "hold": null,
-            "speedMaxKias": null,
-            "source": "R-115",
-            "interceptAfter": false,
-            "interceptAirway": null
           }
         ],
         "onCourse": false,
@@ -504,13 +242,67 @@
           },
           {
             "within_nm": "10"
+          },
+          {
+            "sector_altitudes": {
+              "fix": "BTG",
+              "sectors": [
+                {
+                  "from": 355,
+                  "to": 55,
+                  "at_or_above": 5000
+                },
+                {
+                  "from": 85,
+                  "to": 115,
+                  "at_or_above": 5000
+                },
+                {
+                  "from": 56,
+                  "to": 84,
+                  "at_or_above": 2500
+                },
+                {
+                  "from": 116,
+                  "to": 354,
+                  "at_or_above": 2500
+                }
+              ]
+            }
           }
         ],
-        "unparsed": "to cross BTG VORTAC at or above | CW | or | CW | 5000 | 2500"
+        "unparsed": "on BTG R-329"
       },
       "notes": [
         {
           "within_nm": "10"
+        },
+        {
+          "sector_altitudes": {
+            "fix": "BTG",
+            "sectors": [
+              {
+                "from": 355,
+                "to": 55,
+                "at_or_above": 5000
+              },
+              {
+                "from": 85,
+                "to": 115,
+                "at_or_above": 5000
+              },
+              {
+                "from": 56,
+                "to": 84,
+                "at_or_above": 2500
+              },
+              {
+                "from": 116,
+                "to": 354,
+                "at_or_above": 2500
+              }
+            ]
+          }
         }
       ]
     }
