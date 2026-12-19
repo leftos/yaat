@@ -26,16 +26,17 @@ internal sealed class DispatcherLongPressScheduler : ILongPressScheduler
 
 /// <summary>
 /// The pointer-type decisions of a vStrips press, kept free of Avalonia pointer events so they test
-/// without a touch device: the drag threshold per pointer type, and the touch long-press that opens
-/// the same menu a right-press opens. A touch or pen press arms a timer unless Shift or Alt is held or a
-/// touch lands inside a <see cref="TextBox"/> (a tap there still focuses it, and a pan from it drags the strip; a pen
+/// without a touch device: the drag threshold per pointer type, and the long-press that opens
+/// the same menu a right-press opens. A touch, pen or mouse press arms a timer unless Shift or Alt is held or a
+/// touch or mouse lands inside a <see cref="TextBox"/> (a tap there still focuses it, and a pan from it drags the strip; a pen
 /// inks over the box, so it arms there too); one contact arms, so a second press while armed cancels without re-arming, and moves and
-/// releases of any other pointer are ignored. Release, a move past the touch threshold, or a drag
-/// start cancels it; when it fires, the callback gets the press point. Mouse presses never long-press.
+/// releases of any other pointer are ignored. Release, a move past the pointer type's drag threshold, or a drag
+/// start cancels it; when it fires, the callback gets the press point. A mouse arms because a touch-display Mac's
+/// finger arrives as a mouse with no right button; a real mouse held still that long gets the menu too.
 /// </summary>
 internal sealed class StripPressGesture(ILongPressScheduler scheduler, Action<Point> onLongPress)
 {
-    /// <summary>How long a touch or pen press must be held, without moving, to open the menu.</summary>
+    /// <summary>How long a press must be held, without moving, to open the menu.</summary>
     public static readonly TimeSpan LongPressDelay = TimeSpan.FromMilliseconds(500);
 
     // 2px: a drag engages almost immediately (Windows' system drag threshold
@@ -64,16 +65,14 @@ internal sealed class StripPressGesture(ILongPressScheduler scheduler, Action<Po
         (source is TextBox) || ((source is Visual v) && (v.FindAncestorOfType<TextBox>() is not null));
 
     /// <summary>
-    /// True when a press of this pointer type, source and modifiers may long-press. A finger in a text box does not arm
-    /// (a tap there focuses it); a pen does, since its stroke inks over the box rather than typing in it.
+    /// True when a press of this pointer type, source and modifiers may long-press. A finger or mouse in a text box does
+    /// not arm (a tap there focuses it); a pen does, since its stroke inks over the box rather than typing in it.
     /// </summary>
     public static bool CanArm(PointerType type, object? source, KeyModifiers modifiers) =>
-        (type != PointerType.Mouse)
-        && ((modifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.None)
-        && ((type == PointerType.Pen) || !IsInsideTextBox(source));
+        ((modifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.None) && ((type == PointerType.Pen) || !IsInsideTextBox(source));
 
     /// <summary>
-    /// Starts a press: arms the long-press for a touch press outside a text box, or a pen press anywhere, with neither
+    /// Starts a press: arms the long-press for a touch or mouse press outside a text box, or a pen press anywhere, with neither
     /// Shift nor Alt held. A press by another pointer while armed is a second contact: it cancels.
     /// </summary>
     public void Press(IPointer pointer, Point point, object? source, KeyModifiers modifiers)
@@ -90,7 +89,7 @@ internal sealed class StripPressGesture(ILongPressScheduler scheduler, Action<Po
         _timer = scheduler.Schedule(LongPressDelay, () => Fire(generation));
     }
 
-    /// <summary>Cancels the pending long-press once the pressing pointer has moved past the touch threshold.</summary>
+    /// <summary>Cancels the pending long-press once the pressing pointer has moved past its type's drag threshold.</summary>
     public void Move(IPointer pointer, Point point)
     {
         if ((_timer is null) || (pointer.Id != _pointerId))
@@ -99,7 +98,7 @@ internal sealed class StripPressGesture(ILongPressScheduler scheduler, Action<Po
         }
         double dx = point.X - _pressPoint.X;
         double dy = point.Y - _pressPoint.Y;
-        if (((dx * dx) + (dy * dy)) >= TouchDragThresholdSq)
+        if (((dx * dx) + (dy * dy)) >= DragThresholdSq(pointer.Type))
         {
             Cancel();
         }

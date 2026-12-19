@@ -116,6 +116,103 @@ public class VStripsViewInteractionTests
         Assert.True(scroller.Offset.X > 0, "tilt wheel should scroll the bay strip");
     }
 
+    // Racks that overflow sideways but not downward scroll sideways under a vertical wheel (wheel down moves toward
+    // the racks hidden on the right), as the bay strip does; a horizontal wheel or tilt scrolls them as before.
+    [AvaloniaFact]
+    public void RacksWheel_VerticalWheel_ScrollsRacksThatOnlyOverflowSideways()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        SeedStripsInBay(
+            vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        (Window? window, VStripsView? view) = BootView(vm, width: 400);
+
+        ScrollViewer racks = view.FindControl<ScrollViewer>("RacksScrollViewer")!;
+        Assert.True(racks.Extent.Width > racks.Viewport.Width, "precondition: the racks do not overflow the 400px window sideways");
+        Assert.True(racks.Extent.Height <= racks.Viewport.Height, "precondition: the racks overflow downward");
+        Point centre = racks.TranslatePoint(new Point(racks.Bounds.Width / 2, racks.Bounds.Height / 2), window)!.Value;
+
+        window.MouseWheel(centre, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(racks.Offset.X > 0, $"wheel down should scroll the racks right, offset stayed {racks.Offset.X}");
+
+        window.MouseWheel(centre, new Vector(0, 1));
+        window.MouseWheel(centre, new Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, racks.Offset.X);
+
+        window.MouseWheel(centre, new Vector(-1, 0));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(racks.Offset.X > 0, "the tilt wheel no longer scrolls the racks sideways");
+    }
+
+    // A trackpad's mostly vertical swipe carries a little sideways jitter: it scrolls sideways-only racks as far as a
+    // purely vertical wheel does.
+    [AvaloniaFact]
+    public void RacksWheel_MostlyVerticalDelta_ScrollsSidewaysLikeAVerticalWheel()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        SeedStripsInBay(
+            vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        (Window? window, VStripsView? view) = BootView(vm, width: 400);
+        ScrollViewer racks = view.FindControl<ScrollViewer>("RacksScrollViewer")!;
+        Assert.True(racks.Extent.Height <= racks.Viewport.Height, "precondition: the racks overflow downward");
+        Point centre = racks.TranslatePoint(new Point(racks.Bounds.Width / 2, racks.Bounds.Height / 2), window)!.Value;
+
+        window.MouseWheel(centre, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        double vertical = racks.Offset.X;
+        Assert.True(vertical > 0, "precondition: a vertical wheel does not scroll the racks sideways");
+        racks.Offset = new Vector(0, racks.Offset.Y);
+        Dispatcher.UIThread.RunJobs();
+
+        window.MouseWheel(centre, new Vector(0.05, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(vertical, racks.Offset.X, 3);
+    }
+
+    // Racks that overflow downward keep the vertical wheel scrolling them up and down, not sideways.
+    [AvaloniaFact]
+    public void RacksWheel_VerticalWheel_ScrollsRacksThatOverflowDownwardVertically()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        SeedStripsInBay(
+            vm,
+            "bay-gnd",
+            [
+                ["S1", "S2", "S3", "S4", "S5", "S6"],
+                [],
+            ]
+        );
+        vm.ZoomScale = VStripsViewModel.MaxZoomScale;
+        (Window? window, VStripsView? view) = BootView(vm, width: 400);
+
+        ScrollViewer racks = view.FindControl<ScrollViewer>("RacksScrollViewer")!;
+        Assert.True(racks.Extent.Height > racks.Viewport.Height, "precondition: the racks do not overflow downward");
+        Point centre = racks.TranslatePoint(new Point(racks.Bounds.Width / 2, racks.Bounds.Height / 2), window)!.Value;
+        double startY = racks.Offset.Y;
+        Assert.True(startY > 0, "precondition: the racks do not start scrolled to their bottom");
+
+        window.MouseWheel(centre, new Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(racks.Offset.Y < startY, $"wheel up should scroll the racks up, offset stayed {racks.Offset.Y}");
+        Assert.Equal(0, racks.Offset.X);
+    }
+
     [AvaloniaFact]
     public void ZoomButtons_StepScaleAndClamp()
     {

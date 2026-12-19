@@ -179,8 +179,14 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // horizontal-only scroller).
         _bayBarScroller?.AddHandler(PointerWheelChangedEvent, OnBayBarWheel, RoutingStrategies.Tunnel);
 
-        // Touch and pen presses held still open the strip / empty-rack menu
-        // (the right-press menus); StripPressGesture owns the timer.
+        // Racks that overflow only sideways scroll sideways under a vertical
+        // wheel, tunnel-phase for the same reason as the bay strip. A trackpad
+        // or touch-display Mac pinch (the mouse's magnify gesture) zooms them.
+        _racksScrollViewer?.AddHandler(PointerWheelChangedEvent, OnRacksWheel, RoutingStrategies.Tunnel);
+        _racksScrollViewer?.AddHandler(PointerTouchPadGestureMagnifyEvent, OnRacksMagnify);
+
+        // Touch, pen and mouse presses held still open the strip / empty-rack
+        // menu (the right-press menus); StripPressGesture owns the timer.
         _pressGesture = CreatePressGesture(_scheduler);
 
         // Drag-source wiring at the UserControl level (Tunnel) so pointer
@@ -753,6 +759,12 @@ public partial class VStripsView : UserControl, IFlightStripHost
     // press or drag ends.
     private bool _heldFlagSeen;
 
+    // The pointer whose press on empty rack space is still a tap (it has not
+    // travelled past the drag threshold and its long-press has not fired), and
+    // where it pressed: its lift clears the selected strip.
+    private int? _emptyRackTapPointerId;
+    private Point _emptyRackTapPos;
+
     // The pointer that recorded the Pressed state above. A platform-cancelled
     // touch drops its implicit capture without a PointerReleased, so the
     // capture-lost for this pointer is what clears that press.
@@ -793,6 +805,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
         PointerPointProperties props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed)
         {
+            // A right-press while the left button holds ends that press's
+            // long-press and tap: the right-press menu is the only one.
+            _pressGesture.Cancel();
+            _emptyRackTapPointerId = null;
             e.Handled |= TryShowContextMenu(hit, vm, at: null, out _);
             return;
         }
@@ -806,7 +822,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // drag that earlier strip.
         CancelPendingPress();
         FlightStripControl? stripView = hit.FindAncestorOfType<FlightStripControl>();
-        ArmLongPress(e, hit, stripView);
+        ArmPrimaryPress(e, hit, stripView, props);
 
         if ((stripView?.Tag is not StripItemViewModel strip) || !props.IsLeftButtonPressed)
         {
@@ -848,11 +864,37 @@ public partial class VStripsView : UserControl, IFlightStripHost
     }
 
     /// <summary>
+    /// Arms the long-press and the empty-rack tap for a primary press: any
+    /// touch or pen press, or a mouse press of the left button. A mouse's
+    /// middle, back or forward button arms neither and ends a pending one.
+    /// </summary>
+    private void ArmPrimaryPress(PointerPressedEventArgs e, Visual hit, FlightStripControl? stripView, PointerPointProperties props)
+    {
+        if (IsPrimaryPress(e.Pointer.Type, props))
+        {
+            ArmLongPress(e, hit, stripView);
+            return;
+        }
+        _pressGesture.Cancel();
+    }
+
+    /// <summary>True for a touch or pen press, or a mouse press of the left button.</summary>
+    private static bool IsPrimaryPress(PointerType type, PointerPointProperties props) => (type != PointerType.Mouse) || props.IsLeftButtonPressed;
+
+    /// <summary>
+    /// True when a press on a strip stops the racks' scroll gesture: a touch or pen press that may long-press. A mouse
+    /// press is left alone, since no scroll gesture recognizer tracks a mouse.
+    /// </summary>
+    private static bool StopsRacksScrollGesture(PointerPressedEventArgs e) =>
+        (e.Pointer.Type != PointerType.Mouse) && StripPressGesture.CanArm(e.Pointer.Type, source: null, e.KeyModifiers);
+
+    /// <summary>
     /// Records the press target (the strip, or else the empty rack) and the
     /// pointer type, and arms the long-press that opens the same menus a
-    /// right-press opens. Only touch and pen presses with neither Shift nor
-    /// Alt held arm; armed before the strip check so a hold on empty rack
-    /// space reaches the empty-rack menu. A touch or pen press on a strip also
+    /// right-press opens. Presses with neither Shift nor Alt held arm, a
+    /// mouse's too; armed before the strip check so a hold on empty rack
+    /// space reaches the empty-rack menu. A press on empty rack space starts a
+    /// tap that clears the selection on its lift. A touch or pen press on a strip also
     /// stops the racks' scroll gesture, even one that does not arm (a finger in
     /// the annotation box), so a finger pan drags the strip and a pen pan
     /// writes ink on it.
@@ -863,6 +905,8 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _longPressStrip = stripView?.Tag as StripItemViewModel;
         _longPressStripView = (_longPressStrip is null) ? null : stripView;
         _longPressRack = (_longPressStrip is null) ? FindRackBorder(hit) : null;
+        _emptyRackTapPointerId = (_longPressRack is null) ? null : e.Pointer.Id;
+        _emptyRackTapPos = e.GetPosition(this);
         _pressGesture.Press(e.Pointer, e.GetPosition(this), e.Source, e.KeyModifiers);
 
         // A touch pan that starts on a strip, its annotation text box included,
@@ -878,7 +922,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // focuses it.
         // Empty rack space, the bay bar and the scrollbars keep scrolling by
         // pan (no press there has a strip to prevent it for).
-        if ((stripView is not null) && StripPressGesture.CanArm(e.Pointer.Type, source: null, e.KeyModifiers))
+        if ((stripView is not null) && StopsRacksScrollGesture(e))
         {
             e.PreventGestureRecognition();
         }
@@ -907,6 +951,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         {
             return;
         }
+        TrackEmptyRackTap(e);
         _pressGesture.Move(e.Pointer, e.GetPosition(this));
         if (TryInkMove(e))
         {
@@ -1171,6 +1216,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     private void OnStripPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _pressGesture.Release(e.Pointer);
+        ClearSelectionOnEmptyRackTap(e);
         if (TryInkRelease(e))
         {
             return;
@@ -1198,6 +1244,43 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // do here when the press never promoted to a drag. Just clear state
         // so the next gesture starts fresh.
         CancelPendingPress();
+    }
+
+    /// <summary>
+    /// Ends the empty-rack tap once its pointer travels past its type's drag
+    /// threshold: a pan or a drag from empty rack space keeps the selection.
+    /// </summary>
+    private void TrackEmptyRackTap(PointerEventArgs e)
+    {
+        if (_emptyRackTapPointerId != e.Pointer.Id)
+        {
+            return;
+        }
+        Point pos = e.GetPosition(this);
+        double dx = pos.X - _emptyRackTapPos.X;
+        double dy = pos.Y - _emptyRackTapPos.Y;
+        if (((dx * dx) + (dy * dy)) >= StripPressGesture.DragThresholdSq(e.Pointer.Type))
+        {
+            _emptyRackTapPointerId = null;
+        }
+    }
+
+    /// <summary>
+    /// The lift of a tap on empty rack space (no travel past the drag
+    /// threshold, no long-press menu) clears the selected strip, for every
+    /// pointer type; any other lift leaves the selection alone.
+    /// </summary>
+    private void ClearSelectionOnEmptyRackTap(PointerReleasedEventArgs e)
+    {
+        if (_emptyRackTapPointerId != e.Pointer.Id)
+        {
+            return;
+        }
+        _emptyRackTapPointerId = null;
+        if (DataContext is VStripsViewModel vm)
+        {
+            vm.SelectedStrip = null;
+        }
     }
 
     /// <summary>
@@ -1565,10 +1648,13 @@ public partial class VStripsView : UserControl, IFlightStripHost
         || ((_dragState == DragState.Pressed) && (_pressPointerType != PointerType.Touch))
         || IsInking;
 
-    /// <summary>Clears the zoom-gesture flag once the two fingers no longer pinch, so the zoom is saved once.</summary>
+    /// <summary>
+    /// Clears the zoom-gesture flag once the two fingers no longer pinch and no magnify gesture is pending, so the
+    /// zoom is saved once.
+    /// </summary>
     private void EndZoomGestureWhenOver()
     {
-        if (!_twoFinger.IsActive && (DataContext is VStripsViewModel { IsZoomGestureActive: true } vm))
+        if (!_twoFinger.IsActive && (_magnifyQuietTimer is null) && (DataContext is VStripsViewModel { IsZoomGestureActive: true } vm))
         {
             vm.IsZoomGestureActive = false;
         }
@@ -1704,12 +1790,20 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// </summary>
     private void ApplyTwoFingerStep(TwoFingerStep step)
     {
-        if ((_racksScrollViewer is not { } racks) || (DataContext is not VStripsViewModel vm))
+        if ((_racksScrollViewer is { } racks) && (DataContext is VStripsViewModel vm))
         {
-            return;
+            ZoomRacksAbout(racks, vm, _pinchBaseZoom * step.Scale, step.PreviousMidpoint, step.Midpoint);
         }
+    }
+
+    /// <summary>
+    /// Sets the zoom to <paramref name="zoom"/>, clamped to the zoom buttons' range, and scrolls the racks so the
+    /// content under <paramref name="previousAnchor"/> lands under <paramref name="anchor"/> (racks viewport points).
+    /// </summary>
+    private static void ZoomRacksAbout(ScrollViewer racks, VStripsViewModel vm, double zoom, Point previousAnchor, Point anchor)
+    {
         double from = vm.ZoomScale;
-        double to = Math.Clamp(_pinchBaseZoom * step.Scale, VStripsViewModel.MinZoomScale, VStripsViewModel.MaxZoomScale);
+        double to = Math.Clamp(zoom, VStripsViewModel.MinZoomScale, VStripsViewModel.MaxZoomScale);
         if (Math.Abs(to - from) > ZoomEpsilon)
         {
             vm.ZoomScale = to;
@@ -1718,9 +1812,52 @@ public partial class VStripsView : UserControl, IFlightStripHost
             racks.UpdateLayout();
         }
         double ratio = (from > 0) ? to / from : 1.0;
-        double x = ((racks.Offset.X + step.PreviousMidpoint.X) * ratio) - step.Midpoint.X;
-        double y = ((racks.Offset.Y + step.PreviousMidpoint.Y) * ratio) - step.Midpoint.Y;
+        double x = ((racks.Offset.X + previousAnchor.X) * ratio) - anchor.X;
+        double y = ((racks.Offset.Y + previousAnchor.Y) * ratio) - anchor.Y;
         racks.Offset = new Vector(x, y);
+    }
+
+    // How long after the last magnify event the trackpad pinch counts as over: the gesture has no end event.
+    private static readonly TimeSpan MagnifyQuietTime = TimeSpan.FromMilliseconds(300);
+    private IDisposable? _magnifyQuietTimer;
+    private int _magnifyGeneration;
+
+    /// <summary>
+    /// A trackpad or touch-display Mac pinch over the racks (the mouse's magnify gesture): multiplies the zoom by one
+    /// plus the event's delta, about the pointer, as the two-finger pinch does. The zoom-gesture flag stays set until
+    /// the events go quiet, so the zoom is saved once. Ignored while two fingers pan or pinch.
+    /// </summary>
+    private void OnRacksMagnify(object? sender, PointerDeltaEventArgs e)
+    {
+        if ((_racksScrollViewer is not { } racks) || (DataContext is not VStripsViewModel vm) || _twoFinger.IsEngaged)
+        {
+            return;
+        }
+        vm.IsZoomGestureActive = true;
+        _magnifyQuietTimer?.Dispose();
+        int generation = ++_magnifyGeneration;
+        _magnifyQuietTimer = _scheduler.Schedule(MagnifyQuietTime, () => EndMagnifyGesture(generation));
+        Point at = e.GetPosition(racks);
+        ZoomRacksAbout(racks, vm, vm.ZoomScale * (1.0 + e.Delta.X), at, at);
+        e.Handled = true;
+    }
+
+    /// <summary>The magnify events went quiet: the gesture is over and its zoom is saved. A superseded tick is ignored.</summary>
+    private void EndMagnifyGesture(int generation)
+    {
+        if ((_magnifyQuietTimer is null) || (generation != _magnifyGeneration))
+        {
+            return;
+        }
+        _magnifyQuietTimer = null;
+        EndZoomGestureWhenOver();
+    }
+
+    /// <summary>Drops a pending magnify gesture's quiet timer, so the zoom-gesture flag can clear.</summary>
+    private void CancelMagnifyGesture()
+    {
+        _magnifyQuietTimer?.Dispose();
+        _magnifyQuietTimer = null;
     }
 
     /// <summary>
@@ -1754,6 +1891,39 @@ public partial class VStripsView : UserControl, IFlightStripHost
         scrollViewer.Offset = new Vector(scrollViewer.Offset.X - (e.Delta.X * WheelStep), scrollViewer.Offset.Y - (e.Delta.Y * WheelStep));
         e.Handled = true;
         ResolveHover(_lastDragRootPos);
+    }
+
+    /// <summary>
+    /// Wheel over the racks outside a drag: racks that overflow sideways but
+    /// not downward scroll sideways under a vertical wheel (wheel down moves
+    /// toward the racks hidden on the right), as the bay strip does. A
+    /// horizontal or tilt wheel, and racks that scroll downward, keep the
+    /// ScrollViewer's own handling. Mid-drag wheels are OnDragPointerWheel's.
+    /// </summary>
+    private void OnRacksWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if ((_dragState != DragState.Dragging) && (_racksScrollViewer is { } racks) && TryScrollRacksSideways(racks, e.Delta))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Scrolls the racks sideways by one notch of a mostly vertical wheel delta (a trackpad swipe's small sideways
+    /// jitter included); false when the delta is mostly horizontal, the racks have no sideways overflow, or they can
+    /// scroll downward.
+    /// </summary>
+    private static bool TryScrollRacksSideways(ScrollViewer racks, Vector delta)
+    {
+        double maxX = racks.Extent.Width - racks.Viewport.Width;
+        bool scrollsDown = (racks.Extent.Height - racks.Viewport.Height) > 0.5;
+        if ((Math.Abs(delta.X) >= Math.Abs(delta.Y)) || (maxX <= 0) || scrollsDown)
+        {
+            return false;
+        }
+        const double WheelStep = 50.0;
+        racks.Offset = new Vector(Math.Clamp(racks.Offset.X - (delta.Y * WheelStep), 0, maxX), racks.Offset.Y);
+        return true;
     }
 
     /// <summary>
@@ -2214,6 +2384,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _twoFinger.Reset();
         _soloTouch = null;
         _scrollHeldTouchId = null;
+        CancelMagnifyGesture();
         EndZoomGestureWhenOver();
         base.OnDetachedFromVisualTree(e);
     }
@@ -2268,11 +2439,12 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// long-press fire, the capture-lost of the pressing pointer (a
     /// platform-cancelled touch), a release, a buttonless move after moves
     /// that carried the held button, and the start of every press all reset
-    /// through here.
+    /// through here; each also ends an empty-rack tap.
     /// </summary>
     private void CancelPendingPress()
     {
         _pressPointerId = null;
+        _emptyRackTapPointerId = null;
         _heldFlagSeen = false;
         if (_dragState != DragState.Pressed)
         {

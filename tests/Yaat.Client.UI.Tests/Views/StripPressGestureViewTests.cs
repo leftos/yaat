@@ -13,10 +13,11 @@ using Yaat.Client.Views.VStrips;
 
 namespace Yaat.Client.UI.Tests.Views;
 
-// The touch long-press wiring in VStripsView, driven by hand-raised touch
-// pointer events and a hand-fired long-press scheduler: the menu belongs to
-// the press target, one contact arms, Shift/Alt never arm, a fired press is
-// cancelled (no drag), and the touch drag threshold is 10px.
+// The long-press wiring in VStripsView (touch, pen and a mouse's left button),
+// driven by hand-raised pointer events and a hand-fired long-press scheduler:
+// the menu belongs to the press target, one contact arms, Shift/Alt never arm,
+// a fired press is cancelled (no drag), and the touch drag threshold is 10px;
+// plus the empty-rack tap, the two-finger pinch and the trackpad magnify.
 public class StripPressGestureViewTests
 {
     [AvaloniaFact]
@@ -1141,6 +1142,348 @@ public class StripPressGestureViewTests
         }
     }
 
+    // A mouse held still opens the same menus a touch hold opens: a touch-display Mac's finger arrives as a mouse with
+    // no right button. A hold on a strip opens the strip menu, a hold on empty rack the empty-rack menu.
+    [AvaloniaFact]
+    public void MouseLongPress_OverStrip_OpensThatStripsMenu()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            rig.Press(StripHitTarget(s1), Mouse(), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            Assert.Equal(StripPressGesture.LongPressDelay, rig.Scheduler.Due);
+
+            rig.Scheduler.Fire();
+
+            MenuFlyout? menu = rig.View.LongPressMenu;
+            Assert.NotNull(menu);
+            Assert.True(menu.IsOpen);
+            Assert.Contains("Delete", Headers(menu));
+            menu.Hide();
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MouseLongPress_OverEmptyRack_OpensEmptyRackMenu()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            rig.Press(rack1, Mouse(), Centre(rack1, rig.Window));
+
+            rig.Scheduler.Fire();
+
+            MenuFlyout? menu = rig.View.LongPressMenu;
+            Assert.NotNull(menu);
+            Assert.True(menu.IsOpen);
+            Assert.Contains("Add half-strip", Headers(menu));
+            Assert.DoesNotContain("Offset", Headers(menu));
+            menu.Hide();
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A mouse press that travels past the 2px drag threshold before the hold completes opens no menu: on empty rack
+    // nothing happens, on a strip the drag starts.
+    [AvaloniaFact]
+    public void MousePress_MovedPastTwoPixels_OpensNoMenu_AndTheStripDrags()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Pointer mouse = Mouse();
+            rig.Press(rack1, mouse, centre);
+            rig.Move(rack1, mouse, new Point(centre.X + 3, centre.Y));
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+            rig.Release(rack1, mouse, new Point(centre.X + 3, centre.Y));
+
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s1), mouse, at);
+            rig.Move(StripHitTarget(s1), mouse, new Point(at.X + 3, at.Y));
+            Assert.False(source.IsVisible, "a 3px mouse move did not start a drag");
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A tap on empty rack space (press and lift without travelling past the drag threshold, before the hold fires)
+    // clears the selected strip, for a mouse, a finger and a pen alike.
+    [AvaloniaFact]
+    public void TapOnEmptyRack_ClearsTheSelectedStrip_MouseTouchAndPen()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            foreach (Pointer pointer in new[] { Mouse(), Touch(1), new Pointer(7, PointerType.Pen, true) })
+            {
+                Select(rig, "S1");
+                rig.Press(rack1, pointer, centre);
+                rig.Release(rack1, pointer, centre);
+                Assert.Null(rig.Vm.SelectedStrip);
+            }
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A pan from empty rack space, or a hold there that opens the empty-rack menu, is not a tap: the selection stays.
+    [AvaloniaFact]
+    public void PanOrHoldOnEmptyRack_KeepsTheSelectedStrip()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Select(rig, "S1");
+
+            Pointer finger = Touch(1);
+            rig.Press(rack1, finger, centre);
+            rig.Move(rack1, finger, new Point(centre.X, centre.Y + 30));
+            rig.Release(rack1, finger, new Point(centre.X, centre.Y + 30));
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+
+            Pointer mouse = Mouse();
+            rig.Press(rack1, mouse, centre);
+            rig.Move(rack1, mouse, new Point(centre.X + 5, centre.Y));
+            rig.Release(rack1, mouse, new Point(centre.X + 5, centre.Y));
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+
+            foreach (Pointer pointer in new[] { Touch(1), Mouse() })
+            {
+                int schedules = rig.Scheduler.ScheduleCount;
+                rig.Press(rack1, pointer, centre);
+                Assert.Equal(schedules + 1, rig.Scheduler.ScheduleCount);
+                rig.Scheduler.Fire();
+                MenuFlyout? menu = rig.View.LongPressMenu;
+                Assert.NotNull(menu);
+                menu.Hide();
+                rig.Release(rack1, pointer, centre);
+                Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            }
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A trackpad or touch-display Mac pinch arrives as the mouse's magnify gesture: each event multiplies the zoom by
+    // one plus its delta, clamped to 0.5..1.5, and the zoom gesture ends once, when the events have gone quiet, so the
+    // zoom is saved once.
+    [AvaloniaFact]
+    public void MagnifyGesture_ZoomsClamped_AndEndsTheZoomGestureOnceWhenQuiet()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            int ends = 0;
+            rig.Vm.PropertyChanged += (_, e) =>
+            {
+                if ((e.PropertyName == nameof(VStripsViewModel.IsZoomGestureActive)) && !rig.Vm.IsZoomGestureActive)
+                {
+                    ends++;
+                }
+            };
+            Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
+            int firstTick = rig.Scheduler.ScheduleCount;
+
+            rig.Magnify(rack1, centre, 0.25);
+            Assert.Equal(1.0, rig.Vm.ZoomScale, 3);
+            Assert.True(rig.Vm.IsZoomGestureActive);
+            rig.Magnify(rack1, centre, 1.0);
+            Assert.Equal(1.5, rig.Vm.ZoomScale, 3);
+            rig.Scheduler.Fire(firstTick);
+            Assert.True(rig.Vm.IsZoomGestureActive, "an earlier quiet tick ended the gesture");
+            rig.Magnify(rack1, centre, -0.9);
+            Assert.Equal(0.5, rig.Vm.ZoomScale, 3);
+            Assert.Equal(0, ends);
+
+            rig.Scheduler.Fire();
+            Assert.False(rig.Vm.IsZoomGestureActive);
+            Assert.Equal(1, ends);
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Only the left (primary) button of a mouse long-presses or taps: a middle press held on a strip opens no menu,
+    // and a middle click on empty rack space keeps the selection.
+    [AvaloniaFact]
+    public void MouseMiddlePress_OpensNoMenu_AndKeepsTheSelection()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Pointer mouse = Mouse();
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.PressWith(StripHitTarget(s1), mouse, at, RawInputModifiers.MiddleMouseButton, PointerUpdateKind.MiddleButtonPressed);
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+            rig.ReleaseWith(StripHitTarget(s1), mouse, at, RawInputModifiers.None, PointerUpdateKind.MiddleButtonReleased, MouseButton.Middle);
+
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Select(rig, "S1");
+            rig.PressWith(rack1, mouse, centre, RawInputModifiers.MiddleMouseButton, PointerUpdateKind.MiddleButtonPressed);
+            rig.ReleaseWith(rack1, mouse, centre, RawInputModifiers.None, PointerUpdateKind.MiddleButtonReleased, MouseButton.Middle);
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A right-press while the left button holds a strip opens the right-press menu and cancels the left press's
+    // long-press: no second menu opens when the hold interval runs out.
+    [AvaloniaFact]
+    public void LeftHoldOnStrip_ThenRightPress_OpensNoLongPressMenu()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Pointer mouse = Mouse();
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s1), mouse, at);
+            rig.PressWith(
+                StripHitTarget(s1),
+                mouse,
+                at,
+                RawInputModifiers.LeftMouseButton | RawInputModifiers.RightMouseButton,
+                PointerUpdateKind.RightButtonPressed
+            );
+
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A right-press while the left button holds empty rack space ends the left press's tap: the right release keeps
+    // the selection while the empty-rack menu is open.
+    [AvaloniaFact]
+    public void LeftHoldOnEmptyRack_ThenRightClick_KeepsTheSelection()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Pointer mouse = Mouse();
+            Select(rig, "S1");
+            rig.Press(rack1, mouse, centre);
+            rig.PressWith(
+                rack1,
+                mouse,
+                centre,
+                RawInputModifiers.LeftMouseButton | RawInputModifiers.RightMouseButton,
+                PointerUpdateKind.RightButtonPressed
+            );
+            rig.ReleaseWith(rack1, mouse, centre, RawInputModifiers.LeftMouseButton, PointerUpdateKind.RightButtonReleased, MouseButton.Right);
+
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A two-finger pinch that engages and lifts during a trackpad magnify leaves the zoom gesture to the magnify's
+    // quiet tick: the zoom-gesture flag stays set until then, and the gesture ends once.
+    [AvaloniaFact]
+    public void Magnify_ThenTwoFingerPinchLifts_ZoomGestureEndsOnceAtTheMagnifyQuietTick()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            ZoomGestureEnds ends = CountZoomGestureEnds(rig);
+            int magnifyTick = rig.Scheduler.ScheduleCount;
+            rig.Magnify(rack1, centre, 0.1);
+            Assert.True(rig.Vm.IsZoomGestureActive);
+
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(rack1, finger, new Point(centre.X - 20, centre.Y));
+            rig.Press(rack1, second, new Point(centre.X + 20, centre.Y));
+            rig.Release(rack1, second, new Point(centre.X + 20, centre.Y));
+            rig.Release(rack1, finger, new Point(centre.X - 20, centre.Y));
+            Assert.True(rig.Vm.IsZoomGestureActive, "the pinch's lift ended the magnify's zoom gesture");
+            Assert.Equal(0, ends.Count);
+
+            rig.Scheduler.Fire(magnifyTick);
+            Assert.False(rig.Vm.IsZoomGestureActive);
+            Assert.Equal(1, ends.Count);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A magnify event while two fingers pinch is ignored: the pinch owns the zoom.
+    [AvaloniaFact]
+    public void Magnify_DuringTwoFingerPinch_LeavesTheZoom()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(rack1, finger, new Point(centre.X - 20, centre.Y));
+            rig.Press(rack1, second, new Point(centre.X + 20, centre.Y));
+            double zoom = rig.Vm.ZoomScale;
+
+            rig.Magnify(rack1, centre, 0.25);
+
+            Assert.Equal(zoom, rig.Vm.ZoomScale, 3);
+            rig.Release(rack1, second, new Point(centre.X + 20, centre.Y));
+            rig.Release(rack1, finger, new Point(centre.X - 20, centre.Y));
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
     // ── helpers ─────────────────────────────────────────────────
 
     private sealed record Rig(
@@ -1162,6 +1505,47 @@ public class StripPressGestureViewTests
         {
             var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
             target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void PressWith(Interactive target, Pointer pointer, Point inWindow, RawInputModifiers buttons, PointerUpdateKind kind)
+        {
+            var props = new PointerPointProperties(buttons, kind);
+            target.RaiseEvent(new PointerPressedEventArgs(target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void ReleaseWith(
+            Interactive target,
+            Pointer pointer,
+            Point inWindow,
+            RawInputModifiers stillHeld,
+            PointerUpdateKind kind,
+            MouseButton button
+        )
+        {
+            var props = new PointerPointProperties(stillHeld, kind);
+            target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, Window, inWindow, 0, props, KeyModifiers.None, button));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Magnify(Interactive target, Point inWindow, double delta)
+        {
+            var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other);
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            target.RaiseEvent(
+                new PointerDeltaEventArgs(
+                    InputElement.PointerTouchPadGestureMagnifyEvent,
+                    target,
+                    mouse,
+                    Window,
+                    inWindow,
+                    0,
+                    props,
+                    KeyModifiers.None,
+                    new Vector(delta, 0)
+                )
+            );
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -1206,6 +1590,34 @@ public class StripPressGestureViewTests
     }
 
     private static Pointer Touch(int id) => new(id, PointerType.Touch, id == 1);
+
+    private static Pointer Mouse() => new(0, PointerType.Mouse, true);
+
+    /// <summary>Counts the times the zoom-gesture flag turns false from here on (each one saves the zoom).</summary>
+    private static ZoomGestureEnds CountZoomGestureEnds(Rig rig)
+    {
+        var ends = new ZoomGestureEnds();
+        rig.Vm.PropertyChanged += (_, e) =>
+        {
+            if ((e.PropertyName == nameof(VStripsViewModel.IsZoomGestureActive)) && !rig.Vm.IsZoomGestureActive)
+            {
+                ends.Count++;
+            }
+        };
+        return ends;
+    }
+
+    private sealed class ZoomGestureEnds
+    {
+        public int Count { get; set; }
+    }
+
+    /// <summary>Selects the strip with the given id, as a press on it would.</summary>
+    private static void Select(Rig rig, string stripId)
+    {
+        rig.Vm.SelectedStrip = StripControl(rig.View, stripId).Tag as StripItemViewModel;
+        Assert.Equal(stripId, rig.Vm.SelectedStrip?.Id);
+    }
 
     /// <summary>The racks ScrollViewer at <paramref name="zoom"/>, laid out (1.5 overflows the rig window sideways).</summary>
     private static ScrollViewer Racks(Rig rig, double zoom)

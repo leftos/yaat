@@ -11,8 +11,8 @@ using Yaat.Client.Views.VStrips;
 namespace Yaat.Client.UI.Tests.Views;
 
 // Pure decisions of the vStrips press gesture: the per-pointer-type drag
-// threshold and the touch long-press arm/cancel state, driven through a
-// hand-fired scheduler so no real timer is needed.
+// threshold and the long-press arm/cancel state (touch, pen and mouse),
+// driven through a hand-fired scheduler so no real timer is needed.
 public class StripPressGestureTests
 {
     private static readonly Pointer Finger = new(1, PointerType.Touch, true);
@@ -109,16 +109,26 @@ public class StripPressGestureTests
         Assert.Empty(fired);
     }
 
+    // A mouse arms as a touch does (a touch-display Mac's finger is a mouse with no right button); a move past the 2px
+    // mouse drag threshold cancels it.
     [Fact]
-    public void MousePress_NeverArms()
+    public void MousePress_Arms_AndAMovePastTwoPixelsCancels()
     {
         var scheduler = new FakeLongPressScheduler();
-        var gesture = new StripPressGesture(scheduler, _ => Assert.Fail("a mouse press must never long-press"));
+        var fired = new List<Point>();
+        var gesture = new StripPressGesture(scheduler, fired.Add);
+        var mouse = new Pointer(1, PointerType.Mouse, true);
 
-        gesture.Press(new Pointer(1, PointerType.Mouse, true), new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(mouse, new Point(40, 60), source: null, KeyModifiers.None);
+        Assert.True(gesture.IsArmed);
+        Assert.Equal(StripPressGesture.LongPressDelay, scheduler.Due);
 
-        Assert.False(gesture.IsArmed);
-        Assert.Equal(0, scheduler.ScheduleCount);
+        gesture.Move(mouse, new Point(41, 61));
+        Assert.True(gesture.IsArmed, "a 1.4px mouse move cancelled the long-press");
+        gesture.Move(mouse, new Point(43, 60));
+        Assert.False(gesture.IsArmed, "a 3px mouse move left the long-press armed");
+        scheduler.Fire();
+        Assert.Empty(fired);
     }
 
     [Theory]

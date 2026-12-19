@@ -35,8 +35,8 @@ public class VStripsPenInkTests
             Pointer pen = Pen();
 
             rig.Press(StripHitTarget(s1), pen, at);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y + 2));
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y + 2), RawInputModifiers.LeftMouseButton);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5), RawInputModifiers.LeftMouseButton);
             Assert.True(source.IsVisible, "the pen's stroke dragged the strip");
             Assert.Empty(ghosts.Children);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5));
@@ -97,7 +97,7 @@ public class VStripsPenInkTests
             var finger = new Pointer(1, PointerType.Touch, true);
 
             rig.Press(StripHitTarget(s1), finger, at);
-            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y));
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y), RawInputModifiers.LeftMouseButton);
 
             Assert.False(source.IsVisible, "an 11px finger move did not drag the strip");
             Assert.Null(InkLayer(s1).PendingStroke);
@@ -150,7 +150,7 @@ public class VStripsPenInkTests
 
             rig.Press(text, pen, at);
             Assert.Equal(1, rig.Scheduler.ScheduleCount);
-            rig.Move(text, pen, new Point(at.X + 20, at.Y));
+            rig.Move(text, pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(text, pen, new Point(at.X + 20, at.Y));
 
             Assert.False(box.IsFocused, "a pen stroke over the annotation box focused it");
@@ -178,11 +178,11 @@ public class VStripsPenInkTests
 
             rig.Press(StripHitTarget(s1), pen, at);
             rig.Press(StripHitTarget(s2), finger, fingerAt);
-            rig.Move(StripHitTarget(s2), finger, new Point(fingerAt.X + 11, fingerAt.Y));
+            rig.Move(StripHitTarget(s2), finger, new Point(fingerAt.X + 11, fingerAt.Y), RawInputModifiers.LeftMouseButton);
             Assert.True(s2Source.IsVisible, "a finger landing during a pen stroke dragged its strip");
             Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
 
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
             rig.Release(StripHitTarget(s2), finger, new Point(fingerAt.X + 11, fingerAt.Y));
 
@@ -208,7 +208,7 @@ public class VStripsPenInkTests
             pen.Capture(target);
 
             rig.Press(target, pen, at);
-            rig.Move(target, pen, new Point(at.X + 20, at.Y));
+            rig.Move(target, pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             Assert.NotNull(InkLayer(s1).PendingStroke);
             pen.Capture(null);
             Dispatcher.UIThread.RunJobs();
@@ -236,7 +236,7 @@ public class VStripsPenInkTests
             Pointer pen = Pen();
 
             rig.Press(StripHitTarget(s1), pen, at);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
 
             Assert.Empty(rig.Transport.Sent);
@@ -261,7 +261,7 @@ public class VStripsPenInkTests
             Pointer pen = Pen();
 
             rig.Press(StripHitTarget(s1), pen, at);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
 
             Assert.Single(rig.Transport.Sent);
@@ -287,14 +287,14 @@ public class VStripsPenInkTests
 
             rig.Press(StripHitTarget(h1), pen, grey);
             Assert.Null(InkLayer(h1).PendingStroke);
-            rig.Move(StripHitTarget(h1), pen, new Point(grey.X + 20, grey.Y));
+            rig.Move(StripHitTarget(h1), pen, new Point(grey.X + 20, grey.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(h1), pen, new Point(grey.X + 20, grey.Y));
             Assert.Empty(rig.Transport.Sent);
             Assert.Null(InkLayer(h1).PendingStroke);
 
             Point cream = h1.TranslatePoint(new Point(100, 30), rig.Window)!.Value;
             rig.Press(StripHitTarget(h1), pen, cream);
-            rig.Move(StripHitTarget(h1), pen, new Point(cream.X + 20, cream.Y));
+            rig.Move(StripHitTarget(h1), pen, new Point(cream.X + 20, cream.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(h1), pen, new Point(cream.X + 20, cream.Y));
             (string stripId, byte[] _) = Assert.Single(rig.Transport.Sent);
             Assert.Equal("H1", stripId);
@@ -365,7 +365,7 @@ public class VStripsPenInkTests
 
             rig.Press(StripHitTarget(s1), pen, at, extra: RawInputModifiers.PenEraser);
             Assert.Null(InkLayer(s1).PendingStroke);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             Assert.True(source.IsVisible, "the pen's eraser end dragged the strip");
             Assert.Null(InkLayer(s1).PendingStroke);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
@@ -390,7 +390,7 @@ public class VStripsPenInkTests
             Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
             Pointer pen = Pen();
             rig.Press(StripHitTarget(s1), pen, at);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             Assert.NotNull(layer.PendingStroke);
 
             rig.Window.Content = null;
@@ -417,7 +417,7 @@ public class VStripsPenInkTests
             Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
             Pointer pen = Pen();
             rig.Press(StripHitTarget(s1), pen, at);
-            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y), RawInputModifiers.LeftMouseButton);
             rig.Release(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y));
             Assert.Single(rig.Transport.Sent);
             Assert.NotNull(layer.PendingStroke);
@@ -435,6 +435,59 @@ public class VStripsPenInkTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.NotNull(layer.PendingStroke);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A pen whose moves never report the held button still writes: only a stroke whose earlier moves reported the
+    // button ends when a move stops reporting it.
+    [AvaloniaFact]
+    public void PenStroke_MovesWithoutLeftButtonFlag_StillSendsTheStroke()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+
+            rig.Press(StripHitTarget(s1), pen, at);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y + 2), RawInputModifiers.None);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5), RawInputModifiers.None);
+            rig.Release(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5));
+
+            (string stripId, byte[] sent) = Assert.Single(rig.Transport.Sent);
+            Assert.Equal("S1", stripId);
+            StripInkStroke stroke = Assert.Single(Decode(sent).Strokes);
+            Assert.True(stroke.Points.Count >= 2, $"the stroke kept {stroke.Points.Count} point(s)");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A stroke whose moves reported the held button and then one that does not lost its lift elsewhere: it is dropped.
+    [AvaloniaFact]
+    public void PenStroke_HeldFlagThenButtonlessMove_DropsTheStroke()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+
+            rig.Press(StripHitTarget(s1), pen, at);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 20, at.Y + 2), RawInputModifiers.LeftMouseButton);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 30, at.Y + 3), RawInputModifiers.LeftMouseButton);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5), RawInputModifiers.None);
+            rig.Release(StripHitTarget(s1), pen, new Point(at.X + 40, at.Y + 5));
+
+            Assert.Empty(rig.Transport.Sent);
         }
         finally
         {
@@ -466,9 +519,9 @@ public class VStripsPenInkTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        public void Move(Interactive target, Pointer pointer, Point inWindow)
+        public void Move(Interactive target, Pointer pointer, Point inWindow, RawInputModifiers buttons)
         {
-            var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+            var props = new PointerPointProperties(buttons, PointerUpdateKind.Other);
             target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
             Dispatcher.UIThread.RunJobs();
         }

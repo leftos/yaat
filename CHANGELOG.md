@@ -7,6 +7,9 @@
 - CTO ODP{rwy} and CTO VCOA{rwy} fly a runway's obstacle departure or visual climb in every ARTCC, refusing a type too fast for its speed limit.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
+- In vStrips, holding the left mouse button still on a strip or empty rack for half a second opens its menu, as a long-press does on touch.
+- In vStrips, a tap or click on empty rack space clears the selected strip.
+- A trackpad pinch over vStrips zooms the racks, as the two-finger pinch does on a touch screen.
 
 ### Fixed
 
@@ -19,6 +22,8 @@
 - TAXI after a push beside a parked aircraft no longer reports the taxiway unreachable when it can start from another nearby point.
 - A push stuck beside an aircraft that finished its own push now finishes short near its end, or holds with a notice until that aircraft leaves.
 - vStrips on a touch-display Mac drags a strip from the first touch instead of needing a tap on it first.
+- A vertical mouse wheel or trackpad swipe over vStrips racks that only overflow sideways now scrolls them sideways.
+- vStrips pen ink keeps a stroke from a pen that does not report its tip as held.
 
 ## v0.21.6-beta [2026/12/16]
 

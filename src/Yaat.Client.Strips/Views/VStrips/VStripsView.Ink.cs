@@ -58,6 +58,10 @@ public partial class VStripsView
     private int _inkColour;
     private Point _inkLastInStrip;
 
+    // True once a move of the stroke being written has reported the held pen tip (the left-button flag); reset where a
+    // stroke starts and ends. A stroke whose moves never report it keeps writing until the pen lifts.
+    private bool _inkHeldFlagSeen;
+
     // True while a pen stroke is being written: touches are ignored until it ends.
     private bool IsInking => _inkPointer is not null;
 
@@ -88,7 +92,7 @@ public partial class VStripsView
 
     /// <summary>
     /// Appends the pen's samples to the stroke it is writing and redraws it, or drops the stroke when the pen has lost
-    /// contact without a release reaching the view; false for any other pointer.
+    /// contact without a release reaching the view (see <see cref="InkLiftedElsewhere"/>); false for any other pointer.
     /// </summary>
     private bool TryInkMove(PointerEventArgs e)
     {
@@ -96,7 +100,7 @@ public partial class VStripsView
         {
             return false;
         }
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (InkLiftedElsewhere(e.GetCurrentPoint(this).Properties))
         {
             DropInkStroke();
             return true;
@@ -104,6 +108,17 @@ public partial class VStripsView
 
         AppendInkSamples(e, target);
         return true;
+    }
+
+    /// <summary>
+    /// True when the stroke's earlier moves reported the held pen tip and this one does not: the pen lifted where the
+    /// view never saw it. A stroke whose moves never report it (a platform that sends pen moves without buttons) keeps
+    /// writing. Latches <see cref="_inkHeldFlagSeen"/> at the first move that reports it.
+    /// </summary>
+    private bool InkLiftedElsewhere(PointerPointProperties props)
+    {
+        _inkHeldFlagSeen |= props.IsLeftButtonPressed;
+        return (!props.IsLeftButtonPressed) && _inkHeldFlagSeen;
     }
 
     /// <summary>
@@ -194,6 +209,7 @@ public partial class VStripsView
         var target = new InkTarget(strip, stripView, layer);
 
         _inkPointer = e.Pointer;
+        _inkHeldFlagSeen = false;
         _inkTarget = target;
         _inkSpace = space;
         _inkColour = colour;
@@ -243,6 +259,7 @@ public partial class VStripsView
     private void EndInkStroke()
     {
         _inkPointer = null;
+        _inkHeldFlagSeen = false;
         _inkTarget = null;
         _inkSamples.Clear();
     }
