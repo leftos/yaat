@@ -952,7 +952,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (45/79 done)
+### 1 Defects (46/79 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -985,7 +985,6 @@
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
-- [/] YAAT-3977 CVIA climbs to the SID top even when the filed cruise is lower · release vNext
 - [ ] YAAT-3978 Cap a climb via only at a single-altitude or block filed cruise, recorded at filing · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
@@ -2041,6 +2040,7 @@
 - [ ] YAAT-3822 Split the over-long pattern, final-approach and verbalizer functions under the 100-line limit
 - [ ] YAAT-3825 Quote ParseCva's real refusal text in COMMANDS.md
 - [ ] YAAT-3931 Docs entry point for the textual obstacle departures (ODP/VCOA) in docs/README.md
+- [ ] YAAT-3983 Add the textual ODPs to the docs map and their terms (ODP, VCOA, HA, EFC, MEA/MCA) to the glossary
 
 ## GuideCapture, release and Discord tooling
 
