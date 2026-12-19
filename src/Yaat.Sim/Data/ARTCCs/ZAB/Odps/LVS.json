@@ -338,7 +338,7 @@
       "vcoa": null,
       "notes": [
         {
-          "caution": "Climb in hold not authorized for turbojet aircraft)"
+          "climb_in_hold_not_authorised": "turbojet"
         }
       ]
     }

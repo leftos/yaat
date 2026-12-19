@@ -313,10 +313,10 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The path's first climb to the rounded MVA (<see cref="OdpPath.MvaClimbs"/>) that is flown: a climb hold an earlier leg
-    /// already meets is left out (<see cref="HoldMetEarlier"/>), and so is its climb. Null when none is flown.
+    /// already climbs to or above is left out (<see cref="HoldClimbMetEarlier"/>), and so is its climb. Null when none is flown.
     /// </summary>
     internal static OdpMvaClimb? FlownMvaClimb(OdpPath path) =>
-        path.MvaClimbs.FirstOrDefault(climb => !(IsHold(path.Legs[climb.LegIndex]) && HoldMetEarlier(path, climb.LegIndex)));
+        path.MvaClimbs.FirstOrDefault(climb => !(IsHold(path.Legs[climb.LegIndex]) && HoldClimbMetEarlier(path, climb.LegIndex)));
 
     /// <summary>
     /// The one leg of a heading the controller gave inside the clause's range: a VA to the range's altitude, turning as the range
@@ -886,7 +886,7 @@ internal static class OdpRouteResolver
     /// <summary>The feature YAAT does not fly yet that a note of the clause names; null when no note needs one.</summary>
     private static string? UnsupportedNote(OdpProcedure clause)
     {
-        if (HasNote(clause, "sector_altitudes"))
+        if (HasNote(clause, "sector_altitudes") && (!HoldAtSectorFix(clause)))
         {
             return "crossing altitudes by radial sector";
         }
@@ -903,6 +903,14 @@ internal static class OdpRouteResolver
         );
         return climbToMea ? "a climb to the MEA of the route" : null;
     }
+
+    /// <summary>
+    /// Whether the clause codes a climb hold at its sector altitudes' fix, which the altitude picked by bearing is flown in
+    /// (<see cref="OdpGroupSelector.Select"/>); sector altitudes at a fix with no hold (a crossing alone) are not flown yet.
+    /// </summary>
+    private static bool HoldAtSectorFix(OdpProcedure clause) =>
+        (OdpSectorAltitudes.From(clause.Notes)?.Fix is { } fix)
+        && clause.Legs.Any(l => IsHold(l) && string.Equals(l.Fix?.Ident, fix, StringComparison.OrdinalIgnoreCase));
 
     private static bool HasNote(OdpProcedure clause, string kind) => clause.Notes.Any(n => n.ContainsKey(kind));
 
@@ -1034,8 +1042,9 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes. An HA leg climbs to its exit altitude
-    /// (<see cref="HoldExitAltitude"/>), and is left out when an earlier leg already crosses its fix at or above the HA's own
-    /// altitude (<see cref="HoldMetEarlier"/>): there is nothing to climb in the hold.
+    /// (<see cref="HoldExitAltitude"/>), and is left out when an earlier leg already crosses its fix above the HA's own altitude, or
+    /// at it on a leg other than a DF/TF/CF (<see cref="HoldMetEarlier"/>): there is nothing to climb in the hold. A DF/TF/CF to the
+    /// same altitude keeps the HA, which the phase skips for an aircraft that arrives at or above it.
     /// </summary>
     /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
     /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
@@ -1069,8 +1078,25 @@ internal static class OdpRouteResolver
     private static bool SameFix(OdpLegEntry a, OdpLegEntry b) =>
         (a.Fix?.Ident is { } fix) && string.Equals(fix, b.Fix?.Ident, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether an earlier leg ending at the HA leg's fix already climbs to the HA's own at-or-above altitude, or higher.</summary>
+    /// <summary>
+    /// Whether an earlier leg ending at the HA leg's fix already climbs above the HA's own at-or-above altitude, or to it on a leg
+    /// that is not a DF/TF/CF: a DF/TF/CF to the same altitude only targets the climb, so the published hold stays for an aircraft
+    /// that arrives below it (the phase skips the hold for one that arrives at or above it).
+    /// </summary>
     private static bool HoldMetEarlier(OdpPath path, int index) =>
+        (path.Altitudes[index] is { } own)
+        && Enumerable
+            .Range(0, index)
+            .Any(i => SameFix(path.Legs[i], path.Legs[index]) && (path.Altitudes[i] is { } earlier) && MeetsHold(path.Legs[i], earlier, own));
+
+    private static bool MeetsHold(OdpLegEntry earlier, int altitude, int own) =>
+        (altitude > own) || ((altitude == own) && (earlier.Type is not ("DF" or "TF" or "CF")));
+
+    /// <summary>
+    /// Whether an earlier leg ending at the HA leg's fix climbs to the HA's own altitude or higher, so the hold's climb to a rounded
+    /// MVA adds nothing the RPO needs telling (<see cref="FlownMvaClimb"/>).
+    /// </summary>
+    private static bool HoldClimbMetEarlier(OdpPath path, int index) =>
         (path.Altitudes[index] is { } own) && EarlierAtFix(path, index).Any(altitude => altitude >= own);
 
     /// <summary>
@@ -1500,10 +1526,11 @@ internal static class OdpRouteResolver
     /// </summary>
     private static List<NavigationTarget> RouteAheadTargets(AircraftState aircraft, string? lastLegFix)
     {
-        List<NavigationTarget> targets = RouteFixesAhead(OdpRequest.From(aircraft), lastLegFix, out bool routeGaveFix);
+        var request = OdpRequest.From(aircraft);
+        List<NavigationTarget> targets = RouteFixesAhead(request, lastLegFix, out bool routeGaveFix);
         if (!routeGaveFix)
         {
-            AddDestination(aircraft, NavigationDatabase.Instance, targets);
+            AddDestination(request, NavigationDatabase.Instance, targets);
         }
 
         return targets;
@@ -1547,9 +1574,9 @@ internal static class OdpRouteResolver
         return string.Join(' ', (LeadingFiledSid(request, navDb, tokens) is null) ? tokens : tokens[1..]);
     }
 
-    private static void AddDestination(AircraftState aircraft, NavigationDatabase navDb, List<NavigationTarget> targets)
+    private static void AddDestination(OdpRequest request, NavigationDatabase navDb, List<NavigationTarget> targets)
     {
-        string? destination = string.IsNullOrEmpty(aircraft.ClearedDestination) ? aircraft.FlightPlan.Destination : aircraft.ClearedDestination;
+        string? destination = request.Destination;
         if ((destination is not null) && (navDb.GetAirportPosition(destination) is { } pos))
         {
             targets.Add(new NavigationTarget { Name = destination, Position = new LatLon(pos.Lat, pos.Lon) });

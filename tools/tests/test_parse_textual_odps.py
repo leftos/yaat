@@ -2677,6 +2677,37 @@ def test_imperial_hold_if_unable_to_cross_climbs_to_the_crossing_altitude() -> N
     assert [hold["altitude"]["at_or_above"] for hold in _holds(clause["legs"])] == [9000]
 
 
+def _without_when(notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{key: {k: v for k, v in value.items() if k != "when"} for key, value in note.items()} for note in notes]
+
+
+def test_rialto_26_continue_to_the_holding_pattern_parses_as_san_bernardino_6_does() -> None:
+    rialto, san_bernardino = odps.parse_clause("26", REI_26, None, None), odps.parse_clause("6", SBD_6, None, None)
+    assert rialto["status"] == "parsed", rialto["unparsed"]
+    assert _compact(rialto["legs"])[1:] == _compact(san_bernardino["legs"])[1:]
+    assert _without_when(rialto["notes"]) == _without_when(san_bernardino["notes"])
+
+
+def test_imperial_reverse_course_to_the_left_turns_the_direct_leg_left() -> None:
+    clause = odps.parse_clause("ALL", IGM_ALL, None, None)
+    assert clause["status"] == "parsed", clause["unparsed"]
+    assert [(leg["type"], leg["turn"]) for leg in clause["legs"]] == [("CA", None), ("DF", "L"), ("HA", None)]
+
+
+LVS_32 = (
+    "Rwy 32, turn right. Departures via FTI VORTAC R-001 CW R-215 climb on course. Departures via FTI VORTAC R-216 CW "
+    "R-360 proceed direct FTI VORTAC. Climb in FTI VORTAC holding pattern (hold north, left turn, 192\u00b0 inbound) to "
+    "cross FTI at airway MEA/MCA. (NOTE: Climb in hold not authorized for turbojet aircraft)."
+)
+
+
+def test_las_vegas_32_climb_in_hold_not_authorised_for_turbojets_is_a_typed_note() -> None:
+    clause = odps.parse_clause("32", LVS_32, None, None)
+    assert clause["status"] == "parsed", clause["unparsed"]
+    assert {"climb_in_hold_not_authorised": "turbojet"} in clause["notes"]
+    assert not [note for note in clause["notes"] if "caution" in note]
+
+
 def test_tex_27_climb_in_hold_without_a_pattern_holds_right_turns_and_leaves_the_course_to_the_export() -> None:
     clause = odps.parse_clause("27", TEX_27, None, None)
     assert [hold["hold"] for hold in _holds(clause["legs"])] == [{"inbound_course": None, "turn": "R", "side": None}]

@@ -163,7 +163,7 @@ public sealed class OdpSpeedLimitsTests
         Assert.Null(refusal);
     }
 
-    private static OdpRequest Request(string type) => new("KIZA", "KIZA", "GVO", "IFR", "N123AB", null, type);
+    private static OdpRequest Request(string type) => new("KIZA", "KIZA", "GVO", "IFR", "N123AB", null, type, null);
 
     private static IReadOnlyList<ProcedureSpeedLimit?> ClauseLimits(string airport, string runway)
     {

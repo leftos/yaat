@@ -468,33 +468,35 @@ def _cross(cross: dict[str, Any] | None) -> dict[str, Any] | None:
     return None if cross is None else {"fix": cross["fix"], "atOrAbove": cross["at_or_above"]}
 
 
-def when_sector(when: str | None) -> dict[str, Any] | None:
-    """The radial or heading sector a group's `when` names ("R-150 clockwise R-110", "heading 230° CW 150°"), earliest first."""
+def when_sectors(when: str | None) -> list[dict[str, Any]]:
+    """Every radial or heading sector a group's `when` names ("R-091 CW R-140 and R-231 CW R-280"), in text order."""
     if when is None:
-        return None
-    matches = [match for pattern in SECTOR_PATTERNS if (match := pattern.search(when)) is not None]
-    if not matches:
-        return None
-    match = min(matches, key=lambda found: found.start())
-    return {"from": int(match["from"]), "to": int(match["to"]), "clockwise": match["turn"].lower() in {"clockwise", "cw"}}
+        return []
+    matches = sorted((match for pattern in SECTOR_PATTERNS for match in pattern.finditer(when)), key=lambda found: found.start())
+    return [{"from": int(m["from"]), "to": int(m["to"]), "clockwise": m["turn"].lower() in {"clockwise", "cw"}} for m in matches]
 
 
 def group_record(kind: str, value: dict[str, Any]) -> dict[str, Any]:
     """A branch, on-course condition, course sector or other-courses note as an Odps group.
 
-    The sector is the note's own `from`/`to` when it carries one, else the one its `when` names.
+    The sector is the note's own `from`/`to` when it carries one, else the one its `when` names; a `when` naming two or
+    more sectors writes them all as `sectors`, in text order, and no `sector`.
     """
     when = value.get("when", value.get("text"))
-    sector = {"from": value["from"], "to": value["to"], "clockwise": value["clockwise"]} if "from" in value else when_sector(when)
-    return {
+    sectors = [{"from": value["from"], "to": value["to"], "clockwise": value["clockwise"]}] if "from" in value else when_sectors(when)
+    record = {
         "kind": GROUP_KINDS[kind],
         "when": when,
         "leg": value["leg"],
         "onCourse": True if kind == "on_course_when" else bool(value.get("on_course")),
         "turnOnCourse": value.get("turn_on_course"),
         "cross": _cross(value.get("cross")),
-        "sector": sector,
     }
+    if len(sectors) > 1:
+        record["sectors"] = sectors
+    else:
+        record["sector"] = sectors[0] if sectors else None
+    return record
 
 
 def _place_intercepts(legs: list[dict[str, Any]], notes: Sequence[dict[str, Any]]) -> set[int]:

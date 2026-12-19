@@ -400,7 +400,8 @@ internal static class TakeoffFlyout
                 aircraft.FlightRules,
                 aircraft.Callsign,
                 aircraft.FiledCruiseFeet,
-                aircraft.AircraftType
+                aircraft.AircraftType,
+                aircraft.Destination
             );
             OdpOffer? odp = OdpAvailability.Odp(request, runway).Offer;
             VcoaCheck vcoa = OdpAvailability.Vcoa(request, runway);

@@ -10,9 +10,9 @@
       "runway": "ALL",
       "text": "Climb northbound on IGM R-010 until reaching 6000; reverse course to the left and continue climb to 9000 direct to IGM. If unable to cross IGM at 9000 continue climb in IGM holding pattern (SW, left turns, 027° inbound).",
       "textHash": "d2e5f4ddd83163aa4ccfe48c713aa4a2f873f7db6a5cf56b66a4ee25fd117445",
-      "status": "partial",
+      "status": "parsed",
       "guards": [],
-      "unparsed": "reverse course to the left | If unable",
+      "unparsed": "",
       "legs": [
         {
           "type": "CA",
@@ -35,7 +35,7 @@
         },
         {
           "type": "DF",
-          "turn": null,
+          "turn": "L",
           "heading": null,
           "course": null,
           "fix": {

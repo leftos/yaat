@@ -233,14 +233,15 @@ public class ProcedureLegResolverTests
     }
 
     /// <summary>
-    /// The no-hold row: when the leg before the HA already crosses its fix at or above the HA's own altitude (the KCCR 19R path
-    /// with the direct's at-or-above set to 3400), there is nothing to climb in the hold and the path is the direct alone.
+    /// The no-hold row: when the leg before the HA already crosses its fix above the HA's own altitude (the KCCR 19R path with the
+    /// direct's at-or-above set to 3500, above the hold's 3400), there is nothing to climb in the hold and the path is the direct
+    /// alone. A direct to the same 3400 only targets the climb, so the published hold stays for a low arrival.
     /// </summary>
     [Fact]
-    public void KccrClimbHold_EarlierAtOrAboveMeetsTheHold_GivesTheDirectOnly()
+    public void KccrClimbHold_EarlierAboveMeetsTheHold_GivesTheDirectOnly()
     {
         OdpPath path = CcrHoldPath();
-        OdpPath directAtTheAltitude = path with { Altitudes = [3400, .. path.Altitudes.Skip(1)] };
+        OdpPath directAtTheAltitude = path with { Altitudes = [3500, .. path.Altitudes.Skip(1)] };
 
         List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(directAtTheAltitude, runwayMagnetic: null, airport: "KCCR", openTurn: null);
 

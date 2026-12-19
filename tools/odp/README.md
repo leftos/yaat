@@ -187,7 +187,10 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | intercept V27 / V-23/T-261 / V107-301 | a course leg with `course` `null` and note `intercept_airway` (the loader takes the airway's course); `CF` when a fix follows, else `FM` |
 | cross FIX at or above ALT, depart FIX at or above ALT, at or above / at/above / at or below ALT, MCA ALT | the altitude of that fix's leg (or the last leg) |
 | cross FIX at or above: NAV R-a CW R-b or R-c CW R-d ALT. All others ALT2 (TTD 7/25 only in cycle 2612) | note `sector_altitudes`: the sectors joined by "or" share the altitude after them, and "all others" is every radial they leave out, clockwise from the end of the first sector; an open leg on FIX's own radial ends at FIX, flown inbound (`CF`, course = radial + 180) |
-| cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes`; when the crossing belongs to a climb in a hold, the hold's leg also carries the highest sector altitude as its altitude, and the sim refuses the clause for the note until it picks the altitude by bearing |
+| cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes`; when the crossing belongs to a climb in a hold, the hold's leg also carries the highest sector altitude as its altitude, and the sim replaces it with the altitude of the sector holding the bearing from the fix to the next filed fix (else the destination); a note whose fix has no hold (a crossing alone, BFL) is still refused |
+| if unable to cross FIX at ALT, continue climb in FIX holding pattern | the words add nothing: the crossing and the `HA` after it already code the climb in the hold to ALT (the sim keeps the hold where the leg before it ends at FIX with the same ALT, and skips it for an aircraft that arrives at or above ALT) |
+| reverse course to the left/right | the turn of the leg that follows (the direct back to the fix) |
+| continue to the FIX holding pattern | `HA` at the fix, as the climb-in-hold rules above |
 | climb in FIX holding pattern, continue climb-in-hold, and hold, (hold W, LT, 084° inbound) | `HA` at the fix (or the last leg's fix) with `hold`; the "to ALT" / "to cross FIX at or above ALT" that follows is its altitude |
 | continue climb to ALT in FIX holding pattern | `HA` with that altitude |
 | aircraft departing FIX on ROUTE cross FIX at or above ALT | note `route_altitude` |
@@ -226,6 +229,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | when departing on courses between 333 CW to 162 from DER, for courses between ... | note `applies_to_courses` with the `leg` its sentence starts at |
 | obtain ATC approval when requesting IFR clearance (with or without "for VCOA") | note `vcoa_atc_approval` |
 | south and west departures (180° CW 270°) | note `applies_to_courses` with `leg` |
+| NOTE: Climb in hold not authorized for turbojet aircraft | note `climb_in_hold_not_authorised`: `"turbojet"` (in place of the `caution` the NOTE: rule would give) |
 | expect RADAR vectors ..., (RADAR/DME required), CAUTION:/NOTE: ..., use published departure procedures, obtain ATC approval for VCOA ..., if required / if not at ALT, or as assigned | notes `expect_radar_vectors`, `requires`, `caution`, `use_published_departure`, `vcoa_atc_approval`, `conditional`, `or_as_assigned` |
 
 ### VCOA in a clause
@@ -330,7 +334,7 @@ Every other note stays in `notes` as written; `runway_heading` is dropped becaus
 
 - Keys are camelCase; leg altitudes are `{atOrAbove, atOrBelow}`, holds `{inboundCourse, turn, side}`.
 - Each leg carries `interceptAfter` (from the `intercept_after` note) and `interceptAirway` (an `intercept_airway` note goes onto the first course leg whose course is null; one with no such leg stays a note).
-- A group is `{kind, when, leg, onCourse, turnOnCourse, cross, sector}`, `kind` being `branch`, `onCourseWhen`, `appliesToCourses` or `legsForOtherCourses`. An `onCourseWhen` group is on course by its own words; `sector` is set for `appliesToCourses`, whose `when` is the direction text.
+- A group is `{kind, when, leg, onCourse, turnOnCourse, cross, sector}`, `kind` being `branch`, `onCourseWhen`, `appliesToCourses` or `legsForOtherCourses`. An `onCourseWhen` group is on course by its own words; `sector` is set for `appliesToCourses`, whose `when` is the direction text. A `when` that names two or more sectors ("R-091 CW R-140 and R-231 CW R-280") is written with `sectors`, every sector in text order, and no `sector`.
 - `minimumAltitudes` has one entry per fix and symbol (`MEA`, `MEA/MCA`, `6500/MCA`, …) that an IFR leg, a crossing or a group crossing gives: `{fix, symbol, segments: [{airway, toward, mea, mca, moca}]}`. A leg with no fix names its navaid; a leg with neither has `fix: null`. An entry is an unknown minimum when no segment gives every MEA or MOCA its symbol names (for an MCA-only symbol, when there is no segment): NASR publishing no MCA means there is none.
 
 ### Summary

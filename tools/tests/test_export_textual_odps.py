@@ -279,6 +279,17 @@ def test_group_sector_comes_from_its_when(kind: str, when: str, sector: dict[str
     assert odp_export.group_record(kind, {"when": when, "leg": 1})["sector"] == sector
 
 
+def test_group_sector_a_one_sector_when_writes_no_sectors_list() -> None:
+    record = odp_export.group_record("on_course_when", {"when": "departing HNW VOR/DME R-180 CW R-303", "leg": 1})
+    assert (record["sector"], "sectors" in record) == ({"from": 180, "to": 303, "clockwise": True}, False)
+
+
+def test_group_sectors_a_two_sector_when_keeps_both_in_text_order() -> None:
+    record = odp_export.group_record("on_course_when", {"when": "departing PDZ R-091 CW R-140 and R-231 CW R-280", "leg": 1})
+    sectors = [{"from": 91, "to": 140, "clockwise": True}, {"from": 231, "to": 280, "clockwise": True}]
+    assert (record.get("sectors"), "sector" in record) == (sectors, False)
+
+
 def test_group_sector_a_note_carrying_from_and_to_keeps_it() -> None:
     value = {"when": "departing on CCR VOR/DME R-150 clockwise R-110", "leg": 0, "from": 10, "to": 90, "clockwise": False}
     assert odp_export.group_record("applies_to_courses", value)["sector"] == {"from": 10, "to": 90, "clockwise": False}

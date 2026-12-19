@@ -83,11 +83,18 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": {
-            "from": 91,
-            "to": 140,
-            "clockwise": true
-          }
+          "sectors": [
+            {
+              "from": 91,
+              "to": 140,
+              "clockwise": true
+            },
+            {
+              "from": 231,
+              "to": 280,
+              "clockwise": true
+            }
+          ]
         },
         {
           "kind": "branch",
@@ -200,11 +207,18 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": {
-            "from": 91,
-            "to": 140,
-            "clockwise": true
-          }
+          "sectors": [
+            {
+              "from": 91,
+              "to": 140,
+              "clockwise": true
+            },
+            {
+              "from": 231,
+              "to": 280,
+              "clockwise": true
+            }
+          ]
         },
         {
           "kind": "branch",

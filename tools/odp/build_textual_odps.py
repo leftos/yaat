@@ -1075,6 +1075,13 @@ def _h_climb_in_hold_to(state: ClauseState, match: re.Match[str]) -> bool:
     return _set_altitude(state.legs[-1], altitude_value(match["ha"]))
 
 
+def _h_if_unable_to_cross(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "If unable to cross IGM at 9000 continue climb in IGM holding pattern": the crossing and the hold after it code the
+    climb in hold to the crossing altitude (complete_holds), so the words add nothing."""
+    del state, match
+    return True
+
+
 def _h_hold_detail(state: ClauseState, match: re.Match[str]) -> bool:
     last = state.legs[-1] if len(state.legs) > state.branch_start else None
     if (last is None or last["type"] != "HA") and not _hold_leg(state, match, None):
@@ -1502,6 +1509,13 @@ def _h_turn(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+def _h_reverse_course(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "reverse course to the left": the turn of the leg that follows (the direct back to the fix)."""
+    state.turn = _turn(match["rc"])
+    state.turn_span = match.span()
+    return True
+
+
 def _h_airway(state: ClauseState, match: re.Match[str]) -> bool:
     state.note("airway", match["awy"])
     return True
@@ -1587,6 +1601,10 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_note("vcoa_atc_approval"),
         ),
         (r"remain\s+within\s+[\d.]+\s*NM\s+of\s+[^.;]+?\s+during\s+climb\s+in\s+visual\s+conditions", _h_note("vcoa_remain_within")),
+        (
+            r"(?:NOTE\s*:\s*)?climb\s+in\s+hold\s+not\s+authori[sz]ed\s+for\s+(?P<engine>turbojet)\s+aircraft\s*\)?",
+            _h_note("climb_in_hold_not_authorised", "engine"),
+        ),
         (r"(?:CAUTION|NOTE)\s*:\s*(?P<text>(?:[^.]|\.(?=\d))*)", _h_note("caution", "text")),
         (r"expect\s+further\s+clearance", _h_note("expect_further_clearance")),
         (r"within\s+(?P<nm>\d+)\s*NM(?=\s+to\s+cross)", _h_note("within_nm", "nm")),
@@ -1605,6 +1623,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
         ),
         (r"\(?\s*(?P<eq>DME|ADF|GPS|RNAV|RADAR)\s+required\s*\)?", _h_note("requires", "eq")),
         (r"all\s+other\s+(?:courses|headings)\s*[:,]?", _h_other_courses),
+        (r"if\s+unable(?=\s+to\s+cross\b)", _h_if_unable_to_cross),
         (rf"if\s+(?:required|not\s+at\s+{_alt('ia')}(?:\s+(?:by|at)\s+{IDENT}(?:\s+{NAVTYPE})?)?)\s*,?", _h_note("conditional")),
         (r"(?:or\s+)?comply\s+with\s+radar\s+vectors", _h_note("or_radar_vectors")),
         (r"(?:then\s+)?as\s+assigned\s+by\s+ATC", _h_note("then_as_assigned_by_atc")),
@@ -1616,6 +1635,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             rf"(?:continue\s+)?climb(?:ing)?\s*-?\s*in\s*-?\s*(?:the\s+)?(?:hold\s+in\s+)?(?:the\s+)?(?:(?:{_fix('h')})\s+)?hold(?:ing)?(?:\s+pattern)?|and\s+hold",
             _h_hold,
         ),
+        (rf"(?:continue\s+)?to\s+(?:the\s+)?{_fix('h')}\s+hold(?:ing)?\s+pattern", _h_hold),
         (
             (
                 rf"\(?\s*(?:{IDENT}(?:\s+{NAVTYPE})?\s+)?(?:hold\s*,?\s+)?(?:(?P<side>{SIDE})(?:\s+{IDENT}(?:\s+{NAVTYPE})?)?\s*,?\s+)?"
@@ -1734,6 +1754,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_on_course,
         ),
         (r"(?:climbing\s+|climb\s+)?(?:(?P<a>left/right|left|right)\s+(?:climbing\s+)?turn|turn\s+(?P<b>left/right|left|right))", _h_turn),
+        (r"reverse\s+course\s+to\s+the\s+(?P<rc>left|right)", _h_reverse_course),
         (rf"(?:(?:on|via)\s+(?:airway\s+)?|\(\s*)(?P<awy>{AIRWAY})\)?(?:\s+{COMPASS})?", _h_airway),
         (r"\u2026[\s.,]*\u2026|all\s+aircraft", _h_shared_tail),  # last: only the words no rule above reads
     )

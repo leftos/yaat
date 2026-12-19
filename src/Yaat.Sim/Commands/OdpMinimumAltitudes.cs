@@ -29,7 +29,9 @@ internal static class OdpMinimumAltitudes
             OdpLegEntry leg = path.Legs[i];
             string? fix = leg.Fix?.Ident ?? leg.Navaid;
             (string? airway, string? toward) = AfterFix(query.Route, fix);
-            altitudes[i] = RouteAltitude(clause.RouteAltitudes, fix, airway, toward) ?? LegAltitude(clause, leg, fix, airway, toward);
+            int? sectorFeet =
+                (IsHold(leg) && (path.SectorHold is { } held) && string.Equals(held.Fix, fix, StringComparison.OrdinalIgnoreCase)) ? held.Feet : null;
+            altitudes[i] = RouteAltitude(clause.RouteAltitudes, fix, airway, toward) ?? LegAltitude(clause, leg, fix, (airway, toward), sectorFeet);
             if (altitudes[i] is null)
             {
                 (altitudes[i], OdpMvaClimb? climb) = StandIn(leg, fix, i, query);
@@ -201,21 +203,22 @@ internal static class OdpMinimumAltitudes
 
     /// <summary>
     /// The leg's own at-or-above altitude: its feet, or its symbol by the MEA rule; null when neither is known. An HA leg's feet are
-    /// raised to the MCA at its fix for the route's direction out of it (<see cref="HoldFeet"/>).
+    /// raised to the MCA at its fix for the route's direction out of it (<see cref="HoldFeet"/>); a climb hold the clause's sector
+    /// altitudes pick an altitude for (<paramref name="sectorFeet"/>, <see cref="OdpPath.SectorHold"/>) climbs to that in place of its own.
     /// </summary>
-    private static int? LegAltitude(OdpProcedure clause, OdpLegEntry leg, string? fix, string? airway, string? toward)
+    private static int? LegAltitude(OdpProcedure clause, OdpLegEntry leg, string? fix, (string? Airway, string? Toward) after, int? sectorFeet)
     {
         if (leg.Altitude?.AtOrAbove is not { } above)
         {
             return null;
         }
 
-        if (above.Feet is { } feet)
+        if ((sectorFeet ?? above.Feet) is { } feet)
         {
-            return IsHold(leg) ? HoldFeet(clause, feet, fix, airway, toward) : feet;
+            return IsHold(leg) ? HoldFeet(clause, feet, fix, after.Airway, after.Toward) : feet;
         }
 
-        return (above.Symbol is { } symbol) ? Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) : null;
+        return (above.Symbol is { } symbol) ? Minimum(clause.MinimumAltitudes, fix, symbol, after.Airway, after.Toward) : null;
     }
 
     /// <summary>

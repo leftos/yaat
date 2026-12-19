@@ -21,6 +21,10 @@ namespace Yaat.Sim.Commands;
 /// The aircraft's type, whose minimum departure speed a speed limit is judged against
 /// (<see cref="AircraftPerformance.MinimumDepartureSpeedKts"/>).
 /// </param>
+/// <param name="Destination">
+/// The destination airport: the cleared destination, else the flight plan's (<see cref="From"/>); its bearing picks a sector
+/// altitude, and the route ahead ends at it, when the filed route gives no fix. Null or empty when the request names none.
+/// </param>
 public sealed record OdpRequest(
     string Airport,
     string Departure,
@@ -28,7 +32,8 @@ public sealed record OdpRequest(
     string FlightRules,
     string Callsign,
     int? FiledAltitudeFt,
-    string AircraftType
+    string AircraftType,
+    string? Destination
 )
 {
     /// <summary>
@@ -52,7 +57,8 @@ public sealed record OdpRequest(
             aircraft.FlightPlan.FlightRules,
             aircraft.Callsign,
             aircraft.FlightPlan.Altitude.CruiseFeet,
-            aircraft.AircraftType
+            aircraft.AircraftType,
+            string.IsNullOrEmpty(aircraft.ClearedDestination) ? aircraft.FlightPlan.Destination : aircraft.ClearedDestination
         )
         {
             DeclinationDeg = (aircraft.DeclinationCachePosition is not null) ? aircraft.Declination : null,

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Yaat.Sim.Data.Odps;
 
@@ -268,8 +269,11 @@ public sealed class OdpGroupEntry
     /// <summary>The crossing restriction the group adds, or null.</summary>
     public OdpCrossingEntry? Cross { get; init; }
 
-    /// <summary>The radial sector the group applies to, or null.</summary>
+    /// <summary>The radial sector the group applies to, or null; null too when its condition names two or more (<see cref="Sectors"/>).</summary>
     public OdpSectorEntry? Sector { get; init; }
+
+    /// <summary>The radial sectors the group applies to when its condition names two or more, in text order; null otherwise.</summary>
+    public IReadOnlyList<OdpSectorEntry>? Sectors { get; init; }
 }
 
 /// <summary>A fix to cross at or above an altitude.</summary>
@@ -293,6 +297,59 @@ public sealed class OdpSectorEntry
 
     /// <summary>Whether the sector runs clockwise.</summary>
     public bool Clockwise { get; init; }
+}
+
+/// <summary>
+/// The note <c>{"sector_altitudes": {"fix", "sectors": [{"from", "to", "at_or_above"}]}}</c>: the altitude to cross
+/// <paramref name="Fix"/> at or above by the radial the aircraft departs it on, each sector clockwise from its first radial to its last.
+/// </summary>
+/// <param name="Fix">The fix crossed.</param>
+/// <param name="Sectors">The sectors, in text order.</param>
+public sealed record OdpSectorAltitudes(string Fix, IReadOnlyList<OdpSectorAltitudeEntry> Sectors)
+{
+    private const string Key = "sector_altitudes";
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>The clause's first <c>sector_altitudes</c> note with a fix, typed; null when it has none.</summary>
+    public static OdpSectorAltitudes? From(IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> notes)
+    {
+        foreach (IReadOnlyDictionary<string, JsonElement> note in notes)
+        {
+            if (note.TryGetValue(Key, out JsonElement value) && (value.ValueKind == JsonValueKind.Object))
+            {
+                NoteEntry? read = value.Deserialize<NoteEntry>(Options);
+                if (read?.Fix is { } fix)
+                {
+                    return new OdpSectorAltitudes(fix, read.Sectors ?? []);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The note as the file writes it.</summary>
+    private sealed class NoteEntry
+    {
+        public string? Fix { get; init; }
+
+        public IReadOnlyList<OdpSectorAltitudeEntry>? Sectors { get; init; }
+    }
+}
+
+/// <summary>One sector of a <see cref="OdpSectorAltitudes"/>: the radials, clockwise, both included, and its altitude.</summary>
+public sealed class OdpSectorAltitudeEntry
+{
+    /// <summary>The first radial.</summary>
+    public int From { get; init; }
+
+    /// <summary>The last radial.</summary>
+    public int To { get; init; }
+
+    /// <summary>The altitude to cross the fix at or above, feet or a symbol.</summary>
+    [JsonPropertyName("at_or_above")]
+    public OdpAltitudeValue? AtOrAbove { get; init; }
 }
 
 /// <summary>An altitude at a fix that applies to one route after it.</summary>

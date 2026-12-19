@@ -10,9 +10,9 @@
       "runway": "26",
       "text": "Rwy 26, climbing left turn direct PDZ VORTAC. Aircraft departing PDZ VORTAC R-091 CW R-140 and R-231 CW R-280 climb on course. All others continue to PDZ VORTAC holding pattern (hold NE, right turns, 210° inbound) to cross PDZ VORTAC at or above, R-281 CW R-090, 7700 and continue climb on course; R-141 CW R-230, 4900 and continue climb on course.",
       "textHash": "fa81fa1b45091748e6491f6e4746b9f09763705a98f3de17034b9432358f1afc",
-      "status": "partial",
+      "status": "parsed",
       "guards": [],
-      "unparsed": "to PDZ VORTAC holding pattern",
+      "unparsed": "",
       "legs": [
         {
           "type": "DF",
@@ -59,7 +59,7 @@
             "side": "NE"
           },
           "speedMaxKias": null,
-          "source": "(hold NE, right turns, 210° inbound) (hold NE, right turns, 210° inbound)",
+          "source": "continue to PDZ VORTAC holding pattern (hold NE, right turns, 210° inbound)",
           "interceptAfter": false,
           "interceptAirway": null
         }
@@ -83,11 +83,18 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": {
-            "from": 91,
-            "to": 140,
-            "clockwise": true
-          }
+          "sectors": [
+            {
+              "from": 91,
+              "to": 140,
+              "clockwise": true
+            },
+            {
+              "from": 231,
+              "to": 280,
+              "clockwise": true
+            }
+          ]
         },
         {
           "kind": "branch",
