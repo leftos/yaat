@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (40/76 done)
+### 1 Defects (41/76 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -979,9 +979,8 @@
 - [ ] YAAT-3925 The departure procedure starts at field elevation + 400 ft, not 400 ft above the departure end of the runway
 - [ ] YAAT-3929 Textual ODP extractor: split a runway head merged into the previous sentence (0S9 'Rwy 9, 300-1 Rwy 27, ...')
 - [ ] YAAT-3944 A CFIX speed issued in a climb hold restores the hold's 310 kt ceiling after the hold ends
-- [ ] YAAT-3945 Textual ODP: fly a fix-less radial CA/CI leg along the navaid's radial, not a line through the leg's start · release vNext
+- [/] YAAT-3945 Textual ODP: fly a fix-less radial CA/CI leg along the navaid's radial, not a line through the leg's start · release vNext
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
-- [/] YAAT-3956 Audit the textual ODP fix-less radial legs flown outbound from a remote navaid (direction from text vs geometry) · release vNext
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3962 Textual ODP parser: read 'NAV1 R-nnn/NAV2 R-mmm' as an intersection fix, not a second leg (KRIV 32) · release vNext
 - [ ] YAAT-3963 Textual ODP parser: read 'NAV R-a CW R-b' altitude sectors as crossing restrictions, not course legs (KTTD) · release vNext
@@ -1008,7 +1007,7 @@
 - [ ] YAAT-3926 Export HWO 10L/R and LVS 2/14 textual ODPs, whose turn notes have no legs, as on-course clauses
 - [ ] YAAT-3927 Cleared for takeoff flyout: offer the TL/TR turn on CTO ODP and CTO VCOA
 
-### 3 Hygiene and tests (0/9 done)
+### 3 Hygiene and tests (0/10 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
 - [ ] YAAT-1395 Tidy YAAT-1356 follow-ups: overlay stale stamps, the airspace hold's saved stamps, the speed target after an approach clearance
 - [ ] YAAT-1862 Pin PTAC PA's climb-via arm with an assigned altitude present
@@ -1017,6 +1016,7 @@
 - [ ] YAAT-2656 COAST9 departure never finishes its coded legs in the Sim test harness
 - [ ] YAAT-3934 Textual ODP export: RIV 32 files the VCOA's 'until passing SKYES' speed note under the clause's notes
 - [ ] YAAT-3965 Test the initial-climb pending-route caller of the ODP crossing speed limit
+- [ ] YAAT-3966 Test the textual ODP parser's own-navaid guard on the VCOA section route
 
 ### No milestone
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
