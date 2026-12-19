@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
@@ -44,7 +45,14 @@ public sealed class OdpClimbHoldTests
     public void BelowTheAltitude_HoldsUntilACrossingAtOrAboveIt_ThenFliesOnToTheRoute()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH01", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH01",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
 
         FlyUntilInTheHold(engine, ac, phase);
         FlyToCompletion(engine, ac, phase);
@@ -56,7 +64,14 @@ public sealed class OdpClimbHoldTests
     public void HeadingInTheHold_EndsTheProcedure_AndPutsTheSpeedCeilingBack()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH02", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH02",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         double? before = ac.Targets.SpeedCeiling;
 
         FlyUntilInTheHold(engine, ac, phase);
@@ -73,7 +88,14 @@ public sealed class OdpClimbHoldTests
     public void MaintainBelowTheAltitude_KeepsHolding()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH03", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH03",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
 
         FlyUntilInTheHold(engine, ac, phase);
         Assert.True(engine.SendCommand(ac.Callsign, "CM 030").Success);
@@ -95,7 +117,14 @@ public sealed class OdpClimbHoldTests
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
         var warnings = new List<string>();
         engine.WarningEmitted += (_, warning) => warnings.Add(warning);
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH05", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH05",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         ac.ClearToFiledDestination();
         ac.Procedure.DepartureRunway = "19R";
         string? sidBefore = ac.Procedure.ActiveSidId;
@@ -119,10 +148,59 @@ public sealed class OdpClimbHoldTests
     }
 
     [Fact]
+    public void HoldThenALeg_FliesTheLegAfterTheHold_ThenHandsOver()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        OdpPath hold = ProcedureLegResolverTests.CcrHoldPath();
+        var direct = new OdpLegEntry
+        {
+            Type = "DF",
+            Fix = new OdpFixEntry { Ident = Next },
+        };
+        var path = OdpPath.Of([.. hold.Legs, direct], hold.OnCourse, hold.OnCourseTurn);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH30", holdLegOnly: false, holdLimit: null, altitude: 1_200, path);
+        int directIndex = phase.Legs.FindIndex(l => (l.Type == ProcedureLegType.DirectToFix) && (l.FixName == Next));
+        Assert.True(directIndex > 0, "setup: the DF ALTAM leg is not in the procedure");
+        LatLon next = HoldingInboundCourseTests.FixPosition(Next);
+
+        FlyUntilInTheHold(engine, ac, phase);
+        bool leftTheHold = false;
+        double closest = double.MaxValue;
+        for (int second = 0; phase.Status == PhaseStatus.Active; second++)
+        {
+            Assert.True(second < MaxSeconds, $"hung: the procedure never ended (leg {phase.ActiveLegIndex}, alt={ac.Altitude:F0})");
+            engine.TickOneSecond();
+            if (!leftTheHold && (ClimbHold(phase) is null) && (phase.Status == PhaseStatus.Active))
+            {
+                leftTheHold = true;
+                _output.WriteLine($"left the hold at t={second}: alt={ac.Altitude:F0} leg={phase.ActiveLegIndex}");
+                Assert.True(ac.Altitude >= ExitFt, $"left the hold at {ac.Altitude:F0} ft");
+                Assert.Equal(directIndex, phase.ActiveLegIndex);
+            }
+
+            closest = Math.Min(closest, GeoMath.DistanceNm(ac.Position, next));
+        }
+
+        _output.WriteLine($"procedure ended: closest to {Next} {closest:F2} NM, leg {phase.ActiveLegIndex}");
+        Assert.True(leftTheHold, "the procedure ended in the hold, never flying the leg after it");
+        Assert.True(closest < 0.5, $"closest to {Next} before the hand-over {closest:F2} NM");
+        Assert.DoesNotContain(warnings, w => w.Contains("reached the end of its route", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void HeadingInTheHold_LeavesTheFixBehind_ACrossingThereIsRefusedAsPassed()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH06", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH06",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
 
         FlyUntilInTheHold(engine, ac, phase);
         Assert.True(engine.SendCommand(ac.Callsign, "FH 270").Success);
@@ -137,7 +215,14 @@ public sealed class OdpClimbHoldTests
     public void HoldLeftAtTheAltitude_PutsTheSpeedCeilingBack()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH07", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH07",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         double? before = ac.Targets.SpeedCeiling;
 
         FlyUntilInTheHold(engine, ac, phase);
@@ -151,7 +236,14 @@ public sealed class OdpClimbHoldTests
     public void DirectInTheHold_PutsTheSpeedCeilingBack()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH08", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH08",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         double? before = ac.Targets.SpeedCeiling;
 
         FlyUntilInTheHold(engine, ac, phase);
@@ -168,7 +260,14 @@ public sealed class OdpClimbHoldTests
     public void PhaseClearingCommandInTheHold_PutsTheSpeedCeilingBack()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH09", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH09",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         double? before = ac.Targets.SpeedCeiling;
 
         FlyUntilInTheHold(engine, ac, phase);
@@ -279,9 +378,23 @@ public sealed class OdpClimbHoldTests
     public void SnapshotInTheHold_RestoresAndCompletesAsATwinThatWasNotRestored()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH04", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH04",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         SimulationEngine twinEngine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState twin, DepartureProcedurePhase twinPhase) = Install(twinEngine, "OCH04", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState twin, DepartureProcedurePhase twinPhase) = Install(
+            twinEngine,
+            "OCH04",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         engine.TickOneSecond();
         twinEngine.TickOneSecond();
         string beforeHold = JsonSerializer.Serialize(Dto(phase), RecordingJsonOptions.Default);
@@ -317,7 +430,14 @@ public sealed class OdpClimbHoldTests
     public void ArrivingAtTheFixBelowTheAltitudeOffItsBearing_StartsTheHold_AndDoesNotLeaveBelowIt()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH10", holdLegOnly: true, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH10",
+            holdLegOnly: true,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         ac.Position = GeoMath.ProjectPoint(HoldingInboundCourseTests.FixPosition(Fix), new TrueHeading(180), 0.4);
         ac.TrueHeading = new TrueHeading(90);
         ac.TrueTrack = ac.TrueHeading;
@@ -339,7 +459,8 @@ public sealed class OdpClimbHoldTests
             "OCH11",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
-            altitude: 1_200
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         // The piston would slow to its climb speed on its own; a controller speed holds it at 100 knots, so any slowing is the limit's.
         Assert.True(engine.SendCommand(ac.Callsign, "SPD 100").Success);
@@ -383,7 +504,8 @@ public sealed class OdpClimbHoldTests
             "OCH16",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
-            altitude: 1_200
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         ac.Position = GeoMath.ProjectPoint(HoldingInboundCourseTests.FixPosition(Fix), new TrueHeading(180), 8);
         Assert.True(engine.SendCommand(ac.Callsign, "SPD 100").Success);
@@ -409,7 +531,14 @@ public sealed class OdpClimbHoldTests
     public void CrossingSpeedAboveTheLimit_AtARouteFixPastTheProcedure_IsAccepted_UnderTheHeldCeiling()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH17", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH17",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         LatLon fix = HoldingInboundCourseTests.FixPosition(Fix);
         ac.Position = GeoMath.ProjectPoint(fix, new TrueHeading(180), 8);
         // A limited first leg to a point five miles south of CCR; the crossing is at ALTAM, on the route after the procedure.
@@ -595,7 +724,14 @@ public sealed class OdpClimbHoldTests
     )
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH21", holdLegOnly: false, holdLimit: null, altitude: altitude);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH21",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: altitude,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         LatLon fix = HoldingInboundCourseTests.FixPosition(Fix);
         ac.Position = GeoMath.ProjectPoint(fix, new TrueHeading(180), 8);
         ac.TrueHeading = new TrueHeading(heading);
@@ -637,7 +773,8 @@ public sealed class OdpClimbHoldTests
             "OCH23",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
-            altitude
+            altitude,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         engine.TickOneSecond();
 
@@ -664,7 +801,8 @@ public sealed class OdpClimbHoldTests
             "OCH13",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(120, ProcedureSpeedLimitEnd.InHold, null),
-            altitude: 1_200
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         phase.Legs[0] = new ProcedureLeg(phase.Legs[0]) { SpeedLimit = new ProcedureSpeedLimit(110, ProcedureSpeedLimitEnd.LegEnd, null) };
         engine.TickOneSecond();
@@ -693,7 +831,14 @@ public sealed class OdpClimbHoldTests
     public void EstablishedLimitOnATrackLegWithNoCourse_HoldsUntilTheHeadingMeetsTheFix()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH14", holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            "OCH14",
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         phase.Legs[0] = new ProcedureLeg(phase.Legs[0])
         {
             Type = ProcedureLegType.TrackToFix,
@@ -782,7 +927,8 @@ public sealed class OdpClimbHoldTests
             "OCH12",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
-            altitude: 4_000
+            altitude: 4_000,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         // The piston would slow to its climb speed on its own; a controller speed holds it at 100 knots, so any slowing is the limit's.
         Assert.True(engine.SendCommand(ac.Callsign, "SPD 100").Success);
@@ -816,7 +962,8 @@ public sealed class OdpClimbHoldTests
             "OCH15",
             holdLegOnly: false,
             holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
-            altitude: 1_200
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
         );
         phase.Legs[0] = new ProcedureLeg(phase.Legs[0]) { SpeedLimit = new ProcedureSpeedLimit(130, ProcedureSpeedLimitEnd.Altitude, 1_300) };
         ac.Position = GeoMath.ProjectPoint(HoldingInboundCourseTests.FixPosition(Fix), new TrueHeading(180), 8);
@@ -836,7 +983,14 @@ public sealed class OdpClimbHoldTests
         int thirdLimit
     )
     {
-        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, callsign, holdLegOnly: false, holdLimit: null, altitude: 1_200);
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(
+            engine,
+            callsign,
+            holdLegOnly: false,
+            holdLimit: null,
+            altitude: 1_200,
+            ProcedureLegResolverTests.CcrHoldPath()
+        );
         LatLon fix = HoldingInboundCourseTests.FixPosition(Fix);
         ac.Position = GeoMath.ProjectPoint(fix, new TrueHeading(180), 8);
         ProcedureLeg direct = phase.Legs[0];
@@ -957,20 +1111,17 @@ public sealed class OdpClimbHoldTests
     /// <param name="holdLegOnly">Install only the climb-hold leg, so no leg before it ends at CCR.</param>
     /// <param name="holdLimit">A speed limit put on the climb-hold leg; none when null.</param>
     /// <param name="altitude">The altitude the aircraft starts at, feet.</param>
+    /// <param name="path">The path whose legs are installed: the KCCR 19R hold path, or that path with legs after it.</param>
     private static (AircraftState Aircraft, DepartureProcedurePhase Phase) Install(
         SimulationEngine engine,
         string callsign,
         bool holdLegOnly,
         ProcedureSpeedLimit? holdLimit,
-        double altitude
+        double altitude,
+        OdpPath path
     )
     {
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(
-            ProcedureLegResolverTests.CcrHoldPath(),
-            runwayMagnetic: null,
-            airport: "KCCR",
-            openTurn: null
-        );
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(path, runwayMagnetic: null, airport: "KCCR", openTurn: null);
         legs = holdLegOnly ? [.. legs.Where(l => l.Type == ProcedureLegType.HoldToAltitude)] : legs;
         legs =
         [

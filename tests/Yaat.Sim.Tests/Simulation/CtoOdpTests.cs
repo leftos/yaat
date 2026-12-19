@@ -509,6 +509,48 @@ public class CtoOdpTests
         Assert.Equal(["ILA", "MYV"], climb.DepartureRoute.Select(t => t.Name));
     }
 
+    /// <summary>
+    /// KTVY runway 17: the heading 337 meets the OGD R-197 line at or past STACO, so the aircraft proceeds direct to STACO, crosses
+    /// it and hands over without overshooting it to turn back onto the course.
+    /// </summary>
+    [Theory]
+    [InlineData("C172")]
+    [InlineData("B738")]
+    public void Tvy17_InterceptAtOrInsideStaco_ProceedsDirectToStaco_AndHandsOver(string type)
+    {
+        string spawnClass = (type == "C172") ? "S P" : "L J";
+        AircraftState ac = Spawn("KTVY", $"I {spawnClass} 17 OGD {type}");
+        Assert.True(Cto(ac, "CTO ODP17", null).Success);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.Equal([ProcedureLegType.HeadingToIntercept, ProcedureLegType.CourseToFix], legs.Select(l => l.Type));
+        Assert.Equal("STACO", legs[1].FixName);
+        (double lat, double lon) staco =
+            NavigationDatabase.Instance.GetFixPosition("STACO") ?? throw new InvalidOperationException("STACO missing from navdata");
+        var fix = new LatLon(staco.lat, staco.lon);
+        double declination = RadialConversion.Declination(NavigationDatabase.Instance, "OGD", null, fix);
+        TrueHeading course = new MagneticHeading(17).ToTrue(declination);
+        double minDistance = double.MaxValue;
+        double maxPast = double.MinValue;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            _ => { },
+            aircraft =>
+            {
+                minDistance = Math.Min(minDistance, GeoMath.DistanceNm(aircraft.Position, fix));
+                if (ProcedureOf(aircraft) is not null)
+                {
+                    maxPast = Math.Max(maxPast, GeoMath.AlongTrackDistanceNm(aircraft.Position, fix, course));
+                }
+            },
+            2400
+        );
+
+        _output.WriteLine($"{type}: min distance to STACO {minDistance:F2} NM, max along-track past it {maxPast:F2} NM");
+        Assert.True(minDistance < 0.5, $"closest to STACO {minDistance:F2} NM");
+        Assert.True(maxPast <= 0.5, $"flew {maxPast:F2} NM past STACO on course 017 before the CF leg sequenced");
+    }
+
     [Fact]
     public void SanJose30L_FliesTheHeadingThenTheCourseToOakland()
     {
