@@ -62,7 +62,8 @@ public sealed partial class DepartureProcedurePhase
     /// knots; null when none binds. A crossing that would clear the phase chain holding the limit (airborne in the takeoff, or in
     /// the initial climb with no departure route pending: either phase clears for a crossing) meets the limit in force at any
     /// fix. Otherwise a fix ending a procedure leg meets the lowest limit still in force from the active leg (the first, before
-    /// the procedure starts) up to and including that leg, as the procedure would hold it, and a fix on the route after the
+    /// the procedure starts) up to and including that leg, and the leg after the fix counts too when its lower limit is in force
+    /// on arrival (the phase slows to it before the fix), as the procedure would hold it, and a fix on the route after the
     /// procedure meets none: the limit held as the ceiling caps the speed until it releases (AIM 5-2-9.h.11 forbids amending the
     /// limit, not a restriction beyond it).
     /// </summary>
@@ -81,9 +82,9 @@ public sealed partial class DepartureProcedurePhase
         };
 
     /// <summary>
-    /// The lowest limit from the active leg up to the leg ending at <paramref name="fixName"/> that this phase would hold before
-    /// the fix (<see cref="HeldBeforeTheFix"/>); none once a lateral instruction took the aircraft off the procedure or the
-    /// procedure handed over, which released every limit.
+    /// The lowest limit from the active leg up to the leg ending at <paramref name="fixName"/>, and on the leg after it when its
+    /// lower limit is in force on arrival, that this phase would hold before the fix (<see cref="HeldBeforeTheFix"/>); none once
+    /// a lateral instruction took the aircraft off the procedure or the procedure handed over, which released every limit.
     /// </summary>
     private int? LowestLimitUpTo(AircraftState aircraft, string fixName)
     {
@@ -104,6 +105,11 @@ public sealed partial class DepartureProcedurePhase
     private bool HeldBeforeTheFix(PhaseContext ctx, int index, ProcedureSpeedLimit limit) =>
         (index == _legIndex) ? (!ActiveLimitEnded(ctx, Legs[index], limit)) : InForceOnArrival(ctx, Legs[index], limit);
 
+    /// <summary>
+    /// The lowest limit from <paramref name="from"/> up to the leg ending at <paramref name="fixName"/> for which
+    /// <paramref name="inForce"/> holds, and the limit of the leg after the fix when it is lower and
+    /// <paramref name="inForce"/> holds for it too; null when none binds or the fix is not on <paramref name="legs"/>.
+    /// </summary>
     private static int? LowestLimitUpTo(List<ProcedureLeg>? legs, int from, string fixName, Func<int, ProcedureSpeedLimit, bool> inForce)
     {
         if ((legs is null) || (from >= legs.Count))
@@ -121,7 +127,22 @@ public sealed partial class DepartureProcedurePhase
             }
         }
 
-        return lowest;
+        return NextLegLimitAfter(legs, to, lowest, inForce);
+    }
+
+    /// <summary>
+    /// <paramref name="lowest"/> lowered to the limit of the leg after <paramref name="to"/> when that limit is lower and
+    /// <paramref name="inForce"/> holds for it (the phase slows to it before the fix ending leg <paramref name="to"/>); unchanged
+    /// when the fix is not on <paramref name="legs"/> or no later leg qualifies.
+    /// </summary>
+    private static int? NextLegLimitAfter(List<ProcedureLeg> legs, int to, int? lowest, Func<int, ProcedureSpeedLimit, bool> inForce)
+    {
+        if ((to < 0) || ((to + 1) >= legs.Count) || (legs[to + 1].SpeedLimit is not { } next))
+        {
+            return lowest;
+        }
+
+        return ((next.MaxKias < (lowest ?? int.MaxValue)) && inForce(to + 1, next)) ? next.MaxKias : lowest;
     }
 
     /// <summary>

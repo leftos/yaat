@@ -528,6 +528,48 @@ public sealed class OdpClimbHoldTests
     }
 
     [Theory]
+    [InlineData("H270, CFIX SFO 034 115")]
+    [InlineData("H270, SPD 115")]
+    public void SpeedAboveTheLimit_AfterAHeadingInATypedBlock_IsAccepted_TheHeadingReleasedTheLimit(string block)
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        (AircraftState ac, DepartureProcedurePhase phase) = InstallThreeLegs(engine, "OCH22", 110, 120);
+        engine.TickOneSecond();
+        Assert.Equal(110, phase.SpeedLimitKts);
+
+        CommandResult result = engine.SendCommand(ac.Callsign, block);
+
+        Assert.True(result.Success, result.Message);
+        Assert.DoesNotContain(warnings, w => w.Contains("speed limit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TypedBlockRefusedAfterTheHeading_LeavesTheRealProcedureAndItsLimit()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        (AircraftState ac, DepartureProcedurePhase phase) = InstallThreeLegs(engine, "OCH24", 110, 120);
+        engine.TickOneSecond();
+        Assert.Equal(110, phase.SpeedLimitKts);
+        bool hadPendingRoute = phase.PendingRoute is not null;
+
+        CommandResult result = engine.SendCommand(ac.Callsign, "H270, SPD 115, CFIX ZZZZZ 034 115");
+
+        Assert.False(result.Success, $"the block with an unknown crossing fix was accepted: {result.Message}");
+        Assert.Equal(110, phase.SpeedLimitKts);
+        Assert.Same(phase, ac.Phases!.CurrentPhase);
+        if (hadPendingRoute)
+        {
+            Assert.NotNull(phase.PendingRoute);
+        }
+
+        Assert.Empty(warnings);
+    }
+
+    [Theory]
     [InlineData(ProcedureSpeedLimitEnd.LegEnd, null, 4_000, 115, 110)]
     [InlineData(ProcedureSpeedLimitEnd.Altitude, null, 2_000, 115, 110)]
     [InlineData(ProcedureSpeedLimitEnd.Altitude, null, 4_000, 115, null)]
@@ -575,6 +617,36 @@ public sealed class OdpClimbHoldTests
         if (bindingLimit is { } limit)
         {
             Assert.False(result.Success, $"a crossing at SFO at {speed} above the {limit} KIAS limit was accepted");
+            Assert.Equal($"Unable, departure procedure speed limit {limit} knots", result.Message);
+        }
+        else
+        {
+            Assert.True(result.Success, result.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData(1_200, 120, 90)]
+    [InlineData(1_200, 90, null)]
+    [InlineData(3_500, 120, null)]
+    public void CrossingSpeed_AtTheHoldFix_MeetsTheInHoldLimitTheAircraftSlowsToBeforeIt(int altitude, int speed, int? bindingLimit)
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase _) = Install(
+            engine,
+            "OCH23",
+            holdLegOnly: false,
+            holdLimit: new ProcedureSpeedLimit(90, ProcedureSpeedLimitEnd.InHold, null),
+            altitude
+        );
+        engine.TickOneSecond();
+
+        CommandResult result = engine.SendCommand(ac.Callsign, $"CFIX {Fix} 034 {speed}");
+
+        _output.WriteLine($"CFIX {Fix} at {altitude} ft, {speed}: {result.Success} {result.Message}");
+        if (bindingLimit is { } limit)
+        {
+            Assert.False(result.Success, $"a crossing at {Fix} at {speed} above the {limit} KIAS limit was accepted");
             Assert.Equal($"Unable, departure procedure speed limit {limit} knots", result.Message);
         }
         else
