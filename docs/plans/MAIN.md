@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (41/76 done)
+### 1 Defects (42/76 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -979,12 +979,11 @@
 - [ ] YAAT-3925 The departure procedure starts at field elevation + 400 ft, not 400 ft above the departure end of the runway
 - [ ] YAAT-3929 Textual ODP extractor: split a runway head merged into the previous sentence (0S9 'Rwy 9, 300-1 Rwy 27, ...')
 - [ ] YAAT-3944 A CFIX speed issued in a climb hold restores the hold's 310 kt ceiling after the hold ends
-- [/] YAAT-3945 Textual ODP: fly a fix-less radial CA/CI leg along the navaid's radial, not a line through the leg's start · release vNext
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
-- [ ] YAAT-3962 Textual ODP parser: read 'NAV1 R-nnn/NAV2 R-mmm' as an intersection fix, not a second leg (KRIV 32) · release vNext
-- [ ] YAAT-3963 Textual ODP parser: read 'NAV R-a CW R-b' altitude sectors as crossing restrictions, not course legs (KTTD) · release vNext
-- [ ] YAAT-3964 Textual ODP parser: read 'at the NAV R-nnn turn' as a turn point and keep LAX 25L/R's turbojet and non-turbojet branches apart · release vNext
+- [/] YAAT-3962 Textual ODP parser: read 'NAV1 R-nnn/NAV2 R-mmm' as an intersection fix, not a second leg (KRIV 32) · release vNext
+- [/] YAAT-3963 Textual ODP parser: read 'NAV R-a CW R-b' altitude sectors as crossing restrictions, not course legs (KTTD) · release vNext
+- [/] YAAT-3964 Textual ODP parser: read 'at the NAV R-nnn turn' as a turn point and keep LAX 25L/R's turbojet and non-turbojet branches apart · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
