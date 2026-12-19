@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3951 — vStrips header Find button placement</title>
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("JetBrainsMono-Regular.ttf") format("truetype"); }
+  body { margin: 0; padding: 16px 12px 32px; background: #141518; color: #ddd; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .intro { margin: 0 0 18px; color: #aaa; max-width: 1100px; }
+  section.lane { margin: 0 0 22px; width: 1560px; }
+  section.lane h2 { font-size: 15px; margin: 0 0 6px; color: #fff; }
+  .header { position: relative; width: 1560px; height: 56px; overflow: hidden; background: #252629; outline: 1px solid #333; }
+  .header > img.bg { position: absolute; left: 0; top: 0; width: 1560px; height: 56px; display: block; }
+  .shifted { position: absolute; left: 0; top: 0; height: 56px; background: #252629; overflow: hidden; }
+  .shifted img { position: absolute; top: 0; display: block; width: 1560px; height: 56px; }
+  /* Matches the zoom buttons as rendered: 32x26, 1px #3A3B3D border, #505153 fill, radius 3, JetBrains Mono 13, white. */
+  .find-btn { position: absolute; box-sizing: border-box; height: 26px; min-width: 32px; padding: 0 8px; top: 15px;
+    background: #505153; border: 1px solid #3A3B3D; border-radius: 3px; color: #FFFFFF;
+    font: 13px/1 "JetBrains Mono", Consolas, monospace; display: flex; align-items: center; justify-content: center; }
+  .find-btn svg { display: block; }
+  .find-btn.new { box-shadow: 0 0 0 2px #FFD70000; }
+  .caption { margin: 6px 0 0; color: #bbb; }
+  .callout { position: absolute; top: 44px; height: 0; border-top: 2px solid #FFD700; }
+  section.today .header { }
+</style>
+</head>
+<body>
+<h1>YAAT-3951 — where the vStrips header's Find button goes</h1>
+<p class="intro">Each lane is the real vStrips header (cropped 1:1 from docs/user-guide/img/flight-strips.png) with a Find button drawn in that option's place, styled as the zoom buttons (32&times;26, #505153 fill, #3A3B3D border, radius 3, JetBrains Mono 13). A yellow underline marks the new button. In every option a tap runs the Ctrl+F action and opens the find bar.</p>
+
+<section class="lane" id="lane-a" data-lane="a">
+  <h2>A — magnifier button left of the zoom buttons</h2>
+  <div class="header">
+    <img class="bg" src="header-today.png" alt="vStrips header">
+    <div class="find-btn" style="left:1298px; width:32px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="5.8" cy="5.8" r="4.3" fill="none" stroke="#FFFFFF" stroke-width="1.6"/><path d="M9 9 L12.8 12.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    <div class="callout" style="left:1298px; width:32px"></div>
+  </div>
+  <p class="caption">A 32&times;26 magnifier-glyph button, 2&nbsp;px left of the zoom &minus; button, inside the zoom group; a tap opens the find bar.</p>
+</section>
+
+<section class="lane" id="lane-b" data-lane="b">
+  <h2>B — "FIND" text button left of the zoom buttons</h2>
+  <div class="header">
+    <img class="bg" src="header-today.png" alt="vStrips header">
+    <div class="find-btn" style="left:1281px; width:49px">FIND</div>
+    <div class="callout" style="left:1281px; width:49px"></div>
+  </div>
+  <p class="caption">A 49&times;26 button reading FIND, in the zoom buttons' font, 2&nbsp;px left of the zoom &minus; button; a tap opens the find bar.</p>
+</section>
+
+<section class="lane" id="lane-c" data-lane="c">
+  <h2>C — magnifier button at the left end, before the facility button and bay bar</h2>
+  <div class="header">
+    <img class="bg" src="header-today.png" alt="vStrips header">
+    <div class="shifted" style="width:1190px"><img src="header-today.png" alt="" style="left:36px"></div>
+    <div class="find-btn" style="left:4px; width:32px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="5.8" cy="5.8" r="4.3" fill="none" stroke="#FFFFFF" stroke-width="1.6"/><path d="M9 9 L12.8 12.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    <div class="callout" style="left:4px; width:32px"></div>
+  </div>
+  <p class="caption">A 32&times;26 magnifier-glyph button at the header's left edge; the OAK facility button and the bays move right by 36&nbsp;px; a tap opens the find bar.</p>
+</section>
+
+<section class="lane" id="lane-today" data-lane="today">
+  <h2>Today — the header with no Find button</h2>
+  <div class="header"><img class="bg" src="header-today.png" alt="vStrips header today"></div>
+  <p class="caption">The unmodified header crop, for comparison; Find is reachable only by Ctrl+F.</p>
+</section>
+</body>
+</html>

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Find;
+using Yaat.Client.Input;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Sim;
@@ -296,8 +297,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
         if (ctrl && (e.Key == Key.F))
         {
-            _findController.Open();
-            FindBar.FocusInput();
+            OpenFind();
             e.Handled = true;
             return true;
         }
@@ -323,6 +323,14 @@ public partial class VStripsView : UserControl, IFlightStripHost
         }
         return false;
     }
+
+    private void OpenFind()
+    {
+        _findController.Open();
+        FindBar.FocusInput();
+    }
+
+    private void OnFindButtonClick(object? sender, RoutedEventArgs e) => OpenFind();
 
     // ── Sticky-bottom scroll ─────────────────────────────────────
 
@@ -752,12 +760,12 @@ public partial class VStripsView : UserControl, IFlightStripHost
     private FlightStripControl? _pressedStripView;
     private DragState _dragState;
 
-    // True once a move of the current press or drag has reported the held left
-    // button. A real mouse's moves carry it, and moves that stop carrying it
-    // mean the release was lost; the touch-display Mac's emulated finger
-    // moves never carry it. Reset where a press is recorded and where the
-    // press or drag ends.
-    private bool _heldFlagSeen;
+    // Tracks whether a move of the current press or drag has reported the held
+    // left button, so a move that drops it means the release was lost; the
+    // touch-display Mac's emulated finger moves never carry it. See
+    // HeldButtonLatch. Mutable struct field: never readonly, never copied into
+    // a local. Reset where a press is recorded and where the press or drag ends.
+    private HeldButtonLatch _heldButton;
 
     // The pointer whose press on empty rack space is still a tap (it has not
     // travelled past the drag threshold and its long-press has not fired), and
@@ -845,7 +853,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _dragState = DragState.Pressed;
         _draggingStrip = strip;
         _pressPointerId = e.Pointer.Id;
-        _heldFlagSeen = false;
+        _heldButton.Reset();
     }
 
     /// <summary>
@@ -972,7 +980,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         {
             return;
         }
-        if (ReleasedElsewhere(e.GetCurrentPoint(this).Properties))
+        if (_heldButton.ReleasedElsewhere(e.GetCurrentPoint(this).Properties))
         {
             // This gesture's earlier moves reported the held left button and
             // this one does not: it was released elsewhere (e.g. another
@@ -1002,7 +1010,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
             return;
         }
         PointerPointProperties props = e.GetCurrentPoint(this).Properties;
-        if (ReleasedElsewhere(props))
+        if (_heldButton.ReleasedElsewhere(props))
         {
             // This press's earlier moves reported the held left button and
             // this one does not (rare: e.g. the release was lost to another
@@ -1023,20 +1031,6 @@ public partial class VStripsView : UserControl, IFlightStripHost
         }
 
         StartPointerDrag(e, strip);
-    }
-
-    /// <summary>
-    /// True when the current gesture's moves have reported the held left button
-    /// and this one does not — its release happened somewhere we never saw. A
-    /// gesture that has never reported the button is the touch-display Mac's
-    /// emulated finger drag, whose moves carry no button flag, so it keeps
-    /// going. Latches <see cref="_heldFlagSeen"/> at the first move that reports
-    /// the button.
-    /// </summary>
-    private bool ReleasedElsewhere(PointerPointProperties props)
-    {
-        _heldFlagSeen |= props.IsLeftButtonPressed;
-        return (!props.IsLeftButtonPressed) && _heldFlagSeen;
     }
 
     /// <summary>
@@ -1301,7 +1295,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // Idle before releasing capture: our Capture(null) echoes a
         // PointerCaptureLost, whose handler must see the drag as already over.
         _dragState = DragState.Idle;
-        _heldFlagSeen = false;
+        _heldButton.Reset();
         _dragPointer?.Capture(null);
         _dragPointer = null;
 
@@ -1558,7 +1552,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
             return;
         }
         _dragState = DragState.Idle;
-        _heldFlagSeen = false;
+        _heldButton.Reset();
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.LogInformation("Strip drag cancelled: strip={StripId}", _draggingStrip?.Id);
@@ -2445,7 +2439,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     {
         _pressPointerId = null;
         _emptyRackTapPointerId = null;
-        _heldFlagSeen = false;
+        _heldButton.Reset();
         if (_dragState != DragState.Pressed)
         {
             return;

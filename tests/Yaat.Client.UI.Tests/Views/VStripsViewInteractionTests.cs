@@ -1004,6 +1004,31 @@ public class VStripsViewInteractionTests
     }
 
     [AvaloniaFact]
+    public void FindButton_InTheZoomGroupLeftOfZoomOut_OpensTheFindBar()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        (Window _, VStripsView? view) = BootView(vm);
+
+        Button? button = view.FindControl<Button>("FindButton");
+        Assert.NotNull(button);
+        StackPanel parent = Assert.IsType<StackPanel>(button.Parent);
+        Assert.Same(button, parent.Children[0]);
+        Button zoomOut = Assert.IsType<Button>(parent.Children[1]);
+        Assert.Equal("Zoom out", ToolTip.GetTip(zoomOut));
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Find button size: {button.Bounds.Width}x{button.Bounds.Height}; zoom out size: {zoomOut.Bounds.Width}x{zoomOut.Bounds.Height}"
+        );
+        Assert.Equal(zoomOut.Bounds.Height, button.Bounds.Height);
+        Assert.Equal(zoomOut.Bounds.Width, button.Bounds.Width);
+        Assert.True(view.FindController.IsVisible);
+        Assert.True(view.FindBar.IsKeyboardFocusWithin);
+    }
+
+    [AvaloniaFact]
     public async Task Find_IsScopedToSelectedBay_AndRefreshesOnBaySwitch()
     {
         (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();

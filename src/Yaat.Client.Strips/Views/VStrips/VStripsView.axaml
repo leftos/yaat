@@ -310,8 +310,20 @@
       <!-- Zoom controls scale the racks area (not the header) via a
                  LayoutTransformControl. Min 0.5, max 1.5, 0.1 steps. Sits to
                  the left of the trash can so pointer travel from the bays to
-                 the zoom +/- is shorter than the reach to the trash. -->
+                 the zoom +/- is shorter than the reach to the trash.
+                 The Find button (same as Ctrl+F) leads the group. -->
       <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,4,0" Spacing="2">
+        <Button x:Name="FindButton" Padding="8,4" MinWidth="32" ToolTip.Tip="Find (Ctrl+F)" Click="OnFindButtonClick">
+          <Path
+            Width="14"
+            Height="14"
+            Margin="0,2"
+            Stroke="White"
+            StrokeThickness="1.6"
+            StrokeLineCap="Round"
+            Data="M 1.5 5.8 A 4.3 4.3 0 1 1 10.1 5.8 A 4.3 4.3 0 1 1 1.5 5.8 Z M 9 9 L 12.8 12.8"
+          />
+        </Button>
         <Button
           Content="−"
           Padding="8,4"

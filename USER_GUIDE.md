@@ -1936,6 +1936,7 @@ Across the top of every strip view:
 
 - **Facility button** (leftmost) — shows the current facility's short ID (e.g. `OAK`); hover for the full name. Click to switch this view to another accessible facility in place. Equivalent to CRC's leftmost facility indicator.
 - **Bay buttons** — one per bay accessible from the position. **Own** bays render filled in neutral grey; **external** bays (linked from a sibling facility, e.g. a tower's parent TRACON) render with a thin outlined style and an **↗** suffix in context menus. When there are more bays than fit the window, the bay strip **scrolls horizontally under the mouse wheel** (vertical or tilt) — including mid-drag, so a strip can be dropped on a bay button that's scrolled out of view.
+- **Find button** (magnifier, left of the zoom controls; tooltip "Find (Ctrl+F)") — opens the find bar like Ctrl+F, for touch or mouse use.
 - **Zoom controls** (− / % / +) — scales the racks area without affecting the header. Range 50%–150% in 10% steps; default 80% fits two racks comfortably on a 1080p screen.
 - **Trash zone** — drop a strip on the red bin to delete it.
 - **Printer** button — a printer icon that opens the printer modal (see below). Bound to **Tab** as well. A red badge on its corner shows how many strips are waiting in each printer as `departures/arrivals` (e.g. `3/0`), matching CRC; the badge hides when both queues are empty.
@@ -2079,7 +2080,7 @@ Strip printing is driven by the server based on student position type:
 | Ctrl+Shift+S | Add a handwritten separator (cycle styles afterwards with Ctrl+Shift+→) |
 | Delete / Backspace | Delete selected strip |
 
-**Find (Ctrl+F).** Press **Ctrl+F** to open a find bar in the top-right; matching strips are outlined in cyan and the view scrolls to the current match. The search covers every visible field — callsign, route, remarks, beacon, annotations — not just the callsign, and is scoped to the bay you're viewing.
+**Find (Ctrl+F).** Press **Ctrl+F**, or tap the **Find** button in the header, to open a find bar in the top-right; matching strips are outlined in cyan and the view scrolls to the current match. The search covers every visible field — callsign, route, remarks, beacon, annotations — not just the callsign, and is scoped to the bay you're viewing.
 
 **Sticky bottom.** If you're scrolled to the bottom of a rack when a new strip arrives, the view stays pinned to the bottom so the newest strip stays visible. Scroll up to review older strips and the view stays where you left it.
 

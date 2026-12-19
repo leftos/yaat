@@ -10,6 +10,7 @@
 - In vStrips, holding the left mouse button still on a strip or empty rack for half a second opens its menu, as a long-press does on touch.
 - In vStrips, a tap or click on empty rack space clears the selected strip.
 - A trackpad pinch over vStrips zooms the racks, as the two-finger pinch does on a touch screen.
+- A Find button left of the vStrips zoom buttons opens the find bar, for touch screens without a keyboard.
 
 ### Fixed
 
