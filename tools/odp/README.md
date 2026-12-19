@@ -176,6 +176,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | climb to airway MEA for direction of flight direct YAK | "for direction/route of flight" before a leg qualifies the altitude; it is not on course |
 | NAV R-NNN to NAV, NAV R-NNN inbound, NAV R-NNN direct NAV | `CF` course NNN+180 to the navaid |
 | NAV R-NNN to ALT, no fix | `CA` |
+| a speed note "until established direct NAV" with a no-fix leg on NAV's radial before it | the last such leg in the current branch flies inbound (course = radial + 180) and holds the speed limit; it does not fire when the search back first reaches a leg whose fix is NAV (a direct leg to NAV keeps the limit), and it matches case-insensitively |
 | NAV R-NNN to NAV nn DME | `CD` |
 | a radial named again ("intercept TFD R-063, then via R-063 to TFD") | the same leg |
 | NNN° bearing from / on course NNN° | `CF` course NNN, ended by the fix that follows; "bearing to NDB" ends at the NDB |

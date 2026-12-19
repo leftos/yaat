@@ -157,6 +157,35 @@ public class CtoOdpTests
     }
 
     [Fact]
+    public void Lander22_InterceptsTheRiwRadialInbound()
+    {
+        AircraftState ac = Spawn("KLND", "I S P 22 RIW");
+
+        CommandResult result = Cto(ac, "CTO ODP22", null);
+
+        Assert.True(result.Success, result.Message);
+        AssertLeg(Assert.Single(Climb(ac).DepartureProcedureLegs!), ProcedureLegType.CourseToAltitude, 40, 8500, TurnDirection.Right);
+    }
+
+    [Fact]
+    public void Lander22_FlownTheOdp_ClosesOnRiwBeforeHandOver()
+    {
+        AircraftState ac = Spawn("KLND", "I S P 22 RIW");
+        Assert.True(Cto(ac, "CTO ODP22", null).Success);
+        (double lat, double lon) riw =
+            NavigationDatabase.Instance.GetFixPosition("RIW") ?? throw new InvalidOperationException("RIW missing from navdata");
+        var target = new LatLon(riw.lat, riw.lon);
+        var distances = new List<double>();
+
+        FlyUntilTheProcedureHandsOver(ac, _ => { }, aircraft => distances.Add(GeoMath.DistanceNm(aircraft.Position, target)), 1200);
+
+        Assert.True(
+            distances[^1] < distances[^31],
+            $"distance at hand-over {distances[^1]:F1} NM is not less than 30 ticks earlier {distances[^31]:F1} NM"
+        );
+    }
+
+    [Fact]
     public void Mer31_FlownPastTheVaAltitude_TurnsRightOnCourseToFra()
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");

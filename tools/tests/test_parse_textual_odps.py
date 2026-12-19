@@ -79,6 +79,9 @@ O41_36 = "Rwy 36, climbing left turn via heading 320\u00b0 and ILA R-145 to ILA 
 O41_18 = "Rwy 18, climb heading 185\u00b0 and ILA R-151 to EMBER INT/ILA 48 DME before proceeding on course."
 ACV_1 = "Rwys 1, 32, climbing left turn to intercept ACV R-250 to HOCUT INT and continue climb to MEA on V27."
 C80_12 = "Rwys 12, 30, use AVENAL DEPARTURE."
+LND_22 = (
+    "Rwy 22, climbing right turn to intercept RIW VOR R-220 to 8500 before proceeding on course. Do not exceed 240K until established direct RIW VOR."
+)
 
 
 def test_climb_heading_to_altitude_before_turning_is_a_va_then_on_course() -> None:
@@ -124,6 +127,56 @@ def test_two_heading_legs_joined_by_then() -> None:
 def test_climbing_turn_direct_navaid_at_or_above_mea() -> None:
     assert _legs("14L", NUQ_14L) == [{"type": "DF", "turn": "R", "fix": {"ident": "OSI"}, "altitude": _alt("MEA")}]
     assert odps.parse_clause("14L", NUQ_14L, None, None)["on_course"] is True
+
+
+def test_until_established_direct_turns_the_fix_less_radial_leg_inbound() -> None:
+    legs = _legs("22", LND_22)
+    assert len(legs) == 1
+    leg = legs[0]
+    fields = ("type", "turn", "course", "navaid", "radial", "speed_max_kias")
+    assert tuple(leg[key] for key in fields) == ("CA", "R", 40, "RIW", 220, 240)
+
+
+def test_radial_intercept_without_the_direct_note_stays_outbound() -> None:
+    text = "Rwy 22, climbing right turn to intercept RIW VOR R-220 to 8500 before proceeding on course."
+    assert [leg["course"] for leg in _legs("22", text)] == [220]
+
+
+def test_established_direct_another_navaid_leaves_the_course() -> None:
+    text = LND_22.replace("direct RIW VOR", "direct DNW VOR")
+    assert [leg["course"] for leg in _legs("22", text)] == [220]
+
+
+def test_established_direct_after_a_direct_leg_to_the_navaid_leaves_the_radial_leg_outbound() -> None:
+    text = (
+        "Rwy 22, climbing right turn to intercept RIW VOR R-220 to 8500, then climbing right turn direct RIW VOR "
+        "before proceeding on course. Do not exceed 240K until established direct RIW VOR."
+    )
+    legs = _legs("22", text)
+    assert [leg["type"] for leg in legs] == ["CA", "DF"]
+    assert (legs[0]["course"], legs[0].get("speed_max_kias")) == (220, None)
+    assert (legs[1]["fix"], legs[1].get("speed_max_kias")) == ({"ident": "RIW"}, 240)
+
+
+def test_established_direct_is_read_case_insensitively() -> None:
+    text = LND_22.replace("until established direct", "Until Established Direct")
+    assert [leg["course"] for leg in _legs("22", text)] == [40]
+
+
+def test_established_direct_leaves_a_radial_leg_ending_at_a_fix_alone() -> None:
+    text = "Rwy 1, climbing left turn to intercept RIW VOR R-250 to HOCUT INT. Do not exceed 240K until established direct RIW VOR."
+    legs = _legs("1", text)
+    assert len(legs) == 1
+    assert (legs[0]["type"], legs[0]["course"], legs[0]["fix"]["ident"]) == ("CF", 250, "HOCUT")
+
+
+def test_established_direct_turns_a_branch_leg_from_the_branch_direction_to_inbound() -> None:
+    text = "Rwy 9, climb heading 092\u00b0 to 2000. Eastbound aircraft climb on ABC R-090 to 5000."
+    clause = odps.parse_clause("9", text, None, None)
+    assert any("branch" in note for note in clause["notes"])
+    assert [leg.get("course") for leg in _legs("9", text)] == [None, 90]
+    legs = _legs("9", text + " Do not exceed 240K until established direct ABC VOR.")
+    assert [(leg.get("course"), leg.get("speed_max_kias")) for leg in legs] == [(None, None), (270, 240)]
 
 
 def test_heading_and_inbound_radial_then_climb_in_holding_pattern() -> None:

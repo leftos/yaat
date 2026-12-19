@@ -580,6 +580,7 @@ DIRECTION_NAMED_RE = (
 ESTABLISHED_RE = re.compile(
     rf"established\s+on\s+(?:the\s+)?(?:{IDENT}\s+)?(?:{NAVTYPE}\s+)?R-?(?P<r>\d{{3}})(?:\s+(?P<dir>{DIRECTION_WORD}\s?bound))?", re.I
 )
+ESTABLISHED_DIRECT_RE = re.compile(r"\bestablished\s+direct\s+(?P<nav>(?-i:[A-Z]{2,4}))\b", re.I)
 COMPASS_BEARINGS = {"n": 0, "ne": 45, "e": 90, "se": 135, "s": 180, "sw": 225, "w": 270, "nw": 315}
 SHARED_TAIL_RE = re.compile(r"\u2026[\s.,]*(?P<second>\u2026)|(?P<all>\ball\s+aircraft\b)", re.I)  # in a normalised body ("thence.... ...")
 DANGLING_THENCE_RE = re.compile(r"\bthence\s*(?:\u2026\s*)*[,.;]?\s*$", re.I)
@@ -981,10 +982,31 @@ def _established_leg(state: ClauseState, established: re.Match[str]) -> tuple[bo
     return False, None
 
 
+def _established_direct_leg(state: ClauseState, nav: str) -> dict[str, Any] | None:
+    """ "until established direct RIW VOR": the fix-less leg on that navaid's radial, turned inbound.
+
+    The leg's course becomes the radial reversed and the speed limit holds on it. A leg to the navaid itself, or
+    no match in the current branch, leaves the leg alone."""
+    for leg in reversed(state.legs[state.branch_start :]):
+        fix = leg["fix"]
+        if fix is not None and fix["ident"] == nav:
+            return None
+        if fix is None and leg["navaid"] == nav and leg["radial"] is not None:
+            leg["course"] = (leg["radial"] + HALF_CIRCLE) % FULL_CIRCLE
+            leg.pop("_branch_direction", None)
+            return leg
+    return None
+
+
 def _speed_leg(state: ClauseState, until: str | None) -> dict[str, Any] | None:
     """The leg (or heading range) a speed limit holds on."""
     if re.search(r"\bturn\b", until or "", re.I) and state.heading_range is not None and state.heading_range["leg"] == len(state.legs):
         return state.heading_range  # "maintain 210 KIAS until completion of turn": the turn is the heading range
+    direct = ESTABLISHED_DIRECT_RE.search(until or "")
+    if direct is not None:
+        leg = _established_direct_leg(state, direct["nav"])
+        if leg is not None:
+            return leg
     established = ESTABLISHED_RE.search(until or "")
     if established is not None:
         found, leg = _established_leg(state, established)
