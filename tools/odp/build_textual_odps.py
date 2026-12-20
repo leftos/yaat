@@ -1403,6 +1403,20 @@ def _h_climb_to_assigned(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+def _h_cross_to_mea(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "to FIX INT to MEA for route of flight before proceeding on course": a crossing at the last leg's fix at or above
+    the MEA, the climb to the MEA kept as the clause's floor."""
+    leg = state.legs[-1] if len(state.legs) > state.branch_start else None
+    fix = (leg["fix"] or {}).get("ident") if leg is not None else None
+    prefix = match.string[: match.start()].rstrip()
+    if (fix is None) or not re.search(rf"\bto\s+{re.escape(fix)}(?:\s+INT)?$", prefix, re.I):
+        return False
+    state.note("climb_to", "MEA")
+    state.note("cross", {"fix": fix, "at_or_above": "MEA"})
+    _mark_on_course(state)
+    return True
+
+
 def _h_expect_vectors(state: ClauseState, match: re.Match[str]) -> bool:
     state.note("expect_radar_vectors", match["ev"].strip() or True)
     return True
@@ -1769,6 +1783,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
         ),
         (rf"continue\s+climb(?:ing)?\s+to\s+(?:{_alt('ca')}|assigned\s+altitude)\s+(?:on|via)\s+(?P<awy>{AIRWAY})", _h_climb_on_airway),
         (r"(?:climb\s+and\s+)?maintain\s+(?:ATC\s+)?assigned\s+altitude(?P<aa>)", _h_climb_to_assigned),
+        (r"to\s+MEA\s+for\s+route\s+of\s+flight\s+before\s+proceeding\s+on\s+course", _h_cross_to_mea),
         (
             (
                 rf"(?:continue\s+)?(?:climb(?:ing)?\s+)?(?:on\s+course\s+)?to\s+(?:(?:the\s+)?(?P<aa>{SYMBOLIC_ALTITUDE}|\d{{3,5}})\s+(?:or|of|for)\s+)?"

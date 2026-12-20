@@ -82,6 +82,22 @@ C80_12 = "Rwys 12, 30, use AVENAL DEPARTURE."
 LND_22 = (
     "Rwy 22, climbing right turn to intercept RIW VOR R-220 to 8500 before proceeding on course. Do not exceed 240K until established direct RIW VOR."
 )
+RXE_35 = "Rwy 35, climbing left turn on heading 165\u00b0 and IDA VOR/DME R-015 to RIGBY INT to MEA for route of flight before proceeding on course."
+RXE_17 = (
+    "Rwy 17, climbing right turn on heading 215\u00b0 and IDA VOR/DME R-015 to RIGBY INT to MEA for route of flight, if not at MEA "
+    "continue climb in RIGBY INT holding pattern (hold north, right turn, 195\u00b0 inbound) to cross RIGBY INT at or above MEA "
+    "before proceeding on course."
+)
+MCG_17 = (
+    "Rwy 17, climb on heading 167\u00b0 to 1700 then climbing left turn heading 021\u00b0,thence... ...climb to 4000 southeast bound on "
+    "MCG R-104. Aircraft southeast bound (079\u00b0 CW 119\u00b0) continue climb on course to MEA for route of flight. All others "
+    "reverse course on the MCG R-104 to MCG VORTAC, then continue climb on course to MEA for route of flight."
+)
+LOL_2 = (
+    "Rwy 2, climb to 6500 then climbing left turn direct LLC VORTAC, thence... ...climb in LLC VORTAC holding pattern (north, left "
+    "turn, 169\u00b0 inbound) to depart LLC VORTAC at or above 8800, continue climb on course to MEA or assigned altitude."
+)
+BDG_17 = "Rwy 17, climbing left turn heading 090\u00b0 to intercept DVC R-223 to DVC VORTAC, continue climb to MEA of intended route."
 
 
 def test_climb_heading_to_altitude_before_turning_is_a_va_then_on_course() -> None:
@@ -1632,6 +1648,40 @@ def test_a_second_crossing_at_a_fix_whose_leg_has_an_altitude_is_a_cross_note() 
     )
     assert clause["status"] == "parsed", clause["unparsed"]
     assert {"cross": {"fix": "MOG", "at_or_above": "MEA"}} in clause["notes"]
+
+
+# --- a climb to the MEA at the last leg's fix before proceeding on course is a crossing there ------------------------
+# RXE 35 is cycle 2612's only clause of this shape; RXE 17's text differs by ", if not at MEA ..." and is coded by the HA rule.
+
+
+def test_to_mea_at_the_last_leg_fix_before_proceeding_on_course_is_a_crossing() -> None:
+    clause = odps.parse_clause("35", RXE_35, None, None)
+    assert clause["status"] == "parsed", clause["unparsed"]
+    assert _sig(clause) == "VI(L) h165 | CF c15 IDAR15 >RIGBY +OC [climb_to,cross]"
+    assert {"cross": {"fix": "RIGBY", "at_or_above": "MEA"}} in clause["notes"]
+    assert {"climb_to": "MEA"} in clause["notes"]
+
+
+@pytest.mark.parametrize(
+    ("runway", "text"),
+    [
+        pytest.param("17", MCG_17, id="MCG-17"),
+        pytest.param("2", LOL_2, id="LOL-2"),
+        pytest.param("17", BDG_17, id="BDG-17"),
+        pytest.param("32", ACV_1, id="ACV-32"),
+        pytest.param("17", RXE_17, id="RXE-17"),
+    ],
+)
+def test_climb_to_mea_elsewhere_is_no_crossing(runway: str, text: str) -> None:
+    clause = odps.parse_clause(runway, text, None, None)
+    assert any(note.get("climb_to") == "MEA" for note in clause["notes"])
+    assert not any("cross" in note for note in clause["notes"])
+
+
+def test_rxe17_keeps_its_rigby_hold() -> None:
+    clause = odps.parse_clause("17", RXE_17, None, None)
+    legs = [leg for leg in _compact(clause["legs"]) if leg["type"] == "HA"]
+    assert legs == [{"type": "HA", "fix": {"ident": "RIGBY"}, "altitude": _alt("MEA"), "hold": {"inbound_course": 195, "turn": "R", "side": "N"}}]
 
 
 # --- fix round 1: VCOA legs, shared tails, ranges, heading legs before a direct fix, guards ---------------------------

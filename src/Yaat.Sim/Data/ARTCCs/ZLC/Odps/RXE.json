@@ -198,9 +198,49 @@
       "alternatives": [],
       "alternativeFixes": [],
       "groups": [],
-      "crossings": [],
+      "crossings": [
+        {
+          "fix": "RIGBY",
+          "atOrAbove": "MEA"
+        }
+      ],
       "routeAltitudes": [],
-      "minimumAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "RIGBY",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V21",
+              "toward": "DBS",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V21",
+              "toward": "IDA",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "IDA",
+              "mea": 7600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V365",
+              "toward": "SABAT",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
       "vcoa": null,
       "notes": [
         {

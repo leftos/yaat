@@ -245,6 +245,22 @@ public class OdpMeaFloorTests
     }
 
     [Fact]
+    public void Rexburg35_ViaV21Dbs_CrossingAtRigby_ResolvesTo7600()
+    {
+        OdpPath? viaDbs = Resolve("RXE", "35", ["RIGBY", "V21", "DBS"], null, out (string Symbol, string? Fix)? unknown);
+
+        Assert.NotNull(viaDbs);
+        Assert.Null(unknown);
+        Assert.Equal([new OdpResolvedCrossing("RIGBY", 7600)], viaDbs.Crossings);
+
+        OdpPath? viaSabat = Resolve("RXE", "35", ["RIGBY", "V365", "SABAT"], null, out unknown);
+
+        Assert.NotNull(viaSabat);
+        Assert.Null(unknown);
+        Assert.Equal([new OdpResolvedCrossing("RIGBY", 8000)], viaSabat.Crossings);
+    }
+
+    [Fact]
     public void ClimbsToMea_ReadsMeaFromSlashParts_AndIsFalseWithoutClimbTo()
     {
         OdpProcedure tcm = NavigationDatabase.Instance.Odps.For("TCM")!.ClausesFor("16")[0];
@@ -407,5 +423,155 @@ public class OdpMeaFloorTests
             "CTO ODP35 70",
             $"The runway 35 obstacle departure at {AirportOf(ac)} climbs to 7,600; climb and maintain 7,000 is below it"
         );
+    }
+
+    private const string Rxe35ViaV21DbsC172 = "I S P 35 RIGBY.V21.DBS C172";
+    private const string UnableAtRigby = "unable to cross RIGBY at or above 7,600, entering the hold at RIGBY to climb, leaving ";
+    private const string LeavingRigby = "leaving RIGBY at ";
+
+    /// <summary>
+    /// RXE 35 via V21 DBS crosses RIGBY at or above 7,600 and publishes no hold there. Put down to 6,800 a mile out, the C172
+    /// reaches RIGBY low, says so, and climbs in a hold there; it leaves the hold at RIGBY at or above 7,600, says so, and the
+    /// procedure hands over.
+    /// </summary>
+    [Fact]
+    public void Rexburg35_C172ArrivingLowAtRigby_ClimbsInAnUnplannedHold()
+    {
+        AircraftState ac = Spawn("KRXE", Rxe35ViaV21DbsC172);
+        Assert.True(Cto(ac, "CTO ODP35", 9000).Success);
+        ProcedureLeg cf = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.CourseToFix);
+        Assert.Equal("RIGBY", cf.FixName);
+        Assert.Equal(195.0, cf.CourseMagnetic);
+        var low = new LowAtRigby(6800, 1.0);
+
+        FlyUntilTheProcedureHandsOver(ac, low.Observe, 3600);
+
+        string said = string.Join(" | ", ac.PendingWarnings);
+        _output.WriteLine($"arrived {low.ArrivedFt:F0} ft, left {low.LeftFt:F0} ft {low.LeftNm:F2} NM from RIGBY: {said}");
+        Assert.True(low.ArrivedFt < 7600, $"arrived at RIGBY at {low.ArrivedFt:F0} ft");
+        ProcedureLeg hold = Assert.IsType<ProcedureLeg>(low.Hold);
+        Assert.True(hold.UnplannedCrossingHold);
+        Assert.Equal(ProcedureLegType.HoldToAltitude, hold.Type);
+        Assert.Equal("RIGBY", hold.FixName);
+        Assert.Equal(TurnDirection.Right, hold.Turn);
+        Assert.Equal(7600, hold.TargetAltitudeFt);
+        Assert.Null(hold.HoldLegMinutes);
+        Assert.True(hold.JoinsRouteAhead);
+        double cfTrueDeg = new MagneticHeading(cf.CourseMagnetic!.Value).ToTrue(ac.Declination).Degrees;
+        double inboundOff = GeoMath.AbsBearingDifference(hold.HoldInboundTrueDeg!.Value, cfTrueDeg);
+        Assert.True(inboundOff <= 3.0, $"hold inbound {hold.HoldInboundTrueDeg} is {inboundOff:F1} deg from the CF leg's true course {cfTrueDeg:F1}");
+        int unable = ac.PendingWarnings.FindIndex(w => w.StartsWith(UnableAtRigby, StringComparison.Ordinal));
+        int leaving = ac.PendingWarnings.FindIndex(w => w.StartsWith(LeavingRigby, StringComparison.Ordinal));
+        Assert.True(unable >= 0, said);
+        Assert.Equal(9000, low.HoldTargetFt);
+        Assert.EndsWith(" for 9,000.", ac.PendingWarnings[unable], StringComparison.Ordinal);
+        Assert.True(leaving > unable, said);
+        Assert.EndsWith(", proceeding on course.", ac.PendingWarnings[leaving], StringComparison.Ordinal);
+        Assert.True(low.LeftFt >= 7600, $"left the hold at {low.LeftFt:F0} ft");
+        Assert.True(low.LeftNm < 1.0, $"left the hold {low.LeftNm:F2} NM from RIGBY");
+        Assert.IsNotType<DepartureProcedurePhase>(ac.Phases!.CurrentPhase);
+    }
+
+    /// <summary>
+    /// RXE 35 via V21 DBS crosses RIGBY at or above 7,600: both the C172's and the B738's still-air climb are predicted at or
+    /// above 7,600 at RIGBY, so both takeoff clearances are accepted.
+    /// </summary>
+    [Fact]
+    public void Rexburg35_ViaV21Dbs_CrossingAtRigby_BothTypesPredictedToReachItAreCleared()
+    {
+        AircraftState c172 = Spawn("KRXE", Rxe35ViaV21DbsC172);
+        AircraftState b738 = Spawn("KRXE", "I L J 35 RIGBY.V21.DBS B738");
+        double? c172Ft = PredictedAtRigby(c172);
+        double? b738Ft = PredictedAtRigby(b738);
+        _output.WriteLine($"predicted at RIGBY: C172 {c172Ft:F0} ft, B738 {b738Ft:F0} ft");
+
+        Assert.NotNull(c172Ft);
+        Assert.True(c172Ft >= 7600, $"C172 predicted at {c172Ft:F0} ft at RIGBY");
+        CommandResult c172Cleared = Cto(c172, "CTO ODP35", null);
+        Assert.True(c172Cleared.Success, c172Cleared.Message);
+
+        Assert.NotNull(b738Ft);
+        Assert.True(b738Ft >= 7600, $"B738 predicted at {b738Ft:F0} ft at RIGBY");
+        CommandResult b738Cleared = Cto(b738, "CTO ODP35", null);
+        Assert.True(b738Cleared.Success, b738Cleared.Message);
+    }
+
+    private static double? PredictedAtRigby(AircraftState ac)
+    {
+        var request = OdpRequest.From(ac);
+        OdpProcedure clause = NavigationDatabase.Instance.Odps.For(request.Airport)!.ClausesFor("35")[0];
+        var path = OdpPath.Of(clause.Legs, clause.OnCourse, clause.OnCourseTurn);
+        var query = new OdpAltitudeQuery(["RIGBY", "V21", "DBS"], null, request.Airport)
+        {
+            ClimbsToMea = OdpMinimumAltitudes.ClimbsToMea(clause.Notes),
+        };
+        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown);
+        Assert.Null(unknown);
+        Assert.NotNull(resolved);
+        var odp = new OdpDeparture("35", null);
+        var start = OdpPredictionStart.At(request.Airport, odp.Runway, request.DeclinationDeg);
+        Assert.NotNull(start);
+        List<ProcedureLeg> legs = OdpClimbPerformance.PredictedLegs(clause, resolved, odp, start, request.Airport);
+        string type = AircraftState.NormalizedBaseType(request.AircraftType);
+        return OdpClimbPredictor.AltitudeAtCrossing(legs, start, type, AircraftCategorization.Categorize(type));
+    }
+
+    /// <summary>
+    /// Watches an RXE 35 flight toward RIGBY: puts it at <paramref name="lowFt"/> (when set) once within <paramref name="withinNm"/>
+    /// of RIGBY on the leg ending there, and records where the unplanned hold was first seen, its target, and where the leaving
+    /// call was made.
+    /// </summary>
+    private sealed class LowAtRigby(double? lowFt, double withinNm)
+    {
+        private bool _forced;
+        private LatLon? _rigby;
+
+        public double? ArrivedFt { get; private set; }
+        public double? HoldTargetFt { get; private set; }
+        public ProcedureLeg? Hold { get; private set; }
+        public double? LeftFt { get; private set; }
+        public double? LeftNm { get; private set; }
+
+        public void Observe(AircraftState ac)
+        {
+            if (ac.Phases!.CurrentPhase is DepartureProcedurePhase phase)
+            {
+                ObservePhase(ac, phase);
+            }
+
+            if ((LeftFt is null) && (_rigby is { } rigby) && ac.PendingWarnings.Any(w => w.StartsWith(LeavingRigby, StringComparison.Ordinal)))
+            {
+                LeftFt = ac.Altitude;
+                LeftNm = GeoMath.DistanceNm(ac.Position, rigby);
+            }
+        }
+
+        private void ObservePhase(AircraftState ac, DepartureProcedurePhase phase)
+        {
+            if ((Hold is null) && (phase.Legs.FirstOrDefault(l => l.UnplannedCrossingHold) is { } hold))
+            {
+                Hold = hold;
+                ArrivedFt = ac.Altitude;
+                HoldTargetFt = ac.Targets.TargetAltitude;
+            }
+
+            if (phase.ActiveLegIndex >= phase.Legs.Count)
+            {
+                return;
+            }
+
+            ProcedureLeg leg = phase.Legs[phase.ActiveLegIndex];
+            if ((leg.Type != ProcedureLegType.CourseToFix) || (leg.FixName != "RIGBY") || (leg.FixPosition is not { } fix))
+            {
+                return;
+            }
+
+            _rigby = fix;
+            if ((lowFt is { } low) && (!_forced) && (GeoMath.DistanceNm(ac.Position, fix) < withinNm))
+            {
+                ac.Altitude = low;
+                _forced = true;
+            }
+        }
     }
 }

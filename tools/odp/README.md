@@ -197,6 +197,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | aircraft departing ... / departures via ... / eastbound on V264 ... climb on course | note `on_course_when` `{"when", "leg"}`; the condition is route words only (airways, radials, bearings, sectors, fixes, directions), so an instruction after it ("aircraft departing on V23 intercept BTG R-175 ...") is a `branch` and its legs |
 | continue climb to ALT on V27 | note `airway` + `climb_to` |
 | to MEA of intended route, to assigned altitude | note `climb_to` (an `HA` in the same segment takes it as its altitude) |
+| to FIX [INT] to MEA for route of flight before proceeding on course (no hold at FIX; RXE 35 only, since RXE 17's text differs only by ", if not at MEA ..." and is coded by the HA rule) | note `cross` `{"fix", "at_or_above": "MEA"}` beside the `climb_to` `"MEA"` note, on course |
 | on V25-87, (V16) | note `airway` |
 | use NAME DEPARTURE, see NAME DEPARTURE | `referral`, no legs |
 | NA, departure NA at night, NA-Terrain | note `not_authorised` (+ `reason`) |
