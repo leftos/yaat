@@ -421,17 +421,7 @@ public class AircraftFlightPlan
             EquipmentSuffix = dto.EquipmentSuffix,
             IcaoEquipmentCodes = dto.IcaoEquipmentCodes,
             FlightRules = dto.FlightRules,
-            Altitude = new PlannedAltitude(
-                dto.AltitudeCruiseFeet,
-                dto.AltitudeBlockFloorFeet,
-                dto.AltitudeIsVfr,
-                dto.AltitudeIsVfrOnTop,
-                dto.AltitudeIsAbove
-            )
-            {
-                AltitudeFix = dto.AltitudeFix,
-                AfterFixFeet = dto.AltitudeAfterFixFeet,
-            },
+            Altitude = dto.ToPlannedAltitude(),
             // After Altitude, whose setter clears both flags and the ERAM assigned altitude.
             AltitudeFixApproached = dto.AltitudeFixApproached,
             AltitudeFixPassed = dto.AltitudeFixPassed,

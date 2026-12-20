@@ -178,7 +178,7 @@ squawk note (7700/7600) → coasting note → `SeedState`:
 
    A feed controller altitude is taken as the assigned and target altitude even when the aircraft is observed level or above it. A departure observed level with no feed altitude keeps the level altitude as assigned and gets no climb via.
 
-   A climb via in force (step 4) lets the published altitudes drive the climb, capped by the feed interim when there is one. With no interim, its top is `NavigationCommandHandler.PublishedClimbViaTopFt`, the highest ceiling on the SID's published legs, else FL190, never below present altitude, and the altitude flown is that top capped in flight by the filed cruise altitude, never below a floor still ahead (`FlightPhysics.FlownClimbViaTopFt`).
+   A climb via in force (step 4) lets the published altitudes drive the climb, capped by the feed interim when there is one. With no interim, its top is `NavigationCommandHandler.PublishedClimbViaTopFt`, the highest ceiling on the SID's published legs, else FL190, never below present altitude, and the altitude flown is that top capped in flight by `ClimbViaCruiseCapFt` (the filed single altitude or block ceiling), never below a floor still ahead (`FlightPhysics.FlownClimbViaTopFt`).
 
    Climbing → keep the rate to interim/assigned/filed, else the next 1 000 ft up. Descending → keep the rate to interim/assigned, else the first at/at-or-below restriction on the installed route below the aircraft, else `max(MVA floor, destination elevation + 2 000 ft rounded up)`; when none of those exist (no MVA coverage, no destination) the aircraft is **levelled off** with a warning rather than seeded an unbounded descent (§5-6-1.a.3).
 

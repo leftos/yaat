@@ -62,4 +62,11 @@ public sealed record PlannedAltitude(int? CruiseFeet, int? BlockFloorFeet, bool 
 
     /// <summary>True when this is a plain single altitude (no block/VFR/OTP/above flags).</summary>
     public bool IsSingle => (CruiseFeet is not null) && (BlockFloorFeet is null) && !IsVfr && !IsVfrOnTop && !IsAbove;
+
+    /// <summary>
+    /// The altitude a climb via is capped at when this is the filed altitude: a single altitude, or a block's
+    /// <see cref="CruiseFeet"/> ceiling. Any other form is no cruise to cap at: above (<c>A170</c>), fix-qualified
+    /// (<c>100/FIX/350</c>), VFR (<c>VFR/065</c>), VFR-on-top (<c>OTP/065</c>) and no altitude all read null (no cap).
+    /// </summary>
+    public int? ClimbViaCapFeet => (IsAbove || IsFixQualified || IsVfr || IsVfrOnTop) ? null : CruiseFeet;
 }

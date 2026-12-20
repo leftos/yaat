@@ -380,11 +380,24 @@ public class AircraftState
     public int? FiledCruiseAltitudeFt { get; set; }
 
     /// <summary>
-    /// Takes the filed altitude as the pilot's (<see cref="FiledCruiseAltitudeFt"/>). Called once the flight plan is final
-    /// at spawn, a live-traffic shadow's included (the assume keeps what the shadow spawned with). A later first filing sets
-    /// the field from the altitude it carries instead.
+    /// The altitude a climb via is capped at, from the filed altitude's form (<see cref="PlannedAltitude.ClimbViaCapFeet"/>):
+    /// a single altitude or a block's ceiling; null for any other form (above, fix-qualified, VFR, VFR-on-top) and when
+    /// none was filed. Set beside <see cref="FiledCruiseAltitudeFt"/> at the same filing moments, and like it never written
+    /// by an altitude-only amendment.
     /// </summary>
-    public void ClearToFiledAltitude() => FiledCruiseAltitudeFt = FlightPlan.Altitude.CruiseFeet;
+    public int? ClimbViaCruiseCapFt { get; set; }
+
+    /// <summary>
+    /// Takes the filed altitude as the pilot's (<see cref="FiledCruiseAltitudeFt"/>) and its climb-via cap
+    /// (<see cref="ClimbViaCruiseCapFt"/>). Called once the flight plan is final at spawn, a live-traffic shadow's included
+    /// (the assume keeps what the shadow spawned with). A later first filing sets the fields from the altitude it carries
+    /// instead.
+    /// </summary>
+    public void ClearToFiledAltitude()
+    {
+        FiledCruiseAltitudeFt = FlightPlan.Altitude.CruiseFeet;
+        ClimbViaCruiseCapFt = FlightPlan.Altitude.ClimbViaCapFeet;
+    }
 
     /// <summary>
     /// Whether the pilot has left the student's frequency: tuned to a position (<see cref="TunedPosition"/>) that is not
@@ -937,6 +950,7 @@ public class AircraftState
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             ClearedDestination = dto.ClearedDestination ?? "",
             FiledCruiseAltitudeFt = dto.FiledCruiseAltitudeFt,
+            ClimbViaCruiseCapFt = dto.ClimbViaCruiseCapFt,
             SpawnedAtSeconds = dto.SpawnedAtSeconds,
             IsGeneratorArrival = dto.IsGeneratorArrival,
             IsGeneratedOverflight = dto.IsGeneratedOverflight,
@@ -1081,6 +1095,7 @@ public class AircraftState
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             ClearedDestination = ClearedDestination,
             FiledCruiseAltitudeFt = FiledCruiseAltitudeFt,
+            ClimbViaCruiseCapFt = ClimbViaCruiseCapFt,
             SpawnedAtSeconds = SpawnedAtSeconds,
             IsGeneratorArrival = IsGeneratorArrival,
             IsGeneratedOverflight = IsGeneratedOverflight,

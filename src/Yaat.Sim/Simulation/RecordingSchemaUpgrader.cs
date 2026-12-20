@@ -205,12 +205,18 @@ public static class RecordingSchemaUpgrader
     {
         bool changed = RewriteRecordedHoldEfcs(actions, gates.PredateNullableEfc);
         changed |= gates.PredateFiledCruiseAltitude && FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates(actions);
+        changed |= gates.PredateClimbViaCap && FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions);
         changed |= RewriteRecordedCanonicals(actions, bays, gates.PredateCtoRunwayGrammar);
         return changed;
     }
 
     /// <summary>Which schema-gated action rewrites apply, from the recording's first snapshot as written (none without one).</summary>
-    private readonly record struct ActionGates(bool PredateNullableEfc, bool PredateCtoRunwayGrammar, bool PredateFiledCruiseAltitude)
+    private readonly record struct ActionGates(
+        bool PredateNullableEfc,
+        bool PredateCtoRunwayGrammar,
+        bool PredateFiledCruiseAltitude,
+        bool PredateClimbViaCap
+    )
     {
         public static ActionGates For(int? firstSchemaVersion) =>
             firstSchemaVersion is not { } version
@@ -218,7 +224,8 @@ public static class RecordingSchemaUpgrader
                 : new ActionGates(
                     version < NullableEfcSchemaVersion,
                     DepartureGrammarCanonicalRewriter.PredatesRunwayGrammar(version),
-                    FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude(version)
+                    FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude(version),
+                    FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(version)
                 );
     }
 

@@ -539,7 +539,7 @@ public static partial class FlightPhysics
 
     /// <summary>
     /// The top a climb via flies to: its top (<see cref="AircraftProcedure.ClimbViaTargetFt"/>) capped at a lower filed
-    /// cruise altitude (<see cref="AircraftState.FiledCruiseAltitudeFt"/>), never below the highest floor still ahead and in
+    /// climb-via cap (<see cref="AircraftState.ClimbViaCruiseCapFt"/>), never below the highest floor still ahead and in
     /// force (<see cref="HighestFloorAheadFt"/>), by <see cref="CappedClimbViaTopFt"/>. Null when no climb via is in force.
     /// </summary>
     internal static int? FlownClimbViaTopFt(AircraftState aircraft)
@@ -549,7 +549,7 @@ public static partial class FlightPhysics
             return null;
         }
 
-        if ((aircraft.FiledCruiseAltitudeFt is not { } cruise) || (cruise >= top))
+        if ((aircraft.ClimbViaCruiseCapFt is not { } cruise) || (cruise >= top))
         {
             return top;
         }

@@ -904,8 +904,9 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Gives an aircraft with no filed altitude yet the altitude a filing carries as its pilot's
-    /// (<see cref="AircraftState.FiledCruiseAltitudeFt"/>), never one an earlier altitude-only amendment left on the plan.
-    /// Returns whether it set the field, so a filing with no route still rebuilds the pending initial climb.
+    /// (<see cref="AircraftState.FiledCruiseAltitudeFt"/>) and its climb-via cap
+    /// (<see cref="AircraftState.ClimbViaCruiseCapFt"/>), never one an earlier altitude-only amendment left on the plan.
+    /// Returns whether it set the fields, so a filing with no route still rebuilds the pending initial climb.
     /// </summary>
     private static bool SeedFiledCruiseAltitude(AircraftState ac, FlightPlanAmendment amendment)
     {
@@ -915,6 +916,7 @@ public sealed partial class SimulationEngine
         }
 
         ac.FiledCruiseAltitudeFt = filedAltitude.CruiseFeet;
+        ac.ClimbViaCruiseCapFt = filedAltitude.ClimbViaCapFeet;
         return true;
     }
 

@@ -214,6 +214,9 @@ The altitude the pilot filed when the aircraft was created (`AircraftState.Filed
 Taken at spawn (a live-traffic assume keeps the shadow's and never takes one, so a shadow whose feed filed none stays unset), and, while unset, by the first filing that carries an altitude (any amendment with a route, departure, destination or type, which every editor save is). Pilot-side: once taken, a later STARS `++ddd`, `CRUISE`/`QZ`, ERAM `QZ`/`AM`/`DM` or Flight Plan Editor altitude change updates the plan, never the climb.
 _Avoid_: filed altitude (that is the scope-editable `FlightPlan.Altitude`)
 
+**Climb-via cap**:
+The altitude a climb via is capped at (`AircraftState.ClimbViaCruiseCapFt`), recorded at filing beside the filed cruise altitude from the filed altitude's form: a single altitude caps at itself, a block at its ceiling; an above form, a fix-qualified form, VFR and VFR-on-top give none. No amendment changes it.
+
 **Finished direct**:
 A direct or `CFIX` whose aircraft has sequenced its typed fix (`TrackedCommand.HasReachedFix`), whatever route is still ahead. The part queued behind it starts there, not when the route is flown out; a fix cut from the route unflown never finishes it, and cutting it drops what waits behind the direct.
 _Avoid_: completed direct (a direct also completes when no route is left to fly)

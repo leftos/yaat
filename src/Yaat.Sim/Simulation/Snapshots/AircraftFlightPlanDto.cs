@@ -72,4 +72,12 @@ public sealed class AircraftFlightPlanDto
     /// <summary>ERAM departure message — see <see cref="AircraftFlightPlan.DepartureMessage"/>. Null = none entered.</summary>
     public DepartureMessage? DepartureMessage { get; init; }
     public TrackOwnerDto? CreatedByOwner { get; init; }
+
+    /// <summary>The filed altitude rebuilt from its flattened notation fields (<see cref="AltitudeCruiseFeet"/> on).</summary>
+    public PlannedAltitude ToPlannedAltitude() =>
+        new(AltitudeCruiseFeet, AltitudeBlockFloorFeet, AltitudeIsVfr, AltitudeIsVfrOnTop, AltitudeIsAbove)
+        {
+            AltitudeFix = AltitudeFix,
+            AfterFixFeet = AltitudeAfterFixFeet,
+        };
 }

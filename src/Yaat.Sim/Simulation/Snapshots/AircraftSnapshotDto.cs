@@ -119,6 +119,13 @@ public sealed class AircraftSnapshotDto
     public int? FiledCruiseAltitudeFt { get; set; }
 
     /// <summary>
+    /// The altitude a climb via is capped at, from the filed altitude's form (<see cref="AircraftState.ClimbViaCruiseCapFt"/>),
+    /// null for no cap or no filing. A pre-V63 snapshot carries none; <see cref="SnapshotSchemaMigrator"/> seeds it from the
+    /// plan's altitude form; settable for it.
+    /// </summary>
+    public int? ClimbViaCruiseCapFt { get; set; }
+
+    /// <summary>
     /// Through V47 the "left the student's frequency" flag lived here. Read only so <see cref="SnapshotSchemaMigrator"/> can
     /// turn a true one into <see cref="TrackOwner.Elsewhere"/> on <see cref="TunedPosition"/>, then nulled, so a rewritten
     /// snapshot drops it.

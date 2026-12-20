@@ -189,6 +189,7 @@ public class ClimbViaTopAltitudeTests
         Assert.Equal(new TdlsSidTopAltitude(5000, IsExceptMaintain: false), Assert.NotNull(tdls));
         AircraftState ac = SidDeparture("KSJC", "SJC3", "RW30B", "AVE", "MOONY", 2000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 4000;
+        ac.ClimbViaCruiseCapFt = 4000;
 
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: zoa));
 
@@ -248,6 +249,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 8000;
+        ac.ClimbViaCruiseCapFt = 8000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
 
         DispatchLine(ac, "CVIA 120", ctx);
@@ -266,6 +268,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
 
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
 
@@ -284,6 +287,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KSFO", "TRUKN2", "RW01B", "DEDHD", "TYDYE", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
 
         Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, null));
@@ -304,6 +308,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
 
         Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, 10000));
@@ -323,6 +328,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KLAS", "GIDGT4", "RW08B", "TUKRR", "AYVUH", 5000, sidAlreadyActive: true);
         ac.FiledCruiseAltitudeFt = 12000;
+        ac.ClimbViaCruiseCapFt = 12000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: TestArtccConfig.LoadZla());
         Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, null));
         Assert.Equal(14000, ac.Procedure.ClimbViaTargetFt);
@@ -344,6 +350,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 7040, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
 
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
 
@@ -385,6 +392,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: true);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
         DispatchLine(ac, "CM 080", ctx);
         DispatchLine(ac, "CVIA", ctx);
@@ -431,6 +439,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KSJC", "LOUPE1", "RW30L", "HRNER", "STCLR", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 4000;
+        ac.ClimbViaCruiseCapFt = 4000;
 
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
 
@@ -488,6 +497,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
 
         DispatchLine(ac, "CVIA 230", ctx);
@@ -519,6 +529,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: true);
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
         DispatchLine(ac, "CM 080", ctx);
         DispatchLine(ac, "CVIA", ctx);
@@ -619,6 +630,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
         for (int t = 0; (t < 900) && (Math.Abs(ac.Altitude - 10000) > 20); t++)
         {
@@ -691,6 +703,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "NUEVO8", "RW30", "SNS", "SAPLY", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
         DispatchContext ctx = TestDispatch.Context(Random.Shared, artccConfig: LoadZoa());
         Assert.True(NavigationCommandHandler.TryPutTdlsClimbViaInForce(ac, ctx.TransmissionId, 10000));
         FlyPhysics(ac, 10);
@@ -714,6 +727,7 @@ public class ClimbViaTopAltitudeTests
         Departure departure = StartKoak30Departure(LoadZoa(), new KoakDeparture("KLAS", "HUSSH3 TIPRE", null, false, new DefaultDeparture(), 450));
         AircraftState ac = departure.Aircraft;
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
 
         Dispatch(ac, "CVIA");
         Dispatch(ac, "CFIX TIPRE A120");
@@ -735,6 +749,7 @@ public class ClimbViaTopAltitudeTests
     {
         AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
         ac.FiledCruiseAltitudeFt = 6000;
+        ac.ClimbViaCruiseCapFt = 6000;
         DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
         double atRebas = FlyPastFix(ac, "REBAS", 900);
         FlyPhysics(ac, 30);
@@ -2565,6 +2580,116 @@ public class ClimbViaTopAltitudeTests
         Assert.Equal(ac.Altitude, restored.Altitude, 1.0);
     }
 
+    /// <summary>
+    /// An above-form filing (A170, above 17,000) is no cruise to cap a climb via at: HUSSH3 TIPRE's top is FL190, and the
+    /// aircraft flies to it rather than to the above-floor altitude.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_AboveFormFiling_FliesTheSidTopNotTheAboveAltitude()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        (string Rules, PlannedAltitude Altitude)? filed = FlightPlanAltitude.Parse("A170");
+        Assert.NotNull(filed);
+        ac.FlightPlan.Altitude = filed.Value.Altitude;
+        ac.ClearToFiledAltitude();
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(17000, ac.FiledCruiseAltitudeFt);
+        Assert.Null(ac.ClimbViaCruiseCapFt);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(19000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// A fix-qualified filing (100/REBAS/350) is no cruise to cap a climb via at: the 10,000 holds only until REBAS, so
+    /// HUSSH3 TIPRE's climb via flies to its FL190 top rather than stopping at 10,000.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_FixQualifiedFiling_FliesTheSidTopNotTheBeforeFixAltitude()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        (string Rules, PlannedAltitude Altitude)? filed = FlightPlanAltitude.Parse("100/REBAS/350");
+        Assert.NotNull(filed);
+        ac.FlightPlan.Altitude = filed.Value.Altitude;
+        ac.ClearToFiledAltitude();
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(10000, ac.FiledCruiseAltitudeFt);
+        Assert.Null(ac.ClimbViaCruiseCapFt);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(19000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// A block filing (100B140) caps a climb via at the block's ceiling, 14,000, under HUSSH3 TIPRE's FL190 top.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_BlockFiling_CapsAtTheBlockCeiling()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FlightPlan.Altitude = PlannedAltitude.Block(10000, 14000);
+        ac.ClearToFiledAltitude();
+
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+
+        Assert.Equal(14000, ac.FiledCruiseAltitudeFt);
+        Assert.Equal(14000, ac.ClimbViaCruiseCapFt);
+        Assert.Equal(NavigationCommandHandler.ClimbViaDefaultTopFt, ac.Procedure.ClimbViaTargetFt);
+        Assert.Equal(14000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// A single 10,000 filed, then an ERAM AM ALT amendment to 15,000 after filing: the amendment leaves the filed cap
+    /// unchanged, so the climb via still flies to 10,000.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_AltitudeAmendmentAfterFiling_KeepsTheFiledCap()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(10000);
+        ac.FlightPlan.HasFlightPlan = true;
+        ac.ClearToFiledAltitude();
+
+        bool newPlan = SimulationEngine.ApplyFlightPlanAmendment(
+            ac,
+            new FlightPlanAmendment(ClearBeaconCode: false, Altitude: PlannedAltitude.Ifr(15000), FlightRules: "IFR")
+        );
+
+        Assert.False(newPlan);
+        Assert.Equal(15000, ac.FlightPlan.Altitude.CruiseFeet);
+        Assert.Equal(10000, ac.FiledCruiseAltitudeFt);
+        Assert.Equal(10000, ac.ClimbViaCruiseCapFt);
+        DispatchLine(ac, "CVIA", TestDispatch.Context(Random.Shared, artccConfig: LoadZoa()));
+        Assert.Equal(10000, FlightPhysics.ClimbViaAltitude(ac));
+    }
+
+    /// <summary>
+    /// An aircraft spawned with no filed altitude, then an altitude-only IFR amendment to 15,000: the amendment is no
+    /// filing, so the pilot still has no filed altitude and no climb-via cap.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_AltitudeAmendmentWithNoFiledAltitude_LeavesNoCap()
+    {
+        AircraftState ac = SidDeparture("KOAK", "HUSSH3", "RW30", "TIPRE", "HUSSH", 3000, sidAlreadyActive: false);
+        ac.FlightPlan.Altitude = PlannedAltitude.None;
+        ac.FlightPlan.HasFlightPlan = true;
+        ac.ClearToFiledAltitude();
+        Assert.Null(ac.FiledCruiseAltitudeFt);
+        Assert.Null(ac.ClimbViaCruiseCapFt);
+
+        bool newPlan = SimulationEngine.ApplyFlightPlanAmendment(
+            ac,
+            new FlightPlanAmendment(ClearBeaconCode: false, Altitude: PlannedAltitude.Ifr(15000), FlightRules: "IFR")
+        );
+
+        Assert.False(newPlan);
+        Assert.Equal(15000, ac.FlightPlan.Altitude.CruiseFeet);
+        Assert.Null(ac.FiledCruiseAltitudeFt);
+        Assert.Null(ac.ClimbViaCruiseCapFt);
+    }
+
     private static int RoundUpToHundred(double altitudeFt) => (int)(Math.Ceiling(Math.Round(altitudeFt) / 100.0) * 100);
 
     private static ArtccConfigRoot LoadZoa() => Assert.IsType<ArtccConfigRoot>(TestArtccConfig.LoadZoa());
@@ -2601,6 +2726,7 @@ public class ClimbViaTopAltitudeTests
                 FlightRules = "IFR",
             },
             FiledCruiseAltitudeFt = filedCruiseFt,
+            ClimbViaCruiseCapFt = filedCruiseFt,
         };
         ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "RBL", Position = rblFix });
         return ac;
@@ -3099,6 +3225,7 @@ public class ClimbViaTopAltitudeTests
             },
             Phases = new PhaseList { AssignedRunway = rwy },
             FiledCruiseAltitudeFt = filedCruiseFt,
+            ClimbViaCruiseCapFt = filedCruiseFt,
         };
         DepartureClearanceHandler.StoreSidInitialAltitude(
             ac,

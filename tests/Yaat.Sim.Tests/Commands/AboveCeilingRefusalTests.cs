@@ -282,6 +282,7 @@ public sealed class AboveCeilingRefusalTests
     {
         AircraftState ac = Sr22OnTrukn2();
         ac.FiledCruiseAltitudeFt = 10000;
+        ac.ClimbViaCruiseCapFt = 10000;
 
         CommandResult result = Send(ac, "CVIA 230");
 
@@ -295,6 +296,7 @@ public sealed class AboveCeilingRefusalTests
     {
         AircraftState ac = Sr22OnTrukn2();
         ac.FiledCruiseAltitudeFt = 20000;
+        ac.ClimbViaCruiseCapFt = 20000;
 
         CommandResult result = Send(ac, "CVIA 230");
 
@@ -328,6 +330,7 @@ public sealed class AboveCeilingRefusalTests
                 FlightRules = "IFR",
             },
             FiledCruiseAltitudeFt = 6000,
+            ClimbViaCruiseCapFt = 6000,
         };
         ac.Procedure.ActiveSidId = "TECKY4";
         ac.Procedure.DepartureRunway = "12B";

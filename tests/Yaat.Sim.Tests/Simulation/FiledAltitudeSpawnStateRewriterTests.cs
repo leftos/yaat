@@ -74,6 +74,7 @@ public class FiledAltitudeSpawnStateRewriterTests
         Assert.True(FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates([add]));
 
         Assert.Equal(5500, spawned.FiledCruiseAltitudeFt);
+        Assert.Null(spawned.ClimbViaCruiseCapFt);
     }
 
     /// <summary>A pre-55 generated-aircraft spawn recorded no pilot's filed altitude: its aircraft takes its plan's.</summary>
@@ -85,6 +86,85 @@ public class FiledAltitudeSpawnStateRewriterTests
         Assert.True(FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates([spawn]));
 
         Assert.Equal(23000, spawn.Aircraft.FiledCruiseAltitudeFt);
+        Assert.Equal(23000, spawn.Aircraft.ClimbViaCruiseCapFt);
+    }
+
+    [Theory]
+    [InlineData(62, true)]
+    [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, false)]
+    public void PredatesClimbViaCap_OnlyBelowSchema63(int schemaVersion, bool expected) =>
+        Assert.Equal(expected, FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(schemaVersion));
+
+    /// <summary>
+    /// A schema-62 tape recorded its spawns' filed altitude but no climb-via cap: a spawn whose plan (the plan at filing) is
+    /// a single altitude takes its filed altitude as the cap, whichever kind of spawn it is, and a second pass is a no-op.
+    /// </summary>
+    [Fact]
+    public void SeedRecordedClimbViaCaps_Schema62SingleAltitudeSpawns_TakeTheirFiledCruiseAsTheCap()
+    {
+        RecordedLiveTrafficSample sample = Schema62(ShadowSpawnSamples.ShadowSpawnSample(planAltitudeFt: 10000), s => s.SpawnState!);
+        RecordedAircraftSpawn generated = Schema62(ShadowSpawnSamples.GeneratedSpawn(10000), s => s.Aircraft);
+        var add = new RecordedCommand(0, "", "ADD I S P @NEW1", "XX", "conn-1")
+        {
+            SpawnedAircraft = Schema62Spawn(PlannedAltitude.Ifr(10000), filedCruiseFt: 10000),
+        };
+        List<RecordedAction> actions = [sample, generated, add];
+        Assert.True(FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(62));
+
+        Assert.True(FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions));
+        Assert.False(FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions));
+
+        Assert.Equal(10000, sample.SpawnState!.ClimbViaCruiseCapFt);
+        Assert.Equal(10000, generated.Aircraft.ClimbViaCruiseCapFt);
+        Assert.Equal(10000, add.SpawnedAircraft!.ClimbViaCruiseCapFt);
+    }
+
+    /// <summary>
+    /// A schema-62 spawn filed "A170" is no cruise to cap at, and one with no filed altitude has none to cap with: both keep
+    /// no cap, beside a single-altitude spawn that takes its own.
+    /// </summary>
+    [Fact]
+    public void SeedRecordedClimbViaCaps_Schema62AboveOrUnfiledSpawn_KeepsNoCap()
+    {
+        var above = new RecordedAircraftSpawn(1, Schema62Spawn(PlannedAltitude.Above(17000), filedCruiseFt: 17000));
+        var unfiled = new RecordedAircraftSpawn(1, Schema62Spawn(PlannedAltitude.Ifr(15000), filedCruiseFt: null));
+        var single = new RecordedAircraftSpawn(1, Schema62Spawn(PlannedAltitude.Ifr(10000), filedCruiseFt: 10000));
+
+        Assert.True(FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps([above, unfiled, single]));
+
+        Assert.Null(above.Aircraft.ClimbViaCruiseCapFt);
+        Assert.Null(unfiled.Aircraft.ClimbViaCruiseCapFt);
+        Assert.Equal(10000, single.Aircraft.ClimbViaCruiseCapFt);
+    }
+
+    /// <summary>A recorded action's spawn as a schema-62 tape holds it: its filed altitude its plan's, and no cap.</summary>
+    private static T Schema62<T>(T action, Func<T, AircraftSnapshotDto> spawn)
+    {
+        AircraftSnapshotDto aircraft = spawn(action);
+        aircraft.FiledCruiseAltitudeFt = aircraft.FlightPlan!.AltitudeCruiseFeet;
+        Assert.Null(aircraft.ClimbViaCruiseCapFt);
+        return action;
+    }
+
+    /// <summary>A generated aircraft filed at <paramref name="altitude"/> as a schema-62 tape holds it: no cap.</summary>
+    private static AircraftSnapshotDto Schema62Spawn(PlannedAltitude altitude, int? filedCruiseFt)
+    {
+        AircraftSnapshotDto spawn = new AircraftState
+        {
+            Callsign = "N456CD",
+            AircraftType = "B738",
+            FlightPlan = new AircraftFlightPlan
+            {
+                HasFlightPlan = true,
+                FlightRules = "IFR",
+                Departure = "KOAK",
+                Destination = "KSAC",
+                Altitude = altitude,
+            },
+            FiledCruiseAltitudeFt = filedCruiseFt,
+        }.ToSnapshot();
+        Assert.Null(spawn.ClimbViaCruiseCapFt);
+        return spawn;
     }
 
     /// <summary>

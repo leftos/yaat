@@ -133,7 +133,8 @@ public sealed class RecordingArchive : IDisposable
     /// <see cref="DepartureGrammarCanonicalRewriter"/>, so it replays as it was recorded; one whose first snapshot predates
     /// the pilot's filed altitude (<see cref="FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude"/>) has its shadow
     /// spawn states, <c>ADD</c> spawns and generated-aircraft spawns seeded from their plans by
-    /// <see cref="FiledAltitudeSpawnStateRewriter"/>.
+    /// <see cref="FiledAltitudeSpawnStateRewriter"/>; and one whose first snapshot predates the climb-via cap
+    /// (<see cref="FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap"/>) has those spawns' caps seeded after it.
     /// </summary>
     public List<RecordedAction> ReadActions()
     {
@@ -148,6 +149,10 @@ public sealed class RecordingArchive : IDisposable
         {
             _ = FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates(actions);
         }
+        if (ActionsPredateClimbViaCap)
+        {
+            _ = FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions);
+        }
 
         return actions;
     }
@@ -155,6 +160,10 @@ public sealed class RecordingArchive : IDisposable
     /// <summary>Whether the first snapshot, as written, predates the pilot's filed altitude; false when there are no snapshots.</summary>
     private bool ActionsPredateFiledCruiseAltitude =>
         (Manifest.Snapshots.Count > 0) && FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude(FirstSnapshot.State.SchemaVersion);
+
+    /// <summary>Whether the first snapshot, as written, predates the climb-via cap; false when there are no snapshots.</summary>
+    private bool ActionsPredateClimbViaCap =>
+        (Manifest.Snapshots.Count > 0) && FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(FirstSnapshot.State.SchemaVersion);
 
     /// <summary>Whether the first snapshot, as written, predates the CTO/LUAW runway grammar; false when there are no snapshots.</summary>
     private bool ActionsPredateCtoRunwayGrammar =>
@@ -825,8 +834,9 @@ public sealed class RecordingArchive : IDisposable
     /// is skipped at the JSON-element level (a full <see cref="StateSnapshotDto"/> decode per
     /// snapshot dominated recording load time and allocation). On a tape that predates the pilot's
     /// filed altitude (<see cref="FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude"/>) the
-    /// synthesized spawns are seeded from their plans too, as a seek to their snapshot seeds the
-    /// aircraft it restores.
+    /// synthesized spawns are seeded from their plans too, and on one that predates the climb-via cap
+    /// (<see cref="FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap"/>) their caps are seeded after, as a seek to their
+    /// snapshot seeds the aircraft it restores.
     /// </summary>
     private List<RecordedAction> AddSyntheticAircraftSpawnsFromSnapshots(List<RecordedAction> actions, HashSet<string> scenarioAircraftCallsigns)
     {
@@ -853,6 +863,10 @@ public sealed class RecordingArchive : IDisposable
         if (ActionsPredateFiledCruiseAltitude)
         {
             _ = FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates(result);
+        }
+        if (ActionsPredateClimbViaCap)
+        {
+            _ = FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(result);
         }
 
         return

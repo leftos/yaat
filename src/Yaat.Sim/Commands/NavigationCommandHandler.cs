@@ -2482,8 +2482,9 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// Refuses a climb via as a whole when the top it would fly to is above the type's ceiling: its cleared top
-    /// (<see cref="ClearedClimbViaTopFt"/>) capped at a lower filed cruise altitude, never below the highest floor the SID
-    /// publishes on its flown legs (<see cref="FlightPhysics.CappedClimbViaTopFt"/>, <see cref="PublishedClimbViaFloorFt"/>), by
+    /// (<see cref="ClearedClimbViaTopFt"/>) capped at a lower filed climb-via cap
+    /// (<see cref="AircraftState.ClimbViaCruiseCapFt"/>), never below the highest floor the SID publishes on its flown legs
+    /// (<see cref="FlightPhysics.CappedClimbViaTopFt"/>, <see cref="PublishedClimbViaFloorFt"/>), by
     /// <see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int)"/>, before anything changes. With no SID active yet
     /// the top is judged on a snapshot copy that has the filed SID activated, as the climb via would activate it; with none to
     /// activate nothing is refused here. Null when the climb via may go ahead.
@@ -2510,7 +2511,7 @@ internal static class NavigationCommandHandler
             return null;
         }
 
-        int flownTop = FlightPhysics.CappedClimbViaTopFt(top, aircraft.FiledCruiseAltitudeFt, PublishedClimbViaFloorFt(judged));
+        int flownTop = FlightPhysics.CappedClimbViaTopFt(top, aircraft.ClimbViaCruiseCapFt, PublishedClimbViaFloorFt(judged));
         return FlightCommandHandler.RefuseAboveCeiling(aircraft, flownTop);
     }
 

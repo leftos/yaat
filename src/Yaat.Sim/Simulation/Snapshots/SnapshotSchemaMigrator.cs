@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 62;
+    public const int CurrentSchemaVersion = 63;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -630,7 +630,40 @@ public static class SnapshotSchemaMigrator
         // V62 (no bump): ProcedureLegDto.CrossingAtOrAboveFt, an ODP crossing floor at the leg's fix; absent reads null.
         // V62 (no bump): ProcedureLegDto.UnplannedCrossingHold, a climb hold inserted at a crossing fix reached low; absent reads false.
 
+        // V62→V63: AircraftSnapshotDto.ClimbViaCruiseCapFt added, the altitude a climb via is capped at: the filed altitude's
+        //   form, a single altitude or a block's ceiling, and null for any other form (above, fix-qualified, VFR, VFR-on-top).
+        //   The plan's altitude form as it stood in the snapshot decides only whether the aircraft caps; the value is always
+        //   FiledCruiseAltitudeFt (null without one). With no plan to tell the form, FiledCruiseAltitudeFt caps (today's
+        //   behaviour). The form is read from the snapshot's plan, which an ERAM AM ALT or STARS amendment may have changed
+        //   since the filing: an aircraft filed "A170" and amended to a single altitude migrates with a cap at 17,000, one filed
+        //   at a single altitude and amended to an above form migrates with none. Inherent to pre-63 data: V62 never stored
+        //   the filed notation.
+        MigrateV63ClimbViaCap(snapshot);
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
+    }
+
+    /// <summary>
+    /// Seeds each pre-V63 aircraft's climb-via cap: its filed cruise altitude when its plan's form caps (or it has no plan),
+    /// else none.
+    /// </summary>
+    private static void MigrateV63ClimbViaCap(StateSnapshotDto snapshot)
+    {
+        if (snapshot.SchemaVersion >= 63)
+        {
+            return;
+        }
+
+        foreach (AircraftSnapshotDto ac in snapshot.Aircraft ?? [])
+        {
+            ac.ClimbViaCruiseCapFt =
+                (
+                    (ac.FiledCruiseAltitudeFt is { } filed)
+                    && ((ac.FlightPlan is not { } plan) || (plan.ToPlannedAltitude().ClimbViaCapFeet is not null))
+                )
+                    ? filed
+                    : null;
+        }
     }
 
     /// <summary>Turns each pre-V57 tug move's KeepsItsPlan flag into its kind; a legacy snapshot may carry no phase list.</summary>
