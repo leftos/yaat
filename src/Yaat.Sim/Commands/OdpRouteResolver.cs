@@ -297,19 +297,43 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// The path a clause that passed its refusals flies: the one leg of the heading the controller gave inside its range
+    /// The path a clause that passed its refusals flies: a heading outside the range that its climb gradient opens as a plain vectored
+    /// heading (<see cref="OpenedHeadingPath"/>), else the one leg of the heading the controller gave inside its range
     /// (<see cref="RangeHeadingLeg"/>), ending on course when the range gives an altitude, else its path with each hold's altitude
     /// raised to the resolved crossings at its fix and its crossing floors
     /// (<see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
     /// </summary>
     internal static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
         ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
-            ? OdpPath.Of(
-                [RangeHeadingLeg(range, heading, OdpTurnRules.FirstTurn(clause, path, odp.Turn))],
-                range.Altitude?.AtOrAbove?.Feet is not null,
-                clause.OnCourseTurn
+            ? (
+                HeadingOpened(clause, odp)
+                    ? OpenedHeadingPath(clause, heading, odp.Turn)
+                    : OdpPath.Of(
+                        [RangeHeadingLeg(range, heading, OdpTurnRules.FirstTurn(clause, path, odp.Turn))],
+                        range.Altitude?.AtOrAbove?.Feet is not null,
+                        clause.OnCourseTurn
+                    )
             )
             : WithHoldCrossings(path.Crossings, path);
+
+    /// <summary>
+    /// The one leg of a heading outside the clause's range that its climb gradient opens: a plain vectored heading held until the
+    /// controller's next instruction, turning the controller's way else the way the clause does not bar; no altitude, no speed
+    /// limit, not ending on course.
+    /// </summary>
+    private static OdpPath OpenedHeadingPath(OdpProcedure clause, MagneticHeading heading, TurnDirection? requested) =>
+        OdpPath.Of(
+            [
+                new OdpLegEntry
+                {
+                    Type = "VM",
+                    Turn = OdpTurnRules.ToLetter(requested ?? OdpTurnRules.Opposite(OdpTurnRules.Barred(clause))),
+                    Heading = HeadingDegrees(heading),
+                },
+            ],
+            false,
+            null
+        );
 
     /// <summary>
     /// The path's first climb to the rounded MVA (<see cref="OdpPath.MvaClimbs"/>) that is flown: a climb hold an earlier leg
@@ -317,6 +341,25 @@ internal static class OdpRouteResolver
     /// </summary>
     internal static OdpMvaClimb? FlownMvaClimb(OdpPath path) =>
         path.MvaClimbs.FirstOrDefault(climb => !(IsHold(path.Legs[climb.LegIndex]) && HoldClimbMetEarlier(path, climb.LegIndex)));
+
+    /// <summary>
+    /// The path a climb gradient is judged on for the heading the controller gave a clause that climbs on a range of headings: the
+    /// one leg <see cref="FlownPath"/> flies on it, as a VA to <paramref name="toFt"/>, the gradient's altitude, with that leg's
+    /// heading, turn and speed limit.
+    /// </summary>
+    internal static OdpPath HeadingClimbPath(OdpProcedure clause, OdpPath path, OdpDeparture odp, int toFt)
+    {
+        OdpLegEntry flown = FlownPath(clause, path, odp).Legs[0];
+        var climb = new OdpLegEntry
+        {
+            Type = "VA",
+            Turn = flown.Turn,
+            Heading = flown.Heading,
+            Altitude = new OdpAltitudeEntry { AtOrAbove = new OdpAltitudeValue(toFt, null) },
+            SpeedMaxKias = flown.SpeedMaxKias,
+        };
+        return OdpPath.Of([climb], false, null);
+    }
 
     /// <summary>
     /// The one leg of a heading the controller gave inside the clause's range: a VA to the range's altitude, turning as the range
@@ -334,7 +377,7 @@ internal static class OdpRouteResolver
         };
 
     /// <summary>The heading in whole degrees, 1-360.</summary>
-    private static int HeadingDegrees(MagneticHeading heading)
+    internal static int HeadingDegrees(MagneticHeading heading)
     {
         int degrees = (int)Math.Round(heading.Degrees) % 360;
         return (degrees == 0) ? 360 : degrees;
@@ -754,7 +797,10 @@ internal static class OdpRouteResolver
             return refusal;
         }
 
-        return OdpTurnRules.Refuse(clause, path, odp.Turn, place) ?? RefusePath(request, clause, odp, place, ref path);
+        string? turns = HeadingOpened(clause, odp)
+            ? OdpTurnRules.RefuseBarred(clause, odp.Turn, place)
+            : OdpTurnRules.Refuse(clause, path, odp.Turn, place);
+        return turns ?? RefusePath(request, clause, odp, place, ref path);
     }
 
     /// <summary>
@@ -777,8 +823,9 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, then for a clause that is not a referral the
     /// heading rules (<see cref="RefuseHeading"/>), an altitude not known for the route, which otherwise resolves the path's
-    /// altitudes, the clause's speed limit (<see cref="RefuseSpeedLimit"/>), and a crossing the type is predicted to reach below
-    /// its altitude (<see cref="OdpClimbPerformance.RefuseCrossings"/>).
+    /// altitudes, the clause's speed limit (<see cref="RefuseSpeedLimit"/>), a crossing the type is predicted to reach below
+    /// its altitude (<see cref="OdpClimbPerformance.RefuseCrossings"/>), a climb gradient for every departure the type falls below
+    /// (<see cref="OdpClimbPerformance.RefuseAllGradients"/>), and a climb in hold barred to jets (<see cref="RefuseClimbInHold"/>).
     /// </summary>
     private static string? RefusePath(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
     {
@@ -788,10 +835,12 @@ internal static class OdpRouteResolver
             return refusal;
         }
 
-        return RefuseHeading(clause, odp, place)
+        return RefuseHeading(request, clause, odp, place, path)
             ?? ResolveAltitudes(request, clause, place, ref path)
             ?? RefuseSpeedLimit(request, clause, odp, place, path)
-            ?? OdpClimbPerformance.RefuseCrossings(request, clause, odp, place, path);
+            ?? OdpClimbPerformance.RefuseCrossings(request, clause, odp, place, path)
+            ?? OdpClimbPerformance.RefuseAllGradients(request, clause, odp, place, path)
+            ?? RefuseClimbInHold(request, clause, odp, place, path);
     }
 
     /// <summary>
@@ -810,6 +859,46 @@ internal static class OdpRouteResolver
                 $"The runway {place.Runway} obstacle departure at {place.Airport}"
             );
     }
+
+    /// <summary>
+    /// Refused for a jet (<see cref="AircraftCategory.Jet"/>) on a clause whose note bars the climb in hold to turbojets
+    /// (<c>{"climb_in_hold_not_authorised": "turbojet"}</c>, LVS 32), when the path flies a climb hold and the type is predicted to
+    /// reach the hold's fix below its resolved altitude (<see cref="OdpClimbPredictor.AltitudeAtCrossing"/>): it would have to climb
+    /// in the hold. A jet predicted at or above it leaves the hold at once and flies the clause; any other type flies the hold.
+    /// </summary>
+    private static string? RefuseClimbInHold(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, OdpPath path)
+    {
+        string type = AircraftState.NormalizedBaseType(request.AircraftType);
+        if (!ClimbInHoldBarredToJets(clause) || (AircraftCategorization.Categorize(type) != AircraftCategory.Jet))
+        {
+            return null;
+        }
+
+        if (OdpPredictionStart.At(place.Airport, odp.Runway, request.DeclinationDeg) is not { } start)
+        {
+            return null;
+        }
+
+        List<ProcedureLeg> legs = OdpClimbPerformance.PredictedLegs(clause, path, odp, start, place.Airport);
+        int hold = legs.FindIndex(l => (l.Type == ProcedureLegType.HoldToAltitude) && (l.TargetAltitudeFt is not null));
+        if ((hold < 1) || (legs[hold].TargetAltitudeFt is not { } holdFt))
+        {
+            return null;
+        }
+
+        List<ProcedureLeg> toFix = [.. legs.Take(hold - 1), new ProcedureLeg(legs[hold - 1]) { CrossingAtOrAboveFt = (int)holdFt }];
+        double? atFix = OdpClimbPredictor.AltitudeAtCrossing(toFix, start, type, AircraftCategory.Jet);
+        return ((atFix is { } at) && (at < holdFt))
+            ? $"Unable the runway {place.Runway} obstacle departure at {place.Airport}, climb in hold not authorized for jets"
+            : null;
+    }
+
+    private static bool ClimbInHoldBarredToJets(OdpProcedure clause) =>
+        clause.Notes.Any(n =>
+            n.TryGetValue("climb_in_hold_not_authorised", out JsonElement value)
+            && (value.ValueKind == JsonValueKind.String)
+            && string.Equals(value.GetString(), "turbojet", StringComparison.OrdinalIgnoreCase)
+        );
 
     private static string? RefuseNotAuthorised(OdpProcedure clause, OdpPlace place)
     {
@@ -915,11 +1004,12 @@ internal static class OdpRouteResolver
     private static bool HasNote(OdpProcedure clause, string kind) => clause.Notes.Any(n => n.ContainsKey(kind));
 
     /// <summary>
-    /// For a clause that climbs on a range of headings, a refusal when no heading is given and for one outside the range and its
-    /// alternatives; a refusal for one that ends on an assigned heading (until the assigned-heading form is flown). Null for a
-    /// clause that needs no heading: <see cref="Bind"/> has already read a three-digit argument to it as the altitude.
+    /// For a clause that climbs on a range of headings, a refusal when no heading is given, and for one outside the range and its
+    /// alternatives that no climb gradient covers (<see cref="GradientCovering"/>), or whose gradient the type's still-air climb
+    /// falls below (<see cref="OdpClimbPerformance.RefuseHeadingGradient"/>); a refusal for one that ends on an assigned heading.
+    /// Null for a clause that needs no heading: <see cref="Bind"/> has already read a three-digit argument to it as the altitude.
     /// </summary>
-    private static string? RefuseHeading(OdpProcedure clause, OdpDeparture odp, OdpPlace place)
+    private static string? RefuseHeading(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, OdpPath path)
     {
         if (clause.HeadingRange is { } range)
         {
@@ -927,9 +1017,13 @@ internal static class OdpRouteResolver
             if (odp.InitialHeading is { } heading)
             {
                 int h = HeadingDegrees(heading);
-                bool inside = HeadingAccepted(OdpHeadingRange.Of(range, clause.HeadingRangeAlternatives), h);
-                return inside
-                    ? null
+                if (HeadingAccepted(OdpHeadingRange.Of(range, clause.HeadingRangeAlternatives), h))
+                {
+                    return null;
+                }
+
+                return (GradientCovering(clause, h) is { } gradient)
+                    ? OdpClimbPerformance.RefuseHeadingGradient(request, odp, place, HeadingClimbPath(clause, path, odp, gradient.ToFt), gradient)
                     : $"Heading {h:000} is outside the runway {place.Runway} obstacle departure at {place.Airport}: "
                         + $"it climbs on a heading between {range.From:000} and {range.To:000} clockwise{alternatives}";
             }
@@ -946,6 +1040,17 @@ internal static class OdpRouteResolver
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The climb gradient that opens a heading outside the clause's own ranges: one whose headings (each clockwise) include it, else
+    /// one for all other courses (the headings outside the clause's ranges); null when none does, and the heading stays refused.
+    /// </summary>
+    private static OdpClimbGradient? GradientCovering(OdpProcedure clause, int heading)
+    {
+        IReadOnlyList<OdpClimbGradient> gradients = OdpClimbGradient.From(clause.Notes);
+        return gradients.FirstOrDefault(g => (g.Kind == OdpGradientKind.Headings) && g.Headings.Any(r => InRange(r.From, r.To, true, heading)))
+            ?? gradients.FirstOrDefault(g => g.Kind == OdpGradientKind.Other);
     }
 
     /// <summary>
@@ -967,6 +1072,15 @@ internal static class OdpRouteResolver
         return $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to the {symbol} at {at} for the route of flight, "
             + $"and no {symbol} is known for the filed route from {at}";
     }
+
+    /// <summary>
+    /// Whether the controller's heading is one the clause's range opens only by its climb gradient: the clause climbs on a range of
+    /// headings and the heading lies outside the range and its alternatives. Such a heading is flown as a plain vectored heading.
+    /// </summary>
+    internal static bool HeadingOpened(OdpProcedure clause, OdpDeparture odp) =>
+        (clause.HeadingRange is { } range)
+        && (odp.InitialHeading is { } heading)
+        && !HeadingAccepted(OdpHeadingRange.Of(range, clause.HeadingRangeAlternatives), HeadingDegrees(heading));
 
     /// <summary>
     /// Whether <paramref name="heading"/> lies in the clause's range or one of its alternatives, both ends included, each turning the
@@ -1015,14 +1129,18 @@ internal static class OdpRouteResolver
 
         int? climb = FlownClimb(accepted.Clause, accepted.Path, odp);
         return ((climb is { } alt) && (filed < alt))
-            ? $"The runway {accepted.Place.Runway} obstacle departure at {accepted.Place.Airport} climbs to {alt:N0}; the filed altitude {filed:N0} is below it"
+            ? $"The runway {accepted.Place.Runway} obstacle departure at {accepted.Place.Airport} climbs to {alt:N0}; "
+                + $"the filed altitude {filed:N0} is below it"
             : null;
     }
 
-    /// <summary>The highest at-or-above altitude in feet of the legs flown; null when none gives one.</summary>
+    /// <summary>
+    /// The highest at-or-above altitude in feet of the legs flown; null when none gives one. A heading outside the range that its
+    /// climb gradient opens (<see cref="HeadingOpened"/>) is not raised to the range's altitude.
+    /// </summary>
     private static int? FlownClimb(OdpProcedure clause, OdpPath path, OdpDeparture odp)
     {
-        int? range = (odp.InitialHeading is null) ? null : clause.HeadingRange?.Altitude?.AtOrAbove?.Feet;
+        int? range = ((odp.InitialHeading is null) || HeadingOpened(clause, odp)) ? null : clause.HeadingRange?.Altitude?.AtOrAbove?.Feet;
         return path.Altitudes.Append(range).Max();
     }
 

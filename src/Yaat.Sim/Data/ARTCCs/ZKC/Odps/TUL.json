@@ -43,7 +43,16 @@
           "climb_gradient": {
             "ft_per_nm": 222,
             "to": 2900,
-            "for": "headings 087° through 291°"
+            "for": "headings 087° through 291°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 87,
+                  "to": 291
+                }
+              ]
+            }
           }
         }
       ]

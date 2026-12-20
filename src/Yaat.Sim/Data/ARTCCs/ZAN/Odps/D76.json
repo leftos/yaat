@@ -46,7 +46,16 @@
           "climb_gradient": {
             "ft_per_nm": 320,
             "to": 2500,
-            "for": "a heading between 287° CW to 243°"
+            "for": "a heading between 287° CW to 243°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 287,
+                  "to": 243
+                }
+              ]
+            }
           }
         }
       ]
@@ -91,7 +100,32 @@
           "climb_gradient": {
             "ft_per_nm": 240,
             "to": 2300,
-            "for": "a heading between 315° CW to 063°, and min climb of 240' per NM to 2300 for a heading between 064° CW to 109°"
+            "for": "a heading between 315° CW to 063°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 315,
+                  "to": 63
+                }
+              ]
+            }
+          }
+        },
+        {
+          "climb_gradient": {
+            "ft_per_nm": 240,
+            "to": 2300,
+            "for": "a heading between 064° CW to 109°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 64,
+                  "to": 109
+                }
+              ]
+            }
           }
         }
       ]

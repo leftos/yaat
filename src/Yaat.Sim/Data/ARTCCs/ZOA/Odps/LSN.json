@@ -43,7 +43,10 @@
           "climb_gradient": {
             "ft_per_nm": 320,
             "to": 5100,
-            "for": "all other courses"
+            "for": "all other courses",
+            "applies": {
+              "kind": "other"
+            }
           }
         }
       ]
@@ -85,7 +88,10 @@
           "climb_gradient": {
             "ft_per_nm": 273,
             "to": 5200,
-            "for": "all other courses"
+            "for": "all other courses",
+            "applies": {
+              "kind": "other"
+            }
           }
         }
       ]

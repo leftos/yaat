@@ -60,7 +60,16 @@
           "climb_gradient": {
             "ft_per_nm": 315,
             "to": 3100,
-            "for": "headings from 211° CW 029°"
+            "for": "headings from 211° CW 029°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 211,
+                  "to": 29
+                }
+              ]
+            }
           }
         }
       ]

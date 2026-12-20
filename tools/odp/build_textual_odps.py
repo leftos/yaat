@@ -971,9 +971,54 @@ def _h_assigned_heading(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+GRADIENT_OTHER_RE = re.compile(r"all\s+other\s+(?:courses|headings)", re.I)
+GRADIENT_NOISE_RE = re.compile(r"noise\s+abatement", re.I)
+GRADIENT_HEADINGS_RE = re.compile(
+    r"(?:an?\s+)?headings?\s+(?:between\s+|from\s+)?(?P<f>\d{1,3})[\u00b0\u00ba]?\s*(?:CW\s+(?:to\s+)?|through\s+)(?P<t>\d{1,3})[\u00b0\u00ba]?",
+    re.I,
+)
+GRADIENT_GLUED_RE = re.compile(  # D76 24: "a heading between 315° CW to 063°, and min climb of 240' per NM to 2300 for a heading ..."
+    r"(?P<first>.+?),?\s+and\s+(?:min(?:imum)?\.?\s+)?climb(?:\s+gradient)?\s+of\s+(?P<g>\d+)\s*'?\s*(?:per\s+NM|/\s*NM)\s+to\s+(?P<ga>\d{3,5})"
+    r"\s+for\s+(?P<second>.+)",
+    re.I,
+)
+
+
+def gradient_applies(text: str | None) -> dict[str, Any] | None:
+    """The departures a climb gradient's "for" text applies to, every heading range read clockwise; None for a text no form reads.
+
+    No text is every departure ("all"), "all other courses/headings" the headings outside the clause's own ranges ("other"),
+    "noise abatement" a gradient that is never a limit, and "headings A through B", "headings from A CW B" or "a heading between
+    A CW to B" the range given ("headings")."""
+    if text is None:
+        return {"kind": "all"}
+    if GRADIENT_OTHER_RE.fullmatch(text):
+        return {"kind": "other"}
+    if GRADIENT_NOISE_RE.fullmatch(text):
+        return {"kind": "noise_abatement"}
+    headings = GRADIENT_HEADINGS_RE.fullmatch(text)
+    if headings:
+        return {"kind": "headings", "headings": [{"from": int(headings["f"]), "to": int(headings["t"])}]}
+    return None
+
+
 def _h_gradient(state: ClauseState, match: re.Match[str]) -> bool:
-    entry = {"ft_per_nm": int(match["g"]), "to": altitude_value(match["ga"]), "for": (match["for"] or "").strip() or None}
-    state.notes.append({"climb_gradient": entry})
+    """One climb_gradient note per gradient, its "for" text kept and read into "applies"; a glued second gradient is its own
+    note. A "for" text no form reads is reported unparsed, so the clause stays partial."""
+    text = (match["for"] or "").strip() or None
+    glued = GRADIENT_GLUED_RE.fullmatch(text or "")
+    parts = [(int(match["g"]), altitude_value(match["ga"]), glued["first"].strip() if glued else text)]
+    if glued:
+        parts.append((int(glued["g"]), altitude_value(glued["ga"]), glued["second"].strip()))
+    for ft_per_nm, to, for_text in parts:
+        entry: dict[str, Any] = {"ft_per_nm": ft_per_nm, "to": to, "for": for_text}
+        applies = gradient_applies(for_text)
+        if applies is None:
+            if match.span("for") not in state.dropped:
+                state.dropped.append(match.span("for"))
+        else:
+            entry["applies"] = applies
+        state.notes.append({"climb_gradient": entry})
     return True
 
 

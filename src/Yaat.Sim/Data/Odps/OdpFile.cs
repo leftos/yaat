@@ -338,6 +338,103 @@ public sealed record OdpSectorAltitudes(string Fix, IReadOnlyList<OdpSectorAltit
     }
 }
 
+/// <summary>Which departures a climb gradient note applies to (its <c>"applies"</c> kind).</summary>
+public enum OdpGradientKind
+{
+    /// <summary>Every departure on the clause (no "for" text).</summary>
+    All,
+
+    /// <summary>The headings outside the clause's own ranges ("all other courses").</summary>
+    Other,
+
+    /// <summary>The headings of <see cref="OdpClimbGradient.Headings"/>.</summary>
+    Headings,
+
+    /// <summary>A noise abatement gradient, never a limit on the departure.</summary>
+    NoiseAbatement,
+}
+
+/// <summary>
+/// The note <c>{"climb_gradient": {"ft_per_nm", "to", "for", "applies": {"kind", "headings": [{"from", "to"}]}}}</c>: a climb of
+/// <paramref name="FtPerNm"/> feet per nautical mile to <paramref name="ToFt"/> for the departures <paramref name="Kind"/> names.
+/// </summary>
+/// <param name="FtPerNm">The climb gradient in feet per nautical mile.</param>
+/// <param name="ToFt">The altitude in feet MSL the gradient holds to.</param>
+/// <param name="Kind">Which departures it applies to.</param>
+/// <param name="Headings">For <see cref="OdpGradientKind.Headings"/>, the heading ranges, each clockwise, both ends included.</param>
+public sealed record OdpClimbGradient(int FtPerNm, int ToFt, OdpGradientKind Kind, IReadOnlyList<OdpGradientHeadings> Headings)
+{
+    private const string Key = "climb_gradient";
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>
+    /// The clause's climb gradient notes, typed, in note order; a note with no <c>"applies"</c> or no altitude in feet is left out.
+    /// </summary>
+    public static IReadOnlyList<OdpClimbGradient> From(IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> notes)
+    {
+        List<OdpClimbGradient> gradients = [];
+        foreach (IReadOnlyDictionary<string, JsonElement> note in notes)
+        {
+            if (note.TryGetValue(Key, out JsonElement value) && (value.ValueKind == JsonValueKind.Object) && (Read(value) is { } gradient))
+            {
+                gradients.Add(gradient);
+            }
+        }
+
+        return gradients;
+    }
+
+    private static OdpClimbGradient? Read(JsonElement value)
+    {
+        NoteEntry? entry = value.Deserialize<NoteEntry>(Options);
+        if ((entry is not { FtPerNm: { } ftPerNm, To.Feet: { } toFt }) || (KindOf(entry.Applies?.Kind) is not { } kind))
+        {
+            return null;
+        }
+
+        return new OdpClimbGradient(ftPerNm, toFt, kind, entry.Applies?.Headings ?? []);
+    }
+
+    private static OdpGradientKind? KindOf(string? kind) =>
+        kind switch
+        {
+            "all" => OdpGradientKind.All,
+            "other" => OdpGradientKind.Other,
+            "headings" => OdpGradientKind.Headings,
+            "noise_abatement" => OdpGradientKind.NoiseAbatement,
+            _ => null,
+        };
+
+    /// <summary>The note as the file writes it.</summary>
+    private sealed class NoteEntry
+    {
+        [JsonPropertyName("ft_per_nm")]
+        public int? FtPerNm { get; init; }
+
+        public OdpAltitudeValue? To { get; init; }
+
+        public AppliesEntry? Applies { get; init; }
+    }
+
+    private sealed class AppliesEntry
+    {
+        public string? Kind { get; init; }
+
+        public IReadOnlyList<OdpGradientHeadings>? Headings { get; init; }
+    }
+}
+
+/// <summary>A heading range a climb gradient applies to, clockwise from <see cref="From"/> to <see cref="To"/>, both included.</summary>
+public sealed class OdpGradientHeadings
+{
+    /// <summary>The first heading.</summary>
+    public int From { get; init; }
+
+    /// <summary>The last heading.</summary>
+    public int To { get; init; }
+}
+
 /// <summary>One sector of a <see cref="OdpSectorAltitudes"/>: the radials, clockwise, both included, and its altitude.</summary>
 public sealed class OdpSectorAltitudeEntry
 {

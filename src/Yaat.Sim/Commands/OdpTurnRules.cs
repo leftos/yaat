@@ -174,7 +174,7 @@ internal static class OdpTurnRules
                 _ => null,
             };
 
-    private static TurnDirection? Opposite(TurnDirection? turn) =>
+    internal static TurnDirection? Opposite(TurnDirection? turn) =>
         turn switch
         {
             TurnDirection.Left => TurnDirection.Right,

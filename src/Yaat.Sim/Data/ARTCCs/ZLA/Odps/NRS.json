@@ -142,7 +142,10 @@
           "climb_gradient": {
             "ft_per_nm": 600,
             "to": 2000,
-            "for": "noise abatement"
+            "for": "noise abatement",
+            "applies": {
+              "kind": "noise_abatement"
+            }
           }
         }
       ]

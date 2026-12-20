@@ -46,7 +46,10 @@
           "climb_gradient": {
             "ft_per_nm": 302,
             "to": 600,
-            "for": null
+            "for": null,
+            "applies": {
+              "kind": "all"
+            }
           }
         }
       ]
@@ -91,7 +94,10 @@
           "climb_gradient": {
             "ft_per_nm": 234,
             "to": 600,
-            "for": null
+            "for": null,
+            "applies": {
+              "kind": "all"
+            }
           }
         }
       ]

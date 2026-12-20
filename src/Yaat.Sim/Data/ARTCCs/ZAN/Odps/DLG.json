@@ -43,7 +43,10 @@
           "climb_gradient": {
             "ft_per_nm": 235,
             "to": 3000,
-            "for": "all other headings"
+            "for": "all other headings",
+            "applies": {
+              "kind": "other"
+            }
           }
         }
       ]

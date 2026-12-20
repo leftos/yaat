@@ -1632,19 +1632,20 @@ public class CtoOdpTests
         Assert.Equal(ProcedureLegType.HeadingToManual, Assert.Single(Climb(north).DepartureProcedureLegs!).Type);
     }
 
+    /// <summary>
+    /// Heading 200 is outside MOD 28L's range (256 clockwise to 109), where the clause publishes 230 ft/NM to 5,000 for all other
+    /// courses; the spawned type's still-air climb meets that line, so it flies the heading.
+    /// </summary>
     [Fact]
-    public void Modesto28L_HeadingOutsideTheRangeAcrossNorth_IsRefused()
+    public void Modesto28L_HeadingOutsideTheRangeAcrossNorth_MeetsTheGradientAndFliesIt()
     {
         AircraftState ac = Spawn("KMOD", "I S P 28L ECA");
 
         CommandResult result = Cto(ac, "CTO ODP28L 200", null);
 
-        Assert.False(result.Success);
-        Assert.StartsWith(
-            $"Heading 200 is outside the runway 28L obstacle departure at {AirportOf(ac)}: it climbs on a heading between 256 and 109 clockwise",
-            result.Message,
-            StringComparison.Ordinal
-        );
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToManual, 200, null, null);
     }
 
     [Theory]

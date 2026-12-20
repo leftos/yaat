@@ -28,6 +28,9 @@ internal sealed record OdpPredictionStart(LatLon Der, double DerElevationFt, dou
     }
 }
 
+/// <summary>One second of a predicted climb: the distance flown from the DER along the track, and the altitude in feet MSL.</summary>
+internal readonly record struct OdpClimbSample(double DistanceNm, double AltitudeFt);
+
 /// <summary>
 /// The altitude a type reaches at an obstacle departure's crossing, flown in still air in one-second steps from 35 ft over the
 /// DER: runway heading to 400 ft above the DER, then each leg in turn at the type's initial climb speed (no faster than the
@@ -66,21 +69,78 @@ internal static class OdpClimbPredictor
     private static readonly Steering NotPredictable = new(0, LegEnd.Unpredictable);
 
     /// <summary>
+    /// One second of the climb walker (<see cref="Walk"/>): whether the climb ended (with the crossing's altitude, null for none),
+    /// else the sample flown that second.
+    /// </summary>
+    private readonly record struct ClimbStep(bool Ended, double? CrossedAtFt, OdpClimbSample Sample);
+
+    /// <summary>
     /// The altitude in feet MSL at the end of the first leg with a crossing floor (<see cref="ProcedureLeg.CrossingAtOrAboveFt"/>);
     /// null when no leg has one, a leg before it is not predictable, or it is not reached within an hour.
     /// </summary>
     internal static double? AltitudeAtCrossing(IReadOnlyList<ProcedureLeg> legs, OdpPredictionStart start, string type, AircraftCategory cat)
     {
+        foreach (ClimbStep step in Walk(legs, start, type, cat))
+        {
+            if (step.Ended)
+            {
+                return step.CrossedAtFt;
+            }
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Type}: no crossing reached within {Seconds} s", type, MaxSteps);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The climb along the legs as <see cref="AltitudeAtCrossing"/> flies it, one sample a second from 35 ft over the DER (distance
+    /// 0), the distance summed along the track flown; it ends when the last leg ends, at a crossing, at a leg not predictable, or
+    /// after an hour.
+    /// </summary>
+    internal static List<OdpClimbSample> AltitudeAlongTrack(
+        IReadOnlyList<ProcedureLeg> legs,
+        OdpPredictionStart start,
+        string type,
+        AircraftCategory cat
+    )
+    {
+        List<OdpClimbSample> samples = [new OdpClimbSample(0, start.DerElevationFt + DerCrossingHeightFt)];
+        foreach (ClimbStep step in Walk(legs, start, type, cat))
+        {
+            if (step.Ended)
+            {
+                break;
+            }
+
+            samples.Add(step.Sample);
+        }
+
+        return samples;
+    }
+
+    /// <summary>
+    /// The climb flown once per second from the DER: runway heading up to 400 ft above the DER, then each leg in turn at the
+    /// type's initial climb speed (no faster than the leg's speed limit), turning the way the leg publishes when the sim would fly
+    /// it so (<see cref="PredictedFlight.ArmTurn"/>). Yields a second's sample, or the end of the climb: at a crossing with its
+    /// altitude, at a leg not predictable or the last leg's end with null, for at most an hour.
+    /// </summary>
+    private static IEnumerable<ClimbStep> Walk(IReadOnlyList<ProcedureLeg> legs, OdpPredictionStart start, string type, AircraftCategory cat)
+    {
         var flight = new PredictedFlight(start, type, cat);
         double turnAltitudeFt = start.DerElevationFt + TurnHeightFt;
         int index = 0;
+        double distanceNm = 0;
         for (int second = 0; second < MaxSteps; second++)
         {
             bool climbingOut = flight.AltitudeFt < turnAltitudeFt;
             Step step = climbingOut ? Step.Fly(start.RunwayTrueDeg) : Sequence(legs, ref index, flight);
             if (step.Ended)
             {
-                return step.CrossedAtFt;
+                yield return new ClimbStep(true, step.CrossedAtFt, default);
+                yield break;
             }
 
             if (!climbingOut)
@@ -89,12 +149,9 @@ internal static class OdpClimbPredictor
             }
 
             flight.Fly(step.HeadingTrueDeg, legs.ElementAtOrDefault(index)?.SpeedLimit?.MaxKias);
+            distanceNm += GeoMath.DistanceNm(flight.Previous, flight.Position);
+            yield return new ClimbStep(false, null, new OdpClimbSample(distanceNm, flight.AltitudeFt));
         }
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Type}: no crossing reached within {Seconds} s", type, MaxSteps);
-        }
-        return null;
     }
 
     /// <summary>The steering of the leg flown now, sequencing every leg that has ended; the end at a crossing or a leg not predictable.</summary>

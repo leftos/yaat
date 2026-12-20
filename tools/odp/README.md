@@ -201,7 +201,7 @@ Altitudes are feet MSL as written. A heading of `000` is coded `360`. `"MEA"`, `
 | use NAME DEPARTURE, see NAME DEPARTURE | `referral`, no legs |
 | NA, departure NA at night, NA-Terrain | note `not_authorised` (+ `reason`) |
 | diverse departure(s) NA / authorized | note `diverse_departure` |
-| min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` (a `std w/min climb` reaches the parser as `takeoff_minimums`) |
+| min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` `{ft_per_nm, to, for, applies}` (a `std w/min climb` reaches the parser as `takeoff_minimums`); `applies` is `{"kind": "all"}` for no "for" text, `other` for "all other courses/headings", `noise_abatement`, or `headings` with `headings: [{from, to}]` (clockwise) for "headings A through B", "headings from A CW B" or "a heading between A CW to B"; a "for" no form reads leaves `applies` off and the clause partial. Two gradients glued in one sentence (D76 24) are two notes |
 | do not exceed 200 KIAS until ... | the last leg's `speed_max_kias`, note `speed_max_kias` + `until`. "until established on R-NNN": on the leg before the R-NNN leg, or on the R-NNN leg itself when a `VA` precedes it (the intercept turn is in it) or it is the IFR path's first leg; in a VCOA, a limit that ends on its first leg holds on the visual climb (no leg). "until completion of turn" after a heading range: on the range (`heading_range.speed_max_kias`) |
 | All other courses: ... | note `legs_for_other_courses` `{"leg"}`: the legs from that index fly when the heading range does not apply |
 | All others / all other aircraft, after a branch or an on-course condition | note `branch` `{"when": "All others", "leg"}`; elsewhere it is filler |

@@ -43,7 +43,16 @@
           "climb_gradient": {
             "ft_per_nm": 352,
             "to": 5000,
-            "for": "headings 109° through 257°"
+            "for": "headings 109° through 257°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 109,
+                  "to": 257
+                }
+              ]
+            }
           }
         }
       ]
@@ -85,7 +94,16 @@
           "climb_gradient": {
             "ft_per_nm": 357,
             "to": 4900,
-            "for": "headings 106° through 281°"
+            "for": "headings 106° through 281°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 106,
+                  "to": 281
+                }
+              ]
+            }
           }
         }
       ]
@@ -127,7 +145,16 @@
           "climb_gradient": {
             "ft_per_nm": 304,
             "to": 4800,
-            "for": "headings 078° through 257°"
+            "for": "headings 078° through 257°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 78,
+                  "to": 257
+                }
+              ]
+            }
           }
         }
       ]
@@ -169,7 +196,16 @@
           "climb_gradient": {
             "ft_per_nm": 311,
             "to": 4800,
-            "for": "headings 102° through 260°"
+            "for": "headings 102° through 260°",
+            "applies": {
+              "kind": "headings",
+              "headings": [
+                {
+                  "from": 102,
+                  "to": 260
+                }
+              ]
+            }
           }
         }
       ]

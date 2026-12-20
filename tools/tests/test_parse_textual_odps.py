@@ -2789,3 +2789,111 @@ def test_los_angeles_25_turn_point_is_a_heading_to_radial_leg_and_the_tail_after
     assert "shared_tail_after_branches" in clause["guards"]
     assert clause["unparsed"] == "climbing left turn"  # the turbojet branch's turn, which the next branch drops
     assert clause["status"] == "partial"
+
+
+# --- climb gradient "for" conditions --------------------------------------------------------------------------------
+
+D76_24 = (
+    "Rwy 24, climb on a heading between 110\u00b0 CW to 314\u00b0 from DER to 3700 before proceeding on course, or min climb of "
+    "240\u2019 per NM to 2300 for a heading between 315\u00b0 CW to 063\u00b0, and min climb of 240\u2019 per NM to 2300 for a heading "
+    "between 064\u00b0 CW to 109\u00b0."
+)
+
+
+def _gradients(clause: dict[str, Any]) -> list[dict[str, Any]]:
+    return [note["climb_gradient"] for note in clause["notes"] if "climb_gradient" in note]
+
+
+@pytest.mark.parametrize(
+    ("text", "applies"),
+    [
+        pytest.param(
+            (
+                "Rwys 28L/R, climb on a heading between 256\u00b0 CW to 109\u00b0 from DER, or min climb of 230\u2019 per NM to 5000 "
+                "for all other courses."
+            ),
+            {"kind": "other"},
+            id="other-courses-MOD-28L",
+        ),
+        pytest.param(
+            "Rwy 1, climb on a heading between 338\u00b0 CW to 195\u00b0 from DER, or min climb of 235\u2019/NM to 3000 for all other headings.",
+            {"kind": "other"},
+            id="other-headings-DLG-1",
+        ),
+        pytest.param(
+            (
+                "Rwy 8, climb on a heading between 258\u00b0 CW to 108\u00b0 from DER, or min climb of 352\u2019 per NM to 5000 for "
+                "headings 109\u00b0 through 257\u00b0."
+            ),
+            {"kind": "headings", "headings": [{"from": 109, "to": 257}]},
+            id="headings-through-SJU-8",
+        ),
+        pytest.param(
+            (
+                "Rwy 3, climb on a heading between 030\u00b0 CW 210\u00b0 from DER, or min. climb of 315\u2019 per NM to 3100 for "
+                "headings from 211\u00b0 CW 029\u00b0."
+            ),
+            {"kind": "headings", "headings": [{"from": 211, "to": 29}]},
+            id="headings-from-cw-TOG-3",
+        ),
+        pytest.param(
+            (
+                "Rwy 6, climbing left turn to a heading between 244\u00b0 CW to 286\u00b0 from DER to 3800 before proceeding on course, "
+                "or min climb of 320\u2019 per NM to 2500 for a heading between 287\u00b0 CW to 243\u00b0."
+            ),
+            {"kind": "headings", "headings": [{"from": 287, "to": 243}]},
+            id="heading-between-D76-6",
+        ),
+        pytest.param(
+            "Rwy 2, diverse departures authorized only from 026\u00b0 CW to 206\u00b0, w/min climb of 302\u2019/NM to 600.",
+            {"kind": "all"},
+            id="null-NYG-2",
+        ),
+        pytest.param(
+            (
+                "Rwy 27, diverse departure NA. Departures authorized for military rotorcraft only. Climb on hdg 274\u00b0 to 2000 for "
+                "vectors to assigned route w/min climb of 600\u2019/NM to 2000 for noise abatement."
+            ),
+            {"kind": "noise_abatement"},
+            id="noise-abatement-NRS-27",
+        ),
+    ],
+)
+def test_climb_gradient_reads_who_it_applies_to(text: str, applies: dict[str, Any]) -> None:
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    assert [gradient["applies"] for gradient in _gradients(clause)] == [applies]
+
+
+def test_climb_gradient_keeps_the_raw_for_text_beside_applies() -> None:
+    text = "Rwy 1, climb on a heading between 338\u00b0 CW to 195\u00b0 from DER, or min climb of 235\u2019/NM to 3000 for all other headings."
+    gradient = _gradients(odps.parse_clause("1", text, None, None))[0]
+    assert (gradient["ft_per_nm"], gradient["to"], gradient["for"]) == (235, 3000, "all other headings")
+
+
+def test_climb_gradient_glued_two_heading_ranges_split_into_two_notes() -> None:
+    clause = odps.parse_clause("24", D76_24, None, None)
+    assert clause["status"] == "parsed"
+    assert _gradients(clause) == [
+        {
+            "ft_per_nm": 240,
+            "to": 2300,
+            "for": "a heading between 315\u00b0 CW to 063\u00b0",
+            "applies": {"kind": "headings", "headings": [{"from": 315, "to": 63}]},
+        },
+        {
+            "ft_per_nm": 240,
+            "to": 2300,
+            "for": "a heading between 064\u00b0 CW to 109\u00b0",
+            "applies": {"kind": "headings", "headings": [{"from": 64, "to": 109}]},
+        },
+    ]
+
+
+def test_climb_gradient_for_text_no_form_reads_leaves_the_clause_partial() -> None:
+    text = (
+        "Rwy 14, climb on a heading between 318\u00b0 CW to 151\u00b0 from DER, or min climb of 320\u2019 per NM to 5100 for southbound departures."
+    )
+    clause = odps.parse_clause("14", text, None, None)
+    assert clause["status"] == "partial"
+    assert "southbound departures" in clause["unparsed"]
+    assert "applies" not in _gradients(clause)[0]
