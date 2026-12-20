@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Yaat.Sim.Data.Odps;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Commands;
 
@@ -160,7 +161,7 @@ internal static partial class OdpSpeedLimits
         }
 
         string type = AircraftState.NormalizedBaseType(request.AircraftType);
-        int floor = (int)Math.Ceiling(AircraftPerformance.MinimumDepartureSpeedKts(type, AircraftCategorization.Categorize(type)));
+        int floor = VcoaOrbitFit.FloorKias(type, AircraftCategorization.Categorize(type));
         return (kias < floor) ? $"{lead} limits the speed to {kias} KIAS, below the {type}'s minimum departure speed of {floor} KIAS" : null;
     }
 

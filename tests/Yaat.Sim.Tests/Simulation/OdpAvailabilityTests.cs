@@ -179,4 +179,26 @@ public class OdpAvailabilityTests
         Assert.True(check.Accepted, check.Refusal);
         Assert.Equal(OdpOfferKind.Legs, check.Offer!.Kind);
     }
+
+    /// <summary>
+    /// As CtoVcoaTests.TwelveN21_B738_IsRefused_CannotRemainWithinOneAndAHalfMiles: the flyout's still-air refusal is the
+    /// clearance's refusal; the E75L, whose minimum departure speed fits, is offered.
+    /// </summary>
+    [Fact]
+    public void Vcoa_TwelveN21_B738_IsNotOffered_WithTheCtoRefusal_E75L_IsOffered()
+    {
+        AircraftState b738 = Spawn("12N", "I L J 21 SAX B738");
+        VcoaCheck check = OdpAvailability.Vcoa(OdpRequest.From(b738), "21");
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO VCOA21").Value);
+        CommandResult result = CommandDispatcher.Dispatch(cto, b738, TestDispatch.Context(Random.Shared));
+
+        Assert.False(check.Accepted);
+        Assert.False(result.Success);
+        Assert.Equal(result.Message, check.Refusal);
+
+        AircraftState e75l = Spawn("12N", "I L J 21 SAX E75L");
+        VcoaCheck offered = OdpAvailability.Vcoa(OdpRequest.From(e75l), "21");
+
+        Assert.True(offered.Accepted, offered.Refusal);
+    }
 }

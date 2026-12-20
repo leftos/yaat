@@ -14,7 +14,7 @@ public static class TurnShape
     private static readonly ILogger Log = SimLog.CreateLogger("TurnShape");
 
     /// <summary>20 pi: a ground speed in knots over (turn rate in degrees per second times this) is the radius in nm.</summary>
-    private const double RadiusDivisor = 62.832;
+    internal const double RadiusDivisor = 62.832;
 
     /// <summary>Radius (nm) of the arc flown at <paramref name="groundSpeedKt"/> and <paramref name="turnRateDegPerSec"/>.</summary>
     public static double RadiusNm(double groundSpeedKt, double turnRateDegPerSec) => groundSpeedKt / (turnRateDegPerSec * RadiusDivisor);

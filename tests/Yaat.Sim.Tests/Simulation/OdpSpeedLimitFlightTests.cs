@@ -292,9 +292,9 @@ public sealed class OdpSpeedLimitFlightTests
     }
 
     [Fact]
-    public void TwelveN21_VcoaB738_ClimbLegCeilingIs180Below1800()
+    public void TwelveN21_VcoaE75L_ClimbLegCeilingIs180Below1800()
     {
-        AircraftState ac = Cleared("12N", "I L J 21 SAX B738", "CTO VCOA21");
+        AircraftState ac = Cleared("12N", "I L J 21 SAX E75L", "CTO VCOA21");
         var wrong = new List<string>();
         int onTheClimb = 0;
         double maxIas = 0;

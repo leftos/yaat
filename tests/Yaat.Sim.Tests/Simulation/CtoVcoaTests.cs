@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -418,5 +419,125 @@ public class CtoVcoaTests
         List<ProcedureLeg> legs = AssertFlies(ac, "CTO VCOA21", null);
 
         Assert.Equal(new ProcedureSpeedLimit(180, ProcedureSpeedLimitEnd.Altitude, 1800), legs[0].SpeedLimit);
+    }
+
+    [Fact]
+    public void TwelveN21_B738_IsRefused_CannotRemainWithinOneAndAHalfMiles()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX B738");
+        Assert.Equal("12N", AirportOf(ac));
+
+        AssertRefused(
+            ac,
+            "CTO VCOA21",
+            "The runway 21 VCOA at 12N: unable VCOA, the B738 cannot remain within 1½ miles of 12N at its minimum departure speed of 159 KIAS",
+            null,
+            null
+        );
+    }
+
+    [Fact]
+    public void TwelveN21_A320_FitsInStillAir_IsRefusedWithA10KnotWind()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX A320");
+        Assert.True(OdpAvailability.Vcoa(OdpRequest.From(ac), "21").Accepted);
+        var weather = new WeatherProfile { Metars = ["K12N 191853Z 21010KT 10SM CLR 10/M01 A3000"] };
+        MetarParser.ParsedMetar? station = weather.GetStationWeather("12N");
+        Assert.NotNull(station);
+        Assert.Equal(10, station.WindSpeedKts);
+
+        AssertRefused(
+            ac,
+            "CTO VCOA21",
+            "The runway 21 VCOA at 12N: unable VCOA, unable to remain within 1½ miles of 12N with the wind, 10 knots",
+            null,
+            weather
+        );
+    }
+
+    [Fact]
+    public void TwelveN21_A320_CalmMetar_IsCleared()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX A320");
+        var weather = new WeatherProfile { Metars = ["K12N 191853Z 00000KT 10SM CLR 10/M01 A3000"] };
+
+        CommandResult result = Send(ac, "CTO VCOA21", null, weather);
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void TwelveN21_A320_GustyMetar_IsCleared()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX A320");
+        var weather = new WeatherProfile { Metars = ["K12N 191853Z 21003G25KT 10SM CLR 10/M01 A3000"] };
+
+        CommandResult result = Send(ac, "CTO VCOA21", null, weather);
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void Bendigo5_B738_IsCleared_ButB77W_IsRefusedWithA20KnotWind()
+    {
+        AircraftState b738 = Spawn("74N", "I L J 5 SAC B738");
+        Assert.Equal("74N", AirportOf(b738));
+        Assert.NotNull(NavigationDatabase.Instance.GetRunway("74N", "5"));
+        Assert.True(OdpAvailability.Vcoa(OdpRequest.From(b738), "5").Accepted);
+        Assert.True(Cto(b738, "CTO VCOA5", null).Success);
+
+        AircraftState b77w = Spawn("74N", "I H J 5 SAC B77W");
+        Assert.True(OdpAvailability.Vcoa(OdpRequest.From(b77w), "5").Accepted);
+        var weather = new WeatherProfile { Metars = ["K74N 191853Z 05020KT 10SM CLR 10/M01 A3000"] };
+        AssertRefused(
+            b77w,
+            "CTO VCOA5",
+            "The runway 5 VCOA at 74N: unable VCOA, unable to remain within 2 miles of 74N with the wind, 20 knots",
+            null,
+            weather
+        );
+    }
+
+    [Fact]
+    public void Merced13_B77W_IsCleared()
+    {
+        AircraftState ac = Spawn("KMER", "I H J 13 FRA B77W");
+        Assert.True(OdpAvailability.Vcoa(OdpRequest.From(ac), "13").Accepted);
+
+        CommandResult result = Cto(ac, "CTO VCOA13", null);
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void TwelveN21_B738_With10KnotWind_GetsTheStillAirRefusal()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX B738");
+        var weather = new WeatherProfile { Metars = ["K12N 191853Z 21010KT 10SM CLR 10/M01 A3000"] };
+
+        AssertRefused(
+            ac,
+            "CTO VCOA21",
+            "The runway 21 VCOA at 12N: unable VCOA, the B738 cannot remain within 1½ miles of 12N at its minimum departure speed of 159 KIAS",
+            null,
+            weather
+        );
+    }
+
+    [Fact]
+    public void TwelveN21_A320_ClearedInCalm_RouteAmended_KeepsTheVcoaJudgedInStillAir()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX A320");
+        var weather = new WeatherProfile { Metars = ["K12N 191853Z 00000KT 10SM CLR 10/M01 A3000"] };
+        Assert.True(Send(ac, "CTO VCOA21", null, weather).Success);
+
+        var capture = WarningLogCapture.Install();
+        ac.FlightPlan.Route = "STW";
+        DepartureClearanceHandler.RefreshStoredDepartureClearance(ac);
+        DepartureClearanceHandler.RefreshPendingInitialClimbPhases(ac);
+
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, Legs(ac)[0].Type);
+        Assert.Contains("STW", Climb(ac).DepartureRoute.Select(t => t.Name));
+        Assert.DoesNotContain(capture.Warnings, w => w.Contains("VCOA", StringComparison.Ordinal));
     }
 }

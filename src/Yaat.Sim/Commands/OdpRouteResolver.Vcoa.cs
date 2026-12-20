@@ -52,7 +52,8 @@ internal static partial class OdpRouteResolver
     /// coded (V4), no published VCOA minimums (V4b), a feature on the VCOA YAAT does not fly yet (V5), an altitude not known for
     /// the route (V6), an assigned altitude below the climb (V7), with none assigned a filed altitude below it (V8), a speed limit
     /// YAAT cannot read or below the type's minimum departure speed, the VFR refusal (V9), then weather below the VCOA minimums
-    /// (V10). Only the VCOA's own notes and legs are judged.
+    /// (V10) and a type that cannot remain within the VCOA visibility's distance at its minimum departure speed (V11, still air
+    /// first, then the METAR's wind at the takeoff clearance). Only the VCOA's own notes and legs are judged.
     /// </summary>
     internal static string? RefuseVcoa(VcoaQuery query)
     {
@@ -67,8 +68,15 @@ internal static partial class OdpRouteResolver
         refusal = RefuseVcoaClause(request, published.Clause, published.Vcoa, place);
         refusal ??= RefuseVcoaFlight(query, published.Clause, published.Vcoa, place);
         refusal ??= IsVfr(request) ? VcoaVfrRefusal : null;
-        return refusal ?? RefuseVcoaWeather(query.Metar, published.Vcoa, place);
+        return refusal ?? RefuseVcoaConditions(query, published.Vcoa, place);
     }
+
+    /// <summary>
+    /// The VCOA's conditions: the weather below its minimums (V10, <see cref="RefuseVcoaWeather"/>), then whether the type fits
+    /// within the distance its visibility allows (V11, <see cref="RefuseVcoaFit"/>).
+    /// </summary>
+    private static string? RefuseVcoaConditions(VcoaQuery query, OdpVcoaEntry vcoa, OdpPlace place) =>
+        RefuseVcoaWeather(query.Metar, vcoa, place) ?? RefuseVcoaFit(query, vcoa, place);
 
     /// <summary>
     /// The runway's VCOA and its clause (the first clause for the runway that publishes one); refused when none does (V1), and as
@@ -269,6 +277,57 @@ internal static partial class OdpRouteResolver
         return $"The runway {place.Runway} VCOA at {place.Airport} needs a ceiling of {minimums.CeilingFt:N0} and visibility "
             + $"{FormatMiles(minimums.VisibilitySm)} miles for the climb in visual conditions; {place.Airport} reports "
             + ReportedWeather(ceiling, visibility);
+    }
+
+    /// <summary>
+    /// The still-air fit refusal (V11): the type's minimum departure speed, as true airspeed at the VCOA altitude, above the speed
+    /// the orbit can fly within 0.869 x the VCOA visibility at 30 degrees of bank (<see cref="VcoaOrbitFit.Fits"/>); then the wind
+    /// at the takeoff clearance (<see cref="RefuseVcoaWind"/>). Null without published minimums or an altitude in feet.
+    /// </summary>
+    private static string? RefuseVcoaFit(VcoaQuery query, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        if (vcoa.Minimums is not { } minimums)
+        {
+            return null;
+        }
+
+        if (vcoa.AtOrAbove?.Feet is not { } altitudeFt)
+        {
+            return null;
+        }
+
+        string type = AircraftState.NormalizedBaseType(query.Request.AircraftType);
+        var fit = new VcoaOrbitFit.VcoaFit(
+            type,
+            AircraftCategorization.Categorize(type),
+            VcoaOrbitFit.RemainWithinNm(minimums.VisibilitySm),
+            altitudeFt
+        );
+        if (!VcoaOrbitFit.Fits(fit, 0))
+        {
+            return $"The runway {place.Runway} VCOA at {place.Airport}: unable VCOA, the {type} cannot remain within "
+                + $"{FormatMiles(minimums.VisibilitySm)} miles of {place.Airport} at its minimum departure speed of "
+                + $"{VcoaOrbitFit.FloorKias(type, fit.Category)} KIAS";
+        }
+
+        return RefuseVcoaWind(query, fit, minimums.VisibilitySm, place);
+    }
+
+    /// <summary>
+    /// The fit refusal with the METAR's steady wind at the takeoff clearance (V11): the type fits in still air, and the wind speed
+    /// taken off the fit speed drops it below the type's minimum departure speed. Null without a steady wind.
+    /// </summary>
+    private static string? RefuseVcoaWind(VcoaQuery query, VcoaOrbitFit.VcoaFit fit, double visibilitySm, OdpPlace place)
+    {
+        if (query.Metar?.WindSpeedKts is not (int windKts and > 0))
+        {
+            return null;
+        }
+
+        return VcoaOrbitFit.Fits(fit, windKts)
+            ? null
+            : $"The runway {place.Runway} VCOA at {place.Airport}: unable VCOA, unable to remain within "
+                + $"{FormatMiles(visibilitySm)} miles of {place.Airport} with the wind, {windKts} knots";
     }
 
     /// <summary>Whether a reported ceiling (feet above the ground) or visibility is below the VCOA minimums; an unreported one is not.</summary>
