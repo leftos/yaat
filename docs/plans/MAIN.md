@@ -956,7 +956,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (46/79 done)
+### 1 Defects (47/79 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -989,9 +989,8 @@
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
-- [/] YAAT-3978 Cap a climb via only at a single-altitude or block filed cruise, recorded at filing · release vNext
 
-### 2 Refinements and rulings (3/26 done)
+### 2 Refinements and rulings (3/27 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-979 Read back restated crossing restrictions in climb-via and descend-via check-ins
 - [ ] YAAT-1479 Cancel a climb via when a SID departure is vectored off the procedure
@@ -1011,6 +1010,7 @@
 - [ ] YAAT-1519 Restore a crossed published ceiling on a re-issued CVIA; lift a SID waypoint's ceiling once passed
 - [ ] YAAT-3926 Export HWO 10L/R and LVS 2/14 textual ODPs, whose turn notes have no legs, as on-course clauses
 - [ ] YAAT-3927 Cleared for takeoff flyout: offer the TL/TR turn on CTO ODP and CTO VCOA
+- [ ] YAAT-3986 Keep ODP clause speed notes off a heading a climb gradient opens
 
 ### 3 Hygiene and tests (0/10 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
@@ -1300,7 +1300,6 @@
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
 - [ ] YAAT-3959 Raise the minimum client version for the release that changes PullRpo's return (YAAT-3957) · release vNext
 - [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room'
-- [/] YAAT-3970 Stagger the S2-SFO-1 to -3 arrivals for the new SFO visual approach LTA, keeping only the deliberate tight pairs · release vNext
 
 ## Taxi append
 
