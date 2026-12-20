@@ -283,6 +283,17 @@ internal static class OdpRouteResolver
         }
 
         OdpPath flown = OdpSpeedLimits.WithLimits(clause.Notes, FlownPath(clause, path, odp));
+        if ((clause.AssignedHeading is { WithinDme: { } withinDme } assigned) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign} ODP: resolving a turn {Turn} to the assigned heading within {Dme} DME of {Navaid}, from the 400 ft gate",
+                aircraft.Callsign,
+                assigned.Turn,
+                withinDme,
+                assigned.Navaid
+            );
+        }
+
         if ((clause.HeadingRange is not null) && (odp.InitialHeading is not null))
         {
             return new OdpResolution(BuildRoute(aircraft, flown, null, place.Airport, null), null, null, null);
@@ -996,11 +1007,6 @@ internal static class OdpRouteResolver
         if (legs.Any(l => l.InterceptAirway is not null))
         {
             return "an airway intercept";
-        }
-
-        if (clause.AssignedHeading?.WithinDme is not null)
-        {
-            return "an assigned heading within a DME distance";
         }
 
         return UnsupportedNote(clause);

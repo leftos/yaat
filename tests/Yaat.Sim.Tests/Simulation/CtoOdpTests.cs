@@ -2122,6 +2122,43 @@ public class CtoOdpTests
         Assert.Equal(TurnDirection.Left, Climb(ac).DepartureProcedureLegs![0].Turn);
     }
 
+    [Fact]
+    public void Ntd3_HeadingInsideTheRange_FliesALeftTurnToIt()
+    {
+        AircraftState ac = Spawn("KNTD", "I S P 3 VTU");
+
+        CommandResult result = Cto(ac, "CTO ODP3 240", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToManual, 240, null, TurnDirection.Left);
+    }
+
+    [Fact]
+    public void Nzy11_HeadingInsideTheRange_FliesARightTurnToIt()
+    {
+        AircraftState ac = Spawn("KNZY", "I S P 11 MZB");
+
+        CommandResult result = Cto(ac, "CTO ODP11 150", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToManual, 150, null, TurnDirection.Right);
+    }
+
+    [Fact]
+    public void Ntd3_HeadingOutsideTheRange_IsRefused()
+    {
+        AircraftState ac = Spawn("KNTD", "I S P 3 VTU");
+
+        AssertRefused(
+            ac,
+            "CTO ODP3 200",
+            $"Heading 200 is outside the runway 3 obstacle departure at {AirportOf(ac)}: it climbs on a heading between 220 and 270 clockwise",
+            null
+        );
+    }
+
     [Theory]
     [InlineData("TL", TurnDirection.Left)]
     [InlineData("TR", TurnDirection.Right)]
