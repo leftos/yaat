@@ -139,10 +139,10 @@ internal static partial class OdpRouteResolver
     };
 
     /// <summary>
-    /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note naming a branch, radial sectors, a
-    /// radius limit or a climb to the MEA; a leg or conditional note feature (<see cref="UnsupportedVcoaLegs"/>); or an airport to
-    /// climb over that is a navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course
-    /// direction) need nothing.
+    /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note naming a branch, radial sectors or
+    /// a radius limit; a leg or conditional note feature (<see cref="UnsupportedVcoaLegs"/>); or an airport to climb over that is a
+    /// navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course direction) need
+    /// nothing.
     /// </summary>
     private static string? UnsupportedVcoaFeature(OdpProcedure clause, OdpVcoaEntry vcoa)
     {
@@ -194,34 +194,28 @@ internal static partial class OdpRouteResolver
             return $"a branch YAAT cannot read (\"{when}\")";
         }
 
-        if (VcoaNoteFeatures.TryGetValue(kind, out string? feature))
-        {
-            return feature;
-        }
-
-        bool climbToMea =
-            (kind == "climb_to")
-            && (value.ValueKind == JsonValueKind.String)
-            && string.Equals(value.GetString(), "MEA", StringComparison.OrdinalIgnoreCase);
-        return climbToMea ? "a climb to the MEA of the route" : null;
+        return VcoaNoteFeatures.TryGetValue(kind, out string? feature) ? feature : null;
     }
 
     /// <summary>
     /// The refusals of the VCOA's climb: a symbolic altitude on its legs not known for the filed route (V6), then against the
-    /// highest of its altitude and its legs' altitudes, an assigned altitude below it (V7) or, with none assigned, a filed
-    /// altitude below it (V8).
+    /// highest of its altitude, its legs' altitudes and, when it climbs to the MEA, the MEA floor, an assigned altitude below it
+    /// (V7) or, with none assigned, a filed altitude below it (V8).
     /// </summary>
     private static string? RefuseVcoaClimb(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
     {
         var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
-        var altitudeQuery = new OdpAltitudeQuery(FiledRouteTokens(query.Request), query.AssignedAltitude, query.Request.Airport);
+        var altitudeQuery = new OdpAltitudeQuery(FiledRouteTokens(query.Request), query.AssignedAltitude, query.Request.Airport)
+        {
+            ClimbsToMea = OdpMinimumAltitudes.ClimbsToMea(vcoa.Notes),
+        };
         OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, altitudeQuery, out (string Symbol, string? Fix)? unknown);
         if (resolved is null)
         {
             return UnknownSymbolRefusal(unknown, place);
         }
 
-        if (resolved.Altitudes.Append(vcoa.AtOrAbove?.Feet).Max() is not { } climb)
+        if (resolved.Altitudes.Append(vcoa.AtOrAbove?.Feet).Append(resolved.MeaFloorFt).Max() is not { } climb)
         {
             return null;
         }

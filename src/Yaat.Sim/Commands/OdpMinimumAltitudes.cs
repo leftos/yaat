@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Mva;
 using Yaat.Sim.Data.Odps;
@@ -10,7 +11,8 @@ namespace Yaat.Sim.Commands;
 /// MEA rule from the airway minimums of the segment the route leaves the fix by, an MCA-bearing symbol taking that segment's MCA
 /// when one is published, else its MEA. A leg's MEA/MCA no airway gives (a direct route) stands in as the altitude the clearance
 /// gives, else the MVA at the leg's fix rounded up to the next 1,000 ft; a number beside the symbol is a floor under it. A
-/// clause's crossings resolve by the same rule; a symbolic route altitude is not resolved.
+/// clause's crossings resolve by the same rule; a symbolic route altitude is not resolved. A clause that climbs to the MEA
+/// (<see cref="ClimbsToMea"/>) gets the MEA at its last fix as <see cref="OdpPath.MeaFloorFt"/>.
 /// </summary>
 internal static class OdpMinimumAltitudes
 {
@@ -54,14 +56,38 @@ internal static class OdpMinimumAltitudes
     }
 
     /// <summary>
-    /// <paramref name="path"/> with the clause's crossings resolved (<see cref="ResolveCrossings"/>); null with
-    /// <paramref name="unknown"/> naming a symbolic route altitude, which nothing resolves yet, or a crossing no rule gives.
+    /// <paramref name="path"/> with the clause's crossings resolved (<see cref="ResolveCrossings"/>), and with the MEA floor at
+    /// its last fix when the query climbs to the MEA (<see cref="WithMeaFloor"/>); null with <paramref name="unknown"/> naming a
+    /// symbolic route altitude, which nothing resolves yet, or a crossing or an MEA no rule gives.
     /// </summary>
     private static OdpPath? Completed(OdpProcedure clause, OdpPath path, OdpAltitudeQuery query, out (string Symbol, string? Fix)? unknown)
     {
         unknown = SymbolicElsewhere(clause);
         IReadOnlyList<OdpResolvedCrossing>? crossings = (unknown is null) ? ResolveCrossings(clause, query, out unknown) : null;
-        return (crossings is null) ? null : path with { Crossings = crossings };
+        if (crossings is null)
+        {
+            return null;
+        }
+
+        OdpPath completed = path with { Crossings = crossings };
+        return query.ClimbsToMea ? WithMeaFloor(clause, completed, query, out unknown) : completed;
+    }
+
+    /// <summary>
+    /// <paramref name="path"/> with the MEA at its last fix as its floor (<see cref="OdpPath.MeaFloorFt"/>); null with
+    /// <paramref name="unknown"/> naming MEA and the fix when the path has no fix or no MEA is known there.
+    /// </summary>
+    private static OdpPath? WithMeaFloor(OdpProcedure clause, OdpPath path, OdpAltitudeQuery query, out (string Symbol, string? Fix)? unknown)
+    {
+        string? fix = path.Legs.Select(leg => leg.Fix?.Ident ?? leg.Navaid).LastOrDefault(name => name is not null);
+        if ((fix is null) || (SymbolAltitude(clause, "MEA", fix, query) is not { } floor))
+        {
+            unknown = ("MEA", fix);
+            return null;
+        }
+
+        unknown = null;
+        return path with { MeaFloorFt = floor };
     }
 
     /// <summary>
@@ -140,8 +166,9 @@ internal static class OdpMinimumAltitudes
     }
 
     /// <summary>
-    /// A crossing's symbol at <paramref name="fix"/>: the airway minimum it names for the filed route, else for an MEA/MCA the
-    /// altitude the clearance gives, else the MVA at the fix rounded up; null when none is known.
+    /// A crossing's symbol at <paramref name="fix"/>: the airway minimum it names for the filed route, else the same minimum in
+    /// another clause of the airport's file, else for an MEA/MCA the altitude the clearance gives, else the MVA at the fix rounded
+    /// up; null when none is known.
     /// </summary>
     private static int? SymbolAltitude(OdpProcedure clause, string? symbol, string fix, OdpAltitudeQuery query)
     {
@@ -151,9 +178,10 @@ internal static class OdpMinimumAltitudes
         }
 
         (string? airway, string? toward) = AfterFix(query.Route, fix);
-        if (Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) is { } minimum)
+        int? minimum = Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) ?? AirportMinimum(query.Airport, fix, symbol, airway, toward);
+        if (minimum is { } feet)
         {
-            return minimum;
+            return feet;
         }
 
         if (!NamesMeaOrMca(symbol))
@@ -164,6 +192,16 @@ internal static class OdpMinimumAltitudes
         return StandInFeet(symbol, fix, query);
     }
 
+    /// <summary>
+    /// The minimum <paramref name="symbol"/> names for the segment of <paramref name="airway"/> from <paramref name="fix"/>
+    /// toward <paramref name="toward"/> in any clause of <paramref name="airport"/>'s file; null when none gives one.
+    /// </summary>
+    private static int? AirportMinimum(string airport, string fix, string symbol, string? airway, string? toward) =>
+        NavigationDatabase
+            .Instance.Odps.For(airport)
+            ?.Procedures.Select(clause => Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward))
+            .FirstOrDefault(minimum => minimum is not null);
+
     private static int? StandInFeet(string symbol, string fix, OdpAltitudeQuery query) =>
         (StandInRaw(fix, query) is { } feet) ? AtLeastNumericPart(feet, symbol) : null;
 
@@ -171,6 +209,17 @@ internal static class OdpMinimumAltitudes
         query.GivenAltitudeFt ?? ((MvaAtFix(fix, query.Airport) is { } mva) ? RoundUpToThousand(mva) : null);
 
     private static bool NamesMeaOrMca(string symbol) => symbol.Split('/').Any(part => (Same(part.Trim(), "MEA")) || (Same(part.Trim(), "MCA")));
+
+    /// <summary>
+    /// Whether any of <paramref name="notes"/> has a <c>climb_to</c> string value one of whose "/"-separated parts is MEA
+    /// (case-insensitive, parts trimmed); false when none does.
+    /// </summary>
+    internal static bool ClimbsToMea(IEnumerable<IReadOnlyDictionary<string, JsonElement>>? notes) =>
+        (notes ?? []).Any(note =>
+            note.TryGetValue("climb_to", out JsonElement value)
+            && (value.ValueKind == JsonValueKind.String)
+            && (value.GetString() ?? "").Split('/').Any(part => Same(part.Trim(), "MEA"))
+        );
 
     /// <summary>
     /// The MVA floor in feet MSL at <paramref name="position"/> on the airport's chart (<see cref="AirportChart"/>), else the
@@ -382,7 +431,11 @@ internal static class OdpMinimumAltitudes
 /// What a path's altitudes are resolved for: the filed route with its leading SID token dropped, the altitude the clearance
 /// gives (null for none) and the airport, whose MVA chart a fallback climb reads.
 /// </summary>
-internal sealed record OdpAltitudeQuery(string[] Route, int? GivenAltitudeFt, string Airport);
+internal sealed record OdpAltitudeQuery(string[] Route, int? GivenAltitudeFt, string Airport)
+{
+    /// <summary>Whether the clause climbs to the MEA, which adds the MEA at the path's last fix as a floor.</summary>
+    internal bool ClimbsToMea { get; init; }
+}
 
 /// <summary>
 /// A leg's MEA/MCA no airway gives, flown as the MVA at its fix rounded up: the leg's index on the path, the fix, the MVA and

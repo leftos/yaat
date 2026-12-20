@@ -196,15 +196,43 @@ public class CtoVcoaTests
     }
 
     [Fact]
-    public void Lovelock2_VcoaFlies_WhileItsOdpStaysRefused()
+    public void Lovelock2_VcoaFlies_WhileItsOdpKnowsNoMeaAtLlc()
     {
         AircraftState odp = Spawn("KLOL", "I S P 2 FMG");
-        CommandResult refused = Cto(odp, "CTO ODP2", null);
-        Assert.False(refused.Success);
-        Assert.StartsWith($"The runway 2 obstacle departure at {AirportOf(odp)} needs ", refused.Message);
-        Assert.EndsWith(", which YAAT does not fly yet", refused.Message);
+        AssertRefused(
+            odp,
+            "CTO ODP2",
+            $"The runway 2 obstacle departure at {AirportOf(odp)} climbs to the MEA at LLC for the route of flight, "
+                + "and no MEA is known for the filed route from LLC",
+            null,
+            null
+        );
 
         AssertFlies(Spawn("KLOL", "I S P 2 FMG"), "CTO VCOA2", 9_000);
+    }
+
+    [Fact]
+    public void Arcata1_Vcoa_NoAltitude_IsRefused_NoMeaKnownAtHocut()
+    {
+        AircraftState ac = Spawn("KACV", "I S P 1 HOCUT");
+
+        AssertRefused(
+            ac,
+            "CTO VCOA1",
+            $"The runway 1 VCOA at {AirportOf(ac)} climbs to the MEA at HOCUT for the route of flight, "
+                + "and no MEA is known for the filed route from HOCUT",
+            null,
+            null
+        );
+    }
+
+    [Fact]
+    public void Arcata1_Vcoa_AltitudeGiven_ClimbsOverTheAirportThenCfHocut()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KACV", "I S P 1 HOCUT"), "CTO VCOA1", 6_000);
+
+        Assert.Equal(ProcedureLegType.CourseToFix, legs[^1].Type);
+        Assert.Equal("HOCUT", legs[^1].FixName);
     }
 
     [Fact]

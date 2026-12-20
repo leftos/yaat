@@ -720,12 +720,7 @@ internal static partial class OdpRouteResolver
             return "a conditional climb";
         }
 
-        bool climbToMea = clause.Notes.Any(n =>
-            n.TryGetValue("climb_to", out JsonElement value)
-            && (value.ValueKind == JsonValueKind.String)
-            && string.Equals(value.GetString(), "MEA", StringComparison.OrdinalIgnoreCase)
-        );
-        return climbToMea ? "a climb to the MEA of the route" : null;
+        return null;
     }
 
     /// <summary>
@@ -795,7 +790,10 @@ internal static partial class OdpRouteResolver
     /// </summary>
     private static string? ResolveAltitudes(OdpRequest request, OdpProcedure clause, OdpPlace place, ref OdpPath path)
     {
-        var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport);
+        var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport)
+        {
+            ClimbsToMea = OdpMinimumAltitudes.ClimbsToMea(clause.Notes),
+        };
         OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown);
         if (resolved is not null)
         {
@@ -836,7 +834,7 @@ internal static partial class OdpRouteResolver
 
     /// <summary>
     /// Refused when the clearance's assigned altitude is below the highest at-or-above altitude flown: the path's legs at their
-    /// resolved altitudes, and the range's altitude when a heading inside a range is flown.
+    /// resolved altitudes, the range's altitude when a heading inside a range is flown, and the path's MEA floor.
     /// </summary>
     private static string? RefuseBelowAssigned(OdpProcedure clause, OdpPath path, OdpDeparture odp, int? assignedAltitude, OdpPlace place)
     {
@@ -871,13 +869,14 @@ internal static partial class OdpRouteResolver
     }
 
     /// <summary>
-    /// The highest at-or-above altitude in feet of the legs flown; null when none gives one. A heading outside the range that its
-    /// climb gradient opens (<see cref="HeadingOpened"/>) is not raised to the range's altitude.
+    /// The highest at-or-above altitude in feet of the legs flown, the range's altitude and the path's MEA floor; null when none
+    /// gives one. A heading outside the range that its climb gradient opens (<see cref="HeadingOpened"/>) is not raised to the
+    /// range's altitude.
     /// </summary>
     private static int? FlownClimb(OdpProcedure clause, OdpPath path, OdpDeparture odp)
     {
         int? range = ((odp.InitialHeading is null) || HeadingOpened(clause, odp)) ? null : clause.HeadingRange?.Altitude?.AtOrAbove?.Feet;
-        return path.Altitudes.Append(range).Max();
+        return path.Altitudes.Append(range).Append(path.MeaFloorFt).Max();
     }
 
     /// <summary>

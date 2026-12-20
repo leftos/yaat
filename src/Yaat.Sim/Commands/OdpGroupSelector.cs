@@ -32,6 +32,9 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
     /// <summary>The clause's crossings at their altitudes for the filed route (<see cref="OdpMinimumAltitudes.ResolveCrossings"/>).</summary>
     internal IReadOnlyList<OdpResolvedCrossing> Crossings { get; init; } = [];
 
+    /// <summary>The MEA floor in feet at the path's last fix when the clause climbs to the MEA; null for none.</summary>
+    internal int? MeaFloorFt { get; init; }
+
     /// <summary>
     /// Whether the clause (or the VCOA, or its clause) carries a <c>conditional</c> note: its HA leg is never left out by
     /// <see cref="OdpRouteResolver.HoldMetEarlier"/> and leaves at its own resolved altitude (<see cref="OdpRouteResolver.HoldExitAltitude"/>).
