@@ -920,6 +920,31 @@ public class CtoOdpTests
         Assert.True(maxPast <= 0.5, $"flew {maxPast:F2} NM past STACO on course 017 before the CF leg sequenced");
     }
 
+    /// <summary>
+    /// Pins each reversed non-ZOA ODP leg as a course-to-fix flown inbound to its fix.
+    /// </summary>
+    [Theory]
+    [InlineData("20N", "15", "TRESA", "TRESA", 136)]
+    [InlineData("20N", "33", "TRESA", "TRESA", 136)]
+    [InlineData("KNOW", "8", "JIGEB", "JIGEB", 67)]
+    [InlineData("KNOW", "26", "JIGEB", "JIGEB", 67)]
+    [InlineData("KPWT", "2", "CARRO", "CARRO", 166)]
+    [InlineData("KPWT", "20", "CARRO", "CARRO", 166)]
+    [InlineData("KRXE", "17", "RIGBY.V21.DBS", "RIGBY", 195)]
+    [InlineData("KRXE", "35", "RIGBY.V21.DBS", "RIGBY", 195)]
+    [InlineData("KSHN", "5", "CARRO", "CARRO", 50)]
+    [InlineData("KSHN", "23", "CARRO", "CARRO", 50)]
+    [InlineData("KGNT", "13", "CARTY", "CARTY", 75)]
+    [InlineData("KTVY", "17", "STACO", "STACO", 17)]
+    [InlineData("KTVY", "35", "STACO", "STACO", 17)]
+    public void ReversedNonZoaLeg_FliesInboundToItsFix(string airport, string runway, string route, string fix, double courseMagnetic)
+    {
+        AircraftState ac = Spawn(airport, $"I S P {runway} {route} C172");
+        Assert.True(Cto(ac, $"CTO ODP{runway}", null).Success);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => (l.Type == ProcedureLegType.CourseToFix) && (l.FixName == fix));
+        Assert.Equal(courseMagnetic, leg.CourseMagnetic);
+    }
+
     [Fact]
     public void SanJose30L_FliesTheHeadingThenTheCourseToOakland()
     {
