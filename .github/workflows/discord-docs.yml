@@ -1,17 +1,13 @@
 name: Discord Docs Sync
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "INSTALL.md"
-      - "README.md"
-      - "USER_GUIDE.md"
-      - "GETTING_STARTED.md"
-      - "COMMANDS.md"
-      - "SOLO_TRAINING.md"
-      - "ARTCC_CUSTOMIZATION.md"
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to post (e.g. v0.21.6-beta)"
+        required: true
 
 permissions:
   contents: read
@@ -20,8 +16,23 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve release tag
+        id: rel
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$EVENT_TAG}"
+          if [ -z "$TAG" ]; then
+            echo "::error::No release tag resolved from event or input"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
+          ref: ${{ steps.rel.outputs.tag }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -42,7 +53,7 @@ jobs:
           SOLOTRAINING_CHANNEL: "1502514543702704249"
           ARTCCCUSTOMIZATION_WEBHOOK: ${{ secrets.DISCORD_ARTCCCUSTOMIZATION_WEBHOOK_URL }}
           ARTCCCUSTOMIZATION_CHANNEL: "1557585088542277684"
-          REPO_URL: "https://github.com/${{ github.repository }}/blob/${{ github.sha }}"
+          REPO_URL: "https://github.com/${{ github.repository }}/blob/${{ steps.rel.outputs.tag }}"
         run: |
           set -euo pipefail
 
@@ -264,21 +275,10 @@ jobs:
             post_toc "$file" "$webhook" "$title" "$file_path"
           }
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            sync_full "INSTALL.md" "$INSTALL_WEBHOOK" "$INSTALL_CHANNEL"
-            sync_full "README.md" "$README_WEBHOOK" "$README_CHANNEL"
-            sync_full "GETTING_STARTED.md" "$GETTINGSTARTED_WEBHOOK" "$GETTINGSTARTED_CHANNEL"
-            sync_toc "USER_GUIDE.md" "$USERGUIDE_WEBHOOK" "$USERGUIDE_CHANNEL" "YAAT User Guide" "USER_GUIDE.md"
-            sync_toc "COMMANDS.md" "$COMMANDS_WEBHOOK" "$COMMANDS_CHANNEL" "YAAT Command Reference" "COMMANDS.md"
-            sync_toc "SOLO_TRAINING.md" "$SOLOTRAINING_WEBHOOK" "$SOLOTRAINING_CHANNEL" "YAAT Solo Training Guide" "SOLO_TRAINING.md"
-            sync_toc "ARTCC_CUSTOMIZATION.md" "$ARTCCCUSTOMIZATION_WEBHOOK" "$ARTCCCUSTOMIZATION_CHANNEL" "YAAT ARTCC Customization Guide" "ARTCC_CUSTOMIZATION.md"
-          else
-            CHANGED=$(git diff --name-only ${{ github.event.before }}..${{ github.event.after }} 2>/dev/null || echo "")
-            echo "$CHANGED" | grep -qx "INSTALL.md" && sync_full "INSTALL.md" "$INSTALL_WEBHOOK" "$INSTALL_CHANNEL" || true
-            echo "$CHANGED" | grep -qx "README.md" && sync_full "README.md" "$README_WEBHOOK" "$README_CHANNEL" || true
-            echo "$CHANGED" | grep -qx "GETTING_STARTED.md" && sync_full "GETTING_STARTED.md" "$GETTINGSTARTED_WEBHOOK" "$GETTINGSTARTED_CHANNEL" || true
-            echo "$CHANGED" | grep -qx "USER_GUIDE.md" && sync_toc "USER_GUIDE.md" "$USERGUIDE_WEBHOOK" "$USERGUIDE_CHANNEL" "YAAT User Guide" "USER_GUIDE.md" || true
-            echo "$CHANGED" | grep -qx "COMMANDS.md" && sync_toc "COMMANDS.md" "$COMMANDS_WEBHOOK" "$COMMANDS_CHANNEL" "YAAT Command Reference" "COMMANDS.md" || true
-            echo "$CHANGED" | grep -qx "SOLO_TRAINING.md" && sync_toc "SOLO_TRAINING.md" "$SOLOTRAINING_WEBHOOK" "$SOLOTRAINING_CHANNEL" "YAAT Solo Training Guide" "SOLO_TRAINING.md" || true
-            echo "$CHANGED" | grep -qx "ARTCC_CUSTOMIZATION.md" && sync_toc "ARTCC_CUSTOMIZATION.md" "$ARTCCCUSTOMIZATION_WEBHOOK" "$ARTCCCUSTOMIZATION_CHANNEL" "YAAT ARTCC Customization Guide" "ARTCC_CUSTOMIZATION.md" || true
-          fi
+          sync_full "INSTALL.md" "$INSTALL_WEBHOOK" "$INSTALL_CHANNEL"
+          sync_full "README.md" "$README_WEBHOOK" "$README_CHANNEL"
+          sync_full "GETTING_STARTED.md" "$GETTINGSTARTED_WEBHOOK" "$GETTINGSTARTED_CHANNEL"
+          sync_toc "USER_GUIDE.md" "$USERGUIDE_WEBHOOK" "$USERGUIDE_CHANNEL" "YAAT User Guide" "USER_GUIDE.md"
+          sync_toc "COMMANDS.md" "$COMMANDS_WEBHOOK" "$COMMANDS_CHANNEL" "YAAT Command Reference" "COMMANDS.md"
+          sync_toc "SOLO_TRAINING.md" "$SOLOTRAINING_WEBHOOK" "$SOLOTRAINING_CHANNEL" "YAAT Solo Training Guide" "SOLO_TRAINING.md"
+          sync_toc "ARTCC_CUSTOMIZATION.md" "$ARTCCCUSTOMIZATION_WEBHOOK" "$ARTCCCUSTOMIZATION_CHANNEL" "YAAT ARTCC Customization Guide" "ARTCC_CUSTOMIZATION.md"
