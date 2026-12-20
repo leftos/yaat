@@ -33,6 +33,12 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
     internal IReadOnlyList<OdpResolvedCrossing> Crossings { get; init; } = [];
 
     /// <summary>
+    /// Whether the clause (or the VCOA, or its clause) carries a <c>conditional</c> note: its HA leg is never left out by
+    /// <see cref="OdpRouteResolver.HoldMetEarlier"/> and leaves at its own resolved altitude (<see cref="OdpRouteResolver.HoldExitAltitude"/>).
+    /// </summary>
+    internal bool Conditional { get; init; }
+
+    /// <summary>
     /// Each leg's crossing floor, in leg order: the crossing at the fix of the last leg ending there, null at every other leg and
     /// wherever a climb hold at that fix is flown (<see cref="OdpRouteResolver.WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
     /// </summary>

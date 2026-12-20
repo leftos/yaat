@@ -277,20 +277,28 @@ internal static partial class OdpRouteResolver
     /// heading (<see cref="OpenedHeadingPath"/>), else the one leg of the heading the controller gave inside its range
     /// (<see cref="RangeHeadingLeg"/>), ending on course when the range gives an altitude, else its path with each hold's altitude
     /// raised to the resolved crossings at its fix and its crossing floors
-    /// (<see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
+    /// (<see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>). The path carries the clause's
+    /// <c>conditional</c> note as <see cref="OdpPath.Conditional"/>.
     /// </summary>
-    internal static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
-        ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
-            ? (
-                HeadingOpened(clause, odp)
+    internal static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp)
+    {
+        bool conditional = HasNote(clause, "conditional");
+        if ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
+        {
+            OdpPath opened =
+                (HeadingOpened(clause, odp))
                     ? OpenedHeadingPath(clause, heading, odp.Turn)
                     : OdpPath.Of(
                         [RangeHeadingLeg(range, heading, OdpTurnRules.FirstTurn(clause, path, odp.Turn))],
                         range.Altitude?.AtOrAbove?.Feet is not null,
                         clause.OnCourseTurn
-                    )
-            )
-            : WithHoldCrossings(path.Crossings, path);
+                    );
+            return opened with { Conditional = conditional };
+        }
+
+        OdpPath flagged = path with { Conditional = conditional };
+        return WithHoldCrossings(flagged.Crossings, flagged);
+    }
 
     /// <summary>
     /// The one leg of a heading outside the clause's range that its climb gradient opens: a plain vectored heading held until the
@@ -686,7 +694,7 @@ internal static partial class OdpRouteResolver
     /// <summary>The first feature on the clause's flown path that YAAT does not fly yet, as its refusal names it; null when there is none.</summary>
     private static string? UnsupportedFeature(OdpProcedure clause, IReadOnlyList<OdpLegEntry> legs)
     {
-        if ((legs.Any(l => l.Type is "HF" or "HM")) || (HasNote(clause, "expect_further_clearance")))
+        if (legs.Any(l => l.Type is "HF" or "HM"))
         {
             return "a hold for further clearance";
         }
@@ -696,18 +704,18 @@ internal static partial class OdpRouteResolver
             return "an airway intercept";
         }
 
-        return UnsupportedNote(clause);
+        return UnsupportedNote(clause, legs);
     }
 
-    /// <summary>The feature YAAT does not fly yet that a note of the clause names; null when no note needs one.</summary>
-    private static string? UnsupportedNote(OdpProcedure clause)
+    /// <summary>The feature YAAT does not fly yet that a note of the clause or its flown legs names; null when none needs one.</summary>
+    private static string? UnsupportedNote(OdpProcedure clause, IReadOnlyList<OdpLegEntry> legs)
     {
         if (HasNote(clause, "sector_altitudes") && (!HoldAtSectorFix(clause)))
         {
             return "crossing altitudes by radial sector";
         }
 
-        if (HasNote(clause, "conditional"))
+        if (HasNote(clause, "conditional") && (!legs.Any(IsHold)))
         {
             return "a conditional climb";
         }
@@ -890,7 +898,8 @@ internal static partial class OdpRouteResolver
     /// The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes. An HA leg climbs to its exit altitude
     /// (<see cref="HoldExitAltitude"/>), and is left out when an earlier leg already crosses its fix above the HA's own altitude, or
     /// at it on a leg other than a DF/TF/CF (<see cref="HoldMetEarlier"/>): there is nothing to climb in the hold. A DF/TF/CF to the
-    /// same altitude keeps the HA, which the phase skips for an aircraft that arrives at or above it.
+    /// same altitude keeps the HA, which the phase skips for an aircraft that arrives at or above it, and a path whose clause carries
+    /// a conditional note keeps its HA too (<see cref="OdpPath.Conditional"/>).
     /// </summary>
     /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
     /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
@@ -927,13 +936,21 @@ internal static partial class OdpRouteResolver
     /// <summary>
     /// Whether an earlier leg ending at the HA leg's fix already climbs above the HA's own at-or-above altitude, or to it on a leg
     /// that is not a DF/TF/CF: a DF/TF/CF to the same altitude only targets the climb, so the published hold stays for an aircraft
-    /// that arrives below it (the phase skips the hold for one that arrives at or above it).
+    /// that arrives below it (the phase skips the hold for one that arrives at or above it). An HA leg on a path whose clause carries
+    /// a conditional note (<see cref="OdpPath.Conditional"/>) is never left out: it is flown with zero laps when the aircraft is
+    /// already high, and leaves at its own resolved altitude.
     /// </summary>
-    private static bool HoldMetEarlier(OdpPath path, int index) =>
-        (path.Altitudes[index] is { } own)
-        && Enumerable
+    private static bool HoldMetEarlier(OdpPath path, int index)
+    {
+        if (path.Conditional || (path.Altitudes[index] is not { } own))
+        {
+            return false;
+        }
+
+        return Enumerable
             .Range(0, index)
             .Any(i => SameFix(path.Legs[i], path.Legs[index]) && (path.Altitudes[i] is { } earlier) && MeetsHold(path.Legs[i], earlier, own));
+    }
 
     private static bool MeetsHold(OdpLegEntry earlier, int altitude, int own) =>
         (altitude > own) || ((altitude == own) && (earlier.Type is not ("DF" or "TF" or "CF")));
@@ -946,10 +963,12 @@ internal static partial class OdpRouteResolver
         (path.Altitudes[index] is { } own) && EarlierAtFix(path, index).Any(altitude => altitude >= own);
 
     /// <summary>
-    /// The altitude an HA leg's hold is left at: the highest of its own at-or-above altitude (a clause crossing at its fix folded in
-    /// by <see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>) and those of the earlier legs ending at its fix.
+    /// The altitude an HA leg's hold is left at: its own at-or-above altitude when the path's clause carries a conditional note
+    /// (<see cref="OdpPath.Conditional"/>), else the highest of that and those of the earlier legs ending at its fix; a clause
+    /// crossing at its fix is folded in by <see cref="WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>.
     /// </summary>
-    private static int? HoldExitAltitude(OdpPath path, int index) => EarlierAtFix(path, index).Append(path.Altitudes[index]).Max();
+    private static int? HoldExitAltitude(OdpPath path, int index) =>
+        (path.Conditional) ? path.Altitudes[index] : EarlierAtFix(path, index).Append(path.Altitudes[index]).Max();
 
     /// <summary>
     /// The path with each HA leg's altitude raised to a clause crossing at its fix, so the hold is left at or above both; the other
@@ -1125,7 +1144,7 @@ internal static partial class OdpRouteResolver
     /// (<see cref="ProcedureLegResolver.Resolve"/>), each CA/CI leg anchored on its navaid, and the last leg given the path's end
     /// (<see cref="WithOnCourse"/>: its <see cref="OdpPath.OnCourseTurn"/> and <see cref="OdpPath.OnCourse"/>).
     /// </summary>
-    /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
+    /// <param name="path">The path the clause flies, at its resolved altitudes and with its conditional note where it carries one.</param>
     /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
     /// <param name="airport">The procedure's airport, which a hold's published inbound course is read with.</param>
     /// <param name="openTurn">The first turn the clause leaves open (<see cref="OdpTurnRules.OpenTurn"/>), written where it is flown

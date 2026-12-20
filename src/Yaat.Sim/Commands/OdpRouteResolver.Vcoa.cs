@@ -116,7 +116,7 @@ internal static partial class OdpRouteResolver
                 : null;
         return refusal
             ?? (
-                (UnsupportedVcoaFeature(vcoa) is { } feature)
+                (UnsupportedVcoaFeature(clause, vcoa) is { } feature)
                     ? $"The runway {place.Runway} VCOA at {place.Airport} needs {feature}, which YAAT does not fly yet"
                     : null
             );
@@ -135,18 +135,16 @@ internal static partial class OdpRouteResolver
     private static readonly Dictionary<string, string> VcoaNoteFeatures = new(StringComparer.Ordinal)
     {
         ["sector_altitudes"] = "crossing altitudes by radial sector",
-        ["conditional"] = "a conditional climb",
-        ["expect_further_clearance"] = "a hold for further clearance",
         ["vcoa_remain_within"] = "a radius limit for the visual climb",
     };
 
     /// <summary>
     /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note naming a branch, radial sectors, a
-    /// conditional climb, a hold for further clearance, a radius limit or a climb to the MEA; an HF/HM leg; or an airport to climb
-    /// over that is a navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course
+    /// radius limit or a climb to the MEA; a leg or conditional note feature (<see cref="UnsupportedVcoaLegs"/>); or an airport to
+    /// climb over that is a navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course
     /// direction) need nothing.
     /// </summary>
-    private static string? UnsupportedVcoaFeature(OdpVcoaEntry vcoa)
+    private static string? UnsupportedVcoaFeature(OdpProcedure clause, OdpVcoaEntry vcoa)
     {
         foreach ((string kind, JsonElement value) in (vcoa.Notes ?? []).SelectMany(n => n))
         {
@@ -156,14 +154,36 @@ internal static partial class OdpRouteResolver
             }
         }
 
-        if ((vcoa.Legs ?? []).Any(l => l.Type is "HF" or "HM"))
+        if (UnsupportedVcoaLegs(clause, vcoa) is { } legs)
         {
-            return "a hold for further clearance";
+            return legs;
         }
 
         bool overNavaid = (vcoa.Airport is { } airport) && (NavigationDatabase.Instance.GetFixPosition(airport) is not null);
         return overNavaid ? "a climb in visual conditions over a navaid" : null;
     }
+
+    /// <summary>
+    /// The feature the VCOA's legs or conditional note names that YAAT does not fly yet: an HF/HM leg as a hold for further
+    /// clearance, else a conditional climb on a VCOA with no HA leg; null when neither applies.
+    /// </summary>
+    private static string? UnsupportedVcoaLegs(OdpProcedure clause, OdpVcoaEntry vcoa)
+    {
+        if ((vcoa.Legs ?? []).Any(l => l.Type is "HF" or "HM"))
+        {
+            return "a hold for further clearance";
+        }
+
+        bool conditionalNoHold = ConditionalClimb(clause, vcoa) && (!(vcoa.Legs ?? []).Any(IsHold));
+        return conditionalNoHold ? "a conditional climb" : null;
+    }
+
+    /// <summary>
+    /// Whether the VCOA's own <c>conditional</c> note or its clause's carries the conditional climb: the one rule
+    /// <see cref="UnsupportedVcoaLegs"/> and the VCOA's path (<see cref="OdpPath.Conditional"/>) read.
+    /// </summary>
+    private static bool ConditionalClimb(OdpProcedure clause, OdpVcoaEntry vcoa) =>
+        HasNote(clause, "conditional") || (vcoa.Notes ?? []).Any(n => n.ContainsKey("conditional"));
 
     /// <summary>The feature YAAT does not fly yet that one VCOA note names; null when the note needs none.</summary>
     private static string? UnsupportedVcoaNote(string kind, JsonElement value)
@@ -481,7 +501,8 @@ internal static partial class OdpRouteResolver
             resolved
         );
         var position = new LatLon(arp.Lat, arp.Lon);
-        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, position, resolved with { SpeedLimits = legLimits }, climbLimit);
+        OdpPath flown = resolved with { SpeedLimits = legLimits, Conditional = ConditionalClimb(clause, vcoa) };
+        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, position, flown, climbLimit);
     }
 
     /// <summary>

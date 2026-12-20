@@ -76,7 +76,7 @@ public class OdpAvailabilityTests
         OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "29");
 
         Assert.False(check.Accepted);
-        Assert.Equal($"Unable to cross GLL at or above 17,000 on the runway 29 obstacle departure at {AirportOf(ac)}", check.Refusal);
+        Assert.Equal($"Unable to cross GLL at or above 14,500 on the runway 29 obstacle departure at {AirportOf(ac)}", check.Refusal);
     }
 
     /// <summary>As CtoOdpTests' KAUN 7 cases: <c>CTO ODP7</c> flies the YUBBA1 departure.</summary>

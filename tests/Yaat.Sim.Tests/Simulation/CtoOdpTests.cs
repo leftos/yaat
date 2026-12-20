@@ -478,15 +478,15 @@ public class CtoOdpTests
     }
 
     /// <summary>
-    /// LMO 29 crosses GLL at or above the MEA/MCA for the route of flight: V220 toward NIWOT gives the MEA 17,000 (MCA 14,500), which
-    /// a C172's still-air climb does not reach by GLL, and no climb hold is published there.
+    /// LMO 29 crosses GLL at or above the MEA/MCA for the route of flight: V220 toward NIWOT gives MCA 14,500, which the crossing
+    /// takes, and the C172's still-air climb does not reach 14,500 by GLL; no climb hold is published there.
     /// </summary>
     [Fact]
     public void Lmo29_C172ViaV220_IsRefusedUnableToCrossGll()
     {
         AircraftState ac = Spawn("KLMO", "I S P 29 GLL.V220.NIWOT C172");
 
-        AssertRefused(ac, "CTO ODP29", $"Unable to cross GLL at or above 17,000 on the runway 29 obstacle departure at {AirportOf(ac)}", null);
+        AssertRefused(ac, "CTO ODP29", $"Unable to cross GLL at or above 14,500 on the runway 29 obstacle departure at {AirportOf(ac)}", null);
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public class CtoOdpTests
         CommandResult result = Cto(ac, "CTO ODP29", null);
 
         Assert.True(result.Success, result.Message);
-        AssertCrossingFloor(ac, "GLL", 17000);
+        AssertCrossingFloor(ac, "GLL", 14500);
     }
 
     /// <summary>V4 toward HOYTT gives 7,000 at GLL, which the C172 reaches.</summary>
@@ -1057,9 +1057,13 @@ public class CtoOdpTests
         );
     }
 
+    /// <summary>
+    /// PVF 23's HA at HNW is MEA/MCA; V338 toward SWR publishes MEA 11,200 and MCA 7,200, so the hold's exit altitude is the MCA
+    /// 7,200. The spawn type reaches 7,200 before HNW, so it flies no lap.
+    /// </summary>
     [Fact]
-    public void Placerville23_HnwV338Swr_ClimbsInTheHnwHoldToTheMea() =>
-        AssertFliesTheClimbHold(new ClimbHoldCase("KPVF", "I S P 23 HNW.V338.SWR", "23", "HNW", 11200, "SWR"), holds: true);
+    public void Placerville23_HnwV338Swr_ReachesTheHnwMca7200_FliesNoLap() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KPVF", "I S P 23 HNW.V338.SWR", "23", "HNW", 7200, "SWR"), holds: false);
 
     /// <summary>
     /// Firebaugh 12 intercepts PXN R-061 to MENDO inbound (course 241) and hands over at MENDO; the spawn type reaches 3000

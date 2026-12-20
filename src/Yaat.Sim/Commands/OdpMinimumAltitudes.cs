@@ -7,9 +7,10 @@ namespace Yaat.Sim.Commands;
 /// <summary>
 /// The altitudes an obstacle departure's legs climb to for the filed route: a route altitude whose route matches the route after
 /// the leg's fix (airway, then direction by the 90 degree rule), else the leg's own, a symbol (MEA, MCA, MOCA) resolved by the
-/// MEA rule from the airway minimums of the segment the route leaves the fix by. A leg's MEA/MCA no airway gives (a direct route)
-/// stands in as the altitude the clearance gives, else the MVA at the leg's fix rounded up to the next 1,000 ft. A clause's
-/// crossings resolve by the same rule; a symbolic route altitude is not resolved.
+/// MEA rule from the airway minimums of the segment the route leaves the fix by, an MCA-bearing symbol taking that segment's MCA
+/// when one is published, else its MEA. A leg's MEA/MCA no airway gives (a direct route) stands in as the altitude the clearance
+/// gives, else the MVA at the leg's fix rounded up to the next 1,000 ft; a number beside the symbol is a floor under it. A
+/// clause's crossings resolve by the same rule; a symbolic route altitude is not resolved.
 /// </summary>
 internal static class OdpMinimumAltitudes
 {
@@ -65,7 +66,9 @@ internal static class OdpMinimumAltitudes
 
     /// <summary>
     /// The altitude standing in for a leg's at-or-above MEA/MCA that no airway gives: the altitude the clearance gives, else the
-    /// MVA at the leg's fix rounded up to the next 1,000 ft (with the climb it makes); nulls for any other leg, or no MVA there.
+    /// MVA at the leg's fix rounded up to the next 1,000 ft (with the climb it makes, unless a number beside the symbol raises the
+    /// altitude above the rounded MVA, where the climb did not come from the MVA); at least the number the symbol writes. Nulls
+    /// for any other leg, or no MVA there.
     /// </summary>
     private static (int? Feet, OdpMvaClimb? Climb) StandIn(OdpLegEntry leg, string? fix, int index, OdpAltitudeQuery query)
     {
@@ -76,7 +79,7 @@ internal static class OdpMinimumAltitudes
 
         if (query.GivenAltitudeFt is { } given)
         {
-            return (given, null);
+            return (AtLeastNumericPart(given, symbol), null);
         }
 
         if (MvaAtFix(fix, query.Airport) is not { } mva)
@@ -84,8 +87,15 @@ internal static class OdpMinimumAltitudes
             return (null, null);
         }
 
+        return MvaStandIn(index, fix, symbol, mva);
+    }
+
+    /// <summary>The rounded MVA at a leg's fix at least the number beside its symbol; the climb only when the number did not raise it.</summary>
+    private static (int? Feet, OdpMvaClimb? Climb) MvaStandIn(int index, string fix, string symbol, int mva)
+    {
         int rounded = RoundUpToThousand(mva);
-        return (rounded, new OdpMvaClimb(index, fix, mva, rounded));
+        int altitude = AtLeastNumericPart(rounded, symbol);
+        return (altitude, (altitude == rounded) ? new OdpMvaClimb(index, fix, mva, rounded) : null);
     }
 
     /// <summary>The MVA at the fix (<see cref="MvaAt"/>); null when the fix is not known or no MVA is charted there.</summary>
@@ -151,8 +161,14 @@ internal static class OdpMinimumAltitudes
             return null;
         }
 
-        return query.GivenAltitudeFt ?? ((MvaAtFix(fix, query.Airport) is { } mva) ? RoundUpToThousand(mva) : null);
+        return StandInFeet(symbol, fix, query);
     }
+
+    private static int? StandInFeet(string symbol, string fix, OdpAltitudeQuery query) =>
+        (StandInRaw(fix, query) is { } feet) ? AtLeastNumericPart(feet, symbol) : null;
+
+    private static int? StandInRaw(string fix, OdpAltitudeQuery query) =>
+        query.GivenAltitudeFt ?? ((MvaAtFix(fix, query.Airport) is { } mva) ? RoundUpToThousand(mva) : null);
 
     private static bool NamesMeaOrMca(string symbol) => symbol.Split('/').Any(part => (Same(part.Trim(), "MEA")) || (Same(part.Trim(), "MCA")));
 
@@ -257,8 +273,9 @@ internal static class OdpMinimumAltitudes
 
     /// <summary>
     /// The minimum the symbol names on the segment of <paramref name="airway"/> from <paramref name="fix"/> toward
-    /// <paramref name="toward"/>: MEA, MCA or MOCA, the highest known part of a compound symbol; null when the airway, the next
-    /// fix or the segment is missing, or no part is known.
+    /// <paramref name="toward"/>: a symbol with an MCA part (<c>MEA/MCA</c>, <c>n/MCA</c>) takes the MCA published for the segment
+    /// when there is one, else its MEA, and at least the number a part gives; any other symbol is the highest known part (MEA, MCA
+    /// or MOCA); null when the airway, the next fix or the segment is missing, or no part is known.
     /// </summary>
     internal static int? Minimum(IReadOnlyList<OdpMinimumAltitudeEntry> minimums, string? fix, string symbol, string? airway, string? toward)
     {
@@ -267,12 +284,46 @@ internal static class OdpMinimumAltitudes
             return null;
         }
 
-        OdpSegmentEntry? segment = minimums
+        OdpSegmentEntry? segment = SegmentAt(minimums, fix, airway, toward);
+        if (segment is null)
+        {
+            return null;
+        }
+
+        return NamesMca(symbol) ? McaOf(segment, symbol) : symbol.Split('/').Select(part => PartOf(segment, part)).Max();
+    }
+
+    private static OdpSegmentEntry? SegmentAt(IReadOnlyList<OdpMinimumAltitudeEntry> minimums, string? fix, string? airway, string? toward) =>
+        minimums
             .Where(m => string.Equals(m.Fix, fix, StringComparison.OrdinalIgnoreCase))
             .SelectMany(m => m.Segments ?? [])
             .FirstOrDefault(s => Same(s.Airway, airway) && Same(s.Toward, toward));
-        return (segment is null) ? null : symbol.Split('/').Select(part => PartOf(segment, part)).Max();
+
+    private static bool NamesMca(string symbol) => symbol.Split('/').Any(part => Same(part.Trim(), "MCA"));
+
+    private static int? McaOf(OdpSegmentEntry segment, string symbol)
+    {
+        int? mca = segment.Mca ?? segment.Mea;
+        return (NumericPart(symbol) is { } number) ? Math.Max(mca ?? number, number) : mca;
     }
+
+    /// <summary>The largest whole number a part of <paramref name="symbol"/> gives ("6500/MCA" gives 6500); null when it gives none.</summary>
+    private static int? NumericPart(string symbol)
+    {
+        int? largest = null;
+        foreach (string part in symbol.Split('/'))
+        {
+            if (int.TryParse(part.Trim(), out int feet))
+            {
+                largest = (largest is { } was) ? Math.Max(was, feet) : feet;
+            }
+        }
+
+        return largest;
+    }
+
+    /// <summary><paramref name="feet"/>, or the number <paramref name="symbol"/> gives when higher ("6500/MCA" flies at least 6500).</summary>
+    private static int AtLeastNumericPart(int feet, string symbol) => (NumericPart(symbol) is { } number) ? Math.Max(feet, number) : feet;
 
     private static int? PartOf(OdpSegmentEntry segment, string part) =>
         part.Trim().ToUpperInvariant() switch

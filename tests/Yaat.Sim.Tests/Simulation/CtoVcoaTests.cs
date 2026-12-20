@@ -208,6 +208,20 @@ public class CtoVcoaTests
     }
 
     [Fact]
+    public void Palmdale22_Vcoa_IfNotAtMea_Flies()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KPMD", "I S P 22 FISCH"), "CTO VCOA22", 8_000);
+
+        Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.CourseToFix, ProcedureLegType.HoldToAltitude], legs.Select(l => l.Type));
+        Assert.Equal("FISCH", legs[1].FixName);
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 8_000), legs[1].AltitudeRestriction);
+        Assert.Equal("FISCH", legs[2].FixName);
+        Assert.Equal(8_000, legs[2].TargetAltitudeFt);
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 8_000), legs[2].AltitudeRestriction);
+        Assert.Equal(TurnDirection.Left, legs[2].Turn);
+    }
+
+    [Fact]
     public void Novato31_ClimbsOverTheAirport_ThenDirectSgd()
     {
         List<ProcedureLeg> legs = AssertFlies(Spawn("KDVO", "I S P 31 SAC"), "CTO VCOA31", null);
