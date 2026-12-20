@@ -113,6 +113,29 @@ internal static class OdpClimbPerformance
     }
 
     /// <summary>
+    /// Refused when the type's still-air climb on a course of flight outside every group of a legs clause (<paramref name="climb"/>,
+    /// <see cref="OdpRouteResolver.CourseClimbPath"/>) falls below the climb gradient that opens it (<see cref="MeetsGradient"/>);
+    /// null when it meets it, or the climb or the runway is not predictable.
+    /// </summary>
+    internal static string? RefuseCourseGradient(
+        OdpRequest request,
+        OdpDeparture odp,
+        OdpRouteResolver.OdpPlace place,
+        OdpPath climb,
+        OdpClimbGradient gradient
+    )
+    {
+        if (OdpPredictionStart.At(place.Airport, odp.Runway, request.DeclinationDeg) is not { } start)
+        {
+            return null;
+        }
+
+        string unable =
+            $"Unable {gradient.FtPerNm} feet per mile to {gradient.ToFt:N0} on the runway {place.Runway} obstacle departure at {place.Airport}";
+        return RefuseGradient(request, ClimbLegs(climb, start, place.Airport), start, gradient, unable);
+    }
+
+    /// <summary>
     /// Refused for the first climb gradient that applies to every departure on the clause (<see cref="OdpGradientKind.All"/>) the
     /// type's still-air climb falls below: on the heading the controller gave a clause that climbs on a range of headings, else
     /// along the path's predicted legs. A noise abatement gradient is never judged. Null when every one is met or not predictable.

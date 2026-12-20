@@ -466,7 +466,7 @@ public class CtoOdpTests
         var request = OdpRequest.From(ac);
         OdpProcedure? clause = OdpRouteResolver.Judge(request, new OdpDeparture("8", null)).Clause;
         Assert.NotNull(clause);
-        OdpPath? path = OdpGroupSelector.Select(request, clause, request.Airport, out _);
+        OdpPath? path = OdpGroupSelector.Select(request, clause, request.Airport, out _, out _);
         Assert.NotNull(path);
         var query = new OdpAltitudeQuery(["JIGEB", "T487", "ROSLN"], null, request.Airport);
 

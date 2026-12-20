@@ -123,8 +123,8 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The departure route of the runway's obstacle departure clause, or the refusal, in this order: no procedure coded for the
     /// airport, none for the runway, a choice between clauses, a clause not fully coded, one not authorised, a filed charted
-    /// obstacle departure that is not this runway's, no branch for the filed route or a branch YAAT cannot read, a feature on the
-    /// path flown that YAAT does not fly yet; for a referral, no departure airport in the flight plan, a SID the navigation data
+    /// obstacle departure that is not this runway's, no branch for the filed route or a branch YAAT cannot read, a type whose climb
+    /// falls below the climb gradient that opens a course outside every group, a feature on the path flown that YAAT does not fly yet; for a referral, no departure airport in the flight plan, a SID the navigation data
     /// does not carry, then a SID with no route for the runway; for any other clause, the heading rules, then an altitude not
     /// known for the route; then an assigned altitude below the climb, then with none assigned a filed altitude below it (R24),
     /// then the VFR refusal. A referral clause flies the
@@ -779,8 +779,10 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The refusals of the clause itself, in order: not fully coded, not authorised, a filed charted obstacle departure that is
-    /// not this runway's, then the group selection (no branch for the route, or a branch YAAT cannot read) that gives
-    /// <paramref name="path"/>, then the refusals of that path (<see cref="RefusePath"/>). A referral's own refusals (no
+    /// not this runway's, then the group selection that gives <paramref name="path"/> (a branch YAAT cannot read; no branch for
+    /// the route when no group, climb gradient or shared legs serve it); for a course a climb gradient opens, the type's climb
+    /// falling below that gradient (<see cref="RefuseOpenedCourse"/>); then the turn rules and the refusals of the path
+    /// (<see cref="RefuseFlown"/>, <see cref="RefusePath"/>). A referral's own refusals (no
     /// departure airport, a SID the navigation data does not carry, a SID with no transition for the runway) follow in
     /// <see cref="Judge"/> (<see cref="RefuseReferral"/>), and a SID that builds no route in <see cref="FlyReferral"/>.
     /// </summary>
@@ -791,12 +793,19 @@ internal static class OdpRouteResolver
             ? RefuseNotAuthorised(clause, place)
             : $"The runway {place.Runway} obstacle departure at {place.Airport} is not fully coded: \"{clause.Text}\"";
         refusal ??= RefuseFiledChartedOdp(request, clause, place);
-        refusal ??= SelectPath(request, clause, place, out path);
+        OdpCourseOpening? opened = null;
+        refusal ??= SelectPath(request, clause, place, out path, out opened);
         if ((refusal is not null) || (path is null))
         {
             return refusal;
         }
 
+        return RefuseOpenedCourse(request, odp, place, opened) ?? RefuseFlown(request, clause, odp, place, ref path);
+    }
+
+    /// <summary>The refusals of the turns the path flies (<see cref="OdpTurnRules"/>), then of the path (<see cref="RefusePath"/>).</summary>
+    private static string? RefuseFlown(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
+    {
         string? turns = HeadingOpened(clause, odp)
             ? OdpTurnRules.RefuseBarred(clause, odp.Turn, place)
             : OdpTurnRules.Refuse(clause, path, odp.Turn, place);
@@ -804,12 +813,37 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// The path the clause's group selection chooses for the filed route; a feature YAAT does not fly yet for a branch it
-    /// cannot read, a refusal when no branch serves the route.
+    /// For a course outside every group a climb gradient opens (<paramref name="opened"/>), refused when the type's still-air climb
+    /// on it falls below the gradient (<see cref="OdpClimbPerformance.RefuseCourseGradient"/>); null when it meets it, or none opened.
     /// </summary>
-    private static string? SelectPath(OdpRequest request, OdpProcedure clause, OdpPlace place, out OdpPath? path)
+    private static string? RefuseOpenedCourse(OdpRequest request, OdpDeparture odp, OdpPlace place, OdpCourseOpening? opened) =>
+        (opened is { } o)
+            ? OdpClimbPerformance.RefuseCourseGradient(request, odp, place, CourseClimbPath(o.Course, o.Gradient.ToFt), o.Gradient)
+            : null;
+
+    /// <summary>
+    /// The path a climb gradient is judged on for a course of flight outside every group of a legs clause: one VA leg on the course
+    /// (whole magnetic degrees), climbed to <paramref name="toFt"/>, the gradient's altitude.
+    /// </summary>
+    internal static OdpPath CourseClimbPath(int course, int toFt)
     {
-        path = OdpGroupSelector.Select(request, clause, place.Airport, out string? unreadable);
+        var climb = new OdpLegEntry
+        {
+            Type = "VA",
+            Heading = course,
+            Altitude = new OdpAltitudeEntry { AtOrAbove = new OdpAltitudeValue(toFt, null) },
+        };
+        return OdpPath.Of([climb], false, null);
+    }
+
+    /// <summary>
+    /// The path the clause's group selection chooses for the filed route, with the course a climb gradient opens
+    /// (<paramref name="opened"/>, <see cref="OdpGroupSelector.Select"/>); a feature YAAT does not fly yet for a branch it
+    /// cannot read, a refusal when no branch serves the route (no group matches, no gradient covers the course, no shared legs).
+    /// </summary>
+    private static string? SelectPath(OdpRequest request, OdpProcedure clause, OdpPlace place, out OdpPath? path, out OdpCourseOpening? opened)
+    {
+        path = OdpGroupSelector.Select(request, clause, place.Airport, out string? unreadable, out opened);
         if (path is not null)
         {
             return null;
@@ -1045,8 +1079,9 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The climb gradient that opens a heading outside the clause's own ranges: one whose headings (each clockwise) include it, else
     /// one for all other courses (the headings outside the clause's ranges); null when none does, and the heading stays refused.
+    /// A course of flight outside every group of a legs clause is read the same way (<see cref="OdpGroupSelector.Select"/>).
     /// </summary>
-    private static OdpClimbGradient? GradientCovering(OdpProcedure clause, int heading)
+    internal static OdpClimbGradient? GradientCovering(OdpProcedure clause, int heading)
     {
         IReadOnlyList<OdpClimbGradient> gradients = OdpClimbGradient.From(clause.Notes);
         return gradients.FirstOrDefault(g => (g.Kind == OdpGradientKind.Headings) && g.Headings.Any(r => InRange(r.From, r.To, true, heading)))
