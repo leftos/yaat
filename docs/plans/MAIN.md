@@ -952,7 +952,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (47/79 done)
+### 1 Defects (47/81 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -985,8 +985,10 @@
 - [ ] YAAT-3947 Textual ODP: an altitude below a published ODP altitude should cancel the ODP (AIM 5-2-9.h.3)
 - [ ] YAAT-3961 ODP course legs: judge 'established' by track, not heading, so a strong crosswind still establishes
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
+- [ ] YAAT-3990 A fast jet on a VCOA never crosses the field and circles the airport after reaching the VCOA altitude · release vNext
+- [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 
-### 2 Refinements and rulings (3/27 done)
+### 2 Refinements and rulings (3/29 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-979 Read back restated crossing restrictions in climb-via and descend-via check-ins
 - [ ] YAAT-1479 Cancel a climb via when a SID departure is vectored off the procedure
@@ -1007,6 +1009,8 @@
 - [ ] YAAT-3926 Export HWO 10L/R and LVS 2/14 textual ODPs, whose turn notes have no legs, as on-course clauses
 - [ ] YAAT-3927 Cleared for takeoff flyout: offer the TL/TR turn on CTO ODP and CTO VCOA
 - [ ] YAAT-3986 Keep ODP clause speed notes off a heading a climb gradient opens
+- [ ] YAAT-3988 Read a null or 'All other aircraft' ODP group condition as the clause's fallback group
+- [ ] YAAT-3989 Match ODP groups that name an airway by the route's airway, not the direction word alone
 
 ### 3 Hygiene and tests (0/10 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
