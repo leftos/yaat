@@ -857,14 +857,16 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             return false;
         }
 
+        bool leftOrbitThisTick = false;
         if (!_vcoaCrossing)
         {
             _vcoaCrossing = true;
+            leftOrbitThisTick = true;
             VcoaClimbSteering.LogCrossing(ctx, airport);
         }
 
-        VcoaClimbSteering.SteerToField(ctx, arp, turn);
-        if (!VcoaClimbSteering.CrossesField(ctx.Aircraft, leg, arp, airport))
+        VcoaClimbSteering.SteerToField(ctx, arp, turn, leftOrbitThisTick);
+        if (!VcoaClimbSteering.CrossesField(ctx.Aircraft, leg, arp, airport, ctx.DeltaSeconds))
         {
             return false;
         }

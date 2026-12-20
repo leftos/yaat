@@ -9,7 +9,8 @@ namespace Yaat.Sim.Phases.Tower;
 /// an orbit of radius R that passes over the airport reference point, so the aircraft never flies farther than 2R from it, with
 /// 2R no more than the distance the published VCOA visibility allows (0.869 x the visibility in statute miles); once at the VCOA
 /// altitude, a direct to the reference point that ends on the crossing of the field (over a runway, or within 0.5 NM of it), on the
-/// published crossing direction within 45 degrees when there is one.
+/// published crossing direction within 45 degrees when there is one. A turn radius too wide for a direct turn onto the field makes
+/// the aircraft extend on its present heading until the field lies clear of the turn circle, then turn back to it.
 /// </summary>
 internal static class VcoaClimbSteering
 {
@@ -29,6 +30,19 @@ internal static class VcoaClimbSteering
     /// rather than the shortest way: a turn back to the orbit or the field. A judgement call, not a published value.
     /// </summary>
     private const double TurnBackDeg = 120.0;
+
+    /// <summary>
+    /// How much farther than the turn radius from the turn's centre the field may lie for the turn onto it, NM: while the field lies
+    /// within this of the centre the aircraft extends on its present heading before turning back. A judgement call from the aviation
+    /// consult, not a published value.
+    /// </summary>
+    private const double ExtendMarginNm = 0.1;
+
+    /// <summary>
+    /// How far off its commanded target heading the aircraft's heading may be, in degrees, for a turn commanded on an earlier tick to
+    /// count as still in progress. A judgement call, not a published value.
+    /// </summary>
+    private const double HoldToleranceDeg = 1.0;
 
     /// <summary>
     /// The orbit radius: the radius at the true airspeed of the type's climb speed at the VCOA altitude, turning at the standard rate
@@ -130,31 +144,62 @@ internal static class VcoaClimbSteering
     }
 
     /// <summary>
-    /// Steers direct to the field at the standard rate, or a controller's turn rate (TRATE) while one is in force, a turn back made in
-    /// the orbit's direction.
+    /// Steers to the field: while the field lies inside the turn circle (the centre the ground-speed radius at the commanded turn rate
+    /// — the standard rate, capped at 30 degrees of bank at the present true airspeed, or a controller's TRATE — square to the track
+    /// on the field's side), the aircraft holds its present heading to extend; once clear, it turns direct to the field, toward the
+    /// side the field lies on, a turn back beyond 120 degrees made that way. The circle test is narrower once a turn the field steering
+    /// commanded on an earlier tick is still in progress, so a turn started runs to its end; on the tick the aircraft leaves the orbit
+    /// (<paramref name="leftOrbitThisTick"/>) no such turn exists, whatever target the orbit left. The turn rate override is set to
+    /// the capped rate when it differs from the standard rate, and never while a controller's turn rate (TRATE) is in force.
     /// </summary>
-    internal static void SteerToField(PhaseContext ctx, LatLon arp, TurnDirection turn)
+    internal static void SteerToField(PhaseContext ctx, LatLon arp, TurnDirection turn, bool leftOrbitThisTick)
     {
-        Steer(ctx, new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, arp)), turn);
+        double standard = AircraftPerformance.TurnRate(ctx.AircraftType, ctx.Category);
+        double rate = FieldSteeringRate(ctx, standard);
+        double bearingToArp = GeoMath.BearingTo(ctx.Aircraft.Position, arp);
+        bool right = FieldOnRight(ctx.Aircraft.TrueTrack.Degrees, bearingToArp, turn);
+        bool turning =
+            (!leftOrbitThisTick)
+            && (ctx.Targets.TargetTrueHeading is { } commanded)
+            && (ctx.Aircraft.TrueHeading.AbsAngleTo(commanded) > HoldToleranceDeg);
+        if (FieldInsideTurnCircle(ctx, arp, rate, right, turning))
+        {
+            ctx.Targets.TargetTrueHeading = ctx.Aircraft.TrueHeading;
+            ctx.Targets.PreferredTurnDirection = null;
+        }
+        else
+        {
+            var field = new TrueHeading(bearingToArp);
+            ctx.Targets.TargetTrueHeading = field;
+            ctx.Targets.PreferredTurnDirection =
+                (ctx.Aircraft.TrueHeading.AbsAngleTo(field) > TurnBackDeg) ? (right ? TurnDirection.Right : TurnDirection.Left) : null;
+        }
+
         if (!ctx.Targets.HasExplicitTurnRate)
         {
-            ctx.Targets.TurnRateOverride = null;
+            ctx.Targets.TurnRateOverride = (rate != standard) ? rate : null;
         }
     }
 
     /// <summary>
-    /// Whether the aircraft crosses the airport now: the field ahead of it (within 90 degrees of its track), within 0.5 NM of the
-    /// reference point or over one of <paramref name="airport"/>'s runways, on its track within 45 degrees of a published crossing
-    /// course.
+    /// Whether the aircraft crosses the airport this tick: the field ahead at the start of the tick (within 90 degrees of the track),
+    /// the track flown during the tick (from the position one tick back at the ground speed, to the present one) within 0.5 NM of the
+    /// reference point or the present position over one of <paramref name="airport"/>'s runways, on the track within 45 degrees of a
+    /// published crossing course.
     /// </summary>
-    internal static bool CrossesField(AircraftState aircraft, ProcedureLeg leg, LatLon arp, string? airport)
+    internal static bool CrossesField(AircraftState aircraft, ProcedureLeg leg, LatLon arp, string? airport, double deltaSeconds)
     {
-        var toField = new TrueHeading(GeoMath.BearingTo(aircraft.Position, arp));
-        bool over = (GeoMath.DistanceNm(aircraft.Position, arp) < CrossingRadiusNm) || OverRunway(aircraft.Position, airport);
+        LatLon start = GeoMath.ProjectPoint(
+            aircraft.Position,
+            new TrueHeading(Normalize(aircraft.TrueTrack.Degrees + 180.0)),
+            aircraft.GroundSpeed * deltaSeconds / 3600.0
+        );
+        bool over = (DistanceToSegmentNm(arp, start, aircraft.Position) < CrossingRadiusNm) || OverRunway(aircraft.Position, airport);
+        bool ahead = aircraft.TrueTrack.AbsAngleTo(new TrueHeading(GeoMath.BearingTo(start, arp))) < 90.0;
         bool onCourse =
             (CrossingTrue(leg, aircraft) is not { } crossing)
             || (aircraft.TrueTrack.AbsAngleTo(new TrueHeading(crossing)) <= CrossingCourseToleranceDeg);
-        return (aircraft.TrueTrack.AbsAngleTo(toField) < 90.0) && over && onCourse;
+        return ahead && over && onCourse;
     }
 
     internal static void LogClimbStart(PhaseContext ctx, string airport, ProcedureLeg leg, double radiusNm)
@@ -190,6 +235,65 @@ internal static class VcoaClimbSteering
 
     private static double? CrossingTrue(ProcedureLeg leg, AircraftState aircraft) =>
         (leg.CrossingCourseMagnetic is { } crossing) ? new MagneticHeading(crossing).ToTrue(aircraft.Declination).Degrees : null;
+
+    /// <summary>
+    /// The turn rate the turn onto the field is made at: the controller's explicit turn rate (TRATE) while one is in force, else the
+    /// standard rate capped at the rate of 30 degrees of bank at the present true airspeed.
+    /// </summary>
+    private static double FieldSteeringRate(PhaseContext ctx, double standard)
+    {
+        if (ctx.Targets.HasExplicitTurnRate)
+        {
+            return ctx.Targets.TurnRateOverride ?? standard;
+        }
+
+        double tasKts = WindInterpolator.IasToTas(ctx.Aircraft.IndicatedAirspeed, ctx.Aircraft.Altitude);
+        return Math.Min(standard, VcoaOrbitFit.MaxTurnRate(tasKts));
+    }
+
+    /// <summary>Whether the field lies on the right of the aircraft's track; dead ahead or dead astern takes the orbit's direction.</summary>
+    private static bool FieldOnRight(double trackDeg, double bearingToFieldDeg, TurnDirection turn)
+    {
+        double difference = GeoMath.SignedBearingDifference(trackDeg, bearingToFieldDeg);
+        return ((difference == 0.0) || (Math.Abs(difference) == 180.0)) ? (turn == TurnDirection.Right) : (difference > 0.0);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="arp"/> lies inside the turn circle at the ground-speed radius of <paramref name="rate"/>: the centre
+    /// is the radius from the aircraft, square to its track, on the side the field lies on (<paramref name="right"/>), and the field
+    /// counts inside within the radius plus <see cref="ExtendMarginNm"/>, or the radius less it while a turn the field steering
+    /// commanded on an earlier tick is still in progress (<paramref name="turning"/>).
+    /// </summary>
+    private static bool FieldInsideTurnCircle(PhaseContext ctx, LatLon arp, double rate, bool right, bool turning)
+    {
+        double radiusNm = TurnShape.RadiusNm(ctx.Aircraft.GroundSpeed, rate);
+        double thresholdNm = turning ? (radiusNm - ExtendMarginNm) : (radiusNm + ExtendMarginNm);
+        double centreHeading = Normalize(ctx.Aircraft.TrueTrack.Degrees + (right ? 90.0 : -90.0));
+        LatLon centre = GeoMath.ProjectPoint(ctx.Aircraft.Position, new TrueHeading(centreHeading), radiusNm);
+        return GeoMath.DistanceNm(centre, arp) < thresholdNm;
+    }
+
+    /// <summary>
+    /// Distance in NM from <paramref name="point"/> to the track segment <paramref name="start"/> to <paramref name="end"/>: the
+    /// cross-track distance when the point lies abeam the segment, else the distance to the nearer end.
+    /// </summary>
+    private static double DistanceToSegmentNm(LatLon point, LatLon start, LatLon end)
+    {
+        double lengthNm = GeoMath.DistanceNm(start, end);
+        if (lengthNm <= 0.0)
+        {
+            return GeoMath.DistanceNm(point, start);
+        }
+
+        var track = new TrueHeading(GeoMath.BearingTo(start, end));
+        double alongNm = GeoMath.AlongTrackDistanceNm(point, start, track);
+        if ((alongNm >= 0.0) && (alongNm <= lengthNm))
+        {
+            return Math.Abs(GeoMath.SignedCrossTrackDistanceNm(point, start, track));
+        }
+
+        return Math.Min(GeoMath.DistanceNm(point, start), GeoMath.DistanceNm(point, end));
+    }
 
     /// <summary>Whether <paramref name="position"/> lies over one of the airport's runways, within half its width of the centreline.</summary>
     private static bool OverRunway(LatLon position, string? airport)

@@ -199,14 +199,21 @@ public sealed class VcoaClimbTests
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
         (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA07", "12N", "21", "SAX", "E75L"));
+        LatLon arp = Arp("12N");
         Assert.Equal(ProcedureLegType.ClimbOverAirport, phase.Legs[0].Type);
 
-        // Flown only to 1800 ft: past it the jet speeds up and does not yet cross the field (YAAT-3990, a field crossing for a fast jet).
         LegFlight flight = FlyTheLegBelow(engine, ac, phase, 1_800);
 
         Assert.True(flight.MaxBankBelowDeg <= 30.5, $"banked {flight.MaxBankBelowDeg:F1} degrees in the orbit below 1800 ft");
         Assert.NotEmpty(flight.Ceilings);
         Assert.All(flight.Ceilings, c => Assert.True((c is { } kts) && (Math.Abs(kts - 156) <= 1), $"speed ceiling {c} in the orbit"));
+
+        LegEnd end = FlyOnToTheLegEnd(engine, ac, phase, arp, 300);
+
+        _output.WriteLine($"crossed {end.Seconds} s after 1800 ft at {end.AltitudeFt:F0} ft, {end.DistanceNm:F2} nm from the field");
+        Assert.True(end.AltitudeFt >= 1_800, $"crossed the field at {end.AltitudeFt:F0} ft");
+        Assert.True(OverTheField("12N", end.Position, arp), $"the leg ended {end.DistanceNm:F2} nm from the field, over no runway");
+        Assert.Equal("SAX", ac.Targets.NavigationRoute.FirstOrDefault()?.Name);
     }
 
     [Fact]
@@ -280,6 +287,99 @@ public sealed class VcoaClimbTests
     }
 
     [Fact]
+    public void TwelveN21_E75L_Spd250AtTheVcoaAltitude_ExtendsThenCrossesTheField()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA14", "12N", "21", "SAX", "E75L"));
+        LatLon arp = Arp("12N");
+        for (int second = 0; ac.Altitude < 1_800; second++)
+        {
+            Assert.True(second < MaxSeconds, "hung: never reached 1800 ft");
+            engine.TickOneSecond();
+        }
+
+        engine.TickOneSecond();
+
+        Assert.True((phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 0), "setup: the climb over the airport ended at 1800 ft");
+        Assert.Null(ac.Targets.SpeedCeiling);
+        CommandResult spd = engine.SendCommand(ac.Callsign, "SPD 250");
+        Assert.True(spd.Success, spd.Message);
+
+        LegEnd end = FlyOnToTheLegEnd(engine, ac, phase, arp, 600);
+
+        _output.WriteLine($"crossed {end.Seconds} s after 1800 ft at {end.AltitudeFt:F0} ft, {end.DistanceNm:F2} nm from the field");
+        Assert.True(end.AltitudeFt >= 1_800, $"crossed the field at {end.AltitudeFt:F0} ft");
+        Assert.True(OverTheField("12N", end.Position, arp), $"the leg ended {end.DistanceNm:F2} nm from the field, over no runway");
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_FieldInsideItsTurnCircle_HoldsItsHeading()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA15", "12N", "21", "SAX", "E75L"));
+        LatLon arp = Arp("12N");
+        LeaveOrbitForTheField(engine, phase);
+
+        // 0.8 NM west of the field heading and tracking north: outside the 0.5 NM capture, the field lies east inside the turn circle.
+        StageHeadingNorth(ac, arp, 0.8);
+        ac.Targets.TargetTrueHeading = ac.TrueHeading;
+        (double rate, double radiusNm) = FieldTurn(ac);
+        string staging = $"GS {ac.GroundSpeed:F1} kt, rate {rate:F2} deg/s, R_g {radiusNm:F2} nm, R_g + 0.1 {radiusNm + 0.1:F2} nm";
+        _output.WriteLine($"staged 0.8 nm west: {staging}");
+        engine.TickOneSecond();
+
+        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.Equal(0, phase.ActiveLegIndex);
+        Assert.NotNull(ac.Targets.TargetTrueHeading);
+        Assert.True(
+            ac.Targets.TargetTrueHeading.Value.AbsAngleTo(new TrueHeading(0)) <= 1.0,
+            $"target heading {ac.Targets.TargetTrueHeading.Value.Degrees:F1} with the field inside the turn circle ({staging})"
+        );
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_FieldInTheHysteresisBand_HoldsUnlatched_TurnsLatched()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA16", "12N", "21", "SAX", "E75L"));
+        LatLon arp = Arp("12N");
+        LeaveOrbitForTheField(engine, phase);
+        (double rate, double radiusNm) = FieldTurn(ac);
+
+        // The field 2 R_g east of the aircraft puts the turn centre R_g from it, inside the band between R_g - 0.1 and R_g + 0.1.
+        StageHeadingNorth(ac, arp, 2.0 * radiusNm);
+        ac.Targets.TargetTrueHeading = ac.TrueHeading;
+        LatLon centre = GeoMath.ProjectPoint(ac.Position, new TrueHeading(90), radiusNm);
+        string staging =
+            $"GS {ac.GroundSpeed:F1} kt, rate {rate:F2} deg/s, R_g {radiusNm:F2} nm, "
+            + $"centre to field {GeoMath.DistanceNm(centre, arp):F2} nm, aircraft to field {GeoMath.DistanceNm(ac.Position, arp):F2} nm";
+        _output.WriteLine($"case A (unlatched): {staging}");
+        engine.TickOneSecond();
+
+        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.Equal(0, phase.ActiveLegIndex);
+        Assert.NotNull(ac.Targets.TargetTrueHeading);
+        Assert.True(
+            ac.Targets.TargetTrueHeading.Value.AbsAngleTo(new TrueHeading(0)) <= 1.0,
+            $"case A: target heading {ac.Targets.TargetTrueHeading.Value.Degrees:F1} unlatched in the band ({staging})"
+        );
+
+        StageHeadingNorth(ac, arp, 2.0 * radiusNm);
+        ac.Targets.TargetTrueHeading = new TrueHeading(30);
+        _output.WriteLine($"case B (latched): {staging}");
+        engine.TickOneSecond();
+
+        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.Equal(0, phase.ActiveLegIndex);
+        Assert.NotNull(ac.Targets.TargetTrueHeading);
+        var toField = new TrueHeading(GeoMath.BearingTo(ac.Position, arp));
+        Assert.True(
+            ac.Targets.TargetTrueHeading.Value.AbsAngleTo(toField) <= 2.0,
+            $"case B: target heading {ac.Targets.TargetTrueHeading.Value.Degrees:F1}, field bears {toField.Degrees:F1} ({staging})"
+        );
+    }
+
+    [Fact]
     public void Tahoe18_B738_OrbitsAtNoMoreThan30DegreesOfBank()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
@@ -306,8 +406,38 @@ public sealed class VcoaClimbTests
 
     private static DepartureProcedurePhaseDto Dto(DepartureProcedurePhase phase) => Assert.IsType<DepartureProcedurePhaseDto>(phase.ToSnapshot());
 
+    /// <summary>Flies until the aircraft leaves the orbit for the field, the leg still the first and active.</summary>
+    private static void LeaveOrbitForTheField(SimulationEngine engine, DepartureProcedurePhase phase)
+    {
+        for (int second = 0; Dto(phase).VcoaCrossing != true; second++)
+        {
+            Assert.True(second < MaxSeconds, "hung: the aircraft never left the orbit for the field");
+            engine.TickOneSecond();
+            Assert.True((phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 0), "setup: the leg ended before it left the orbit");
+        }
+    }
+
+    /// <summary>The turn rate and ground-speed turn radius as the field steering takes them at <paramref name="ac"/>'s state.</summary>
+    private static (double RateDegPerSec, double RadiusNm) FieldTurn(AircraftState ac)
+    {
+        double standard = AircraftPerformance.TurnRate(ac.AircraftType, AircraftCategorization.Categorize(ac.AircraftType));
+        double rate = Math.Min(standard, VcoaOrbitFit.MaxTurnRate(WindInterpolator.IasToTas(ac.IndicatedAirspeed, ac.Altitude)));
+        return (rate, TurnShape.RadiusNm(ac.GroundSpeed, rate));
+    }
+
+    /// <summary>Places the aircraft <paramref name="westNm"/> NM west of <paramref name="arp"/>, heading and tracking 000 true.</summary>
+    private static void StageHeadingNorth(AircraftState ac, LatLon arp, double westNm)
+    {
+        ac.Position = GeoMath.ProjectPoint(arp, new TrueHeading(270), westNm);
+        ac.TrueHeading = new TrueHeading(0);
+        ac.TrueTrack = ac.TrueHeading;
+    }
+
     /// <summary>Where the climb-over-airport leg ended and the farthest the aircraft flew from the field below the VCOA altitude.</summary>
     private sealed record Crossing(LatLon Position, double AltitudeFt, double MagneticTrack, double DistanceNm, double FarthestBelowNm);
+
+    /// <summary>Where the climb-over-airport leg ended and the simulated seconds flown to it.</summary>
+    private sealed record LegEnd(LatLon Position, double AltitudeFt, double DistanceNm, int Seconds);
 
     /// <summary>One VCOA case: the callsign, the airport, the runway, the filed route.</summary>
     private sealed record VcoaCase(string Callsign, string Airport, string Runway, string Route, string Type = "C172", int CruiseFt = 5_000);
@@ -339,6 +469,30 @@ public sealed class VcoaClimbTests
 
         Assert.Fail($"hung: the climb over the airport never ended (alt={ac.Altitude:F0})");
         return new Crossing(ac.Position, ac.Altitude, 0, 0, farthest);
+    }
+
+    /// <summary>
+    /// Flies on from the aircraft's present state until the climb-over-airport leg (the first) sequences or the procedure ends,
+    /// within <paramref name="maxSeconds"/> simulated seconds of the call; where the leg ended and the seconds it took.
+    /// </summary>
+    private LegEnd FlyOnToTheLegEnd(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase, LatLon arp, int maxSeconds)
+    {
+        for (int second = 1; second <= maxSeconds; second++)
+        {
+            engine.TickOneSecond();
+            if ((phase.Status != PhaseStatus.Active) || (phase.ActiveLegIndex > 0))
+            {
+                _output.WriteLine($"the climb over the airport ended {second} s later at {ac.Altitude:F0} ft");
+                return new LegEnd(ac.Position, ac.Altitude, GeoMath.DistanceNm(ac.Position, arp), second);
+            }
+        }
+
+        Assert.Fail(
+            $"hung: the climb over the airport did not end within {maxSeconds} s (alt={ac.Altitude:F0}, "
+                + $"{GeoMath.DistanceNm(ac.Position, arp):F2} nm from the field, track {ac.TrueTrack.Degrees:F0}, "
+                + $"target {ac.Targets.TargetTrueHeading?.Degrees:F0}, crossing {Dto(phase).VcoaCrossing})"
+        );
+        return new LegEnd(ac.Position, ac.Altitude, 0, maxSeconds);
     }
 
     /// <summary>
