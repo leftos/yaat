@@ -1,0 +1,489 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Odps;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
+
+namespace Yaat.Sim.Commands;
+
+/// <summary>
+/// What <c>CTO VCOAnn</c> is judged on (<see cref="OdpRouteResolver.RefuseVcoa"/>): the flight plan's part, the runway, the
+/// altitude the clearance assigns (null for none), the airport's METAR (null for none: no weather gate) and the controller's turn
+/// (null for none).
+/// </summary>
+internal sealed record VcoaQuery(
+    OdpRequest Request,
+    string Runway,
+    int? AssignedAltitude,
+    MetarParser.ParsedMetar? Metar,
+    TurnDirection? RequestedTurn
+);
+
+internal static partial class OdpRouteResolver
+{
+    /// <summary>
+    /// <c>CTO VCOAnn</c>: the refusal (<see cref="RefuseVcoa"/>), else the VCOA's route (<see cref="BuildVcoaRoute"/>) with the
+    /// limit the clearance adds (<see cref="VcoaRemainWithin"/>); refused when no route builds.
+    /// </summary>
+    private static OdpResolution ResolveVcoaClearance(AircraftState aircraft, VcoaDeparture vcoa, int? assignedAltitude, WeatherProfile? weather)
+    {
+        var request = OdpRequest.From(aircraft);
+        var query = new VcoaQuery(request, vcoa.Runway, assignedAltitude, weather?.GetStationWeather(request.Airport), vcoa.Turn);
+        if (RefuseVcoa(query) is { } refusal)
+        {
+            return Refused(refusal);
+        }
+
+        if (BuildVcoaRoute(aircraft, vcoa.Runway, vcoa.Turn, assignedAltitude) is not { } route)
+        {
+            return Refused($"YAAT cannot build the runway {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)} VCOA at {request.Airport}");
+        }
+
+        return new OdpResolution(route, null, null, VcoaRemainWithin(aircraft, vcoa.Runway));
+    }
+
+    /// <summary>
+    /// The refusal of <c>CTO VCOAnn</c>, null when it can be flown, in this order: no VCOA published for the runway (V1), a
+    /// choice between different VCOAs (V2), a filed charted obstacle departure that is not the runway's (V3), a VCOA not fully
+    /// coded (V4), no published VCOA minimums (V4b), a feature on the VCOA YAAT does not fly yet (V5), an altitude not known for
+    /// the route (V6), an assigned altitude below the climb (V7), with none assigned a filed altitude below it (V8), a speed limit
+    /// YAAT cannot read or below the type's minimum departure speed, the VFR refusal (V9), then weather below the VCOA minimums
+    /// (V10). Only the VCOA's own notes and legs are judged.
+    /// </summary>
+    internal static string? RefuseVcoa(VcoaQuery query)
+    {
+        OdpRequest request = query.Request;
+        var place = new OdpPlace(request.Airport, RunwayIdentifier.ToDisplayDesignator(query.Runway));
+        string? refusal = SelectVcoa(request.Airport, query.Runway, place, out (OdpProcedure Clause, OdpVcoaEntry Vcoa)? selected);
+        if (selected is not { } published)
+        {
+            return refusal;
+        }
+
+        refusal = RefuseVcoaClause(request, published.Clause, published.Vcoa, place);
+        refusal ??= RefuseVcoaFlight(query, published.Clause, published.Vcoa, place);
+        refusal ??= IsVfr(request) ? VcoaVfrRefusal : null;
+        return refusal ?? RefuseVcoaWeather(query.Metar, published.Vcoa, place);
+    }
+
+    /// <summary>
+    /// The runway's VCOA and its clause (the first clause for the runway that publishes one); refused when none does (V1), and as
+    /// a choice YAAT does not fly yet when the runway's clauses publish different VCOAs (V2).
+    /// </summary>
+    private static string? SelectVcoa(string airport, string runway, OdpPlace place, out (OdpProcedure Clause, OdpVcoaEntry Vcoa)? selected)
+    {
+        selected = null;
+        IEnumerable<OdpProcedure> clauses = NavigationDatabase.Instance.Odps.For(airport)?.ClausesFor(runway) ?? [];
+        OdpProcedure[] publishing = [.. clauses.Where(c => c.Vcoa is not null)];
+        if ((publishing.Length == 0) || (publishing[0].Vcoa is not { } vcoa))
+        {
+            return $"No VCOA is published for runway {place.Runway} at {airport}";
+        }
+
+        int distinct = publishing.Select(c => JsonSerializer.Serialize(c.Vcoa)).Distinct(StringComparer.Ordinal).Count();
+        if (distinct > 1)
+        {
+            return $"The runway {place.Runway} VCOA at {airport} needs a choice between {distinct} procedures, which YAAT does not fly yet";
+        }
+
+        selected = (publishing[0], vcoa);
+        return null;
+    }
+
+    /// <summary>
+    /// The refusals of the VCOA's clause and entry: a filed charted obstacle departure that is not the runway's (V3), not fully
+    /// coded (V4), no published VCOA minimums (V4b), then a feature YAAT does not fly yet (V5, <see cref="UnsupportedVcoaFeature"/>).
+    /// </summary>
+    private static string? RefuseVcoaClause(OdpRequest request, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        string? refusal = RefuseFiledChartedOdp(request, clause, place);
+        refusal ??= clause.VcoaIsCoded ? null : $"The runway {place.Runway} VCOA at {place.Airport} is not fully coded: \"{vcoa.Text}\"";
+        refusal ??=
+            (vcoa.Minimums is null)
+                ? $"The runway {place.Runway} VCOA at {place.Airport} has no published VCOA minimums, which YAAT needs to fly it"
+                : null;
+        return refusal
+            ?? (
+                (UnsupportedVcoaFeature(vcoa) is { } feature)
+                    ? $"The runway {place.Runway} VCOA at {place.Airport} needs {feature}, which YAAT does not fly yet"
+                    : null
+            );
+    }
+
+    /// <summary>The VCOA notes that make the climb depend on a branch YAAT cannot read.</summary>
+    private static readonly HashSet<string> VcoaBranchNotes = new(StringComparer.Ordinal)
+    {
+        "branch",
+        "on_course_when",
+        "applies_to_courses",
+        "legs_for_other_courses",
+    };
+
+    /// <summary>The VCOA notes that name a feature YAAT does not fly yet, with the feature as the refusal names it.</summary>
+    private static readonly Dictionary<string, string> VcoaNoteFeatures = new(StringComparer.Ordinal)
+    {
+        ["sector_altitudes"] = "crossing altitudes by radial sector",
+        ["conditional"] = "a conditional climb",
+        ["expect_further_clearance"] = "a hold for further clearance",
+        ["vcoa_remain_within"] = "a radius limit for the visual climb",
+    };
+
+    /// <summary>
+    /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note naming a branch, radial sectors, a
+    /// conditional climb, a hold for further clearance, a radius limit or a climb to the MEA; an HF/HM leg; or an airport to climb
+    /// over that is a navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course
+    /// direction) need nothing.
+    /// </summary>
+    private static string? UnsupportedVcoaFeature(OdpVcoaEntry vcoa)
+    {
+        foreach ((string kind, JsonElement value) in (vcoa.Notes ?? []).SelectMany(n => n))
+        {
+            if (UnsupportedVcoaNote(kind, value) is { } feature)
+            {
+                return feature;
+            }
+        }
+
+        if ((vcoa.Legs ?? []).Any(l => l.Type is "HF" or "HM"))
+        {
+            return "a hold for further clearance";
+        }
+
+        bool overNavaid = (vcoa.Airport is { } airport) && (NavigationDatabase.Instance.GetFixPosition(airport) is not null);
+        return overNavaid ? "a climb in visual conditions over a navaid" : null;
+    }
+
+    /// <summary>The feature YAAT does not fly yet that one VCOA note names; null when the note needs none.</summary>
+    private static string? UnsupportedVcoaNote(string kind, JsonElement value)
+    {
+        if (VcoaBranchNotes.Contains(kind))
+        {
+            string when = (value.ValueKind == JsonValueKind.String) ? value.GetString() ?? "" : value.GetRawText();
+            return $"a branch YAAT cannot read (\"{when}\")";
+        }
+
+        if (VcoaNoteFeatures.TryGetValue(kind, out string? feature))
+        {
+            return feature;
+        }
+
+        bool climbToMea =
+            (kind == "climb_to")
+            && (value.ValueKind == JsonValueKind.String)
+            && string.Equals(value.GetString(), "MEA", StringComparison.OrdinalIgnoreCase);
+        return climbToMea ? "a climb to the MEA of the route" : null;
+    }
+
+    /// <summary>
+    /// The refusals of the VCOA's climb: a symbolic altitude on its legs not known for the filed route (V6), then against the
+    /// highest of its altitude and its legs' altitudes, an assigned altitude below it (V7) or, with none assigned, a filed
+    /// altitude below it (V8).
+    /// </summary>
+    private static string? RefuseVcoaClimb(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
+        var altitudeQuery = new OdpAltitudeQuery(FiledRouteTokens(query.Request), query.AssignedAltitude, query.Request.Airport);
+        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, altitudeQuery, out (string Symbol, string? Fix)? unknown);
+        if (resolved is null)
+        {
+            return UnknownSymbolRefusal(unknown, place);
+        }
+
+        if (resolved.Altitudes.Append(vcoa.AtOrAbove?.Feet).Max() is not { } climb)
+        {
+            return null;
+        }
+
+        if (query.AssignedAltitude is { } assigned)
+        {
+            return (assigned < climb)
+                ? $"The runway {place.Runway} VCOA at {place.Airport} climbs to {climb:N0}; climb and maintain {assigned:N0} is below it"
+                : null;
+        }
+
+        return ((query.Request.FiledAltitudeFt is { } filed) && (filed < climb))
+            ? $"The runway {place.Runway} VCOA at {place.Airport} climbs to {climb:N0}; the filed altitude {filed:N0} is below it"
+            : null;
+    }
+
+    /// <summary>
+    /// The refusals of the VCOA's flight: a turn the clause bars (<see cref="OdpTurnRules.RefuseBarred"/>), its climb
+    /// (<see cref="RefuseVcoaClimb"/>), then its speed limit.
+    /// </summary>
+    private static string? RefuseVcoaFlight(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place) =>
+        OdpTurnRules.RefuseBarred(clause, query.RequestedTurn, place)
+        ?? RefuseVcoaClimb(query, clause, vcoa, place)
+        ?? RefuseVcoaSpeedLimit(query.Request, vcoa, place);
+
+    /// <summary>
+    /// The refusal of the VCOA's speed notes: a limit whose end YAAT cannot read, else a limit below the type's minimum departure
+    /// speed (<see cref="OdpSpeedLimits.RefuseBelowFloor"/>).
+    /// </summary>
+    private static string? RefuseVcoaSpeedLimit(OdpRequest request, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        IReadOnlyList<OdpSpeedLimitNote> notes = OdpSpeedLimits.ReadVcoa(vcoa, out string? unreadable);
+        (ProcedureSpeedLimit? climb, IReadOnlyList<ProcedureSpeedLimit?> legs) = OdpSpeedLimits.AssignVcoa(
+            notes,
+            OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null)
+        );
+        string lead = $"The runway {place.Runway} VCOA at {place.Airport}";
+        return (unreadable is not null)
+            ? $"{lead} needs a speed limit YAAT cannot read (\"{unreadable}\"), which YAAT does not fly yet"
+            : OdpSpeedLimits.RefuseBelowFloor([climb, .. legs], request, lead);
+    }
+
+    /// <summary>
+    /// The V6 refusal: the symbolic altitude (MEA by default) at the fix (the airport by default) that no airway minimum gives for
+    /// the filed route.
+    /// </summary>
+    private static string UnknownSymbolRefusal((string Symbol, string? Fix)? unknown, OdpPlace place)
+    {
+        string symbol = unknown?.Symbol ?? "MEA";
+        string at = unknown?.Fix ?? place.Airport;
+        return $"The runway {place.Runway} VCOA at {place.Airport} climbs to the {symbol} at {at} for the route of flight, "
+            + $"and no {symbol} is known for the filed route from {at}";
+    }
+
+    /// <summary>
+    /// The weather refusal (V10): the METAR's ceiling (feet above the ground) below the VCOA minimums' ceiling (feet above the
+    /// airport), or its visibility below theirs. Null with no METAR, or a ceiling and visibility it does not report.
+    /// </summary>
+    private static string? RefuseVcoaWeather(MetarParser.ParsedMetar? metar, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        if ((metar is null) || (vcoa.Minimums is not { } minimums))
+        {
+            return null;
+        }
+
+        int? ceiling = MetarParser.CeilingFromLayers(metar.Layers);
+        double? visibility = metar.VisibilityStatuteMiles;
+        if (!IsBelowMinimums(ceiling, visibility, minimums))
+        {
+            return null;
+        }
+
+        return $"The runway {place.Runway} VCOA at {place.Airport} needs a ceiling of {minimums.CeilingFt:N0} and visibility "
+            + $"{FormatMiles(minimums.VisibilitySm)} miles for the climb in visual conditions; {place.Airport} reports "
+            + ReportedWeather(ceiling, visibility);
+    }
+
+    /// <summary>Whether a reported ceiling (feet above the ground) or visibility is below the VCOA minimums; an unreported one is not.</summary>
+    private static bool IsBelowMinimums(int? ceiling, double? visibility, OdpVcoaMinimumsEntry minimums) =>
+        ((ceiling is { } c) && (c < minimums.CeilingFt)) || ((visibility is { } v) && (v < minimums.VisibilitySm));
+
+    /// <summary>The weather as the refusal reports it: "ceiling 1,500, visibility 10 miles", each part only when reported.</summary>
+    private static string ReportedWeather(int? ceiling, double? visibility)
+    {
+        string? reportedCeiling = (ceiling is { } rc) ? $"ceiling {rc:N0}" : null;
+        string? reportedVisibility = (visibility is { } rv) ? $"visibility {FormatMiles(rv)} miles" : null;
+        return string.Join(", ", new[] { reportedCeiling, reportedVisibility }.OfType<string>());
+    }
+
+    /// <summary>
+    /// The 7110.65 4-3-2.c.2 limit a VCOA clearance adds: "remain within {visibility} miles of {airport} during the climb", the
+    /// published VCOA visibility (<see cref="FormatMiles"/>) and the airport as the refusals name it; null when the runway
+    /// publishes no VCOA with minimums.
+    /// </summary>
+    internal static string? VcoaRemainWithin(AircraftState aircraft, string runway) =>
+        (VcoaLimit(aircraft, runway) is { } limit) ? RemainWithinText(FormatMiles(limit.VisibilitySm), limit.Airport) : null;
+
+    /// <summary>
+    /// The published VCOA visibility in statute miles and the airport as the refusals name it, which the clearance's limit reads;
+    /// null when the runway publishes no VCOA with minimums.
+    /// </summary>
+    internal static (double VisibilitySm, string Airport)? VcoaLimit(AircraftState aircraft, string runway)
+    {
+        var request = OdpRequest.From(aircraft);
+        return (PublishedVcoa(request, runway, out _) is { } published) ? (published.Minimums.VisibilitySm, request.Airport) : null;
+    }
+
+    /// <summary>The limit's words around the miles and the airport, written or spoken.</summary>
+    internal static string RemainWithinText(string miles, string airport) => $"remain within {miles} miles of {airport} during the climb";
+
+    /// <summary>Statute miles as the minimums write them: whole as "3", quarters as "2½", "¾"; any other value to two decimals.</summary>
+    internal static string FormatMiles(double miles)
+    {
+        int quarters = (int)Math.Round(miles * 4);
+        if (Math.Abs((quarters / 4.0) - miles) > 1e-9)
+        {
+            return miles.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        string fraction = (quarters % 4) switch
+        {
+            1 => "¼",
+            2 => "½",
+            3 => "¾",
+            _ => "",
+        };
+        int whole = quarters / 4;
+        return ((whole == 0) && (fraction.Length > 0)) ? fraction : whole.ToString(CultureInfo.InvariantCulture) + fraction;
+    }
+
+    /// <summary>
+    /// The route of the runway's VCOA, the climb in visual conditions over the airport: a <see cref="ProcedureLegType.ClimbOverAirport"/>
+    /// leg at the airport reference point (its orbit's turn by <see cref="VcoaClimbSteering.OrbitTurn"/>, its radius by
+    /// <see cref="VcoaClimbSteering.OrbitRadiusNm"/>), then the VCOA's own legs at their altitudes for the filed route (the MEA rule), the
+    /// last joining the route ahead when the VCOA ends on course; as targets those legs' fixes, then the filed route ahead. Null, with
+    /// the reason logged, when no clause for the runway publishes a VCOA, it has no published minimums or no altitude in feet, the
+    /// airport has no known position, or a symbolic altitude is not known for the filed route. The first clause for the runway that
+    /// publishes a VCOA is flown.
+    /// </summary>
+    /// <param name="aircraft">The departing aircraft, whose flight plan gives the airport and the filed route.</param>
+    /// <param name="runway">The departure runway.</param>
+    /// <param name="requestedTurn">The orbit direction the controller gave; null for none.</param>
+    /// <param name="assignedAltitude">The altitude the clearance assigns, standing in for an MEA/MCA no airway gives; null for none.</param>
+    internal static DepartureRouteResult? BuildVcoaRoute(AircraftState aircraft, string runway, TurnDirection? requestedTurn, int? assignedAltitude)
+    {
+        OdpRequest request = OdpRequest.From(aircraft) with { GivenAltitudeFt = assignedAltitude };
+        if (ResolveVcoa(request, runway, out string why) is not { } vcoa)
+        {
+            Log.LogWarning("{Callsign}: the runway {Runway} VCOA at {Airport} is not built: {Why}", aircraft.Callsign, runway, request.Airport, why);
+            return null;
+        }
+
+        double? runwayMagnetic = RunwayMagneticHeading(aircraft, request.Airport, runway);
+        List<ProcedureLeg> vcoaLegs = ProcedureLegsFor(vcoa.Path, runwayMagnetic, request.Airport, null);
+        List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(BuildCifpLegs(vcoa.Path, runwayMagnetic));
+        targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
+        DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
+        LatLon? next = vcoaLegs.Select(l => l.FixPosition).FirstOrDefault(p => p is not null) ?? targets.FirstOrDefault()?.Position;
+        ProcedureLeg climb = ClimbOverAirportLeg(
+            aircraft,
+            vcoa,
+            new VcoaSides(requestedTurn, RunwayTrueHeading(aircraft, request.Airport, runway), next)
+        );
+        List<ProcedureLeg> legs = [(vcoaLegs.Count == 0) ? WithOnCourse(climb, null, vcoa.Path.OnCourse) : climb, .. vcoaLegs];
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign} VCOA: {Legs} legs, {Turn} orbit of {Radius:F2}nm, targets {Targets}",
+                aircraft.Callsign,
+                legs.Count,
+                climb.Turn,
+                climb.OrbitRadiusNm,
+                string.Join(' ', targets.Select(t => t.Name))
+            );
+        }
+
+        List<string>? warnings = (FlownMvaClimb(vcoa.Path) is { } mvaClimb) ? [MvaNotice(aircraft, mvaClimb)] : null;
+        return new DepartureRouteResult(targets, null, ProcedureLegs: legs, Warnings: warnings);
+    }
+
+    /// <summary>
+    /// What a VCOA is built from: its clause's entry, its minimums, its altitude in feet, the airport as the request names it and its
+    /// position, its path (its legs' speed limits on it), and the speed limit on the climb over the airport.
+    /// </summary>
+    private sealed record VcoaInputs(
+        OdpVcoaEntry Vcoa,
+        OdpVcoaMinimumsEntry Minimums,
+        int AltitudeFt,
+        string Airport,
+        LatLon Arp,
+        OdpPath Path,
+        ProcedureSpeedLimit? ClimbSpeedLimit
+    );
+
+    /// <summary>The controller's orbit direction, the runway's true heading, and the first position the route flies to after the climb.</summary>
+    private sealed record VcoaSides(TurnDirection? Requested, double? RunwayTrue, LatLon? Next);
+
+    /// <summary>
+    /// The inputs of the runway's VCOA (<see cref="VcoaInputs"/>), its path's altitudes resolved for the filed route; null with
+    /// <paramref name="why"/> when one is missing (<see cref="BuildVcoaRoute"/>).
+    /// </summary>
+    private static VcoaInputs? ResolveVcoa(OdpRequest request, string runway, out string why)
+    {
+        if (PublishedVcoa(request, runway, out why) is not { } published)
+        {
+            return null;
+        }
+
+        (OdpProcedure clause, OdpVcoaEntry vcoa, OdpVcoaMinimumsEntry minimums, int altitudeFt) = published;
+        if (NavigationDatabase.Instance.GetAirportPosition(request.Airport) is not { } arp)
+        {
+            why = "the airport has no known position";
+            return null;
+        }
+
+        var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
+        var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport);
+        if (OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown) is not { } resolved)
+        {
+            why = $"no {unknown?.Symbol ?? "MEA"} is known for the filed route from {unknown?.Fix ?? request.Airport}";
+            return null;
+        }
+
+        (ProcedureSpeedLimit? climbLimit, IReadOnlyList<ProcedureSpeedLimit?> legLimits) = OdpSpeedLimits.AssignVcoa(
+            OdpSpeedLimits.ReadVcoa(vcoa, out _),
+            resolved
+        );
+        var position = new LatLon(arp.Lat, arp.Lon);
+        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, position, resolved with { SpeedLimits = legLimits }, climbLimit);
+    }
+
+    /// <summary>
+    /// The first clause for the runway that publishes a VCOA, with the VCOA, its minimums and its altitude in feet; null with
+    /// <paramref name="why"/> when there is none, or it has no minimums or no altitude in feet.
+    /// </summary>
+    private static (OdpProcedure Clause, OdpVcoaEntry Vcoa, OdpVcoaMinimumsEntry Minimums, int AltitudeFt)? PublishedVcoa(
+        OdpRequest request,
+        string runway,
+        out string why
+    )
+    {
+        OdpProcedure? clause = NavigationDatabase.Instance.Odps.For(request.Airport)?.ClausesFor(runway).FirstOrDefault(c => c.Vcoa is not null);
+        why = "no VCOA is published for the runway";
+        if (clause?.Vcoa is not { } vcoa)
+        {
+            return null;
+        }
+
+        why = "no VCOA minimums are published for the runway";
+        if (vcoa.Minimums is not { } minimums)
+        {
+            return null;
+        }
+
+        why = "its altitude is not in feet";
+        return (vcoa.AtOrAbove?.Feet is { } altitudeFt) ? (clause, vcoa, minimums, altitudeFt) : null;
+    }
+
+    /// <summary>
+    /// The VCOA's <see cref="ProcedureLegType.ClimbOverAirport"/> leg: at the airport reference point, at or above the VCOA altitude,
+    /// its orbit's turn and radius, and the published crossing course (magnetic) when the VCOA gives a crossing direction.
+    /// </summary>
+    private static ProcedureLeg ClimbOverAirportLeg(AircraftState aircraft, VcoaInputs vcoa, VcoaSides sides)
+    {
+        double? crossingMagnetic = OdpGroupSelector.DirectionBearing(vcoa.Vcoa.CrossDirection);
+        double? crossingTrue = (crossingMagnetic is { } c) ? new MagneticHeading(c).ToTrue(aircraft.Declination).Degrees : null;
+        double? onCourseTrue = (sides.Next is { } next) ? GeoMath.BearingTo(vcoa.Arp, next) : null;
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        return new ProcedureLeg
+        {
+            Type = ProcedureLegType.ClimbOverAirport,
+            FixPosition = vcoa.Arp,
+            TargetAltitudeFt = vcoa.AltitudeFt,
+            AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, vcoa.AltitudeFt),
+            Turn = VcoaClimbSteering.OrbitTurn(sides.Requested, crossingTrue, sides.RunwayTrue, onCourseTrue),
+            OrbitRadiusNm = VcoaClimbSteering.OrbitRadiusNm(aircraft.AircraftType, category, vcoa.AltitudeFt, vcoa.Minimums.VisibilitySm),
+            CrossingCourseMagnetic = crossingMagnetic,
+            AirportId = vcoa.Airport,
+            SpeedLimit = vcoa.ClimbSpeedLimit,
+        };
+    }
+
+    /// <summary>The runway's true heading; null when the runway is not found.</summary>
+    private static double? RunwayTrueHeading(AircraftState aircraft, string airport, string runway)
+    {
+        string designator = RunwayIdentifier.NormalizeDesignator(runway);
+        RunwayInfo? info =
+            (aircraft.Phases?.AssignedRunway is { } assigned) && (assigned.Designator == designator)
+                ? assigned
+                : NavigationDatabase.Instance.GetRunway(airport, runway);
+        return info?.TrueHeading.Degrees;
+    }
+}
