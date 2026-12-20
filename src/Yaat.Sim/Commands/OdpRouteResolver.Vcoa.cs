@@ -144,7 +144,7 @@ internal static partial class OdpRouteResolver
     /// navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course direction) need
     /// nothing.
     /// </summary>
-    private static string? UnsupportedVcoaFeature(OdpProcedure clause, OdpVcoaEntry vcoa)
+    internal static string? UnsupportedVcoaFeature(OdpProcedure clause, OdpVcoaEntry vcoa)
     {
         foreach ((string kind, JsonElement value) in (vcoa.Notes ?? []).SelectMany(n => n))
         {
@@ -165,13 +165,19 @@ internal static partial class OdpRouteResolver
 
     /// <summary>
     /// The feature the VCOA's legs or conditional note names that YAAT does not fly yet: an HF/HM leg as a hold for further
-    /// clearance, else a conditional climb on a VCOA with no HA leg; null when neither applies.
+    /// clearance, else an airway intercept (a VCOA's airway legs are never resolved), else a conditional climb on a VCOA with no
+    /// HA leg; null when none applies.
     /// </summary>
     private static string? UnsupportedVcoaLegs(OdpProcedure clause, OdpVcoaEntry vcoa)
     {
         if ((vcoa.Legs ?? []).Any(l => l.Type is "HF" or "HM"))
         {
             return "a hold for further clearance";
+        }
+
+        if ((vcoa.Legs ?? []).Any(l => l.InterceptAirway is not null))
+        {
+            return "an airway intercept";
         }
 
         bool conditionalNoHold = ConditionalClimb(clause, vcoa) && (!(vcoa.Legs ?? []).Any(IsHold));

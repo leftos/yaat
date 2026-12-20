@@ -31,6 +31,13 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     private const double MaxInterceptSeconds = 180.0;
 
     /// <summary>
+    /// How far from the runway's departure end a heading-to-intercept leg that is still closing on its next leg's anchored line
+    /// (<see cref="GivesUp"/>) flies before it sequences anyway. YAAT has no designated-mountainous-terrain flag, so this is the
+    /// 25 NM of non-mountainous terrain everywhere. A judgement call, not a published value.
+    /// </summary>
+    private const double MaxInterceptDistanceNm = 25.0;
+
+    /// <summary>
     /// How long a navaid-anchored CA leg held past its altitude by an unended "until established" speed limit
     /// (<see cref="HeldPastAltitude"/>) waits to establish on the radial before it sequences anyway. A judgement call, not a
     /// published value.
@@ -299,11 +306,52 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         return ctx.Aircraft.TrueHeading.AbsAngleTo(target) < HeadingEstablishedDeg;
     }
 
+    /// <summary>
+    /// Flies a heading or course to an altitude: the leg ends at or above its altitude (unless <see cref="HeldPastAltitude"/>); a
+    /// leg with no altitude ends once established on its anchored line (<see cref="EstablishedOnLine"/>), and never when unanchored.
+    /// </summary>
     private bool FlyToAltitude(PhaseContext ctx, ProcedureLeg leg, bool asTrack)
     {
         SteerHeadingOrTrack(ctx, leg, asTrack);
-        return (leg.TargetAltitudeFt is { } target) && (ctx.Aircraft.Altitude >= target) && (!HeldPastAltitude(ctx, leg));
+        return (leg.TargetAltitudeFt is { } target)
+            ? ((ctx.Aircraft.Altitude >= target) && (!HeldPastAltitude(ctx, leg)))
+            : EstablishedOnLine(ctx, leg);
     }
+
+    /// <summary>
+    /// Whether an anchored course leg with no altitude (a textual ODP's airway leg) is established on its line: the heading within
+    /// <see cref="HeadingEstablishedDeg"/> of the line and the cross-track within <see cref="FixArrivalNm"/>; or, if the line is
+    /// never captured, once <see cref="MaxEstablishSeconds"/> have passed on the leg, with a warning. False for an unanchored leg.
+    /// </summary>
+    private bool EstablishedOnLine(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (!NavaidAnchored(leg))
+        {
+            return false;
+        }
+
+        if ((HeadingEstablished(ctx, leg)) && (Math.Abs(RadialCrossTrackNm(ctx, leg)) <= FixArrivalNm))
+        {
+            return true;
+        }
+
+        if (_legElapsedSeconds < MaxEstablishSeconds)
+        {
+            return false;
+        }
+
+        WarnAirwayNotEstablished(ctx, _legIndex, RadialCrossTrackNm(ctx, leg));
+        return true;
+    }
+
+    private void WarnAirwayNotEstablished(PhaseContext ctx, int legIndex, double crossTrackNm) =>
+        Log.LogWarning(
+            "[DepartureProcedure] {Callsign}: airway leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
+            ctx.Aircraft.Callsign,
+            legIndex,
+            _legElapsedSeconds,
+            crossTrackNm
+        );
 
     /// <summary>
     /// Whether a navaid-anchored CA leg (<see cref="NavaidAnchored"/>) that has reached its altitude stays active: while its
@@ -365,12 +413,35 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             TurnLeadInput.Of(ctx.Aircraft, ctx.Aircraft.TrueHeading.SignedAngleTo(courseTrue), turnRate, ctx.Category, ctx.TurnModel)
         );
 
-        bool flipped = _previousSignedCrossTrack is { } prev && ((prev > 0 && signed <= 0) || (prev < 0 && signed >= 0));
+        bool closing = (_previousSignedCrossTrack is { } previous) && (Math.Abs(signed) < Math.Abs(previous));
+        bool flipped = Crossed(_previousSignedCrossTrack, signed);
         _previousSignedCrossTrack = signed;
+        if (GivesUp(ctx, next, signed, closing))
+        {
+            return true;
+        }
 
-        // Guard a divergent heading that never intercepts (bad CIFP data): give up and proceed
-        // to the next leg rather than flying the heading forever.
-        if (_legElapsedSeconds >= MaxInterceptSeconds)
+        return (Math.Abs(signed) <= leadNm) || (flipped);
+    }
+
+    /// <summary>Whether the signed cross-track flipped across the line since the previous tick.</summary>
+    private static bool Crossed(double? previous, double signed) =>
+        (previous is { } prev) && (((prev > 0) && (signed <= 0)) || ((prev < 0) && (signed >= 0)));
+
+    /// <summary>
+    /// Guards a divergent heading that never intercepts (bad CIFP data): after <see cref="MaxInterceptSeconds"/> on the leg it
+    /// gives up and proceeds to the next leg rather than flying the heading forever, unless the next leg is anchored on a line
+    /// (<see cref="NavaidAnchored"/>) the aircraft is still closing on, which may lie beyond what a slow type covers in that time.
+    /// Such a leg gives up once <see cref="MaxInterceptDistanceNm"/> from the runway's departure end, with the airway warning.
+    /// </summary>
+    private bool GivesUp(PhaseContext ctx, ProcedureLeg next, double signed, bool closing)
+    {
+        if (_legElapsedSeconds < MaxInterceptSeconds)
+        {
+            return false;
+        }
+
+        if ((!NavaidAnchored(next)) || (!closing))
         {
             Log.LogWarning(
                 "[DepartureProcedure] {Callsign}: intercept leg {Idx} did not capture in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
@@ -382,8 +453,20 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             return true;
         }
 
-        return Math.Abs(signed) <= leadNm || flipped;
+        if ((FromRunwayEndNm(ctx) is { } flown) && (flown < MaxInterceptDistanceNm))
+        {
+            return false;
+        }
+
+        WarnAirwayNotEstablished(ctx, _legIndex + 1, signed);
+        return true;
     }
+
+    /// <summary>The distance from the departure runway's end, null when the phase knows no runway.</summary>
+    private static double? FromRunwayEndNm(PhaseContext ctx) =>
+        ((ctx.Runway ?? ctx.Aircraft.Phases?.AssignedRunway) is { } runway)
+            ? GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(runway.EndLatitude, runway.EndLongitude))
+            : null;
 
     private static bool TrackCourseToFix(PhaseContext ctx, ProcedureLeg leg)
     {

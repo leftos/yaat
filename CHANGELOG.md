@@ -6,7 +6,7 @@
 
 - A departure reaching an obstacle departure's crossing fix too low climbs in a hold there, telling the RPO as it enters and leaves.
 - A pilot cleared to climb above its type's ceiling answers "unable, maximum altitude" and the whole transmission is refused.
-- CTO ODP{rwy} and VCOA{rwy} fly obstacle departures' speed limits, climb holds, MEA climbs, sector altitudes, route branches, gradients and TL/TR turns, refusing unflyable types.
+- CTO ODP{rwy} and VCOA{rwy} fly obstacle departures' speed limits, climb holds, MEA climbs, sector altitudes, airway intercepts, branches, gradients and turns, refusing unflyable types.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 - In vStrips, holding the left mouse button still on a strip or empty rack for half a second opens its menu, as a long-press does on touch.

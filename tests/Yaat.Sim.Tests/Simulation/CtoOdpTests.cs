@@ -1105,16 +1105,29 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Concord13L_AirwayIntercept_IsRefused()
+    public void Chico13L_ViaV23_FliesHeading230ToInterceptV23TowardGongs()
     {
-        AircraftState ac = Spawn("KCIC", "I S P 13L RBL");
+        AircraftState ac = Spawn("KCIC", "I S P 13L GRIDD.V23.RBL");
 
-        AssertRefused(
-            ac,
-            "CTO ODP13L",
-            $"The runway 13L obstacle departure at {AirportOf(ac)} needs an airway intercept, which YAAT does not fly yet",
-            null
-        );
+        CommandResult result = Cto(ac, "CTO ODP13L", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 13L, obstacle departure procedure", result.Message);
+        List<ProcedureLeg> legs = [.. Climb(ac).DepartureProcedureLegs!];
+        Assert.Equal(2, legs.Count);
+        AssertLeg(legs[0], ProcedureLegType.HeadingToIntercept, 230, null, TurnDirection.Right);
+        ProcedureLeg airway = legs[1];
+        Assert.Equal(ProcedureLegType.CourseToAltitude, airway.Type);
+        (double Lat, double Lon) gongs = NavigationDatabase.Instance.GetFixPosition("GONGS")!.Value;
+        (double Lat, double Lon) jingo = NavigationDatabase.Instance.GetFixPosition("JINGO")!.Value;
+        Assert.Equal(new LatLon(gongs.Lat, gongs.Lon), airway.FixPosition);
+        Assert.Null(airway.TargetAltitudeFt);
+        Assert.Null(airway.Turn);
+        Assert.True(airway.JoinsRouteAhead);
+        TrueHeading course = new MagneticHeading(airway.CourseMagnetic!.Value).ToTrue(airway.RadialDeclinationDeg!.Value);
+        Assert.True(GeoMath.AbsBearingDifference(course.Degrees, 338.2) <= 0.5, $"course {course.Degrees:F1} true, expected 338.2");
+        double xt = GeoMath.SignedCrossTrackDistanceNm(new LatLon(jingo.Lat, jingo.Lon), airway.FixPosition!.Value, course);
+        Assert.True(Math.Abs(xt) <= 0.05, $"JINGO is {xt:F3} NM off the line");
     }
 
     [Fact]

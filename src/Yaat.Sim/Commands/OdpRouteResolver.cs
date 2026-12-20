@@ -575,13 +575,31 @@ internal static partial class OdpRouteResolver
             return refusal;
         }
 
+        return RefuseLegsPath(request, clause, odp, place, ref path);
+    }
+
+    /// <summary>
+    /// The refusals of a path that is not a referral's, in order: the heading rules, the altitudes (which resolve the path's
+    /// altitudes), the airway intercepts (which resolve the path's airway lines, <see cref="OdpAirwayIntercepts.Resolve"/>), the
+    /// speed limit, the crossings, the climb gradients and a climb in hold barred to jets.
+    /// </summary>
+    private static string? RefuseLegsPath(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
+    {
         return RefuseHeading(request, clause, odp, place, path)
             ?? ResolveAltitudes(request, clause, place, ref path)
+            ?? ResolveAirways(request, odp, place, ref path)
             ?? RefuseSpeedLimit(request, clause, odp, place, path)
             ?? OdpClimbPerformance.RefuseCrossings(request, clause, odp, place, path)
             ?? OdpClimbPerformance.RefuseAllGradients(request, clause, odp, place, path)
             ?? RefuseClimbInHold(request, clause, odp, place, path);
     }
+
+    /// <summary>
+    /// Resolves the path's airway legs into the lines they fly (<see cref="OdpAirwayIntercepts.Resolve"/>); the refusal
+    /// "an airway intercept" when one cannot be resolved, else null.
+    /// </summary>
+    private static string? ResolveAirways(OdpRequest request, OdpDeparture odp, OdpPlace place, ref OdpPath path) =>
+        OdpAirwayIntercepts.Resolve(request, odp, place.Airport, ref path) ? null : Unsupported(place, "an airway intercept");
 
     /// <summary>
     /// The refusal of the clause's speed notes: a limit whose end YAAT cannot read (a field crossing is a VCOA's end, unread on the
@@ -697,11 +715,6 @@ internal static partial class OdpRouteResolver
         if (legs.Any(l => l.Type is "HF" or "HM"))
         {
             return "a hold for further clearance";
-        }
-
-        if (legs.Any(l => l.InterceptAirway is not null))
-        {
-            return "an airway intercept";
         }
 
         return UnsupportedNote(clause, legs);
@@ -909,17 +922,39 @@ internal static partial class OdpRouteResolver
         for (int i = 0; i < path.Legs.Count; i++)
         {
             bool hold = IsHold(path.Legs[i]);
-            if (hold && HoldMetEarlier(path, i))
+            if ((hold && HoldMetEarlier(path, i)) || AirwayLegLeftOut(path, i))
             {
                 continue;
             }
 
             int? atOrAbove = hold ? HoldExitAltitude(path, i) : path.Altitudes[i];
-            CifpLeg leg = ToCifpLeg(path.Legs[i], i, atOrAbove, runwayMagnetic, path.SpeedLimits.ElementAtOrDefault(i));
+            CifpLeg leg = ToCifpLeg(path, i, atOrAbove, runwayMagnetic);
             legs.Add(leg with { OdpCrossingAtOrAboveFt = path.CrossingFloors.ElementAtOrDefault(i) });
         }
 
         return legs;
+    }
+
+    /// <summary>
+    /// Whether the leg at <paramref name="index"/> intercepts an airway and has no line (<see cref="OdpPath.AirwayLines"/>): an
+    /// earlier leg already climbs to its own altitude, so it is not flown (<see cref="OdpAirwayIntercepts.Resolve"/>).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The leg intercepts an airway on a path whose airway legs were never resolved.</exception>
+    private static bool AirwayLegLeftOut(OdpPath path, int index)
+    {
+        if (path.Legs[index].InterceptAirway is not { } airway)
+        {
+            return false;
+        }
+
+        if (path.AirwayLines.Count != path.Legs.Count)
+        {
+            throw new InvalidOperationException(
+                $"ODP leg {index} intercepts {airway} on a path whose airway legs were never resolved (OdpAirwayIntercepts.Resolve)"
+            );
+        }
+
+        return path.AirwayLines[index] is null;
     }
 
     /// <summary>Whether <paramref name="leg"/> is an HA leg, a climb in a holding pattern.</summary>
@@ -1031,14 +1066,19 @@ internal static partial class OdpRouteResolver
     /// One leg as a CIFP leg: the heading or course (runway heading on a heading or course leg that gives none), the altitudes, the
     /// fix (by ident, else the FRD of its navaid, radial and distance, with its position carried on the leg), and the navaid, radial
     /// and distance a VD/CD or CF reads, and the leg's speed limit. An HA leg's course and turn are its hold's inbound course and turn.
+    /// A leg that intercepts an airway takes its line's course (<see cref="OdpPath.AirwayLines"/>) and its terminator from
+    /// <see cref="TerminatorOf"/>; its anchor fix never becomes the leg's fix, so it never becomes a route target.
     /// </summary>
-    private static CifpLeg ToCifpLeg(OdpLegEntry leg, int sequence, int? atOrAbove, double? runwayMagnetic, ProcedureSpeedLimit? speedLimit)
+    private static CifpLeg ToCifpLeg(OdpPath path, int index, int? atOrAbove, double? runwayMagnetic)
     {
-        CifpPathTerminator terminator = Enum.Parse<CifpPathTerminator>(leg.Type!, ignoreCase: true);
+        OdpLegEntry leg = path.Legs[index];
+        int sequence = index;
+        CifpPathTerminator terminator = TerminatorOf(path, index);
         double? course =
             (terminator == CifpPathTerminator.HA)
                 ? leg.Hold?.InboundCourse
-                : (leg.Heading ?? leg.Course ?? (IsHeadingOrCourseLeg(terminator) ? runwayMagnetic : null));
+                : CourseOf(leg, terminator, path.AirwayLines.ElementAtOrDefault(index), runwayMagnetic);
+        ProcedureSpeedLimit? speedLimit = path.SpeedLimits.ElementAtOrDefault(index);
         (string fixId, (double Lat, double Lon)? fixPos) = ResolveLegFix(leg, terminator);
         return new CifpLeg(
             fixId,
@@ -1060,6 +1100,34 @@ internal static partial class OdpRouteResolver
         {
             OdpSpeedLimit = speedLimit,
         };
+    }
+
+    /// <summary>
+    /// The leg's course: its heading, else its course, else its airway line's course, else the runway heading on a heading or course
+    /// leg that gives none.
+    /// </summary>
+    private static double? CourseOf(OdpLegEntry leg, CifpPathTerminator terminator, OdpAirwayLine? line, double? runwayMagnetic) =>
+        leg.Heading ?? leg.Course ?? line?.CourseMagnetic ?? (IsHeadingOrCourseLeg(terminator) ? runwayMagnetic : null);
+
+    /// <summary>
+    /// The CIFP terminator the leg at <paramref name="index"/> flies: an FM or CA leg with an airway line is a CA anchored on it; a VA
+    /// whose next leg has an airway line is a VI, held until the intercept (its altitude moves to the airway leg's end); else the
+    /// leg's own type.
+    /// </summary>
+    private static CifpPathTerminator TerminatorOf(OdpPath path, int index)
+    {
+        string type = path.Legs[index].Type!.ToUpperInvariant();
+        if ((type is "FM" or "CA") && (path.AirwayLines.ElementAtOrDefault(index) is not null))
+        {
+            return CifpPathTerminator.CA;
+        }
+
+        if ((type == "VA") && (path.AirwayLines.ElementAtOrDefault(index + 1) is not null))
+        {
+            return CifpPathTerminator.VI;
+        }
+
+        return Enum.Parse<CifpPathTerminator>(type, ignoreCase: true);
     }
 
     private static bool IsHeadingOrCourseLeg(CifpPathTerminator terminator) =>
@@ -1152,7 +1220,7 @@ internal static partial class OdpRouteResolver
     internal static List<ProcedureLeg> ProcedureLegsFor(OdpPath path, double? runwayMagnetic, string airport, TurnDirection? openTurn)
     {
         List<CifpLeg> cifpLegs = BuildCifpLegs(path, runwayMagnetic);
-        List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs, airport), cifpLegs);
+        List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs, airport), cifpLegs, path.AirwayLines);
         if (legs.Count > 0)
         {
             legs[^1] = WithOnCourse(legs[^1], path.OnCourseTurn, path.OnCourse);
@@ -1164,9 +1232,9 @@ internal static partial class OdpRouteResolver
     /// <summary>
     /// Gives each CA/CI leg that names a navaid the navaid's position as its intercept anchor, so a heading-to-intercept followed by
     /// it captures. <see cref="ProcedureLegResolver.Resolve"/> keeps every CA/FA/CI leg in order, so the n-th such procedure leg is
-    /// the n-th such CIFP leg.
+    /// the n-th such CIFP leg. A leg with an airway line (<see cref="OdpPath.AirwayLines"/>) is anchored on the line instead.
     /// </summary>
-    private static List<ProcedureLeg> AnchorCourseLegs(List<ProcedureLeg> legs, List<CifpLeg> cifpLegs)
+    private static List<ProcedureLeg> AnchorCourseLegs(List<ProcedureLeg> legs, List<CifpLeg> cifpLegs, IReadOnlyList<OdpAirwayLine?> lines)
     {
         Queue<CifpLeg> courseLegs = new(
             cifpLegs.Where(l => l.PathTerminator is CifpPathTerminator.CA or CifpPathTerminator.FA or CifpPathTerminator.CI)
@@ -1176,11 +1244,38 @@ internal static partial class OdpRouteResolver
         {
             bool courseLeg = leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept;
             CifpLeg? source = (courseLeg && (courseLegs.Count > 0)) ? courseLegs.Dequeue() : null;
-            anchored.Add((source is null) ? leg : WithNavaidAnchor(leg, source));
+            anchored.Add(Anchored(leg, source, lines));
         }
 
         return anchored;
     }
+
+    /// <summary>
+    /// The course leg anchored: on its source's airway line when the path has one at the source's sequence
+    /// (<see cref="WithAirwayAnchor"/>), else on its source's navaid (<see cref="WithNavaidAnchor"/>); unchanged with no source.
+    /// </summary>
+    private static ProcedureLeg Anchored(ProcedureLeg leg, CifpLeg? source, IReadOnlyList<OdpAirwayLine?> lines)
+    {
+        if (source is null)
+        {
+            return leg;
+        }
+
+        return (lines.ElementAtOrDefault(source.Sequence) is { } line) ? WithAirwayAnchor(leg, line) : WithNavaidAnchor(leg, source);
+    }
+
+    /// <summary>
+    /// The leg anchored on an airway line: the anchor fix's position as its <see cref="ProcedureLeg.FixPosition"/>, the line's
+    /// course, and the declination the line was resolved with as its <see cref="ProcedureLeg.RadialDeclinationDeg"/>, so the phase
+    /// flies the line the prediction used.
+    /// </summary>
+    private static ProcedureLeg WithAirwayAnchor(ProcedureLeg leg, OdpAirwayLine line) =>
+        new(leg)
+        {
+            FixPosition = line.Anchor,
+            CourseMagnetic = line.CourseMagnetic,
+            RadialDeclinationDeg = line.DeclinationDeg,
+        };
 
     /// <summary>
     /// The leg anchored on its source's navaid: the navaid's position as its <see cref="ProcedureLeg.FixPosition"/>, the course line

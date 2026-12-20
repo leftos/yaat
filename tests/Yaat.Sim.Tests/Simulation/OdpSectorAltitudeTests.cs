@@ -148,8 +148,8 @@ public class OdpSectorAltitudeTests
 
     /// <summary>
     /// Newcastle 14 flies direct ECS to 7500, then the published ECS hold to the same 7500: a slow climber reaching ECS below 7500
-    /// climbs in it, a jet reaching it at or above 7500 does not. (Oakland's COMMO clause has the same shape but is refused for its
-    /// airway intercept.)
+    /// climbs in it, a jet reaching it at or above 7500 does not. (Oakland's COMMO clause has the same shape, reached on its
+    /// V107 airway course.)
     /// </summary>
     [Theory]
     [InlineData("I S P 14 ECS C172", true)]

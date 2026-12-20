@@ -46,6 +46,12 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
     /// wherever a climb hold at that fix is flown (<see cref="OdpRouteResolver.WithHoldCrossings(IReadOnlyList{OdpResolvedCrossing}, OdpPath)"/>).
     /// </summary>
     internal IReadOnlyList<int?> CrossingFloors { get; init; } = [];
+
+    /// <summary>
+    /// Each leg's airway line, in leg order (<see cref="OdpAirwayIntercepts.Resolve"/>): set at a leg that intercepts an airway
+    /// and flies it, null at every other leg and at an airway leg left out; empty before resolution.
+    /// </summary>
+    internal IReadOnlyList<OdpAirwayLine?> AirwayLines { get; init; } = [];
 }
 
 /// <summary>The altitude in feet a climb hold at <paramref name="Fix"/> climbs to, picked by radial sector.</summary>

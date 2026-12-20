@@ -127,7 +127,17 @@ public class ClearedForTakeoffFlyoutTests
     {
         MenuItem flyout = TaggedFlyout(Departure("IFR", "KSFO"), VfrCommandsForIfr.None);
 
-        Assert.Equal(["Cleared for takeoff — CTO", "Fly heading — CTO ···", "Fly runway heading — CTO RH", "---", "Custom — CTO"], Outline(flyout));
+        Assert.Equal(
+            [
+                "Cleared for takeoff — CTO",
+                "Fly heading — CTO ···",
+                "Fly runway heading — CTO RH",
+                "Obstacle departure — CTO ODP30",
+                "---",
+                "Custom — CTO",
+            ],
+            Outline(flyout)
+        );
         Assert.False(Row(flyout, "Fly heading").CanSend);
 
         Row(flyout, "Fly heading").InputText = "270";
@@ -169,6 +179,7 @@ public class ClearedForTakeoffFlyoutTests
                 "Cleared for takeoff — CTO",
                 "Fly heading — CTO ···",
                 "Fly runway heading — CTO RH",
+                "Obstacle departure — CTO ODP30",
                 "---",
                 "Initial altitude · default climb",
                 .. VfrRows.Where(row =>
@@ -293,7 +304,7 @@ public class ClearedForTakeoffFlyoutTests
 
     /// <summary>
     /// Every row glyph is drawn in the pattern purple; the runway-drawn ones turn by the departure end's true course less
-    /// 270° (they are drawn departing west), the plain takeoff and heading glyphs stay upright.
+    /// 270° (they are drawn departing west), the plain takeoff, heading and obstacle departure (procedure) glyphs stay upright.
     /// </summary>
     [AvaloniaFact]
     public void Glyphs_ArePurple_AndTheRunwayDrawnOnesTurnToTheDepartureRunway()
@@ -308,7 +319,12 @@ public class ClearedForTakeoffFlyoutTests
         Assert.Equal(0, Row(flyout, "Cleared for takeoff").Glyph.RotationDegrees);
         Assert.Equal(0, Row(flyout, "Fly heading").Glyph.RotationDegrees);
         Assert.Equal(0, Row(flyout, TakeoffFlyout.CustomLabel).Glyph.RotationDegrees);
-        foreach (TakeoffFlyoutRow row in rows.Where(row => row.Label is not ("Cleared for takeoff" or "Fly heading" or TakeoffFlyout.CustomLabel)))
+        Assert.Equal(0, Row(flyout, "Obstacle departure").Glyph.RotationDegrees);
+        foreach (
+            TakeoffFlyoutRow row in rows.Where(row =>
+                row.Label is not ("Cleared for takeoff" or "Fly heading" or "Obstacle departure" or TakeoffFlyout.CustomLabel)
+            )
+        )
         {
             Assert.Equal(turn, row.Glyph.RotationDegrees, 6);
             Assert.False(row.Glyph.MirroredTopToBottom);
