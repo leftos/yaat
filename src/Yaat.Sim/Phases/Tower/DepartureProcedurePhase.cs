@@ -82,6 +82,9 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// <summary>Whether the active climb-over-airport leg has reached its altitude and flies to cross the field.</summary>
     private bool _vcoaCrossing;
 
+    /// <summary>Whether this climb over the airport has logged its drift past the distance limit; logged once per climb.</summary>
+    private bool _vcoaExcursionLogged;
+
     /// <summary>The centre of the active climb-over-airport leg's orbit, once that leg has started; null otherwise.</summary>
     public LatLon? VcoaOrbitCentre => _vcoaOrbitCentre;
 
@@ -850,6 +853,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         if ((!_vcoaCrossing) && (!VcoaClimbSteering.LeavesOrbit(ctx.Aircraft, leg, arp)))
         {
             VcoaClimbSteering.SteerOrbit(ctx, centre, radiusNm, turn);
+            LogVcoaExcursion(ctx, leg, arp);
             return false;
         }
 
@@ -910,6 +914,38 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
         _vcoaOrbitCentre = null;
         _vcoaCrossing = false;
+        _vcoaExcursionLogged = false;
+    }
+
+    /// <summary>
+    /// Logs, once per climb, an aircraft that has drifted past the climb over the airport's distance limit below the leg's altitude
+    /// (wind the 30-degree orbit at the fit ceiling could not hold): the pilot accepts it and makes no call.
+    /// </summary>
+    private void LogVcoaExcursion(PhaseContext ctx, ProcedureLeg leg, LatLon arp)
+    {
+        double distanceNm = GeoMath.DistanceNm(ctx.Aircraft.Position, arp);
+        if (
+            _vcoaExcursionLogged
+            || (leg.RemainWithinNm is not { } limitNm)
+            || (distanceNm <= limitNm)
+            || (ctx.Aircraft.Altitude >= leg.TargetAltitudeFt)
+        )
+        {
+            return;
+        }
+
+        _vcoaExcursionLogged = true;
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation(
+                "[DepartureProcedure] {Callsign}: VCOA climb {Dist:F2}nm from {Airport}, "
+                    + "outside its {Limit:F2}nm limit at no more than 30 degrees of bank",
+                ctx.Aircraft.Callsign,
+                distanceNm,
+                leg.AirportId,
+                limitNm
+            );
+        }
     }
 
     private static bool FlyToFix(PhaseContext ctx, ProcedureLeg leg)
@@ -1275,6 +1311,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
             VcoaOrbitCentre = _vcoaOrbitCentre,
             VcoaCrossing = _vcoaCrossing ? true : null,
+            VcoaExcursionLogged = _vcoaExcursionLogged ? true : null,
             SpeedLimitKts = SpeedCeilingHold.LimitKts,
             PriorSpeedCeilingKts = SpeedCeilingHold.PriorCeiling,
             OwnedSpeedCeilingKts = SpeedCeilingHold.OwnedCeiling,
@@ -1304,6 +1341,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
         phase._vcoaOrbitCentre = dto.VcoaOrbitCentre;
         phase._vcoaCrossing = dto.VcoaCrossing ?? false;
+        phase._vcoaExcursionLogged = dto.VcoaExcursionLogged ?? false;
         phase.SpeedCeilingHold.Restore(dto.SpeedLimitKts, dto.PriorSpeedCeilingKts, dto.OwnedSpeedCeilingKts, cancelled: false);
         phase._speedLimitEndedOnLeg = dto.SpeedLimitEndedLeg;
         phase._speedLimitAltitudeReached = dto.SpeedLimitAltitudeReached == true;

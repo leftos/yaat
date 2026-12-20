@@ -199,6 +199,10 @@ public sealed class ProcedureLegDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? OrbitRadiusNm { get; init; }
 
+    /// <summary>A climb-over-airport leg's distance limit from the airport in nautical miles; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RemainWithinNm { get; init; }
+
     /// <summary>A climb-over-airport leg's published crossing course, magnetic degrees; written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? CrossingCourseMagnetic { get; init; }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 
@@ -30,14 +31,15 @@ internal static class VcoaClimbSteering
     private const double TurnBackDeg = 120.0;
 
     /// <summary>
-    /// The orbit radius: the standard-rate radius at the true airspeed of the type's climb speed at the VCOA altitude, capped at half
-    /// of 0.869 x <paramref name="visibilitySm"/>, which the aircraft then flies with more bank.
+    /// The orbit radius: the radius at the true airspeed of the type's climb speed at the VCOA altitude, turning at the standard rate
+    /// or, when that would bank more than 30 degrees, at the 30-degree rate (<see cref="VcoaOrbitFit.MaxTurnRate"/>); capped at half of
+    /// <paramref name="remainWithinNm"/>, the distance limit, which the aircraft fits by slowing (<see cref="VcoaOrbitFit.CeilingKias"/>).
     /// </summary>
-    internal static double OrbitRadiusNm(string aircraftType, AircraftCategory category, double altitudeFt, double visibilitySm)
+    internal static double OrbitRadiusNm(string aircraftType, AircraftCategory category, double altitudeFt, double remainWithinNm)
     {
         double tasKts = WindInterpolator.IasToTas(AircraftPerformance.ClimbSpeed(aircraftType, category, altitudeFt), altitudeFt);
-        double standardNm = TurnShape.RadiusNm(tasKts, AircraftPerformance.TurnRate(aircraftType, category));
-        return Math.Min(standardNm, (NmPerSm * visibilitySm) / 2.0);
+        double rate = Math.Min(AircraftPerformance.TurnRate(aircraftType, category), VcoaOrbitFit.MaxTurnRate(tasKts));
+        return Math.Min(TurnShape.RadiusNm(tasKts, rate), remainWithinNm / 2.0);
     }
 
     /// <summary>
@@ -105,8 +107,9 @@ internal static class VcoaClimbSteering
     /// <summary>
     /// Steers along the orbit about <paramref name="centre"/>: the tangent heading in the turn's direction, turned toward the centre
     /// in proportion to the distance off the radius (straight at it from twice the radius out, straight away at the centre). The turn
-    /// rate is raised above the standard rate only when the radius at the present ground speed needs it, and never written while a
-    /// controller's turn rate (TRATE) is in force: the orbit is then flown at that rate.
+    /// rate is raised above the standard rate when the radius at the present ground speed needs it, but never past the rate of 30
+    /// degrees of bank at the present true airspeed, which also caps a standard rate that would bank more: the aircraft flies wide
+    /// rather than steeper. It is never written while a controller's turn rate (TRATE) is in force: the orbit is then flown at that rate.
     /// </summary>
     internal static void SteerOrbit(PhaseContext ctx, LatLon centre, double radiusNm, TurnDirection turn)
     {
@@ -121,7 +124,9 @@ internal static class VcoaClimbSteering
 
         double standard = AircraftPerformance.TurnRate(ctx.AircraftType, ctx.Category);
         double needed = standard * TurnShape.RadiusNm(ctx.Aircraft.GroundSpeed, standard) / radiusNm;
-        ctx.Targets.TurnRateOverride = (needed > standard) ? needed : null;
+        double tasKts = WindInterpolator.IasToTas(ctx.Aircraft.IndicatedAirspeed, ctx.Aircraft.Altitude);
+        double rate = Math.Min(Math.Max(needed, standard), VcoaOrbitFit.MaxTurnRate(tasKts));
+        ctx.Targets.TurnRateOverride = (rate != standard) ? rate : null;
     }
 
     /// <summary>
@@ -156,13 +161,16 @@ internal static class VcoaClimbSteering
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
+            string fit =
+                (VcoaOrbitFit.CeilingKias(ctx, leg) is { } kias) ? string.Create(CultureInfo.InvariantCulture, $", fit ceiling {kias} KIAS") : "";
             Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: VCOA climb over {Airport}, {Dir} turns, radius {R:F1}nm, to {Alt:F0}ft",
+                "[DepartureProcedure] {Callsign}: VCOA climb over {Airport}, {Dir} turns, radius {R:F1}nm, to {Alt:F0}ft{Fit}",
                 ctx.Aircraft.Callsign,
                 airport,
                 leg.Turn,
                 radiusNm,
-                leg.TargetAltitudeFt
+                leg.TargetAltitudeFt,
+                fit
             );
         }
     }

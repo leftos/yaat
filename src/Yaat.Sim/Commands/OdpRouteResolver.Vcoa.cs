@@ -521,6 +521,7 @@ internal static partial class OdpRouteResolver
         double? crossingTrue = (crossingMagnetic is { } c) ? new MagneticHeading(c).ToTrue(aircraft.Declination).Degrees : null;
         double? onCourseTrue = (sides.Next is { } next) ? GeoMath.BearingTo(vcoa.Arp, next) : null;
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double remainWithinNm = VcoaOrbitFit.RemainWithinNm(vcoa.Minimums.VisibilitySm);
         return new ProcedureLeg
         {
             Type = ProcedureLegType.ClimbOverAirport,
@@ -528,7 +529,8 @@ internal static partial class OdpRouteResolver
             TargetAltitudeFt = vcoa.AltitudeFt,
             AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, vcoa.AltitudeFt),
             Turn = VcoaClimbSteering.OrbitTurn(sides.Requested, crossingTrue, sides.RunwayTrue, onCourseTrue),
-            OrbitRadiusNm = VcoaClimbSteering.OrbitRadiusNm(aircraft.AircraftType, category, vcoa.AltitudeFt, vcoa.Minimums.VisibilitySm),
+            OrbitRadiusNm = VcoaClimbSteering.OrbitRadiusNm(aircraft.AircraftType, category, vcoa.AltitudeFt, remainWithinNm),
+            RemainWithinNm = remainWithinNm,
             CrossingCourseMagnetic = crossingMagnetic,
             AirportId = vcoa.Airport,
             SpeedLimit = vcoa.ClimbSpeedLimit,

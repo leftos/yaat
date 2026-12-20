@@ -10,7 +10,8 @@ namespace Yaat.Sim.Phases.Tower;
 /// (AIM 5-2-9.h.11): this phase holds each as <see cref="ControlTargets.SpeedCeiling"/> while it is in force
 /// (<see cref="OdpSpeedCeiling"/>), slows early for a later leg's limit (AIM 5-3-8.d's three-minute reduction as the model), and
 /// puts back the ceiling it found when the limit ends, a lateral instruction takes the aircraft off the procedure, or the phase
-/// ends. A forced speed (SPDN, SPEEDF) is flown over it.
+/// ends. A VCOA's climb over the airport holds its fit ceiling (<see cref="VcoaOrbitFit.CeilingKias"/>) the same way, the lower of
+/// it and the leg's limit, until the leg ends. A forced speed (SPDN, SPEEDF) is flown over it.
 /// </summary>
 public sealed partial class DepartureProcedurePhase
 {
@@ -153,13 +154,17 @@ public sealed partial class DepartureProcedurePhase
         (SpeedCeilingHoldOf(aircraft) is { } hold) ? hold.CeilingUnderTheLimit(aircraft.Targets.SpeedCeiling) : aircraft.Targets.SpeedCeiling;
 
     /// <summary>
-    /// Holds the active leg's limit while it is in force, else a later leg's the aircraft slows for now
-    /// (<see cref="UpcomingSpeedLimit"/>), and releases the ceiling otherwise.
+    /// Holds the active leg's limit while it is in force, or a climb over the airport's fit ceiling
+    /// (<see cref="VcoaOrbitFit.CeilingKias"/>), the lower of the two when both are, else a later leg's limit the aircraft slows for
+    /// now (<see cref="UpcomingSpeedLimit"/>), and releases the ceiling otherwise.
     /// </summary>
     private void ApplyLegSpeedLimit(PhaseContext ctx)
     {
         ProcedureLeg leg = Legs[_legIndex];
-        double? current = ((leg.SpeedLimit is { } limit) && (!SpeedLimitEnded(ctx, leg, limit))) ? limit.MaxKias : null;
+        double? current = Lower(
+            ((leg.SpeedLimit is { } limit) && (!SpeedLimitEnded(ctx, leg, limit))) ? limit.MaxKias : null,
+            VcoaOrbitFit.CeilingKias(ctx, leg)
+        );
         if ((UpcomingSpeedLimit(ctx, current) ?? current) is { } kts)
         {
             HoldSpeedLimit(ctx, kts);
@@ -333,6 +338,9 @@ public sealed partial class DepartureProcedurePhase
 
     /// <summary>Releases the limit held (<see cref="OdpSpeedCeiling.Release"/>).</summary>
     private void ReleaseSpeedLimit(PhaseContext ctx) => SpeedCeilingHold.Release(ctx);
+
+    /// <summary>The lower of two speed limits in knots, either of which may be none; null when both are.</summary>
+    internal static int? Lower(int? a, int? b) => ((a is { } x) && (b is { } y)) ? Math.Min(x, y) : (a ?? b);
 
     /// <summary>True as itself, false as null, for a snapshot field written only when true.</summary>
     private static bool? TrueOrNull(bool value) => value ? true : null;

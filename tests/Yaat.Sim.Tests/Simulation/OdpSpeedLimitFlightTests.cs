@@ -292,10 +292,11 @@ public sealed class OdpSpeedLimitFlightTests
     }
 
     [Fact]
-    public void TwelveN21_VcoaE75L_ClimbLegCeilingIs180Below1800()
+    public void TwelveN21_VcoaE75L_ClimbCeilingIsTheFitFromLiftoff()
     {
         AircraftState ac = Cleared("12N", "I L J 21 SAX E75L", "CTO VCOA21");
         var wrong = new List<string>();
+        var heldIn = new HashSet<string>();
         int onTheClimb = 0;
         double maxIas = 0;
 
@@ -303,9 +304,18 @@ public sealed class OdpSpeedLimitFlightTests
             ac,
             t =>
             {
-                if (!ac.IsOnGround && (ac.Altitude < 1800))
+                if ((!ac.IsOnGround) && (ac.Altitude < 1800))
                 {
                     maxIas = Math.Max(maxIas, ac.IndicatedAirspeed);
+                    Phase? current = ac.Phases!.CurrentPhase;
+                    if (current is TakeoffPhase or InitialClimbPhase)
+                    {
+                        heldIn.Add(current.GetType().Name);
+                        if ((ac.Targets.SpeedCeiling is not { } held) || (Math.Abs(held - 156) > 1))
+                        {
+                            wrong.Add($"t={t}: {current.GetType().Name} alt {ac.Altitude:F0} ceiling {ac.Targets.SpeedCeiling}");
+                        }
+                    }
                 }
 
                 if (
@@ -317,12 +327,13 @@ public sealed class OdpSpeedLimitFlightTests
                     return onTheClimb > 0;
                 }
 
-                if (ac.Altitude < 1800)
+                if ((!ac.IsOnGround) && (ac.Altitude < 1800))
                 {
                     onTheClimb++;
-                    if (ac.Targets.SpeedCeiling != 180)
+                    heldIn.Add(nameof(DepartureProcedurePhase));
+                    if ((ac.Targets.SpeedCeiling is not { } held) || (Math.Abs(held - 156) > 1))
                     {
-                        wrong.Add($"t={t}: alt {ac.Altitude:F0} ceiling {ac.Targets.SpeedCeiling}");
+                        wrong.Add($"t={t}: procedure alt {ac.Altitude:F0} ceiling {ac.Targets.SpeedCeiling}");
                     }
                 }
 
@@ -331,8 +342,9 @@ public sealed class OdpSpeedLimitFlightTests
         );
 
         Assert.True(onTheClimb > 0, "setup: the climb over the airport never flew below 1800 ft");
+        Assert.Equal([nameof(DepartureProcedurePhase), nameof(InitialClimbPhase), nameof(TakeoffPhase)], heldIn.Order());
         Assert.Empty(wrong);
-        Assert.True(maxIas <= 180.5, $"flew {maxIas:F1} KIAS below 1800 ft under the 180 KIAS limit");
+        Assert.True(maxIas <= 157.5, $"flew {maxIas:F1} KIAS below 1800 ft under the 156 KIAS fit ceiling");
     }
 
     [Fact]

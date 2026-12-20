@@ -284,7 +284,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         PatternWaypoints? circuit = PatternCompression.UpcomingCircuit(ctx.Aircraft.Phases);
         ctx.Targets.TargetSpeed = Math.Min(
             PatternCompression.TakeoffClimbSpeed(circuit, ctx.AircraftType, ctx.Category),
-            InitialClimbPhase.LiftoffSpeedLimitKias(ctx.Aircraft.Phases) ?? double.MaxValue
+            InitialClimbPhase.LiftoffSpeedLimitKias(ctx) ?? double.MaxValue
         );
         InitialClimbPhase.HoldLiftoffSpeedLimit(ctx);
 

@@ -110,6 +110,7 @@ public sealed class ProcedureLeg
         HoldInboundTrueDeg = source.HoldInboundTrueDeg;
         HoldLegMinutes = source.HoldLegMinutes;
         OrbitRadiusNm = source.OrbitRadiusNm;
+        RemainWithinNm = source.RemainWithinNm;
         CrossingCourseMagnetic = source.CrossingCourseMagnetic;
         AirportId = source.AirportId;
         SpeedLimit = source.SpeedLimit;
@@ -196,10 +197,17 @@ public sealed class ProcedureLeg
     public double? HoldLegMinutes { get; init; }
 
     /// <summary>
-    /// The radius in nautical miles of a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit: the standard-rate radius at the
-    /// aircraft's planned climb speed, capped at half the distance from the airport the VCOA visibility allows. Null on every other leg.
+    /// The radius in nautical miles of a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit: the radius at the aircraft's
+    /// planned climb speed and the standard rate, or the 30-degree-bank rate when that is lower, capped at half the distance from the
+    /// airport the VCOA visibility allows (<see cref="RemainWithinNm"/>). Null on every other leg.
     /// </summary>
     public double? OrbitRadiusNm { get; init; }
+
+    /// <summary>
+    /// A climb-over-airport leg's distance limit from the airport, NM: 0.869 x the published VCOA visibility (7110.65 4-3-2.c.2's
+    /// remain-within); null on any other leg.
+    /// </summary>
+    public double? RemainWithinNm { get; init; }
 
     /// <summary>
     /// The magnetic course a <see cref="ProcedureLegType.ClimbOverAirport"/> leg crosses the airport on, from the VCOA's published
@@ -275,6 +283,7 @@ public sealed class ProcedureLeg
             HoldInboundTrueDeg = HoldInboundTrueDeg,
             HoldLegMinutes = HoldLegMinutes,
             OrbitRadiusNm = OrbitRadiusNm,
+            RemainWithinNm = RemainWithinNm,
             CrossingCourseMagnetic = CrossingCourseMagnetic,
             AirportId = AirportId,
             SpeedLimit = SpeedLimitDto(SpeedLimit),
@@ -325,6 +334,7 @@ public sealed class ProcedureLeg
             HoldInboundTrueDeg = dto.HoldInboundTrueDeg,
             HoldLegMinutes = dto.HoldLegMinutes,
             OrbitRadiusNm = dto.OrbitRadiusNm,
+            RemainWithinNm = dto.RemainWithinNm,
             CrossingCourseMagnetic = dto.CrossingCourseMagnetic,
             AirportId = dto.AirportId,
             SpeedLimit = SpeedLimitOf(dto.SpeedLimit),

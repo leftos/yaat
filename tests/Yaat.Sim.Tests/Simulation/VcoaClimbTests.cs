@@ -194,13 +194,128 @@ public sealed class VcoaClimbTests
         }
     }
 
+    [Fact]
+    public void TwelveN21_E75L_OrbitsAtNoMoreThan30DegreesOfBank()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA07", "12N", "21", "SAX", "E75L"));
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, phase.Legs[0].Type);
+
+        // Flown only to 1800 ft: past it the jet speeds up and does not yet cross the field (YAAT-3990, a field crossing for a fast jet).
+        LegFlight flight = FlyTheLegBelow(engine, ac, phase, 1_800);
+
+        Assert.True(flight.MaxBankBelowDeg <= 30.5, $"banked {flight.MaxBankBelowDeg:F1} degrees in the orbit below 1800 ft");
+        Assert.NotEmpty(flight.Ceilings);
+        Assert.All(flight.Ceilings, c => Assert.True((c is { } kts) && (Math.Abs(kts - 156) <= 1), $"speed ceiling {c} in the orbit"));
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_WindAloft_HoldsALowerCeiling()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 210, Speed = 15 }] };
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA08", "12N", "21", "SAX", "E75L"));
+
+        LegFlight flight = FlyTheLeg(engine, ac, phase, 1_800);
+
+        Assert.NotEmpty(flight.Ceilings);
+        Assert.All(flight.Ceilings, c => Assert.True((c is { } kts) && (kts <= 146) && (kts >= 141), $"speed ceiling {c} in the orbit, wind 15 kt"));
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_TenKnotWind_HoldsTheFitCeiling146()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 210, Speed = 10 }] };
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA11", "12N", "21", "SAX", "E75L"));
+
+        LegFlight flight = FlyTheLeg(engine, ac, phase, 1_800);
+
+        Assert.NotEmpty(flight.Ceilings);
+        Assert.All(flight.Ceilings, c => Assert.True((c is { } kts) && (Math.Abs(kts - 146) <= 1), $"speed ceiling {c} in the orbit, wind 10 kt"));
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_GustingWind_HoldsOneCeilingThroughTheOrbit()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        engine.World.Weather = new WeatherProfile
+        {
+            WindLayers =
+            [
+                new WindLayer
+                {
+                    Direction = 210,
+                    Speed = 10,
+                    Gusts = 20,
+                    DirectionVariabilityDeg = 30,
+                },
+            ],
+        };
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA12", "12N", "21", "SAX", "E75L"));
+
+        LegFlight flight = FlyTheLeg(engine, ac, phase, 1_800);
+
+        Assert.NotEmpty(flight.Ceilings);
+        Assert.Single(flight.Ceilings.Distinct());
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_AtTheVcoaAltitude_HoldsNoFitCeiling_AndSpd200IsFlown()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA13", "12N", "21", "SAX", "E75L"));
+        for (int second = 0; ac.Altitude < 1_800; second++)
+        {
+            Assert.True(second < MaxSeconds, "hung: never reached 1800 ft");
+            engine.TickOneSecond();
+        }
+
+        engine.TickOneSecond();
+
+        Assert.True((phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 0), "setup: the climb over the airport ended at 1800 ft");
+        Assert.Null(ac.Targets.SpeedCeiling);
+        CommandResult spd = engine.SendCommand(ac.Callsign, "SPD 200");
+        Assert.True(spd.Success, spd.Message);
+    }
+
+    [Fact]
+    public void Tahoe18_B738_OrbitsAtNoMoreThan30DegreesOfBank()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA09", "KTVL", "18", "FMG", "B738", 13_000));
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, phase.Legs[0].Type);
+        double altitudeFt = Assert.IsType<double>(phase.Legs[0].TargetAltitudeFt);
+
+        LegFlight flight = FlyTheLeg(engine, ac, phase, altitudeFt);
+
+        Assert.True(flight.MaxBankBelowDeg <= 30.5, $"banked {flight.MaxBankBelowDeg:F1} degrees in the orbit below {altitudeFt:F0} ft");
+    }
+
+    [Fact]
+    public void Merced13_C172_HoldsNoFitCeiling()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA10", "KMER", "13", "FRA"));
+
+        LegFlight flight = FlyTheLeg(engine, ac, phase, 2_200);
+
+        Assert.NotEmpty(flight.Ceilings);
+        Assert.All(flight.Ceilings, c => Assert.Null(c));
+    }
+
     private static DepartureProcedurePhaseDto Dto(DepartureProcedurePhase phase) => Assert.IsType<DepartureProcedurePhaseDto>(phase.ToSnapshot());
 
     /// <summary>Where the climb-over-airport leg ended and the farthest the aircraft flew from the field below the VCOA altitude.</summary>
     private sealed record Crossing(LatLon Position, double AltitudeFt, double MagneticTrack, double DistanceNm, double FarthestBelowNm);
 
     /// <summary>One VCOA case: the callsign, the airport, the runway, the filed route.</summary>
-    private sealed record VcoaCase(string Callsign, string Airport, string Runway, string Route);
+    private sealed record VcoaCase(string Callsign, string Airport, string Runway, string Route, string Type = "C172", int CruiseFt = 5_000);
+
+    /// <summary>
+    /// What the climb-over-airport leg flew: the most bank and the speed ceiling on each tick of the leg below the VCOA altitude.
+    /// </summary>
+    private sealed record LegFlight(double MaxBankBelowDeg, List<double?> Ceilings);
 
     /// <summary>
     /// Flies until the climb-over-airport leg (the first) sequences or the procedure ends; the aircraft's position, altitude and
@@ -224,6 +339,59 @@ public sealed class VcoaClimbTests
 
         Assert.Fail($"hung: the climb over the airport never ended (alt={ac.Altitude:F0})");
         return new Crossing(ac.Position, ac.Altitude, 0, 0, farthest);
+    }
+
+    /// <summary>
+    /// Flies until the climb-over-airport leg (the first) sequences or the procedure ends, reading the bank and the speed ceiling on
+    /// every tick of the leg below <paramref name="altitudeFt"/>.
+    /// </summary>
+    private LegFlight FlyTheLeg(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase, double altitudeFt)
+    {
+        double maxBank = 0;
+        var ceilings = new List<double?>();
+        for (int second = 0; second < MaxSeconds; second++)
+        {
+            engine.TickOneSecond();
+            if ((phase.Status != PhaseStatus.Active) || (phase.ActiveLegIndex > 0))
+            {
+                _output.WriteLine($"the climb over the airport ended at t={second}; most bank below {altitudeFt:F0} ft {maxBank:F1}");
+                return new LegFlight(maxBank, ceilings);
+            }
+
+            if (ac.Altitude < altitudeFt)
+            {
+                ceilings.Add(ac.Targets.SpeedCeiling);
+                maxBank = Math.Max(maxBank, Math.Abs(ac.BankAngle));
+            }
+        }
+
+        Assert.Fail($"hung: the climb over the airport never ended (alt={ac.Altitude:F0})");
+        return new LegFlight(maxBank, ceilings);
+    }
+
+    /// <summary>
+    /// Flies the climb-over-airport leg (the first) until the aircraft first reaches <paramref name="altitudeFt"/> or the leg ends,
+    /// reading the bank and the speed ceiling on every tick below it.
+    /// </summary>
+    private LegFlight FlyTheLegBelow(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase, double altitudeFt)
+    {
+        double maxBank = 0;
+        var ceilings = new List<double?>();
+        for (int second = 0; second < MaxSeconds; second++)
+        {
+            engine.TickOneSecond();
+            if ((phase.Status != PhaseStatus.Active) || (phase.ActiveLegIndex > 0) || (ac.Altitude >= altitudeFt))
+            {
+                _output.WriteLine($"reached {ac.Altitude:F0} ft at t={second}; most bank below {altitudeFt:F0} ft {maxBank:F1}");
+                return new LegFlight(maxBank, ceilings);
+            }
+
+            ceilings.Add(ac.Targets.SpeedCeiling);
+            maxBank = Math.Max(maxBank, Math.Abs(ac.BankAngle));
+        }
+
+        Assert.Fail($"hung: never reached {altitudeFt:F0} ft in the climb over the airport (alt={ac.Altitude:F0})");
+        return new LegFlight(maxBank, ceilings);
     }
 
     private int FlyToCompletion(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase)
@@ -261,8 +429,8 @@ public sealed class VcoaClimbTests
     }
 
     /// <summary>
-    /// An IFR piston (C172) 400 ft above the field at the departure end of the case's runway, on runway heading at 80 KIAS, filed
-    /// the case's route from its airport.
+    /// An IFR aircraft of the case's type (a C172 unless it names one) 400 ft above the field at the departure end of the case's
+    /// runway, on runway heading at 80 KIAS, filed the case's route from its airport.
     /// </summary>
     private static AircraftState Airborne(string callsign, VcoaCase c)
     {
@@ -270,7 +438,7 @@ public sealed class VcoaClimbTests
         var ac = new AircraftState
         {
             Callsign = callsign,
-            AircraftType = "C172",
+            AircraftType = c.Type,
             Position = new LatLon(runway.EndLatitude, runway.EndLongitude),
             TrueHeading = runway.TrueHeading,
             TrueTrack = runway.TrueHeading,
@@ -302,7 +470,7 @@ public sealed class VcoaClimbTests
         {
             Legs = Assert.IsType<List<ProcedureLeg>>(route.ProcedureLegs),
             PostRoute = route.Targets,
-            CruiseAltitude = 5_000,
+            CruiseAltitude = c.CruiseFt,
         };
         ac.Phases!.Add(phase);
         engine.World.AddAircraft(ac);

@@ -45,4 +45,31 @@ internal static class VcoaOrbitFit
     /// </summary>
     internal static bool Fits(VcoaFit fit, double windKts) =>
         (FitTasKts(fit.RemainWithinNm) - windKts) >= WindInterpolator.IasToTas(FloorKias(fit.Type, fit.Category), fit.AltitudeFt);
+
+    /// <summary>
+    /// The speed ceiling, whole KIAS, that keeps a climb-over-airport leg's orbit within its distance limit at 30 degrees of bank: the
+    /// fit speed less the steady wind at the aircraft's altitude, as indicated airspeed at the leg's altitude, never below the type's
+    /// minimum departure speed (<see cref="FloorKias"/>). Null on any other leg, on one without its limit or altitude, once the
+    /// aircraft is at or above that altitude (AIM 5-2-9.e.7: the distance binds only until then), and when the ceiling is not below
+    /// the type's climb speed at that altitude, which then fits unslowed.
+    /// </summary>
+    internal static int? CeilingKias(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (
+            (leg.Type != ProcedureLegType.ClimbOverAirport)
+            || (leg.RemainWithinNm is not { } limitNm)
+            || (leg.TargetAltitudeFt is not { } altitudeFt)
+            || (ctx.Aircraft.Altitude >= altitudeFt)
+        )
+        {
+            return null;
+        }
+
+        double tasKts = Math.Max(FitTasKts(limitNm) - WindAtAircraftKts(ctx), 0.0);
+        int kias = Math.Max(FloorKias(ctx.AircraftType, ctx.Category), (int)Math.Floor(WindInterpolator.TasToIas(tasKts, altitudeFt)));
+        return (kias < AircraftPerformance.ClimbSpeed(ctx.AircraftType, ctx.Category, altitudeFt)) ? kias : null;
+    }
+
+    /// <summary>The steady wind speed at the aircraft's altitude, knots: the layers' mean wind, without gusts or variation.</summary>
+    private static double WindAtAircraftKts(PhaseContext ctx) => WindInterpolator.GetMeanWindAt(ctx.Weather, ctx.Aircraft.Altitude).SpeedKts;
 }

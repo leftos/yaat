@@ -2768,6 +2768,10 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? VcoaCrossing { get; init; }
 
+    /// <summary>The climb-over-airport leg has logged its drift past the distance limit; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? VcoaExcursionLogged { get; init; }
+
     /// <summary>The obstacle departure speed limit held as the speed ceiling, knots; written only while one is held.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SpeedLimitKts { get; init; }

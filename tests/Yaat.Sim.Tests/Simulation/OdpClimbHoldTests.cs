@@ -398,6 +398,36 @@ public sealed class OdpClimbHoldTests
     }
 
     [Fact]
+    public void ProcedureLegDto_RoundTripsRemainWithinNm()
+    {
+        var limited = new ProcedureLeg
+        {
+            Type = ProcedureLegType.ClimbOverAirport,
+            TargetAltitudeFt = 1800,
+            OrbitRadiusNm = 0.65,
+            RemainWithinNm = 1.3035,
+            AirportId = "12N",
+        };
+        var plain = new ProcedureLeg
+        {
+            Type = ProcedureLegType.ClimbOverAirport,
+            TargetAltitudeFt = 1800,
+            OrbitRadiusNm = 0.65,
+            AirportId = "12N",
+        };
+
+        string limitedJson = JsonSerializer.Serialize(limited.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(limitedJson, RecordingJsonOptions.Default)!);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+
+        Assert.Contains("RemainWithinNm", limitedJson, StringComparison.Ordinal);
+        Assert.Equal(1.3035, restored.RemainWithinNm);
+        Assert.DoesNotContain("RemainWithinNm", plainJson, StringComparison.Ordinal);
+        Assert.Null(plainRestored.RemainWithinNm);
+    }
+
+    [Fact]
     public void ProcedureLeg_CopyConstructor_KeepsEveryField()
     {
         var leg = new ProcedureLeg
@@ -421,6 +451,7 @@ public sealed class OdpClimbHoldTests
             HoldInboundTrueDeg = 205,
             HoldLegMinutes = 1.5,
             OrbitRadiusNm = 1.25,
+            RemainWithinNm = 2.6,
             CrossingCourseMagnetic = 90,
             AirportId = "KIZA",
             SpeedLimit = new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null),
@@ -432,6 +463,8 @@ public sealed class OdpClimbHoldTests
 
         Assert.Equal(17000, copy.CrossingAtOrAboveFt);
         Assert.True(copy.UnplannedCrossingHold);
+        Assert.Equal(2.6, copy.RemainWithinNm);
+        Assert.Contains("RemainWithinNm", JsonSerializer.Serialize(leg.ToSnapshot(), RecordingJsonOptions.Default), StringComparison.Ordinal);
         Assert.Equal(
             JsonSerializer.Serialize(leg.ToSnapshot(), RecordingJsonOptions.Default),
             JsonSerializer.Serialize(copy.ToSnapshot(), RecordingJsonOptions.Default)

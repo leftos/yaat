@@ -203,16 +203,19 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     private DepartureProcedurePhase.OdpSpeedCeiling _odpSpeedCeiling = new();
 
     /// <summary>
-    /// The obstacle departure speed limit in force from liftoff, knots: the first departure procedure leg's limit of the
-    /// <see cref="InitialClimbPhase"/> in <paramref name="phases"/>; null when it flies no procedure leg, the first carries none, or
-    /// a lateral instruction took it off the procedure.
+    /// The obstacle departure speed limit in force from liftoff, knots, for the <see cref="InitialClimbPhase"/> queued for
+    /// <paramref name="ctx"/>'s aircraft: the first leg's speed limit or its VCOA fit ceiling, the lower; null when it flies no
+    /// procedure leg, the first carries neither, or a lateral instruction took it off the procedure.
     /// </summary>
-    internal static int? LiftoffSpeedLimitKias(PhaseList? phases) => QueuedClimb(phases)?.LiftoffLimitKias;
+    internal static int? LiftoffSpeedLimitKias(PhaseContext ctx) => QueuedClimb(ctx.Aircraft.Phases)?.LiftoffLimitKias(ctx);
 
     /// <summary>The obstacle departure speed limit hold of the <see cref="InitialClimbPhase"/> in <paramref name="phases"/>.</summary>
     internal static DepartureProcedurePhase.OdpSpeedCeiling? QueuedSpeedCeiling(PhaseList? phases) => QueuedClimb(phases)?._odpSpeedCeiling;
 
-    /// <summary>Holds the first leg's limit as the speed ceiling at liftoff, for the initial climb that follows.</summary>
+    /// <summary>
+    /// Holds the first leg's speed limit or its VCOA fit ceiling, the lower, as the speed ceiling at liftoff, for the initial climb
+    /// that follows.
+    /// </summary>
     internal static void HoldLiftoffSpeedLimit(PhaseContext ctx) => QueuedClimb(ctx.Aircraft.Phases)?.HoldSpeedLimitFromLiftoff(ctx);
 
     /// <summary>The departure procedure legs of the <see cref="InitialClimbPhase"/> in <paramref name="phases"/>.</summary>
@@ -227,20 +230,25 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
     private static InitialClimbPhase? QueuedClimb(PhaseList? phases) => phases?.Phases.OfType<InitialClimbPhase>().FirstOrDefault();
 
-    private int? LiftoffLimitKias => _odpSpeedCeiling.Cancelled ? null : FirstLegLimitKias(DepartureProcedureLegs);
-
-    private static int? FirstLegLimitKias(List<ProcedureLeg>? legs) => (legs is { Count: > 0 }) ? legs[0].SpeedLimit?.MaxKias : null;
-
-    /// <summary><paramref name="speed"/>, capped at the first departure procedure leg's speed limit, flown from liftoff.</summary>
-    private double CapToLiftoffLimit(double speed) => Math.Min(speed, LiftoffLimitKias ?? double.MaxValue);
+    private int? LiftoffLimitKias(PhaseContext ctx) => _odpSpeedCeiling.Cancelled ? null : FirstLegLimitKias(ctx, DepartureProcedureLegs);
 
     /// <summary>
-    /// Holds the first leg's limit as the speed ceiling while the procedure is still to be flown, and releases one held when there is
-    /// none (an amended route that dropped the procedure).
+    /// The first leg's speed limit, or its climb over the airport's fit ceiling (<see cref="VcoaOrbitFit.CeilingKias"/>), the lower
+    /// of the two; null when there is neither.
+    /// </summary>
+    private static int? FirstLegLimitKias(PhaseContext ctx, List<ProcedureLeg>? legs) =>
+        (legs is { Count: > 0 }) ? DepartureProcedurePhase.Lower(legs[0].SpeedLimit?.MaxKias, VcoaOrbitFit.CeilingKias(ctx, legs[0])) : null;
+
+    /// <summary><paramref name="speed"/>, capped at the first departure procedure leg's speed limit or fit ceiling, flown from liftoff.</summary>
+    private double CapToLiftoffLimit(PhaseContext ctx, double speed) => Math.Min(speed, LiftoffLimitKias(ctx) ?? double.MaxValue);
+
+    /// <summary>
+    /// Holds the first leg's speed limit or its VCOA fit ceiling, the lower, as the speed ceiling while the procedure is still to be
+    /// flown, and releases one held when there is neither (an amended route that dropped the procedure).
     /// </summary>
     private void HoldSpeedLimitFromLiftoff(PhaseContext ctx)
     {
-        if (LiftoffLimitKias is { } kts)
+        if (LiftoffLimitKias(ctx) is { } kts)
         {
             _odpSpeedCeiling.Hold(ctx, kts);
         }
@@ -270,7 +278,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         }
 
         // Start at initial climb speed; tick-based scheduling will ramp up through altitude bands
-        double initialSpeed = CapToLiftoffLimit(AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category));
+        double initialSpeed = CapToLiftoffLimit(ctx, AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category));
         ctx.Targets.TargetSpeed = initialSpeed;
 
         // Radar vectors SID: fly published heading, defer nav route until handoff + 5s.
@@ -413,6 +421,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         // Update speed target based on current altitude band, under the obstacle departure speed limit held from liftoff
         HoldSpeedLimitFromLiftoff(ctx);
         double appropriateSpeed = CapToLiftoffLimit(
+            ctx,
             AircraftPerformance.DefaultSpeed(ctx.AircraftType, ctx.Category, ctx.Aircraft.Altitude, ctx.Targets.TargetAltitude)
         );
         if (ctx.Targets.TargetSpeed is null && Math.Abs(ctx.Aircraft.IndicatedAirspeed - appropriateSpeed) > 5)
