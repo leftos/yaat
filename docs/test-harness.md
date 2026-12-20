@@ -648,6 +648,9 @@ Run it: `pwsh tools/gate.ps1 -Log .tmp/test.log -TimeoutSeconds 30 -Slot heavy -
   A test that compares against a value pinned across runs (a hash, a golden) passes a fixed `DateTime` with `DateTimeKind.Utc` as the session start, or it breaks every day at 00:00Z. Tests comparing two loads made in one process may use `EvaluationDateUtc`.
 
   Display readouts (the menu goldens' bearings and headings) read `EvaluationDateUtc`, so the Client.UI, UI.Render and yaat-server ClientDriver.Mcp test processes call `MagneticDeclination.PinEvaluationDate` from `tests/Yaat.Client.UI.Tests/ModuleInit.cs` (linked into the other two) with the day the menu goldens were rendered. Re-rendering the goldens means moving that date. The call needs a UTC date and runs before the first read: later, it throws `InvalidOperationException`.
+- **A hash pinned across platforms rounds its computed doubles first.** `Math.Sin`, `Math.Cos` and `Math.Atan2` call the platform's C runtime, and Windows x64, macOS arm64 and glibc can differ by an ulp, so a value computed through them (a magnetic declination, a bearing, an arc centre) can serialize differently on each builder and CI.
+
+  A test that hashes a snapshot or golden pins a canonical form instead: yaat-server `ScenarioLoadPrepareCommitTests.SnapshotZeroHash` rounds every fractional JSON number to 10 significant digits before hashing (a sentinel whose rounding overflows a double stays raw), and its `Determinism_SnapshotZeroHash_IgnoresLastBitMathNoiseInTheDeclination` proves a 3-ulp nudge does not move the hash.
 - **Static-singleton race.** A class reading a `TestVnasData`-populated singleton (`AircraftProfileDatabase`, `AircraftSiblingMap`,
   `NavigationDatabase`, …) can race a class mid-init. Symptom: `Expected 98 / Actual 96.5` (default-fallback), passes alone, flakes in the
   suite. **Fix: `TestVnasData.EnsureInitialized()` in the class *constructor*.**
