@@ -120,9 +120,9 @@ uv run tools/odp/build_textual_odps.py parse --in <extract out>/<cycle> --out <d
 The parser reads every `<VOL>.json` the extractor wrote for a cycle (a folder with none is an error naming it) and writes `<out>/<cycle>/<VOL>.legs.json`. It is deterministic and pure: regular expressions over the clause text, no network, no model. It prints one line per volume and a NAS total, then the 20 most frequent remainder patterns NAS-wide (numbers made `N`, idents made `ID`) with their count and the number of airports they come from:
 
 ```
-SW-2: 211 clauses, 211 parsed (100.0%), 0 partial (0.0%), 0 unparsed (0.0%)
+SW-2: <n> clauses, <n> parsed (<p>%), <n> partial (<p>%), <n> unparsed (<p>%)
 ...
-TOTAL: 3200 clauses, 3123 parsed (97.6%), 73 partial (2.3%), 4 unparsed (0.1%)
+TOTAL: <n> clauses, <n> parsed (<p>%), <n> partial (<p>%), <n> unparsed (<p>%)
 top remainder patterns (remainders, airports, pattern):
      10    5  ID
 ```
