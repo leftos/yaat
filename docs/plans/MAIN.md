@@ -1032,6 +1032,7 @@
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
 - [/] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
+  - [ ] YAAT-3997 Fly a textual ODP leg that intercepts an airway (YAAT-3918 brief 4c-2) · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
 - [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
@@ -2111,7 +2112,12 @@
 - [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 - [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
-- [ ] YAAT-3996 Navdata keeps one fragment per airway id: V23 north of EHF, V20/V35 in Washington missing
+
+## No project
+
+- [ ] YAAT-3998 Split or map the oversized Yaat.Sim and client files agents re-read
+- [ ] YAAT-3999 Extend Yaat.CifpInspector with what scratch cifp.py scripts needed
+- [ ] YAAT-4000 A filed airway segment across a charted break silently flies direct
 
 ## Design files
 
