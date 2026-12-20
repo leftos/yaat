@@ -302,7 +302,7 @@ public class EuroScopeCopxFlyoutTests
     [AvaloniaFact]
     public void LongRoute_OpensAtItsTop()
     {
-        string[] flown = [.. (NavigationDatabase.Instance.GetAirwayFixes("V6") ?? []).Distinct().Take(25)];
+        string[] flown = [.. (NavigationDatabase.Instance.GetAirwayFragments("V6") is [var first, ..] ? first : []).Distinct().Take(25)];
         Assert.Equal(25, flown.Length);
         AircraftModel aircraft = Arrival(flown);
         aircraft.Route = "";

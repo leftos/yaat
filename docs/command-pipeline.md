@@ -460,7 +460,7 @@ Commands/DispatchContext.cs         # Record: GroundLayout, Rng, Weather, FindAi
                                     # AsdexSafetyLogicConfigs (required: the room's live Safety Logic configuration per facility, for RunwaySafetyAdvisor's stand-down)
 Commands/DispatchOrigin.cs          # DispatchOrigin (Human | ControllerAi) + AiConnectionId ("AI:{positionId}" synthetic connection id; origin derived from it live and on replay)
                                     # Bundled at SimulationEngine/RoomEngine call sites; threaded through all internal helpers
-Commands/AirwayBracketing.cs        # Static Find / AheadFix: the airway segment a JAWY from a position and heading brackets, read by NavigationCommandHandler and by the client's Join airway flyout
+Commands/AirwayBracketing.cs        # Static Find / FindOnAirway / AheadFix: the airway segment a JAWY from a position and heading brackets, read by NavigationCommandHandler and by the client's Join airway flyout
 Commands/VfrCommandPolicy.cs        # VfrCommandsForIfr enum (None/EnterFinalOnly/All) + classification of VFR-only commands
                                     # (RequiresVfr pattern set, IsVfrOnlyDeparture CTO modifiers, FOLLOW, CM A/B). The dispatcher
                                     # does NOT gate on flight rules — the desktop client enforces this against the setting (issue #317)

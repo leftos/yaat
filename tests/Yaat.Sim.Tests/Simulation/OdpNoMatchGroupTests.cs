@@ -65,7 +65,7 @@ public class OdpNoMatchGroupTests
     /// </summary>
     private (string Southeast, string Northwest) EtlNeighboursOnV382()
     {
-        IReadOnlyList<string>? fixes = NavigationDatabase.Instance.GetAirwayFixes("V382");
+        IReadOnlyList<string>? fixes = NavigationDatabase.Instance.GetAirwayFragmentWith("V382", "ETL");
         Assert.True(fixes is not null, "V382 is not in the navdata");
         _output.WriteLine($"V382: {string.Join(' ', fixes)}");
         int at = fixes.ToList().FindIndex(f => string.Equals(f, "ETL", StringComparison.OrdinalIgnoreCase));

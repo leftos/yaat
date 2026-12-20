@@ -120,7 +120,7 @@ public sealed class MilitaryRouteExpansionTests
     {
         // What makes JAWY IR149 and the "Join airway" context menu work with no change to either.
         Assert.True(NavDb.IsAirway("IR149"));
-        Assert.Equal(Ir149AllPoints, NavDb.GetAirwayFixes("IR149"));
+        Assert.Equal(Ir149AllPoints, Assert.Single(NavDb.GetAirwayFragments("IR149")));
     }
 
     [Fact]

@@ -25,7 +25,11 @@ public class NavigationDatabaseNavaidsAndAirwaysNearTests
 
     /// <summary>The airways (military routes left out) whose fixes include <paramref name="fix"/>, read straight off the airway table.</summary>
     private static HashSet<string> AirwaysThrough(string fix) =>
-        [.. Db.AirwayIds.Where(id => !Db.IsMilitaryRoute(id) && (Db.GetAirwayFixes(id) ?? []).Contains(fix, StringComparer.OrdinalIgnoreCase))];
+        [
+            .. Db.AirwayIds.Where(id =>
+                !Db.IsMilitaryRoute(id) && Db.GetAirwayFragments(id).Any(f => f.Contains(fix, StringComparer.OrdinalIgnoreCase))
+            ),
+        ];
 
     private static void AssertNearestFirst(IReadOnlyList<NearbyAirway> airways)
     {
@@ -147,7 +151,7 @@ public class NavigationDatabaseNavaidsAndAirwaysNearTests
             airway =>
             {
                 Assert.InRange(airway.JoinFix.DistanceNm, 0, 30);
-                Assert.Contains(airway.JoinFix.Name, Db.GetAirwayFixes(airway.Id) ?? [], StringComparer.OrdinalIgnoreCase);
+                Assert.Contains(airway.JoinFix.Name, Db.GetAirwayFragments(airway.Id).SelectMany(f => f), StringComparer.OrdinalIgnoreCase);
             }
         );
     }
@@ -189,7 +193,7 @@ public class NavigationDatabaseNavaidsAndAirwaysNearTests
     {
         (string route, string point) = Db
             .AirwayIds.Where(Db.IsMilitaryRoute)
-            .SelectMany(id => (Db.GetAirwayFixes(id) ?? []).Select(point => (id, point)))
+            .SelectMany(id => Db.GetAirwayFragments(id).SelectMany(f => f).Select(point => (id, point)))
             .First(pair => Db.GetFixPosition(pair.point) is not null);
 
         IReadOnlyList<NearbyAirway> airways = Db.AirwaysNear([point], Position(point), 0);

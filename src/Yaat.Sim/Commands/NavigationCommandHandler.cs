@@ -1948,21 +1948,22 @@ internal static class NavigationCommandHandler
     {
         plan = default;
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        IReadOnlyList<string>? airwayFixes = navDb.GetAirwayFixes(cmd.AirwayId);
-        if (airwayFixes is null || airwayFixes.Count == 0)
+        if (!navDb.IsAirway(cmd.AirwayId))
         {
             return new CommandResult(false, $"Unknown airway: {cmd.AirwayId}");
         }
 
-        // Find the bracketing segment: the fix behind and fix ahead of the aircraft
-        (int behindIdx, int aheadIdx) = AirwayBracketing.Find(navDb, aircraft.Position, aircraft.TrueHeading, airwayFixes);
-        if (aheadIdx < 0)
+        // Find the bracketing segment: the fix behind and fix ahead of the aircraft, on the fragment it intercepts
+        if (AirwayBracketing.FindOnAirway(navDb, cmd.AirwayId, aircraft.Position, aircraft.TrueHeading) is not { } hit)
         {
             return new CommandResult(false, $"No navigable segment found on {cmd.AirwayId}");
         }
 
-        // Resolve ahead fix position (guaranteed non-null since AirwayBracketing.Find validated it)
-        (double Lat, double Lon) aheadPos = navDb.GetFixPosition(airwayFixes[aheadIdx])!.Value;
+        int behindIdx = hit.BehindIdx;
+        int aheadIdx = hit.AheadIdx;
+
+        // Resolve ahead fix position (guaranteed non-null since AirwayBracketing.FindOnAirway validated it)
+        (double Lat, double Lon) aheadPos = navDb.GetFixPosition(hit.Fixes[aheadIdx])!.Value;
 
         // Determine the segment course to intercept
         double segmentCourse;
@@ -1972,12 +1973,12 @@ internal static class NavigationCommandHandler
 
         if (behindIdx >= 0)
         {
-            (double Lat, double Lon) behindPos = navDb.GetFixPosition(airwayFixes[behindIdx])!.Value;
+            (double Lat, double Lon) behindPos = navDb.GetFixPosition(hit.Fixes[behindIdx])!.Value;
             segmentCourse = GeoMath.BearingTo(behindPos.Lat, behindPos.Lon, aheadPos.Lat, aheadPos.Lon);
             // Use behind fix as the radial origin — aircraft intercepts the radial FROM behind fix TO ahead fix
             interceptFixLat = behindPos.Lat;
             interceptFixLon = behindPos.Lon;
-            interceptFixName = airwayFixes[behindIdx];
+            interceptFixName = hit.Fixes[behindIdx];
         }
         else
         {
@@ -1987,7 +1988,7 @@ internal static class NavigationCommandHandler
             segmentCourse = GeoMath.BearingTo(new LatLon(aheadPos.Lat, aheadPos.Lon), aircraft.Position);
             interceptFixLat = aheadPos.Lat;
             interceptFixLon = aheadPos.Lon;
-            interceptFixName = airwayFixes[aheadIdx];
+            interceptFixName = hit.Fixes[aheadIdx];
         }
 
         int segmentRadial = (int)Math.Round(segmentCourse) % 360;
@@ -1996,7 +1997,7 @@ internal static class NavigationCommandHandler
         bool reversed = behindIdx >= 0 && behindIdx > aheadIdx;
 
         // Build remaining fix list from ahead fix onward (in the direction of travel)
-        List<string> remainingFixes = FixesFrom(airwayFixes, aheadIdx, forward: !reversed);
+        List<string> remainingFixes = FixesFrom(hit.Fixes, aheadIdx, forward: !reversed);
 
         // Build NavigationTargets for the remaining fixes
         List<NavigationTarget> navTargets = ResolveFixTargets(remainingFixes);
@@ -2032,17 +2033,12 @@ internal static class NavigationCommandHandler
             yield break;
         }
 
-        IReadOnlyList<string>? airwayFixes = NavigationDatabase.Instance.GetAirwayFixes(cmd.AirwayId);
-        if (airwayFixes is null || airwayFixes.Count == 0)
+        if (NavigationDatabase.Instance.GetAirwayFragmentWith(cmd.AirwayId, originName) is not { } airwayFixes)
         {
             yield break;
         }
 
         int originIdx = IndexOfFix(airwayFixes, originName);
-        if (originIdx < 0)
-        {
-            yield break;
-        }
 
         foreach (List<string> remainingFixes in RemainingFixCandidates(airwayFixes, originIdx))
         {

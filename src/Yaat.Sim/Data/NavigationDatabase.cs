@@ -46,7 +46,7 @@ public sealed class NavigationDatabase
     private readonly Dictionary<string, List<string>> _starBodies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<string>> _starAllFixes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<(string Name, List<string> Fixes)>> _starTransitions = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<string>> _airways = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<List<string>>> _airways = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<RunwayInfo>> _runways = new(StringComparer.OrdinalIgnoreCase);
 
     // Declared landing distance available (feet) per airport (FAA and ICAO id) and zero-padded runway end,
@@ -586,7 +586,10 @@ public sealed class NavigationDatabase
         {
             foreach ((string? airwayId, IReadOnlyList<string>? airwayFixes) in airways)
             {
-                db._airways[airwayId] = [.. airwayFixes];
+                db._airways[airwayId] =
+                [
+                    [.. airwayFixes],
+                ];
             }
         }
 
@@ -765,33 +768,42 @@ public sealed class NavigationDatabase
     private static int NearestFirst(NearbyFix a, NearbyFix b) =>
         (a.DistanceNm != b.DistanceNm) ? a.DistanceNm.CompareTo(b.DistanceNm) : string.CompareOrdinal(a.Name, b.Name);
 
-    /// <summary>Each fix's airways, military training routes left out, from <see cref="AirwayIds"/> and <see cref="GetAirwayFixes"/>.</summary>
+    /// <summary>
+    /// Each fix's airways, military training routes left out, from <see cref="AirwayIds"/> and every fragment
+    /// <see cref="GetAirwayFragments"/> lists.
+    /// </summary>
     private Dictionary<string, List<string>> BuildAirwaysByFix()
     {
         var byFix = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (string airway in AirwayIds)
         {
-            if (IsMilitaryRoute(airway) || (GetAirwayFixes(airway) is not { } fixes))
+            if (IsMilitaryRoute(airway))
             {
                 continue;
             }
 
-            foreach (string fix in fixes)
+            foreach (string fix in GetAirwayFragments(airway).SelectMany(fragment => fragment))
             {
-                if (!byFix.TryGetValue(fix, out List<string>? airways))
-                {
-                    airways = [];
-                    byFix[fix] = airways;
-                }
-
-                if (!airways.Contains(airway, StringComparer.OrdinalIgnoreCase))
-                {
-                    airways.Add(airway);
-                }
+                IndexAirwayAtFix(byFix, fix, airway);
             }
         }
 
         return byFix;
+    }
+
+    /// <summary>Adds <paramref name="airway"/> to <paramref name="fix"/>'s airways, once.</summary>
+    private static void IndexAirwayAtFix(Dictionary<string, List<string>> byFix, string fix, string airway)
+    {
+        if (!byFix.TryGetValue(fix, out List<string>? airways))
+        {
+            airways = [];
+            byFix[fix] = airways;
+        }
+
+        if (!airways.Contains(airway, StringComparer.OrdinalIgnoreCase))
+        {
+            airways.Add(airway);
+        }
     }
 
     public int Count => _navDb.Count;
@@ -1502,20 +1514,83 @@ public sealed class NavigationDatabase
         return transitions.Select(t => (t.Name, (IReadOnlyList<string>)t.Fixes)).ToList();
     }
 
-    public IReadOnlyList<string>? GetAirwayFixes(string airwayId) => _airways.TryGetValue(airwayId, out List<string>? fixes) ? fixes : null;
+    /// <summary>
+    /// Every fragment of <paramref name="airwayId"/>, one per NavData record, in NavData file order; empty for an unknown id.
+    /// Fragments are never spliced: a segment lies on one fragment or on none.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> GetAirwayFragments(string airwayId) =>
+        _airways.TryGetValue(airwayId, out List<List<string>>? fragments) ? fragments : [];
 
-    /// <summary>All known airway identifiers (e.g. V27, J80). Symmetric with <see cref="GetAirwayFixes"/>.</summary>
+    /// <summary>The first fragment of <paramref name="airwayId"/>, in file order, holding <paramref name="fix"/>; null when none does.</summary>
+    public IReadOnlyList<string>? GetAirwayFragmentWith(string airwayId, string fix) =>
+        GetAirwayFragments(airwayId).FirstOrDefault(fragment => fragment.Contains(fix, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>Whether any fragment of <paramref name="airwayId"/> holds <paramref name="fix"/>.</summary>
+    public bool AirwayContainsFix(string airwayId, string fix) => GetAirwayFragmentWith(airwayId, fix) is not null;
+
+    /// <summary>All known airway identifiers (e.g. V27, J80). Symmetric with <see cref="GetAirwayFragments"/>.</summary>
     public IEnumerable<string> AirwayIds => _airways.Keys;
 
     public bool IsAirway(string id) => _airways.ContainsKey(id);
 
+    /// <summary>
+    /// The fixes from <paramref name="fromFix"/> to <paramref name="toFix"/>, both included, along the first fragment of
+    /// <paramref name="airwayId"/> in file order that holds both; empty when no fragment does.
+    /// </summary>
     public IReadOnlyList<string> ExpandAirwaySegment(string airwayId, string fromFix, string toFix)
     {
-        if (!_airways.TryGetValue(airwayId, out List<string>? fixes))
+        List<string>? fixes = null;
+        int fromIdx = -1;
+        int toIdx = -1;
+        foreach (List<string> fragment in _airways.GetValueOrDefault(airwayId) ?? [])
+        {
+            (fromIdx, toIdx) = SegmentIndices(fragment, fromFix, toFix);
+            if ((fromIdx >= 0) && (toIdx >= 0))
+            {
+                fixes = fragment;
+                break;
+            }
+        }
+
+        if (fixes is null)
         {
             return [];
         }
 
+        if (RefusesReversal(airwayId, fromIdx, toIdx))
+        {
+            return [];
+        }
+
+        var result = new List<string>();
+        int step = fromIdx <= toIdx ? 1 : -1;
+        for (int i = fromIdx; i != toIdx + step; i += step)
+        {
+            result.Add(fixes[i]);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Military routes are shadowed into the airway index so JAWY and the radar context menu
+    /// work unchanged, but AP/1B chapter 1 §V.B.1 makes them one-way and prohibits course
+    /// reversals. Refuse to walk one backwards rather than silently returning a reversed leg.
+    /// </summary>
+    private bool RefusesReversal(string airwayId, int fromIdx, int toIdx)
+    {
+        if (fromIdx > toIdx && IsMilitaryRoute(airwayId))
+        {
+            Log.LogWarning("Refusing to reverse along military route {Route}: routes are one-way", airwayId);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The first index of <paramref name="fromFix"/> and <paramref name="toFix"/> in <paramref name="fixes"/>, -1 if missing.</summary>
+    private static (int FromIdx, int ToIdx) SegmentIndices(List<string> fixes, string fromFix, string toFix)
+    {
         int fromIdx = -1;
         int toIdx = -1;
         for (int i = 0; i < fixes.Count; i++)
@@ -1531,28 +1606,7 @@ public sealed class NavigationDatabase
             }
         }
 
-        if (fromIdx < 0 || toIdx < 0)
-        {
-            return [];
-        }
-
-        // Military routes are shadowed into the airway index so JAWY and the radar context menu
-        // work unchanged, but AP/1B chapter 1 §V.B.1 makes them one-way and prohibits course
-        // reversals. Refuse to walk one backwards rather than silently returning a reversed leg.
-        if (fromIdx > toIdx && IsMilitaryRoute(airwayId))
-        {
-            Log.LogWarning("Refusing to reverse along military route {Route}: routes are one-way", airwayId);
-            return [];
-        }
-
-        var result = new List<string>();
-        int step = fromIdx <= toIdx ? 1 : -1;
-        for (int i = fromIdx; i != toIdx + step; i += step)
-        {
-            result.Add(fixes[i]);
-        }
-
-        return result;
+        return (fromIdx, toIdx);
     }
 
     /// <summary>
@@ -2463,7 +2517,13 @@ public sealed class NavigationDatabase
         {
             if (!string.IsNullOrEmpty(airway.Id) && airway.Fixes.Count > 0)
             {
-                _airways.TryAdd(airway.Id, [.. airway.Fixes]);
+                if (!_airways.TryGetValue(airway.Id, out List<List<string>>? fragments))
+                {
+                    fragments = [];
+                    _airways[airway.Id] = fragments;
+                }
+
+                fragments.Add([.. airway.Fixes]);
             }
         }
 
@@ -3224,7 +3284,10 @@ public sealed class NavigationDatabase
                 continue;
             }
 
-            _airways[route.Designator] = [.. route.Points.Select(p => p.Name)];
+            _airways[route.Designator] =
+            [
+                [.. route.Points.Select(p => p.Name)],
+            ];
         }
 
         if (Log.IsEnabled(LogLevel.Information))

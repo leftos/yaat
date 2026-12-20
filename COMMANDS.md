@@ -2027,7 +2027,7 @@ A constrained `DCTF` (`DCTF FIX1/A040 FIX2`) and each `CFIX` in the same block a
 
 `JARR` also accepts aliases `ARR`, `STAR`, `JSTAR`. `JRADO` also accepts `JRAD`. `JRADI` also accepts `JICRS`. `DEPART` also accepts `DEP` and `D`.
 
-`JAWY` intercepts and joins a named airway (e.g., V25, J80). The aircraft flies its present heading until it intercepts the airway segment, then turns onto the airway course and follows the fix sequence in the direction of travel.
+`JAWY` intercepts and joins a named airway (e.g., V25, J80). The aircraft flies its present heading until it intercepts the airway segment, then turns onto the airway course and follows the fix sequence in the direction of travel. An airway the nav data splits into several records is joined on the record whose fix ahead is nearest the aircraft.
 
 JARR supports CIFP altitude/speed constraints when available. The airport prefix (`OAK.`) is optional — when omitted, the aircraft's destination airport is used. The STAR name's version digit is optional (`SALI` resolves to the current `SALI2`).
 

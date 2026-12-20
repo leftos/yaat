@@ -348,8 +348,12 @@ Adjacent duplicates are collapsed (`EmitDeduped`). Numeric tokens (altitude/spee
 otherwise it checks the STAR's transitions for the join fix and emits the remaining transition fixes plus the full body.
 
 `RouteChainer.AppendRouteRemainder` and `AppendFiledRouteRemainder` expand the filed route from the matched token, not after it, so a direct to the fix a STAR, airway or military route starts at gets the whole procedure; a token that expands as something other than the fix is left out and only the tokens after it expand.
-`ExpandAirwaySegment` (`:817`) is **bidirectional** — it walks the airway fix list forward or backward depending on whether the
+`ExpandAirwaySegment` is **bidirectional** — it walks the airway fix list forward or backward depending on whether the
 from-fix precedes or follows the to-fix.
+
+### Airways are kept as fragments
+
+NavData holds several records for one airway id (V23, V20 and V35 among them), and no two records of one id share a fix, so `BuildIndex` keeps every record as its own fragment, in file order, and never splices them. `GetAirwayFragments(id)` returns the fragments; `GetAirwayFragmentWith(id, fix)` the first one holding a fix and `AirwayContainsFix(id, fix)` asks whether any does. `ExpandAirwaySegment` walks the first fragment that holds both fixes, so a segment inside one record expands (V23 JINGO..GONGS, V20/V35 ELW..PEDAL) and a segment across two records still expands to nothing: CIFP marks such a split as the end of a continuous airway (V23 at FRAME), so there is no airway across it. `JAWY` intercepts the fragment whose fix ahead of the aircraft is nearest it (`AirwayBracketing.FindOnAirway` returns that fragment with the bracketing indexes; `AheadFix` is the client's preview and agrees). `AirwaysNear` looks through every fragment, so the Join Airway flyout lists an airway through a fix on a later record. A caller that already knows a fix on the airway uses `GetAirwayFragmentWith`, never the first fragment.
 
 ### Military routes (AP/1B) — `MilitaryRouteExpander`
 

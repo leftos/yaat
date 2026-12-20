@@ -181,7 +181,7 @@ internal static class EuroScopeCopxList
 
         if (navDb.IsMilitaryRoute(id))
         {
-            return (id, navDb.GetAirwayFixes(id) ?? []);
+            return (id, navDb.GetAirwayFragments(id).SelectMany(fragment => fragment));
         }
 
         string entry = afterADot ? Name(token) : LastFix(tokens[..index], navDb);

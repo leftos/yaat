@@ -56,7 +56,9 @@ public partial class ReadbackAgreementTests
     /// <summary>An IFR B738 at 9,000 midway between V334's first two fixes, heading from the first to the second.</summary>
     private static AgreementFixture OnV334()
     {
-        IReadOnlyList<string> fixes = NavigationDatabase.Instance.GetAirwayFixes("V334") ?? throw new InvalidOperationException("V334 not found");
+        IReadOnlyList<string> fixes =
+            (NavigationDatabase.Instance.GetAirwayFragments("V334") is [var first, ..] ? first : null)
+            ?? throw new InvalidOperationException("V334 not found");
         ResolvedFix from = RealFix(fixes[0]);
         ResolvedFix to = RealFix(fixes[1]);
         AircraftState aircraft = NewAircraft(9000, "IFR", "");

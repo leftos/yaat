@@ -275,8 +275,7 @@ public static partial class ProcedureFixup
         return row with { Reason = listReason, Candidates = [.. current.Enroute.Keys.Order(StringComparer.Ordinal)] };
     }
 
-    private static bool Connects(string transition, string beyondName, NavigationDatabase nav) =>
-        (nav.GetAirwayFixes(beyondName) is { } airway) && airway.Contains(transition, StringComparer.OrdinalIgnoreCase);
+    private static bool Connects(string transition, string beyondName, NavigationDatabase nav) => nav.AirwayContainsFix(beyondName, transition);
 
     private static bool IsOn(string fix, Procedure procedure, NavigationDatabase nav) =>
         procedure.HasFix(fix)
@@ -323,7 +322,7 @@ public static partial class ProcedureFixup
     }
 
     private static bool IsVersionedName(string name, NavigationDatabase nav) =>
-        (name.Length > 2) && char.IsLetter(name[0]) && char.IsDigit(name[^1]) && !char.IsDigit(name[^2]) && (nav.GetAirwayFixes(name) is null);
+        (name.Length > 2) && char.IsLetter(name[0]) && char.IsDigit(name[^1]) && !char.IsDigit(name[^2]) && !nav.IsAirway(name);
 
     private static bool SameName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

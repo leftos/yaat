@@ -33,6 +33,7 @@
 - vStrips pen ink keeps a stroke from a pen that does not report its tip as held.
 - On a touch-display Mac, dragging a datablock, the RUNDOWN list or a favorite, and the Airport Editor's Space pan no longer stop at the first move.
 - Dragging a favorite on the favorites bar to reorder it works again.
+- Airways published in several pieces, like V23 near Red Bluff or V20 and V35 in Washington, now expand in routes and work with JAWY.
 
 ## v0.21.6-beta [2026/12/16]
 

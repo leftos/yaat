@@ -10,20 +10,43 @@ public static class AirwayBracketing
 {
     /// <summary>
     /// The fix of <paramref name="airwayId"/> a <c>JAWY</c> from <paramref name="position"/> on <paramref name="heading"/>
-    /// proceeds to once it intercepts: the fix ahead of the bracketing segment (<see cref="Find"/>); null for an unknown airway
-    /// or where the sim finds no navigable segment.
+    /// proceeds to once it intercepts: the fix ahead of the bracketing segment (<see cref="FindOnAirway"/>); null for an unknown
+    /// airway or where the sim finds no navigable segment.
     /// </summary>
-    public static string? AheadFix(NavigationDatabase navDb, string airwayId, LatLon position, TrueHeading heading)
+    public static string? AheadFix(NavigationDatabase navDb, string airwayId, LatLon position, TrueHeading heading) =>
+        FindOnAirway(navDb, airwayId, position, heading) is { } hit ? hit.Fixes[hit.AheadIdx] : null;
+
+    /// <summary>
+    /// The bracketing segment (<see cref="Find"/>) a <c>JAWY</c> from <paramref name="position"/> on <paramref name="heading"/>
+    /// intercepts, over every fragment of <paramref name="airwayId"/>: among the fragments with a fix ahead, the one whose fix
+    /// ahead is nearest the aircraft, ties to file order. Null for an unknown airway or when no fragment has a fix ahead.
+    /// </summary>
+    public static (IReadOnlyList<string> Fixes, int BehindIdx, int AheadIdx)? FindOnAirway(
+        NavigationDatabase navDb,
+        string airwayId,
+        LatLon position,
+        TrueHeading heading
+    )
     {
-        if (
-            (navDb.GetAirwayFixes(airwayId) is not { Count: > 0 } airwayFixes)
-            || (Find(navDb, position, heading, airwayFixes).AheadIdx is not (>= 0 and var ahead))
-        )
+        (IReadOnlyList<string> Fixes, int BehindIdx, int AheadIdx)? best = null;
+        double bestDistance = double.MaxValue;
+        foreach (IReadOnlyList<string> fragment in navDb.GetAirwayFragments(airwayId))
         {
-            return null;
+            (int behindIdx, int aheadIdx) = Find(navDb, position, heading, fragment);
+            if ((aheadIdx < 0) || (navDb.GetFixPosition(fragment[aheadIdx]) is not (double lat, double lon)))
+            {
+                continue;
+            }
+
+            double distance = GeoMath.DistanceNm(position, new LatLon(lat, lon));
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = (fragment, behindIdx, aheadIdx);
+            }
         }
 
-        return airwayFixes[ahead];
+        return best;
     }
 
     /// <summary>
