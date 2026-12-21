@@ -1923,6 +1923,24 @@
     "Solo": false
   },
   {
+    "File": "s3-fat-7-practical-recording.yaat-bug-report-bundle.zip",
+    "Commands": 43,
+    "ByKind": {
+      "ActiveRunways": 9,
+      "Compound": 16,
+      "DeleteQueued": 1,
+      "FlightPlan": 1,
+      "GhostTrack": 1,
+      "SetActivePosition": 1,
+      "SpawnNow": 6,
+      "TrackOwnership": 8
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 9,
+    "Solo": false
+  },
+  {
     "File": "sa-tight-final-recording.yaat-bug-report-bundle.zip",
     "Commands": 18,
     "ByKind": {
