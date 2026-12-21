@@ -34,10 +34,10 @@ public sealed class ReplayCommandBubbles
     /// <summary>The initials a command line carries when the student's scope (CRC) issued it.</summary>
     public const string CrcInitials = "CRC";
 
-    /// <summary>The echo source a flight-plan entry from CRC writes before the position's code.</summary>
+    /// <summary>The echo source a CRC flight-plan entry or track action writes before the position's code.</summary>
     public const string CrcEchoSource = "[CRC]";
 
-    /// <summary>The echo source a flight-plan entry from the YAAT Scope writes before the position's code.</summary>
+    /// <summary>The echo source a YAAT Scope flight-plan entry or track action writes before the position's code.</summary>
     public const string ScopeEchoSource = "[SCOPE]";
 
     private readonly Dictionary<string, List<Slot>> _byCallsign = new(StringComparer.Ordinal);
@@ -178,7 +178,7 @@ public sealed class ReplayCommandBubbles
 
     /// <summary>
     /// The source a command line's initials name: <see cref="CrcInitials"/>, or a <c>[CRC]</c> or <c>[SCOPE]</c> echo source
-    /// (a flight-plan entry's "{echoSource} {tcp}"), is the student's scope; any other non-blank initials are the RPO; blank
+    /// (a flight-plan entry's or track action's "{echoSource} {tcp}"), is the student's scope; any other non-blank initials are the RPO; blank
     /// initials name no source.
     /// </summary>
     public static ReplayCommandSource? SourceOf(string initials)

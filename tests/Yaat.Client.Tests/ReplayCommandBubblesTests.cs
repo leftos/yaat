@@ -38,6 +38,18 @@ public class ReplayCommandBubblesTests
     }
 
     [Fact]
+    public void Reveal_ACrcTrackActionLine_GivesACrcBubbleWithTheCommandText()
+    {
+        ReplayCommandBubbles bubbles = Showing();
+
+        bubbles.Reveal(Command("UAL456", "HO 4U", "[CRC] 1M", 10), 10);
+
+        ReplayCommandBubble bubble = Assert.Single(bubbles.For("UAL456"));
+        Assert.Equal(ReplayCommandSource.Crc, bubble.Source);
+        Assert.Equal("HO 4U", bubble.Text);
+    }
+
+    [Fact]
     public void Bubble_LastsFourSecondsOfPlayingTime()
     {
         ReplayCommandBubbles bubbles = Showing();

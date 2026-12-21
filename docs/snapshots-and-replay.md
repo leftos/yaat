@@ -452,7 +452,7 @@ On load, the client repopulates its terminal from it (via the `GetTerminalLog` h
 
 For those legacy recordings, the live host's playback pump (`LiveRoomHost.ApplyPlaybackActionsThrough`) still echoes each replayed command/chat into the otherwise-empty terminal during forward playback; when a terminal log is present that echo is suppressed (guarded on `TerminalLog.Count == 0`) so it does not duplicate the repopulated lines.
 
-The client's replay command bubbles (Radar and Ground) read the terminal lines as playback reveals them, whichever of those two sources wrote them.
+The client's replay command bubbles (Radar and Ground) read the terminal lines as playback reveals them, whichever source wrote them: an RPO command, a CRC or Scope flight-plan entry, or an applied CRC or Scope track action (`RoomEngine.RecordAndDispatch` writes a Command line under `[CRC] {tcp}` or `[SCOPE] {tcp}` with the canonical command as its text; a datablock reposition, a refused action and an ERAM entry write none).
 
 **`layouts/` and `airport-geojson/`** hold every airport the room had pinned (`TrainingRoom.ResourcePin`), whether or not an aircraft referenced it, each under the layout's own `AirportId` (`LayoutAirportIds`, `AirportGeoJsonIds`; null when there is none). A server export and a soak run write them through `RecordingLayoutBundler.WritePinnedLayouts` over `ILayoutBundleWriter`, the path a room checkpoint uses too; a room with no pin bundles none.
 

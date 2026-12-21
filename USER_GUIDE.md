@@ -3316,7 +3316,7 @@ While a scenario replays from the Timeline Bar, the Radar and Ground views show 
 - **They end with the replay** — Take Control, Go Live or leaving playback removes them.
 - **Hidden datablocks** — an aircraft whose datablock is hidden gets none.
 - **No clicks** — clicking a replay bubble does nothing.
-- **What counts** — lines with blank initials and lines that are not commands get none. CRC flight-plan entries show **CRC**; CRC track actions do not show a bubble yet.
+- **What counts** — lines with blank initials and lines that are not commands get none. CRC flight-plan entries and CRC track actions (handoffs and their accept or cancel, point-outs, drops, CA inhibit and acknowledge, ghosts, coordination) show **CRC**, with the command as the terminal shows it (`HO 4U`, `TRACK`, `DROP`). A datablock reposition, a refused action and an ERAM entry get none.
 
 ### Bookmarks
 

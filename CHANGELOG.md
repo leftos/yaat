@@ -22,7 +22,8 @@
 
 - VFR quick-command lists offer Draw route… beside Draw heading… to draw a route on the Radar; customised lists gain both once.
 - In solo training, a SID departure levelled below its heading or course leg's altitude asks once for higher: at once under a PDC hold, after a minute otherwise.
-- During a Timeline Bar replay, a blue bubble at each aircraft on the Radar and Ground views shows each RPO or CRC command; a toggle turns them off.
+- During a Timeline Bar replay, a blue bubble at each aircraft on the Radar and Ground views shows each RPO or CRC command, track actions included; a toggle turns them off.
+- The terminal lists each CRC track action and data-block edit, such as a handoff or scratchpad, as a command from the student's position.
 - A scenario aircraft's RPO note from the Scenario Editor shows as its live note in YAAT at spawn, never in CRC; notes hold 64 characters.
 - The Scenario Editor's Aircraft tab imports RPO notes from a CSV or TSV notes sheet and lists rows it could not use.
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.
