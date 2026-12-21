@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## v0.22.0-beta [2026/12/20]
+
+### Highlights
+
+- Pilots fly obstacle departures and VCOAs on the takeoff clearance (CTO ODP{rwy}, CTO VCOA{rwy}), offered in the Cleared for takeoff menu.
+- A push beside a parked aircraft plans around it: an angled or longer push, waiting at the gate, or stopping before its wings or tail hit.
+- vStrips works with a finger, a trackpad or a mouse: a Find button, long-press menus, pinch zoom and first-touch drags on touch-display Macs.
+- Instructors and training staff can be pulled into a room as an RPO.
 
 ### Added
 
-- A departure reaching an obstacle departure's crossing fix too low climbs in a hold there, telling the RPO as it enters and leaves.
+- A departure reaching an obstacle departure's crossing fix too low climbs in a hold there, and the pilot reports entering and leaving it.
 - CTO VCOA{rwy} crosses the navaid or fix a VCOA names after the climb over the airport, and keeps a VCOA's published remain-within distance.
 - A pilot cleared to climb above its type's ceiling answers "unable, maximum altitude" and the whole transmission is refused.
 - CTO ODP{rwy} and VCOA{rwy} fly obstacle departures' speed limits, climb holds, MEA climbs, sector altitudes, airway intercepts, branches, gradients and turns, refusing unflyable types.
@@ -17,9 +24,8 @@
 
 ### Fixed
 
-- Pistons, turboprops and helicopters climb more slowly as they get higher and level off at their service ceiling.
+- Pistons, turboprops and the H60 climb more slowly as they get higher and level off at their service ceiling.
 - A climb via levels at a filed single or block altitude below the SID's top; above, fix-qualified and OTP filings and amendments never cap it.
-- Departures fly a SID's or obstacle departure's published turn to a fix, the long way if charted, unless that turn exceeds 270°.
 - Instructors and training staff can now be pulled into a room as an RPO, listed as "(instructor)" in the lobby; a refused pull says why.
 - TAXI after a push beside a parked aircraft no longer holds the aircraft for good when its turn about keeps clear of it.
 - A tow or push now stops for a parked aircraft beside or behind it that its wings or tail would hit, not only one ahead.

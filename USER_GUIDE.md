@@ -1140,6 +1140,8 @@ Where no path keeps 25 ft the push may pass as close as 10 ft, and the answer sa
 
 **A push that waits for an aircraft in the alley.** When a push must wait for an aircraft that can move, it waits on the stand: the aircraft stays at the gate, the readback ends `(waits at the gate for UAL300)`, the Info column reads "waiting to push" and the arrow label names the other aircraft (`→UAL300`), and it pushes by itself once that aircraft has taxied clear of the whole push path.
 
+A tow under way also stops for a parked aircraft its wings or tail would hit beside or behind it, not only one ahead.
+
 A push that starts in the alley keeps `(holds short of UAL300)` and stops short of the aircraft. The push and the aircraft it waits for never block each other.
 
 While it waits, `RES` is refused (`Unable, waiting for UAL300`), `BREAK` starts the push now for 15 s, and `PUSHF` replaces it with a forced push. Any other `PUSH` (`PUSH`, `PUSH A`, `PUSH $7A`, `PUSH @B12`) re-plans the push from the stand round every parked aircraft; `PUSHM` plans from the stand and a `TAXI` leaves from it.
