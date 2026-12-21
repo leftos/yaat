@@ -1040,11 +1040,11 @@
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
-- [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
 - [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
 - [ ] YAAT-3982 Takeoff flyout judges the ODP with the flight-plan destination, CTO with the cleared one, after a destination amendment
+- [ ] YAAT-4033 Check why a KMSO GRZLY4 RW30 departure never enters its SID's departure phase
 
 ## STT tuning
 
@@ -1109,6 +1109,7 @@
 - [ ] YAAT-3702 Ship the remaining FAA MissingRule phrasings from the phraseology coverage audit
 - [ ] YAAT-3824 Recognize CNCLALT and the at-or-above floor on pattern entries and CVA in speech
 - [ ] YAAT-3878 A plain-language line drops a clause it does not understand without saying so
+- [ ] YAAT-4038 Speech maps altitudes under 1,000 ft for CM, DM and CFIX to 100 times too high
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1288,10 +1289,9 @@
 - [ ] YAAT-3600 A phase-less aircraft on a parallel's short final blocks a runway start (ShortFinal cross-track wider than SJC's spacing)
 - [ ] YAAT-3601 A runway start spawns beside an arrival or ground spawn due in the same second
 
-### 2 Refinements and rulings (0/5 done)
+### 2 Refinements and rulings (1/5 done)
 - [ ] YAAT-332 VFR departure direction: skip heliports and private strips, prefer the 91.159 direction
 - [ ] YAAT-615 Park SFO GA arrivals on the side of 28R they exit toward
-- [ ] YAAT-4009 Show a scenario aircraft's preset note in YAAT during the session, never in CRC · release vNext
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
@@ -1306,11 +1306,7 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape · release vNext
-- [/] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches · release vNext
-- [/] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips · release vNext
-- [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around · release vNext
-- [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room' · release vNext
+- [ ] YAAT-4031 vStrips: a palm resting during a pen stroke can scroll the racks under the pen
 
 ## Taxi append
 
@@ -1602,8 +1598,7 @@
 - [ ] YAAT-1958 Apply auto-track (and the tuned-position stamp) on the Sim-side replay load
 - [ ] YAAT-4027 Confirm and announce take-control for weather, generator, live-traffic and web vStrips routes
 
-### 2 Refinements and rulings (2/3 done)
-- [ ] YAAT-4014 Timeline replay: show a bubble on the Ground and Radar views as each command is issued · release vNext
+### 2 Refinements and rulings (3/3 done)
 
 ### 3 Hygiene and tests (1/11 done)
 - [ ] YAAT-678 Refuse a snapshot restore into an engine with no scenario
@@ -1622,6 +1617,8 @@
 - [ ] YAAT-1505 Snapshot pending pilot traffic and field lookouts so a rewind keeps them
 - [ ] YAAT-2349 Carry the recording's student position in RewindResultDto so a recording load replaces the old position
 - [ ] YAAT-3475 CFR departure reads DateTime.UtcNow inside Yaat.Sim (ActionArms): use the session clock
+- [ ] YAAT-4034 Echo a student's CRC track actions in the terminal so replay shows their bubbles · release vNext
+- [ ] YAAT-4035 Replay bubbles: another member's forward seek flashes bubbles for every skipped command
 
 ## Live traffic
 
@@ -1747,7 +1744,7 @@
 
 ### 2 Refinements and rulings (0/2 done)
 - [ ] YAAT-3987 Let the Takeoff flyout send an ODP heading a climb gradient opens
-- [ ] YAAT-4010 Offer the Radar's Draw route as a quick command for VFR aircraft · release vNext
+- [/] YAAT-4010 Offer the Radar's Draw route as a quick command for VFR aircraft · release vNext
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -2123,9 +2120,12 @@
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
-- [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext
+- [/] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 - [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
+- [ ] YAAT-4032 Refuse an LA above the aircraft's ceiling when a queued or conditional block is issued
+- [ ] YAAT-4036 Split CommandParser.ParseForceDirectTo under the length and complexity limits
+- [ ] YAAT-4037 CTOPP hover altitude canonical text reads back 100 times too high below 1,000 ft
 
 ## Design files
 
@@ -2161,7 +2161,3 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
-- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
-- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385, YAAT-3827
-- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
-- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
