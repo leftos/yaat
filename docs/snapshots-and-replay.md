@@ -452,6 +452,8 @@ On load, the client repopulates its terminal from it (via the `GetTerminalLog` h
 
 For those legacy recordings, the live host's playback pump (`LiveRoomHost.ApplyPlaybackActionsThrough`) still echoes each replayed command/chat into the otherwise-empty terminal during forward playback; when a terminal log is present that echo is suppressed (guarded on `TerminalLog.Count == 0`) so it does not duplicate the repopulated lines.
 
+The client's replay command bubbles (Radar and Ground) read the terminal lines as playback reveals them, whichever of those two sources wrote them.
+
 **`layouts/` and `airport-geojson/`** hold every airport the room had pinned (`TrainingRoom.ResourcePin`), whether or not an aircraft referenced it, each under the layout's own `AirportId` (`LayoutAirportIds`, `AirportGeoJsonIds`; null when there is none). A server export and a soak run write them through `RecordingLayoutBundler.WritePinnedLayouts` over `ILayoutBundleWriter`, the path a room checkpoint uses too; a room with no pin bundles none.
 
 A recording bundles the built layout, sidecar `cornerFillets` overrides included, and replay never reads the sidecar, so a later sidecar edit cannot change a recorded airport's arcs. The same holds for the scenario sidecar's parts (generators, `liveSession`, enabled flags, aircraft fields): the server merges them into the scenario JSON once at a fresh load and the recording holds the merged JSON, so a rewind, restore or recording load never re-merges.

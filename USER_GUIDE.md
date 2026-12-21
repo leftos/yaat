@@ -3285,6 +3285,7 @@ When a scenario is loaded and **View > Bars > Timeline bar** is checked (it is o
 - **15⏩ / 30⏩** — skip 15 or 30 seconds forward, no further than the end of the recorded tape
 - **⏭** — jump to the end of the recorded tape
 - **Elapsed time** — displayed in mm:ss format; in playback the tape's end time shows to the right of the slider
+- **Command bubbles** — a toggle shown while a scenario replays, on by default and remembered between runs (it is not part of a settings bundle); see [Command bubbles in a replay](#command-bubbles-in-a-replay)
 
 A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target.
 
@@ -3301,6 +3302,18 @@ After rewinding, the simulation enters **Playback Mode**. The timeline bar shows
 - Press **Take Control**, or issue any other command, to exit playback and resume live operation. Either way you're asked to confirm first, since it discards everything on the tape after the point you scrubbed to and can't be undone. Once you confirm, every member's terminal shows `{initials} took control at {m:ss} — the tape after it was discarded` (it is kept in the terminal log); **Go Live** and a live session's tape end add no such line
 
 ![The confirmation shown before Take Control, warning that the replay stops and the rest of the playback timeline is discarded, with Take Control and Cancel buttons](docs/user-guide/img/take-control-dialog.png)
+
+#### Command bubbles in a replay
+
+While a scenario replays from the Timeline Bar, the Radar and Ground views show each replayed command at the aircraft it went to: a blue callout above and to the right of the aircraft's datablock, with a tail pointing to it. A dim **RPO** or **CRC** prefix says who issued it (CRC in purple), then the command text as the terminal shows it. Turn them off with the **Command bubbles** toggle on the Timeline Bar.
+
+- **Lifetime** — each bubble stays 4 seconds of playing time, so pausing freezes them. An aircraft stacks up to 3, the newest on top.
+- **Every command gets one** — at any replay speed, each command the replay passes shows a bubble.
+- **A jump clears them** — a seek, skip or rewind, yours or another member's, removes every bubble, and at the new position only commands from the last 4 seconds before it get one.
+- **They end with the replay** — Take Control, Go Live or leaving playback removes them.
+- **Hidden datablocks** — an aircraft whose datablock is hidden gets none.
+- **No clicks** — clicking a replay bubble does nothing.
+- **What counts** — lines with blank initials and lines that are not commands get none. CRC flight-plan entries show **CRC**; CRC track actions do not show a bubble yet.
 
 ### Bookmarks
 

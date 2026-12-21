@@ -664,6 +664,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             _disposed = true;
         }
 
+        _replayBubbles?.Changed -= OnReplayBubblesChanged;
+        _replayBubbles = null;
         DisposeFeatures();
         _renderer.Dispose();
         _measurePaint.Dispose();

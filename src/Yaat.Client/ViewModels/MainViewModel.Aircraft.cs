@@ -119,6 +119,18 @@ public partial class MainViewModel
     partial void OnScenarioElapsedSecondsChanged(double oldValue, double newValue)
     {
         RefreshPendingTimers(newValue);
+        if (newValue < oldValue)
+        {
+            ReplayCommandBubbles.Clear();
+        }
+
+        RevealRecordedLines(oldValue, newValue);
+        ReplayCommandBubbles.EndJump();
+    }
+
+    /// <summary>Re-evaluates the recorded lines for a position move: reveals those reached going forward, hides those left going back.</summary>
+    private void RevealRecordedLines(double oldValue, double newValue)
+    {
         if (_recordedTerminalEntries.Count == 0)
         {
             return;
@@ -130,6 +142,7 @@ public partial class MainViewModel
             if (revealed.Count > 0)
             {
                 TerminalEntriesRevealed?.Invoke(revealed);
+                RevealReplayBubbles(revealed.Select(r => r.Entry));
             }
         }
         else if (_recordedTerminalEntries.Any(e => IsReached(e, oldValue) && !IsReached(e, newValue)))
@@ -190,6 +203,8 @@ public partial class MainViewModel
         {
             ForgetUnreachedRecordedLines();
         }
+
+        UpdateReplayBubbleGate();
     }
 
     /// <summary>
@@ -329,6 +344,7 @@ public partial class MainViewModel
             TerminalEntry entry = TerminalEntryFromBroadcast(dto, isHistory: false);
             AddTerminalEntry(entry);
             MaybeAttachSpeechBubble(entry.Kind, dto.Callsign, dto.Message);
+            RevealReplayBubbles([entry]);
         });
     }
 
@@ -633,6 +649,8 @@ public partial class MainViewModel
     /// </summary>
     private void ReplaceAircraftFromManifest(List<AircraftDto> manifest)
     {
+        // Another member's restart or rewind is a jump: the bubbles belong to the timeline that just went away.
+        ReplayCommandBubbles.ClearAtRemoteJump();
         foreach (AircraftModel ac in Aircraft)
         {
             _cfrMonitor.Remove(ac.Callsign);

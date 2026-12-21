@@ -843,6 +843,9 @@ public sealed partial class UserPreferences
     public bool IsTerminalPoppedOut => _data.IsTerminalPoppedOut;
     public bool ShowOnlyActiveAircraft => _data.ShowOnlyActiveAircraft;
     public bool ShowTimelineBar => _data.ShowTimelineBar;
+
+    /// <summary>Whether the Timeline Bar's replay shows a bubble at each aircraft a replayed command goes to.</summary>
+    public bool ShowReplayCommandBubbles => _data.ShowReplayCommandBubbles;
     public bool DataGridAlternatingRowColor => _data.DataGridAlternatingRowColor;
     public string? LastScenarioFolder => _data.LastScenarioFolder;
 
@@ -1680,6 +1683,12 @@ public sealed partial class UserPreferences
     public void SetShowTimelineBar(bool value)
     {
         _data.ShowTimelineBar = value;
+        Save();
+    }
+
+    public void SetShowReplayCommandBubbles(bool value)
+    {
+        _data.ShowReplayCommandBubbles = value;
         Save();
     }
 
@@ -3305,6 +3314,7 @@ public sealed partial class UserPreferences
             SttEngine = GetFieldOr(obj, "sttEngine", nameof(Models.SttEngine.RasrV2Fp32)),
             SttMode = GetFieldOr(obj, "sttMode", nameof(Models.SttMode.Accurate)),
             ShowTimelineBar = GetFieldOr(obj, "showTimelineBar", false),
+            ShowReplayCommandBubbles = GetFieldOr(obj, "showReplayCommandBubbles", true),
             DataGridAlternatingRowColor = GetFieldOr(obj, "dataGridAlternatingRowColor", true),
             LastScenarioFolder = GetFieldOr<string?>(obj, "lastScenarioFolder", null),
             ScenarioEditorLastArtcc = GetFieldOr<string?>(obj, "scenarioEditorLastArtcc", null),
@@ -3813,6 +3823,7 @@ public sealed partial class UserPreferences
         public List<SavedLayout>? LegacyWindowProfiles { get; set; }
         public bool ShowOnlyActiveAircraft { get; set; }
         public bool ShowTimelineBar { get; set; }
+        public bool ShowReplayCommandBubbles { get; set; } = true;
         public bool DataGridAlternatingRowColor { get; set; } = true;
         public string? LastActiveRoomId { get; set; }
         public string? LastScenarioFolder { get; set; }

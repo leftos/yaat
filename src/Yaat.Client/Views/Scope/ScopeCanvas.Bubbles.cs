@@ -23,6 +23,32 @@ public sealed partial class ScopeCanvas
     /// </summary>
     public Func<string?>? GroundShownAirportIdProvider { get; set; }
 
+    private ReplayCommandBubbles? _replayBubbles;
+
+    /// <summary>
+    /// The Timeline Bar replay's command bubbles, from the view; null draws none. The canvas repaints whenever one comes or goes.
+    /// Replay bubbles take no clicks.
+    /// </summary>
+    public ReplayCommandBubbles? ReplayBubbles
+    {
+        get => _replayBubbles;
+        set
+        {
+            if (ReferenceEquals(_replayBubbles, value))
+            {
+                return;
+            }
+
+            _replayBubbles?.Changed -= OnReplayBubblesChanged;
+            _replayBubbles = value;
+            _replayBubbles?.Changed += OnReplayBubblesChanged;
+            OnReplayBubblesChanged();
+        }
+    }
+
+    /// <summary>The replay command bubbles the current frame draws, placed as the next frame places them. Test seam.</summary>
+    internal IReadOnlyList<ScopeReplayBubble> CurrentReplayBubbles => _disposed ? [] : PlaceReplayBubbles(CurrentFrame);
+
     /// <summary>The speech bubbles the current frame draws, placed as the next frame places them. Test and hit-test seam.</summary>
     internal IReadOnlyList<ScopeBubble> CurrentBubbles => _disposed ? [] : PlaceBubbles(CurrentFrame);
 
@@ -87,7 +113,8 @@ public sealed partial class ScopeCanvas
         return null;
     }
 
-    partial void CollectBubbles(ScopeFrame frame, ref ScopeOverlays overlays) => overlays = overlays with { Bubbles = PlaceBubbles(frame) };
+    partial void CollectBubbles(ScopeFrame frame, ref ScopeOverlays overlays) =>
+        overlays = overlays with { Bubbles = PlaceBubbles(frame), ReplayBubbles = PlaceReplayBubbles(frame) };
 
     // A left press on a bubble is recorded, never taken: the pan below still starts, so a drag past the threshold keeps the
     // bubble. A press a rung above already took records nothing.
@@ -156,6 +183,20 @@ public sealed partial class ScopeCanvas
 
     private IReadOnlyList<ScopeBubble> PlaceBubbles(ScopeFrame frame) =>
         ScopeBubbles.Place(frame.Tracks, BubbleOptions(), DateTime.UtcNow, MeasureFont(DatablockFontSize()));
+
+    private IReadOnlyList<ScopeReplayBubble> PlaceReplayBubbles(ScopeFrame frame) =>
+        ScopeReplayBubbles.Place(frame.Tracks, _replayBubbles, MeasureFont(DatablockFontSize()));
+
+    private void OnReplayBubblesChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _lastFrame = null;
+        MarkDirty();
+    }
 
     private bool DismissBubble(string callsign)
     {

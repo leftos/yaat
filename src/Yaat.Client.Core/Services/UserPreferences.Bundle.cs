@@ -289,6 +289,7 @@ public sealed partial class UserPreferences
         ["scenarioCommandHistory"] = "command history",
         ["showOnlyActiveAircraft"] = "an Aircraft List toggle, not a Settings section field",
         ["showTimelineBar"] = "a view toggle, not a Settings section field",
+        ["showReplayCommandBubbles"] = "a Timeline Bar toggle, not a Settings section field",
         ["dataGridAlternatingRowColor"] = "an Aircraft List toggle, not a Settings section field",
         ["liveTrafficListFilter"] = "an Aircraft List filter, not a Settings section field",
         ["terminalTimestampMode"] = "a Terminal toggle, not a Settings section field",

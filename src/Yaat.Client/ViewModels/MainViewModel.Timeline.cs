@@ -259,6 +259,7 @@ public partial class MainViewModel
             }
         }
 
+        ReplayCommandBubbles.Clear();
         ScenarioElapsedSeconds = targetSeconds;
         ApplyActiveRunways(result.ActiveRunways);
         OnPropertyChanged(nameof(ElapsedTimeDisplay));

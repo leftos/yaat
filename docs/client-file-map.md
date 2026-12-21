@@ -106,6 +106,7 @@ Automation/
 Models/
   AircraftModel.cs              # ObservableObject wrapping AircraftDto; computed displays; FromDto/UpdateFromDto; the queued commands arrive as `PendingItems` and `RefreshPendingText(scenarioClock)` composes `PendingCommands` and `PendingRows` (the expanded row's Pending columns), called by `MainViewModel` after each update and each clock change; CruiseMach/IsSpeedClassified show a filed Mach (`M078`) or classified (`SC`) speed read-only via FiledSpeedDisplay, EditorSpeedText, EditorSpeedPlaceholder
   AircraftSpeechBubble.cs       # Per-aircraft speech bubble model for opt-in SAY/pilot (green) and WARN (amber) overlays on the Radar and Ground views (text, severity, user-scaled duration or persist-until-clicked, dismiss state).
+  ReplayCommandBubbles.cs       # State of the Timeline Bar's replay command bubbles (ReplayCommandBubble: RPO or CRC source plus text): per-aircraft stack, 4 s of playing time each, newest first, cleared on a jump, gated on a replay with the toggle on.
   FlightPlanAmendment.cs        # Immutable flight-plan amendment record (type/suffix/route/altitude/beacon/scratchpad) built by the flight plan editor and dispatched to the server
 
 Services/

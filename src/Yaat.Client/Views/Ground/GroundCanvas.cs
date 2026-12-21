@@ -8,6 +8,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
+using Yaat.Client.Views.Scope;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
 
@@ -268,6 +269,39 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
     }
 
     public IReadOnlyDictionary<string, SKRect> LastBubbleRects => _renderer.LastBubbleRects;
+
+    private ReplayCommandBubbles? _replayBubbles;
+
+    /// <summary>
+    /// The Timeline Bar replay's command bubbles, from the view; null draws none. The canvas repaints whenever one comes or goes.
+    /// Replay bubbles take no clicks.
+    /// </summary>
+    public ReplayCommandBubbles? ReplayBubbles
+    {
+        get => _replayBubbles;
+        set
+        {
+            if (ReferenceEquals(_replayBubbles, value))
+            {
+                return;
+            }
+
+            _replayBubbles?.Changed -= MarkDirty;
+            _replayBubbles = value;
+            _replayBubbles?.Changed += MarkDirty;
+            MarkDirty();
+        }
+    }
+
+    /// <summary>The replay command bubbles the next frame draws, placed as the next frame places them. Test seam.</summary>
+    internal IReadOnlyList<ScopeReplayBubble> CurrentReplayBubbles
+    {
+        get
+        {
+            IReadOnlyList<AircraftModel> aircraft = SortByZOrder(VisibleAircraft(), State.DataBlockZOrder);
+            return PlaceReplayBubbles(aircraft, HiddenDataBlocks(State, aircraft));
+        }
+    }
 
     public AircraftModel? FindBubbleAircraftAtPoint(Point screenPos)
     {
@@ -982,7 +1016,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         IReadOnlyDictionary<int, SKRect> RblReadoutRects,
         (string Label, SKPoint NodePos)? CtrlNodeHover,
         PendingPushPoint? PendingPushPoint,
-        GateStands? GateStands
+        GateStands? GateStands,
+        IReadOnlyList<ScopeReplayBubble> ReplayBubbles
     );
 
     protected override object? CreateRenderSnapshot()
@@ -990,25 +1025,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         GroundDataBlockViewState state = State;
         IReadOnlyList<AircraftModel> aircraft = SortByZOrder(VisibleAircraft(), state.DataBlockZOrder);
         IReadOnlyDictionary<string, SKPoint> deconflictOffsets = RunDeconfliction(aircraft);
-
-        var hiddenDbs = new HashSet<string>();
-        if (state.StartWithAllHidden)
-        {
-            foreach (AircraftModel ac in aircraft)
-            {
-                if (!state.ShownDataBlockCallsigns.Contains(ac.Callsign))
-                {
-                    hiddenDbs.Add(ac.Callsign);
-                }
-            }
-        }
-        else
-        {
-            foreach (string cs in state.HiddenDataBlockCallsigns)
-            {
-                hiddenDbs.Add(cs);
-            }
-        }
+        HashSet<string> hiddenDbs = HiddenDataBlocks(state, aircraft);
 
         (List<ResolvedRbl>? measurements, ResolvedRbl? pendingMeasurement) = ResolveMeasurements();
         (IReadOnlyDictionary<int, SKRect> readoutRects, IReadOnlyDictionary<string, SKPoint> shippedOffsets) = PlaceRblReadouts(
@@ -1064,8 +1081,61 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             readoutRects,
             ctrlNodeHover,
             DrawnPendingPushPoint,
-            _gateStands
+            _gateStands,
+            PlaceReplayBubbles(aircraft, hiddenDbs)
         );
+    }
+
+    /// <summary>The callsigns whose datablock is hidden this frame: all but the shown ones under start-hidden, else the hidden ones.</summary>
+    private static HashSet<string> HiddenDataBlocks(GroundDataBlockViewState state, IReadOnlyList<AircraftModel> aircraft)
+    {
+        var hiddenDbs = new HashSet<string>();
+        if (state.StartWithAllHidden)
+        {
+            foreach (AircraftModel ac in aircraft)
+            {
+                if (!state.ShownDataBlockCallsigns.Contains(ac.Callsign))
+                {
+                    hiddenDbs.Add(ac.Callsign);
+                }
+            }
+        }
+        else
+        {
+            foreach (string cs in state.HiddenDataBlockCallsigns)
+            {
+                hiddenDbs.Add(cs);
+            }
+        }
+
+        return hiddenDbs;
+    }
+
+    /// <summary>
+    /// The replay command bubbles a frame draws: for each aircraft whose ground datablock draws (a layout is shown, and the block
+    /// is not hidden unless the aircraft is selected, as GroundRenderer.DrawOneDataBlock decides), its stack above-right of the
+    /// block's rect, measured in the datablock's bold face at the datablock size the bubble font shares. On the UI thread.
+    /// </summary>
+    private List<ScopeReplayBubble> PlaceReplayBubbles(IReadOnlyList<AircraftModel> aircraft, HashSet<string> hiddenDataBlocks)
+    {
+        if ((Layout is null) || (_replayBubbles is not { HasAny: true } bubbles))
+        {
+            return [];
+        }
+
+        var placed = new List<ScopeReplayBubble>();
+        foreach (AircraftModel ac in aircraft)
+        {
+            IReadOnlyList<ReplayCommandBubble> stack = bubbles.For(ac.Callsign);
+            if ((stack.Count == 0) || (hiddenDataBlocks.Contains(ac.Callsign) && !ReferenceEquals(ac, SelectedAircraft)))
+            {
+                continue;
+            }
+
+            ScopeReplayBubbles.PlaceAt(ac.Callsign, DataBlockRect(ac, includeNudge: true), stack, _hitTestFont, placed);
+        }
+
+        return placed;
     }
 
     /// <summary>Resolves the placed measurements and the half-placed one (picked in this view) for this frame.</summary>
@@ -1303,6 +1373,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             s.CtrlNodeHover
         );
 
+        // Above every datablock, below the push point and the measurements.
+        _renderer.DrawReplayBubbles(canvas, s.ReplayBubbles);
         _renderer.DrawPendingPushPoint(canvas, viewport, s.PendingPushPoint);
 
         // Drawn last so a measurement stays readable over aircraft symbols, datablocks, and the surface.
@@ -2699,7 +2771,10 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         return [.. hits.OrderBy(h => h.Distance).Select(h => h.Node)];
     }
 
-    /// <summary>Whether <paramref name="node"/> is the stand <paramref name="selected"/> occupies: within <see cref="AircraftHitRadiusPx"/> of its symbol.</summary>
+    /// <summary>
+    /// Whether <paramref name="node"/> is the stand <paramref name="selected"/> occupies: within <see cref="AircraftHitRadiusPx"/>
+    /// of its symbol.
+    /// </summary>
     private bool IsSelectedOwnStand(AircraftModel selected, GroundNodeDto node)
     {
         (float selX, float selY) = Viewport.LatLonToScreen(selected.Position.Lat, selected.Position.Lon);
@@ -2988,6 +3063,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
     public void Dispose()
     {
         _rightClickPicker.Close();
+        _replayBubbles?.Changed -= MarkDirty;
+        _replayBubbles = null;
         _renderer.Dispose();
         _hitTestPaint.Dispose();
         _hitTestFont.Dispose();

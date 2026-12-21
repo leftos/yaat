@@ -167,6 +167,7 @@ public partial class ScopeView : UserControl
 
         _vm = DataContext as ScopeViewModel;
         WatchAircraft(_vm?.Main.Aircraft);
+        Canvas.ReplayBubbles = _vm?.Main.ReplayCommandBubbles;
         if (_vm is null)
         {
             _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;

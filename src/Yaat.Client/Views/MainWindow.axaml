@@ -272,7 +272,7 @@
             <Setter Property="Opacity" Value="0.35" />
           </Style>
         </Border.Styles>
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,8,*,8,Auto,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,8,*,8,Auto,Auto,Auto,Auto,Auto,Auto">
           <Button
             Grid.Column="0"
             Content="⏮"
@@ -494,6 +494,17 @@
               />
             </StackPanel>
           </Border>
+          <ToggleButton
+            Grid.Column="16"
+            Content="Command bubbles"
+            ToolTip.Tip="Show a bubble at each aircraft a replayed RPO or CRC command goes to"
+            FontSize="{DynamicResource UiFontSizeSmall}"
+            Padding="6,2"
+            Margin="6,0,0,0"
+            VerticalAlignment="Center"
+            IsChecked="{Binding ShowReplayCommandBubbles, Mode=TwoWay}"
+            IsVisible="{Binding ShowPlaybackBadge}"
+          />
           <StackPanel Grid.Column="15" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0" VerticalAlignment="Center">
             <Button
               Content="◀🔖"

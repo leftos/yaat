@@ -2016,6 +2016,7 @@ public partial class MainViewModel : ObservableObject
         _showOnlyActiveAircraft = _preferences.ShowOnlyActiveAircraft;
         _liveTrafficListFilter = _preferences.LiveTrafficListFilter;
         _showTimelineBar = _preferences.ShowTimelineBar;
+        _showReplayCommandBubbles = _preferences.ShowReplayCommandBubbles;
         _dataGridAlternatingRowColor = _preferences.DataGridAlternatingRowColor;
 
         HashSet<TerminalEntryKind> hidden = _preferences.HiddenTerminalKinds;

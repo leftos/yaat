@@ -488,6 +488,28 @@ public class SettingsBundlePreferencesTests
     }
 
     [Fact]
+    public void ShowReplayCommandBubbles_IsAViewToggleOutsideTheBundle_AndPersists()
+    {
+        const string Key = "showReplayCommandBubbles";
+        Assert.Contains(Key, UserPreferences.PreferenceKeys);
+        Assert.True(UserPreferences.UnbundledPreferenceKeys.ContainsKey(Key));
+        Assert.DoesNotContain(Key, UserPreferences.BundledPreferenceKeys);
+
+        var preferences = new UserPreferences();
+        bool before = preferences.ShowReplayCommandBubbles;
+        try
+        {
+            preferences.SetShowReplayCommandBubbles(!before);
+
+            Assert.Equal(!before, new UserPreferences().ShowReplayCommandBubbles);
+        }
+        finally
+        {
+            preferences.SetShowReplayCommandBubbles(before);
+        }
+    }
+
+    [Fact]
     public void ClearTerminalOnScenarioLoad_TravelsInABundle()
     {
         const string Key = "clearTerminalOnScenarioLoad";

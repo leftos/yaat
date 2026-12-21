@@ -5,6 +5,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
+using Yaat.Client.Views.Scope;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
@@ -518,6 +519,15 @@ public sealed class GroundRenderer : IDisposable
     private readonly SKPaint _bubbleTextPaint = new() { Color = SKColors.White, IsAntialias = true };
 
     private readonly SKFont _bubbleTextFont = PlatformHelper.MonospaceFontBold(12);
+
+    private readonly ScopeReplayBubbleRenderer _replayBubbleRenderer = new();
+
+    /// <summary>
+    /// Draws the Timeline Bar replay's command bubbles, placed by the canvas above-right of each drawn ground datablock, at the
+    /// ground datablock's bubble font size.
+    /// </summary>
+    internal void DrawReplayBubbles(SKCanvas canvas, IReadOnlyList<ScopeReplayBubble> bubbles) =>
+        _replayBubbleRenderer.Draw(canvas, bubbles, _bubbleTextFont.Size);
 
     /// <summary>
     /// Datablock text size in pixels. Updated from UserPreferences.GroundDatablockFontSize.
@@ -3163,5 +3173,6 @@ public sealed class GroundRenderer : IDisposable
         _bubbleBorderPaintWarning.Dispose();
         _bubbleTextPaint.Dispose();
         _bubbleTextFont.Dispose();
+        _replayBubbleRenderer.Dispose();
     }
 }

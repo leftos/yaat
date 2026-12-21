@@ -72,6 +72,7 @@ public partial class GroundView : UserControl
         _canvas.MeasureCancelled += OnMeasureCancelled;
         _canvas.GotFocus += OnCanvasActivatedForMeasure;
         _canvas.AddHandler(PointerPressedEvent, OnCanvasActivatedForMeasure, RoutingStrategies.Tunnel);
+        _canvas.ReplayBubbles = FindMainViewModel()?.ReplayCommandBubbles;
 
         if (DataContext is GroundViewModel vm && vm.Preferences is not null)
         {
@@ -119,6 +120,7 @@ public partial class GroundView : UserControl
             _canvas.MeasureCancelled -= OnMeasureCancelled;
             _canvas.GotFocus -= OnCanvasActivatedForMeasure;
             _canvas.RemoveHandler(PointerPressedEvent, OnCanvasActivatedForMeasure);
+            _canvas.ReplayBubbles = null;
         }
 
         if (DataContext is GroundViewModel vm && vm.Preferences is not null)

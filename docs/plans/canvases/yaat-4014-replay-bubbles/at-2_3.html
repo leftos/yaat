@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-4014 · replay command bubbles · mock</title>
+<style>
+  :root { --mono: "Terminus", "Consolas", "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #15161c; color: #d8d8de; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #1d1f27; border-bottom: 1px solid #343744; padding: 8px 16px 10px; }
+  header h1 { font-size: 14px; margin: 0 0 6px; font-weight: 600; color: #f0f0f4; }
+  header h1 small { font-weight: 400; color: #9a9caa; margin-left: 8px; }
+  .bar { display: flex; align-items: center; gap: 12px; }
+  .bar button { width: 34px; height: 26px; background: #2b2e3a; color: #e8e8ee; border: 1px solid #4a4e60; border-radius: 3px; cursor: pointer; font-size: 13px; }
+  .track { position: relative; flex: 1; height: 34px; }
+  .track input { position: absolute; left: 0; right: 0; top: 0; width: 100%; margin: 0; accent-color: #5ab4ff; }
+  .ticks { position: absolute; left: 0; right: 0; top: 18px; height: 16px; }
+  .tick { position: absolute; top: 0; width: 2px; height: 10px; margin-left: -1px; }
+  .tick.rpo { background: #5ab4ff; }
+  .tick.crc { background: #c98cff; }
+  .ticklabel { position: absolute; top: 9px; font: 10px var(--mono); color: #8c8fa0; white-space: nowrap; transform: translateX(-50%); }
+  .clock { font: 600 14px var(--mono); color: #f0f0f4; width: 64px; text-align: right; }
+  .toggle { display: flex; align-items: center; gap: 6px; color: #cfd0d8; white-space: nowrap; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: #a6a8b6; white-space: nowrap; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  main { padding: 10px 16px 24px; }
+  .lane { margin: 0 0 14px; padding: 8px 10px 10px; background: #1b1c23; border: 1px solid #2c2e39; border-radius: 6px; }
+  .lane h2 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: #d8d8de; display: flex; align-items: center; gap: 10px; }
+  .letter { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; background: #5ab4ff; color: #071420; font-weight: 700; }
+  .lane h2 .legend { margin-left: auto; }
+  .panels { display: flex; gap: 10px; }
+  figure { margin: 0; }
+  figcaption { font-size: 11px; color: #8c8fa0; margin: 0 0 2px 2px; }
+  svg.view { display: block; border: 1px solid #333642; }
+</style>
+</head>
+<body>
+<header>
+  <h1>YAAT-4014 · Timeline replay: a bubble at the aircraft as each recorded command is issued <small>mock · 20 s scripted replay · ?t=10.9 pauses at a moment</small></h1>
+  <div class="bar">
+    <button id="play" title="Play / pause">❚❚</button>
+    <div class="track">
+      <input id="scrub" type="range" min="0" max="20" step="0.05" value="0">
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="clock" id="clock">00:00.0</div>
+    <label class="toggle"><input id="bubbles" type="checkbox" checked> Command bubbles</label>
+    <div class="legend"><span><span class="sw" style="background:#5ab4ff"></span>RPO command</span><span><span class="sw" style="background:#c98cff"></span>student CRC command</span></div>
+  </div>
+</header>
+<main id="lanes"></main>
+<script>
+"use strict";
+const MOCK_T = 2.3;
+const W = 770, H = 300, DUR = 20;
+const MONO = '"Terminus", "Consolas", "DejaVu Sans Mono", monospace';
+
+const LANES = [
+  { id: "A", title: "Speech-bubble callout above-right of the datablock · command text only · 4 s · a stack queues upward, newest on top, max 3 · source as a dim RPO / CRC prefix" },
+  { id: "B", title: "Compact tag riding the leader line · command text · 3 s · a newer command replaces the older one at once · source as an R / S chip" },
+  { id: "C", title: "Callout with the command and the pilot's readback on a second line · 6 s after the last · a stack merges into one bubble, one pair of lines per command" },
+  { id: "D", title: "Lane A's callout fading out over its 4 s · source by colour: RPO blue, student CRC violet", legend: true },
+];
+
+// Recorded commands, in replay order. src: RPO (instructor) or CRC (student scope entry).
+const EVENTS = [
+  { t: 1.5,  view: "radar",  ac: "AAL123",  src: "RPO", cmd: "FH 030",      rb: "Fly heading 030, American 123" },
+  { t: 3.0,  view: "ground", ac: "DAL22",   src: "RPO", cmd: "TAXI B A1 HS 28R", rb: "B, A1, hold short 28R, Delta 22" },
+  { t: 5.0,  view: "radar",  ac: "UAL456",  src: "CRC", cmd: "HO 2Y",       rb: "STARS handoff to 2Y · no readback" },
+  { t: 9.0,  view: "radar",  ac: "SWA789",  src: "RPO", cmd: "DM 040",      rb: "Descend and maintain 4,000, Southwest 789" },
+  { t: 9.6,  view: "radar",  ac: "SWA789",  src: "RPO", cmd: "SPD 180",     rb: "Speed 180, Southwest 789" },
+  { t: 10.6, view: "radar",  ac: "SWA789",  src: "RPO", cmd: "CVA 29R",     rb: "Cleared visual 29R, Southwest 789" },
+  { t: 12.0, view: "ground", ac: "JBU301",  src: "RPO", cmd: "LUAW",        rb: "Line up and wait 28R, JetBlue 301" },
+  { t: 13.2, view: "ground", ac: "JBU301",  src: "RPO", cmd: "CTO",         rb: "Cleared for takeoff 28R, JetBlue 301" },
+  { t: 15.5, view: "radar",  ac: "N123AB",  src: "RPO", cmd: "SQ 4512",     rb: "Squawk 4512, 3AB" },
+  { t: 16.0, view: "ground", ac: "SKW5411", src: "RPO", cmd: "PUSH",        rb: "Pushing back, SkyWest 5411" },
+  { t: 17.5, view: "radar",  ac: "AAL123",  src: "CRC", cmd: "SP 29R",      rb: "Scratchpad 29R · no readback" },
+];
+
+const COLORS = {
+  RPO: { stroke: "#5ab4ff", fill: "rgba(8,26,48,0.90)", chipText: "#06121f" },
+  CRC: { stroke: "#c98cff", fill: "rgba(34,12,48,0.90)", chipText: "#1a0726" },
+};
+
+// ---------- aircraft motion ----------
+function lerp(a, b, f) { return a + (b - a) * f; }
+const RADAR_AC = [
+  { cs: "AAL123", owned: true, sym: "Y", line2: () => "110 25", pos: t => t < 1.5 ? [140 + 6 * t, 215 - 2 * t] : [149 + 3 * (t - 1.5), 212 - 5.5 * (t - 1.5)] },
+  { cs: "UAL456", owned: true, sym: "Y", line2: () => "080 28", pos: t => [700 - 4 * t, 82 + 1.5 * t] },
+  { cs: "SWA789", owned: true, sym: "Y", line2: t => String(Math.round(t < 9 ? 60 : Math.max(40, 60 - 1.2 * (t - 9)))).padStart(3, "0") + " " + (t < 9.6 ? "23" : "21"), pos: t => [320 - 3 * t, 240 - 1 * t] },
+  { cs: "N123AB", owned: false, sym: "", line2: () => "045 11", pos: t => [665 - 1 * t, 262 - 0.8 * t] },
+];
+const GROUND_AC = [
+  { cs: "DAL22", type: "A321", pos: t => t < 3 ? [180, 262, 0] : t < 6 ? [180, lerp(262, 200, (t - 3) / 3), 0] : [180 + 22 * (t - 6), 200, 90] },
+  { cs: "JBU301", type: "A320", pos: t => t < 12 ? [620, 162, 0] : t < 13.2 ? [lerp(620, 610, (t - 12) / 1.2), lerp(162, 120, (t - 12) / 1.2), lerp(0, -90, (t - 12) / 1.2)] : [610 - 12 * (t - 13.2) ** 2, 120, -90] },
+  { cs: "SKW5411", type: "CRJ9", pos: t => t < 16 ? [420, 262, 0] : [420, Math.min(280, 262 + 4.5 * (t - 16)), 0] },
+];
+
+// ---------- text measurement ----------
+const ctx2d = document.createElement("canvas").getContext("2d");
+function measure(text, size, bold) { ctx2d.font = (bold ? "bold " : "") + size + "px " + MONO; return ctx2d.measureText(text).width; }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+// ---------- static backgrounds ----------
+function radarBase() {
+  let s = '<rect width="' + W + '" height="' + H + '" fill="#000"/>';
+  for (const r of [60, 130, 200, 270]) s += '<circle cx="250" cy="175" r="' + r + '" fill="none" stroke="#2a2a2a" stroke-width="1"/>';
+  s += '<g stroke="#4b4b4b" stroke-width="1" fill="none">' +
+       '<path d="M40 60 L180 120 L250 175 L330 150 L470 160 L620 60"/>' +
+       '<path d="M250 175 L232 165 M250 175 L268 185"/>' +
+       '<path d="M520 300 L560 230 L740 215"/>' +
+       '<path d="M90 290 L160 240 L250 175"/></g>';
+  s += '<path d="M226 168 L274 184" stroke="#8a8a8a" stroke-width="2"/>';
+  s += '<text x="196" y="192" font-family=' + "'" + MONO + "'" + ' font-size="11" fill="#6f6f6f">29R</text>';
+  s += '<g font-family=' + "'" + MONO + "'" + ' font-size="10" fill="#5d5d5d"><text x="176" y="113">BRIXX</text><text x="465" y="153">DUMBA</text><text x="615" y="53">PIRAT</text></g>';
+  return s;
+}
+function groundBase() {
+  const f = "font-family='" + MONO + "'";
+  let s = '<rect width="' + W + '" height="' + H + '" fill="#0E0E1A"/>';
+  s += '<rect x="110" y="236" width="420" height="70" fill="#14141f" stroke="#50505A"/>';
+  s += '<rect x="40" y="108" width="620" height="24" fill="#3C3C3C" stroke="#646464"/>';
+  s += '<line x1="58" y1="120" x2="642" y2="120" stroke="#9a9a9a" stroke-width="1" stroke-dasharray="14 10"/>';
+  s += '<g stroke="#787882" stroke-width="9" stroke-linecap="round" fill="none"><path d="M50 200 L665 200"/><path d="M620 200 L620 133"/><path d="M180 236 L180 200"/><path d="M420 236 L420 200"/></g>';
+  s += '<g stroke="#DCC83C" stroke-opacity="0.7" stroke-width="2"><line x1="612" y1="146" x2="628" y2="146"/><line x1="612" y1="150" x2="628" y2="150"/></g>';
+  s += '<g ' + f + ' font-size="11" fill="#A0A0AA" fill-opacity="0.8"><text x="12" y="124">10L</text><text x="666" y="124">28R</text><text x="54" y="218">B</text><text x="630" y="176">A1</text><text x="118" y="296">RAMP 2</text></g>';
+  return s;
+}
+
+// ---------- drawing helpers ----------
+function plane(x, y, hdg, color) {
+  return '<path transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + hdg.toFixed(1) + ')" fill="' + color + '" d="M0,-9 L1.6,-3 L9,1.2 L9,3 L1.6,1.2 L1.2,6 L4,8 L4,9.4 L0,8.4 L-4,9.4 L-4,8 L-1.2,6 L-1.6,1.2 L-9,3 L-9,1.2 L-1.6,-3 Z"/>';
+}
+function textEl(x, y, s, size, color, bold, extra) {
+  return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-family=' + "'" + MONO + "'" + ' font-size="' + size + '"' + (bold ? ' font-weight="bold"' : "") + ' fill="' + color + '"' + (extra || "") + '>' + s + '</text>';
+}
+
+// Returns { svg, block: {left, top, right, bottom}, leader: {x1,y1,x2,y2} }
+function radarTrack(ac, t) {
+  const [x, y] = ac.pos(t);
+  const color = ac.owned ? "#ffffff" : "rgb(50,205,50)";
+  let s = "";
+  for (let k = 5; k >= 1; k--) { const [hx, hy] = ac.pos(t - k * 0.9); s += '<circle cx="' + hx.toFixed(1) + '" cy="' + hy.toFixed(1) + '" r="2" fill="rgb(30,80,' + (150 + 15 * (5 - k)) + ')"/>'; }
+  if (ac.sym) s += textEl(x - 3.5, y + 4, ac.sym, 12, color, true);
+  else s += '<circle cx="' + x + '" cy="' + y + '" r="3" fill="' + color + '"/>';
+  const lx = x + 26, ly = y - 26;
+  s += '<line x1="' + (x + 5).toFixed(1) + '" y1="' + (y - 5).toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="' + color + '" stroke-width="1"/>';
+  const l2 = ac.line2(t);
+  s += textEl(lx + 3, ly - 3, ac.cs, 12, color, false) + textEl(lx + 3, ly + 11, l2, 12, color, false);
+  const width = Math.max(measure(ac.cs, 12), measure(l2, 12));
+  return { svg: s, anchor: [x, y], block: { left: lx + 3, top: ly - 14, right: lx + 3 + width, bottom: ly + 14 }, leader: { x1: x + 5, y1: y - 5, x2: lx, y2: ly } };
+}
+function groundTrack(ac, t) {
+  const [x, y, hdg] = ac.pos(t);
+  const green = "#00E600";
+  let s = plane(x, y, hdg, "#FFFFFF");
+  const lx = x + 22, ly = y - 22;
+  s += '<line x1="' + (x + 6).toFixed(1) + '" y1="' + (y - 6).toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="' + green + '" stroke-width="1"/>';
+  s += textEl(lx + 3, ly - 3, ac.cs, 12, green, false) + textEl(lx + 3, ly + 11, ac.type, 12, green, false);
+  const width = Math.max(measure(ac.cs, 12), measure(ac.type, 12));
+  return { svg: s, anchor: [x, y], block: { left: lx + 3, top: ly - 14, right: lx + 3 + width, bottom: ly + 14 }, leader: { x1: x + 6, y1: y - 6, x2: lx, y2: ly } };
+}
+
+// A bubble is a list of rows; each row is a list of spans {text, size, bold, color}.
+function rowWidth(row) { return row.reduce((w, sp) => w + measure(sp.text, sp.size, sp.bold), 0); }
+function bubbleBox(rows, pad, gap) {
+  const w = Math.max(...rows.map(rowWidth)) + 2 * pad;
+  const h = rows.reduce((acc, row) => acc + Math.max(...row.map(sp => sp.size)) + gap, 0) - gap + 2 * pad + 3;
+  return { w, h };
+}
+function bubbleSvg(x, y, rows, pad, gap, style, opacity, tail) {
+  const { w, h } = bubbleBox(rows, pad, gap);
+  let s = '<g opacity="' + opacity.toFixed(3) + '">';
+  // The tail's base sits on the bubble's bottom edge as near the block corner as the bubble allows.
+  const tb = tail ? Math.min(Math.max(tail[0] - 6, x + 4), x + w - 14) : 0;
+  if (tail) s += '<path d="M' + tb.toFixed(1) + ' ' + (y + h - 0.5) + ' L' + tail[0].toFixed(1) + ' ' + tail[1].toFixed(1) + ' L' + (tb + 10).toFixed(1) + ' ' + (y + h - 0.5) + ' Z" fill="' + style.fill + '" stroke="' + style.stroke + '" stroke-width="1"/>';
+  s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + style.fill + '" stroke="' + style.stroke + '" stroke-width="1"/>';
+  if (tail) s += '<line x1="' + (tb + 0.5).toFixed(1) + '" y1="' + (y + h - 0.5) + '" x2="' + (tb + 9.5).toFixed(1) + '" y2="' + (y + h - 0.5) + '" stroke="' + style.fill + '" stroke-width="1.5"/>';
+  let by = y + pad;
+  for (const row of rows) {
+    const size = Math.max(...row.map(sp => sp.size));
+    by += size;
+    let bx = x + pad;
+    for (const sp of row) { s += textEl(bx, by, esc(sp.text), sp.size, sp.color, sp.bold, ' xml:space="preserve"'); bx += measure(sp.text, sp.size, sp.bold); }
+    by += gap;
+  }
+  return s + "</g>";
+}
+function clampX(x, w) { return Math.min(Math.max(x, 3), W - 3 - w); }
+function clampY(y, h) { return Math.min(Math.max(y, 3), H - 3 - h); }
+function envelope(age, life) {
+  const inF = Math.min(1, age / 0.15);
+  const outF = Math.min(1, (life - age) / 0.3);
+  return Math.max(0, Math.min(inF, outF));
+}
+
+// ---------- the four lanes' bubble rules ----------
+function cmdRow(ev, prefix) {
+  const row = [];
+  if (prefix) row.push({ text: ev.src + " ", size: 10, bold: false, color: ev.src === "RPO" ? "#86a9cc" : "#b394cc" });
+  row.push({ text: ev.cmd, size: 12, bold: true, color: "#ffffff" });
+  return row;
+}
+
+function laneA(track, evs, t, fading) {
+  const life = 4;
+  const active = evs.filter(e => e.t <= t && t < e.t + life).sort((a, b) => b.t - a.t).slice(0, 3);
+  if (!active.length) return "";
+  const pad = 4, sep = 3;
+  const items = active.map(ev => {
+    const rows = [cmdRow(ev, !fading)];
+    const box = bubbleBox(rows, pad, 2);
+    const style = fading ? COLORS[ev.src] : COLORS.RPO;
+    const age = t - ev.t;
+    const opacity = fading ? Math.min(1, age / 0.15) * Math.max(0, 1 - age / life) : envelope(age, life);
+    return { ev, rows, box, style, opacity };
+  });
+  // Lay out from the oldest (bottom, nearest the block) upward; newest ends on top.
+  const totalH = items.reduce((a, it) => a + it.box.h + sep, 0) - sep;
+  const maxW = Math.max(...items.map(it => it.box.w));
+  const gx = clampX(track.block.right + 6, maxW);
+  let y = clampY(track.block.top - 10 - totalH, totalH) + totalH;
+  let s = "";
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    y -= it.box.h;
+    const tail = i === items.length - 1 ? [track.block.right + 1, track.block.top + 2] : null;
+    s += bubbleSvg(gx, y, it.rows, pad, 2, it.style, it.opacity, tail);
+    y -= sep;
+  }
+  return s;
+}
+
+function laneB(track, evs, t) {
+  const life = 3;
+  const cur = evs.filter(e => e.t <= t && t < e.t + life).sort((a, b) => b.t - a.t)[0];
+  if (!cur) return "";
+  const age = t - cur.t;
+  const opacity = envelope(age, life);
+  const st = COLORS[cur.src];
+  const chip = cur.src === "RPO" ? "R" : "S";
+  const cw = measure(chip, 10, true) + 6, tw = measure(cur.cmd, 11, true) + 8, h = 15;
+  const L = track.leader;
+  const mx = (L.x1 + L.x2) / 2, my = (L.y1 + L.y2) / 2;
+  const w = cw + tw;
+  const x = mx - w + 2, y = my - h / 2;
+  let s = '<g opacity="' + opacity.toFixed(3) + '">';
+  s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h + '" rx="2" fill="' + st.fill + '" stroke="' + st.stroke + '"/>';
+  s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + h + '" rx="2" fill="' + st.stroke + '"/>';
+  s += textEl(x + 3, y + 11, chip, 10, st.chipText, true);
+  s += textEl(x + cw + 4, y + 11.5, esc(cur.cmd), 11, "#ffffff", true);
+  return s + "</g>";
+}
+
+function laneC(track, evs, t) {
+  const life = 6;
+  const sorted = evs.filter(e => e.t <= t).sort((a, b) => a.t - b.t);
+  let group = [], end = -1;
+  for (const e of sorted) { if (e.t < end) group.push(e); else group = [e]; end = e.t + life; }
+  if (!group.length || t >= end) return "";
+  const rows = [];
+  for (const e of group) {
+    rows.push(cmdRow(e, true));
+    rows.push([{ text: "  " + e.rb, size: 11, bold: false, color: e.src === "RPO" ? "#9fe0b8" : "#a9a9b8" }]);
+  }
+  const pad = 5, gap = 3;
+  const box = bubbleBox(rows, pad, gap);
+  const x = clampX(track.block.right + 6, box.w);
+  const y = clampY(track.block.top - 10 - box.h, box.h);
+  const opacity = envelope(t - group[0].t, end - group[0].t);
+  const tail = y + box.h <= track.block.top ? [track.block.right + 1, track.block.top + 2] : null;
+  return bubbleSvg(x, y, rows, pad, gap, COLORS.RPO, opacity, tail);
+}
+
+function bubblesFor(laneId, track, evs, t) {
+  if (laneId === "A") return laneA(track, evs, t, false);
+  if (laneId === "B") return laneB(track, evs, t);
+  if (laneId === "C") return laneC(track, evs, t);
+  return laneA(track, evs, t, true);
+}
+
+// ---------- page ----------
+const lanesEl = document.getElementById("lanes");
+const views = [];
+for (const lane of LANES) {
+  const sec = document.createElement("section");
+  sec.className = "lane";
+  sec.id = "lane-" + lane.id;
+  const legend = lane.legend ? '<span class="legend"><span><span class="sw" style="background:#5ab4ff"></span>RPO</span><span><span class="sw" style="background:#c98cff"></span>student CRC</span></span>' : "";
+  sec.innerHTML = '<h2><span class="letter">' + lane.id + '</span><span>' + lane.title + '</span>' + legend + '</h2>' +
+    '<div class="panels">' +
+    '<figure><figcaption>Radar (STARS profile)</figcaption><svg class="view" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + radarBase() + '<g class="dyn"></g></svg></figure>' +
+    '<figure><figcaption>Ground</figcaption><svg class="view" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + groundBase() + '<g class="dyn"></g></svg></figure>' +
+    '</div>';
+  lanesEl.appendChild(sec);
+  const dyn = sec.querySelectorAll("g.dyn");
+  views.push({ lane: lane.id, radar: dyn[0], ground: dyn[1] });
+}
+
+const ticksEl = document.getElementById("ticks");
+for (const e of EVENTS) {
+  const tick = document.createElement("div");
+  tick.className = "tick " + e.src.toLowerCase();
+  tick.style.left = (e.t / DUR * 100) + "%";
+  tick.title = e.t.toFixed(1) + " s  " + e.src + "  " + e.ac + " " + e.cmd;
+  ticksEl.appendChild(tick);
+}
+for (const [t, label] of [[1.5, "FH 030"], [5.0, "student HO"], [9.8, "3 cmds / 1.6 s"], [12.6, "LUAW+CTO"], [16.8, ""]]) {
+  if (!label) continue;
+  const el = document.createElement("div");
+  el.className = "ticklabel";
+  el.style.left = (t / DUR * 100) + "%";
+  el.textContent = label;
+  ticksEl.appendChild(el);
+}
+
+const scrub = document.getElementById("scrub"), clock = document.getElementById("clock"), playBtn = document.getElementById("play"), toggle = document.getElementById("bubbles");
+function render(t) {
+  const show = toggle.checked;
+  for (const v of views) {
+    let r = "", rb = "";
+    for (const ac of RADAR_AC) {
+      const tr = radarTrack(ac, t);
+      r += tr.svg;
+      if (show) rb += bubblesFor(v.lane, tr, EVENTS.filter(e => e.view === "radar" && e.ac === ac.cs), t);
+    }
+    v.radar.innerHTML = r + rb;
+    let g = "", gb = "";
+    for (const ac of GROUND_AC) {
+      const tr = groundTrack(ac, t);
+      g += tr.svg;
+      if (show) gb += bubblesFor(v.lane, tr, EVENTS.filter(e => e.view === "ground" && e.ac === ac.cs), t);
+    }
+    v.ground.innerHTML = g + gb;
+  }
+  scrub.value = t;
+  const sec = Math.floor(t), tenth = Math.floor((t - sec) * 10);
+  clock.textContent = "00:" + String(sec).padStart(2, "0") + "." + tenth;
+}
+
+const qT = new URLSearchParams(location.search).get("t");
+let t = qT !== null ? Number(qT) : (MOCK_T !== null ? MOCK_T : 0);
+let playing = qT === null && MOCK_T === null;
+let last = null;
+function setPlaying(p) { playing = p; playBtn.textContent = p ? "❚❚" : "▶"; last = null; }
+setPlaying(playing);
+playBtn.addEventListener("click", () => setPlaying(!playing));
+scrub.addEventListener("input", () => { t = Number(scrub.value); setPlaying(false); render(t); });
+toggle.addEventListener("change", () => render(t));
+function frame(now) {
+  if (playing) {
+    if (last !== null) t += (now - last) / 1000;
+    last = now;
+    if (t > DUR + 1) t = 0;
+  }
+  render(Math.min(t, DUR));
+  requestAnimationFrame(frame);
+}
+render(t);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
