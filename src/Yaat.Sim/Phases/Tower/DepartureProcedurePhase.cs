@@ -54,6 +54,18 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// fix lies ahead (<see cref="ApplyLegAltitudeCap"/>).</summary>
     private bool _controllerAltitude;
 
+    /// <summary>
+    /// The pilot has asked for higher, levelled below the altitude that ends a SID heading or course leg
+    /// (<see cref="LevelledBelowAltitudeLegEnd"/>): it asks once per departure.
+    /// </summary>
+    internal bool RequestHigherMade { get; set; }
+
+    /// <summary>
+    /// The scenario second the aircraft levelled below the altitude that ends its heading or course leg under a controller's own
+    /// altitude, which starts the pilot's wait before it asks for higher; null until then, and cleared by every controller altitude.
+    /// </summary>
+    internal double? ControllerLevelOffSeconds { get; set; }
+
     private LatLon? _legEntryPosition;
     private double? _previousSignedCrossTrack;
     private double _legElapsedSeconds;
@@ -601,16 +613,28 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// </summary>
     private void ApplyLegAltitudeCap(PhaseContext ctx, ProcedureLeg leg)
     {
-        double? climbVia = FlightPhysics.ClimbViaAltitude(ctx.Aircraft);
+        if (LegAltitudeCap(ctx.Aircraft, ctx.Targets, leg) is { } ceiling)
+        {
+            ctx.Targets.TargetAltitude = ceiling;
+        }
+    }
+
+    /// <summary>
+    /// The target <see cref="ApplyLegAltitudeCap"/> writes for <paramref name="leg"/>: the altitude in force
+    /// (<see cref="ReleaseAltitude"/>) capped at the leg's published ceiling and a controller crossing's ceiling ahead; under a
+    /// controller "maintain" only while such a crossing lies ahead (<see cref="CrossingUnderMaintain"/>), and null otherwise.
+    /// </summary>
+    private double? LegAltitudeCap(AircraftState aircraft, ControlTargets targets, ProcedureLeg leg)
+    {
+        double? climbVia = FlightPhysics.ClimbViaAltitude(aircraft);
         (bool crossingAhead, double? crossingCeiling) = CrossingsAhead();
         if (_controllerAltitude && (climbVia is null))
         {
-            ApplyCrossingUnderMaintain(ctx, crossingAhead, crossingCeiling);
-            return;
+            return CrossingUnderMaintain(targets, crossingAhead, crossingCeiling);
         }
 
-        double ceiling = ResolveReleaseAltitude(ctx);
-        if (PublishedLegCeiling(ctx, leg) is { } legCeiling)
+        double ceiling = ReleaseAltitude(aircraft, targets);
+        if (PublishedLegCeiling(aircraft, leg) is { } legCeiling)
         {
             ceiling = Math.Min(ceiling, legCeiling);
         }
@@ -620,31 +644,31 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             ceiling = Math.Min(ceiling, crossing);
         }
 
-        ctx.Targets.TargetAltitude = ceiling;
+        return ceiling;
     }
 
     /// <summary>
-    /// Under a controller "maintain", writes the target only while a controller crossing on a coded-leg fix lies ahead: the
+    /// Under a controller "maintain", the target only while a controller crossing on a coded-leg fix lies ahead: the
     /// maintained altitude, capped at the crossing's ceiling. A crossing whose floor lies above the maintained altitude
-    /// assigned its own altitude when it was issued, so the assigned altitude is the target.
+    /// assigned its own altitude when it was issued, so the assigned altitude is the target. Null otherwise: nothing is written.
     /// </summary>
-    private static void ApplyCrossingUnderMaintain(PhaseContext ctx, bool crossingAhead, double? crossingCeiling)
+    private static double? CrossingUnderMaintain(ControlTargets targets, bool crossingAhead, double? crossingCeiling)
     {
-        if ((!crossingAhead) || (ctx.Targets.AssignedAltitude is not { } assigned))
+        if ((!crossingAhead) || (targets.AssignedAltitude is not { } assigned))
         {
-            return;
+            return null;
         }
 
-        ctx.Targets.TargetAltitude = Math.Min(assigned, crossingCeiling ?? assigned);
+        return Math.Min(assigned, crossingCeiling ?? assigned);
     }
 
     /// <summary>
     /// The active leg's published ceiling while the SID's published altitudes are in force and no controller crossing
     /// replaced it on the leg's own fix; null otherwise.
     /// </summary>
-    private double? PublishedLegCeiling(PhaseContext ctx, ProcedureLeg leg)
+    private double? PublishedLegCeiling(AircraftState aircraft, ProcedureLeg leg)
     {
-        if ((!AltitudeRestrictionInForce.ProcedureAltitudesInForce(ctx.Aircraft)) || (CrossingAtLegFix(leg) is not null))
+        if ((!AltitudeRestrictionInForce.ProcedureAltitudesInForce(aircraft)) || (CrossingAtLegFix(leg) is not null))
         {
             return null;
         }
@@ -1226,20 +1250,100 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// below the aircraft's current altitude (a vector is lateral-only and cannot command a descent: the pilot
     /// levels off where it is and awaits an altitude), else the resolved ceiling.
     /// </summary>
-    private double ResolveReleaseAltitude(PhaseContext ctx)
+    private double ResolveReleaseAltitude(PhaseContext ctx) => ReleaseAltitude(ctx.Aircraft, ctx.Targets);
+
+    /// <summary><see cref="ResolveReleaseAltitude"/> for <paramref name="aircraft"/> flying to <paramref name="targets"/>.</summary>
+    private double ReleaseAltitude(AircraftState aircraft, ControlTargets targets)
     {
-        if (FlightPhysics.ClimbViaAltitude(ctx.Aircraft) is { } climbVia)
+        if (FlightPhysics.ClimbViaAltitude(aircraft) is { } climbVia)
         {
             return climbVia;
         }
 
-        if (ctx.Targets.AssignedAltitude is { } assigned)
+        if (targets.AssignedAltitude is { } assigned)
         {
             return assigned;
         }
 
-        return ResolveSidHoldAltitude(ctx) ?? _climbCeiling;
+        return SidHoldAltitude(aircraft) ?? _climbCeiling;
     }
+
+    /// <summary>
+    /// Where a SID departure is levelled below the altitude that ends its active heading or course leg: the altitude in force
+    /// (<see cref="AltitudeInForceForCall"/>), the leg's coded heading or course as published and whether it is a course (a CA or
+    /// FA leg), the leg's altitude, and whether the SID's PDC/TDLS hold holds it (a maintain, or a climb via whose top came from
+    /// the PDC/TDLS) rather than a controller's own altitude (a climb via issued in flight or an assigned altitude).
+    /// </summary>
+    internal readonly record struct LevelOffBelowLegEnd(int LevelFt, MagneticHeading Course, bool IsCourse, int UntilFt, bool HeldBySidHold);
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> flies a SID's VA, CA or FA leg levelled below the altitude that ends it
+    /// (AIM 5-2-9.e.1 / 5-2-9.h.10): the altitude in force (<see cref="AltitudeInForceForCall"/>, never the target, which physics
+    /// clears on capture) lies below the leg's altitude and the aircraft is within <see cref="FlightPhysics.AltitudeSnapFt"/> of
+    /// it. An aircraft a published leg ceiling or a crossing levels sits below the altitude in force, and one that levelled above a
+    /// hold sits above it, so neither is level. Null otherwise, on an obstacle departure (no active SID), and when the altitude
+    /// in force is the filed ceiling.
+    /// </summary>
+    internal LevelOffBelowLegEnd? LevelledBelowAltitudeLegEnd(AircraftState aircraft)
+    {
+        if ((ActiveSidAltitudeLeg(aircraft) is not { } active) || (AltitudeInForceForCall(aircraft) is not { } inForce))
+        {
+            return null;
+        }
+
+        bool level = (inForce.AltitudeFt < active.UntilFt) && (Math.Abs(aircraft.Altitude - inForce.AltitudeFt) <= FlightPhysics.AltitudeSnapFt);
+        if (!level)
+        {
+            return null;
+        }
+
+        return new LevelOffBelowLegEnd(
+            (int)Math.Round(inForce.AltitudeFt),
+            new MagneticHeading(active.CourseMagnetic),
+            active.Leg.Type == ProcedureLegType.CourseToAltitude,
+            (int)Math.Round(active.UntilFt),
+            inForce.HeldBySidHold
+        );
+    }
+
+    /// <summary>The active leg when it is a SID's VA, CA or FA leg with its altitude and coded heading or course; null otherwise.</summary>
+    private (ProcedureLeg Leg, double UntilFt, double CourseMagnetic)? ActiveSidAltitudeLeg(AircraftState aircraft)
+    {
+        if (_overridden || (_legIndex >= Legs.Count) || (aircraft.Procedure.ActiveSidId is null))
+        {
+            return null;
+        }
+
+        ProcedureLeg leg = Legs[_legIndex];
+        bool altitudeLeg = leg.Type is ProcedureLegType.HeadingToAltitude or ProcedureLegType.CourseToAltitude;
+        return (altitudeLeg && (leg.TargetAltitudeFt is { } until) && (leg.CourseMagnetic is { } course)) ? (leg, until, course) : null;
+    }
+
+    /// <summary>
+    /// The altitude in force for the request for higher, and whether it is the SID's PDC/TDLS hold: the top of a climb via the
+    /// PDC/TDLS put in force (<see cref="AircraftProcedure.ClimbViaTopFromTdls"/>) or the SID's initial altitude itself
+    /// (<see cref="SidInitialHold"/>), never raised to the aircraft's altitude; else a controller's own altitude, a climb via
+    /// issued in flight (its raw flown top, <see cref="FlightPhysics.FlownClimbViaTopFt(AircraftState)"/>) or an assigned
+    /// altitude. Null when neither governs (the filed ceiling).
+    /// </summary>
+    private (double AltitudeFt, bool HeldBySidHold)? AltitudeInForceForCall(AircraftState aircraft)
+    {
+        if (FlightPhysics.FlownClimbViaTopFt(aircraft) is { } flownTop)
+        {
+            return PdcClimbViaTop(aircraft) is { } top ? (top, true) : (flownTop, false);
+        }
+
+        if (aircraft.Targets.AssignedAltitude is { } assigned)
+        {
+            return (assigned, false);
+        }
+
+        return SidInitialHold(aircraft) is { } hold ? (hold, true) : null;
+    }
+
+    /// <summary>The top of a climb via the PDC/TDLS put in force ("CLIMB VIA SID EXC MAINT 3000FT"); null for any other.</summary>
+    private static double? PdcClimbViaTop(AircraftState aircraft) =>
+        (aircraft.Procedure.ClimbViaTopFromTdls && (aircraft.Procedure.ClimbViaTargetFt is { } top)) ? top : null;
 
     /// <summary>
     /// The altitude a coded-leg SID holds for an IFR departure with no controller altitude assignment: the SID's
@@ -1256,20 +1360,15 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// The SID hold altitude <paramref name="aircraft"/> flies while this phase flies its coded legs with no controller
     /// altitude (<see cref="ResolveSidHoldAltitude"/>): the cleared altitude a crossing given there is measured against.
     /// </summary>
-    internal double? SidHoldAltitude(AircraftState aircraft)
-    {
-        if (AssignedAltitude is not null)
-        {
-            return null;
-        }
+    internal double? SidHoldAltitude(AircraftState aircraft) =>
+        (SidInitialHold(aircraft) is { } sidInitial) ? Math.Max(aircraft.Altitude, sidInitial) : null;
 
-        if ((aircraft.FlightPlan.IsVfr) || (aircraft.Procedure.SidInitialAltitudeFt is not { } sidInitial))
-        {
-            return null;
-        }
-
-        return Math.Max(aircraft.Altitude, sidInitial);
-    }
+    /// <summary>
+    /// The SID's published initial altitude (the TDLS "maintain") for an IFR departure this phase flies with no CTO climb-to
+    /// altitude (<see cref="AssignedAltitude"/>), as it stands, not raised to the aircraft's altitude; null otherwise.
+    /// </summary>
+    private int? SidInitialHold(AircraftState aircraft) =>
+        ((AssignedAltitude is null) && (!aircraft.FlightPlan.IsVfr)) ? aircraft.Procedure.SidInitialAltitudeFt : null;
 
     private double ResolveClimbCeiling()
     {
@@ -1381,9 +1480,25 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             ReleaseSpeedLimit(ctx);
             ApplyAbandonedReverts(ctx);
         }
-        if ((IsAltitudeFamilyCommand(cmd)) || (cmd == CanonicalCommandType.ForceAltitude))
+        NoteAltitudeCommand(cmd);
+    }
+
+    /// <summary>
+    /// A controller "maintain" or forced altitude takes the altitude off the SID's vertical navigation; every accepted altitude
+    /// command, a climb via or a crossing (which can assign a new altitude) among them, restarts the wait before a request for
+    /// higher (<see cref="ControllerLevelOffSeconds"/>).
+    /// </summary>
+    private void NoteAltitudeCommand(CanonicalCommandType cmd)
+    {
+        bool maintain = (IsAltitudeFamilyCommand(cmd)) || (cmd == CanonicalCommandType.ForceAltitude);
+        if (maintain)
         {
             _controllerAltitude = true;
+        }
+
+        if (maintain || (cmd is CanonicalCommandType.ClimbVia or CanonicalCommandType.CrossFix))
+        {
+            ControllerLevelOffSeconds = null;
         }
     }
 
@@ -1433,6 +1548,8 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             LegElapsedSeconds = _legElapsedSeconds,
             DirectTurnPending = _directTurnPending,
             ControllerAltitude = _controllerAltitude ? true : null,
+            RequestHigherMade = TrueOrNull(RequestHigherMade),
+            ControllerLevelOffSeconds = ControllerLevelOffSeconds,
             ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
             VcoaOrbitCentre = _vcoaOrbitCentre,
             VcoaCrossing = _vcoaCrossing ? true : null,
@@ -1463,6 +1580,8 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         phase._legElapsedSeconds = dto.LegElapsedSeconds;
         phase._directTurnPending = dto.DirectTurnPending;
         phase._controllerAltitude = dto.ControllerAltitude ?? false;
+        phase.RequestHigherMade = dto.RequestHigherMade == true;
+        phase.ControllerLevelOffSeconds = dto.ControllerLevelOffSeconds;
         phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
         phase._vcoaOrbitCentre = dto.VcoaOrbitCentre;
         phase._vcoaCrossing = dto.VcoaCrossing ?? false;

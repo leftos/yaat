@@ -20,6 +20,7 @@
 
 ### Added
 
+- In solo training, a SID departure levelled below its heading or course leg's altitude asks once for higher: at once under a PDC hold, after a minute otherwise.
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.
 - A departure on a charted SID turns the published way onto its first direct-to fix, such as left to FESKO on KWMC FESKO1.
 

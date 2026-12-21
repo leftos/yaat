@@ -2755,6 +2755,16 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? ControllerAltitude { get; init; }
 
+    /// <summary>The pilot has asked for higher below a SID heading or course leg's altitude
+    /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RequestHigherMade { get; init; }
+
+    /// <summary>The scenario second the aircraft levelled below that leg's altitude under a controller's own altitude, which starts
+    /// the pilot's wait before it asks for higher; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ControllerLevelOffSeconds { get; init; }
+
     /// <summary>The climb in the holding pattern an HA leg flies, while it runs (<see cref="HoldingPatternPhaseDto"/>); written
     /// only then, and absent reads as none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

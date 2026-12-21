@@ -265,6 +265,7 @@ public sealed partial class SimulationEngine
                 Pilot.PilotProactive.TickArrivalApproachRequest(ac, scenario, LookupAirportPosition);
                 Pilot.PilotProactive.TickDescentRequest(ac, scenario, LookupAirportPosition);
                 Pilot.PilotProactive.TickFurtherClearanceRequest(ac, scenario);
+                Pilot.PilotProactive.TickRequestHigher(ac, scenario);
                 Pilot.PilotProactive.TickBravoClearanceExpiry(ac, AirspaceDatabase.Default, scenario.ElapsedSeconds);
                 Pilot.PilotProactive.TickRemainOutsideBravoAsk(ac, scenario, LookupAirportPosition);
                 Pilot.PilotProactive.TickBravoCap(ac, scenario, AirspaceDatabase.Default);

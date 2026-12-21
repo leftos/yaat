@@ -12,6 +12,7 @@ using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Speech;
 
@@ -2486,6 +2487,35 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// A SID departure levelled below the altitude that ends its heading or course leg, asking for higher: facility and callsign
+    /// lead, then the altitude it is level at, the leg's heading (a VA leg) or course (a CA or FA leg, AIM 4-2-10) and its
+    /// altitude. Terminal <c>"level 3,000, heading 095 until 4,000, request higher."</c>; spoken <c>"{facility}, {callsign}, level
+    /// three thousand, heading zero niner five until four thousand, request higher."</c>, "course" in place of "heading" on a
+    /// course leg.
+    /// </summary>
+    internal static PilotSpeechText BuildRequestHigher(
+        AircraftState aircraft,
+        string facilityCallName,
+        DepartureProcedurePhase.LevelOffBelowLegEnd level
+    )
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string facility = CleanFacilityCallName(facilityCallName, "approach");
+        string word = level.IsCourse ? "course" : "heading";
+        string untilPlain = PilotSayBuilder.PlainAltitude(level.UntilFt);
+        string terminalLeg = $"{word} {PhraseologyVerbalizer.HeadingNumber(level.Course)} until {untilPlain}";
+        string spokenLeg =
+            $"{word} {Niner(PhraseologyVerbalizer.HeadingDigits(level.Course))} until {PhraseologyVerbalizer.AltitudeWords(level.UntilFt)}";
+        return new PilotSpeechText(
+            $"level {PilotSayBuilder.PlainAltitude(level.LevelFt)}, {terminalLeg}, request higher.",
+            $"{facility}, {spoken}, level {PhraseologyVerbalizer.AltitudeWords(level.LevelFt)}, {spokenLeg}, request higher."
+        );
+    }
+
+    /// <summary>Spoken digits with each "nine" said "niner": "zero nine five" becomes "zero niner five".</summary>
+    private static string Niner(string digits) => string.Join(' ', digits.Split(' ').Select(d => d == "nine" ? "niner" : d));
+
+    /// <summary>
     /// An IFR aircraft <paramref name="minutes"/> from the airport its clearance ends at, asking for further clearance.
     /// Terminal <c>"{n} min from {airport}, request further clearance."</c>; spoken <c>"{facility}, {callsign}, {n} minutes
     /// from {airport}, request further clearance."</c>, "one minute" in the singular.
@@ -3794,8 +3824,6 @@ public static partial class PilotResponder
         };
         const string NotCleared = "takes us into the bravo, we're not cleared";
         return new PilotSpeechText($"{terminal} {NotCleared}", $"{spoken} {NotCleared}");
-
-        static string Niner(string digits) => string.Join(' ', digits.Split(' ').Select(d => d == "nine" ? "niner" : d));
 
         static (string Terminal, string Spoken) HeadingWords(MagneticHeading heading) =>
             ($"heading {PhraseologyVerbalizer.HeadingNumber(heading)}", $"heading {Niner(PhraseologyVerbalizer.HeadingDigits(heading))}");

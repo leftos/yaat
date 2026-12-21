@@ -531,6 +531,71 @@ public static class PilotProactive
     }
 
     /// <summary>
+    /// How long after levelling below a SID leg's altitude under a controller's own altitude the pilot waits before it asks for
+    /// higher (the owner's ruling); a PDC/TDLS hold asks on levelling.
+    /// </summary>
+    private const double RequestHigherAfterControllerAltitudeSeconds = 60.0;
+
+    /// <summary>
+    /// A SID departure levelled below the altitude that ends its heading or course leg keeps the heading and asks the radar
+    /// student once for higher (AIM 5-2-9.e.1, 5-2-9.h.10, 4-4-10.a; <see cref="DepartureProcedurePhase.LevelledBelowAltitudeLegEnd"/>):
+    /// on levelling under the SID's PDC/TDLS initial altitude, <see cref="RequestHigherAfterControllerAltitudeSeconds"/> after
+    /// levelling under a controller's own altitude. Fire and forget: no request is recorded, so nothing re-asks it. Solo only, like
+    /// <see cref="TickFurtherClearanceRequest"/>; a pilot tuned away from the student's frequency asks once it is retuned.
+    /// </summary>
+    public static void TickRequestHigher(AircraftState aircraft, SimScenarioState scenario)
+    {
+        if (
+            (aircraft.Phases?.CurrentPhase is not DepartureProcedurePhase { RequestHigherMade: false } phase)
+            || (phase.LevelledBelowAltitudeLegEnd(aircraft) is not { } level)
+            || (!NoteLevelOffAndMayAskHigher(aircraft, scenario, phase, level))
+        )
+        {
+            return;
+        }
+
+        string facilityCallName = StudentRadarFacilityCallName(scenario);
+        PilotSpeechText line = PilotResponder.BuildRequestHigher(aircraft, facilityCallName, level);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Callsign}: level {Level} below the leg's {Until}, request higher", aircraft.Callsign, level.LevelFt, level.UntilFt);
+        }
+        PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        phase.RequestHigherMade = true;
+    }
+
+    /// <summary>
+    /// Stamps the level-off under a controller's own altitude on the phase the first time it is seen (the wait runs from the
+    /// level-off, whatever holds the call back meanwhile), then whether the pilot may ask for higher now: the request is due
+    /// (<see cref="IsRequestHigherDue"/>), the pilot is free to call the radar student, and it is tuned to the student.
+    /// </summary>
+    private static bool NoteLevelOffAndMayAskHigher(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        DepartureProcedurePhase phase,
+        DepartureProcedurePhase.LevelOffBelowLegEnd level
+    )
+    {
+        if (!level.HeldBySidHold)
+        {
+            phase.ControllerLevelOffSeconds ??= scenario.ElapsedSeconds;
+        }
+
+        return IsRequestHigherDue(phase, level, scenario.ElapsedSeconds)
+            && IsDescentRequestEligible(aircraft, scenario)
+            && (!aircraft.IsTunedAwayFrom(scenario.StudentPosition));
+    }
+
+    /// <summary>
+    /// Whether the request for higher is due: at once under a PDC/TDLS hold; under a controller's own altitude once
+    /// <see cref="RequestHigherAfterControllerAltitudeSeconds"/> have passed since the level-off stamped on the phase
+    /// (<see cref="DepartureProcedurePhase.ControllerLevelOffSeconds"/>). Reads state only.
+    /// </summary>
+    private static bool IsRequestHigherDue(DepartureProcedurePhase phase, DepartureProcedurePhase.LevelOffBelowLegEnd level, double nowSeconds) =>
+        level.HeldBySidHold
+        || ((phase.ControllerLevelOffSeconds is { } levelledAt) && ((nowSeconds - levelledAt) >= RequestHigherAfterControllerAltitudeSeconds));
+
+    /// <summary>
     /// The whole minutes the pilot names when it asks for further clearance now: null beyond
     /// <see cref="FlightPhysics.FurtherClearanceRequestMinutes"/> of the airport, and under a minute out, where the holding
     /// report on arrival carries the request.
