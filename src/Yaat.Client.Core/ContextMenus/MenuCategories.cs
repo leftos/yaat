@@ -137,6 +137,7 @@ public static class MenuCategories
                 MenuIds.HeadingPresent,
                 MenuIds.HeadingFly,
                 MenuIds.HeadingDraw,
+                MenuIds.RouteDraw,
                 MenuIds.HeadingTurnLeft,
                 MenuIds.HeadingTurnRight,
                 MenuIds.HeadingTurnLeftDegrees,

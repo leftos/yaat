@@ -77,6 +77,8 @@ internal sealed class SendCapturingHost(IMenuHost inner, string sessionInitials)
 
     public void EnterDrawHeading(string callsign) => inner.EnterDrawHeading(callsign);
 
+    public void EnterRadarDrawRoute(string callsign) => inner.EnterRadarDrawRoute(callsign);
+
     public void ShowCommandFlyout(string callsign, string initials) => inner.ShowCommandFlyout(callsign, initials);
 
     public void ShowNoteFlyout(string callsign, string currentNote, Func<string, Task> sendCommand) =>

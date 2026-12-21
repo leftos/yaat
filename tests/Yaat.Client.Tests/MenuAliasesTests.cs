@@ -43,6 +43,7 @@ public class MenuAliasesTests
     [InlineData(MenuIds.AircraftCommand)]
     [InlineData(MenuIds.AircraftNote)]
     [InlineData(MenuIds.HeadingDraw)]
+    [InlineData(MenuIds.RouteDraw)]
     public void Display_ForAnIdWithNoVerb_IsNull(string id) => Assert.Null(MenuAliases.Display(id, CommandScheme.Default()));
 
     [Fact]

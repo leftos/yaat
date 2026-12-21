@@ -163,6 +163,12 @@ public interface IMenuHost
     void EnterDrawHeading(string callsign);
 
     /// <summary>
+    /// Starts drawing a route for <paramref name="callsign"/> on a Radar, whose left clicks place the waypoints: on the menu's
+    /// own Radar, else on the active one, else the main one, shown first. Not the surface's taxi route (<see cref="EnterDrawRoute"/>).
+    /// </summary>
+    void EnterRadarDrawRoute(string callsign);
+
+    /// <summary>
     /// Opens the surface's free-text command popup for <paramref name="callsign"/>, and sends what the controller types
     /// on behalf of <paramref name="initials"/> through the VFR gate, as typed input goes.
     /// </summary>

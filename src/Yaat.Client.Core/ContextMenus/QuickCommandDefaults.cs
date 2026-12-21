@@ -15,7 +15,10 @@ namespace Yaat.Client.ContextMenus;
 /// the client acts as. <c>UserPreferences</c> inserts the three into stored lists once, at preferences version 2, and
 /// Ident at version 5. Every list that carries Maintain altitude lists it IFR only with Altitude… (VFR only) right after
 /// it, and the Pattern, Final and VFR arrival inbound lists carry Altitude… just before Land; preferences version 3 brings
-/// stored lists the same rows.
+/// stored lists the same rows. The VFR flight following and VFR departure lists carry the Radar's Draw route… right after
+/// Draw heading…, which follows Fly heading; the VFR arrival inbound list carries both just before Altitude…. The Pattern
+/// and Final lists carry the same two rows VFR only (IFR aircraft in either do not get them by default), also just before
+/// Altitude…; no IFR list carries Draw route…. Preferences version 8 brings stored VFR lists the rows their defaults gained.
 /// </summary>
 public static class QuickCommandDefaults
 {
@@ -169,6 +172,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.ApproachReportTrafficInSight),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
+                Entry(MenuIds.RouteDraw),
                 Ifr(MenuIds.AltitudeMaintain),
                 Vfr(MenuIds.AltitudeVfr),
                 Entry(MenuIds.NavigationDirectTo),
@@ -234,6 +238,8 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.PatternRight360),
                 Entry(MenuIds.PatternTurnBase),
                 Entry(MenuIds.TowerGoAround),
+                Vfr(MenuIds.HeadingDraw),
+                Vfr(MenuIds.RouteDraw),
                 Vfr(MenuIds.AltitudeVfr),
                 Entry(MenuIds.GroundLandHelicopter),
             ],
@@ -254,6 +260,8 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.SpeedFinalApproach),
                 Entry(MenuIds.TowerExitLeft),
                 Entry(MenuIds.TowerExitRight),
+                Vfr(MenuIds.HeadingDraw),
+                Vfr(MenuIds.RouteDraw),
                 Vfr(MenuIds.AltitudeVfr),
                 Entry(MenuIds.GroundLandHelicopter),
             ],
@@ -305,6 +313,8 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.ApproachReportWhen),
                 Entry(MenuIds.TowerClearedToLand),
                 Entry(MenuIds.PatternFollow),
+                Entry(MenuIds.HeadingDraw),
+                Entry(MenuIds.RouteDraw),
                 Vfr(MenuIds.AltitudeVfr),
                 Entry(MenuIds.GroundLandHelicopter),
             ],
@@ -316,6 +326,8 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
                 Entry(MenuIds.HeadingFly),
+                Entry(MenuIds.HeadingDraw),
+                Entry(MenuIds.RouteDraw),
                 Entry(MenuIds.NavigationOnCourse),
                 Ifr(MenuIds.AltitudeMaintain),
                 Vfr(MenuIds.AltitudeVfr),

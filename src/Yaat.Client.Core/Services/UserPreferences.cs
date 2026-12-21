@@ -146,7 +146,7 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 7;
+    internal const int CurrentPreferencesVersion = 8;
 
     /// <summary>
     /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of rooms with no student position type: a scenario without one, or a
@@ -192,6 +192,30 @@ public sealed partial class UserPreferences
         MenuIds.TrackCancelHandoff,
         MenuIds.TrackAcknowledgePointout,
     ];
+
+    /// <summary>
+    /// The rows the v8 migration brings each VFR situation's stored list, in list order: the rows its default gained with the
+    /// Radar's Draw route.
+    /// </summary>
+    private static readonly Dictionary<AircraftSituation, string[]> DrawRouteRowsBySituation = new()
+    {
+        [AircraftSituation.VfrFlightFollowing] = [MenuIds.RouteDraw],
+        [AircraftSituation.VfrDeparting] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.VfrArrivalInbound] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.Pattern] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.Final] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+    };
+
+    /// <summary>
+    /// Where the v8 migration puts each row it brings, as the defaults have it: right after the first of its After rows the
+    /// stored list holds, else right before the first of its Before rows (Draw heading after Fly heading, else before Draw route,
+    /// Altitude… or Land; Draw route after Draw heading or Fly heading, else before Altitude… or Land), else last.
+    /// </summary>
+    private static readonly Dictionary<string, (string[] After, string[] Before)> DrawRouteRowAnchors = new(StringComparer.Ordinal)
+    {
+        [MenuIds.HeadingDraw] = ([MenuIds.HeadingFly], [MenuIds.RouteDraw, MenuIds.AltitudeVfr, MenuIds.GroundLandHelicopter]),
+        [MenuIds.RouteDraw] = ([MenuIds.HeadingDraw, MenuIds.HeadingFly], [MenuIds.AltitudeVfr, MenuIds.GroundLandHelicopter]),
+    };
 
     /// <summary>The situations whose default quick list carries Ident: every airborne one, so no ground or Live traffic list gains it.</summary>
     private static readonly AircraftSituation[] IdentSituations =
@@ -272,7 +296,8 @@ public sealed partial class UserPreferences
     /// (<see cref="InsertIdentRow"/>). v5 → v6: the retired EuroScope-mode preference, when it was on, becomes the EuroScope
     /// profile of every position type and of rooms with none, over any hand pick (<see cref="MigrateEuroScopeMode"/>). v6 → v7:
     /// every EuroScope profile pick becomes the STARS profile with the EuroScope datablock setting
-    /// (<see cref="MigrateEuroScopeProfile"/>).
+    /// (<see cref="MigrateEuroScopeProfile"/>). v7 → v8: every stored quick-command list of a VFR situation gains the Draw heading
+    /// and Draw route rows its default gained (<see cref="InsertDrawRouteRows"/>).
     /// </summary>
     private void MigratePreferences()
     {
@@ -317,6 +342,7 @@ public sealed partial class UserPreferences
             (5, from => LogMigratedToV5(from, InsertIdentRow())),
             (6, from => LogMigratedToV6(from, MigrateEuroScopeMode())),
             (7, from => LogMigratedToV7(from, MigrateEuroScopeProfile())),
+            (8, from => LogMigratedToV8(from, InsertDrawRouteRows())),
         ];
 
     /// <summary>The v1 step: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
@@ -430,6 +456,15 @@ public sealed partial class UserPreferences
                 fromVersion,
                 moved
             );
+        }
+    }
+
+    /// <summary>Logs at Information the v8 migration and how many stored lists gained the Draw heading or Draw route row.</summary>
+    private static void LogMigratedToV8(int fromVersion, int changed)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Preferences v{From} → v8: Draw route quick command added to {Count} stored list(s)", fromVersion, changed);
         }
     }
 
@@ -718,6 +753,63 @@ public sealed partial class UserPreferences
         entries.Insert((lastSquawk >= 0) ? lastSquawk + 1 : entries.Count, new CatalogQuickCommandEntry(MenuIds.SquawkIdent, null));
         return entries;
     }
+
+    /// <summary>
+    /// Brings each stored VFR list (<see cref="DrawRouteRowsBySituation"/>) the Draw heading and Draw route rows its default
+    /// gained and it does not hold yet, each under the flight rules its default gives it, where its anchors in the list place
+    /// it (<see cref="DrawRouteRowAnchors"/>), else last. Another list is left alone. A list that then equals its default
+    /// stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists gained a row.</returns>
+    private int InsertDrawRouteRows() => RewriteStoredLists(WithDrawRouteRows);
+
+    private static List<QuickCommandEntry> WithDrawRouteRows(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if (!DrawRouteRowsBySituation.TryGetValue(situation, out string[]? rows))
+        {
+            return entries;
+        }
+
+        foreach (string id in rows.Where(id => IndexOfCatalogEntry(entries, id) < 0))
+        {
+            entries.Insert(DrawRouteRowIndex(entries, id), new CatalogQuickCommandEntry(id, DefaultFlightRules(situation, id)));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// The flight-rules override the default list of <paramref name="situation"/> gives <paramref name="catalogId"/>; null
+    /// when the entry takes the catalog default.
+    /// </summary>
+    private static MenuFlightRules? DefaultFlightRules(AircraftSituation situation, string catalogId) =>
+        QuickCommandDefaults
+            .For(situation)
+            .OfType<CatalogQuickCommandEntry>()
+            .FirstOrDefault(entry => string.Equals(entry.CatalogId, catalogId, StringComparison.Ordinal))
+            ?.FlightRules;
+
+    /// <summary>
+    /// Where <paramref name="id"/> goes in <paramref name="entries"/>: right after the first of its After anchors held, else
+    /// right before the first of its Before anchors held, else last.
+    /// </summary>
+    private static int DrawRouteRowIndex(List<QuickCommandEntry> entries, string id)
+    {
+        (string[] after, string[] before) = DrawRouteRowAnchors[id];
+        int afterAt = FirstHeldIndex(entries, after);
+        if (afterAt >= 0)
+        {
+            return afterAt + 1;
+        }
+
+        int beforeAt = FirstHeldIndex(entries, before);
+        return (beforeAt >= 0) ? beforeAt : entries.Count;
+    }
+
+    /// <summary>The index in <paramref name="entries"/> of the first of <paramref name="catalogIds"/> it holds; -1 when it holds none.</summary>
+    private static int FirstHeldIndex(List<QuickCommandEntry> entries, string[] catalogIds) =>
+        catalogIds.Select(id => IndexOfCatalogEntry(entries, id)).FirstOrDefault(at => at >= 0, -1);
 
     private static int IndexOfCatalogEntry(List<QuickCommandEntry> entries, string catalogId) =>
         entries.FindIndex(entry =>

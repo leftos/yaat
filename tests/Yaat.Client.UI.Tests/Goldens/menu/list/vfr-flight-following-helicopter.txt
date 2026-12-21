@@ -3,8 +3,8 @@ N812HP · EC35 [disabled]
 500 ft [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly heading.draw altitude.vfr navigation.direct-to | Approach: approach.expect
-strip row 2: Taxi: ground.land-helicopter
+strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly heading.draw route.draw altitude.vfr navigation.direct-to
+strip row 2: Approach: approach.expect | Taxi: ground.land-helicopter
 Ident alias:IDENT
 ---
 COMMANDS [disabled]

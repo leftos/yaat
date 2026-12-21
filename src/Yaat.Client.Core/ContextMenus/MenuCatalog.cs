@@ -136,6 +136,7 @@ public static class MenuCatalog
         Leaf(MenuIds.HeadingPresent, "Present heading", "FPH", Always),
         HeadingEntry(MenuIds.HeadingFly, HeadingFlyout.FlyHeadingPreset),
         HostLeaf(MenuIds.HeadingDraw, "Draw heading…", (ac, _) => AcceptsFlightCommands(ac), BuildDrawHeading),
+        HostLeaf(MenuIds.RouteDraw, "Draw route…", (ac, _) => AcceptsFlightCommands(ac), BuildDrawRadarRoute),
         HeadingEntry(MenuIds.HeadingTurnLeft, new HeadingFlyoutPreset("Turn left", HeadingVerb.TurnLeft, HeadingFlyoutFocus.Box)),
         HeadingEntry(MenuIds.HeadingTurnRight, new HeadingFlyoutPreset("Turn right", HeadingVerb.TurnRight, HeadingFlyoutFocus.Box)),
         HeadingEntry(
@@ -1657,6 +1658,14 @@ public static class MenuCatalog
     {
         var item = new MenuItem { Header = label };
         item.Click += (_, _) => host.EnterDrawHeading(context.Callsign);
+        return item;
+    }
+
+    /// <summary>The Radar's Draw route item, which starts drawing a route for the aircraft on the host's Radar.</summary>
+    private static MenuItem BuildDrawRadarRoute(string label, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
+    {
+        var item = new MenuItem { Header = label };
+        item.Click += (_, _) => host.EnterRadarDrawRoute(context.Callsign);
         return item;
     }
 

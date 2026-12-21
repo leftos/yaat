@@ -3,7 +3,8 @@ N302AB · C172 [disabled]
 5,500 ft · 110 kt [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly heading.draw altitude.vfr navigation.direct-to | Approach: approach.expect
+strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly heading.draw route.draw altitude.vfr navigation.direct-to
+strip row 2: Approach: approach.expect
 Ident alias:IDENT
 ---
 COMMANDS [disabled]

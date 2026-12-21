@@ -184,6 +184,7 @@ public static class MenuAliases
             MenuIds.AircraftEditFlightPlan,
             MenuIds.FavoritesMenu,
             MenuIds.HeadingDraw,
+            MenuIds.RouteDraw,
             MenuIds.GroundDrawTaxiRoute,
             MenuIds.GroundPushRoute,
         };

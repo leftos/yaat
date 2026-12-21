@@ -142,6 +142,11 @@ public static class QuickCommandGlyphs
                 "M5.50 13.50L5.50 21.50 M1.50 18.50L5.50 16.30L9.50 18.50 M3.70 21.50L7.30 21.50"
                     + " M5.5 10.5A5 5 0 0 1 14 7L20.5 13.5 M20.5 9v4.5H16"
             ),
+            [MenuIds.RouteDraw] = Flight(
+                "M1.91 21.12L2.09 20.88 M3.38 19.31L3.57 19.08 M4.86 17.51L5.05 17.28 M6.33 15.71L6.52 15.47 M8.15 16.74L8.39 16.92"
+                    + " M10.01 18.14L10.25 18.32 M11.58 17.15L11.76 16.92 M13.03 15.34L13.22 15.1"
+                    + " M14.5 13.5L15.42 9.75L20.16 5.01L22.99 7.84L18.25 12.58z"
+            ),
             [MenuIds.AltitudeMaintain] = Flight("M3 18l7-7 4 4 7-7 M15 8h6v6"),
             [MenuIds.AltitudeVfr] = Flight("M3 18l7-7 4 4 7-7 M15 8h6v6"),
             [MenuIds.SpeedAssign] = Flight(SpeedPath),

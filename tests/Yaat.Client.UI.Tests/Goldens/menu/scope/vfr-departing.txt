@@ -3,7 +3,8 @@ N304AB · C172 [disabled]
 Pattern exit · 1,500 ft · 90 kt · KOAK rwy 28R [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Vectors: heading.fly altitude.vfr | Pilot reports: approach.report-when | Pattern: pattern.make-left-traffic pattern.make-right-traffic
+strip row 1: Vectors: heading.fly heading.draw route.draw altitude.vfr | Pilot reports: approach.report-when
+strip row 2: Pattern: pattern.make-left-traffic pattern.make-right-traffic
 Ident alias:IDENT
 ---
 COMMANDS [disabled]

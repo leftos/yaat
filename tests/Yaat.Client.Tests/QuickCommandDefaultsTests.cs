@@ -461,6 +461,7 @@ public class QuickCommandDefaultsTests
     [InlineData(AircraftSituation.IfrArrival)]
     [InlineData(AircraftSituation.VfrFlightFollowing)]
     [InlineData(AircraftSituation.GoAround)]
+    [InlineData(AircraftSituation.VfrDeparting)]
     public void DrawHeading_IsListedRightAfterFlyHeading(AircraftSituation situation)
     {
         List<QuickCommandEntry> entries = [.. QuickCommandDefaults.For(situation)];
@@ -468,6 +469,66 @@ public class QuickCommandDefaultsTests
 
         Assert.True(fly >= 0, $"{situation} lists no Fly heading");
         Assert.Equal(new CatalogQuickCommandEntry(MenuIds.HeadingDraw, null), entries[fly + 1]);
+    }
+
+    /// <summary>
+    /// The Radar's Draw route… sits right after Draw heading… in the lists that carry them, and only there: the Pattern and
+    /// Final lists carry both rows VFR only, so an IFR aircraft in either does not get them.
+    /// </summary>
+    [Theory]
+    [InlineData(AircraftSituation.VfrFlightFollowing, null)]
+    [InlineData(AircraftSituation.VfrDeparting, null)]
+    [InlineData(AircraftSituation.VfrArrivalInbound, null)]
+    [InlineData(AircraftSituation.Pattern, MenuFlightRules.VfrOnly)]
+    [InlineData(AircraftSituation.Final, MenuFlightRules.VfrOnly)]
+    public void DrawRoute_IsListedRightAfterDrawHeading_InTheVfrLists(AircraftSituation situation, MenuFlightRules? rules)
+    {
+        List<QuickCommandEntry> entries = [.. QuickCommandDefaults.For(situation)];
+        int draw = entries.IndexOf(new CatalogQuickCommandEntry(MenuIds.HeadingDraw, rules));
+
+        Assert.True(draw >= 0, $"{situation} lists no Draw heading");
+        Assert.Equal(new CatalogQuickCommandEntry(MenuIds.RouteDraw, rules), entries[draw + 1]);
+    }
+
+    /// <summary>
+    /// A list with no Fly heading carries Draw heading… and Draw route… just before Altitude…, which stays just before Land:
+    /// VFR arrival inbound takes both under their catalog default, Pattern and Final VFR only.
+    /// </summary>
+    [Theory]
+    [InlineData(AircraftSituation.VfrArrivalInbound, null)]
+    [InlineData(AircraftSituation.Pattern, MenuFlightRules.VfrOnly)]
+    [InlineData(AircraftSituation.Final, MenuFlightRules.VfrOnly)]
+    public void DrawHeadingAndRoute_PrecedeAltitude_WhereTheListHasNoFlyHeading(AircraftSituation situation, MenuFlightRules? rules)
+    {
+        List<QuickCommandEntry> entries = [.. QuickCommandDefaults.For(situation)];
+        int altitude = entries.IndexOf(new CatalogQuickCommandEntry(MenuIds.AltitudeVfr, MenuFlightRules.VfrOnly));
+
+        Assert.True(altitude >= 2, $"{situation} lists no Altitude… after two rows");
+        Assert.Equal(new CatalogQuickCommandEntry(MenuIds.HeadingDraw, rules), entries[altitude - 2]);
+        Assert.Equal(new CatalogQuickCommandEntry(MenuIds.RouteDraw, rules), entries[altitude - 1]);
+    }
+
+    /// <summary>An IFR airborne list does not carry the Radar's Draw route… by default.</summary>
+    [Theory]
+    [InlineData(AircraftSituation.Departing)]
+    [InlineData(AircraftSituation.IfrEnroute)]
+    [InlineData(AircraftSituation.IfrArrival)]
+    [InlineData(AircraftSituation.GoAround)]
+    public void DrawRoute_IsAbsent_FromTheIfrAirborneLists(AircraftSituation situation) => Assert.DoesNotContain(MenuIds.RouteDraw, Ids(situation));
+
+    /// <summary>Draw route…'s glyph is the approved mock's (<c>docs/plans/canvases/yaat-4010-draw-route-glyph</c>, lane B), flight blue.</summary>
+    [Fact]
+    public void DrawRouteGlyph_MatchesTheApprovedMock()
+    {
+        QuickCommandGlyph glyph = Assert.IsType<QuickCommandGlyph>(QuickCommandGlyphs.For(MenuIds.RouteDraw));
+
+        Assert.Equal(
+            "M1.91 21.12L2.09 20.88 M3.38 19.31L3.57 19.08 M4.86 17.51L5.05 17.28 M6.33 15.71L6.52 15.47 M8.15 16.74L8.39 16.92"
+                + " M10.01 18.14L10.25 18.32 M11.58 17.15L11.76 16.92 M13.03 15.34L13.22 15.1"
+                + " M14.5 13.5L15.42 9.75L20.16 5.01L22.99 7.84L18.25 12.58z",
+            glyph.PathData
+        );
+        Assert.Equal(QuickCommandGlyphFamily.Flight, glyph.Family);
     }
 
     /// <summary>Draw heading…'s glyph is the approved mock's (<c>docs/plans/canvases/yaat-3863</c>, lane A1), flight blue.</summary>

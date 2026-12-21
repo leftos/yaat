@@ -11,6 +11,8 @@ Stop and go 28R alias:SG
 Low approach 28R alias:LA
 Go around 28R alias:GA
 VECTORS [disabled]
+Draw heading…
+Draw route…
 Altitude… alias:CM
   vfr altitude flyout
 PATTERN [disabled]

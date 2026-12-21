@@ -147,6 +147,12 @@ public static class MenuIds
     /// <summary>Draw the heading on the Radar: the heading vector, up and waiting for the click that sends it (<c>FH</c>).</summary>
     public const string HeadingDraw = "heading.draw";
 
+    /// <summary>
+    /// Draw the route on the Radar: route drawing armed, so the next left clicks place the waypoints the aircraft is sent
+    /// to (<c>DCTF</c>). Not the Ground view's taxi route (<see cref="GroundDrawTaxiRoute"/>).
+    /// </summary>
+    public const string RouteDraw = "route.draw";
+
     /// <summary>Turn left to a heading picked from the list (<c>TL</c>).</summary>
     public const string HeadingTurnLeft = "heading.turn-left";
 

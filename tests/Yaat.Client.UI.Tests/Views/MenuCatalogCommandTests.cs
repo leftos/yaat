@@ -177,6 +177,8 @@ public class MenuCatalogCommandTests
         MenuIds.HeadingFly,
         // Draw heading… sends nothing itself: it asks the host to start the vector; the test below clicks it.
         MenuIds.HeadingDraw,
+        // Draw route… sends nothing itself: it asks the host to start the Radar's route drawing; the test below clicks it.
+        MenuIds.RouteDraw,
         MenuIds.HeadingTurnLeft,
         MenuIds.HeadingTurnRight,
         MenuIds.HeadingTurnLeftDegrees,
@@ -290,6 +292,20 @@ public class MenuCatalogCommandTests
         Click(item);
 
         Assert.Equal([Callsign], host.DrawHeadingCallsigns);
+        Assert.Empty(host.Sent);
+    }
+
+    [AvaloniaFact]
+    public void DrawRoute_Click_AsksTheHostToDrawOnTheRadar_AndSendsNothing()
+    {
+        var host = new RecordingMenuHost("");
+        MenuItem item = Assert.IsType<MenuItem>(MenuCatalog.Get(MenuIds.RouteDraw).Build(new FakeMenuAircraft(), Context(), host));
+
+        Assert.Equal("Draw route…", item.Header);
+        Click(item);
+
+        Assert.Equal([Callsign], host.RadarDrawRouteCallsigns);
+        Assert.Empty(host.DrawRouteCallsigns);
         Assert.Empty(host.Sent);
     }
 

@@ -27,6 +27,12 @@ public class QuickCommandMigrationTests : IDisposable
     private static readonly QuickCommandEntry Acknowledge = Catalog(MenuIds.TrackAcknowledgePointout);
     private static readonly QuickCommandEntry IfrMaintain = new CatalogQuickCommandEntry(MenuIds.AltitudeMaintain, MenuFlightRules.IfrOnly);
     private static readonly QuickCommandEntry VfrAltitude = new CatalogQuickCommandEntry(MenuIds.AltitudeVfr, MenuFlightRules.VfrOnly);
+    private static readonly QuickCommandEntry HeadingFly = Catalog(MenuIds.HeadingFly);
+    private static readonly QuickCommandEntry DrawHeading = Catalog(MenuIds.HeadingDraw);
+    private static readonly QuickCommandEntry DrawRoute = Catalog(MenuIds.RouteDraw);
+    private static readonly QuickCommandEntry DrawHeadingVfr = new CatalogQuickCommandEntry(MenuIds.HeadingDraw, MenuFlightRules.VfrOnly);
+    private static readonly QuickCommandEntry DrawRouteVfr = new CatalogQuickCommandEntry(MenuIds.RouteDraw, MenuFlightRules.VfrOnly);
+    private static readonly string VfrAltitudeJson = $$"""{ "kind": "catalog", "catalogId": "{{MenuIds.AltitudeVfr}}", "flightRules": "VfrOnly" }""";
 
     public void Dispose() => ClearStoredQuickCommandLists();
 
@@ -68,7 +74,7 @@ public class QuickCommandMigrationTests : IDisposable
 
         Assert.Equal([SquawkNormal, Accept, Cancel, Acknowledge, HoldPosition], prefs.GetQuickCommandList(AircraftSituation.Taxiing));
         Assert.Equal(
-            [Accept, Cancel, Acknowledge, Catalog(MenuIds.TowerGoAround), VfrAltitude, Catalog(MenuIds.SquawkIdent)],
+            [Accept, Cancel, Acknowledge, Catalog(MenuIds.TowerGoAround), DrawHeadingVfr, DrawRouteVfr, VfrAltitude, Catalog(MenuIds.SquawkIdent)],
             prefs.GetQuickCommandList(AircraftSituation.Final)
         );
     }
@@ -123,10 +129,20 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [Catalog(MenuIds.TowerClearedToLand), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter), Catalog(MenuIds.SquawkIdent)],
+            [
+                Catalog(MenuIds.TowerClearedToLand),
+                DrawHeadingVfr,
+                DrawRouteVfr,
+                VfrAltitude,
+                Catalog(MenuIds.GroundLandHelicopter),
+                Catalog(MenuIds.SquawkIdent),
+            ],
             prefs.GetQuickCommandList(AircraftSituation.Pattern)
         );
-        Assert.Equal([Catalog(MenuIds.TowerGoAround), VfrAltitude, Catalog(MenuIds.SquawkIdent)], prefs.GetQuickCommandList(AircraftSituation.Final));
+        Assert.Equal(
+            [Catalog(MenuIds.TowerGoAround), DrawHeadingVfr, DrawRouteVfr, VfrAltitude, Catalog(MenuIds.SquawkIdent)],
+            prefs.GetQuickCommandList(AircraftSituation.Final)
+        );
     }
 
     /// <summary>A Maintain altitude the user restricted to VFR keeps its override, and the list gains no Altitude… after it.</summary>
@@ -161,7 +177,14 @@ public class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [Catalog(MenuIds.PatternFollow), VfrAltitude, Catalog(MenuIds.GroundLandHelicopter), Catalog(MenuIds.SquawkIdent)],
+            [
+                Catalog(MenuIds.PatternFollow),
+                DrawHeading,
+                DrawRoute,
+                VfrAltitude,
+                Catalog(MenuIds.GroundLandHelicopter),
+                Catalog(MenuIds.SquawkIdent),
+            ],
             prefs.GetQuickCommandList(AircraftSituation.VfrArrivalInbound)
         );
     }
@@ -232,6 +255,83 @@ public class QuickCommandMigrationTests : IDisposable
         );
     }
 
+    // --- v7 → v8: the Radar's Draw route in the VFR lists -----------------------------------------
+
+    /// <summary>
+    /// Each stored VFR list gains the rows its default gained, where the default has them: VFR flight following gains Draw
+    /// route after Draw heading; VFR departure gains both after Fly heading; Pattern gains both, VFR only, just before
+    /// Altitude…. An IFR list is untouched.
+    /// </summary>
+    [Fact]
+    public void V7StoredVfrLists_GainDrawRoute_AtTheirDefaultsPlace()
+    {
+        InjectLists(
+            7,
+            $$"""
+            {
+              "VfrFlightFollowing": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.HeadingDraw)}}, {{Json(MenuIds.NavigationDirectTo)}} ],
+              "VfrDeparting": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.NavigationOnCourse)}} ],
+              "Pattern": [ {{Json(MenuIds.TowerClearedToLand)}}, {{VfrAltitudeJson}}, {{Json(MenuIds.GroundLandHelicopter)}} ],
+              "IfrEnroute": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.HeadingDraw)}} ]
+            }
+            """
+        );
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal(
+            [HeadingFly, DrawHeading, DrawRoute, Catalog(MenuIds.NavigationDirectTo)],
+            prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
+        Assert.Equal(
+            [HeadingFly, DrawHeading, DrawRoute, Catalog(MenuIds.NavigationOnCourse)],
+            prefs.GetQuickCommandList(AircraftSituation.VfrDeparting)
+        );
+        Assert.Equal(
+            [Catalog(MenuIds.TowerClearedToLand), DrawHeadingVfr, DrawRouteVfr, VfrAltitude, Catalog(MenuIds.GroundLandHelicopter)],
+            prefs.GetQuickCommandList(AircraftSituation.Pattern)
+        );
+        Assert.Equal([HeadingFly, DrawHeading], prefs.GetQuickCommandList(AircraftSituation.IfrEnroute));
+        Assert.Equal(8, UserPreferences.CurrentPreferencesVersion);
+        Assert.Equal(8, StoredVersion());
+    }
+
+    /// <summary>
+    /// A VFR list that already holds Draw route… gains no second one: flight following, whose default gained only Draw route,
+    /// gains nothing; Final gains Draw heading, VFR only, just before it; a stored Pattern list gains both VFR only rows.
+    /// </summary>
+    [Fact]
+    public void V7StoredListAlreadyHoldingDrawRoute_GainsNoSecond()
+    {
+        InjectLists(
+            7,
+            $$"""
+            {
+              "VfrFlightFollowing": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.RouteDraw)}} ],
+              "Final": [ {{Json(MenuIds.RouteDraw)}}, {{VfrAltitudeJson}} ],
+              "Pattern": [ {{VfrAltitudeJson}} ]
+            }
+            """
+        );
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal([HeadingFly, DrawRoute], prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+        Assert.Equal([DrawHeadingVfr, DrawRoute, VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Final));
+        Assert.Equal([DrawHeadingVfr, DrawRouteVfr, VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Pattern));
+    }
+
+    /// <summary>A VFR flight following list with no Draw heading gains Draw route… after Fly heading.</summary>
+    [Fact]
+    public void V7StoredFlightFollowingWithoutDrawHeading_GainsDrawRouteAfterFlyHeading()
+    {
+        InjectLists(7, $$"""{ "VfrFlightFollowing": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.NavigationDirectTo)}} ] }""");
+
+        var prefs = new UserPreferences();
+
+        Assert.Equal([HeadingFly, DrawRoute, Catalog(MenuIds.NavigationDirectTo)], prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+    }
+
     // --- v5 → v6: the EuroScope-mode preference becomes the EuroScope profile ---------------------------
 
     /// <summary>
@@ -254,7 +354,7 @@ public class QuickCommandMigrationTests : IDisposable
             );
             JsonObject saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
             Assert.False(saved.ContainsKey("euroScopeMode"));
-            Assert.Equal(7, StoredVersion());
+            Assert.Equal(8, StoredVersion());
             Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
         }
         finally
@@ -301,7 +401,7 @@ public class QuickCommandMigrationTests : IDisposable
 
             Assert.All(ScopeProfileTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
             Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
-            Assert.Equal(7, StoredVersion());
+            Assert.Equal(8, StoredVersion());
         }
         finally
         {

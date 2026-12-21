@@ -558,6 +558,23 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     }
 
     /// <summary>
+    /// Starts drawing a route for <paramref name="callsign"/> on the Scope the menu opened on, else on the active Scope, else
+    /// the primary (<see cref="MainViewModel.OpenScope"/>), shown first (<see cref="MainViewModel.ShowScope"/>).
+    /// </summary>
+    public void EnterRadarDrawRoute(string callsign)
+    {
+        if (FindAircraft(callsign) is not { } ac)
+        {
+            Log.LogWarning("Draw route: {Callsign} is no longer in the aircraft list; no route drawing started", callsign);
+            return;
+        }
+
+        ScopeViewModel scope = (anchor.DataContext as ScopeViewModel) ?? main.OpenScope;
+        main.ShowScope(scope);
+        scope.EnterDrawRoute(ac.Callsign);
+    }
+
+    /// <summary>
     /// Shows the primary ground view (<see cref="MainViewModel.ShowPrimaryGroundView"/>), then starts drawing a tug move
     /// for <paramref name="callsign"/> on it.
     /// </summary>
