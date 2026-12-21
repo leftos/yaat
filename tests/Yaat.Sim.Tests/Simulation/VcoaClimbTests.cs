@@ -404,6 +404,100 @@ public sealed class VcoaClimbTests
         Assert.All(flight.Ceilings, c => Assert.Null(c));
     }
 
+    [Fact]
+    public void Boulder27_Piston_OrbitsTo4100_PositionsNorth_CrossesBldSoutheastBound()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA21", "KBVU", "27", "LYNSY", CruiseFt: 8_000));
+        Assert.Equal("BLD", phase.Legs[1].FixName);
+        Assert.Equal(150, phase.Legs[1].CrossingCourseMagnetic);
+
+        FixCrossing crossing = FlyUntilTheFixIsCrossed(engine, ac, phase, Arp("KBVU"), 4_100);
+
+        AssertCrossed(crossing, NmPerSm * 3, 4_100);
+        double bldLatitude = Assert.IsType<LatLon>(phase.Legs[1].FixPosition).Lat;
+        Assert.True(crossing.NorthmostLatitude > bldLatitude, $"never north of BLD ({crossing.NorthmostLatitude:F4} vs {bldLatitude:F4})");
+    }
+
+    [Fact]
+    public void Boulder27_Piston_With20KnotCrosswind_CrossesBldSoutheastBound_WithoutLooping()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 250, Speed = 20 }] };
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA25", "KBVU", "27", "LYNSY", CruiseFt: 8_000));
+
+        FixCrossing crossing = FlyUntilTheFixIsCrossed(engine, ac, phase, Arp("KBVU"), 4_100);
+
+        AssertCrossed(crossing, NmPerSm * 3, 4_100);
+        Assert.True(crossing.SetUpAfterLinedUp == 0, $"turned back to the set-up point on {crossing.SetUpAfterLinedUp} ticks after lining up");
+    }
+
+    [Fact]
+    public void Mojave22_CrossesWavorSouthwestBound()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA22", "KMHV", "22", "LHS", CruiseFt: 10_000));
+        Assert.Equal("WAVOR", phase.Legs[1].FixName);
+        Assert.Equal(203, phase.Legs[1].CrossingCourseMagnetic);
+
+        FixCrossing crossing = FlyUntilTheFixIsCrossed(engine, ac, phase, Arp("KMHV"), 5_500);
+
+        AssertCrossed(crossing, NmPerSm * 3, 5_500);
+    }
+
+    [Fact]
+    public void Steamboat14_FliesDirectToBqz_WithNoPositioning()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA23", "KSBS", "14", "SBURG", CruiseFt: 16_000));
+        Assert.Equal("BQZ", phase.Legs[1].FixName);
+        Assert.Equal(172, phase.Legs[1].CrossingCourseMagnetic);
+
+        FixCrossing crossing = FlyUntilTheFixIsCrossed(engine, ac, phase, Arp("KSBS"), 10_400);
+
+        AssertCrossed(crossing, NmPerSm * 3, 10_400);
+        Assert.True(crossing.SetUpTicks == 0, $"steered to the set-up point on {crossing.SetUpTicks} ticks of the crossing leg");
+    }
+
+    [Fact]
+    public void SnapshotInTheCrossing_RestoresAndCrossesAsATwin()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA24", "KBVU", "27", "LYNSY", CruiseFt: 8_000));
+        SimulationEngine twinEngine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState twin, DepartureProcedurePhase twinPhase) = Install(twinEngine, new VcoaCase("VCA24", "KBVU", "27", "LYNSY", CruiseFt: 8_000));
+        for (int second = 0; phase.ActiveLegIndex < 1; second++)
+        {
+            engine.TickOneSecond();
+            twinEngine.TickOneSecond();
+            Assert.True((second < MaxSeconds) && (phase.Status == PhaseStatus.Active), "setup: the procedure never reached the crossing leg");
+        }
+
+        for (int second = 0; second < 30; second++)
+        {
+            engine.TickOneSecond();
+            twinEngine.TickOneSecond();
+        }
+
+        Assert.True((phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 1), "setup: the crossing leg ended before the snapshot");
+        string json = JsonSerializer.Serialize(phase.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.Contains("CrossingCourseMagnetic", json, StringComparison.Ordinal);
+        DepartureProcedurePhaseDto dto = Assert.IsType<DepartureProcedurePhaseDto>(
+            JsonSerializer.Deserialize<DepartureProcedurePhaseDto>(json, RecordingJsonOptions.Default)
+        );
+        var restored = DepartureProcedurePhase.FromSnapshot(dto);
+        PhaseList phases = Assert.IsType<PhaseList>(ac.Phases);
+        phases.Phases[phases.Phases.IndexOf(phase)] = restored;
+
+        int restoredDone = FlyToCompletion(engine, ac, restored);
+        int twinDone = FlyToCompletion(twinEngine, twin, twinPhase);
+
+        Assert.Equal(twinDone, restoredDone);
+        double apartFt = GeoMath.DistanceNm(ac.Position, twin.Position) * FeetPerNm;
+        Assert.True(apartFt <= 1, $"the restored run ended {apartFt:F2} ft from its twin");
+        Assert.True(Math.Abs(ac.Altitude - twin.Altitude) <= 1, $"the restored run ended at {ac.Altitude:F1} ft, its twin at {twin.Altitude:F1} ft");
+    }
+
     private static DepartureProcedurePhaseDto Dto(DepartureProcedurePhase phase) => Assert.IsType<DepartureProcedurePhaseDto>(phase.ToSnapshot());
 
     /// <summary>Flies until the aircraft leaves the orbit for the field, the leg still the first and active.</summary>
@@ -562,6 +656,115 @@ public sealed class VcoaClimbTests
 
         Assert.Fail($"hung: the procedure never ended (alt={ac.Altitude:F0})");
         return MaxSeconds;
+    }
+
+    /// <summary>
+    /// Where a VCOA's crossing leg (the second) sequenced and what the flight to it did: the distance from the fix of the track flown
+    /// on the sequencing tick, the true track and altitude on that tick, the course the crossing is judged on (true), the farthest the
+    /// aircraft flew from the airport below the VCOA altitude, the northmost latitude on the crossing leg, the crossing-leg ticks the
+    /// steering chose the set-up point (not lined up, <see cref="VcoaClimbSteering.LinedUp"/>), and those after the first lined-up tick.
+    /// </summary>
+    private sealed record FixCrossing(
+        double SequencingNm,
+        double TrueTrack,
+        double AltitudeFt,
+        double CourseTrue,
+        double FarthestBelowNm,
+        double NorthmostLatitude,
+        int SetUpTicks,
+        int SetUpAfterLinedUp
+    );
+
+    /// <summary>
+    /// Flies until the crossing leg (the second) sequences or the procedure ends, reading on each crossing-leg tick whether the
+    /// steering chose the set-up point, judged on the state the phase steered from (the engine moves the aircraft before its phases
+    /// tick), and the farthest from <paramref name="arp"/> below <paramref name="altitudeFt"/>.
+    /// </summary>
+    private FixCrossing FlyUntilTheFixIsCrossed(
+        SimulationEngine engine,
+        AircraftState ac,
+        DepartureProcedurePhase phase,
+        LatLon arp,
+        double altitudeFt
+    )
+    {
+        ProcedureLeg leg = phase.Legs[1];
+        LatLon fix = Assert.IsType<LatLon>(leg.FixPosition);
+        double courseMagnetic = Assert.IsType<double>(leg.CrossingCourseMagnetic);
+        (double farthest, double northmost, int setUp, int setUpAfter, bool linedUpOnce) = (0.0, -90.0, 0, 0, false);
+        for (int second = 0; second < MaxSeconds * 2; second++)
+        {
+            LatLon before = ac.Position;
+            engine.TickOneSecond();
+            farthest = (ac.Altitude < altitudeFt) ? Math.Max(farthest, GeoMath.DistanceNm(ac.Position, arp)) : farthest;
+            double courseTrue = new MagneticHeading(courseMagnetic).ToTrue(ac.Declination).Degrees;
+            if ((phase.Status != PhaseStatus.Active) || (phase.ActiveLegIndex > 1))
+            {
+                var crossing = new FixCrossing(
+                    SegmentDistanceNm(fix, before, ac.Position),
+                    ac.TrueTrack.Degrees,
+                    ac.Altitude,
+                    courseTrue,
+                    farthest,
+                    northmost,
+                    setUp,
+                    setUpAfter
+                );
+                _output.WriteLine(
+                    $"{leg.FixName} crossed at t={second}: {crossing.SequencingNm:F2} nm at sequencing, track {crossing.TrueTrack:F0}T "
+                        + $"(course {courseTrue:F0}T), {crossing.AltitudeFt:F0} ft; farthest below {altitudeFt:F0} ft {farthest:F2} nm; "
+                        + $"set-up ticks {setUp}, after lined up {setUpAfter}"
+                );
+                return crossing;
+            }
+
+            if (phase.ActiveLegIndex == 1)
+            {
+                northmost = Math.Max(northmost, ac.Position.Lat);
+                bool linedUp = VcoaClimbSteering.LinedUp(ac, fix, courseTrue);
+                setUp += linedUp ? 0 : 1;
+                setUpAfter += ((!linedUp) && linedUpOnce) ? 1 : 0;
+                linedUpOnce |= linedUp;
+            }
+        }
+
+        Assert.Fail($"hung: {leg.FixName} never crossed (alt={ac.Altitude:F0}, leg {phase.ActiveLegIndex})");
+        return new FixCrossing(0, 0, 0, courseMagnetic, farthest, northmost, setUp, setUpAfter);
+    }
+
+    /// <summary>
+    /// The crossing within 0.5 NM of the fix on the sequencing tick, on a track within 45 degrees of the course after it (so never on
+    /// a pass the other way), at or above <paramref name="altitudeFt"/>, with the climb below it within <paramref name="limitNm"/> of
+    /// the airport.
+    /// </summary>
+    private static void AssertCrossed(FixCrossing crossing, double limitNm, double altitudeFt)
+    {
+        Assert.True(crossing.SequencingNm < CrossingRadiusNm, $"sequenced {crossing.SequencingNm:F2} nm from the fix");
+        Assert.True(
+            GeoMath.AbsBearingDifference(crossing.TrueTrack, crossing.CourseTrue) <= 45,
+            $"crossed on track {crossing.TrueTrack:F0}T, course {crossing.CourseTrue:F0}T"
+        );
+        Assert.True(crossing.AltitudeFt >= altitudeFt, $"crossed at {crossing.AltitudeFt:F0} ft");
+        Assert.True(crossing.FarthestBelowNm <= limitNm, $"flew {crossing.FarthestBelowNm:F2} nm from the field below {altitudeFt:F0}");
+        Assert.True(crossing.SetUpAfterLinedUp == 0, $"turned back to the set-up point on {crossing.SetUpAfterLinedUp} ticks after lining up");
+    }
+
+    /// <summary>
+    /// Distance in NM from <paramref name="point"/> to the segment <paramref name="start"/> to <paramref name="end"/>.
+    /// </summary>
+    private static double SegmentDistanceNm(LatLon point, LatLon start, LatLon end)
+    {
+        double lengthNm = GeoMath.DistanceNm(start, end);
+        if (lengthNm <= 0.0)
+        {
+            return GeoMath.DistanceNm(point, start);
+        }
+
+        var track = new TrueHeading(GeoMath.BearingTo(start, end));
+        double alongNm = GeoMath.AlongTrackDistanceNm(point, start, track);
+        return ((alongNm >= 0.0) && (alongNm <= lengthNm))
+            ? Math.Abs(GeoMath.SignedCrossTrackDistanceNm(point, start, track))
+            : Math.Min(GeoMath.DistanceNm(point, start), GeoMath.DistanceNm(point, end));
     }
 
     /// <summary>Whether <paramref name="position"/> is within 0.5 NM of the airport reference point or over one of its runways.</summary>

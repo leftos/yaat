@@ -114,7 +114,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "CVO",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": null
+        }
       },
       "notes": []
     },
@@ -226,7 +233,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "CVO",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": null
+        }
       },
       "notes": []
     },
@@ -338,7 +352,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "CVO",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": null
+        }
       },
       "notes": []
     },
@@ -450,7 +471,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "CVO",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": null
+        }
       },
       "notes": []
     }

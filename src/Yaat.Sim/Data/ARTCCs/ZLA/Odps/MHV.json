@@ -140,7 +140,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "WAVOR",
+          "navaid": "LHS",
+          "radial": 23,
+          "dme": 29,
+          "course": 203
+        }
       },
       "notes": []
     },
@@ -249,7 +256,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "WAVOR",
+          "navaid": "LHS",
+          "radial": 23,
+          "dme": 29,
+          "course": 203
+        }
       },
       "notes": []
     },
@@ -358,7 +372,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "WAVOR",
+          "navaid": "LHS",
+          "radial": 23,
+          "dme": 29,
+          "course": 203
+        }
       },
       "notes": []
     }

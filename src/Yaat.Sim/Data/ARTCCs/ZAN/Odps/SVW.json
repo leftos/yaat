@@ -78,7 +78,8 @@
             "vcoa_remain_within": "Remain within 3 NM of Sparrevohn LRRS during climb in visual conditions"
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "remainWithinNm": 3.0
       },
       "notes": [
         {

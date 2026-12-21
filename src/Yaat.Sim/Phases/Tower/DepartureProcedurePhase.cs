@@ -918,8 +918,9 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
     /// <summary>
     /// Flies a <see cref="ProcedureLegType.ClimbOverAirport"/> leg (<see cref="VcoaClimbSteering"/>): the orbit over the field, its
-    /// centre fixed when the leg first ticks, until the aircraft leaves it at the leg's altitude for the field; true on the crossing
-    /// of the field, so the leg sequences. Once it leaves the orbit for the field it flies to cross it until the leg ends, never back
+    /// centre fixed when the leg first ticks, until the aircraft leaves it at the leg's altitude for the field, or for the navaid or
+    /// fix the VCOA crosses off the field (<see cref="LeavesForTheFix"/>); true on the crossing of the field or on leaving for the
+    /// fix, so the leg sequences. Once it leaves the orbit for the field it flies to cross it until the leg ends, never back
     /// to the orbit.
     /// </summary>
     /// <exception cref="InvalidOperationException">The leg has no airport, airport position, orbit radius, turn or altitude.</exception>
@@ -931,6 +932,11 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             centre = VcoaClimbSteering.OrbitCentre(arp, radiusNm, turn, VcoaClimbSteering.TrackOverFieldTrue(leg, ctx.Aircraft));
             _vcoaOrbitCentre = centre;
             VcoaClimbSteering.LogClimbStart(ctx, airport, leg, radiusNm);
+        }
+
+        if (LeavesForTheFix(ctx, leg))
+        {
+            return true;
         }
 
         if ((!_vcoaCrossing) && (!VcoaClimbSteering.LeavesOrbit(ctx.Aircraft, leg, arp)))
@@ -954,6 +960,25 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             return false;
         }
 
+        EndVcoaClimb(ctx);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the aircraft leaves the orbit for the navaid or fix the VCOA crosses off the field: the next leg is that crossing
+    /// (<see cref="VcoaClimbSteering.IsVcoaCrossing"/>) and the aircraft is at or above the leg's altitude; the climb then ends here
+    /// (<see cref="EndVcoaClimb"/>) and the leg sequences, with no crossing of the field. False otherwise, for the orbit and the
+    /// field crossing to go on as before.
+    /// </summary>
+    private bool LeavesForTheFix(PhaseContext ctx, ProcedureLeg leg)
+    {
+        bool crossingNext = (_legIndex + 1 < Legs.Count) && VcoaClimbSteering.IsVcoaCrossing(Legs[_legIndex + 1]);
+        if ((!crossingNext) || (leg.TargetAltitudeFt is not { } target) || (ctx.Aircraft.Altitude < target))
+        {
+            return false;
+        }
+
+        VcoaClimbSteering.LogLeavingForTheFix(ctx, Legs[_legIndex + 1]);
         EndVcoaClimb(ctx);
         return true;
     }

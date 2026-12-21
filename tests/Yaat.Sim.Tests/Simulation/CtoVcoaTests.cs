@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -581,5 +582,178 @@ public class CtoVcoaTests
         Assert.Equal(ProcedureLegType.ClimbOverAirport, Legs(ac)[0].Type);
         Assert.Contains("STW", Climb(ac).DepartureRoute.Select(t => t.Name));
         Assert.DoesNotContain(capture.Warnings, w => w.Contains("VCOA", StringComparison.Ordinal));
+    }
+
+    // A VCOA over a navaid or fix off the field climbs over the airport, then crosses the fix on the published course.
+
+    /// <summary>The climb over the airport to the altitude with no crossing course of its own, then the crossing of the fix.</summary>
+    private static void AssertCrossing(List<ProcedureLeg> legs, int altitudeFt, string fix, double courseMagnetic)
+    {
+        Assert.Equal(altitudeFt, legs[0].TargetAltitudeFt);
+        Assert.Null(legs[0].CrossingCourseMagnetic);
+        Assert.Equal((ProcedureLegType.DirectToFix, fix), (legs[1].Type, legs[1].FixName));
+        Assert.Equal(
+            (CifpAltitudeRestrictionType.AtOrAbove, altitudeFt),
+            (legs[1].AltitudeRestriction?.Type, legs[1].AltitudeRestriction?.Altitude1Ft)
+        );
+        Assert.Equal(courseMagnetic, legs[1].CrossingCourseMagnetic);
+    }
+
+    [Fact]
+    public void Boulder27_ClimbsTo4100_CrossesBldOn150_ThenCfLynsy()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KBVU", "I S P 27 LYNSY"), "CTO VCOA27", null);
+
+        AssertCrossing(legs, 4_100, "BLD", 150);
+        Assert.Equal((ProcedureLegType.CourseToFix, "LYNSY"), (legs[2].Type, legs[2].FixName));
+    }
+
+    [Fact]
+    public void Mojave22_ClimbsTo5500_CrossesWavorOn203_ThenCfLhs()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KMHV", "I S P 22 LHS"), "CTO VCOA22", 8_000);
+
+        AssertCrossing(legs, 5_500, "WAVOR", 203);
+        Assert.Equal((ProcedureLegType.CourseToFix, "LHS"), (legs[2].Type, legs[2].FixName));
+    }
+
+    [Fact]
+    public void Steamboat14_ClimbsTo10400_CrossesBqzOn172_ThenCfAndHoldAtSburg()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KSBS", "I S P 14 SBURG"), "CTO VCOA14", 14_000);
+
+        AssertCrossing(legs, 10_400, "BQZ", 172);
+        Assert.Equal((ProcedureLegType.CourseToFix, "SBURG"), (legs[2].Type, legs[2].FixName));
+        Assert.Equal((ProcedureLegType.HoldToAltitude, "SBURG"), (legs[3].Type, legs[3].FixName));
+    }
+
+    [Fact]
+    public void Butte15_ClimbsTo8900_CrossesMarrgOn277_ThenCfAndHoldAtCpn()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KBTM", "I S P 15 CPN"), "CTO VCOA15", 11_000);
+
+        AssertCrossing(legs, 8_900, "MARRG", 277);
+        Assert.Equal((ProcedureLegType.CourseToFix, "CPN"), (legs[2].Type, legs[2].FixName));
+        Assert.Equal((ProcedureLegType.HoldToAltitude, "CPN"), (legs[3].Type, legs[3].FixName));
+    }
+
+    [Fact]
+    public void Lanai3_ClimbsTo3700_CrossesLnyEastbound()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("PHNY", "I S P 3 MKK"), "CTO VCOA3", null);
+
+        Assert.Equal(2, legs.Count);
+        AssertCrossing(legs, 3_700, "LNY", 90);
+    }
+
+    [Theory]
+    [InlineData("KBKE", "13", "BKE", 10_000)]
+    [InlineData("KCVO", "17", "UBG", null)]
+    public void OnFieldNavaid_ClimbsOverTheAirport_WithNoCrossingLeg(string airport, string runway, string route, int? altitude)
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn(airport, $"I S P {runway} {route}"), $"CTO VCOA{runway}", altitude);
+
+        Assert.DoesNotContain(legs, l => l.CrossingCourseMagnetic is not null);
+        Assert.DoesNotContain(legs, l => l.Type == ProcedureLegType.DirectToFix);
+    }
+
+    [Fact]
+    public void Vandenberg30_IsClearedToRemainWithinThePublished4Miles_AndReadsItBack()
+    {
+        AircraftState ac = Spawn("KVBG", "I S P 30 GVO");
+
+        CommandResult result = Cto(ac, "CTO VCOA30", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(
+            $"Cleared for takeoff runway 30, climb in visual conditions over the airport, remain within 4 miles of {AirportOf(ac)} during the climb",
+            result.Message
+        );
+        Assert.Equal(4.0, Legs(ac)[0].RemainWithinNm);
+        PilotSpeechText readback = ReadbackOf(ac, "CTO VCOA30");
+        Assert.Contains($", remain within 4 miles of {AirportOf(ac)} during the climb", readback.Terminal);
+        Assert.Contains($", remain within four miles of {PhraseologyVerbalizer.SpellAirportName(AirportOf(ac))} during the climb", readback.Tts);
+    }
+
+    [Fact]
+    public void Sparrevohn17_LegLimitIs3Nm_Not2_607()
+    {
+        AircraftState ac = Spawn("PASV", "I S P 17 MCG");
+
+        List<ProcedureLeg> legs = AssertFlies(ac, "CTO VCOA17", null);
+
+        Assert.Equal(3.0, legs[0].RemainWithinNm);
+        AircraftCategory category = AircraftCategorization.Categorize(ac.AircraftType);
+        Assert.Equal(VcoaClimbSteering.OrbitRadiusNm(ac.AircraftType, category, 3_600, 3.0), legs[0].OrbitRadiusNm);
+    }
+
+    [Fact]
+    public void Vandenberg30_B738_With50KnotWind_IsCleared()
+    {
+        AircraftState ac = Spawn("KVBG", "I L J 30 GVO B738");
+        var weather = new WeatherProfile { Metars = ["KVBG 191853Z 30050KT 10SM CLR 10/M01 A3000"] };
+
+        CommandResult result = Send(ac, "CTO VCOA30", null, weather);
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void Btm15_Offer_MatchesDispatch()
+    {
+        AircraftState ac = Spawn("KBTM", "I S P 15 CPN");
+
+        VcoaCheck offered = OdpAvailability.Vcoa(OdpRequest.From(ac), "15");
+
+        // past the crossing of MARRG, the offer (no altitude assigned) stops where dispatch with none does: no MEA/MCA for the route
+        Assert.Equal("VCOA: climb over MARRG to 8900", $"VCOA: climb over {offered.Airport} to {offered.AtOrAbove}");
+        string expected =
+            "The runway 15 VCOA at BTM climbs to the MEA/MCA at CPN for the route of flight, and no MEA/MCA is known for the filed route from CPN";
+        Assert.Equal(expected, offered.Refusal);
+        Assert.Equal(expected, Cto(ac, "CTO VCOA15", null).Message);
+    }
+
+    [Fact]
+    public void VcoaCrossFixes_ResolveInNavData_OffTheFieldOrOnIt()
+    {
+        Assert.True(CrossFixDistanceNm("PHNY", "3") > 1.0);
+        Assert.True(CrossFixDistanceNm("KBTM", "15") > VcoaClimbSteering.CrossingRadiusNm);
+        Assert.True(CrossFixDistanceNm("KMHV", "22") > VcoaClimbSteering.CrossingRadiusNm);
+        Assert.True(CrossFixDistanceNm("KBKE", "8") < VcoaClimbSteering.CrossingRadiusNm);
+        Assert.True(CrossFixDistanceNm("KCVO", "17") < VcoaClimbSteering.CrossingRadiusNm);
+    }
+
+    private static double CrossFixDistanceNm(string airport, string runway)
+    {
+        OdpVcoaEntry vcoa = Assert.IsType<OdpVcoaEntry>(
+            NavigationDatabase.Instance.Odps.For(airport)?.ClausesFor(runway).First(c => c.Vcoa is not null).Vcoa
+        );
+        OdpVcoaOverEntry over = Assert.IsType<OdpVcoaOverEntry>(vcoa.Over);
+        LatLon fix = Assert.IsType<LatLon>(OdpRouteResolver.OverFixPosition(over));
+        (double Lat, double Lon) arp = Assert.IsType<(double Lat, double Lon)>(NavigationDatabase.Instance.GetAirportPosition(airport));
+        return GeoMath.DistanceNm(new LatLon(arp.Lat, arp.Lon), fix);
+    }
+
+    [Fact]
+    public void VcoaCrossing_OfAFixNotInNavData_IsRefused()
+    {
+        var vcoa = new OdpVcoaEntry
+        {
+            Over = new OdpVcoaOverEntry { Ident = "QQQQQ", Course = 150 },
+        };
+
+        string? refusal = OdpRouteResolver.RefuseVcoaCrossing("KBVU", vcoa, new OdpRouteResolver.OdpPlace("KBVU", "27"));
+
+        Assert.Equal("The runway 27 VCOA at KBVU crosses QQQQQ, which YAAT cannot find in its navigation data", refusal);
+    }
+
+    [Fact]
+    public void VcoaCrossing_OffTheFieldInNoPublishedDirection_IsRefused()
+    {
+        var vcoa = new OdpVcoaEntry { Over = new OdpVcoaOverEntry { Ident = "BLD" } };
+
+        string? refusal = OdpRouteResolver.RefuseVcoaCrossing("KBVU", vcoa, new OdpRouteResolver.OdpPlace("KBVU", "27"));
+
+        Assert.Equal("The runway 27 VCOA at KBVU needs a crossing of BLD in no published direction, which YAAT does not fly yet", refusal);
     }
 }

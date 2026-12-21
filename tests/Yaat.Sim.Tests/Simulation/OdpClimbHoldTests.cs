@@ -428,6 +428,28 @@ public sealed class OdpClimbHoldTests
     }
 
     [Fact]
+    public void ProcedureLegDto_RoundTripsAVcoaCrossingLeg()
+    {
+        var crossing = new ProcedureLeg
+        {
+            Type = ProcedureLegType.DirectToFix,
+            FixName = "BLD",
+            FixPosition = new LatLon(35.9956, -114.8636),
+            AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 4100),
+            CrossingCourseMagnetic = 150,
+        };
+
+        string json = JsonSerializer.Serialize(crossing.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(json, RecordingJsonOptions.Default)!);
+
+        Assert.Equal(ProcedureLegType.DirectToFix, restored.Type);
+        Assert.Equal("BLD", restored.FixName);
+        Assert.Equal(150, restored.CrossingCourseMagnetic);
+        Assert.True(VcoaClimbSteering.IsVcoaCrossing(restored));
+        Assert.Equal(json, JsonSerializer.Serialize(restored.ToSnapshot(), RecordingJsonOptions.Default));
+    }
+
+    [Fact]
     public void ProcedureLeg_CopyConstructor_KeepsEveryField()
     {
         var leg = new ProcedureLeg

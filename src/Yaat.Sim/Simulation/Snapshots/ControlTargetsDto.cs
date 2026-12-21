@@ -203,7 +203,10 @@ public sealed class ProcedureLegDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RemainWithinNm { get; init; }
 
-    /// <summary>A climb-over-airport leg's published crossing course, magnetic degrees; written only when set.</summary>
+    /// <summary>
+    /// A climb-over-airport leg's published crossing course, or a VCOA crossing leg's (a direct-to-fix leg) course after its fix,
+    /// magnetic degrees; written only when set.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? CrossingCourseMagnetic { get; init; }
 

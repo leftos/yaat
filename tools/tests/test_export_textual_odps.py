@@ -768,3 +768,51 @@ def test_a_radial_in_a_branch_named_by_a_direction_is_not_judged(lookup: nasr.Na
         "climb heading 258\u00b0 to 6000 before proceeding on course."
     )
     assert _branch_courses(text, lookup) == [(10, 10)]
+
+
+# --- the point a VCOA climbs to cross, and its published remain-within ---------------------------
+
+
+class _Positions:
+    """A lookup stub: the airport at the origin and the named navaids and fixes at the given positions."""
+
+    def __init__(self, navaids: dict[str, nasr.Position], fixes: dict[str, nasr.Position]) -> None:
+        self._navaids = navaids
+        self._fixes = fixes
+
+    def airport_position(self, ident: str) -> nasr.Position | None:
+        return (0.0, 0.0) if ident == "APT" else None
+
+    def navaid_position(self, ident: str, near: nasr.Position) -> nasr.Position | None:
+        return self._navaids.get(ident)
+
+    def fix_position(self, ident: str, near: nasr.Position) -> nasr.Position | None:
+        return self._fixes.get(ident) or self._navaids.get(ident)
+
+
+_OVER_LOOKUP = _Positions({"BLD": (0.05, 0.0), "CVO": (0.0, 0.004)}, {"WAVOR": (0.0, -0.05), "MARRG": (0.0, -0.03)})
+
+
+def _vcoa(airport: str, *courses: int) -> dict[str, Any]:
+    return {"airport": airport, "legs": [{"course": course} for course in courses], "notes": []}
+
+
+@pytest.mark.parametrize(
+    ("airport", "courses", "over"),
+    [
+        ("WAVOR (LHS 023/29 DME)", [203], {"ident": "WAVOR", "navaid": "LHS", "radial": 23, "dme": 29, "course": 203}),
+        ("BLD VORTAC", [150], {"ident": "BLD", "navaid": None, "radial": None, "dme": None, "course": 150}),
+        ("CVO VOR/ DME", [], {"ident": "CVO", "navaid": None, "radial": None, "dme": None, "course": None}),
+        ("MARRG", [277, 277], {"ident": "MARRG", "navaid": None, "radial": None, "dme": None, "course": 277}),
+        ("Castle", [], None),
+    ],
+    ids=["WAVOR-frd", "BLD-VORTAC", "CVO-VOR-DME", "MARRG-fix", "Castle-airport"],
+)
+def test_vcoa_over_reads_the_navaid_or_fix_the_vcoa_crosses(airport: str, courses: list[int], over: dict[str, Any] | None) -> None:
+    assert odp_export.vcoa_over(_vcoa(airport, *courses), "APT", _OVER_LOOKUP) == over
+
+
+def test_remain_within_nm_reads_the_vandenberg_note() -> None:
+    notes = [{"vcoa_atc_approval": True}, {"vcoa_remain_within": "Remain within 4 NM of Vandenberg airport during climb in visual conditions"}]
+    vandenberg_nm = 4.0
+    assert odp_export.remain_within_nm(notes) == vandenberg_nm

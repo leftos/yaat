@@ -239,7 +239,7 @@ Once "for climb in visual conditions ... cross X at or above ALT" opens, the wor
 
 A VCOA with no legs of its own whose words end "before proceeding on course" shares that with an IFR path that has legs and no on-course of its own (`... to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course`).
 
-A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) holds at that navaid. The VCOA section's text is coded the same way.
+A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) crosses and holds at that navaid. The VCOA section's text is coded the same way.
 
 A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900).
 
@@ -323,9 +323,11 @@ d is the signed turn from that heading to the coded course, -180 to +180, positi
 
 A procedure keeps the clause's `runway`, `text`, `status`, `guards`, `unparsed` and `legs`, adds `textHash` (the SHA-256 of `text`), and moves the notes the sim flies onto fields:
 
-`onCourse`, `onCourseTurn`, `onCourseDirection`, `headingRange`, `headingRangeAlternatives`, `assignedHeading`, `referral` (`{name, sidId}`), `notAuthorised` (`{reason}`), `orNextClause`, `alternatives`, `alternativeFixes`, `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` and `vcoa`. The `vcoa` object is `{airport, atOrAbove, crossDirection, minimums, text, legs, onCourse, notes, unparsed}`:
+`onCourse`, `onCourseTurn`, `onCourseDirection`, `headingRange`, `headingRangeAlternatives`, `assignedHeading`, `referral` (`{name, sidId}`), `notAuthorised` (`{reason}`), `orNextClause`, `alternatives`, `alternativeFixes`, `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` and `vcoa`. The `vcoa` object is `{airport, atOrAbove, crossDirection, over, remainWithinNm, minimums, text, legs, onCourse, notes, unparsed}`:
 
 `crossDirection` is the compass word the text gives for crossing the airport (`eastbound`, `south-westbound`) or `null`, `minimums` is `{ceilingFt, visibilitySm}`, the VCOA minimums of the runway's own text (a minimums phrase written after "for climb in visual conditions" ends at punctuation or the end, or before "for", "or", "remain" or "and"), else an "All runways" entry, else the minimums in the runway's VCOA paragraph.
+
+`over` is `{ident, navaid, radial, dme, course}`, the navaid or fix a VCOA crosses when `airport` names one ("BLD VORTAC", "MARRG", "WAVOR (LHS 023/29 DME)") and NASR knows the ident near the airport: `navaid`, `radial` and `dme` only when the text defines the fix from a navaid, and `course` the magnetic course of the VCOA's first leg after it. `remainWithinNm` is the NM a `vcoa_remain_within` note publishes ("Remain within 4 NM"). Each is written only when the data has it.
 
 A runway with its own non-VCOA entry and nothing else gets none; for an ALL clause or a runway with no entry, the airport's VCOA minimums when every runway that publishes them agrees.
 

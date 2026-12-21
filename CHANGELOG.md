@@ -5,6 +5,7 @@
 ### Added
 
 - A departure reaching an obstacle departure's crossing fix too low climbs in a hold there, telling the RPO as it enters and leaves.
+- CTO VCOA{rwy} crosses the navaid or fix a VCOA names after the climb over the airport, and keeps a VCOA's published remain-within distance.
 - A pilot cleared to climb above its type's ceiling answers "unable, maximum altitude" and the whole transmission is refused.
 - CTO ODP{rwy} and VCOA{rwy} fly obstacle departures' speed limits, climb holds, MEA climbs, sector altitudes, airway intercepts, branches, gradients and turns, refusing unflyable types.
 - A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.

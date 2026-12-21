@@ -540,6 +540,66 @@ def vcoa_record(vcoa: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+OVER_RE = re.compile(
+    r"^(?P<ident>[A-Z0-9]{2,5})(?:\s+(?:VORTAC|VOR\s*/\s*DME|VOR|TACAN|NDB|LOM|INT))?"
+    r"(?:\s*\((?P<nav>[A-Z0-9]{2,4})\s+(?P<radial>\d{3})\s*/\s*(?P<dme>\d+(?:\.\d+)?)\s*DME\))?$"
+)  # what `vcoa.airport` names when the VCOA crosses a navaid or fix: "MARRG", "BLD VORTAC", "WAVOR (LHS 023/29 DME)"
+REMAIN_WITHIN_RE = re.compile(r"remain\s+within\s+(?P<nm>\d+(?:\.\d+)?)\s*NM", re.IGNORECASE)
+
+
+def _number(text: str) -> int | float:
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def vcoa_over(vcoa: dict[str, Any], airport: str | None, lookup: nasr.Nasr | None) -> dict[str, Any] | None:
+    """The navaid or fix a VCOA climbs to cross, when `vcoa.airport` names one and NASR knows its ident near the airport.
+
+    Args:
+        vcoa: The VCOA record, its legs' courses checked.
+        airport: The departure airport's FAA ident; its position picks among same-ident navaids and fixes.
+        lookup: The NASR tables; without them there is nothing to look up.
+
+    Returns:
+        `{ident, navaid, radial, dme, course}`: the radial and DME of a fix the text defines from a navaid, and the course of
+        the VCOA's first leg (None when it has no legs); None when the text names an airport or NASR does not know the ident.
+    """
+    found = OVER_RE.match((vcoa["airport"] or "").strip())
+    if (found is None) or (lookup is None) or (airport is None):
+        return None
+    airport_at = lookup.airport_position(airport)
+    ident = found["ident"]
+    if (airport_at is None) or ((lookup.navaid_position(ident, airport_at) or lookup.fix_position(ident, airport_at)) is None):
+        return None
+    legs = vcoa["legs"]
+    return {
+        "ident": ident,
+        "navaid": found["nav"],
+        "radial": None if found["radial"] is None else int(found["radial"]),
+        "dme": None if found["dme"] is None else _number(found["dme"]),
+        "course": legs[0]["course"] if legs else None,
+    }
+
+
+def remain_within_nm(notes: Sequence[dict[str, Any]]) -> float | None:
+    """The distance in NM the VCOA's `vcoa_remain_within` note publishes ("Remain within 4 NM of ..."); None without one."""
+    note = _first(notes, "vcoa_remain_within")
+    found = REMAIN_WITHIN_RE.search(note) if isinstance(note, str) else None
+    return None if found is None else float(found["nm"])
+
+
+def vcoa_crossing_fields(vcoa: dict[str, Any], airport: str | None, lookup: nasr.Nasr | None) -> dict[str, Any]:
+    """The VCOA's `over` (`vcoa_over`) and `remainWithinNm` (`remain_within_nm`), each only when the data has it."""
+    fields: dict[str, Any] = {}
+    over = vcoa_over(vcoa, airport, lookup)
+    if over is not None:
+        fields["over"] = over
+    within = remain_within_nm(vcoa["notes"])
+    if within is not None:
+        fields["remainWithinNm"] = within
+    return fields
+
+
 def _not_authorised(notes: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     if not any(_values(notes, "not_authorised")):
         return None
@@ -631,6 +691,7 @@ def procedure_record(
     fill_hold_courses(legs)
     if vcoa is not None:
         fill_hold_courses(vcoa["legs"])
+        vcoa.update(vcoa_crossing_fields(vcoa, airport, lookup))
     record = {
         "runway": clause["runway"],
         "text": clause["text"],

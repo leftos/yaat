@@ -199,19 +199,21 @@ public sealed class ProcedureLeg
     /// <summary>
     /// The radius in nautical miles of a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit: the radius at the aircraft's
     /// planned climb speed and the standard rate, or the 30-degree-bank rate when that is lower, capped at half the distance from the
-    /// airport the VCOA visibility allows (<see cref="RemainWithinNm"/>). Null on every other leg.
+    /// airport the VCOA allows (<see cref="RemainWithinNm"/>). Null on every other leg.
     /// </summary>
     public double? OrbitRadiusNm { get; init; }
 
     /// <summary>
-    /// A climb-over-airport leg's distance limit from the airport, NM: 0.869 x the published VCOA visibility (7110.65 4-3-2.c.2's
-    /// remain-within); null on any other leg.
+    /// A climb-over-airport leg's distance limit from the airport, NM (7110.65 4-3-2.c.2's remain-within): the VCOA's published
+    /// remain-within distance, else 0.869 x the published VCOA visibility; null on any other leg.
     /// </summary>
     public double? RemainWithinNm { get; init; }
 
     /// <summary>
     /// The magnetic course a <see cref="ProcedureLegType.ClimbOverAirport"/> leg crosses the airport on, from the VCOA's published
-    /// crossing direction ("eastbound" 090); null when it publishes none, and on every other leg.
+    /// crossing direction ("eastbound" 090), null when it publishes none or crosses a fix off the field; on a
+    /// <see cref="ProcedureLegType.DirectToFix"/> leg, the course a VCOA crosses its navaid or fix on, which marks the leg as that
+    /// crossing (<see cref="Phases.Tower.VcoaClimbSteering.IsVcoaCrossing"/>). Null on every other leg.
     /// </summary>
     public double? CrossingCourseMagnetic { get; init; }
 

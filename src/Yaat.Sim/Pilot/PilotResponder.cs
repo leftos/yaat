@@ -1882,9 +1882,9 @@ public static partial class PilotResponder
             return;
         }
 
-        term.Append(", ").Append(OdpRouteResolver.RemainWithinText(OdpRouteResolver.FormatMiles(limit.VisibilitySm), limit.Airport));
+        term.Append(", ").Append(OdpRouteResolver.RemainWithinText(OdpRouteResolver.FormatMiles(limit.Miles), limit.Airport));
         tts.Append(", ")
-            .Append(OdpRouteResolver.RemainWithinText(LegLengthWords(limit.VisibilitySm), PhraseologyVerbalizer.SpellAirportName(limit.Airport)));
+            .Append(OdpRouteResolver.RemainWithinText(LegLengthWords(limit.Miles), PhraseologyVerbalizer.SpellAirportName(limit.Airport)));
     }
 
     private static PilotSpeechText BuildTakeoffClearanceClause(

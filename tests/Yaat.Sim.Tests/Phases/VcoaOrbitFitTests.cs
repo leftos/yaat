@@ -41,6 +41,16 @@ public sealed class VcoaOrbitFitTests
         Assert.Equal(limitNm / 2.0, radiusNm, 1e-9);
     }
 
+    /// <summary>
+    /// A published remain-within (VBG 30's 4 NM) fits a B738 at the VCOA altitude with a 50-knot wind; 0.869 x the 2.5-mile
+    /// visibility (2.17 NM) does not.
+    /// </summary>
+    [Theory]
+    [InlineData(4.0, true)]
+    [InlineData(2.17, false)]
+    public void Fits_B738At1900With50KnotWind_ByTheDistanceLimit(double remainWithinNm, bool expected) =>
+        Assert.Equal(expected, VcoaOrbitFit.Fits(new VcoaOrbitFit.VcoaFit("B738", AircraftCategory.Jet, remainWithinNm, 1_900), 50));
+
     [Theory]
     [InlineData("B738", 159)]
     [InlineData("E75L", 141)]

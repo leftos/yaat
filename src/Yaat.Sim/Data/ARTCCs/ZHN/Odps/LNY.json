@@ -77,7 +77,14 @@
         "legs": [],
         "onCourse": false,
         "notes": [],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "LNY",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": null
+        }
       },
       "notes": [
         {

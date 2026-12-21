@@ -54,7 +54,8 @@
             "caution": "Aircrews must notify ATC prior to executing this VCOA procedure"
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "remainWithinNm": 4.0
       },
       "notes": []
     }

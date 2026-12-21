@@ -108,7 +108,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "BLD",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": 150
+        }
       },
       "notes": []
     },
@@ -214,7 +221,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "BLD",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": 150
+        }
       },
       "notes": []
     },
@@ -320,7 +334,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "BLD",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": 150
+        }
       },
       "notes": [
         {

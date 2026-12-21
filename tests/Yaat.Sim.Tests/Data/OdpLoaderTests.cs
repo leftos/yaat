@@ -89,6 +89,49 @@ public sealed class OdpLoaderTests
     }
 
     [Fact]
+    public void Mhv22_VcoaCrossesWavor_OnLhsR023_Course203()
+    {
+        OdpVcoaOverEntry over = Assert.IsType<OdpVcoaOverEntry>(VcoaOf("KMHV", "22").Over);
+
+        Assert.Equal(("WAVOR", "LHS", 23.0, 29.0, 203.0), (over.Ident, over.Navaid, over.Radial, over.Dme, over.Course));
+    }
+
+    [Fact]
+    public void Btm15_VcoaCrossesMarrg_Course277()
+    {
+        OdpVcoaOverEntry over = Assert.IsType<OdpVcoaOverEntry>(VcoaOf("KBTM", "15").Over);
+
+        Assert.Equal(("MARRG", null, null, null, 277.0), (over.Ident, over.Navaid, over.Radial, over.Dme, over.Course));
+    }
+
+    [Fact]
+    public void Bke8_VcoaOverBke_HasNoCourse()
+    {
+        OdpVcoaOverEntry over = Assert.IsType<OdpVcoaOverEntry>(VcoaOf("KBKE", "8").Over);
+
+        Assert.Equal("BKE", over.Ident);
+        Assert.Null(over.Course);
+    }
+
+    [Fact]
+    public void Vbg30_VcoaRemainsWithin4Nm()
+    {
+        OdpVcoaEntry vcoa = VcoaOf("KVBG", "30");
+
+        Assert.Equal(4.0, vcoa.RemainWithinNm);
+        Assert.Null(vcoa.Over);
+    }
+
+    [Fact]
+    public void Mer13_VcoaHasNoOverAndNoRemainWithin()
+    {
+        OdpVcoaEntry vcoa = VcoaOf("KMER", "13");
+
+        Assert.Null(vcoa.Over);
+        Assert.Null(vcoa.RemainWithinNm);
+    }
+
+    [Fact]
     public void Ccr_EveryRunwayVcoaIsCoded()
     {
         TestVnasData.EnsureInitialized();
@@ -294,6 +337,14 @@ public sealed class OdpLoaderTests
 
     private static int HaLegIndex(JsonNode? procedure) =>
         (procedure?["legs"] as JsonArray)?.ToList().FindIndex(l => (string?)l?["type"] == "HA") ?? -1;
+
+    private static OdpVcoaEntry VcoaOf(string airport, string runway)
+    {
+        TestVnasData.EnsureInitialized();
+        OdpAirport? odps = NavigationDatabase.Instance.Odps.For(airport);
+        Assert.NotNull(odps);
+        return Assert.IsType<OdpVcoaEntry>(odps.ClausesFor(runway).First(c => c.Vcoa is not null).Vcoa);
+    }
 
     private static OdpCatalog LoadFixtures() => OdpLoader.LoadAll(FixtureArtccs, NavigationDatabase.NormalizeAirport);
 

@@ -39,10 +39,16 @@ public sealed partial class DepartureProcedurePhase
     /// <summary>
     /// Flies a fix leg (<see cref="FlyToFix"/>) and, while its published turn is pending (<see cref="ArmDirectTurn"/>), the turn: the
     /// heading and the preferred turn are set together each tick, since the navigation clears a preference set without its heading.
-    /// The first tick the heading is within <see cref="HeadingEstablishedDeg"/> of the bearing ends the turn.
+    /// The first tick the heading is within <see cref="HeadingEstablishedDeg"/> of the bearing ends the turn. A VCOA's crossing of a
+    /// navaid or fix (<see cref="VcoaClimbSteering.IsVcoaCrossing"/>) is flown by <see cref="FlyVcoaCrossing"/> instead.
     /// </summary>
     private bool FlyDirectLeg(PhaseContext ctx, ProcedureLeg leg)
     {
+        if (VcoaClimbSteering.IsVcoaCrossing(leg))
+        {
+            return FlyVcoaCrossing(ctx, leg);
+        }
+
         bool arrived = FlyToFix(ctx, leg);
         if (!_directTurnPending)
         {
@@ -58,6 +64,28 @@ public sealed partial class DepartureProcedurePhase
         _directTurnPending = false;
         ctx.Targets.PreferredTurnDirection = null;
         return arrived;
+    }
+
+    /// <summary>
+    /// Flies a VCOA's crossing of a navaid or fix (<see cref="VcoaClimbSteering.SteerToCrossing"/>); true on the crossing within
+    /// 0.5 NM of the fix on the published course (<see cref="VcoaClimbSteering.CrossesFix"/>), so the leg sequences. A leg with no
+    /// fix position ends at once.
+    /// </summary>
+    private static bool FlyVcoaCrossing(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (leg.FixPosition is not { } fix)
+        {
+            return true;
+        }
+
+        VcoaClimbSteering.SteerToCrossing(ctx, leg, fix);
+        if (!VcoaClimbSteering.CrossesFix(ctx.Aircraft, leg, fix, ctx.DeltaSeconds))
+        {
+            return false;
+        }
+
+        VcoaClimbSteering.LogCrossedFix(ctx, leg);
+        return true;
     }
 
     /// <summary>

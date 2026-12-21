@@ -167,7 +167,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "BQZ",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": 172
+        }
       },
       "notes": []
     },
@@ -356,7 +363,14 @@
             "vcoa_atc_approval": true
           }
         ],
-        "unparsed": ""
+        "unparsed": "",
+        "over": {
+          "ident": "BQZ",
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "course": 172
+        }
       },
       "notes": []
     }

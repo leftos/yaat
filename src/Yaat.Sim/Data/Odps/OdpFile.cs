@@ -523,6 +523,34 @@ public sealed class OdpVcoaEntry
 
     /// <summary>The text the parser did not read.</summary>
     public string? Unparsed { get; init; }
+
+    /// <summary>The navaid or fix the climb crosses when the text names one rather than an airport ("BLD VORTAC"), or null.</summary>
+    public OdpVcoaOverEntry? Over { get; init; }
+
+    /// <summary>The distance in NM the VCOA publishes to remain within during the climb ("Remain within 4 NM"), or null.</summary>
+    public double? RemainWithinNm { get; init; }
+}
+
+/// <summary>
+/// The navaid or fix a VCOA crosses: its ident, the navaid, radial and DME that define it when the text gives them
+/// ("WAVOR (LHS 023/29 DME)"), and the magnetic course of the VCOA's first leg after it.
+/// </summary>
+public sealed class OdpVcoaOverEntry
+{
+    /// <summary>The navaid or fix ident ("BLD", "MARRG", "WAVOR").</summary>
+    public string? Ident { get; init; }
+
+    /// <summary>The navaid that defines the fix, or null.</summary>
+    public string? Navaid { get; init; }
+
+    /// <summary>The radial from <see cref="Navaid"/>, or null.</summary>
+    public double? Radial { get; init; }
+
+    /// <summary>The DME distance from <see cref="Navaid"/>, or null.</summary>
+    public double? Dme { get; init; }
+
+    /// <summary>The magnetic course of the VCOA's first leg after the crossing, or null when it has no legs or the leg no course.</summary>
+    public double? Course { get; init; }
 }
 
 /// <summary>The ceiling and visibility a VCOA needs: "2200-3 for climb in visual conditions".</summary>

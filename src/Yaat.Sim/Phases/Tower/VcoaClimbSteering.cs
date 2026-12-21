@@ -7,7 +7,7 @@ namespace Yaat.Sim.Phases.Tower;
 /// <summary>
 /// The geometry and steering of a VCOA's climb in visual conditions over the airport (<see cref="ProcedureLegType.ClimbOverAirport"/>):
 /// an orbit of radius R that passes over the airport reference point, so the aircraft never flies farther than 2R from it, with
-/// 2R no more than the distance the published VCOA visibility allows (0.869 x the visibility in statute miles); once at the VCOA
+/// 2R no more than the VCOA's distance limit (its published remain-within, else 0.869 x the visibility in statute miles); once at the VCOA
 /// altitude, a direct to the reference point that ends on the crossing of the field (over a runway, or within 0.5 NM of it), on the
 /// published crossing direction within 45 degrees when there is one. A turn radius too wide for a direct turn onto the field makes
 /// the aircraft extend on its present heading until the field lies clear of the turn circle, then turn back to it.
@@ -24,6 +24,31 @@ internal static class VcoaClimbSteering
 
     /// <summary>How far, in degrees, a track or bearing may lie from a published crossing direction and still count as on it.</summary>
     internal const double CrossingCourseToleranceDeg = 45.0;
+
+    /// <summary>
+    /// Whether a leg is a VCOA's crossing of a navaid or fix off the field: a direct-to-fix leg that carries the published course
+    /// the fix is crossed on (<see cref="ProcedureLeg.CrossingCourseMagnetic"/>), flown by <see cref="SteerToCrossing"/>.
+    /// </summary>
+    internal static bool IsVcoaCrossing(ProcedureLeg leg) => (leg.Type == ProcedureLegType.DirectToFix) && (leg.CrossingCourseMagnetic is not null);
+
+    /// <summary>
+    /// How far, in degrees, the bearing to a VCOA's crossing fix may lie from the published course after it for the aircraft to fly
+    /// direct to the fix (<see cref="SteerToCrossing"/>) rather than position first. A judgement call, not a
+    /// published value.
+    /// </summary>
+    internal const double CrossingSetUpToleranceDeg = 30.0;
+
+    /// <summary>
+    /// How many turn radii, at the ground speed and the standard rate, before the crossing fix on its course line the positioning
+    /// point lies (<see cref="SteerToCrossing"/>). A judgement call, not a published value.
+    /// </summary>
+    internal const double CrossingSetUpTurnRadii = 4.0;
+
+    /// <summary>
+    /// The least distance, NM, before the crossing fix on its course line the positioning point lies (<see cref="SteerToCrossing"/>).
+    /// A judgement call, not a published value.
+    /// </summary>
+    internal const double CrossingSetUpMinNm = 2.0;
 
     /// <summary>
     /// How far behind the aircraft, in degrees, a steering target must lie before the turn toward it is made in the orbit's direction
@@ -202,6 +227,64 @@ internal static class VcoaClimbSteering
         return ahead && over && onCourse;
     }
 
+    /// <summary>
+    /// Steers a VCOA's crossing leg (<see cref="IsVcoaCrossing"/>) to cross <paramref name="fix"/> on the published course: lined up
+    /// (<see cref="LinedUp"/>), it flies direct to the fix; otherwise to the positioning point on the course line before the fix,
+    /// <see cref="SetUpDistanceNm"/> back from it. Decided afresh each tick, with no saved state.
+    /// </summary>
+    internal static void SteerToCrossing(PhaseContext ctx, ProcedureLeg leg, LatLon fix)
+    {
+        LatLon target =
+            (CrossingTrue(leg, ctx.Aircraft) is { } course) && (!LinedUp(ctx.Aircraft, fix, course))
+                ? GeoMath.ProjectPoint(fix, new TrueHeading(Normalize(course + 180.0)), SetUpDistanceNm(ctx))
+                : fix;
+        ctx.Targets.TargetTrueHeading = new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, target));
+        ctx.Targets.PreferredTurnDirection = null;
+    }
+
+    /// <summary>
+    /// The distance before the crossing fix the positioning point lies, NM: <see cref="CrossingSetUpTurnRadii"/> turn radii at the
+    /// ground speed and the type's standard rate, and no less than <see cref="CrossingSetUpMinNm"/>.
+    /// </summary>
+    internal static double SetUpDistanceNm(PhaseContext ctx) =>
+        Math.Max(
+            CrossingSetUpMinNm,
+            CrossingSetUpTurnRadii * TurnShape.RadiusNm(ctx.Aircraft.GroundSpeed, AircraftPerformance.TurnRate(ctx.AircraftType, ctx.Category))
+        );
+
+    /// <summary>
+    /// Whether the aircraft crosses a VCOA's crossing fix this tick, judged as the field is (<see cref="CrossesField"/>) with no
+    /// runways: the track flown during the tick within 0.5 NM of the fix, the fix ahead, on the published course within 45 degrees.
+    /// </summary>
+    internal static bool CrossesFix(AircraftState aircraft, ProcedureLeg leg, LatLon fix, double deltaSeconds) =>
+        CrossesField(aircraft, leg, fix, null, deltaSeconds);
+
+    internal static void LogLeavingForTheFix(PhaseContext ctx, ProcedureLeg crossing)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[DepartureProcedure] {Callsign}: VCOA at {Alt:F0}ft, leaving the orbit for {Fix}",
+                ctx.Aircraft.Callsign,
+                ctx.Aircraft.Altitude,
+                crossing.FixName
+            );
+        }
+    }
+
+    internal static void LogCrossedFix(PhaseContext ctx, ProcedureLeg crossing)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[DepartureProcedure] {Callsign}: VCOA crossed {Fix} at {Alt:F0}ft",
+                ctx.Aircraft.Callsign,
+                crossing.FixName,
+                ctx.Aircraft.Altitude
+            );
+        }
+    }
+
     internal static void LogClimbStart(PhaseContext ctx, string airport, ProcedureLeg leg, double radiusNm)
     {
         if (Log.IsEnabled(LogLevel.Debug))
@@ -231,6 +314,17 @@ internal static class VcoaClimbSteering
                 airport
             );
         }
+    }
+
+    /// <summary>
+    /// Whether the aircraft is lined up to cross <paramref name="fix"/> on <paramref name="courseTrue"/>: the bearing to the fix within
+    /// <see cref="CrossingSetUpToleranceDeg"/> of the course and the heading within 90 degrees of the bearing.
+    /// </summary>
+    internal static bool LinedUp(AircraftState aircraft, LatLon fix, double courseTrue)
+    {
+        double bearing = GeoMath.BearingTo(aircraft.Position, fix);
+        return (GeoMath.AbsBearingDifference(bearing, courseTrue) <= CrossingSetUpToleranceDeg)
+            && (aircraft.TrueHeading.AbsAngleTo(new TrueHeading(bearing)) < 90.0);
     }
 
     private static double? CrossingTrue(ProcedureLeg leg, AircraftState aircraft) =>

@@ -630,6 +630,8 @@ public static class SnapshotSchemaMigrator
         // V62 (no bump): ProcedureLegDto.CrossingAtOrAboveFt, an ODP crossing floor at the leg's fix; absent reads null.
         // V62 (no bump): ProcedureLegDto.UnplannedCrossingHold, a climb hold inserted at a crossing fix reached low; absent reads false.
         // V63 (no bump): ProcedureLegDto.RemainWithinNm, DepartureProcedurePhaseDto.VcoaExcursionLogged; absent reads null/false.
+        // V63 (no bump): ProcedureLegDto.CrossingCourseMagnetic on a DirectToFix leg marks a VCOA's crossing of a navaid or fix; no
+        //   new field, and an older snapshot carries no such leg.
 
         // V62→V63: AircraftSnapshotDto.ClimbViaCruiseCapFt added, the altitude a climb via is capped at: the filed altitude's
         //   form, a single altitude or a block's ceiling, and null for any other form (above, fix-qualified, VFR, VFR-on-top).
