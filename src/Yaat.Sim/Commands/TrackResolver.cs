@@ -83,7 +83,7 @@ public static class TrackResolver
             TrackOwner? resolved =
                 artccConfig.ResolveTcpCode(facilityId, tcpCode)
                 ?? artccConfig.ResolveEramCode(tcpCode)
-                ?? artccConfig.ResolveStarsHandoffCode(facilityId, tcpCode);
+                ?? artccConfig.ResolveStarsHandoffCode(facilityId, tcpCode, scenario.AtcPositions);
             if (resolved is not null)
             {
                 return resolved;

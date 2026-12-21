@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Tdls;
 
@@ -347,10 +348,17 @@ public static partial class ArtccConfigResolver
     /// receiving TCP code (subset+sector) within that facility, or the facility's default sector
     /// when absent. In ZOA/NCT: <c>`3</c> → FAT default, <c>`31H</c> → FAT sector 1H (Chandler),
     /// <c>`11N</c> → SUU sector 1N (North). Mirrors <see cref="ResolveEramCode"/>, which keys off
-    /// the <c>C</c> prefix for Center handoffs. Returns null when the entry is not a configured
-    /// interfacility handoff code.
+    /// the <c>C</c> prefix for Center handoffs. A receiving facility that <paramref name="config"/> does not hold (FAT's
+    /// <c>`21N</c> names ZLA's BFL from ZOA) resolves from <paramref name="roster"/>, the scenario's ATC positions, by facility
+    /// and TCP; it has no default sector there, so a bare handoff number to it stays unresolved. Returns null when the entry
+    /// is not a configured interfacility handoff code.
     /// </summary>
-    public static TrackOwner? ResolveStarsHandoffCode(this ArtccConfigRoot config, string senderFacilityId, string code)
+    public static TrackOwner? ResolveStarsHandoffCode(
+        this ArtccConfigRoot config,
+        string senderFacilityId,
+        string code,
+        IReadOnlyList<ResolvedAtcPosition> roster
+    )
     {
         if (string.IsNullOrEmpty(code) || code[0] != '`')
         {
@@ -377,14 +385,54 @@ public static partial class ArtccConfigResolver
                 continue;
             }
 
-            string receivingTcpCode = body[number.Length..];
-            TrackOwner? owner =
-                receivingTcpCode.Length == 0
-                    ? config.ResolveFacilityDefaultStarsOwner(handoff.FacilityId)
-                    : config.ResolveTcpCode(handoff.FacilityId, receivingTcpCode);
+            TrackOwner? owner = ResolveReceivingStarsOwner(config, handoff.FacilityId, body[number.Length..], roster);
             if (owner is not null)
             {
                 return owner;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The receiving owner of an interfacility handoff: from <paramref name="config"/> when it holds
+    /// <paramref name="facilityId"/> (its default sector for an empty <paramref name="receivingTcpCode"/>), else the
+    /// <paramref name="roster"/> position of that facility whose TCP is <paramref name="receivingTcpCode"/>.
+    /// </summary>
+    private static TrackOwner? ResolveReceivingStarsOwner(
+        ArtccConfigRoot config,
+        string facilityId,
+        string receivingTcpCode,
+        IReadOnlyList<ResolvedAtcPosition> roster
+    )
+    {
+        if (config.FindFacility(facilityId) is null)
+        {
+            return RosterStarsPosition(roster, facilityId, receivingTcpCode);
+        }
+
+        return receivingTcpCode.Length == 0
+            ? config.ResolveFacilityDefaultStarsOwner(facilityId)
+            : config.ResolveTcpCode(facilityId, receivingTcpCode);
+    }
+
+    private static TrackOwner? RosterStarsPosition(IReadOnlyList<ResolvedAtcPosition> roster, string facilityId, string tcpCode)
+    {
+        if (tcpCode.Length == 0)
+        {
+            return null;
+        }
+
+        foreach (ResolvedAtcPosition atc in roster)
+        {
+            if (
+                (atc.Tcp is not null)
+                && string.Equals(atc.Owner.FacilityId, facilityId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(atc.Tcp.ToString(), tcpCode, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return atc.Owner;
             }
         }
 

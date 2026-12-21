@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Scenarios;
 
 namespace Yaat.Sim.Tests.Data;
 
@@ -109,7 +110,7 @@ public sealed class StarsHandoffCodeResolverTests
         string expectedSector
     )
     {
-        TrackOwner? owner = Config().ResolveStarsHandoffCode("NCT", code);
+        TrackOwner? owner = Config().ResolveStarsHandoffCode("NCT", code, []);
 
         Assert.NotNull(owner);
         Assert.Equal(TrackOwnerType.Stars, owner.OwnerType);
@@ -126,13 +127,38 @@ public sealed class StarsHandoffCodeResolverTests
     [InlineData("OAK")] // no delta prefix — a real primary scratchpad value, not a handoff
     [InlineData("3")] // digits without the delta discriminator are not interfacility handoffs
     [InlineData("")]
-    public void ResolveStarsHandoffCode_InvalidEntry_ReturnsNull(string code) => Assert.Null(Config().ResolveStarsHandoffCode("NCT", code));
+    public void ResolveStarsHandoffCode_InvalidEntry_ReturnsNull(string code) => Assert.Null(Config().ResolveStarsHandoffCode("NCT", code, []));
 
     [Fact]
     public void ResolveStarsHandoffCode_SenderWithoutHandoffIds_ReturnsNull() =>
         // FAT in this fixture has an empty starsHandoffIds list, so it cannot originate `3.
-        Assert.Null(Config().ResolveStarsHandoffCode("FAT", "`3"));
+        Assert.Null(Config().ResolveStarsHandoffCode("FAT", "`3", []));
 
     [Fact]
-    public void ResolveStarsHandoffCode_UnknownSenderFacility_ReturnsNull() => Assert.Null(Config().ResolveStarsHandoffCode("ZZZ", "`3"));
+    public void ResolveStarsHandoffCode_UnknownSenderFacility_ReturnsNull() => Assert.Null(Config().ResolveStarsHandoffCode("ZZZ", "`3", []));
+
+    // YAAT-4015: on the real ZOA config, FAT's starsHandoffIds map 2 to BFL, a ZLA facility ZOA's config does not hold, so the
+    // receiving position comes from the scenario roster by facility and TCP. Only BFL_N_APP (BFL 1N) is on this roster:
+    // BFL 1S is not (out of scope, stays refused), and a bare number has no TCP to match.
+    [Theory]
+    [InlineData("`21N", "BFL_N_APP")]
+    [InlineData("`21n", "BFL_N_APP")]
+    [InlineData("`21S", null)]
+    [InlineData("`2", null)]
+    public void ResolveStarsHandoffCode_FromFat_ForeignFacility_ResolvesFromTheRosterByFacilityAndTcp(string code, string? expectedCallsign)
+    {
+        ArtccConfigRoot? zoa = TestArtccConfig.LoadZoa();
+        Assert.SkipWhen(zoa is null, "ZOA config not available");
+        Assert.Null(zoa.FindFacility("BFL"));
+        ResolvedAtcPosition bflNorth = new()
+        {
+            Source = new ScenarioAtc { ArtccId = "ZLA", FacilityId = "BFL" },
+            Owner = TrackOwner.CreateStars("BFL_N_APP", "BFL", 1, "N"),
+            Tcp = new Tcp(1, "N", "tcp-bfl-1n", null),
+        };
+
+        TrackOwner? owner = zoa.ResolveStarsHandoffCode("FAT", code, [bflNorth]);
+
+        Assert.Equal(expectedCallsign, owner?.Callsign);
+    }
 }

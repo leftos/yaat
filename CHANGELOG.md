@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A STARS interfacility handoff to a neighbouring ARTCC's position on the scenario roster (Fresno to Bakersfield) now starts instead of showing ILL POS.
+
 ## v0.22.0-beta [2026/12/20]
 
 ### Highlights

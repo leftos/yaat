@@ -219,11 +219,11 @@ public class TrackResolverTests
         }
 
         SimScenarioState scenario = Scenario(NctApproach(), null, _zoa);
-        TrackOwner? expected = _zoa.ResolveStarsHandoffCode("NCT", "`3");
+        TrackOwner? expected = _zoa.ResolveStarsHandoffCode("NCT", "`3", []);
         Assert.NotNull(expected);
 
         Assert.Equal(expected, TrackResolver.ResolveTcpToOwner(scenario, "`3", facilityHint: null));
-        Assert.Equal(_zoa.ResolveStarsHandoffCode("NCT", "`31H"), TrackResolver.ResolveTcpToOwner(scenario, "`31H", facilityHint: null));
+        Assert.Equal(_zoa.ResolveStarsHandoffCode("NCT", "`31H", []), TrackResolver.ResolveTcpToOwner(scenario, "`31H", facilityHint: null));
     }
 
     [Fact]

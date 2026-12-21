@@ -31,7 +31,7 @@ public class StarsHandoffIdFormatTests
         ArtccConfigRoot config = Zoa();
         string id = Assert.IsType<string>(config.FormatStarsHandoffId("FAT", "NCT", subset, sectorId));
 
-        TrackOwner owner = Assert.IsType<TrackOwner>(config.ResolveStarsHandoffCode("FAT", "`" + id));
+        TrackOwner owner = Assert.IsType<TrackOwner>(config.ResolveStarsHandoffCode("FAT", "`" + id, []));
 
         Assert.Equal("NCT", owner.FacilityId);
         Assert.Equal(subset, owner.Subset);
