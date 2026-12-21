@@ -1032,7 +1032,7 @@
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
-- [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
+- [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
 - [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
@@ -1303,7 +1303,6 @@
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
-- [ ] YAAT-3959 Raise the minimum client version for the release that changes PullRpo's return (YAAT-3957) · release vNext
 - [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room'
 
 ## Taxi append
@@ -1487,15 +1486,15 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext+1
-  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext+1
-  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext+1
-  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext+1
-  - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext+1
-  - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext+1
-  - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext+1
-  - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext+1
-  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext+1
+- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
+  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext
+  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext
+  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
+  - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
+  - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
+  - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext
+  - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext
+  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
 
 ### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1941,8 +1940,8 @@
 ### 2 Refinements and rulings (0/0 done)
 
 ### 3 Hygiene and tests (1/3 done)
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext+1
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext+1
+- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
+- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -1966,9 +1965,9 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext+1
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext+1
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext+1
+- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
+  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
+  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2112,9 +2111,17 @@
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
-- [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
+- [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 - [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
+
+## No project
+
+- [ ] YAAT-4008 Fly a charted SID's published DF turn direction, not the short way
+- [ ] YAAT-4009 Show a scenario aircraft's preset note in YAAT during the session, never in CRC · release vNext
+- [ ] YAAT-4010 Offer the Radar's Draw route as a quick command for VFR aircraft · release vNext
+- [ ] YAAT-4011 ARWY refuses an airport id shaped like a runway (ARWY D86 13 31 → Not a runway: D86) · release vNext
+- [ ] YAAT-4012 CVA refuses a floor written without its A prefix (CVA 29R FAT 025) · release vNext
 
 ## Design files
 
@@ -2151,6 +2158,6 @@
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
 - [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
-- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385, YAAT-3827
 - [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
 - [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
