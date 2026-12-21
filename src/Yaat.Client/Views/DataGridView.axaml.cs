@@ -21,6 +21,17 @@ public partial class DataGridView : UserControl
     {
         InitializeComponent();
         KeyDown += OnDataGridViewKeyDown;
+
+        // Wired once here, not in OnLoaded/OnUnloaded: a tab switch reloads the list, and a ContextRequested handler
+        // added after the attached menu's own handler never runs, so the stale menu opens instead.
+        DataGrid? grid = GetDataGrid();
+        if (grid is not null)
+        {
+            grid.SelectionChanged += OnGridSelectionChanged;
+            grid.DoubleTapped += OnGridDoubleTapped;
+            grid.ContextRequested += OnGridContextRequested;
+            grid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
+        }
     }
 
     public DataGrid? GetDataGrid() => this.FindControl<DataGrid>("AircraftGrid");
@@ -32,16 +43,11 @@ public partial class DataGridView : UserControl
     {
         base.OnLoaded(e);
 
-        DataGrid? grid = GetDataGrid();
-        if (grid is null || DataContext is not MainViewModel vm)
+        if (DataContext is not MainViewModel vm)
         {
             return;
         }
 
-        grid.SelectionChanged += OnGridSelectionChanged;
-        grid.DoubleTapped += OnGridDoubleTapped;
-        grid.ContextRequested += OnGridContextRequested;
-        grid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
         vm.PropertyChanged += OnViewModelPropertyChanged;
 
         TextBox? searchBox = this.FindControl<TextBox>("SearchBox");
@@ -51,15 +57,6 @@ public partial class DataGridView : UserControl
     protected override void OnUnloaded(RoutedEventArgs e)
     {
         base.OnUnloaded(e);
-
-        DataGrid? grid = GetDataGrid();
-        if (grid is not null)
-        {
-            grid.SelectionChanged -= OnGridSelectionChanged;
-            grid.DoubleTapped -= OnGridDoubleTapped;
-            grid.ContextRequested -= OnGridContextRequested;
-            grid.RemoveHandler(PointerPressedEvent, OnGridPointerPressed);
-        }
 
         TextBox? searchBox = this.FindControl<TextBox>("SearchBox");
         searchBox?.KeyDown -= OnSearchBoxKeyDown;

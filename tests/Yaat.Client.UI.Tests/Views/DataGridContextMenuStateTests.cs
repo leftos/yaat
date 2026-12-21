@@ -494,4 +494,94 @@ public class DataGridContextMenuStateTests
             window.Close();
         }
     }
+
+    /// <summary>
+    /// The aircraft list as the main window holds it: the first tab of a TabControl, beside another tab, with three
+    /// pending (delayed) arrivals SKW5299, N149WW and AAL1548.
+    /// </summary>
+    private static (Window Window, MainViewModel Main, DataGrid Grid, TabControl Tabs) HostPendingListInTabs()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        main.ApplyScenarioBootstrap(
+            new ScenarioBootstrap
+            {
+                ScenarioId = "list-pending-right-click",
+                ScenarioName = "List pending right-click",
+                PrimaryAirportId = "OAK",
+                PositionDisplayConfig = null,
+                StudentPositionCallsign = null,
+                FlightStripsConfig = null,
+                Aircraft =
+                [
+                    Dto("SKW5299") with
+                    {
+                        Status = "Delayed",
+                    },
+                    Dto("N149WW") with
+                    {
+                        Status = "Delayed",
+                    },
+                    Dto("AAL1548") with
+                    {
+                        Status = "Delayed",
+                    },
+                ],
+                ElapsedSeconds = 0,
+                SessionStartUtc = null,
+            }
+        );
+
+        var view = new DataGridView { DataContext = main };
+        var tabs = new TabControl();
+        tabs.Items.Add(new TabItem { Header = "Aircraft", Content = view });
+        tabs.Items.Add(new TabItem { Header = "Radar", Content = new Border() });
+        var window = new Window
+        {
+            Width = 800,
+            Height = 400,
+            Content = tabs,
+        };
+        window.ShowAndRunLayout();
+        return (window, main, view.GetDataGrid()!, tabs);
+    }
+
+    // YAAT-4016: after the list's tab is left and shown again, a right-click on a pending row opens the menu of that
+    // row, not the menu the last right-click before the tab switch attached (whose Spawn now went to SKW5299).
+    [AvaloniaFact]
+    public void ListRightClick_AfterTheListTabIsShownAgain_OpensTheClickedRowsMenu()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        (Window window, MainViewModel main, DataGrid grid, TabControl tabs) = HostPendingListInTabs();
+        try
+        {
+            ClickAt(window, Row(grid, Find(main, "SKW5299")), MouseButton.Right);
+            Assert.NotNull(grid.ContextMenu);
+            Assert.Equal("SKW5299 · B738", Sequence(grid.ContextMenu)[0]);
+            grid.ContextMenu.Close();
+            Find(main, "SKW5299").Status = "Active";
+
+            tabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            tabs.SelectedIndex = 0;
+            Dispatcher.UIThread.RunJobs();
+
+            foreach (string callsign in new[] { "N149WW", "AAL1548" })
+            {
+                ClickAt(window, Row(grid, Find(main, callsign)), MouseButton.Right);
+
+                ContextMenu? menu = grid.ContextMenu;
+                Assert.NotNull(menu);
+                Assert.True(menu.IsOpen);
+                List<string> sequence = Sequence(menu);
+                Assert.Equal($"{callsign} · B738", sequence[0]);
+                Assert.Contains("Spawn now", sequence);
+                menu.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }
