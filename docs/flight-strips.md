@@ -339,7 +339,7 @@ The record keeps the decoded strokes rather than the bytes because re-DEFLATEing
 
 `StripInkCodec.Decode` never throws: it caps the inflated size at 1 MiB, reads varints of at most five bytes, and refuses a version other than 1, truncated data, more than 64 strokes, a point count the data cannot hold and trailing bytes. A client payload's refusal logs at Debug; a snapshot whose bytes fail to decode restores the strip without ink and logs a warning (`FlightStripSnapshotMapper`).
 
-**Drawing a stroke.** A strips client calls the training hub's `SendStripInk(stripId, stroke)` with a payload holding exactly one stroke. `RoomEngine.AddStripInk` records a `RecordedStripInk(ElapsedSeconds, StripId, Stroke)` through `ApplyAndRecord`, so a stroke during tape playback takes control and cuts the tape like every derived write.
+**Drawing a stroke.** A strips client calls the training hub's `SendStripInk(stripId, stroke)` with a payload holding exactly one stroke. `RoomEngine.AddStripInk` records a `RecordedStripInk(ElapsedSeconds, StripId, Stroke)` through `ApplyAndRecord`, so a stroke during tape playback is refused `ROOM REPLAYING` and leaves the tape alone, as every vStrips and CRC write is.
 
 The router's apply case calls `StripMutations.AppendInk`, the one body live, replay and reconstruction share; the tape holds each stroke as sent, and a replay re-derives the merged ink stroke by stroke. A refused stroke is neither recorded nor broadcast. Any strip the client can see may take ink, printer-queue strips included.
 

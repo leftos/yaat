@@ -106,6 +106,7 @@ errors:
 
   # yaat-only: semantic checks the spec leaves to other books, or that come from VATSIM
   - { id: YaatSessionNotActive, text: SESSION NOT ACTIVE, source: crc }
+  - { id: YaatRoomReplaying, text: ROOM REPLAYING, source: coined }
   - { id: YaatNoFlightPlan, text: NO FLIGHT PLAN, source: crc }
   - { id: YaatNotAdapted, text: NOT ADAPTED, source: crc }
   - { id: YaatNotYourControl, text: NOT YOUR CONTROL, source: spec }

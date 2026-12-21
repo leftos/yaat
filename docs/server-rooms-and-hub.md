@@ -222,6 +222,7 @@ coordination, strip, TDLS, spawn, flight plan, the clock — is one `ArmTable` r
 server reconstruction run, and the router records the text with its verdict, accepted or not. A command typed while
 the room plays a tape back takes control first (`RecordingManager.TakeControl`: the tape is cut at the current second
 and the room returns to its own run kind), so the router records it and the host answers it as a fresh action.
+Only a YAAT member's route takes control (`PlaybackTakeover.TakeControl`: a command, a Scope entry, the Take Control button); a CRC client's or vStrips' write is refused `ROOM REPLAYING` (`PlaybackTakeover.RefuseWhileReplaying`, `ActionRefusals.ReplayingRoom`) and leaves the tape alone, and a take-over out of playback tells every member `{initials} took control at {m:ss} — the tape after it was discarded` as a System terminal line. GoLive and a live session's tape end add no line.
 
 The room's remaining part is the terminal echo: `Command` (or `Strip` for a strip verb, so the client's strip-channel
 toggle hides all routine strip traffic in one click) plus `Response` / `Error`; a global or position-scoped command

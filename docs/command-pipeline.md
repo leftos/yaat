@@ -575,7 +575,7 @@ ActionRouter.cs                # SimulationEngine.Actions. Issue(ActionInput, ho
                                # it: the mirror of the stages above (AS prefix, the two chain refusals, the scoped-special split, the ArmTable row's
                                # RecordingPolicy), changed with them. Policy, not outcome: a replay-profile engine appends nothing whatever it answers.
                                # It is what the server gates its implicit take-control on, so pressing play on a rewound timeline replays the tape instead of
-                               # truncating it (RoomEngine.TakeControlIfCommandDiverges); the client asks it before prompting.
+                               # truncating it (RoomEngine.IssueLive); the client asks it before prompting.
 ArmTable.cs (in ActionArm.cs)  # ActionArm (kind, scope, RecordingPolicy, Run) + ArmTable.For(kind) — one row per
                                # RecordedCommandKind, scope asserted equal to the classifier's at construction; RecordingPolicy.Never = ShowQueued + Bookmark + Transport;
                                # ArmContext is what a body sees (engine, host, input, remainder, parsed, resolved aircraft/identity) and writes its draws

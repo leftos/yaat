@@ -16,6 +16,9 @@ public static class ActionRefusals
 
     public static CommandResult NoScenario() => new(false, "No scenario loaded");
 
+    /// <summary>A write from a route that may not take control of the tape (a CRC client) while the room plays it back.</summary>
+    public static CommandResult ReplayingRoom() => new(false, "ROOM REPLAYING");
+
     /// <summary>A verb that acts as a position, issued by a connection that has selected none.</summary>
     public static CommandResult NoActivePosition() => new(false, "No active position — use AS to set one");
 

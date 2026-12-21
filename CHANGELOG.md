@@ -9,6 +9,11 @@
 - CVA takes its floor without the A after a runway, such as CVA 29R 025 or CVA 29R FAT 025.
 - A pilot cleared for a visual approach from a base heading joins final directly, or says "unable, too high, request vectors" and holds the heading.
 - The aircraft list's right-click menu acts on the clicked aircraft after switching tabs, instead of the one right-clicked before.
+- During tape playback, CRC and vStrips entries that would change the room are refused with ROOM REPLAYING instead of discarding the rest of the tape.
+
+### Added
+
+- When a member takes control of a replaying room, every member's terminal says who took control and at which second.
 
 ## v0.22.0-beta [2026/12/20]
 
