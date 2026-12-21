@@ -15,7 +15,8 @@ namespace Yaat.Client.Views.Authoring;
 /// The Scenario Editor window's answers to the browser's questions, each shown over the window:
 /// <list type="bullet">
 /// <item>a Yes/No box before a delete, and before Test in Room replaces the running scenario;</item>
-/// <item>the file pickers for Import, Compare, Save copy and the exports;</item>
+/// <item>the file pickers for Import, Import notes, Compare, Save copy and the exports;</item>
+/// <item>an OK box with what Import notes imported and the issues it found;</item>
 /// <item>the import id-conflict dialog, the Compare picker and the merge window;</item>
 /// <item>a Yes/No/Cancel box before unsaved edits are left, exported or merged;</item>
 /// <item>an Overwrite/Reload from disk/Cancel box before a save writes over a file changed on disk;</item>
@@ -53,6 +54,8 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
 
     private static readonly IReadOnlyList<FilePickerFilter> ZipFilter = [new FilePickerFilter("Scenario zip", ["*.zip"])];
 
+    private static readonly IReadOnlyList<FilePickerFilter> NotesSheetFilter = [new FilePickerFilter("Notes sheet", ["*.csv", "*.tsv", "*.txt"])];
+
     /// <summary>
     /// Gets or sets what the merge window's MERGED AIRCRAFT editor and pickers work through: the browser's services, the
     /// ground layouts and the navdata load. The Scenario Editor window sets it once the browser's services are built.
@@ -76,6 +79,12 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<string>> PickImportFilesAsync() => picker.OpenFilesAsync(new OpenFileOptions("Import scenarios", ImportFilter));
+
+    /// <inheritdoc/>
+    public Task<string?> PickNotesSheetAsync() => picker.OpenFileAsync(new OpenFileOptions("Import notes", NotesSheetFilter));
+
+    /// <inheritdoc/>
+    public Task ShowNotesImportReportAsync(string report) => MessageBoxPresenter.ShowStandardAsync(owner, "Import notes", report, ButtonEnum.Ok);
 
     /// <inheritdoc/>
     public Task<string?> PickCompareFileAsync() => picker.OpenFileAsync(new OpenFileOptions("Compare with a scenario file", JsonFilter));

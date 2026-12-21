@@ -1649,6 +1649,9 @@ The SQLite file of the registered aircraft the N-number finder searches (`NNumbe
 **NAIPPlus**:
 The USGS National Map aerial imagery service the Airport Editor draws under a map, fetched as Web Mercator tiles and credited to the USGS.
 
+**Notes sheet**:
+A scenario summary sheet (CSV or TSV with CALLSIGN and NOTES columns, optionally TYPE and SPAWN DELAY as checks) the Scenario Editor's Aircraft tab reads with Import notes… into the aircraft's RPO notes (`NotesSheet.Parse`), one undo step.
+
 **Path ratio**:
 A published route's expanded length (departure airport, every fix, arrival airport, great-circle legs summed) divided by the airport-to-airport great circle; `NavdataRouteSource` ranks by it and drops routes above 1.25 (or beyond the great circle plus 50 NM on a short hop), a judgement call and not an FAA limit (`PublishedRouteInfo.Ratio`).
 

@@ -116,7 +116,7 @@ public class AircraftState
     public string AirportId { get; set; } = "";
 
     /// <summary>Maximum stored length of <see cref="Note"/>. Keeps the datablock line bounded.</summary>
-    public const int MaxNoteLength = 40;
+    public const int MaxNoteLength = 64;
 
     /// <summary>
     /// Instructor freetext note shown as an extra datablock line on the radar and
@@ -125,6 +125,29 @@ public class AircraftState
     /// CRC student scopes. Preserves case/spaces; capped at <see cref="MaxNoteLength"/> chars.
     /// </summary>
     public string Note { get; set; } = "";
+
+    /// <summary>
+    /// The note as one datablock line: each run of line breaks (CRLF, LF or CR), with the whitespace around it, becomes one
+    /// space. Text with no line break is returned as it is.
+    /// </summary>
+    public static string FlattenNote(string text)
+    {
+        string[] lines = text.Split(['\r', '\n']);
+        if (lines.Length == 1)
+        {
+            return text;
+        }
+
+        IEnumerable<string> pieces = lines.Select((line, i) => TrimAroundBreaks(line, i == 0, i == lines.Length - 1));
+        return string.Join(' ', pieces.Where(piece => piece.Length > 0));
+    }
+
+    // A line of a multi-line note without the whitespace next to its line breaks: the first keeps its start, the last its end.
+    private static string TrimAroundBreaks(string line, bool first, bool last)
+    {
+        string end = first ? line : line.TrimStart();
+        return last ? end : end.TrimEnd();
+    }
 
     /// <summary>Caps note text to <see cref="MaxNoteLength"/> characters (trailing whitespace trimmed).</summary>
     public static string TruncateNote(string text)

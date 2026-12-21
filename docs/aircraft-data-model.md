@@ -29,6 +29,7 @@ These live directly on the record, not in a satellite:
 | `IsShadow` | `bool` (computed) | `LiveTraffic != null`: a real aircraft mirrored from a feed. Bypasses phases/physics/pilot AI, rejects commands. See live-traffic.md. |
 | `BaseAircraftType` | `string` (computed) | `AircraftType` with the `H/`, `J/`, `S/` wake prefix stripped (`StripTypePrefix`). |
 | `ScenarioId`, `Cid`, `AirportId` | `string?` / `string` | Scenario linkage; controller-tag CID; operational airport context for airport-relative commands; becomes the landing runway's airport at touchdown when that is a different field. |
+| `Note` | `string` | Instructor freetext datablock note, capped at `MaxNoteLength` (64; `TruncateNote`). Seeded at spawn from the scenario sidecar's `yaatRpoNote` as one line (`FlattenNote`), for immediate, delayed and deferred aircraft; `NOTE` overwrites it. Never sent to CRC. |
 | `Position` | `LatLon` | Geographic position, degrees. |
 | `TrueHeading`, `TrueTrack` | `TrueHeading` | Nose direction vs ground-track direction (equal in calm wind). |
 | `Declination`, `DeclinationCachePosition` | `double` / `LatLon?` | Cached magnetic declination + the position it was computed at. `MagneticHeading`/`MagneticTrack` derive from these. |

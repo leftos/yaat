@@ -163,7 +163,8 @@ public static class RpoSheet
         return (route.Length == 0) ? "" : $"{route} *";
     }
 
-    private static string RpoNoteOf(ScenarioAircraft aircraft) =>
+    /// <summary>The aircraft's RPO note from its YAAT-only extension data, or empty when it has none.</summary>
+    internal static string RpoNoteOf(ScenarioAircraft aircraft) =>
         (aircraft.ExtensionData?.TryGetValue(WorkingCopyExporter.AircraftRpoNoteKey, out JsonElement value) == true)
         && (value.ValueKind == JsonValueKind.String)
             ? (value.GetString() ?? "")

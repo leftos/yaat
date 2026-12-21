@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Yaat.Sim;
 
 namespace Yaat.Client.Views;
 
@@ -21,7 +22,7 @@ internal static class NoteFlyout
             title: $"Note — {callsign}",
             subtitle: subtitle,
             initialText: currentNote,
-            watermark: "Note (max 40)",
+            watermark: $"Note (max {AircraftState.MaxNoteLength})",
             presets: [],
             extraActions: [],
             onSubmit: async value =>

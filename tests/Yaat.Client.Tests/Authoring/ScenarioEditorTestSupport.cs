@@ -539,6 +539,25 @@ internal sealed class FakeEditorPrompts : IScenarioBrowserPrompts
         return Task.FromResult(ImportFiles);
     }
 
+    /// <summary>Gets or sets the answer to the Import notes picker; null as the author cancelling it.</summary>
+    public string? NotesSheetPath { get; set; }
+
+    /// <summary>Gets each Import notes report shown, in order.</summary>
+    public List<string> NotesReports { get; } = [];
+
+    public Task<string?> PickNotesSheetAsync()
+    {
+        RecordFlow();
+        return Task.FromResult(NotesSheetPath);
+    }
+
+    public Task ShowNotesImportReportAsync(string report)
+    {
+        RecordFlow();
+        NotesReports.Add(report);
+        return Task.CompletedTask;
+    }
+
     /// <summary>Gets or sets the answer to the Compare file picker; null as the author cancelling it.</summary>
     public Func<string?>? CompareFile { get; set; }
 

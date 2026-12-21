@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
@@ -263,6 +264,8 @@ public static class ScenarioLoader
             // The scenario's remarks load as the interfacility remarks, the part every voice read takes.
             Voice = new AircraftVoice { Type = FlightPlanVoice.ParseVoiceType(ac.FlightPlan?.Remarks) },
             Approach = new AircraftApproachState { Expected = effectiveApproach },
+            // The scenario sidecar's RPO note seeds the live note as one line; the sidecar keeps the original and NOTE overwrites it.
+            Note = AircraftState.TruncateNote(AircraftState.FlattenNote(RpoSheet.RpoNoteOf(ac))),
         };
         state.FlightPlan.ApplyFiledAircraftData(filed);
         state.ClearToFiledDestination();

@@ -22,6 +22,8 @@
 
 - In solo training, a SID departure levelled below its heading or course leg's altitude asks once for higher: at once under a PDC hold, after a minute otherwise.
 - During a Timeline Bar replay, a blue bubble at each aircraft on the Radar and Ground views shows each RPO or CRC command; a toggle turns them off.
+- A scenario aircraft's RPO note from the Scenario Editor shows as its live note in YAAT at spawn, never in CRC; notes hold 64 characters.
+- The Scenario Editor's Aircraft tab imports RPO notes from a CSV or TSV notes sheet and lists rows it could not use.
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.
 - A departure on a charted SID turns the published way onto its first direct-to fix, such as left to FESKO on KWMC FESKO1.
 

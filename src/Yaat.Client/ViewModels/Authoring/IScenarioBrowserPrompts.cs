@@ -22,6 +22,14 @@ public interface IScenarioBrowserPrompts
     /// <returns>The picked files' paths; empty when the user cancelled.</returns>
     Task<IReadOnlyList<string>> PickImportFilesAsync();
 
+    /// <summary>Asks for the summary sheet the Aircraft tab's Import notes reads: a .csv, .tsv or .txt file.</summary>
+    /// <returns>The file's path, or null when the user cancelled.</returns>
+    Task<string?> PickNotesSheetAsync();
+
+    /// <summary>Shows the author what Import notes did: the imported count, then each issue line.</summary>
+    /// <param name="report">The report's lines, newline-separated.</param>
+    Task ShowNotesImportReportAsync(string report);
+
     /// <summary>Asks for the scenario file Compare with… compares against.</summary>
     /// <returns>The file's path, or null when the user cancelled.</returns>
     Task<string?> PickCompareFileAsync();

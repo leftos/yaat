@@ -1042,6 +1042,10 @@ public sealed class ScenarioMergeWindowTests
 
         public Task<string?> PickCompareFileAsync() => Unasked<string?>();
 
+        public Task<string?> PickNotesSheetAsync() => Unasked<string?>();
+
+        public Task ShowNotesImportReportAsync(string report) => Unasked<bool>();
+
         public Task<string?> PickSavePathAsync(string suggestedFileName) => Unasked<string?>();
 
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Unasked<string?>();

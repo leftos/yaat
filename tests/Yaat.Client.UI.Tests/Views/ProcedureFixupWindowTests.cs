@@ -281,6 +281,10 @@ public class ProcedureFixupWindowTests
 
         public Task<string?> PickCompareFileAsync() => Task.FromResult<string?>(null);
 
+        public Task<string?> PickNotesSheetAsync() => Task.FromResult<string?>(null);
+
+        public Task ShowNotesImportReportAsync(string report) => Task.FromException(new NotSupportedException("no import in these tests"));
+
         public Task<string?> PickSavePathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
         public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question) =>

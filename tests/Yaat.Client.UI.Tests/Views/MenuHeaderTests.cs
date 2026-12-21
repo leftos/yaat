@@ -13,6 +13,7 @@ using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Ground;
 using Yaat.Client.Views.Scope;
+using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 
@@ -243,7 +244,7 @@ public class MenuHeaderTests
 
     /// <summary>
     /// Through the client host on the ground canvas: Note… opens the note popup there, prefilled with the current note
-    /// and showing the 40-character limit, and hands back <c>NOTE {text}</c> for what the controller typed.
+    /// and showing the note-length limit, and hands back <c>NOTE {text}</c> for what the controller typed.
     /// </summary>
     [AvaloniaFact]
     public void ClientHost_Note_OpensThePrefilledPopupOnTheGround_AndHandsBackTheNoteCommand()
@@ -380,7 +381,7 @@ public class MenuHeaderTests
 
         TextBox textBox = FindTextBox(anchor);
         Assert.Equal("OLD NOTE", textBox.Text);
-        Assert.Contains("max 40", textBox.PlaceholderText, StringComparison.Ordinal);
+        Assert.Contains($"max {AircraftState.MaxNoteLength}", textBox.PlaceholderText, StringComparison.Ordinal);
         textBox.Text = " NEW NOTE ";
         RaiseKey(textBox, Key.Enter);
         HeadlessWindowExtensions.PumpDispatcher();

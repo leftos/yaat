@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Yaat.Sim;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Data.Vnas;
@@ -91,7 +92,17 @@ public sealed partial class ScenarioAircraftViewModel
     private string? _taxiTimeError;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RpoNoteWarning))]
     private string _rpoNote = "";
+
+    /// <summary>
+    /// Gets the warning under the RPO note box when the note is longer than the live note's cap, measured as the one line the seed makes of it:
+    /// the aircraft's note is cut to that length at spawn. Null when the note fits.
+    /// </summary>
+    public string? RpoNoteWarning =>
+        (AircraftState.FlattenNote(RpoNote).TrimEnd().Length > AircraftState.MaxNoteLength)
+            ? $"Over {AircraftState.MaxNoteLength} characters: the live note is cut to {AircraftState.MaxNoteLength}"
+            : null;
 
     [ObservableProperty]
     private string _airport = "";

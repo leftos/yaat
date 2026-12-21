@@ -5,7 +5,7 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// Unit coverage for the instructor NOTE command: parsing (case/spaces preserved, bare clears),
-/// canonical + natural describers, the 40-char cap helper, and AircraftState snapshot round-trip.
+/// canonical + natural describers, the 64-char cap helper, and AircraftState snapshot round-trip.
 /// </summary>
 public class NoteCommandTests
 {
@@ -43,10 +43,10 @@ public class NoteCommandTests
     }
 
     [Fact]
-    public void TruncateNote_CapsAt40Chars()
+    public void TruncateNote_CapsAt64Chars()
     {
-        string longText = new('x', 50);
-        Assert.Equal(40, AircraftState.TruncateNote(longText).Length);
+        string longText = new('x', 70);
+        Assert.Equal(64, AircraftState.TruncateNote(longText).Length);
         Assert.Equal("short", AircraftState.TruncateNote("short  "));
     }
 

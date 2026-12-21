@@ -725,7 +725,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Move blank strip | `BLANKM BLANK_<id> OAK/Ground 1/2` / `BLANKM BLANK_<id> OAK/Ground 1/2/1` | — | Moves one blank by id, keeping its text and ink; without an index it goes on top of the rack |
 | Scratchpad 1 | `SP1 OAK` / `SP1` (clear) | — | Max 3 chars (4 if the facility enables 4-char scratchpads); longer entries are rejected with `FORMAT`. |
 | Scratchpad 2 | `SP2 I8R` / `SP2` (clear) | — | Max 3 chars (4 if the facility enables 4-char scratchpads); longer entries are rejected with `FORMAT`. |
-| Note | `NOTE Watch wake` / `NOTE` (clear) | — | Instructor freetext datablock note (max 40 chars, preserves case/spaces). Shown as an extra amber line on the radar and ground datablocks; not sent to CRC. |
+| Note | `NOTE Watch wake` / `NOTE` (clear) | — | Instructor freetext datablock note (max 64 chars, preserves case/spaces; a scenario aircraft starts with its sidecar RPO note). Shown as an extra amber line on the radar and ground datablocks; not sent to CRC. |
 | Temp altitude | `TEMPALT 120` | `TA`, `TEMP`, `QQ` | — |
 | Cruise | `CRUISE 240` | `QZ` | — |
 | Pilot reported altitude | `PRA 250` / `PRA 0` (clear) | — | — |
@@ -2382,9 +2382,9 @@ Scratchpads support **undo/toggle**: entering the same value again restores the 
 | `NOTE Watch wake, exam prep` | Set the instructor note shown on the aircraft's datablock |
 | `NOTE` | Clear the note |
 
-`NOTE` is an **instructor freetext annotation** distinct from STARS scratchpads. It preserves case and spaces, is capped at **40 characters** (longer text is truncated), and renders as an extra **amber line at the bottom of the datablock** on both the radar (STARS and EuroScope tag styles) and ground views.
+`NOTE` is an **instructor freetext annotation** distinct from STARS scratchpads. It preserves case and spaces, is capped at **64 characters** (longer text is truncated), and renders as an extra **amber line at the bottom of the datablock** on both the radar (STARS and EuroScope tag styles) and ground views.
 
-It follows the aircraft across views, reconnects, and recordings, but is **instructor-only — it is never projected onto the student CRC STARS/Tower scopes**. Besides the command, a note can be set by right-clicking the aircraft (Data Block → Note… on the radar; Note… on the ground and aircraft-list menus; or clicking the note line on a EuroScope tag).
+A scenario aircraft starts with the RPO note its scenario sidecar holds (`yaatRpoNote`) as its note, a multi-line note made one line and cut to the cap; `NOTE` overwrites it. It follows the aircraft across views, reconnects, and recordings, but is **instructor-only — it is never projected onto the student CRC STARS/Tower scopes**. Besides the command, a note can be set by right-clicking the aircraft (Data Block → Note… on the radar; Note… on the ground and aircraft-list menus; or clicking the note line on a EuroScope tag).
 
 #### Half-Strips
 

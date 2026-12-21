@@ -73,6 +73,7 @@
         <Button x:Name="AddAircraftButton" Content="Add" Padding="9,3" Command="{Binding AddAircraftCommand}" />
         <Button x:Name="DuplicateAircraftButton" Content="Duplicate" Padding="9,3" Command="{Binding DuplicateAircraftCommand}" />
         <Button x:Name="RemoveAircraftButton" Content="Remove" Padding="9,3" Command="{Binding RemoveAircraftCommand}" />
+        <Button x:Name="ImportNotesButton" Content="Import notes…" Padding="9,3" Command="{Binding ImportNotesCommand}" />
       </StackPanel>
     </Border>
     <!-- YAATEdit's layout: the list across the top, a row splitter, and the selected aircraft's fields the full width below. -->
@@ -257,6 +258,12 @@
                 MinHeight="60"
                 Text="{Binding RpoNote}"
                 Tag="{Binding CommitRpoNoteCommand}"
+              />
+              <TextBlock
+                x:Name="RpoNoteWarningText"
+                Classes="err hint"
+                Text="{Binding RpoNoteWarning}"
+                IsVisible="{Binding RpoNoteWarning, Converter={x:Static ObjectConverters.IsNotNull}}"
               />
             </StackPanel>
           </Grid>

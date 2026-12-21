@@ -3002,6 +3002,10 @@ public class ScenarioEditorWindowTests
 
         public Task<string?> PickCompareFileAsync() => Task.FromResult<string?>(null);
 
+        public Task<string?> PickNotesSheetAsync() => Task.FromResult<string?>(null);
+
+        public Task ShowNotesImportReportAsync(string report) => Task.CompletedTask;
+
         public Task<string?> PickSavePathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
 
         public Task<ImportConflictAnswer> AskImportConflictAsync(ImportConflictQuestion question) =>

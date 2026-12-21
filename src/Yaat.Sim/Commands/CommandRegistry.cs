@@ -2204,7 +2204,7 @@ public static class CommandRegistry
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 false,
                 ["NOTE"],
-                [O(null, [], "Clear note"), O(null, [R("text", "freetext note, max 40 chars")], "Set instructor note")]
+                [O(null, [], "Clear note"), O(null, [R("text", $"freetext note, max {AircraftState.MaxNoteLength} chars")], "Set instructor note")]
             ),
             Cmd(
                 TemporaryAltitude,
