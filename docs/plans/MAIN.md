@@ -1032,6 +1032,7 @@
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
 - [/] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
+  - [ ] YAAT-4002 Fly a VCOA over a navaid and the VCOA remain-within note · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
 - [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
