@@ -1,0 +1,1076 @@
+04:02:18.542 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrainingHub: [CrcLobby] GetCrcLobbyClients called by 2H6pTFq1D6sKqqPFATnQIA: returning 0 clients ()
+04:02:31.523 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step read: done in 10.1 ms
+04:02:31.524 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZLA
+04:02:31.524 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZOA
+04:02:32.724 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZAB
+04:02:32.724 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZDV
+04:02:32.724 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZLC
+04:02:32.891 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZLA
+04:02:32.891 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZLC
+04:02:32.892 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZSE
+04:02:32.917 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: ARTCC config loaded: ZOA (Oakland ARTCC)
+04:02:33.488 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: ARTCC config loaded: ZLA (Los Angeles ARTCC)
+04:02:33.489 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step artcc: done in 1965.4 ms
+04:02:33.491 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MOD
+04:02:33.492 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for SAC
+04:02:33.679 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/O32/map (HTTP 404); leaving cache untouched
+04:02:33.679 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for O32
+04:02:33.679 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/VIS/map (HTTP 404); leaving cache untouched
+04:02:33.679 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for VIS
+04:02:33.682 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/FCH/map (HTTP 404); leaving cache untouched
+04:02:33.682 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for FCH
+04:02:33.682 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/LSN/map (HTTP 404); leaving cache untouched
+04:02:33.682 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for LSN
+04:02:33.683 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/TLR/map (HTTP 404); leaving cache untouched
+04:02:33.683 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for TLR
+04:02:33.697 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MAE/map (HTTP 404); leaving cache untouched
+04:02:33.697 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MAE
+04:02:33.700 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MRY/map (HTTP 404); leaving cache untouched
+04:02:33.700 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MRY
+04:02:33.701 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MMH/map (HTTP 404); leaving cache untouched
+04:02:33.701 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MMH
+04:02:33.701 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MIT/map (HTTP 404); leaving cache untouched
+04:02:33.701 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MIT
+04:02:33.717 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/RHV/map (HTTP 404); leaving cache untouched
+04:02:33.718 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for RHV
+04:02:33.720 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/SNS/map (HTTP 404); leaving cache untouched
+04:02:33.720 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/SBD/map (HTTP 404); leaving cache untouched
+04:02:33.720 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for SNS
+04:02:33.720 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for SBD
+04:02:33.735 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MPI/map (HTTP 404); leaving cache untouched
+04:02:33.735 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MPI
+04:02:33.743 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/WVI/map (HTTP 404); leaving cache untouched
+04:02:33.743 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for WVI
+04:02:33.743 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/BIH/map (HTTP 404); leaving cache untouched
+04:02:33.743 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for BIH
+04:02:33.786 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/DWA/map (HTTP 404); leaving cache untouched
+04:02:33.786 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for DWA
+04:02:33.804 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/D86/map (HTTP 404); leaving cache untouched
+04:02:33.804 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for D86
+04:02:33.862 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/PTV/map (HTTP 404); leaving cache untouched
+04:02:33.862 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for PTV
+04:02:33.867 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/CPU/map (HTTP 404); leaving cache untouched
+04:02:33.867 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for CPU
+04:02:33.894 [info] [4P7R6VM2] AirportLayoutDownloader: No resource available at https://data-api.vnas.vatsim.net/api/training/airports/MER/map (HTTP 404); leaving cache untouched
+04:02:33.895 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: No airport ground data available for MER
+04:02:34.408 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 287 filleted, 1304 arcs, 443 collinear, 0 structural cleanups, 461 warnings
+04:02:34.409 [info] [4P7R6VM2] GeoJsonParser: Parsed airport dfw: 2656 nodes, 2707 edges, 1304 arcs, 207 parking, 0 helipads
+04:02:34.409 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for DFW from vNAS training API
+04:02:34.660 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 204 filleted, 754 arcs, 299 collinear, 0 structural cleanups, 392 warnings
+04:02:34.660 [info] [4P7R6VM2] GeoJsonParser: Parsed airport las: 1686 nodes, 1756 edges, 752 arcs, 116 parking, 0 helipads
+04:02:34.660 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for LAS from vNAS training API
+04:02:34.662 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short dead-end on G for 30L/12R: both endpoints are junctions and edge is too short (520ft), skipping
+04:02:34.663 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on C for 30L/12R: ideal=255ft reached=238ft, placing at dead-end backoff
+04:02:34.663 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on D for 30L/12R: ideal=256ft reached=239ft, placing at dead-end backoff
+04:02:34.663 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on E for 30L/12R: ideal=255ft reached=236ft, placing at dead-end backoff
+04:02:34.669 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 35 filleted, 94 arcs, 39 collinear, 0 structural cleanups, 16 warnings
+04:02:34.669 [info] [4P7R6VM2] GeoJsonParser: Parsed airport bfl: 242 nodes, 253 edges, 94 arcs, 6 parking, 0 helipads
+04:02:34.669 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for BFL from vNAS training API
+04:02:34.692 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 54 filleted, 113 arcs, 69 collinear, 0 structural cleanups, 31 warnings
+04:02:34.692 [info] [4P7R6VM2] GeoJsonParser: Parsed airport vny: 388 nodes, 365 edges, 113 arcs, 50 parking, 0 helipads
+04:02:34.692 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for VNY from vNAS training API
+04:02:34.695 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on E for 05/23: ideal=202ft reached=93ft, placing at dead-end backoff
+04:02:34.723 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 23 filleted, 263 arcs, 28 collinear, 0 structural cleanups, 162 warnings
+04:02:34.724 [info] [4P7R6VM2] GeoJsonParser: Parsed airport myf: 500 nodes, 507 edges, 262 arcs, 72 parking, 0 helipads
+04:02:34.724 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for MYF from vNAS training API
+04:02:34.769 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 83 filleted, 337 arcs, 96 collinear, 0 structural cleanups, 152 warnings
+04:02:34.769 [info] [4P7R6VM2] GeoJsonParser: Parsed airport san: 775 nodes, 778 edges, 337 arcs, 77 parking, 0 helipads
+04:02:34.769 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for SAN from vNAS training API
+04:02:34.771 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on A for 26/08: ideal=248ft reached=185ft, placing at dead-end backoff
+04:02:34.772 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on D for 26/08: ideal=248ft reached=189ft, placing at dead-end backoff
+04:02:34.772 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on D1 for 26/08: ideal=247ft reached=187ft, placing at dead-end backoff
+04:02:34.772 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on D2 for 26/08: ideal=247ft reached=186ft, placing at dead-end backoff
+04:02:34.774 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on C for 15/33: ideal=255ft reached=169ft, placing at dead-end backoff
+04:02:34.774 [warn] [4P7R6VM2] RunwayCrossingDetector: Hold-short junction clamp on G1 for 15/33: ideal=256ft reached=151ft, placing at dead-end backoff
+04:02:34.788 [info] [4P7R6VM2] FilletArcGenerator: Fillet: 51 filleted, 172 arcs, 70 collinear, 0 structural cleanups, 53 warnings
+04:02:34.788 [info] [4P7R6VM2] GeoJsonParser: Parsed airport bur: 392 nodes, 420 edges, 172 arcs, 14 parking, 0 helipads
+04:02:34.788 [info] [4P7R6VM2] Yaat.Server.Data.AirportGroundDataService: Loaded airport ground layout for BUR from vNAS training API
+04:02:34.788 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step layouts: done in 1298.5 ms
+04:02:34.789 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSBD: 24 parsed
+04:02:34.789 [info] [4P7R6VM2] CifpParser: CIFP SIDs for SBD: 1 procedures parsed
+04:02:34.790 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSBD: 24 parsed
+04:02:34.790 [info] [4P7R6VM2] CifpParser: CIFP STARs for SBD: 2 procedures parsed
+04:02:34.790 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSBD: 24 parsed
+04:02:34.790 [info] [4P7R6VM2] CifpParser: CIFP approaches for SBD: 7 procedures parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KDWA: 5 parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP SIDs for DWA: 0 procedures parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KDWA: 5 parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP STARs for DWA: 0 procedures parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KDWA: 5 parsed
+04:02:34.791 [info] [4P7R6VM2] CifpParser: CIFP approaches for DWA: 2 procedures parsed
+04:02:34.792 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMYF: 7 parsed
+04:02:34.792 [info] [4P7R6VM2] CifpParser: CIFP SIDs for MYF: 2 procedures parsed
+04:02:34.792 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMYF: 7 parsed
+04:02:34.792 [info] [4P7R6VM2] CifpParser: CIFP STARs for MYF: 0 procedures parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMYF: 7 parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP approaches for MYF: 3 procedures parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSNS: 24 parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP SIDs for SNS: 1 procedures parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSNS: 24 parsed
+04:02:34.793 [info] [4P7R6VM2] CifpParser: CIFP STARs for SNS: 0 procedures parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KSNS: 24 parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP approaches for SNS: 7 procedures parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KCPU: 4 parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP SIDs for CPU: 0 procedures parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KCPU: 4 parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP STARs for CPU: 0 procedures parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KCPU: 4 parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP approaches for CPU: 1 procedures parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMPI: 7 parsed
+04:02:34.794 [info] [4P7R6VM2] CifpParser: CIFP SIDs for MPI: 0 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMPI: 7 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP STARs for MPI: 0 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMPI: 7 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP approaches for MPI: 2 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMIT: 6 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP SIDs for MIT: 0 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMIT: 6 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP STARs for MIT: 0 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMIT: 6 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP approaches for MIT: 2 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KPTV: 8 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP SIDs for PTV: 0 procedures parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KPTV: 8 parsed
+04:02:34.795 [info] [4P7R6VM2] CifpParser: CIFP STARs for PTV: 0 procedures parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KPTV: 8 parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP approaches for PTV: 3 procedures parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KFCH: 6 parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP SIDs for FCH: 0 procedures parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KFCH: 6 parsed
+04:02:34.796 [info] [4P7R6VM2] CifpParser: CIFP STARs for FCH: 0 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KFCH: 6 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP approaches for FCH: 2 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for O32: 7 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP SIDs for O32: 0 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for O32: 7 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP STARs for O32: 0 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for O32: 7 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP approaches for O32: 2 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KVIS: 11 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP SIDs for VIS: 0 procedures parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KVIS: 11 parsed
+04:02:34.797 [info] [4P7R6VM2] CifpParser: CIFP STARs for VIS: 0 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KVIS: 11 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP approaches for VIS: 4 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KTLR: 2 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP SIDs for TLR: 0 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KTLR: 2 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP STARs for TLR: 0 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KTLR: 2 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP approaches for TLR: 1 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMAE: 10 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP SIDs for MAE: 0 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMAE: 10 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP STARs for MAE: 0 procedures parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KMAE: 10 parsed
+04:02:34.798 [info] [4P7R6VM2] CifpParser: CIFP approaches for MAE: 2 procedures parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for D86: 0 parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP SIDs for D86: 0 procedures parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for D86: 0 parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP STARs for D86: 0 procedures parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for D86: 0 parsed
+04:02:34.799 [info] [4P7R6VM2] CifpParser: CIFP approaches for D86: 0 procedures parsed
+04:02:34.801 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type BE35; using sibling BE33's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.801 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type C185; using sibling M20T's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.801 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type PA12; using sibling C152's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.801 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type PA24; using sibling P28R's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.803 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step aircraft: done in 15.1 ms
+04:02:34.804 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+04:02:34.804 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+04:02:34.804 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+04:02:34.804 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+04:02:34.816 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type C25B; using sibling C550's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.816 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type E50P; using sibling C525's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.817 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type C177; using sibling C172's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.817 [warn] [4P7R6VM2] AircraftProfileDatabase: No profile for type TOBA; using sibling C172's profile. Consider adding a real entry to AircraftProfiles.json.
+04:02:34.817 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) in room 4P7R6VM2: 4 immediate, 41 delayed, 0 deferred, 0 warnings
+04:02:34.817 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step populate: done in 14.1 ms
+04:02:34.817 [info] [4P7R6VM2] ScenarioLoadReporter: Scenario load 4960787936e64118aef47c62be391960 step weather: notNeeded in 0 ms
+04:02:35.245 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.SimControlService: Auto-accept delay set to -1s for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+04:02:35.344 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.SimControlService: Command run delay set to 0-0s for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+04:02:38.767 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at FAT: 29L 29R
+04:02:38.841 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): FAIL — Not a runway: D86
+04:02:38.917 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at FCH: D12 A30
+04:02:38.985 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at MAE: 30
+04:02:39.055 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at O32: D16 D34
+04:02:39.131 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at PTV: D12
+04:02:39.205 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at TLR: D31
+04:02:39.287 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): OK — Active runways at VIS: A12 D30
+04:02:42.074 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (ActiveRunways): FAIL — Not a runway: D86
+04:03:10.471 [info] [HTTP GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*] System.Net.Http.HttpClient.nexrad.LogicalHandler: Start processing HTTP request GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*
+04:03:10.471 [info] [HTTP GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*] System.Net.Http.HttpClient.nexrad.ClientHandler: Sending HTTP request GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*
+04:03:11.011 [info] [HTTP GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*] System.Net.Http.HttpClient.nexrad.ClientHandler: Received HTTP response headers after 540.4981ms - 200
+04:03:11.011 [info] [HTTP GET https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows?*] System.Net.Http.HttpClient.nexrad.LogicalHandler: End processing HTTP request after 540.7138ms - 200
+04:04:41.236 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] TrainingHub: [CrcLobby] GetCrcLobbyClients called by LNJc94pmZO_G8ldDxvdzMw: returning 0 clients ()
+04:06:28.165 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.RoomEngine: Weather loaded: 'FAT29 VMC Windy' (6 layers) in room 4P7R6VM2
+04:06:34.557 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: CRC client 8fe4319e5cce resolved CID <redacted> → room (none)
+04:06:34.558 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] CrcWebSocketHandler: [CrcLobby] BroadcastCrcLobbyChanged → All: 1 clients (8fe4319e5cce(no-name))
+04:06:34.623 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: GetServerConfiguration
+04:06:34.704 [info] Yaat.Server.Udp.UdpEntityServer: UDP: registered client a1ba25e8 from <ip>:56923
+04:06:34.771 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: StartSession
+04:06:34.772 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Data.PositionRegistry: CRC position registered: 8fe4319e5cce → FAT_F_APP (1F) in room (none) as Student
+04:06:34.772 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce starting session: artcc=ZOA position=01GEAM5K0M20YD6EZCDD7X7Q8R callsign=CRC realName=<redacted> D.
+04:06:34.772 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] CrcWebSocketHandler: [CrcLobby] BroadcastCrcLobbyChanged → All: 1 clients (8fe4319e5cce(FAT_F_APP (<name> D.)))
+04:06:34.821 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: SetFrequencies
+04:06:34.830 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.830 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to TowerCabAircraft (facility=FAT)
+04:06:34.830 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for TowerCabAircraft
+04:06:34.852 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.852 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to SaabSaidTracks (facility=FAT)
+04:06:34.852 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for SaabSaidTracks
+04:06:34.870 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.870 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to SaabSaidTempData (facility=FAT)
+04:06:34.870 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for SaabSaidTempData
+04:06:34.888 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.888 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to SaabSaidTempDataPresets (facility=FAT)
+04:06:34.888 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for SaabSaidTempDataPresets
+04:06:34.906 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.906 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to SaabSaidTargets (facility=FAT)
+04:06:34.906 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for SaabSaidTargets
+04:06:34.928 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.928 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to FlightPlans (facility=ZOA)
+04:06:34.928 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for FlightPlans
+04:06:34.946 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.946 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to OpenPositions (facility=FAT)
+04:06:34.946 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for OpenPositions
+04:06:34.964 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.964 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to NexradData (facility=ZOA)
+04:06:34.964 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for NexradData
+04:06:34.982 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:34.982 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsLineNumbers (facility=FAT)
+04:06:34.982 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsLineNumbers
+04:06:35.000 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.000 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsTracks (facility=FAT)
+04:06:35.000 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsTracks
+04:06:35.018 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.018 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsCoordination (facility=FAT)
+04:06:35.018 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsCoordination
+04:06:35.036 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.036 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsConsolidation (facility=FAT)
+04:06:35.036 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsConsolidation
+04:06:35.058 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.058 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsConfiguration (facility=FAT)
+04:06:35.058 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsConfiguration
+04:06:35.076 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.076 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to StarsShortTermConflicts (facility=FAT)
+04:06:35.076 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for StarsShortTermConflicts
+04:06:35.094 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Subscribe
+04:06:35.094 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce subscribed to GroundTargets (facility=ZOA)
+04:06:35.094 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce unbound — withholding initial data for GroundTargets
+04:07:15.626 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrainingHub: [CrcLobby] GetCrcLobbyClients called by 2H6pTFq1D6sKqqPFATnQIA: returning 1 clients (8fe4319e5cce(FAT_F_APP (<name> D.)))
+04:07:17.254 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Hubs.CrcClientState: CRC client 8fe4319e5cce bound to room 4P7R6VM2
+04:07:17.256 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] CrcBroadcastService: [Consolidation] 5 items for facility=FAT: 1F(owner=,children=[]), 1G(owner=,children=[]), 1H(owner=,children=[]), 1S(owner=,children=[]), 1T(owner=,children=[])
+04:07:17.256 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrainingHub: [CrcLobby] BroadcastCrcLobbyChanged → LobbyGroup: 0 clients ()
+04:07:36.043 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateAutoTrackAirports
+04:07:36.043 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce UpdateAutoTrackAirports: positionId=01GEAM5K0M20YD6EZCDD7X7Q8R, airports=[KFAT]
+04:07:36.043 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-track airports for 01GEAM5K0M20YD6EZCDD7X7Q8R (FAT_F_APP (1F)): [KFAT]
+04:08:39.301 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ActivateSession
+04:08:39.302 [info] [4P7R6VM2] CrcBroadcastService: [Consolidation] 5 items for facility=FAT: 1F(owner=,children=[1G,1S,1H]), 1G(owner=1F,children=[]), 1H(owner=1F,children=[]), 1S(owner=1F,children=[]), 1T(owner=,children=[])
+04:08:39.337 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: SetFrequencies
+04:08:53.766 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' resumed
+04:08:53.766 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation resumed
+04:09:21.222 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] SKW5336 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:09:56.823 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5336 (Compound): OK — Proceed direct to ALWYS CEDES ARCHI
+04:10:03.876 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:10:03.877 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`11M | TrackId=CALLSIGNSKW5336 | RawArgs=[[["FAT",1,"F"],"Implied","11M",["CALLSIGNSKW5336",null],null,false]]
+04:10:03.879 [info] [4P7R6VM2] TrackEngine: [Handoff] SKW5336: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=SJC_M_APP (type=Stars, fac=NCT, 1M)
+04:10:04.255 [info] DtoConverter: [StarsDTO] SKW5336: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=SJC_M_APP(type=Stars,fac=NCT,1M)
+04:10:51.233 [info] DtoConverter: [StarsDTO] N851: Owner=MOD_APP(type=Stars,fac=NCT,3Y) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:10:55.807 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:10:55.808 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=N550KB | TrackId=CALLSIGNN550KB | RawArgs=[[["FAT",1,"F"],"Implied","N550KB",["CALLSIGNN550KB",null],null,false]]
+04:11:19.270 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (Compound): OK — Squawk 0114, Squawk ident
+04:11:42.059 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: AmendFlightPlan
+04:11:42.060 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Amended flight plan for N550KB
+04:11:45.794 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: AmendFlightPlan
+04:11:45.794 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Amended flight plan for N550KB
+04:11:48.527 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:11:48.527 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN851 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN851",null],null,false]]
+04:11:48.527 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N851 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:11:57.173 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5336 (TrackOwnership): OK — Accepted SKW5336
+04:12:08.814 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:12:08.814 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SKW5336 | FDB=True | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:12:23.741 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (Compound): OK — Proceed direct to MAE
+04:12:36.177 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: AmendFlightPlan
+04:12:36.178 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Amended flight plan for N550KB
+04:12:43.679 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (DeleteQueued): OK — Deleted all 3 conditional(s)
+04:12:51.598 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (Compound): OK — Climb and maintain 4500
+04:12:53.230 [info] DtoConverter: [StarsDTO] N621RT: Owner=MOD_APP(type=Stars,fac=NCT,3Y) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:12:57.105 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:12:57.105 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN621RT | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN621RT",null],null,false]]
+04:12:57.105 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N621RT peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:13:27.675 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:13:27.675 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SKW5336 | FDB=False | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:14:14.193 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Expect visual approach runway 29R
+04:14:21.862 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:14:21.863 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=VAR | TrackId=CALLSIGNN621RT | RawArgs=[[["FAT",1,"F"],"Implied","VAR",["CALLSIGNN621RT",null],null,false]]
+04:15:04.002 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Fly heading 100 (was DCT BLEAR)
+04:15:27.838 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Fly heading 120 (was DCT NTELL), Descend and maintain 3500
+04:16:34.858 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Turn 20 degrees left (heading 100) (was heading 120)
+04:16:57.337 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Fly heading 090 (was heading 100)
+04:17:20.645 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Fly heading 120 (was heading 100)
+04:17:48.222 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N112NG appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:18:38.557 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N112NG (Compound): OK — Turn left, direct BLEAR MENDO PXN FIDDO PANOS GILRO
+04:19:02.807 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.RoomEngine: Amended flight plan for N199WT
+04:20:55.360 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N320L (Compound): OK — Fly heading 030 (was DCT BLEAR)
+04:20:57.138 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N320L (Compound): OK — Climb and maintain 4500
+04:21:10.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N5873 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:21:33.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N5873: WAIT expired → Fly present heading
+04:21:48.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N5873: WAIT expired → Proceed direct to BLEAR KSNS
+04:22:14.859 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:22:14.859 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:22:21.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N500RB appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:22:21.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N5873 <-> N500RB at t=808s
+04:22:23.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N5873 <-> N500RB at t=810s
+04:22:24.591 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:22:24.591 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N5873 | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:22:36.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N5873 <-> N500RB at t=823s
+04:22:41.742 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:22:41.742 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N851 | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:22:42.727 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:22:42.727 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N320L | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:22:44.668 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:22:44.668 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=4 | TPA=0 | RecentPointout=False
+04:22:48.159 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Compound): OK — Will execute in 30s: NUMBER ONE
+04:23:17.225 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N199WT: WAIT expired → NUMBER ONE
+04:23:23.880 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N500RB (Compound): OK — Proceed direct to FRAME TTE HIHWY MAIDD PEPRZ HEVVY ROKKR ZEPPE IVINS
+04:23:38.018 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:23:38.018 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=N199WT | TrackId=(null) | RawArgs=[[["FAT",1,"F"],"Implied","N199WT",[null,[36.73384475708008,-119.82022094726562]],null,false]]
+04:23:56.057 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:23:56.057 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N5873 | FDB=False | Highlight=False | Leader=9 | TPA=0 | RecentPointout=False
+04:23:57.313 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:23:57.313 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N500RB | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:23:58.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N851 <-> N500RB at t=905s
+04:24:00.017 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:24:00.017 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N199WT | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:24:16.300 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): OK — Spawned SKW5299
+04:24:42.275 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:24:42.275 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N500RB | FDB=False | Highlight=False | Leader=6 | TPA=0 | RecentPointout=False
+04:24:58.936 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+04:25:00.275 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N5873 (Compound): OK — Climb and maintain 4500 (was 2000)
+04:25:07.443 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+04:25:11.552 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+04:25:18.481 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (SpawnNow): OK — Spawned N149WW
+04:25:33.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] AAL1828 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:25:33.223 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N5873 <-> AAL1828 at t=1000s
+04:25:52.729 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N500RB (Compound): OK — Descend and maintain 10000
+04:25:55.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N5873 <-> AAL1828 at t=1022s
+04:25:56.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N5873 <-> AAL1828 at t=1023s
+04:25:57.223 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N5873 <-> AAL1828 at t=1024s
+04:25:58.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N5873 <-> AAL1828 at t=1025s
+04:25:58.490 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:25:58.490 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N5873 | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:26:01.141 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:26:01.141 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N5873 | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:26:03.223 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N5873 <-> AAL1828 at t=1030s
+04:26:27.974 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (SpawnNow): OK — Spawned AAL1548
+04:26:29.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N5873 <-> AAL1828 at t=1056s
+04:26:41.058 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1828 (Compound): OK — Looking for traffic — target 5.8 nm away, max visual 2.8 nm (S22T)
+04:26:43.822 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1828 (Compound): OK — Traffic in sight
+04:26:48.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> AAL1828 at t=1075s
+04:26:54.240 [info] DtoConverter: [StarsDTO] N149WW: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:26:58.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> AAL1548 at t=1085s
+04:27:00.034 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N500RB (Say): OK —
+04:27:00.767 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:00.768 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNAAL1828 | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNAAL1828",null],null,false]]
+04:27:00.769 [info] [4P7R6VM2] TrackEngine: [Handoff] AAL1828: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:27:01.247 [info] DtoConverter: [StarsDTO] AAL1828: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:27:03.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N320L <-> AAL1828 at t=1090s
+04:27:04.680 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:04.680 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNAAL1828 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNAAL1828",null],null,false]]
+04:27:04.680 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff cancelled by owner slew: AAL1828 owner=FAT_F_APP (1F) peer=OAK_16_CTR (C16)
+04:27:05.571 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1828 (Compound): OK — Proceed direct to CABAB TTMSN SKANN BTY BFUNE PLNDL FORAN ACOMA FAKEE KEBYO TURKI GANJA KWANA WLLTR RUGGR GLOKK LAYMN VKTRY ZMMAN
+04:27:11.926 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Field in sight
+04:27:24.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N320L <-> AAL1828 at t=1111s
+04:27:25.513 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:25.514 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=1T | TrackId=CALLSIGNN621RT | RawArgs=[[["FAT",1,"F"],"Implied","1T",["CALLSIGNN621RT",null],null,false]]
+04:27:25.515 [info] [4P7R6VM2] TrackEngine: [Handoff] N621RT: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+04:27:26.229 [info] DtoConverter: [StarsDTO] N621RT: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+04:27:26.517 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Maintain 250 knots
+04:27:40.718 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:40.718 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNN500RB | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNN500RB",null],null,false]]
+04:27:40.719 [info] [4P7R6VM2] TrackEngine: [Handoff] N500RB: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:27:41.232 [info] DtoConverter: [StarsDTO] N500RB: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:27:41.852 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): FAIL — Unknown airport 025
+04:27:44.145 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:27:44.145 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N550KB | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:27:44.668 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): FAIL — Failed to parse command: CVA 29R FAT 025 — "CVA" Unexpected CVA argument '025'; expected CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign] — expected: CVA | CVA <airport> | CVA <runway> [<airport>] [<floor>]
+04:27:47.681 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:47.681 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y | TrackId=CALLSIGNN112NG | RawArgs=[[["FAT",1,"F"],"Implied","13Y",["CALLSIGNN112NG",null],null,false]]
+04:27:47.682 [info] [4P7R6VM2] TrackEngine: [Handoff] N112NG: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+04:27:48.232 [info] DtoConverter: [StarsDTO] N112NG: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+04:27:51.827 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:27:51.827 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1828 | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:27:52.135 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): FAIL — Failed to parse command: CVA 29R KFAT 025 — "CVA" Unexpected CVA argument '025'; expected CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign] — expected: CVA | CVA <airport> | CVA <runway> [<airport>] [<floor>]
+04:27:54.615 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (Compound): OK — Cleared visual approach runway 29R
+04:27:54.822 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:27:54.822 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNAAL1828 | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNAAL1828",null],null,false]]
+04:27:54.823 [info] [4P7R6VM2] TrackEngine: [Handoff] AAL1828: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:27:55.234 [info] DtoConverter: [StarsDTO] AAL1828: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:28:06.518 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N500RB (TrackOwnership): OK — Accepted N500RB
+04:28:13.515 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:28:13.515 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N500RB | FDB=True | Highlight=False | Leader=6 | TPA=0 | RecentPointout=False
+04:28:18.923 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1828 (TrackOwnership): OK — Accepted AAL1828
+04:28:21.388 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N112NG (TrackOwnership): OK — Accepted N112NG
+04:28:25.946 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:28:25.946 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1828 | FDB=True | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:28:31.262 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N500RB (Compound): OK — Climb and maintain FL230 (was 10000)
+04:28:32.116 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N621RT (TrackOwnership): OK — Accepted N621RT
+04:28:32.875 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1828 (Compound): OK — Climb and maintain FL230
+04:28:40.345 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:28:40.345 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N621RT | FDB=True | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:28:51.086 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:28:51.086 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:29:44.021 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Maintain 330 knots or greater
+04:29:45.032 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:45.032 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1828 | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:29:46.337 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:46.337 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N500RB | FDB=False | Highlight=False | Leader=6 | TPA=0 | RecentPointout=False
+04:29:47.651 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Fly heading 110 (was heading 090)
+04:29:48.821 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:48.821 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N500RB | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:29:50.141 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:50.141 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1828 | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:29:51.130 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Fly present heading, join V459 (V459: SIBOC ALTTA EXTRA TTE WRING AMONT LOPES JEFFY LHS SAUGS KIMMO BERRI DARTS DODGR SLI)
+04:29:51.907 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:51.907 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N320L | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:29:55.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N149WW <-> AAL1548 at t=1262s
+04:29:59.262 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:29:59.262 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:30:01.017 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:30:01.017 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=True | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:30:01.201 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Fly heading 110 (was heading 095), Fly present heading, join V459 (V459: SIBOC ALTTA EXTRA TTE WRING AMONT LOPES JEFFY LHS SAUGS KIMMO BERRI DARTS DODGR SLI)
+04:30:05.445 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:30:05.446 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN149WW | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN149WW",null],null,false]]
+04:30:05.446 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N149WW peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:30:05.950 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:30:05.950 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN149WW | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN149WW",null],null,false]]
+04:30:10.339 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:30:10.339 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N149WW | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:30:26.803 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:30:26.804 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1548 | FDB=False | Highlight=False | Leader=9 | TPA=0 | RecentPointout=False
+04:30:29.236 [info] DtoConverter: [StarsDTO] SKW5299: Owner=MOD_APP(type=Stars,fac=NCT,3Y) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:30:41.225 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N149WW <-> AAL1548 at t=1308s
+04:30:42.947 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N762FX (Say): OK —
+04:30:49.581 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:30:49.581 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=N726FX | TrackId=CALLSIGNN762FX | RawArgs=[[["FAT",1,"F"],"Implied","N726FX",["CALLSIGNN762FX",null],null,false]]
+04:30:49.581 [warn] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS IMPLIED] IC callsign mismatch: typed=N726FX target=N762FX identity=TrackOwner { Callsign = FAT_F_APP, FacilityId = FAT, Subset = 1, SectorId = F, OwnerType = Stars, IsNasPosition = True }
+04:30:57.324 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Compound): OK — Cleared for takeoff runway 12, fly heading 270
+04:30:58.399 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:30:58.399 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=N762FX | TrackId=CALLSIGNN762FX | RawArgs=[[["FAT",1,"F"],"Implied","N762FX",["CALLSIGNN762FX",null],null,false]]
+04:31:05.441 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: AmendFlightPlan
+04:31:05.441 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Amended flight plan for N762FX
+04:31:18.676 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:31:18.676 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNSKW5299 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNSKW5299",null],null,false]]
+04:31:18.676 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: SKW5299 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:31:28.271 [info] [4P7R6VM2] TrackEngine: [Handoff] AAL1548: Owner=OAK_16_CTR (type=Eram, fac=ZOA, (null)16) → Peer=FAT_F_APP (type=Stars, fac=FAT, 1F)
+04:31:28.272 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (TrackOwnership): OK — Handoff AAL1548 to 1F
+04:31:28.287 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N762FX (Compound): OK — Squawk 0115, Squawk ident
+04:31:29.232 [info] DtoConverter: [StarsDTO] AAL1548: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:31:31.819 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Resume normal speed
+04:31:33.473 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:31:33.473 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N149WW | FDB=False | Highlight=False | Leader=4 | TPA=0 | RecentPointout=False
+04:31:34.124 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Resume normal speed
+04:31:38.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N621RT <-> N199WT at t=1365s
+04:31:38.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N550KB <-> N199WT at t=1365s
+04:31:42.224 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] SWA1762 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:31:43.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> SWA1762 at t=1370s
+04:31:57.804 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:31:57.804 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNAAL1548 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNAAL1548",null],null,false]]
+04:31:57.804 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: AAL1548 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:31:58.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SWA1762 <-> N356B at t=1385s
+04:32:00.363 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Depart NTELL heading 110, Expect ILS Y runway 29R approach (I29RY)
+04:32:05.224 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N356B appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:32:05.259 [info] DtoConverter: [StarsDTO] N172YY: Owner=MOD_APP(type=Stars,fac=NCT,3Y) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:32:06.899 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:32:06.899 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN172YY | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN172YY",null],null,false]]
+04:32:06.899 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N172YY peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:32:13.653 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:32:13.653 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SWA1762 | FDB=False | Highlight=False | Leader=4 | TPA=0 | RecentPointout=False
+04:32:34.085 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Compound): OK — Fly heading 270, Squawk ident
+04:32:39.241 [info] DtoConverter: [StarsDTO] ASA1054: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:33:00.159 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:33:00.159 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:33:06.242 [info] DtoConverter: [StarsDTO] N505MJ: Owner=BFL_N_APP(type=Stars,fac=BFL,1N) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:33:36.714 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Compound): OK — Climb and maintain 8500
+04:33:40.200 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SWA1762 (Compound): OK — Traffic in sight
+04:33:50.457 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Fly heading 080 (was heading 110)
+04:33:51.328 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:33:51.328 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNSWA1762 | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNSWA1762",null],null,false]]
+04:33:51.329 [info] [4P7R6VM2] TrackEngine: [Handoff] SWA1762: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:33:52.237 [info] DtoConverter: [StarsDTO] SWA1762: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:33:57.146 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:33:57.146 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N356B | FDB=False | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:34:07.294 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SWA1762 (Compound): OK — Turn right, direct CABAB TTMSN SKANN FLCHR TBRAN ARYEL COKTL ZLLDA
+04:34:18.347 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:34:18.347 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=74 | TrackId=CALLSIGNN4634 | RawArgs=[[["FAT",1,"F"],"Implied","74",["CALLSIGNN4634",null],null,false]]
+04:34:18.347 [warn] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS IMPLIED] NOT YOUR TRACK: N4634 owner=MOD_APP (3Y) identity=FAT_F_APP (1F)
+04:34:21.242 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:34:21.242 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N4634 | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:34:21.790 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N356B (Compound): OK — Proceed direct to KCPU
+04:34:21.893 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:34:21.893 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N112NG | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:34:37.808 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SWA1762 (TrackOwnership): OK — Accepted SWA1762
+04:34:43.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SWA1762 <-> ASA1054 at t=1550s
+04:34:48.676 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Expect ILS Y runway 29R approach (I29RY)
+04:34:57.613 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Descend and maintain 3500 (was 9000), Fly heading 110 (was heading 080)
+04:35:06.684 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:35:06.685 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SWA1762 | FDB=True | Highlight=False | Leader=4 | TPA=0 | RecentPointout=False
+04:35:08.503 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:35:08.504 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SWA1762 | FDB=True | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:35:11.506 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SWA1762 (Compound): OK — Climb and maintain FL230
+04:35:13.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> AAL1548 at t=1580s
+04:35:35.706 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Descend and maintain 5500 (was 11000)
+04:35:43.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N851 <-> SKW5299 at t=1610s
+04:35:47.187 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:35:47.187 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN505MJ | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN505MJ",null],null,false]]
+04:35:47.187 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N505MJ peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:35:47.232 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Expect ILS Y runway 29R approach (I29RY)
+04:35:50.853 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:35:50.853 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNASA1054 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNASA1054",null],null,false]]
+04:35:50.853 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: ASA1054 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:35:51.705 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Descend and maintain 5500 (was 11000)
+04:36:01.237 [info] DtoConverter: [StarsDTO] N4634: Owner=MOD_APP(type=Stars,fac=NCT,3Y) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:36:03.030 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:36:03.031 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN4634 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN4634",null],null,false]]
+04:36:03.031 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N4634 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:36:06.233 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-deleted N621RT (mode=OnLanding) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' at t=1633s
+04:36:09.108 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Proceed direct to ALTTA (then filed route)
+04:36:21.633 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Force heading 120
+04:36:23.229 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N851 (Compound): OK — Proceed direct to ALTTA (then filed route)
+04:36:31.518 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Descend and maintain 2500
+04:36:38.491 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:36:38.491 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SWA1762 | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:36:38.650 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Fly heading 090 (was DCT AMEER)
+04:36:43.809 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:36:43.809 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=VAL | TrackId=CALLSIGNN172YY | RawArgs=[[["FAT",1,"F"],"Implied","VAL",["CALLSIGNN172YY",null],null,false]]
+04:36:47.950 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Expect visual approach runway 29L
+04:37:00.008 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:37:00.008 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=AAL1548 | FDB=False | Highlight=True | Leader=9 | TPA=0 | RecentPointout=False
+04:37:03.229 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N851 <-> AAL1548 at t=1690s
+04:37:04.288 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Cleared ILS Y runway 29R approach
+04:37:06.942 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Say): OK —
+04:37:16.901 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Climb and maintain 8000 (was 5500)
+04:37:22.234 [info] DtoConverter: [StarsDTO] N757VH: Owner=BFL_N_APP(type=Stars,fac=BFL,1N) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:37:23.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N851 <-> N149WW at t=1710s
+04:38:07.349 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Fly heading 230 (was heading 110)
+04:38:13.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> AAL1548 at t=1760s
+04:38:14.445 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Cleared ILS Y runway 29R approach
+04:38:18.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> N149WW at t=1765s
+04:38:28.094 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:38:28.094 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N550KB | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:38:33.116 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (Compound): OK — Fly heading 290 (was heading 270)
+04:38:43.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> ASA1054 at t=1790s
+04:38:48.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> SKW5299 at t=1795s
+04:38:53.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N4634 at t=1800s
+04:38:53.541 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:38:53.541 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SKW5299 | FDB=False | Highlight=True | Leader=5 | TPA=0 | RecentPointout=False
+04:38:56.712 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Fly heading 260, maintain 3500, cleared ILS Y runway 29R approach
+04:39:11.137 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Expect ILS Y runway 29R approach (I29RY)
+04:39:17.354 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:39:17.354 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N851 | FDB=False | Highlight=False | Leader=9 | TPA=0 | RecentPointout=False
+04:39:27.733 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:39:27.733 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N149WW | FDB=False | Highlight=False | Leader=9 | TPA=0 | RecentPointout=False
+04:39:32.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] FDX1359 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:39:43.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> AAL1548 at t=1850s
+04:39:51.447 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N757VH (TrackOwnership): OK — Dropped N757VH
+04:40:04.197 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (Compound): OK — Maintain 170 knots or greater ; then At 5nm final: Resume normal speed
+04:40:13.227 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> ASA1054 at t=1880s
+04:40:27.031 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Do not exceed 210 knots ; then At 10nm final: Maintain 170 knots ; then At 5nm final: Resume normal speed
+04:40:36.311 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N4634 (Delete): OK — Deleted N4634
+04:40:42.419 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Cleared ILS Y runway 29R approach
+04:40:43.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> ASA1054 at t=1910s
+04:40:51.715 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Fly heading 110 (was DCT SANGO)
+04:40:53.191 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:40:53.191 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=1T | TrackId=CALLSIGNSKW5299 | RawArgs=[[["FAT",1,"F"],"Implied","1T",["CALLSIGNSKW5299",null],null,false]]
+04:40:53.192 [info] [4P7R6VM2] TrackEngine: [Handoff] SKW5299: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+04:40:53.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> N172YY at t=1920s
+04:40:53.233 [info] DtoConverter: [StarsDTO] SKW5299: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+04:40:55.157 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:40:55.157 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=1T | TrackId=CALLSIGNAAL1548 | RawArgs=[[["FAT",1,"F"],"Implied","1T",["CALLSIGNAAL1548",null],null,false]]
+04:40:55.158 [info] [4P7R6VM2] TrackEngine: [Handoff] AAL1548: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+04:40:55.234 [info] DtoConverter: [StarsDTO] AAL1548: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+04:40:58.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=1925s
+04:41:12.263 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] AAL1548 (Compound): OK — Reduce to final approach speed (126 kts)
+04:41:38.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> AAL1548 at t=1965s
+04:41:47.280 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:41:47.281 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N172YY | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:41:58.062 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:41:58.062 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N356B | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:42:01.973 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:42:01.973 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=1T | TrackId=CALLSIGNN149WW | RawArgs=[[["FAT",1,"F"],"Implied","1T",["CALLSIGNN149WW",null],null,false]]
+04:42:01.975 [info] [4P7R6VM2] TrackEngine: [Handoff] N149WW: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+04:42:02.241 [info] DtoConverter: [StarsDTO] N149WW: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+04:42:03.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> N172YY at t=1990s
+04:42:07.579 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:42:07.579 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N356B | FDB=False | Highlight=False | Leader=8 | TPA=0 | RecentPointout=False
+04:42:13.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2000s
+04:42:15.774 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:42:15.774 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNFDX1359 | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNFDX1359",null],null,false]]
+04:42:15.775 [info] [4P7R6VM2] TrackEngine: [Handoff] FDX1359: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:42:16.235 [info] DtoConverter: [StarsDTO] FDX1359: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:42:19.308 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] FDX1359 (TrackOwnership): OK — Accepted FDX1359
+04:42:27.256 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] FDX1359 (Compound): OK — Proceed direct to EHF LANDO PMD FLAVR MAJEK HESPE HITOP NITIY ZIGGY
+04:42:33.599 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Maintain 170 knots
+04:42:37.246 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (TrackOwnership): OK — Accepted SKW5299
+04:42:41.911 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Maintain 210 knots
+04:42:43.428 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Turn right heading 210 (was heading 110)
+04:42:47.240 [info] DtoConverter: [StarsDTO] N585CZ: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:43:07.225 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] UPS937 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:43:07.781 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:43:07.782 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SKW5299 | FDB=True | Highlight=True | Leader=5 | TPA=0 | RecentPointout=False
+04:43:08.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N172YY at t=2055s
+04:43:12.232 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:43:12.232 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=SKW5299 | FDB=True | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:43:16.001 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:43:16.001 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=FDX1359 | FDB=True | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:43:16.686 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:43:16.686 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=FDX1359 | FDB=False | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:43:21.350 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:43:21.351 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N172YY | FDB=False | Highlight=False | Leader=2 | TPA=0 | RecentPointout=False
+04:43:33.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N550KB <-> UPS937 at t=2080s
+04:43:34.207 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Fly heading 110 (was heading 090)
+04:43:46.251 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:43:46.251 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNAAL1548 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNAAL1548",null],null,false]]
+04:43:46.251 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff cancelled by owner slew: AAL1548 owner=FAT_F_APP (1F) peer=FAT_TWR (1T)
+04:43:47.231 [info] DtoConverter: [StarsDTO] SKW3491: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:43:49.109 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Looking for traffic — target 4.5 nm away, max visual 4.3 nm (A319)
+04:44:03.227 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N149WW at t=2110s
+04:44:15.731 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Climb and maintain 5000 (was 5500)
+04:44:18.071 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Fly heading 270 (was DCT STORI)
+04:44:23.231 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> N172YY at t=2130s
+04:44:25.905 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Descend and maintain 5500 (was 11000)
+04:44:28.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: ASA1054 <-> FDX1359 at t=2135s
+04:44:29.628 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Turn left heading 140 (was heading 210)
+04:44:29.806 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:44:29.806 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNN585CZ | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN585CZ",null],null,false]]
+04:44:29.806 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: N585CZ peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:44:37.228 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Turn left heading 170 (was heading 270)
+04:44:53.227 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> AAL1548 at t=2160s
+04:44:57.506 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:44:57.506 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=21N | TrackId=CALLSIGNASA1054 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNASA1054",null],null,false]]
+04:45:01.687 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:45:01.687 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`21N | TrackId=CALLSIGNASA1054 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNASA1054",null],null,false]]
+04:45:08.227 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: SKW5299 <-> N115UD at t=2175s
+04:45:08.227 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2175s
+04:45:10.646 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:10.647 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:10.647 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:10.647 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:10.648 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N762FX (Compound): OK — Make straight in, Runway 29L
+04:45:12.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N115UD appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:45:13.761 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:13.761 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.83 nm (wind 18 kt)
+04:45:13.761 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N762FX (Compound): OK — Make straight in, Runway 29L
+04:45:17.078 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:45:17.078 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=21N | TrackId=CALLSIGNASA1054 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNASA1054",null],null,false]]
+04:45:20.943 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:45:20.943 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`21N | TrackId=CALLSIGNN851 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNN851",null],null,false]]
+04:45:26.155 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] UPS937 (Compound): OK — Climb and maintain 10000
+04:45:29.841 [warn] [4P7R6VM2] RouteChainer: Could not resolve nav fix 'DAMEN5' while chaining the filed route; skipping
+04:45:29.842 [warn] [4P7R6VM2] RouteChainer: Could not resolve nav fix 'DAMEN5' while chaining the filed route; skipping
+04:45:29.842 [warn] [4P7R6VM2] RouteChainer: Could not resolve nav fix 'DAMEN5' while chaining the filed route; skipping
+04:45:29.843 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] UPS937 (Compound): OK — Proceed direct to OAL KD48Q KD48U GCK KYLER ICT KK48G STL ENL DAAVE
+04:45:30.535 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+04:45:30.535 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+04:45:54.237 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:45:54.237 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`21N | TrackId=CALLSIGNN851 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNN851",null],null,false]]
+04:46:30.961 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:46:30.961 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=TerminateControl (12) | Param= | TrackId=CALLSIGNN851 | RawArgs=[[["FAT",1,"F"],"TerminateControl","",["CALLSIGNN851",null],null,false]]
+04:46:39.549 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' resumed
+04:46:39.549 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation resumed
+04:47:00.292 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:47:00.292 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNSKW3491 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNSKW3491",null],null,false]]
+04:47:00.292 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: SKW3491 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+04:47:01.226 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-deleted SKW5299 (mode=OnLanding) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' at t=2219s
+04:47:07.569 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Expect ILS Y runway 29R approach (I29RY)
+04:47:12.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2230s
+04:47:14.244 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Will execute in 10s: PLUGGED IN
+04:47:17.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: UPS937 <-> N585CZ at t=2235s
+04:47:18.485 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:47:18.485 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y | TrackId=CALLSIGNN5873 | RawArgs=[[["FAT",1,"F"],"Implied","13Y",["CALLSIGNN5873",null],null,false]]
+04:47:18.496 [info] [4P7R6VM2] TrackEngine: [Handoff] N5873: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+04:47:19.231 [info] DtoConverter: [StarsDTO] N5873: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+04:47:24.225 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] ASA1054: WAIT expired → PLUGGED IN
+04:47:40.325 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Fly heading 030 (was heading 110)
+04:47:41.413 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Turn left heading 030 (was heading 030)
+04:47:42.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2260s
+04:47:42.560 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Field in sight
+04:47:43.982 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:47:43.982 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=1T | TrackId=CALLSIGNN172YY | RawArgs=[[["FAT",1,"F"],"Implied","1T",["CALLSIGNN172YY",null],null,false]]
+04:47:43.983 [info] [4P7R6VM2] TrackEngine: [Handoff] N172YY: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+04:47:44.237 [info] DtoConverter: [StarsDTO] N172YY: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+04:47:57.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N115UD at t=2275s
+04:48:04.780 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Cleared visual approach runway 29L
+04:48:07.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2285s
+04:48:21.838 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (Compound): OK — Looking for traffic — target 3.2 nm away, max visual 2.7 nm (PA32)
+04:48:22.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N2590G at t=2300s
+04:48:22.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N115UD <-> N2590G at t=2300s
+04:48:24.136 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N115UD (Compound): OK — Proceed direct to KBFL
+04:48:29.227 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N2590G appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+04:48:32.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2310s
+04:48:34.165 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:48:34.165 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y | TrackId=(null) | RawArgs=[[["FAT",1,"F"],"Implied","13Y",[null,[36.79533004760742,-120.08466339111328]],null,false]]
+04:48:34.196 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+04:48:34.196 [info] [4P7R6VM2] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+04:48:34.196 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N762FX (Compound): OK — Make straight in, Runway 29L
+04:48:43.366 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:48:43.366 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y4 | TrackId=CALLSIGNN115UD | RawArgs=[[["FAT",1,"F"],"Implied","13Y4",["CALLSIGNN115UD",null],null,false]]
+04:48:44.251 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:48:44.251 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y4 | TrackId=CALLSIGNN115UD | RawArgs=[[["FAT",1,"F"],"Implied","13Y4",["CALLSIGNN115UD",null],null,false]]
+04:48:47.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: ASA1054 <-> SKW3491 at t=2325s
+04:48:48.795 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:48:48.796 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=`13Y | TrackId=CALLSIGNN199WT | RawArgs=[[["FAT",1,"F"],"Implied","13Y",["CALLSIGNN199WT",null],null,false]]
+04:48:48.796 [info] [4P7R6VM2] TrackEngine: [Handoff] N199WT: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+04:48:49.236 [info] DtoConverter: [StarsDTO] N199WT: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+04:48:57.793 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N5873 (TrackOwnership): OK — Accepted N5873
+04:49:00.235 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N199WT (TrackOwnership): OK — Accepted N199WT
+04:49:13.114 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N505MJ (Delete): OK — Deleted N505MJ
+04:49:31.226 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-deleted AAL1548 (mode=OnLanding) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' at t=2369s
+04:49:36.990 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N172YY (TrackOwnership): OK — Accepted N172YY
+04:49:53.090 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Turn left, direct ALTTA
+04:49:57.414 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:49:57.414 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N149WW | FDB=False | Highlight=False | Leader=7 | TPA=0 | RecentPointout=False
+04:50:03.388 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Turn left heading 070 (was heading 170)
+04:50:06.176 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Fly heading 070 (was heading 070)
+04:50:10.240 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:50:10.240 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N5873 | FDB=True | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:50:11.703 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:50:11.703 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N199WT | FDB=True | Highlight=False | Leader=1 | TPA=0 | RecentPointout=False
+04:50:12.673 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N149WW (Compound): OK — Expect ILS Y runway 29R approach (I29RY)
+04:50:13.929 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:50:13.929 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=N172YY | FDB=True | Highlight=False | Leader=2 | TPA=0 | RecentPointout=False
+04:50:17.421 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] UPS937 (Say): OK —
+04:50:37.229 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> SKW3491 at t=2435s
+04:50:53.288 [info] [4P7R6VM2] CifpParser: CIFP terminal waypoints for KBFL: 17 parsed
+04:50:53.295 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N2590G (Compound): OK — Proceed direct to FRAME LATON PIXEY PONDD DELNO EHF, Climb and maintain 7000
+04:50:56.238 [info] DtoConverter: [StarsDTO] AAY8: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+04:50:57.964 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:50:57.964 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param=C16 | TrackId=CALLSIGNUPS937 | RawArgs=[[["FAT",1,"F"],"Implied","C16",["CALLSIGNUPS937",null],null,false]]
+04:50:57.967 [info] [4P7R6VM2] TrackEngine: [Handoff] UPS937: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_16_CTR (type=Eram, fac=ZOA, (null)16)
+04:50:58.234 [info] DtoConverter: [StarsDTO] UPS937: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_16_CTR(type=Eram,fac=ZOA,(null)16)
+04:51:08.470 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] UPS937 (TrackOwnership): OK — Accepted UPS937
+04:51:10.855 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: UpdateStarsSharedTrackState
+04:51:10.855 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS SharedState] Client 8fe4319e5cce | TCP=01K2NF1C9RJTVTH3JCEMQA344W | Aircraft=UPS937 | FDB=True | Highlight=False | Leader=5 | TPA=0 | RecentPointout=False
+04:51:37.228 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N172YY <-> N2590G at t=2495s
+04:51:37.228 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N172YY at t=2495s
+04:51:42.230 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N2590G at t=2500s
+04:51:44.464 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+04:51:44.464 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=TerminateControl (12) | Param= | TrackId=CALLSIGNN550KB | RawArgs=[[["FAT",1,"F"],"TerminateControl","",["CALLSIGNN550KB",null],null,false]]
+04:51:44.736 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (Compound): OK — Squawk VFR
+04:51:55.566 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N2590G (Compound): OK — Traffic in sight
+04:51:59.224 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N172YY <-> N2590G at t=2517s
+04:52:05.224 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+04:52:14.509 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] ASA1054 (Compound): OK — Cleared ILS Y runway 29R approach
+04:52:27.417 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+04:52:27.418 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+05:03:20.596 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: ProcessStarsCommand
+05:03:20.597 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client 8fe4319e5cce | Type=Implied (0) | Param= | TrackId=CALLSIGNAAY8 | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNAAY8",null],null,false]]
+05:03:20.597 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff accepted: AAY8 peer=FAT_F_APP (1F) identity=FAT_F_APP (1F)
+05:04:30.589 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.589 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.590 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.590 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.598 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.724 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.763 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.769 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.769 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.769 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: Unsubscribe
+05:04:30.769 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: Client 8fe4319e5cce invocation: EndSession
+05:04:30.795 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: CRC client 8fe4319e5cce read loop ended: client closed (NormalClosure); last frame from client 0 ms ago; no send in flight
+05:04:30.795 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Udp.UdpEntityServer: UDP: unregistered client a1ba25e8 at <ip>:56923 (WebSocket closed)
+05:04:30.795 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] Yaat.Server.Hubs.CrcClientState: CRC client 8fe4319e5cce released; its send queue peaked at 17307 bytes, largest message 17307 bytes
+05:04:30.795 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480R:00000001] CrcWebSocketHandler: [CrcLobby] BroadcastCrcLobbyChanged → All: 0 clients ()
+05:06:33.955 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:06:33.955 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:06:33.955 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:06:33.955 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:06:33.970 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:06:34.010 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2285s
+05:06:34.061 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N2590G at t=2300s
+05:06:34.061 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N115UD <-> N2590G at t=2300s
+05:06:34.084 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N2590G appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:06:34.095 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2310s
+05:06:34.099 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+05:06:34.100 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+05:06:34.140 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2322s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2280s, re-ticked 42s in 191ms
+05:06:34.237 [info] DtoConverter: [StarsDTO] N5873: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+05:06:34.237 [info] DtoConverter: [StarsDTO] N172YY: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N2590G at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N115UD at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: ASA1054 <-> SKW3491 at t=2325s
+05:06:36.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N115UD <-> N2590G at t=2325s
+05:06:37.227 [info] [4P7R6VM2] TrackEngine: [Handoff] N199WT: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+05:06:37.234 [info] DtoConverter: [StarsDTO] N199WT: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+05:07:02.208 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-deleted AAL1548 (mode=OnLanding) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' at t=2369s
+05:07:02.254 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2380s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2350s, re-ticked 30s in 135ms
+05:07:03.178 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:03.178 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:03.178 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:03.178 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:03.194 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:03.196 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.196 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.197 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.197 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.197 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.197 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.198 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.198 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.198 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.199 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.199 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.199 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.200 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.200 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.200 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.200 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.201 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.201 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.201 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP terminal waypoints for KFAT: 15 parsed
+05:07:03.201 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] CifpParser: CIFP approaches for FAT: 7 procedures parsed
+05:07:03.251 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2410s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2400s, re-ticked 10s in 79ms
+05:07:03.977 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N115UD at t=2415s
+05:07:03.977 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2415s
+05:07:04.054 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> SKW3491 at t=2435s
+05:07:04.077 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2440s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2411s, re-ticked 29s in 116ms
+05:07:11.218 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:11.218 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:11.219 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:11.219 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:11.228 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:11.260 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2470s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2460s, re-ticked 10s in 56ms
+05:07:12.241 [info] DtoConverter: [StarsDTO] AAY8: Owner=OAK_16_CTR(type=Eram,fac=ZOA,(null)16) HandoffPeer=FAT_F_APP(type=Stars,fac=FAT,1F)
+05:07:12.569 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> SKW3491 at t=2475s
+05:07:12.569 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2475s
+05:07:12.650 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N172YY <-> N2590G at t=2495s
+05:07:12.651 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N172YY at t=2495s
+05:07:12.671 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N2590G at t=2500s
+05:07:12.678 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2501s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2471s, re-ticked 30s in 125ms
+05:07:13.420 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:13.420 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:13.421 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:13.421 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:13.427 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:13.439 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:13.469 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2531s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 11s in 53ms
+05:07:15.179 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N762FX <-> N172YY at t=2535s
+05:07:15.179 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N149WW <-> SKW3491 at t=2535s
+05:07:15.179 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2535s
+05:07:15.211 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2545s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2532s, re-ticked 13s in 42ms
+05:07:16.058 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.058 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:16.059 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.059 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.065 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:16.076 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:16.140 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2545s (playbackEnd=2545s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 25s in 85ms
+05:07:16.762 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.762 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:16.762 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.762 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:16.769 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:16.780 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:16.862 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2545s (playbackEnd=2546s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 25s in 103ms
+05:07:17.475 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:17.476 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:17.476 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:17.476 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:17.483 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:17.495 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:17.566 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2546s (playbackEnd=2546s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 26s in 95ms
+05:07:18.914 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:18.914 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:18.914 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:18.914 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:18.920 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:18.930 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:19.010 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2546s (playbackEnd=2547s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 26s in 100ms
+05:07:19.746 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:19.746 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:19.746 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:19.746 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:19.752 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:19.762 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] AAY8: WAIT expired → Descend and maintain 11,000
+05:07:19.828 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2547s (playbackEnd=2547s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2520s, re-ticked 27s in 86ms
+05:07:52.651 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:52.651 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:52.651 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:52.651 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:52.662 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:52.684 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2285s
+05:07:52.725 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N2590G at t=2300s
+05:07:52.725 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N115UD <-> N2590G at t=2300s
+05:07:52.743 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N2590G appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:07:52.753 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N2590G at t=2310s
+05:07:52.756 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+05:07:52.756 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] PatternGeometry: Pattern for 29L widened from 0.75 nm to the BE58 flyability floor 0.86 nm (wind 22 kt)
+05:07:52.787 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2321.6312916919346s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2280s, re-ticked 41s in 139ms
+05:07:53.233 [info] DtoConverter: [StarsDTO] N5873: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=OAK_APP(type=Stars,fac=NCT,3Y)
+05:07:53.233 [info] DtoConverter: [StarsDTO] N172YY: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+05:07:53.859 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:53.859 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:53.859 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:53.859 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:53.866 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:53.891 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2285s
+05:07:53.938 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N2590G at t=2300s
+05:07:53.938 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N115UD <-> N2590G at t=2300s
+05:07:53.948 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2303.0632258064516s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2280s, re-ticked 23s in 92ms
+05:07:54.895 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:54.895 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:07:54.896 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:54.896 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:07:54.902 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:07:54.933 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2230s
+05:07:54.953 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: UPS937 <-> N585CZ at t=2235s
+05:07:54.957 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] TrackEngine: [Handoff] N5873: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+05:07:54.966 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2238.130322580645s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2220s, re-ticked 18s in 77ms
+05:07:56.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: UPS937 <-> N585CZ at t=2240s
+05:07:58.223 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] ASA1054: WAIT expired → PLUGGED IN
+05:08:13.057 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2260s
+05:08:13.063 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] TrackEngine: [Handoff] N172YY: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+05:08:13.094 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2271s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2256s, re-ticked 15s in 53ms
+05:08:13.231 [info] DtoConverter: [StarsDTO] N172YY: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+05:08:14.388 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:08:14.388 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:08:14.388 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:08:14.389 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:08:14.398 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:08:14.442 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2230s
+05:08:14.463 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: UPS937 <-> N585CZ at t=2235s
+05:08:14.468 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] TrackEngine: [Handoff] N5873: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=OAK_APP (type=Stars, fac=NCT, 3Y)
+05:08:14.489 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] ASA1054: WAIT expired → PLUGGED IN
+05:08:14.546 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2256s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=2220s, re-ticked 36s in 162ms
+05:08:18.224 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2260s
+05:08:18.658 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+05:08:18.659 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+05:09:07.450 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' resumed
+05:09:07.450 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation resumed
+05:09:08.168 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] TrackEngine: [Handoff] N172YY: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=FAT_TWR (type=Stars, fac=FAT, 1T)
+05:09:08.219 [warn] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N115UD at t=2275s
+05:09:08.222 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=2275s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from CurrentState at t=2260s, re-ticked 15s in 64ms
+05:09:08.238 [info] DtoConverter: [StarsDTO] N172YY: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=FAT_TWR(type=Stars,fac=FAT,1T)
+05:09:15.090 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' resumed
+05:09:15.090 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation resumed
+05:09:19.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N115UD at t=2280s
+05:09:19.225 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N172YY <-> N115UD at t=2280s
+05:09:24.226 [warn] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: AAL1548 <-> N172YY at t=2285s
+05:09:34.018 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+05:09:34.018 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+05:09:38.241 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:09:38.241 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:09:38.241 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:09:38.241 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:09:38.251 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:09:38.313 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=988s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=960s, re-ticked 28s in 77ms
+05:09:40.947 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+05:09:40.947 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+05:10:42.413 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:10:42.413 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room 4P7R6VM2 from facility FAT
+05:10:42.413 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:10:42.413 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:10:42.420 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room 4P7R6VM2
+05:10:42.430 [info] [TransportConnectionId:LNJc94pmZO_G8ldDxvdzMw] Yaat.Server.Simulation.RecordingManager: Rewound to t=966.6808373590982s (playbackEnd=2548s) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29': from LiveCheckpoint at t=960s, re-ticked 6s in 21ms
+05:10:44.842 [info] [4P7R6VM2] Yaat.Server.Simulation.ScenarioLifecycleService: Scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' paused
+05:10:44.842 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command]  (Transport): OK — Simulation paused
+05:13:44.075 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: CRC client ddd96ffbe7f3 resolved CID <redacted> → room 4P7R6VM2
+05:13:44.075 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] CrcWebSocketHandler: [CrcLobby] BroadcastCrcLobbyChanged → All: 0 clients ()
+05:13:44.198 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: GetServerConfiguration
+05:13:44.258 [info] Yaat.Server.Udp.UdpEntityServer: UDP: registered client 2a2fb2bc from <ip>:56862
+05:13:44.262 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: StartSession
+05:13:44.262 [info] [4P7R6VM2] Yaat.Server.Data.PositionRegistry: CRC position registered: ddd96ffbe7f3 → FAT_F_APP (1F) in room 4P7R6VM2 as Instructor
+05:13:44.263 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Synced CRC position 01GEAM5K0M20YD6EZCDD7X7Q8R to RPO LNJc94pmZO_G8ldDxvdzMw (CID <redacted>) as FAT_F_APP
+05:13:44.263 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 starting session: artcc=ZOA position=01GEAM5K0M20YD6EZCDD7X7Q8R callsign=CRC realName=<redacted> [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZOA
+05:13:44.323 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: SetFrequencies
+05:13:44.325 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.326 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to FlightPlans (facility=ZOA)
+05:13:44.399 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.399 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to OpenPositions (facility=FAT)
+05:13:44.460 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.460 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to NexradData (facility=ZOA)
+05:13:44.520 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.520 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to GroundTargets (facility=ZOA)
+05:13:44.588 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.588 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsShortTermConflicts (facility=FAT)
+05:13:44.588 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 no initial data for StarsShortTermConflicts
+05:13:44.646 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.646 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsConfiguration (facility=FAT)
+05:13:44.646 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 no initial data for StarsConfiguration
+05:13:44.705 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.705 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsConsolidation (facility=FAT)
+05:13:44.706 [info] [4P7R6VM2] CrcBroadcastService: [Consolidation] 5 items for facility=FAT: 1F(owner=,children=[]), 1G(owner=,children=[]), 1H(owner=,children=[]), 1S(owner=,children=[]), 1T(owner=,children=[])
+05:13:44.768 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.768 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsCoordination (facility=FAT)
+05:13:44.831 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.832 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsTracks (facility=FAT)
+05:13:44.923 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Subscribe
+05:13:44.923 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 subscribed to StarsLineNumbers (facility=FAT)
+05:13:45.148 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZLC
+05:13:45.149 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: Fetching ARTCC config for ZSE
+05:13:45.154 [info] [4P7R6VM2] Yaat.Server.Data.ArtccConfigService: ARTCC config loaded: ZOA (Oakland ARTCC)
+05:13:45.373 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ActivateSession
+05:13:45.374 [info] [4P7R6VM2] CrcBroadcastService: [Consolidation] 5 items for facility=FAT: 1F(owner=,children=[1G,1S,1H]), 1G(owner=1F,children=[]), 1H(owner=1F,children=[]), 1S(owner=1F,children=[]), 1T(owner=,children=[])
+05:13:45.436 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: SetFrequencies
+05:13:51.831 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ProcessStarsCommand
+05:13:51.831 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client ddd96ffbe7f3 | Type=Implied (0) | Param=`21N | TrackId=CALLSIGNN550KB | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNN550KB",null],null,false]]
+05:13:55.652 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ProcessStarsCommand
+05:13:55.653 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client ddd96ffbe7f3 | Type=Implied (0) | Param=`21N | TrackId=(null) | RawArgs=[[["FAT",1,"F"],"Implied","21N",[null,[36.5473518371582,-119.62250518798828]],null,false]]
+05:14:00.142 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ProcessStarsCommand
+05:14:00.143 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client ddd96ffbe7f3 | Type=Implied (0) | Param=`21N | TrackId=CALLSIGNN851 | RawArgs=[[["FAT",1,"F"],"Implied","21N",["CALLSIGNN851",null],null,false]]
+05:14:06.644 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ProcessStarsCommand
+05:14:06.644 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client ddd96ffbe7f3 | Type=Implied (0) | Param=`11M | TrackId=CALLSIGNN112NG | RawArgs=[[["FAT",1,"F"],"Implied","11M",["CALLSIGNN112NG",null],null,false]]
+05:14:06.648 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: Re-issued CRC position AS 1F for RPO LNJc94pmZO_G8ldDxvdzMw after playback
+05:14:06.648 [info] [4P7R6VM2] Yaat.Server.Simulation.RecordingManager: Took control at t=968s in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:14:06.649 [info] [4P7R6VM2] TrackEngine: [Handoff] N112NG: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=SJC_M_APP (type=Stars, fac=NCT, 1M)
+05:14:07.230 [info] DtoConverter: [StarsDTO] N112NG: Owner=FAT_F_APP(type=Stars,fac=FAT,1F) HandoffPeer=SJC_M_APP(type=Stars,fac=NCT,1M)
+05:14:08.660 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: ProcessStarsCommand
+05:14:08.660 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Client ddd96ffbe7f3 | Type=Implied (0) | Param= | TrackId=CALLSIGNN112NG | RawArgs=[[["FAT",1,"F"],"Implied","",["CALLSIGNN112NG",null],null,false]]
+05:14:08.660 [info] [4P7R6VM2] Yaat.Server.Hubs.CrcClientState: [STARS] Handoff cancelled by owner slew: N112NG owner=FAT_F_APP (1F) peer=SJC_M_APP (1M)
+05:14:16.426 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Unsubscribe
+05:14:16.426 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Unsubscribe
+05:14:16.426 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Unsubscribe
+05:14:16.426 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Unsubscribe
+05:14:16.426 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: Unsubscribe
+05:14:16.437 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: Client ddd96ffbe7f3 invocation: EndSession
+05:14:16.500 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: CRC client ddd96ffbe7f3 read loop ended: client closed (NormalClosure); last frame from client 0 ms ago; no send in flight
+05:14:16.500 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Udp.UdpEntityServer: UDP: unregistered client 2a2fb2bc at <ip>:56862 (WebSocket closed)
+05:14:16.500 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] Yaat.Server.Hubs.CrcClientState: CRC client ddd96ffbe7f3 released; its send queue peaked at 10739 bytes, largest message 10739 bytes
+05:14:16.500 [info] [RequestPath:/hubs/client RequestId:0HNQS1KQQ480T:00000001] CrcWebSocketHandler: [CrcLobby] BroadcastCrcLobbyChanged → All: 0 clients ()
+05:21:52.186 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+05:21:55.315 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+05:22:00.914 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+05:22:03.803 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnNow): FAIL — No queued spawn for SKW5299
+05:22:08.159 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrainingHub: Client 2H6pTFq1D6sKqqPFATnQIA requested recording export (client 0.21.6-beta, anonymize True)
+05:22:08.233 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.RecordingManager: Recording export pseudonymised its people against 3 room participants
+05:22:08.233 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.RecordingManager: Starting recording export: 968s session, 77 actions
+05:22:08.383 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Student position: FAT_F_APP (type: APP) in scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:22:08.383 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Configured 3 beacon code bank(s) for room snapshot-gen-c6166ddc2436494cbaf18b432cb83186 from facility FAT
+05:22:08.383 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Loaded 19 coordination channels for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:22:08.384 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Initialized 25 tower list(s) for scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29'
+05:22:08.403 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Reloaded scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' (01HM8ARK79GCPJZG7RW6A0EEKW) for rewind in room snapshot-gen-c6166ddc2436494cbaf18b432cb83186
+05:22:08.407 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Auto-track airports for 01GEAM5K0M20YD6EZCDD7X7Q8R (FAT_F_APP (1F)): [KFAT]
+05:22:08.466 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] SKW5336 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:22:08.546 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrackEngine: [Handoff] SKW5336: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=SJC_M_APP (type=Stars, fac=NCT, 1M)
+05:22:09.563 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N112NG appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:22:10.142 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N5873 appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:22:10.214 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N5873: WAIT expired → Fly present heading
+05:22:10.255 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N5873: WAIT expired → Proceed direct to BLEAR KSNS
+05:22:10.361 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [DeferredAutoTrack] N500RB appeared on STARS — owned by FAT_F_APP (1F) (departure KFAT, matched KFAT)
+05:22:10.361 [warn] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert detected: N5873 <-> N500RB at t=808s
+05:22:10.364 [warn] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N5873 <-> N500RB at t=810s
+05:22:10.412 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Conflict alert cleared: N5873 <-> N500RB at t=823s
+05:22:10.529 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: [Deferred] N199WT: WAIT expired → NUMBER ONE
+05:22:10.654 [warn] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: ERAM STCA detected: N851 <-> N500RB at t=905s
+05:22:10.894 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrackEngine: [Handoff] N112NG: Owner=FAT_F_APP (type=Stars, fac=FAT, 1F) → Peer=SJC_M_APP (type=Stars, fac=NCT, 1M)
+05:22:11.949 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.RecordingManager: Recording export complete: 195 snapshots in 3715ms
+05:22:19.402 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] TrainingHub: Client 2H6pTFq1D6sKqqPFATnQIA requested session server log for room 4P7R6VM2
+05:22:35.162 [warn] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] SKW5299 (SpawnDelay): FAIL — No queued spawn for SKW5299
+05:23:43.607 [info] [4P7R6VM2] Yaat.Server.Simulation.RoomEngine: [Command] N550KB (Compound): OK — Fly heading 335 (was DCT MAE)
+05:34:51.552 [info] [TransportConnectionId:2H6pTFq1D6sKqqPFATnQIA] Yaat.Server.Simulation.ScenarioLifecycleService: Room '4P7R6VM2' (scenario 'S3-FAT-7 (A) | Practical Exam Preparation FAT29' / 01HM8ARK79GCPJZG7RW6A0EEKW) abandoned, pausing; 0 viewer tab(s) remain. Cleanup in 00:05:00
+05:36:01.774 [info] [RequestPath:/admin/prepare-restart RequestId:0HNQS1KQQ480S:00000057] Yaat.Server.Simulation.Persistence.SessionPersistenceService: Prepared restart: saved 1 room checkpoint(s) to /data/session-checkpoints/current
+05:36:04.189 [info] Microsoft.Hosting.Lifetime: Application is shutting down...
+05:36:04.226 [info] Yaat.Server.Simulation.RoomTickLoopService: Simulation engine stopped
