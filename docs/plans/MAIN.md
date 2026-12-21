@@ -988,11 +988,12 @@
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 
-### 2 Refinements and rulings (3/32 done)
+### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-979 Read back restated crossing restrictions in climb-via and descend-via check-ins
 - [ ] YAAT-1479 Cancel a climb via when a SID departure is vectored off the procedure
 - [ ] YAAT-1825 Warn that a maintain is the expected clearance when CVIA names a SID with no published altitudes
+- [ ] YAAT-4006 VCOA navaid crossing: track the published course line into the fix instead of pointing at it
 - [ ] YAAT-1829 Decide whether a vector off an EXC MAINT climb via keeps climbing to the except-maintain altitude
 - [ ] YAAT-1850 Keep a graphic ODP's published altitudes in force under a maintain
 - [ ] YAAT-1874 Have the pilot query a crossing above the climb-via top instead of silently stopping at the top
@@ -1015,7 +1016,7 @@
 - [ ] YAAT-3993 VCOA field steering: turn at once when the full turn already passes within the crossing capture
 - [ ] YAAT-3995 ODP CF leg on a navaid radial uses the live declination, not the navaid's variation
 
-### 3 Hygiene and tests (0/10 done)
+### 3 Hygiene and tests (0/11 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
 - [ ] YAAT-1395 Tidy YAAT-1356 follow-ups: overlay stale stamps, the airspace hold's saved stamps, the speed target after an approach clearance
 - [ ] YAAT-1862 Pin PTAC PA's climb-via arm with an assigned altitude present
@@ -1025,14 +1026,13 @@
 - [ ] YAAT-3934 Textual ODP export: RIV 32 files the VCOA's 'until passing SKYES' speed note under the clause's notes
 - [ ] YAAT-3965 Test the initial-climb pending-route caller of the ODP crossing speed limit
 - [ ] YAAT-3966 Test the textual ODP parser's own-navaid guard on the VCOA section route
+- [ ] YAAT-4007 VCOA head: flag procedural words read into vcoa.airport and pin the direct-to group's non-examples
 
 ### No milestone
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
-- [/] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
-  - [ ] YAAT-4005 Read LWT's VCOA 'direct LWT VOR/DME' as a navaid crossing · release vNext
 - [ ] YAAT-3967 Textual ODP: fly crossing altitudes by radial sector and code TTD's R-329 climb area
 - [ ] YAAT-3968 Textual ODP: fly engine-type branches (turbojet / non-turbojet) with their shared tail (LAX 25L/R)
 - [ ] YAAT-3981 Climb via: finish a busted floor's climb, and judge the ceiling only on floors still ahead
@@ -1183,10 +1183,11 @@
 
 ## Navigation data and route geometry
 
-### 1 Defects (9/19 done)
+### 1 Defects (9/20 done)
 - [ ] YAAT-2423 Take a fly-by turn's inbound leg bearing from the leg, not the aircraft's live position
 - [ ] YAAT-627 Show 360, not 000, for a magnetic heading of exactly 0.5 degrees
 - [ ] YAAT-561 Put GeoMath.ProjectPoint on the same earth model as DistanceNm
+- [ ] YAAT-4000 A filed airway segment across a charted break silently flies direct
 - [ ] YAAT-934 Check FRD anchors whose position and declination come from different fixes
 - [ ] YAAT-1688 Keep the offline CIFP stale-cache fallback to cycle-named files
 - [ ] YAAT-2809 JRADO: correct for wind on the radial, and trigger the intercept from the right side only
@@ -1998,9 +1999,11 @@
 - [ ] YAAT-390 Name the app tools that verify a feature in its issue plan
 - [ ] YAAT-3819 Document checking a pair's yaat-server half against main before chasing a branch-only red
 
-### 3 Hygiene and tests (67/105 done)
+### 3 Hygiene and tests (67/107 done)
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
+- [ ] YAAT-3998 Split or map the oversized Yaat.Sim and client files agents re-read
 - [ ] YAAT-2304 Document the routed census regenerate (--env, --bring-tracked), never --local
+- [ ] YAAT-3999 Extend Yaat.CifpInspector with what scratch cifp.py scripts needed
 - [ ] YAAT-3512 Reword the --srt FOLLOW-montage references now that tools/montage is gone
 - [ ] YAAT-1878 Add the missing command-cheatsheet rows for verbs in COMMANDS.md's Quick Reference (ASDX*, STRIPD/STRIPO, RFISF/RTISF, CLBRV, STBY)
 - [ ] YAAT-1254 Cut the ck search guidance from CLAUDE.md and aviation-sim-expert
@@ -2112,13 +2115,6 @@
 - [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 - [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
-
-## No project
-
-- [ ] YAAT-3998 Split or map the oversized Yaat.Sim and client files agents re-read
-- [ ] YAAT-3999 Extend Yaat.CifpInspector with what scratch cifp.py scripts needed
-- [ ] YAAT-4000 A filed airway segment across a charted break silently flies direct
-- [ ] YAAT-4006 VCOA navaid crossing: track the published course line into the fix instead of pointing at it
 
 ## Design files
 
