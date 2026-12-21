@@ -335,7 +335,7 @@ Every strip kind (full, half, blank, every separator style) takes freeform pen i
 
 **Strip space.** The format's strip is 540x66 (270x66 for a half strip) but the strip control lays out 535x74, so `StripInkStrokeBuilder` maps control pixels onto the format's space by ratio: the stored bytes then read the same in any vNAS-format reader, and `StripInkLayer` maps decoded points back by the inverse ratio. A half strip stores into its own 270x66 space, and a right half (whose cream side is the control's right column) has the control half width taken off every x first. Pressure maps linearly to a 1 to 3 px width and the stroke is simplified (Ramer-Douglas-Peucker, tolerance doubled until the point cap holds) before encoding.
 
-The record keeps the decoded strokes rather than the bytes because re-DEFLATEing merged ink is not guaranteed byte-identical across zlib builds, and replay must reproduce state exactly.
+The record keeps the decoded strokes rather than the bytes because re-DEFLATEing merged ink is not guaranteed byte-identical across zlib builds, and replay must reproduce state exactly. The snapshot oracle follows the same rule: `SnapshotTreeDiff.ToComparableNode` decodes each strip's snapshot `Annotations` back to strokes, so `SnapshotStateHash`, the tree diff and the soak's `FinalSnapshotSha256` never see codec bytes.
 
 `StripInkCodec.Decode` never throws: it caps the inflated size at 1 MiB, reads varints of at most five bytes, and refuses a version other than 1, truncated data, more than 64 strokes, a point count the data cannot hold and trailing bytes. A client payload's refusal logs at Debug; a snapshot whose bytes fail to decode restores the strip without ink and logs a warning (`FlightStripSnapshotMapper`).
 

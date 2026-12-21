@@ -241,7 +241,7 @@ The per-feature parity tests above each guard one step. The **oracle** guards th
 
   Attendance is reached: the `actions` fixture signs a CRC client on to 4U from second 37 to 91 (`ScriptedAttendance`), so a leg that failed to apply the recorded attendance would auto-accept `HO 4U` at 43 and show on `Track.Owner`.
 
-- **Comparator**: `src/Yaat.Sim/Simulation/Oracle/` — `SnapshotTreeDiff` walks two `JsonNode` trees serialized with `RecordingJsonOptions.Default` and emits one divergence per differing leaf, at a path that is literally the JSON pointer (`Aircraft[SWA123].Track.Owner.SectorId`). `DivergenceAccumulator` folds the per-second stream by *normalized* path (collection keys collapsed to `[*]`), which is what keeps the summary bounded when one divergence cascades.
+- **Comparator**: `src/Yaat.Sim/Simulation/Oracle/` — `SnapshotTreeDiff` walks two `JsonNode` trees serialized with `RecordingJsonOptions.Default` and emits one divergence per differing leaf, at a path that is literally the JSON pointer (`Aircraft[SWA123].Track.Owner.SectorId`). A strip's pen ink enters the tree as its decoded strokes (`ToComparableNode` replaces the snapshot's `Annotations` bytes), so ink differs per stroke, never per DEFLATE byte. `DivergenceAccumulator` folds the per-second stream by *normalized* path (collection keys collapsed to `[*]`), which is what keeps the summary bounded when one divergence cascades.
 
   Each second the oracle first compares `SnapshotStateHash` (FNV-1a 64 over an ordinal-key-sorted canonical serialization of the same tree) of each leg against live, and runs `SnapshotTreeDiff` only for a second whose hashes differ; the diff stays the verdict, so a hash difference the diff normalizes away (aircraft order, virtual node ids, embedded JSON) records nothing. The hash only skips work on equal seconds.
 - **Driver**: `tests/Yaat.Server.Tests/Oracle/TickOracleTests.cs` in yaat-server — only that repo can drive the live path.
@@ -351,7 +351,8 @@ BareHost.cs                    # The Test-run host: every spine slot empty, cons
 # Simulation/Oracle/ — state-equivalence between run kinds (ADR 0004). Driver: yaat-server TickOracleTests.
 SnapshotTreeDiff.cs            # Parallel JsonNode walk over two StateSnapshotDto captures -> one SnapshotDivergence per differing leaf, at the JSON-pointer path.
                                # Aircraft keyed by callsign (only list that reorders), everything else index-keyed; embedded-JSON strings (WeatherJson,
-                               # ConfigJson, ...) re-parsed so paths reach inside them; negative VirtualNode ids normalized to -V.
+                               # ConfigJson, ...) re-parsed so paths reach inside them; negative VirtualNode ids normalized to -V; each strip's Annotations bytes replaced by
+                               # its decoded strokes (ColourIndex, BaseWidthTenths, VaryingWidth, Points, WidthDeltas), so DEFLATE bytes never reach a diff or a hash.
 SnapshotStateHash.cs           # FNV-1a 64 over an ordinal-key-sorted canonical serialization (CanonicalUtf8) of ToComparableNode's tree; the
                                # oracle's per-second gate: equal hashes skip the tree diff, different hashes run it.
 DivergencePath.cs              # Normalize(): collapses every [key] to [*], so the baseline is about fields, not about which aircraft spawned.

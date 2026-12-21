@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Simulation.Strips;
 
 namespace Yaat.Sim.Simulation.Oracle;
 
@@ -31,6 +32,7 @@ public static class SnapshotTreeDiff
     private const string VirtualNodeId = "-V";
     private const string AircraftArrayProperty = "Aircraft";
     private const string CallsignProperty = "Callsign";
+    private const string AnnotationsProperty = "Annotations";
 
     /// <summary>The highest id <see cref="Data.Airport.VirtualNode"/> can mint, from its counter's -100 start.</summary>
     private const int LowestNonVirtualNodeId = -101;
@@ -57,6 +59,10 @@ public static class SnapshotTreeDiff
     /// one run against several others serializes the shared side once per second rather than once per pair, and
     /// because holding a node is far cheaper than holding the DTO graph it came from.
     /// </summary>
+    /// <remarks>
+    /// A strip's pen ink appears as its decoded strokes rather than the snapshot's <c>Annotations</c> bytes: re-DEFLATEd
+    /// ink is not byte-identical across zlib builds, so two builds holding the same strokes must compare and hash equal.
+    /// </remarks>
     /// <param name="side">Named in the failure message if the capture cannot be serialized, e.g. "live".</param>
     public static JsonNode? ToComparableNode(StateSnapshotDto snapshot, string side) => ToNode(snapshot, side);
 
@@ -72,7 +78,9 @@ public static class SnapshotTreeDiff
     {
         try
         {
-            return JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default);
+            JsonNode? node = JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default);
+            DecodeStripInk(node);
+            return node;
         }
         catch (Exception ex)
         {
@@ -85,6 +93,61 @@ public static class SnapshotTreeDiff
                 ex
             );
         }
+    }
+
+    /// <summary>
+    /// Replaces each strip's <c>Annotations</c> (base64 of <see cref="StripInkCodec.Encode"/>) with its decoded strokes, in
+    /// stroke order, each holding only integers, a flag and integer arrays. Bytes that do not decode stay as they are.
+    /// </summary>
+    private static void DecodeStripInk(JsonNode? root)
+    {
+        if (root?["Server"]?["Strips"]?["Items"] is not JsonArray items)
+        {
+            return;
+        }
+
+        foreach (JsonObject item in items.OfType<JsonObject>())
+        {
+            if (
+                (item[AnnotationsProperty] is JsonValue value)
+                && value.TryGetValue(out string? base64)
+                && (DecodedStrokes(base64, item["Id"]?.ToString()) is { } strokes)
+            )
+            {
+                item[AnnotationsProperty] = strokes;
+            }
+        }
+    }
+
+    private static JsonArray? DecodedStrokes(string base64, string? stripId)
+    {
+        StripInkDecodeResult decoded = StripInkCodec.Decode(Convert.FromBase64String(base64));
+        if (decoded.Ink is not { } ink)
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug("Strip {StripId} ink did not decode ({Reason}); comparing its Annotations as bytes", stripId, decoded.Error);
+            }
+
+            return null;
+        }
+
+        var strokes = new JsonArray();
+        foreach (StripInkStroke stroke in ink.Strokes)
+        {
+            strokes.Add(
+                new JsonObject
+                {
+                    ["ColourIndex"] = stroke.ColourIndex,
+                    ["BaseWidthTenths"] = stroke.BaseWidthTenths,
+                    ["VaryingWidth"] = stroke.VaryingWidth,
+                    ["Points"] = new JsonArray([.. stroke.Points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]),
+                    ["WidthDeltas"] = new JsonArray([.. stroke.WidthDeltas.Select(d => (JsonNode)d)]),
+                }
+            );
+        }
+
+        return strokes;
     }
 
     private static void Walk(string path, string? propertyName, JsonNode? left, JsonNode? right, List<SnapshotDivergence> sink)

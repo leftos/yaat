@@ -1145,6 +1145,70 @@ public class StripStepTests
     }
 
     /// <summary>
+    /// An amendment reprint clears the aircraft's outdated strip from the printer queue, and an inked one goes with its
+    /// ink: the reprint that takes its place starts clean.
+    /// </summary>
+    [Fact]
+    public void Ink_AnInkedPrinterQueueStrip_IsDroppedByAnAmendmentReprint()
+    {
+        if (Engine(DepartureAtOak, "OAK_GND", "GND") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string queuedId = Assert.Single(engine.Strips.DeparturePrinterQueue);
+        Assert.True(AppendInk(engine, queuedId, OneStroke()).Success);
+        string revisionBefore = engine.Strips.Items[queuedId].FieldValues[StripMutations.FieldIdxRevision];
+
+        AssertSucceeded(Issue(engine, host, Callsign, "FP B738/L 350 OAK LAX"));
+
+        string reprinted = Assert.Single(engine.Strips.DeparturePrinterQueue);
+        StripItemRecord only = Assert.Single(engine.Strips.Items.Values);
+        Assert.Equal(reprinted, only.Id);
+        Assert.Null(only.Ink);
+
+        // The record was replaced by the amendment's reprint, not kept: it prints the amended revision.
+        string revisionAfter = only.FieldValues[StripMutations.FieldIdxRevision];
+        Assert.NotEqual(revisionBefore, revisionAfter);
+        Assert.Equal(
+            Departure(engine, Callsign).FlightPlan.RevisionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            revisionAfter
+        );
+    }
+
+    /// <summary>
+    /// Deleting a strip closes the gap it leaves, and the strip that slides into its slot keeps its ink: the slot
+    /// rewrite is a <c>with</c> on the record.
+    /// </summary>
+    [Fact]
+    public void Ink_ANeighboursDelete_KeepsTheInkOfTheStripThatSlidesUp()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        string bayId = Bay("OAK_TWR", "Ground 1").Bay.Id;
+        ActionOutcome first = Issue(engine, host, "", "BLANK OAK/Ground 1/1");
+        ActionOutcome second = Issue(engine, host, "", "BLANK OAK/Ground 1/1");
+        Assert.True(first.Result.Success, first.Result.Message);
+        Assert.True(second.Result.Success, second.Result.Message);
+        string firstId = first.ToRecord!.StripId!;
+        string secondId = second.ToRecord!.StripId!;
+        Assert.True(AppendInk(engine, secondId, OneStroke(colour: 2)).Success);
+        int before = engine.Strips.Items[secondId].Index;
+
+        Assert.True(Issue(engine, host, "", $"BLANKD {firstId}").Result.Success);
+
+        Assert.Equal(before - 1, engine.Strips.Items[secondId].Index);
+        AssertRowRecordsNameTheirSlots(engine, bayId, rack: 0);
+        AssertInked(engine, secondId, OneStroke(colour: 2));
+    }
+
+    /// <summary>
     /// What rewrites a strip's record without replacing the strip keeps its ink: a move, an offset, an annotation box
     /// edit, an auto-sort, a half strip's slide and line edit, a separator's label edit.
     /// </summary>

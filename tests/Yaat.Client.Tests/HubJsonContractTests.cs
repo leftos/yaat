@@ -423,6 +423,29 @@ public class HubJsonContractTests
         Assert.Equal([0, 2], state.AutoSortedRacks["bay1"]);
     }
 
+    // A strip's pen ink crosses the strips hub as base64: the client reads a StripItemDto's annotations from it (null
+    // when the strip has none) and writes SendStripInk's byte[] stroke argument as a base64 string.
+    [Fact]
+    public void StripsContext_ReadsBase64Annotations_AndWritesTheInkArgumentAsBase64()
+    {
+        byte[] ink = [0x63, 0x64, 0x00, 0xFF, 0x10];
+        string base64 = Convert.ToBase64String(ink);
+        string inkedJson =
+            """{"id":"STRIP_AAL100","aircraftId":"AAL100","isDisconnected":false,"type":0,"isOffset":false,"fieldValues":["AAL100"],"""
+            + $$""" "facilityId":"OAK","bayId":"bay1","annotations":"{{base64}}"}""";
+        const string cleanJson =
+            """{"id":"STRIP_AAL100","aircraftId":"AAL100","isDisconnected":false,"type":0,"isOffset":false,"fieldValues":["AAL100"],"""
+            + """ "facilityId":"OAK","bayId":"bay1","annotations":null}""";
+
+        StripItemDto? inked = JsonSerializer.Deserialize(inkedJson, YaatStripsHubJsonContext.Default.StripItemDto);
+        StripItemDto? clean = JsonSerializer.Deserialize(cleanJson, YaatStripsHubJsonContext.Default.StripItemDto);
+
+        Assert.Equal(ink, inked?.Annotations);
+        Assert.NotNull(clean);
+        Assert.Null(clean.Annotations);
+        Assert.Equal($"\"{base64}\"", JsonSerializer.Serialize(ink, YaatStripsHubJsonContext.Default.ByteArray));
+    }
+
     // The scenario-loaded broadcast, the rewind and recording-load result and the restart broadcast each carry the room's
     // active runways, in the server's wire shape.
     [Fact]
