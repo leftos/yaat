@@ -626,7 +626,8 @@ def _fix(name: str) -> str:
 
 VCOA_HEAD_RE = re.compile(
     r"(?<!\w)(?:or\s*(?:\u2026\s*)*)?(?:for\s+)?climb\s+in\s+visual\s+conditions?\s*[,:.;]?\s*(?:to\s+)?cross\s+(?P<apt>.+?)\s+"
-    rf"(?:airport\s+)?(?:heading\s+{_deg('vh')}\s+)?(?:(?P<vd>{COMPASS})\s+)?at\s+or\s+above\s+{_alt('va')}",
+    rf"(?:airport\s+)?(?:direct\s+(?P<vfix>{IDENT}(?:\s+{NAVTYPE})?)\s+)?(?:heading\s+{_deg('vh')}\s+)?(?:(?P<vd>{COMPASS})\s+)?"
+    rf"at\s+or\s+above\s+{_alt('va')}",
     re.I,
 )
 VCOA_ATC_APPROVAL = (
@@ -1966,6 +1967,15 @@ def _on_course(state: ClauseState, legs: list[dict[str, Any]]) -> bool:
     return on_course
 
 
+def _vcoa_rest(head: re.Match[str], text: str) -> str:
+    """The VCOA text read as legs: what follows the head, led by the head's own direct-to fix ("cross Lewistown Muni airport
+    direct LWT VOR/DME") and heading ("cross Dean Meml airport heading 353"), in the order the head gives them."""
+    lead = f"direct {head['vfix']} " if head["vfix"] else ""
+    if head["vh"]:
+        lead += f"heading {head['vh']} "
+    return f"{lead}{text[head.end() :]}"
+
+
 def vcoa_record(text: str, tail: str = "", before: str = "", *, airport: str | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     """The VCOA's airport, crossing altitude and direction and the legs it flies after the crossing (the shared tail
     included); and the words it did not read. An ATC-approval sentence before the head (or in `before`, the VCOA
@@ -1979,8 +1989,7 @@ def vcoa_record(text: str, tail: str = "", before: str = "", *, airport: str | N
         state.note("vcoa_atc_approval", True)
     crossed = re.fullmatch(rf"{IDENT}(?:\s+{NAVTYPE})?", head["apt"].strip())
     state.navaid = crossed.group().split()[0] if crossed else None  # a VCOA that crosses a navaid, not an airport
-    rest = f"heading {head['vh']} {text[head.end() :]}" if head["vh"] else text[head.end() :]  # "cross Dean Meml airport heading 353"
-    legs, runs = _parse_text(state, f"{rest} {tail}")
+    legs, runs = _parse_text(state, f"{_vcoa_rest(head, text)} {tail}")
     record = {
         "airport": head["apt"].strip(),
         "at_or_above": altitude_value(head["va"]),

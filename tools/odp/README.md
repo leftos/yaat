@@ -239,7 +239,9 @@ Once "for climb in visual conditions ... cross X at or above ALT" opens, the wor
 
 A VCOA with no legs of its own whose words end "before proceeding on course" shares that with an IFR path that has legs and no on-course of its own (`... to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course`).
 
-A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) crosses and holds at that navaid. The VCOA section's text is coded the same way.
+A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) crosses and holds at that navaid, which the head reads as the VCOA's `airport` (the on-field `BKE VOR/DME` form). The VCOA section's text is coded the same way.
+
+The head may name the first leg between the airport and "at or above": `cross Lewistown Muni airport direct LWT VOR/DME at or above 5900` has `airport` "Lewistown Muni" and a `DF` leg to LWT as the VCOA's first leg, and `cross Dean Meml airport heading 353 at or above ...` a heading leg. The head reads a direct-to fix only before a heading, never after one (`VCOA_HEAD_RE`, `_vcoa_rest` in `build_textual_odps.py`).
 
 A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900).
 

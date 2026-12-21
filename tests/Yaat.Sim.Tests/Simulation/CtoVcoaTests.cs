@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <summary>
 /// YAAT-3884 part C7: <c>CTO VCOAnn</c> is accepted where the runway's VCOA can be flown, and flies the climb over the airport
 /// (<see cref="ProcedureLegType.ClimbOverAirport"/>) then the VCOA's own legs; elsewhere it is refused with the reason, in the
-/// refusal order of the part C design. Aircraft are spawned lined up on the runway on real navdata and the committed ZOA
+/// refusal order of the part C design. Aircraft are spawned lined up on the runway on real navdata and the committed
 /// <c>Odps</c> files, as <see cref="CtoOdpTests"/> spawns them; the weather refusal reads a real-format METAR set in the
 /// dispatch's <see cref="WeatherProfile"/>, as <see cref="ReportInSightTests"/> does. No ZOA runway publishes two different
 /// VCOAs, so the choice refusal (R5-VCOA) has no case here.
@@ -257,6 +257,19 @@ public class CtoVcoaTests
 
         Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.DirectToFix], legs.Select(l => l.Type));
         Assert.Equal("SGD", legs[1].FixName);
+    }
+
+    [Theory]
+    [InlineData("8")]
+    [InlineData("13")]
+    public void Lewistown_ClimbsOverTheAirport_ThenDirectLwt(string runway)
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KLWT", $"I S P {runway} CIWXU"), $"CTO VCOA{runway}", null);
+
+        Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.DirectToFix], legs.Select(l => l.Type));
+        Assert.Equal(5_900, legs[0].TargetAltitudeFt);
+        Assert.Equal("LWT", legs[1].FixName);
+        Assert.Null(legs[1].AltitudeRestriction);
     }
 
     [Theory]

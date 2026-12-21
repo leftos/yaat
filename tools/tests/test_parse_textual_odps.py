@@ -2000,6 +2000,22 @@ def test_vcoa_section_text_is_coded_into_vcoa_legs() -> None:
     assert vcoa["on_course"] is True
 
 
+def test_vcoa_section_crossing_the_airport_direct_a_navaid_is_a_df_leg() -> None:
+    vcoa = odps.parse_vcoa(
+        "Rwys 8, 13, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Lewistown Muni airport direct LWT VOR/DME at or above 5900 before proceeding on course."
+    )
+    assert (vcoa["airport"], vcoa["at_or_above"], vcoa["cross_direction"], vcoa["on_course"], vcoa["unparsed"]) == (
+        "Lewistown Muni",
+        5900,
+        None,
+        True,
+        "",
+    )
+    assert [(leg["type"], leg["fix"]) for leg in vcoa["legs"]] == [("DF", {"ident": "LWT", "navaid": None, "radial": None, "dme": None})]
+    assert vcoa["legs"][0]["altitude"] is None
+
+
 @pytest.mark.parametrize(
     "text",
     [
