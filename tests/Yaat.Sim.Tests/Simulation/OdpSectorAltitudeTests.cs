@@ -114,6 +114,35 @@ public class OdpSectorAltitudeTests
         Assert.Contains("The runway 6 obstacle departure at SBD has no branch for the filed route", result.Message);
     }
 
+    /// <summary>
+    /// Troutdale 7 climbs on BTG R-125 to BTG, then in the BTG hold (R-329 outbound, right turns) to the altitude of the sector
+    /// holding the course from BTG: R-355 CW R-055 needs 5000.
+    /// </summary>
+    [Fact]
+    public void Troutdale7_RouteFixInTheR355ToR055Sector_ClimbsInTheBtgHoldTo5000()
+    {
+        AssertBearingFromIn("BTG", FixPosition("YKM"), 355, 55);
+        AircraftState ac = Spawn("KTTD", "I S P 7 BTG.YKM");
+
+        CommandResult result = Cto(ac, "CTO ODP7");
+
+        Assert.True(result.Success, result.Message);
+        AssertHoldsAt(ac, "BTG", 5000);
+    }
+
+    /// <summary>Troutdale 25's BTG hold climbs to 2500 for a course from BTG in R-116 CW R-354.</summary>
+    [Fact]
+    public void Troutdale25_RouteFixInTheR116ToR354Sector_ClimbsInTheBtgHoldTo2500()
+    {
+        AssertBearingFromIn("BTG", FixPosition("EUG"), 116, 354);
+        AircraftState ac = Spawn("KTTD", "I S P 25 BTG.EUG");
+
+        CommandResult result = Cto(ac, "CTO ODP25");
+
+        Assert.True(result.Success, result.Message);
+        AssertHoldsAt(ac, "BTG", 2500);
+    }
+
     /// <summary>Bakersfield's sector altitudes cross EHF, where the clause codes no climb hold: still refused for the note.</summary>
     [Fact]
     public void Bakersfield_SectorAltitudesAtAFixWithNoHold_IsRefused()
@@ -246,10 +275,12 @@ public class OdpSectorAltitudeTests
         Assert.True(OdpRouteResolver.InRange(from, last, true, (int)Math.Round(bearing)), $"{bearing:F1} is not in R-{from:000} CW R-{last:000}");
     }
 
-    private static void AssertHoldsAtPdz(AircraftState ac, int feet)
+    private static void AssertHoldsAtPdz(AircraftState ac, int feet) => AssertHoldsAt(ac, "PDZ", feet);
+
+    private static void AssertHoldsAt(AircraftState ac, string fix, int feet)
     {
         ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
-        Assert.Equal("PDZ", hold.FixName);
+        Assert.Equal(fix, hold.FixName);
         Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, feet), hold.AltitudeRestriction);
     }
 

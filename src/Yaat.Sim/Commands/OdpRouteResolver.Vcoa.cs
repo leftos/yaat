@@ -122,36 +122,28 @@ internal static partial class OdpRouteResolver
             );
     }
 
-    /// <summary>The VCOA notes that make the climb depend on a branch YAAT cannot read.</summary>
-    private static readonly HashSet<string> VcoaBranchNotes = new(StringComparer.Ordinal)
-    {
-        "branch",
-        "on_course_when",
-        "applies_to_courses",
-        "legs_for_other_courses",
-    };
+    /// <summary>
+    /// The VCOA notes that make the climb depend on a branch YAAT cannot read; the <c>branch</c> and <c>on_course_when</c> notes are
+    /// the VCOA's groups (<see cref="OdpVcoaGroups.Groups"/>), read unless <see cref="OdpGroupSelector.UnreadableVcoaBranch"/> says not.
+    /// </summary>
+    private static readonly HashSet<string> VcoaBranchNotes = new(StringComparer.Ordinal) { "applies_to_courses", "legs_for_other_courses" };
 
     /// <summary>The VCOA notes that name a feature YAAT does not fly yet, with the feature as the refusal names it.</summary>
     private static readonly Dictionary<string, string> VcoaNoteFeatures = new(StringComparer.Ordinal)
     {
-        ["sector_altitudes"] = "crossing altitudes by radial sector",
         ["vcoa_remain_within"] = "a radius limit for the visual climb",
     };
 
     /// <summary>
-    /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note naming a branch, radial sectors or
-    /// a radius limit; a leg or conditional note feature (<see cref="UnsupportedVcoaLegs"/>); or an airport to climb over that is a
-    /// navaid or fix. Null when there is none; the informational notes (ATC approval, notify ATC, the on-course direction) need
-    /// nothing.
+    /// The first feature of the VCOA that YAAT does not fly yet, as its refusal names it: a note feature (<see cref="UnsupportedVcoaNotes"/>);
+    /// a leg or conditional note feature (<see cref="UnsupportedVcoaLegs"/>); or an airport to climb over that is a navaid or fix.
+    /// Null when there is none; the informational notes (ATC approval, notify ATC, the on-course direction) need nothing.
     /// </summary>
     internal static string? UnsupportedVcoaFeature(OdpProcedure clause, OdpVcoaEntry vcoa)
     {
-        foreach ((string kind, JsonElement value) in (vcoa.Notes ?? []).SelectMany(n => n))
+        if (UnsupportedVcoaNotes(clause, vcoa) is { } feature)
         {
-            if (UnsupportedVcoaNote(kind, value) is { } feature)
-            {
-                return feature;
-            }
+            return feature;
         }
 
         if (UnsupportedVcoaLegs(clause, vcoa) is { } legs)
@@ -162,6 +154,39 @@ internal static partial class OdpRouteResolver
         bool overNavaid = (vcoa.Airport is { } airport) && (NavigationDatabase.Instance.GetFixPosition(airport) is not null);
         return overNavaid ? "a climb in visual conditions over a navaid" : null;
     }
+
+    /// <summary>
+    /// The feature the VCOA's notes name that YAAT does not fly yet, in this order: a branch it cannot read
+    /// (<see cref="OdpGroupSelector.UnreadableVcoaBranch"/>), a note naming courses or legs for other courses or a radius limit, then
+    /// sector altitudes at a fix where the VCOA codes no climb hold; null when none applies.
+    /// </summary>
+    private static string? UnsupportedVcoaNotes(OdpProcedure clause, OdpVcoaEntry vcoa)
+    {
+        if (OdpGroupSelector.UnreadableVcoaBranch(OdpVcoaGroups.Groups(vcoa)) is { } when)
+        {
+            return $"a branch YAAT cannot read (\"{when}\")";
+        }
+
+        foreach ((string kind, JsonElement value) in (vcoa.Notes ?? []).SelectMany(n => n))
+        {
+            if (UnsupportedVcoaNote(kind, value) is { } feature)
+            {
+                return feature;
+            }
+        }
+
+        OdpProcedure asClause = OdpVcoaGroups.Clause(clause, vcoa);
+        return (HasNote(asClause, "sector_altitudes") && (!HoldAtSectorFix(asClause))) ? "crossing altitudes by radial sector" : null;
+    }
+
+    /// <summary>
+    /// The path the VCOA flies for the filed route: its branch chosen by the course of flight (<see cref="OdpGroupSelector.SelectVcoa"/>),
+    /// or all its legs when it has no branches and no sector altitudes; null when no branch serves the route.
+    /// </summary>
+    private static OdpPath? VcoaPath(OdpRequest request, OdpProcedure clause, OdpVcoaEntry vcoa) =>
+        (OdpGroupSelector.SelectVcoa(request, OdpVcoaGroups.Clause(clause, vcoa), request.Airport) is { } path)
+            ? OdpVcoaGroups.WithoutClosingFm(path)
+            : null;
 
     /// <summary>
     /// The feature the VCOA's legs or conditional note names that YAAT does not fly yet: an HF/HM leg as a hold for further
@@ -210,7 +235,11 @@ internal static partial class OdpRouteResolver
     /// </summary>
     private static string? RefuseVcoaClimb(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
     {
-        var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
+        if (VcoaPath(query.Request, clause, vcoa) is not { } path)
+        {
+            return $"The runway {place.Runway} VCOA at {place.Airport} has no branch for the filed route";
+        }
+
         var altitudeQuery = new OdpAltitudeQuery(FiledRouteTokens(query.Request), query.AssignedAltitude, query.Request.Airport)
         {
             ClimbsToMea = OdpMinimumAltitudes.ClimbsToMea(vcoa.Notes),
@@ -221,11 +250,14 @@ internal static partial class OdpRouteResolver
             return UnknownSymbolRefusal(unknown, place);
         }
 
-        if (resolved.Altitudes.Append(vcoa.AtOrAbove?.Feet).Append(resolved.MeaFloorFt).Max() is not { } climb)
-        {
-            return null;
-        }
+        return (resolved.Altitudes.Append(vcoa.AtOrAbove?.Feet).Append(resolved.MeaFloorFt).Max() is { } climb)
+            ? RefuseBelowVcoaClimb(query, climb, place)
+            : null;
+    }
 
+    /// <summary>The VCOA's climb against the assigned altitude below it (V7), else with none assigned the filed altitude below it (V8).</summary>
+    private static string? RefuseBelowVcoaClimb(VcoaQuery query, int climb, OdpPlace place)
+    {
         if (query.AssignedAltitude is { } assigned)
         {
             return (assigned < climb)
@@ -245,19 +277,21 @@ internal static partial class OdpRouteResolver
     private static string? RefuseVcoaFlight(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place) =>
         OdpTurnRules.RefuseBarred(clause, query.RequestedTurn, place)
         ?? RefuseVcoaClimb(query, clause, vcoa, place)
-        ?? RefuseVcoaSpeedLimit(query.Request, vcoa, place);
+        ?? RefuseVcoaSpeedLimit(query.Request, clause, vcoa, place);
 
     /// <summary>
     /// The refusal of the VCOA's speed notes: a limit whose end YAAT cannot read, else a limit below the type's minimum departure
     /// speed (<see cref="OdpSpeedLimits.RefuseBelowFloor"/>).
     /// </summary>
-    private static string? RefuseVcoaSpeedLimit(OdpRequest request, OdpVcoaEntry vcoa, OdpPlace place)
+    private static string? RefuseVcoaSpeedLimit(OdpRequest request, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
     {
+        if (VcoaPath(request, clause, vcoa) is not { } path)
+        {
+            return null; // no branch for the route: RefuseVcoaClimb refuses it first
+        }
+
         IReadOnlyList<OdpSpeedLimitNote> notes = OdpSpeedLimits.ReadVcoa(vcoa, out string? unreadable);
-        (ProcedureSpeedLimit? climb, IReadOnlyList<ProcedureSpeedLimit?> legs) = OdpSpeedLimits.AssignVcoa(
-            notes,
-            OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null)
-        );
+        (ProcedureSpeedLimit? climb, IReadOnlyList<ProcedureSpeedLimit?> legs) = OdpSpeedLimits.AssignVcoa(notes, path);
         string lead = $"The runway {place.Runway} VCOA at {place.Airport}";
         return (unreadable is not null)
             ? $"{lead} needs a speed limit YAAT cannot read (\"{unreadable}\"), which YAAT does not fly yet"
@@ -488,7 +522,12 @@ internal static partial class OdpRouteResolver
             return null;
         }
 
-        var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
+        if (VcoaPath(request, clause, vcoa) is not { } path)
+        {
+            why = "no branch of the VCOA serves the filed route";
+            return null;
+        }
+
         var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport);
         if (OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown) is not { } resolved)
         {

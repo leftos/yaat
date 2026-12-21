@@ -1475,7 +1475,7 @@ def radial_gaps(sectors: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 def _h_shared_sector_altitude(state: ClauseState, match: re.Match[str]) -> bool:
     """ "to cross BTG VORTAC at or above: BTG R-355 CW R-055 or R-085 CW R-115 5000. All others 2500": radial sectors that share
     the altitude after them, and "all others" the radials they leave out, as the crossing's sector altitudes; the open leg on
-    the navaid's radial ends at the navaid ("on BTG R-329 ... to cross BTG VORTAC" is flown inbound)."""
+    the navaid's radial ends at the navaid, or is the climb hold there when the leg before already ends at it."""
     feet = altitude_value(match["sa"])
     sectors = [{"from": int(s["f"]), "to": int(s["t"]), "at_or_above": feet} for s in RADIAL_SECTOR_RE.finditer(match["sectors"])]
     if match["others"]:
@@ -1483,7 +1483,7 @@ def _h_shared_sector_altitude(state: ClauseState, match: re.Match[str]) -> bool:
     state.notes.append({"sector_altitudes": {"fix": match["sx"], "sectors": sectors}})
     course = _open_course(state)
     if course is not None and course["navaid"] == match["sx"]:
-        _end_at_sector_fix(state, course, match)
+        _end_at_sector_fix(state, course, match, [sector["at_or_above"] for sector in sectors if isinstance(sector["at_or_above"], int)])
     return True
 
 
@@ -1492,18 +1492,32 @@ def _guard(state: ClauseState, guard: str) -> None:
         state.guards.append(guard)
 
 
-def _end_at_sector_fix(state: ClauseState, course: dict[str, Any], match: re.Match[str]) -> None:
+def _end_at_sector_fix(state: ClauseState, course: dict[str, Any], match: re.Match[str], feet: list[int]) -> None:
     """End the open leg on the crossed navaid's radial there; when the leg before already ends at that navaid ("intercept BTG
-    R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10 NM to cross BTG VORTAC"), the leg is dropped unread, since a
-    second leg to the same fix is no path, and the clause gets the guard `repeated_fix`."""
+    R-125 to BTG VORTAC. Continue climb on BTG R-329 within 10 NM to cross BTG VORTAC"), the leg is the climb hold there
+    (`_climb_hold_on_radial`)."""
     before = state.legs[-2] if len(state.legs) - 1 > state.branch_start else None
     if before is None or (before["fix"] or {}).get("ident") != match["sx"]:
         _end_course(course, match, "sx")
         return
+    _climb_hold_on_radial(state, course, before, feet)
+
+
+def _climb_hold_on_radial(state: ClauseState, course: dict[str, Any], before: dict[str, Any], feet: list[int]) -> None:
+    """ "Continue climb on BTG R-329 within 10 NM to cross BTG VORTAC" after a leg ending at BTG: a climb in hold at the navaid,
+    outbound on the radial (inbound on its reciprocal) with standard right turns, to the highest sector altitude."""
     state.legs.pop()
-    state.target = before
-    state.dropped.append(course["_span"])
-    _guard(state, "repeated_fix")
+    hold = _add_leg(
+        state,
+        new_leg(
+            "HA",
+            course["source"],
+            fix=dict(before["fix"]),
+            hold={"inbound_course": (int(course["radial"]) + HALF_CIRCLE) % FULL_CIRCLE, "turn": "R", "side": None},
+        ),
+    )
+    if feet:
+        _set_altitude(hold, max(feet))
 
 
 def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
