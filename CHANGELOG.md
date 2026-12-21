@@ -7,6 +7,7 @@
 - A STARS interfacility handoff to a neighbouring ARTCC's position on the scenario roster (Fresno to Bakersfield) now starts instead of showing ILL POS.
 - ARWY accepts an airport whose id looks like a runway, such as ARWY D86 13 31, ARWY D86 D13 and ARWY D86 NONE.
 - CVA takes its floor without the A after a runway, such as CVA 29R 025 or CVA 29R FAT 025.
+- A pilot cleared for a visual approach from a base heading joins final directly, or says "unable, too high, request vectors" and holds the heading.
 
 ## v0.22.0-beta [2026/12/20]
 

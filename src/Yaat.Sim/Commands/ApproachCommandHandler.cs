@@ -53,6 +53,20 @@ public static class ApproachCommandHandler
     /// <summary>The share of its predicted time to the centerline a vectored intercept's timeout adds as margin. A YAAT judgement.</summary>
     private const double VectoredInterceptMarginFraction = 0.25;
 
+    /// <summary>
+    /// The widest a visual clearance's usable assigned heading may lie off the final course for the aircraft to join the final
+    /// directly rather than enter the pattern (120°): a base vector up to this far past the final is held to the centerline. A
+    /// join judged from the current heading uses <see cref="MaxOwnHeadingVisualJoinAngleDeg"/> (90°) instead; both are read
+    /// through <see cref="MaxJoinAngleDeg"/>. A YAAT judgement (owner ruling), not an FAA figure.
+    /// </summary>
+    private const double MaxVisualJoinAngleDeg = 120.0;
+
+    /// <summary>
+    /// <see cref="MaxVisualJoinAngleDeg"/> for a join judged from the current heading (no usable assigned heading): beyond it
+    /// the clearance is a pattern entry. A YAAT judgement, not an FAA figure.
+    /// </summary>
+    private const double MaxOwnHeadingVisualJoinAngleDeg = 90.0;
+
     /// <summary>The steepest cut onto the final course at which a CAPP's vector is held to it (7110.65 5-9-2 caps it lower).</summary>
     private const double MaxUsableVectorCutDeg = 90.0;
 
@@ -1421,13 +1435,19 @@ public static class ApproachCommandHandler
 
             double joinAngleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
             if (
-                ((joinAngleOff > 90.0) || visualJoin.PastJoin)
+                ((joinAngleOff > MaxJoinAngleDeg(join)) || visualJoin.PastJoin)
                 && ceilingFt is { } patternCeiling
                 && (patternCeiling < (IfrVisualDownwindAltAglFt + PatternEntryCeilingMarginFt))
             )
             {
                 return new CommandResult(false, $"Unable, ceiling {patternCeiling} ft too low for a visual pattern entry — vector for a closer join");
             }
+        }
+
+        // Too high to descend from the vector onto the final: the pilot keeps the vector and asks for vectors (AIM 5-4-23).
+        if (RefuseVisualJoinTooHigh(cmd, aircraft, approachRunway, visualJoin, category) is { } tooHigh)
+        {
+            return tooHigh;
         }
 
         // Cancel speed restrictions per 7110.65 §5-7-1.d
@@ -1474,8 +1494,8 @@ public static class ApproachCommandHandler
             aircraft.Approach.FollowingCallsign = cmd.FollowCallsign;
         }
 
-        // Within 90 degrees of the final and not past the join the aircraft joins it (straight-in or angled); beyond
-        // either, it enters the pattern.
+        // Within MaxJoinAngleDeg of the final (120° from a usable assigned heading, 90° otherwise) and not past the join the
+        // aircraft joins it (straight-in or angled); beyond either, it enters the pattern.
         if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, visualJoin, category))
         {
             // Pattern entry: downwind → base → final → landing.
@@ -4174,12 +4194,15 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double MinOwnHeadingJoinDistOtherNm = 1.0;
 
+    /// <summary>The widest join off the final course that still joins it directly, for the heading the join is judged from.</summary>
+    private static double MaxJoinAngleDeg(JoinBasis join) => (join.UsableAssigned is null) ? MaxOwnHeadingVisualJoinAngleDeg : MaxVisualJoinAngleDeg;
+
     /// <summary>
-    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it and the final still lies
-    /// ahead (see <see cref="ResolveVisualJoin"/>); false otherwise, for the pattern entry. On a usable assigned heading the
-    /// pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2; the 7110.65 30-degree intercept limit binds
-    /// the controller, not the pilot), unless already established on the final. Without one, the straight-in within 30
-    /// degrees and the angled join beyond.
+    /// A visual clearance's join onto the final when the join heading is within <see cref="MaxJoinAngleDeg"/> of it (120° from
+    /// a usable assigned heading, 90° otherwise) and the final still lies ahead (see <see cref="ResolveVisualJoin"/>); false
+    /// otherwise, for the pattern entry. On a usable assigned heading the pilot holds it until intercepting the final at any
+    /// cut (AIM 5-4-6.h.2; the 7110.65 30-degree intercept limit binds the controller, not the pilot), unless already
+    /// established on the final. Without one, the straight-in within 30 degrees and the angled join beyond.
     /// </summary>
     private static bool TryAddVisualJoinToFinal(
         AircraftState aircraft,
@@ -4191,7 +4214,7 @@ public static class ApproachCommandHandler
     {
         JoinBasis join = visualJoin.Basis;
         double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
-        if ((angleOff > 90.0) || visualJoin.PastJoin)
+        if ((angleOff > MaxJoinAngleDeg(join)) || visualJoin.PastJoin)
         {
             return false;
         }
@@ -4227,6 +4250,78 @@ public static class ApproachCommandHandler
 
     private static double MinOwnHeadingJoinDistNm(AircraftCategory category) =>
         category is AircraftCategory.Jet ? MinOwnHeadingJoinDistJetNm : MinOwnHeadingJoinDistOtherNm;
+
+    /// <summary>
+    /// The pilot's refusal of a visual clearance whose direct join on the assigned heading rates Marginal or worse on the
+    /// base-descent check (<see cref="VisualJoinDescent"/>): "unable, too high for runway 29L, request vectors", said once
+    /// through the refusal's unable, with the assigned heading and altitude left in force. Null otherwise, and always for
+    /// CVAF (the RPO override) and the follow form.
+    /// </summary>
+    private static CommandResult? RefuseVisualJoinTooHigh(
+        ClearedVisualApproachCommand cmd,
+        AircraftState aircraft,
+        RunwayInfo approachRunway,
+        VisualJoin visualJoin,
+        AircraftCategory category
+    )
+    {
+        if (cmd.Force || (cmd.FollowCallsign is not null) || visualJoin.PastJoin)
+        {
+            return null;
+        }
+
+        if (
+            VisualJoinDescent(aircraft, approachRunway, visualJoin.Basis, category)
+            is not (BaseDescentFeasibility.Marginal or BaseDescentFeasibility.Infeasible)
+        )
+        {
+            return null;
+        }
+
+        string runway = RunwayIdentifier.ToDisplayDesignator(approachRunway.Designator);
+        return new CommandResult(false, $"Unable, too high for runway {runway}, request vectors")
+        {
+            PilotUnable = PilotResponder.BuildUnableTooHighRequestVectors(aircraft, approachRunway.Designator),
+        };
+    }
+
+    /// <summary>
+    /// Test hook: rates the same join <see cref="TryClearedVisualApproach"/> judges, the direct join on the aircraft's present
+    /// assigned heading, with the base-descent check (<see cref="PatternCommandHandler.EvaluateBaseDescent"/>, the check behind
+    /// ERB's "unable, too high for base"), so a test can assert the rating before it clears. Null when that join is not a held
+    /// vector onto the final.
+    /// </summary>
+    internal static BaseDescentFeasibility? EvaluateVisualJoinDescent(AircraftState aircraft, RunwayInfo approachRunway)
+    {
+        var threshold = new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude);
+        JoinBasis join = JudgedJoinHeading(aircraft, approachRunway.TrueHeading, threshold);
+        return VisualJoinDescent(aircraft, approachRunway, join, AircraftCategorization.Categorize(aircraft.AircraftType));
+    }
+
+    /// <summary>
+    /// The base-descent rating of a direct join that holds a usable assigned heading to the final: the leg flown along that
+    /// heading to the extended centerline is the base, and the point it meets the centerline is where it turns final. Null
+    /// without a usable assigned heading, beyond <see cref="MaxJoinAngleDeg"/> off the final (a pattern entry), or
+    /// already established on the final.
+    /// </summary>
+    private static BaseDescentFeasibility? VisualJoinDescent(
+        AircraftState aircraft,
+        RunwayInfo approachRunway,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
+        if ((join.UsableAssigned is null) || (angleOff > MaxJoinAngleDeg(join)) || IsEstablishedOnFinal(aircraft, approachRunway, angleOff))
+        {
+            return null;
+        }
+
+        var threshold = new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude);
+        LatLon joinPoint = GeoMath.ProjectPoint(aircraft.Position, join.Heading, join.DistanceToCenterlineNm);
+        double joinOutNm = GeoMath.AlongTrackDistanceNm(joinPoint, threshold, approachRunway.TrueHeading.ToReciprocal());
+        return PatternCommandHandler.EvaluateBaseDescent(aircraft, approachRunway, category, join.DistanceToCenterlineNm, joinOutNm, waypoints: null);
+    }
 
     /// <summary>
     /// Resolves a visual clearance's join against the final. Past the landing threshold the final lies behind. Without a

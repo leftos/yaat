@@ -318,8 +318,8 @@ public static partial class PilotResponder
 
     /// <summary>
     /// <see cref="BuildReadback(CompoundCommand, AircraftState, PilotSpeechContext, ActiveRunways)"/>, with the
-    /// clause of the compound's first unused command of each handler-built readback's type taken from that readback, and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the
-    /// advisory (<see cref="ClauseSources"/>).
+    /// clause of the compound's first unused command of each handler-built readback's type taken from that readback,
+    /// and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the advisory (<see cref="ClauseSources"/>).
     /// </summary>
     private static PilotSpeechText? BuildReadback(
         CompoundCommand compound,
@@ -3249,6 +3249,20 @@ public static partial class PilotResponder
         return new PilotSpeechText(
             $"unable to join the final for runway {PhraseologyVerbalizer.CompactRunway(runway)}, request vectors.",
             $"{spoken}, unable to join the final for runway {PhraseologyVerbalizer.SpellRunway(runway)}, request vectors."
+        );
+    }
+
+    /// <summary>
+    /// A visual approach whose direct join from the assigned heading is too high to descend onto the final (the base-descent
+    /// check rates it marginal or worse): the pilot keeps the heading and refuses the visual, asking for vectors. The text
+    /// names the runway compact, the speech spells it.
+    /// </summary>
+    public static PilotSpeechText BuildUnableTooHighRequestVectors(AircraftState aircraft, string runway)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        return new PilotSpeechText(
+            $"unable, too high for runway {PhraseologyVerbalizer.CompactRunway(runway)}, request vectors.",
+            $"{spoken}, unable, too high for runway {PhraseologyVerbalizer.SpellRunway(runway)}, request vectors."
         );
     }
 
