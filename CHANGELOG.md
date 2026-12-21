@@ -11,6 +11,7 @@
 - A pilot cleared for a visual approach from a base heading joins final directly, or says "unable, too high, request vectors" and holds the heading.
 - The aircraft list's right-click menu acts on the clicked aircraft after switching tabs, instead of the one right-clicked before.
 - During tape playback, CRC and vStrips entries that would change the room are refused with ROOM REPLAYING instead of discarding the rest of the tape.
+- A user pulled into a room reads "Pulled into {room} by {instructor initials}" in the status bar; other automatic joins read "Joined {room}".
 
 ### Added
 

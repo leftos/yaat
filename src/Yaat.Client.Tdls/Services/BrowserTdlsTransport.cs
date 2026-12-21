@@ -92,7 +92,7 @@ public sealed class BrowserTdlsTransport : ITdlsTransport, IAsyncDisposable
         _connection.On<TdlsItemDto>("TdlsItemChanged", dto => TdlsItemChanged?.Invoke(dto));
         _connection.On<TdlsItemRemovedDto>("TdlsItemRemoved", dto => TdlsItemRemoved?.Invoke(dto));
         _connection.On<TdlsStateDto>("TdlsStateChanged", dto => TdlsStateChanged?.Invoke(dto));
-        _connection.On<string>("RoomAvailableForCid", roomId => RoomAvailableForCid?.Invoke(roomId));
+        _connection.On<string, string?>("RoomAvailableForCid", (roomId, _) => RoomAvailableForCid?.Invoke(roomId));
         // The server sends each with one argument; a handler binds one argument per type parameter, and the argument
         // type must resolve through the TDLS context alone, so it binds an empty registered record and drops it.
         _connection.On<BrowserTdlsScenarioChangedDto>("ScenarioLoaded", _ => ScenarioLoaded?.Invoke());

@@ -184,12 +184,12 @@ both the wrapper name and the hub method's own semantics** — grep for the stri
 | `AdminGetRoomsAsync()` | **`AdminGetScenarios`** | `AdminGetScenarios()` `:2577` |
 | `AdminSetRoomFilterAsync(roomId)` | **`AdminSetScenarioFilter`** | `AdminSetScenarioFilter(roomId)` `:2587` |
 | `GetCrcLobbyClientsAsync()` | `GetCrcLobbyClients` | `GetCrcLobbyClients()` `:2618` |
-| `PullCrcClientAsync(id)` | `PullCrcClient` | `PullCrcClient(id)` `:2640` (clears a kick of the client's CID once bound; false when a kick unbinds it again during the pull) |
+| `PullCrcClientAsync(id)` | `PullCrcClient` | `PullCrcClient(id)` (clears a kick of the client's CID once bound; false when a kick unbinds it again during the pull; the sibling `RoomAvailableForCid` push to the CID's other connections carries the caller's room initials as `pulledBy`) |
 | `KickCrcClientAsync(id)` | `KickCrcClient` | `KickCrcClient(id)` `:2726` (mentor/instructor only; a client with a CID is kicked as `KickMember` kicks its CID, one with no CID is only unbound) |
 | `KickMemberAsync(cid)` | `KickMember` | `KickMember(cid)` `:2790` (kicks the whole CID: every training-hub, CRC and Tower Cab 3D connection of it leaves the room and the CID is banned from it until a `PullRpo`/`PullCrcClient` clears the ban; refuses the caller's own CID and the creator; returns false for a CID with nothing in the room; serialized with pulls per room) |
 | `GetCrcRoomMembersAsync()` | `GetCrcRoomMembers` | `GetCrcRoomMembers()` `:2906` |
 | `GetRpoLobbyClientsAsync()` | `GetRpoLobbyClients` | `GetRpoLobbyClients()` (mentor-only; every main client not in a room, each `RpoLobbyClientDto` carrying `IsInstructor`) |
-| `PullRpoAsync(connectionId)` | `PullRpo` | `PullRpo(connectionId)` (mentor-only; invites/re-admits + auto-joins, an instructor target with their own powers; clears the kick block; returns `PullRpoResultDto { Error }`, `Error` null on success, else "you are not in a room", "they are not connected to the lobby" (also a vStrips/vTDLS-only connection) or "they are already in a room") |
+| `PullRpoAsync(connectionId)` | `PullRpo` | `PullRpo(connectionId)` (mentor-only; invites/re-admits + auto-joins by pushing `RoomAvailableForCid` with the caller's room initials as `pulledBy`, an instructor target with their own powers; clears the kick block; returns `PullRpoResultDto { Error }`, `Error` null on success, else "you are not in a room", "they are not connected to the lobby" (also a vStrips/vTDLS-only connection) or "they are already in a room") |
 | heartbeat loop (`RunHeartbeat`) | `Heartbeat` | `Heartbeat()` `:2552` (no-op) |
 
 `SpawnAircraft` / `DeleteAircraft` are **not** standalone hub methods (the legacy yaat-server CLAUDE.md list is stale on
@@ -284,7 +284,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `FlightStripsStateChanged` | `FlightStripsStateDto` | `FlightStripsStateChanged` |
 | `StripItemsChanged` | `List<StripItemDto>` (each item's `Annotations`: the strip's whole pen ink as vNAS bytes, base64; null when it has none) | `StripItemsChanged` |
 | `TdlsItemChanged` / `TdlsItemRemoved` / `TdlsStateChanged` | `TdlsItemDto` / `TdlsItemRemovedDto` / `TdlsStateDto` | matching events |
-| `RoomAvailableForCid` | `string` roomId | `RoomAvailableForCid` |
+| `RoomAvailableForCid` | `(string roomId, string? pulledBy)` — `pulledBy` is the pulling instructor's room initials | `RoomAvailableForCid` — sent by `PullRpo` and, to the CID's other connections, after a `PullCrcClient`, with `pulledBy` set; the `CreateRoom` / `JoinRoom` sibling hints send null. The desktop client auto-joins and words its status line from it ("Pulled into {room} by {initials}", else "Joined {room}"). A client built before the second argument registers a one-argument handler, which SignalR no longer matches, so it stops auto-joining until updated; the browser transports (vStrips, vTDLS) still take `Action<string>` and ignore the field |
 | `ServerRestarting` | `(DateTime, string, int)` | `ServerRestarting` |
 | `ServerRestartReady` | *(none)* | `ServerRestartReady` |
 | `ServerRestartComplete` | `List<RestoredRoomInfoDto>` | `ServerRestartComplete` |

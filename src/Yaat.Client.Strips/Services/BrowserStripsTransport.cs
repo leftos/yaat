@@ -92,7 +92,7 @@ public sealed class BrowserStripsTransport : IStripsTransport, IAsyncDisposable
         _connection.On<BrowserScenarioLoadedDto>("ScenarioLoaded", dto => StripsConfigChanged?.Invoke(dto.FlightStripsConfig));
         _connection.On<BrowserScenarioUnloadedDto>("ScenarioUnloaded", _ => StripsConfigChanged?.Invoke(null));
         _connection.On<string>("RoomRetired", _ => StripsConfigChanged?.Invoke(null));
-        _connection.On<string>("RoomAvailableForCid", roomId => RoomAvailableForCid?.Invoke(roomId));
+        _connection.On<string, string?>("RoomAvailableForCid", (roomId, _) => RoomAvailableForCid?.Invoke(roomId));
 
         _connection.Reconnecting += error =>
         {

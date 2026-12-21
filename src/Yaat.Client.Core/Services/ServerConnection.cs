@@ -124,7 +124,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     public event Action<TdlsItemDto>? TdlsItemChanged;
     public event Action<TdlsItemRemovedDto>? TdlsItemRemoved;
     public event Action<TdlsStateDto>? TdlsStateChanged;
-    public event Action<string>? RoomAvailableForCid;
+    public event Action<string, string?>? RoomAvailableForCid;
     public event Action<DateTime, string, int>? ServerRestarting;
     public event Action? ServerRestartReady;
     public event Action<List<RestoredRoomInfoDto>>? ServerRestartComplete;
@@ -294,7 +294,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         _connection.On<TdlsItemDto>("TdlsItemChanged", dto => TdlsItemChanged?.Invoke(dto));
         _connection.On<TdlsItemRemovedDto>("TdlsItemRemoved", dto => TdlsItemRemoved?.Invoke(dto));
         _connection.On<TdlsStateDto>("TdlsStateChanged", dto => TdlsStateChanged?.Invoke(dto));
-        _connection.On<string>("RoomAvailableForCid", roomId => RoomAvailableForCid?.Invoke(roomId));
+        _connection.On<string, string?>("RoomAvailableForCid", (roomId, pulledBy) => RoomAvailableForCid?.Invoke(roomId, pulledBy));
 
         _connection.On<DateTime, string, int>(
             "ServerRestarting",

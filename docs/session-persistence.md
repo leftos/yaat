@@ -66,7 +66,7 @@ A checkpoint holds member CIDs, the identity ledger (every CID, initials and nam
 
 - `ServerRestarting` — banner, commands disabled, `ActiveRoomId` persisted to preferences.
 - Transport drop during restart does **not** clear room state on the client.
-- After reconnect: `FindRoomForMyCid` then `JoinRoom`; `RoomAvailableForCid` handles late tabs.
+- After reconnect: `FindRoomForMyCid` then `JoinRoom`; `RoomAvailableForCid` handles late tabs (its status line reads "Joined {room}").
 
 ## Configuration (`appsettings` / `Yaat` section)
 

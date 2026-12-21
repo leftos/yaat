@@ -885,7 +885,7 @@ public partial class MainViewModel
         });
     }
 
-    private void OnRoomAvailableForCid(string roomId)
+    private void OnRoomAvailableForCid(string roomId, string? pulledBy)
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
@@ -907,7 +907,7 @@ public partial class MainViewModel
                 {
                     ApplyRoomState(state);
                     IsServerRestarting = false;
-                    SetStatusUnlessRoomLoading("Joined restored room");
+                    SetStatusUnlessRoomLoading(AutoJoinStatusText(ActiveRoomName ?? roomId, pulledBy));
                     ShowRoomList = false;
                 }
             }
@@ -917,6 +917,13 @@ public partial class MainViewModel
             }
         });
     }
+
+    /// <summary>
+    /// The status line of an auto-join on a <c>RoomAvailableForCid</c> push: a pull names the instructor who pulled the user
+    /// in; any other auto-join (a restored room, a room another connection of the user's CID joined) names the room alone.
+    /// </summary>
+    internal static string AutoJoinStatusText(string roomName, string? pulledBy) =>
+        string.IsNullOrWhiteSpace(pulledBy) ? $"Joined {roomName}" : $"Pulled into {roomName} by {pulledBy}";
 
     // --- Room state helpers ---
 
