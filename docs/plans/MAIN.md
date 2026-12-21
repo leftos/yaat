@@ -572,7 +572,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (10/33 done)
+### 1 Defects (11/34 done)
 - [ ] YAAT-3889 Server rooms/hub: a rewind leaves the held-departures rundown and active timers stale on clients — BroadcastRundown/TimersIfChanged latch during the suppressed reconstruction and ResyncEngineStateAsync never re-pushes them
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-649 Rebuild the server's ERAM disconnect coasts from the Sim after a rewind or reload
@@ -582,7 +582,6 @@
 - [ ] YAAT-619 Keep a CRC client from binding to a room retired during the bind
 - [ ] YAAT-960 Read the scenario's ATC positions under the room lock in GetOnlineControllers
 - [ ] YAAT-1003 Decide vEDST's HandleSessionStarted before StartSession answers (late fire-and-forget read)
-- [ ] YAAT-4015 Interfacility handoff across ARTCCs fails (ZOA Friant to ZLA Bakersfield) · release vNext
 - [ ] YAAT-1017 Queue SetSessionActive on a Tower Cab's push chain
 - [ ] YAAT-1021 Take an unlinked CRC or vEDST joiner off the session's joined list when the session ends
 - [ ] YAAT-1122 Releasing a stale CRC connection deletes the reconnected session's position
@@ -596,8 +595,9 @@
 - [ ] YAAT-2826 Give the StarsTracks initial data the tick's coast state and display hysteresis
 - [ ] YAAT-3546 CrcSendQueue keeps its drain claimed forever if the claim-to-start window throws
 - [ ] YAAT-3613 Stop forwarding an expired YAAT token to VATSIM userinfo on /vnas/auth/refresh
+- [ ] YAAT-4022 Check a CRC STARS delta handoff against the facility the dispatch decodes with
 
-### 2 Refinements and rulings (4/15 done)
+### 2 Refinements and rulings (4/17 done)
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
 - [ ] YAAT-2210 Check whether a rewinding room can stall the shared tick loop for every room
 - [ ] YAAT-2219 Measure live-checkpoint memory and capture cost in a long session and soak
@@ -609,6 +609,8 @@
 - [ ] YAAT-2931 Decide whether CRC / ## on an existing Unsent item sends it
 - [ ] YAAT-3238 Require vEDST's PKCE codeVerifier at /vnas/auth/login once vEDST ships PKCE
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
+- [ ] YAAT-4020 Hand off to a neighbouring ARTCC's position that is not on the scenario roster
+- [ ] YAAT-4030 Tell CRC why a flight-plan editor amend is refused during playback
 
 ### 3 Hygiene and tests (2/24 done)
 - [ ] YAAT-2586 Pin the rewind resync's conflict-latch clear with a same-signature rewind
@@ -674,10 +676,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (49/66 done)
+### 1 Defects (50/66 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
-- [ ] YAAT-4013 Pilot on a visual approach too high turns back downwind on its own instead of saying unable, request vectors · release vNext
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
@@ -690,7 +691,7 @@
 - [ ] YAAT-3791 Predict the intercept timeout for a JLOC/JFAC flown on present heading
 - [ ] YAAT-3793 Report the overshoot of a vectored CAPP that carries a crossing ahead of its join
 
-### 2 Refinements and rulings (5/27 done)
+### 2 Refinements and rulings (5/29 done)
 - [ ] YAAT-1854 Decide what a HOLD or a different approach does to a pending deferred approach clearance
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -712,8 +713,10 @@
 - [ ] YAAT-3771 Let the approach shorthand name a circling approach (RNAV-A, VOR-A)
 - [ ] YAAT-3773 Rank RNAV (RNP) after conventional approaches for a runway-only shorthand
 - [ ] YAAT-3792 Overshoot a JFAC, JLOC or PTACF join over 30° as a vectored CAPP does
+- [ ] YAAT-4019 Repeat a too-high CVA's unable, request vectors when ATC does not answer
+- [ ] YAAT-4026 Check whether a too-high CVA refusal over-refuses shallow close-in intercepts
 
-### 3 Hygiene and tests (3/16 done)
+### 3 Hygiene and tests (3/17 done)
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
 - [ ] YAAT-1904 Split FinalApproachPhase.OnTick: extract the vertical-guidance block
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
@@ -727,6 +730,7 @@
 - [ ] YAAT-3767 Prove VM and VA headings fly with the aircraft declination, not the threshold one
 - [ ] YAAT-3768 Type the missed-approach heading legs by frame instead of a bare double
 - [ ] YAAT-3790 Split ApproachCommandHandler.TryClearedApproachCore under the function-length and complexity limits
+- [ ] YAAT-4025 Split TryClearedVisualApproach under the function size and complexity limits
 
 ### No milestone
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
@@ -780,13 +784,11 @@
 
 ## Command parser and queue
 
-### 1 Defects (26/66 done)
+### 1 Defects (28/66 done)
 - [ ] YAAT-336 Immediate preset CTO for a departure held for release is dropped instead of waiting for the release
 - [ ] YAAT-753 Line up on the end the aircraft holds at when CTO names a combined runway id
 - [ ] YAAT-1318 Keep a block's TAXI readback and run order the same whichever of TAXI and CROSS comes first
 - [ ] YAAT-3521 Silence the departure-clearance occupancy probe at a taxiway hold short
-- [ ] YAAT-4011 ARWY refuses an airport id shaped like a runway (ARWY D86 13 31 → Not a runway: D86) · release vNext
-- [ ] YAAT-4012 CVA refuses a floor written without its A prefix (CVA 29R FAT 025) · release vNext
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
 - [ ] YAAT-525 FOLLOWG then CROSS on an aircraft with no taxi route drops the CROSS but reports success
@@ -956,9 +958,8 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (48/83 done)
+### 1 Defects (49/84 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
-- [ ] YAAT-4008 Fly a charted SID's published DF turn direction, not the short way
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
@@ -992,6 +993,7 @@
 - [ ] YAAT-3969 Textual ODP export writes onCourse false for an unset group, overriding the clause's on course (118 procedures)
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
+- [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1021,7 +1023,7 @@
 - [ ] YAAT-3993 VCOA field steering: turn at once when the full turn already passes within the crossing capture
 - [ ] YAAT-3995 ODP CF leg on a navaid radial uses the live declination, not the navaid's variation
 
-### 3 Hygiene and tests (0/11 done)
+### 3 Hygiene and tests (0/12 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
 - [ ] YAAT-1395 Tidy YAAT-1356 follow-ups: overlay stale stamps, the airspace hold's saved stamps, the speed target after an approach clearance
 - [ ] YAAT-1862 Pin PTAC PA's climb-via arm with an assigned altitude present
@@ -1032,6 +1034,7 @@
 - [ ] YAAT-3965 Test the initial-climb pending-route caller of the ODP crossing speed limit
 - [ ] YAAT-3966 Test the textual ODP parser's own-navaid guard on the VCOA section route
 - [ ] YAAT-4007 VCOA head: flag procedural words read into vcoa.airport and pin the direct-to group's non-examples
+- [ ] YAAT-4024 Measure which SID DF published turns fall between 270 and 330 degrees at the arm point
 
 ### No milestone
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
@@ -1303,13 +1306,11 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
-- [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
-- [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
-- [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
-- [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
-- [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
-- [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room'
+- [/] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape · release vNext
+- [/] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches · release vNext
+- [/] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips · release vNext
+- [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around · release vNext
+- [ ] YAAT-3960 A pulled user's auto-join says 'Joined restored room' · release vNext
 
 ## Taxi append
 
@@ -1492,15 +1493,15 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext
-  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext
-  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
-  - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
-  - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
-  - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext
-  - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext
-  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
+- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext+1
+  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext+1
+  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext+1
+  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext+1
+  - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext+1
+  - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext+1
+  - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext+1
+  - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext+1
+  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext+1
 
 ### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1572,7 +1573,7 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (10/37 done)
+### 1 Defects (11/38 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
@@ -1583,7 +1584,6 @@
 - [ ] YAAT-731 Scrub the bug-report bundle's remaining raw text channels
 - [ ] YAAT-795 Refuse recording manifest wind-grid hashes that are not 64 lowercase hex
 - [ ] YAAT-842 Close the replay and hub-contract gaps found in YAAT-828's review
-- [ ] YAAT-4017 A CRC entry during tape playback takes control silently and discards the rest of the tape · release vNext
 - [ ] YAAT-894 Validate a recording's strip rack keys when it is imported
 - [ ] YAAT-929 Migrate aircraft snapshots on the synthetic-spawn and recorded-action paths
 - [ ] YAAT-1404 Fill ApproachClearance.TransitionName when loading a pre-37 snapshot mid-approach
@@ -1600,10 +1600,10 @@
 - [ ] YAAT-3439 Strip ids are minted from Guid.NewGuid, so two replays of one recording differ (determinism)
 - [ ] YAAT-1788 Keep staged pilot lines in a snapshot taken between a command and the next tick
 - [ ] YAAT-1958 Apply auto-track (and the tuned-position stamp) on the Sim-side replay load
+- [ ] YAAT-4027 Confirm and announce take-control for weather, generator, live-traffic and web vStrips routes
 
-### 2 Refinements and rulings (1/3 done)
+### 2 Refinements and rulings (2/3 done)
 - [ ] YAAT-4014 Timeline replay: show a bubble on the Ground and Radar views as each command is issued · release vNext
-- [ ] YAAT-4018 Tell every member who took control of a replaying room, and at what second · release vNext
 
 ### 3 Hygiene and tests (1/11 done)
 - [ ] YAAT-678 Refuse a snapshot restore into an engine with no scenario
@@ -1742,8 +1742,7 @@
 
 ## Context menus and flyouts
 
-### 1 Defects (0/2 done)
-- [ ] YAAT-4016 Aircraft list Spawn now sends SPAWN to the wrong aircraft (SKW5299) · release vNext
+### 1 Defects (1/2 done)
 - [ ] YAAT-3870 Direct to flyout lists a made-up arc or pattern point and drops the fixes behind it
 
 ### 2 Refinements and rulings (0/2 done)
@@ -1878,7 +1877,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (42/56 done)
+### 1 Defects (43/57 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -1897,7 +1896,7 @@
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
 - [ ] YAAT-1230 Remove wall-clock time assertions from the yaat and yaat-server tests
 
-### 3 Hygiene and tests (26/63 done)
+### 3 Hygiene and tests (26/64 done)
 - [ ] YAAT-3540 Give LinedUpAircraft's OAK 28R the real runway ends
 - [ ] YAAT-893 Prove the navigation database loader's concurrency rulings with tests
 - [ ] YAAT-2448 Make the KDCA LDA offset-course extractor test load a procedure the pinned CIFP has
@@ -1932,6 +1931,7 @@
 - [ ] YAAT-608 Record the timing-test ruling (wait on state; critical slot as last resort) in docs/test-harness.md
 - [ ] YAAT-2251 Document gate-routed probe builds and real-scenario rigs in test-harness.md
 - [ ] YAAT-3908 SfoGroundHarness.SpawnParked leaves Ground.ParkingSpot unset, unlike production spawns
+- [ ] YAAT-4023 Share one yaat TestData path helper across the yaat-server bundle tests
 
 ### No milestone
 - [ ] YAAT-1332 Document the probe-test recipe and replay-through rule for reproduce-and-measure runs
@@ -1951,8 +1951,8 @@
 ### 2 Refinements and rulings (0/0 done)
 
 ### 3 Hygiene and tests (1/3 done)
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
+- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext+1
+- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext+1
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -1976,9 +1976,9 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
+- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext+1
+  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext+1
+  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext+1
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2009,7 +2009,7 @@
 - [ ] YAAT-390 Name the app tools that verify a feature in its issue plan
 - [ ] YAAT-3819 Document checking a pair's yaat-server half against main before chasing a branch-only red
 
-### 3 Hygiene and tests (67/107 done)
+### 3 Hygiene and tests (67/108 done)
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
 - [ ] YAAT-3998 Split or map the oversized Yaat.Sim and client files agents re-read
 - [ ] YAAT-2304 Document the routed census regenerate (--env, --bring-tracked), never --local
@@ -2047,6 +2047,7 @@
 - [ ] YAAT-3226 Replace line-number citations in docs/approach-and-pattern-geometry.md with symbols
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
 - [ ] YAAT-3896 tools/tests cannot run as one suite: four test files miss their modules
+- [ ] YAAT-4028 Reconcile flight-strips.md's two statements on which strips take ink
 
 ### No milestone
 - [ ] YAAT-1317 Run the prek format hooks through the gate check-only so they route (GATE-847)
