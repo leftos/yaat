@@ -3343,17 +3343,30 @@ public static class CommandParser
     /// <summary>
     /// <c>ARWY [airport] {runway}…</c>: splits the airport from the runway tokens and nothing more — it never fails, so
     /// every malformed ARWY reaches the global arm, which answers it in its own words. The first token is the airport
-    /// exactly when it is neither runway-shaped nor <c>NONE</c>; a bare airport is the show form (empty text), and no
-    /// tokens at all is an airport-less, runway-less command the arm refuses.
+    /// exactly when it is neither runway-shaped nor <c>NONE</c>, or when it is runway-shaped but no runway can bear its number
+    /// and it is a known airport followed only by runway tokens or <c>NONE</c> (<c>ARWY D86 13 31</c>); a bare airport is the
+    /// show form (empty text), and no tokens at all is an airport-less, runway-less command the arm refuses.
     /// </summary>
     private static PR ParseActiveRunways(string? arg)
     {
         string[] tokens = (arg ?? "").ToUpperInvariant().Split(ActiveRunwayListParser.Separators, StringSplitOptions.RemoveEmptyEntries);
-        bool namesAirport = (tokens.Length > 0) && (!IsActiveRunwayToken(tokens[0])) && (tokens[0] != "NONE");
+        bool namesAirport = (tokens.Length > 0) && (tokens[0] != "NONE") && (!IsActiveRunwayToken(tokens[0]) || IsRunwayShapedAirport(tokens));
         string? airport = namesAirport ? tokens[0] : null;
         string[] runways = namesAirport ? tokens[1..] : tokens;
         return PR.Ok(new ActiveRunwaysCommand(airport, string.Join(' ', runways)));
     }
+
+    /// <summary>
+    /// A runway-shaped first token that is still the airport (<c>D86</c> in <c>ARWY D86 13 31</c>): its number is above 36, so
+    /// it cannot be a runway, the navigation data knows it as an airport, and at least one token follows, every one a runway
+    /// token or <c>NONE</c>. A possible runway (<c>01L</c>, <c>A30</c>) stays a runway even where an airport has that name, and a
+    /// lone <c>ARWY D86</c> stays a runway.
+    /// </summary>
+    private static bool IsRunwayShapedAirport(string[] tokens) =>
+        (tokens.Length > 1)
+        && (int.TryParse(tokens[0].AsSpan().TrimStart("DA").TrimEnd("LCR"), out int number) && (number > 36))
+        && tokens[1..].All(token => IsActiveRunwayToken(token) || (token == "NONE"))
+        && (NavigationDatabase.Instance.GetAirportPosition(tokens[0]) is not null);
 
     /// <summary>
     /// An upper-cased token's runway shape: an optional <c>D</c>/<c>A</c>, one or two digits, an optional L/C/R. This is

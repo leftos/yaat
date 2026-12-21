@@ -1,5 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests;
 
@@ -113,6 +115,69 @@ public class ActiveRunwaysCommandParserTests
 
         Assert.Equal(airport, arwy.AirportId);
         Assert.Equal(runwayText, arwy.RunwayText);
+    }
+
+    /// <summary>
+    /// YAAT-4011: an airport whose identifier is runway-shaped but cannot be a runway (D86: no runway number is above 36) is the
+    /// airport when the navigation data knows it and every token after it is a runway or NONE, so the S3-FAT-7 presets reach
+    /// D86 instead of being refused as "Not a runway: D86".
+    /// </summary>
+    [Theory]
+    [InlineData("ARWY D86 13 31", "13 31")]
+    [InlineData("ARWY D86 D13", "D13")]
+    [InlineData("ARWY D86 NONE", "NONE")]
+    public void Arwy_RunwayShapedKnownAirport_IsTheAirport(string input, string runwayText)
+    {
+        Assert.NotNull(NavigationDatabase.Instance.GetAirportPosition("D86"));
+
+        ActiveRunwaysCommand arwy = ParseArwy(input);
+
+        Assert.Equal("D86", arwy.AirportId);
+        Assert.Equal(runwayText, arwy.RunwayText);
+    }
+
+    [Fact]
+    public void Arwy_RunwayShapedKnownAirportAlone_StaysARunway()
+    {
+        ActiveRunwaysCommand arwy = ParseArwy("ARWY D86");
+
+        Assert.Null(arwy.AirportId);
+        Assert.Equal("D86", arwy.RunwayText);
+    }
+
+    /// <summary>
+    /// A first token that is a possible runway stays a runway at the primary airport even when the navigation data also has an
+    /// airport by that name (01L, A30, 24R).
+    /// </summary>
+    [Theory]
+    [InlineData("ARWY 01L 01R 28L 28R", "01L 01R 28L 28R")]
+    [InlineData("ARWY A30 D12", "A30 D12")]
+    [InlineData("ARWY 24R 24L", "24R 24L")]
+    public void Arwy_PossibleRunwayFirstToken_StaysARunway(string input, string runwayText)
+    {
+        ActiveRunwaysCommand arwy = ParseArwy(input);
+
+        Assert.Null(arwy.AirportId);
+        Assert.Equal(runwayText, arwy.RunwayText);
+    }
+
+    [Fact]
+    public void Arwy_RunwayShapedUnknownFirstToken_StaysARunway()
+    {
+        ActiveRunwaysCommand arwy = ParseArwy("ARWY 28R 30");
+
+        Assert.Null(arwy.AirportId);
+        Assert.Equal("28R 30", arwy.RunwayText);
+    }
+
+    [Fact]
+    public void Arwy_OutOfRangeRunway_IsRefusedAsNotARunway()
+    {
+        ActiveRunwaysCommand arwy = ParseArwy("ARWY OAK 99");
+
+        Assert.Equal("OAK", arwy.AirportId);
+        Assert.Equal("99", arwy.RunwayText);
+        Assert.Equal("Not a runway: 99", ActiveRunwayListParser.ParseWithNone("OAK", arwy.RunwayText, NavigationDatabase.Instance).Error);
     }
 
     [Fact]

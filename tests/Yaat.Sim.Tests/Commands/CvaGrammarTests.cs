@@ -5,7 +5,7 @@ using Yaat.Sim.Phases;
 namespace Yaat.Sim.Tests.Commands;
 
 /// <summary>
-/// <c>CVA [{runway}] [{airport}] [LEFT|RIGHT] [FOLLOW {callsign}]</c>: the runway comes first when given, an airport alone
+/// <c>CVA [{runway}] [{airport}] [LEFT|RIGHT] [{floor}] [FOLLOW {callsign}]</c>: the runway comes first when given, an airport alone
 /// is the airport-level visual (7110.65 7-4-3.c.4), and a keyword is never read as the runway. Each form round-trips
 /// through the canonical text the describer prints.
 /// </summary>
@@ -77,6 +77,67 @@ public class CvaGrammarTests
 
         Assert.Equal(input, canonical);
         Assert.Equal(parsed, CommandParser.Parse(canonical).Value);
+    }
+
+    /// <summary>
+    /// YAAT-4012: in CVA's floor slot (after the runway, an optional airport and an optional LEFT|RIGHT) a bare 2-4 digit
+    /// token is the "at or above" floor, the same altitude its A-prefixed form gives.
+    /// </summary>
+    [Theory]
+    [InlineData("CVA 29R 025", null, null)]
+    [InlineData("CVA 29R FAT 025", "FAT", null)]
+    [InlineData("CVA 29R KFAT 025", "KFAT", null)]
+    [InlineData("CVA 29R LEFT 025", null, PatternDirection.Left)]
+    public void Parse_BareFloor_IsTheAPrefixedFloor(string input, string? airport, PatternDirection? direction)
+    {
+        double? prefixedFloorFt = Assert.IsType<ClearedVisualApproachCommand>(CommandParser.Parse("CVA 29R A025").Value).AtOrAboveFt;
+        Assert.Equal(2500.0, prefixedFloorFt);
+
+        ParseResult<ParsedCommand> result = CommandParser.Parse(input);
+
+        Assert.True(result.IsSuccess, result.Reason);
+        ClearedVisualApproachCommand cva = Assert.IsType<ClearedVisualApproachCommand>(result.Value);
+        Assert.Equal(new ClearedVisualApproachCommand("29R", airport, direction, null, false, prefixedFloorFt), cva);
+    }
+
+    /// <summary>With no runway first there is no bare floor: a number after an airport is still a runway out of order.</summary>
+    [Theory]
+    [InlineData("CVA OAK 30")]
+    [InlineData("CVA D86 13")]
+    public void Parse_BareNumberAfterAnAirport_IsARunwayOutOfOrder(string input)
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("CVA takes the runway before the airport", result.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_UnexpectedArgument_UsageNamesTheFloor()
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse("CVA 29R OAK SFO");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Unexpected CVA argument 'SFO'", result.Reason, StringComparison.Ordinal);
+        Assert.Contains("[floor]", result.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>The token after FOLLOW is the callsign even when it is all digits; a bare floor after the callsign still counts.</summary>
+    [Fact]
+    public void Parse_BareDigitsAfterFollow_AreTheCallsign()
+    {
+        ClearedVisualApproachCommand cva = Assert.IsType<ClearedVisualApproachCommand>(CommandParser.Parse("CVA 29R FOLLOW 1234 025").Value);
+
+        Assert.Equal(new ClearedVisualApproachCommand("29R", null, null, "1234", false, 2500.0), cva);
+    }
+
+    /// <summary>Outside CVA the floor keeps its A: a bare number after an ELD runway is still the downwind width.</summary>
+    [Fact]
+    public void Eld_BareNumber_StaysTheWidth()
+    {
+        EnterLeftDownwindCommand eld = Assert.IsType<EnterLeftDownwindCommand>(CommandParser.Parse("ELD 29R 10").Value);
+
+        Assert.Equal(new EnterLeftDownwindCommand("29R", 10.0, null), eld);
     }
 
     [Theory]

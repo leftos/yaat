@@ -794,17 +794,34 @@ internal static partial class ApproachCommandParser
     }
 
     /// <summary>
-    /// Parses <c>CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]</c>, with an "at or above" floor token (<c>A025</c>)
-    /// anywhere after the first argument, unless it is a known airport. The runway (digits with an optional L/R/C) comes
-    /// first when given; any other non-keyword token in the leading slots is the airport, so <c>CVA OAK</c> is the
+    /// Parses <c>CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]</c>, with an "at or above" floor token (<c>A025</c>, or
+    /// <c>025</c> when a runway comes first) anywhere after the first argument, unless it is a known airport.
+    /// The runway (digits with an optional L/R/C) comes first when given; any other non-keyword token in the leading slots is the airport, so <c>CVA OAK</c> is the
     /// airport-level visual, bare <c>CVA</c> is the airport-level visual to the destination, and an airport ahead of the
     /// runway (<c>CVA OAK 28R</c>) or a second airport is refused.
     /// </summary>
     internal static PR ParseCva(string? arg, bool force)
     {
-        return PatternFloorToken.TryStrip(arg, out string? rest, out double? floorFt, out string? error, IsKnownAirport)
-            ? ParseCvaArguments(rest, force, floorFt)
-            : PR.Fail(error);
+        if (StartsWithRunway(arg))
+        {
+            return PatternFloorToken.TryStripWithBareFloor(arg, out string? rest, out double? floorFt, out string? error, IsKnownAirport)
+                ? ParseCvaArguments(rest, force, floorFt)
+                : PR.Fail(error);
+        }
+
+        return PatternFloorToken.TryStrip(arg, out string? others, out double? prefixedFloorFt, out string? floorError, IsKnownAirport)
+            ? ParseCvaArguments(others, force, prefixedFloorFt)
+            : PR.Fail(floorError);
+    }
+
+    /// <summary>
+    /// The first CVA argument is a runway, which opens the bare floor slot (<c>CVA 29R 025</c>); after an airport a bare number
+    /// stays a runway out of order (<c>CVA OAK 30</c>).
+    /// </summary>
+    private static bool StartsWithRunway(string? arg)
+    {
+        string[] tokens = (arg ?? "").Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        return (tokens.Length > 0) && CvaRunwayRegex().IsMatch(tokens[0]);
     }
 
     /// <summary>A known airport identifier (<c>A39</c>), which a CVA reads as its airport, never as an "at or above" floor.</summary>
@@ -875,7 +892,7 @@ internal static partial class ApproachCommandParser
         {
             error = CvaRunwayRegex().IsMatch(leading[next])
                 ? $"{verb} takes the runway before the airport: {verb} {leading[next]} {airport}"
-                : $"Unexpected {verb} argument '{leading[next]}'; expected {verb} [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]";
+                : $"Unexpected {verb} argument '{leading[next]}'; expected {verb} [runway] [airport] [LEFT|RIGHT] [floor] [FOLLOW callsign]";
             return false;
         }
 

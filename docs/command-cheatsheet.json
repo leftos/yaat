@@ -111,8 +111,8 @@
         { "verb": "CFIX", "aliases": ["cf"], "description": "Cross fix at altitude" },
         { "verb": "DEPART", "aliases": ["dep", "d"], "description": "Depart fix on heading" },
         { "verb": "APPS", "aliases": [], "description": "List approaches [airport]", "global": true },
-        { "verb": "CVA", "aliases": ["visual"], "description": "Cleared visual approach (CVA [runway] [airport] [A025 floor]); requires field-in-sight first (RFIS) and reported weather ≥ 1000/3; a bare CVA at a towered field uses the expected approach's runway or the assigned arrival runway, else is refused" },
-        { "verb": "CVAF", "aliases": ["visualf"], "description": "Forced cleared visual approach (CVAF [runway] [airport]; a bare or airport-only form is for an untowered field) — bypasses RFIS/RTIS prerequisites and weather minimums (RPO-only)" },
+        { "verb": "CVA", "aliases": ["visual"], "description": "Cleared visual approach (CVA [runway] [airport] [LEFT|RIGHT] [floor] [FOLLOW callsign]; the floor is A025, or a bare 025 when the first argument is a runway); requires field-in-sight first (RFIS) and reported weather ≥ 1000/3; a bare CVA at a towered field uses the expected approach's runway or the assigned arrival runway, else is refused" },
+        { "verb": "CVAF", "aliases": ["visualf"], "description": "Forced cleared visual approach (CVAF [runway] [airport] [floor]; a bare or airport-only form is for an untowered field) — bypasses RFIS/RTIS prerequisites and weather minimums (RPO-only)" },
         { "verb": "FOLLOW", "aliases": ["fol"], "description": "Follow traffic (airborne)" },
         { "verb": "FOLLOWF", "aliases": ["folf"], "description": "Forced follow — bypasses RTIS prerequisite (RPO-only)" },
         { "verb": "RFIS", "aliases": [], "description": "Report field: RFIS clock miles (bare shorthand RPO-only)", "global": true },
@@ -155,7 +155,7 @@
       "id": "pattern",
       "name": "Pattern",
       "rows": [
-        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy [width NM 0.25-10]] [A025]; width is for this circuit only; A025 is an at-or-above 2,500 ft floor (also on ELC/ERC, ELB/ERB, EF, CVA/CVAF) until CNCLALT, a lone CM/DM, a landing clearance or a go-around; a CM/DM beside the entry is the altitude it flies" },
+        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy [width NM 0.25-10]] [A025]; width is for this circuit only; A025 is an at-or-above 2,500 ft floor (also on ELC/ERC, ELB/ERB, EF, CVA/CVAF; only CVA/CVAF also take it without the A) until CNCLALT, a lone CM/DM, a landing clearance or a go-around; a CM/DM beside the entry is the altitude it flies" },
         { "verb": "ELC / ERC", "aliases": [], "description": "Enter L/R crosswind [rwy]" },
         { "verb": "ELB / ERB", "aliases": [], "description": "Enter L/R base [rwy [dist]]" },
         { "verb": "EF", "aliases": [], "description": "Make straight-in [rwy]" },
@@ -422,7 +422,7 @@
         { "verb": "HFR", "aliases": [], "description": "Hold airport's IFR departures for release", "global": true },
         { "verb": "HFROFF", "aliases": [], "description": "Disarm hold-for-release (releases held, keeps spacing; HFROFF apt mins = one every N min)", "global": true },
         { "verb": "REL", "aliases": ["ctoa"], "description": "Release next at field / a callsign / whole queue (REL apt mins)", "global": true },
-        { "verb": "ARWY", "aliases": [], "description": "Set an airport's active runways (ARWY [apt] 28L 28R; D28L deps / A28R arrs only); ARWY apt shows, ARWY apt NONE clears; names runways by their active end", "global": true },
+        { "verb": "ARWY", "aliases": [], "description": "Set an airport's active runways (ARWY [apt] 28L 28R; D28L deps / A28R arrs only); ARWY apt shows, ARWY apt NONE clears; a first token with a number above 36 that navdata knows as an airport, followed only by runways or NONE (ARWY D86 13 31), is the airport, while a possible runway stays a runway (ARWY A30 D12); names runways by their active end", "global": true },
         { "verb": "CFR", "aliases": [], "description": "Release selected departure with a −2/+1 min CFR window (CFR HHMM), or bare CFR for immediate; alerts if it departs outside it. CFR OFF clears, CFR CHECK reports status" }
       ],
       "notes": []
