@@ -21,6 +21,7 @@ public class RunScenarioStripMovesTests
 {
     private const string Callsign = "UAL859";
     private const string Checkmark = "\u2713";
+    private const string SkipPrefix = "Scenario strip moves are off";
     private const string RecordingPath = "TestData/issue1439-s2-sfo-1-bare-bay-strip-recording.yaat-bug-report-bundle.zip";
 
     private static readonly string[] RecordingDepartures = ["UAL859", "DAL2154", "DAL819", "AAL2839", "AAL1766", "SWA7348"];
@@ -139,6 +140,41 @@ public class RunScenarioStripMovesTests
 
         Assert.Empty(aircraft.PendingStripDispatches);
         Assert.Equal(BayId("Ground"), engine.Strips.Items[stripId].BayId);
+    }
+
+    [Fact]
+    public void SettingOff_PresetStripMove_EmitsOneSystemTerminalLine()
+    {
+        if (Spawned(runScenarioStripMoves: false) is not (var engine, var aircraft, _))
+        {
+            return;
+        }
+
+        List<TerminalEntry> entries = [];
+        engine.TerminalEntryEmitted += entries.Add;
+        Preset(engine, aircraft, "STRIP Local", timeOffset: 0);
+        Tick(engine, 1);
+
+        TerminalEntry skip = Assert.Single(entries, e => e.Message.StartsWith(SkipPrefix, StringComparison.Ordinal));
+        Assert.Equal("System", skip.Kind);
+        Assert.Equal(Callsign, skip.Callsign);
+        Assert.Equal($"Scenario strip moves are off: skipped STRIP Local for {Callsign}", skip.Message);
+    }
+
+    [Fact]
+    public void SettingOn_PresetStripMove_EmitsNoSkipTerminalLine()
+    {
+        if (Spawned(runScenarioStripMoves: true) is not (var engine, var aircraft, _))
+        {
+            return;
+        }
+
+        List<TerminalEntry> entries = [];
+        engine.TerminalEntryEmitted += entries.Add;
+        Preset(engine, aircraft, "STRIP Local", timeOffset: 0);
+        Tick(engine, 1);
+
+        Assert.DoesNotContain(entries, e => e.Message.StartsWith(SkipPrefix, StringComparison.Ordinal));
     }
 
     [Fact]

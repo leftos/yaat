@@ -230,6 +230,8 @@ public sealed partial class SimulationEngine
         {
             _logger.LogDebug("Scenario strip moves are off: skipped {Command} for {Callsign}", command, callsign);
         }
+
+        EmitTerminal("System", callsign, $"Scenario strip moves are off: skipped {CommandDescriber.DescribeCommand(command)} for {callsign}");
     }
 
     /// <summary>

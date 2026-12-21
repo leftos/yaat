@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- With Run scenario strip moves off, the terminal says each scenario strip move it skipped.
 - A STARS interfacility handoff to a neighbouring ARTCC's position on the scenario roster (Fresno to Bakersfield) now starts instead of showing ILL POS.
 - ARWY accepts an airport whose id looks like a runway, such as ARWY D86 13 31, ARWY D86 D13 and ARWY D86 NONE.
 - CVA takes its floor without the A after a runway, such as CVA 29R 025 or CVA 29R FAT 025.
