@@ -169,6 +169,77 @@ public class ProcedureLegResolverTests
         Assert.Equal(ProcedureLegType.CourseToFix, prefix![0].Type);
     }
 
+    private static ProcedureLeg Ca() =>
+        new()
+        {
+            Type = ProcedureLegType.CourseToAltitude,
+            CourseMagnetic = 343,
+            TargetAltitudeFt = 9100,
+        };
+
+    private static ProcedureLeg Df(string fix, TurnDirection? turn) =>
+        new()
+        {
+            Type = ProcedureLegType.DirectToFix,
+            FixName = fix,
+            FixPosition = new LatLon(39.5, -107.3),
+            Turn = turn,
+        };
+
+    /// <summary>
+    /// YAAT-4008: a direct-to-fix leg with a published turn directly after the leading coded run joins it, marked to end once its
+    /// turn is complete (<see cref="ProcedureLeg.EndsAfterTurn"/>) so the route flies its fix.
+    /// </summary>
+    [Fact]
+    public void VaThenTurnedDfThenTf_TheDfJoinsTheRun_EndingAfterItsTurn()
+    {
+        List<ProcedureLeg>? prefix = ProcedureLegResolver.ExtractActiveDepartureLegs([Va(), Df("FESKO", TurnDirection.Left), Tf("ABCDE")]);
+
+        Assert.NotNull(prefix);
+        Assert.Equal(2, prefix.Count);
+        Assert.Equal(ProcedureLegType.DirectToFix, prefix[1].Type);
+        Assert.Equal(TurnDirection.Left, prefix[1].Turn);
+        Assert.True(prefix[1].EndsAfterTurn);
+        Assert.False(prefix[0].EndsAfterTurn);
+    }
+
+    [Fact]
+    public void VaThenDfWithNoTurn_TheRunIsTheVaAlone()
+    {
+        List<ProcedureLeg>? prefix = ProcedureLegResolver.ExtractActiveDepartureLegs([Va(), Df("FESKO", null), Tf("ABCDE")]);
+
+        Assert.NotNull(prefix);
+        Assert.Equal(ProcedureLegType.HeadingToAltitude, Assert.Single(prefix).Type);
+    }
+
+    [Fact]
+    public void CaThenTurnedDf_TheDfJoinsTheRun()
+    {
+        List<ProcedureLeg>? prefix = ProcedureLegResolver.ExtractActiveDepartureLegs([Ca(), Df("SKORR", TurnDirection.Right)]);
+
+        Assert.NotNull(prefix);
+        Assert.Equal(2, prefix.Count);
+        Assert.True(prefix[1].EndsAfterTurn);
+    }
+
+    [Fact]
+    public void LeadingTurnedDf_ReturnsNull() =>
+        Assert.Null(ProcedureLegResolver.ExtractActiveDepartureLegs([Df("FESKO", TurnDirection.Left), Tf("ABCDE")]));
+
+    [Fact]
+    public void VaThenTwoTurnedDfs_OnlyTheFirstJoins()
+    {
+        List<ProcedureLeg>? prefix = ProcedureLegResolver.ExtractActiveDepartureLegs([
+            Va(),
+            Df("FESKO", TurnDirection.Left),
+            Df("ABCDE", TurnDirection.Right),
+        ]);
+
+        Assert.NotNull(prefix);
+        Assert.Equal(2, prefix.Count);
+        Assert.Equal("FESKO", prefix[1].FixName);
+    }
+
     [Fact]
     public void LeadingPlainFix_ReturnsNull() => Assert.Null(ProcedureLegResolver.ExtractActiveDepartureLegs([Tf("ABCDE"), Cf("FGHIJ")]));
 

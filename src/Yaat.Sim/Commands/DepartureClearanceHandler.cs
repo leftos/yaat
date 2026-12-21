@@ -2353,14 +2353,26 @@ internal static class DepartureClearanceHandler
         // Typed legs preserve the VA/VI/VM/CA heading legs and course-tracked CF that the flat
         // resolver drops. Non-null only when the SID actually has coded heading/intercept legs;
         // plain TF/CF SIDs keep the flat direct-to-fix path unchanged.
-        List<ProcedureLeg>? procedureLegs = ProcedureLegResolver.ExtractActiveDepartureLegs(
-            ProcedureLegResolver.Resolve(orderedLegs, holdAirport: null)
+        List<ProcedureLeg>? procedureLegs = WithoutUnroutedJoinedLeg(
+            ProcedureLegResolver.ExtractActiveDepartureLegs(ProcedureLegResolver.Resolve(orderedLegs, holdAirport: null)),
+            targets
         );
 
         return targets.Count > 0
             ? new DepartureRouteResult(targets, assembly.Sid.ProcedureId, ProcedureLegs: procedureLegs, Source: assembly.Source)
             : null;
     }
+
+    /// <summary>
+    /// <paramref name="legs"/> without their joined direct-to-fix leg (<see cref="ProcedureLeg.EndsAfterTurn"/>) when the route
+    /// <paramref name="targets"/> no longer hold its fix, as when <see cref="StripNearDepartureTargets"/> dropped an on-field navaid
+    /// (KCOE COE2 runway 20, direct COE): the departure then flies its coded legs and the route as it did before the leg joined.
+    /// The legs themselves otherwise.
+    /// </summary>
+    private static List<ProcedureLeg>? WithoutUnroutedJoinedLeg(List<ProcedureLeg>? legs, List<NavigationTarget> targets) =>
+        ((legs is [.., { EndsAfterTurn: true, FixName: { } fix }]) && !targets.Exists(t => t.Name.Equals(fix, StringComparison.OrdinalIgnoreCase)))
+            ? [.. legs.Take(legs.Count - 1)]
+            : legs;
 
     /// <summary>
     /// Ends a resolved departure route at its first mid-procedure FM/VM manual termination: the pilot flies the

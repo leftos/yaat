@@ -957,7 +957,8 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// Whether <paramref name="fixName"/> still lies ahead of the departure phase: a coded leg from the active one on ends
-    /// there, or the pending route names it again beyond the coded legs.
+    /// there, or the pending route names it beyond the fixes the coded legs fly (a joined direct-to-fix leg's fix, which the
+    /// route flies, among those ahead).
     /// </summary>
     private static bool FixAhead(DepartureProcedurePhase procedure, string fixName)
     {
@@ -966,8 +967,7 @@ internal static class NavigationCommandHandler
             return true;
         }
 
-        var coded = new HashSet<string>(procedure.Legs.Where(l => l.FixName is not null).Select(l => l.FixName!), StringComparer.OrdinalIgnoreCase);
-        return procedure.PostRoute.SkipWhile(f => coded.Contains(f.Name)).Any(f => NamesFix(f.Name, fixName));
+        return procedure.PostRoute.SkipWhile(f => procedure.LegFliesTo(f.Name)).Any(f => NamesFix(f.Name, fixName));
     }
 
     private static bool NamesFix(string? name, string fixName) => string.Equals(name, fixName, StringComparison.OrdinalIgnoreCase);

@@ -14,6 +14,7 @@
 ### Added
 
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.
+- A departure on a charted SID turns the published way onto its first direct-to fix, such as left to FESKO on KWMC FESKO1.
 
 ## v0.22.0-beta [2026/12/20]
 

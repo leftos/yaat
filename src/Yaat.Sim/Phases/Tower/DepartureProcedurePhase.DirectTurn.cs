@@ -49,6 +49,11 @@ public sealed partial class DepartureProcedurePhase
             return FlyVcoaCrossing(ctx, leg);
         }
 
+        if (leg.EndsAfterTurn)
+        {
+            return FlyTurnOntoRoute(ctx, leg);
+        }
+
         bool arrived = FlyToFix(ctx, leg);
         if (!_directTurnPending)
         {
@@ -64,6 +69,31 @@ public sealed partial class DepartureProcedurePhase
         _directTurnPending = false;
         ctx.Targets.PreferredTurnDirection = null;
         return arrived;
+    }
+
+    /// <summary>
+    /// Flies a SID's joined direct-to-fix leg (<see cref="ProcedureLeg.EndsAfterTurn"/>): only its published turn, as
+    /// <see cref="FlyDirectLeg"/> flies it, ending the leg the first tick the heading is within <see cref="HeadingEstablishedDeg"/>
+    /// of the bearing to the fix, or on reaching the fix, or at once when the turn was never armed (<see cref="ArmDirectTurn"/>).
+    /// The hand-over then leaves the fix the route's first target (<see cref="LegFliesTo"/>), flown with its restrictions.
+    /// </summary>
+    private bool FlyTurnOntoRoute(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (!_directTurnPending)
+        {
+            return true;
+        }
+
+        bool arrived = FlyToFix(ctx, leg);
+        if (arrived || DirectTurnDone(ctx, leg))
+        {
+            _directTurnPending = false;
+            ctx.Targets.PreferredTurnDirection = null;
+            return true;
+        }
+
+        ctx.Targets.PreferredTurnDirection = leg.Turn;
+        return false;
     }
 
     /// <summary>

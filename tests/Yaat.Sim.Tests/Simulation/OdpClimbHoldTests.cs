@@ -397,6 +397,40 @@ public sealed class OdpClimbHoldTests
         Assert.False(plainRestored.UnplannedCrossingHold);
     }
 
+    /// <summary>
+    /// YAAT-4008: a SID's joined direct-to-fix leg (<see cref="ProcedureLeg.EndsAfterTurn"/>) keeps the mark through a snapshot and
+    /// a copy; a leg without it writes nothing, and a snapshot without it reads false.
+    /// </summary>
+    [Fact]
+    public void ProcedureLegDto_RoundTripsEndsAfterTurn_AndTheCopyKeepsIt()
+    {
+        var joined = new ProcedureLeg
+        {
+            Type = ProcedureLegType.DirectToFix,
+            FixName = "FESKO",
+            Turn = TurnDirection.Left,
+            EndsAfterTurn = true,
+        };
+        var plain = new ProcedureLeg
+        {
+            Type = ProcedureLegType.DirectToFix,
+            FixName = "FESKO",
+            Turn = TurnDirection.Left,
+        };
+
+        string joinedJson = JsonSerializer.Serialize(joined.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(joinedJson, RecordingJsonOptions.Default)!);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+
+        Assert.Contains("EndsAfterTurn", joinedJson, StringComparison.Ordinal);
+        Assert.True(restored.EndsAfterTurn);
+        Assert.DoesNotContain("EndsAfterTurn", plainJson, StringComparison.Ordinal);
+        Assert.False(plainRestored.EndsAfterTurn);
+        Assert.True(new ProcedureLeg(joined).EndsAfterTurn);
+        Assert.False(new ProcedureLeg(plain).EndsAfterTurn);
+    }
+
     [Fact]
     public void ProcedureLegDto_RoundTripsRemainWithinNm()
     {

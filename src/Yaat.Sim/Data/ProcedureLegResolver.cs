@@ -279,7 +279,11 @@ internal static class ProcedureLegResolver
     /// fix leg. The run stops at the first plain fix (TF/DF/IF/Arc); those interior fixes stay in
     /// the NavigationRoute so <c>FlightPhysics</c> flies them with full turn anticipation rather
     /// than the phase's simpler steering. So a SID that opens with VA/VI (LINDZ) or a CF on the
-    /// runway course is flown as charted, while later fix-to-fix legs are unaffected.
+    /// runway course is flown as charted, while later fix-to-fix legs are unaffected. A direct-to-fix
+    /// leg with a published turn directly after the run joins it (<see cref="IsTurnedDirectToFix"/>)
+    /// marked <see cref="ProcedureLeg.EndsAfterTurn"/>: the phase flies only its published turn (FESKO1:
+    /// VA, then a left turn direct FESKO the long way) and hands over once the turn is complete, with
+    /// the leg's fix still the route's first target, so <c>FlightPhysics</c> flies that fix too.
     /// </summary>
     public static List<ProcedureLeg>? ExtractActiveDepartureLegs(List<ProcedureLeg> legs)
     {
@@ -289,8 +293,22 @@ internal static class ProcedureLegResolver
             runEnd++;
         }
 
-        return runEnd == 0 ? null : [.. legs.Take(runEnd)];
+        if (runEnd == 0)
+        {
+            return null;
+        }
+
+        List<ProcedureLeg> run = [.. legs.Take(runEnd)];
+        if ((runEnd < legs.Count) && IsTurnedDirectToFix(legs[runEnd]))
+        {
+            run.Add(new ProcedureLeg(legs[runEnd]) { EndsAfterTurn = true });
+        }
+
+        return run;
     }
+
+    /// <summary>Whether <paramref name="leg"/> is a direct-to-fix leg with a published turn direction.</summary>
+    private static bool IsTurnedDirectToFix(ProcedureLeg leg) => (leg.Type == ProcedureLegType.DirectToFix) && (leg.Turn is not null);
 
     private static bool IsCodedLeg(ProcedureLegType type) =>
         type

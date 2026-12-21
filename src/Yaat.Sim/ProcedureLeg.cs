@@ -116,6 +116,7 @@ public sealed class ProcedureLeg
         SpeedLimit = source.SpeedLimit;
         CrossingAtOrAboveFt = source.CrossingAtOrAboveFt;
         UnplannedCrossingHold = source.UnplannedCrossingHold;
+        EndsAfterTurn = source.EndsAfterTurn;
     }
 
     public required ProcedureLegType Type { get; init; }
@@ -243,6 +244,13 @@ public sealed class ProcedureLeg
     /// </summary>
     public bool UnplannedCrossingHold { get; init; }
 
+    /// <summary>
+    /// Set on a SID's direct-to-fix leg with a published turn that directly follows its opening coded legs (YAAT-4008): the
+    /// departure procedure flies only the turn onto it, ends the leg once the turn is complete, and hands over with the leg's fix
+    /// still the route's first target, which the route then flies with its restrictions. False on every other leg.
+    /// </summary>
+    public bool EndsAfterTurn { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -291,6 +299,7 @@ public sealed class ProcedureLeg
             SpeedLimit = SpeedLimitDto(SpeedLimit),
             CrossingAtOrAboveFt = CrossingAtOrAboveFt,
             UnplannedCrossingHold = UnplannedCrossingHold ? true : null,
+            EndsAfterTurn = EndsAfterTurn ? true : null,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -342,6 +351,7 @@ public sealed class ProcedureLeg
             SpeedLimit = SpeedLimitOf(dto.SpeedLimit),
             CrossingAtOrAboveFt = dto.CrossingAtOrAboveFt,
             UnplannedCrossingHold = dto.UnplannedCrossingHold == true,
+            EndsAfterTurn = dto.EndsAfterTurn == true,
         };
 
     private static ProcedureSpeedLimitDto? SpeedLimitDto(ProcedureSpeedLimit? limit) =>

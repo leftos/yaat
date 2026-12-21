@@ -225,6 +225,13 @@ public sealed class ProcedureLegDto
     /// <summary>A climb hold inserted in flight at a crossing fix reached low; written only when true, and absent reads as false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? UnplannedCrossingHold { get; init; }
+
+    /// <summary>
+    /// A SID's joined direct-to-fix leg that ends once its published turn is complete; written only when true, and absent reads
+    /// as false.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? EndsAfterTurn { get; init; }
 }
 
 /// <summary>

@@ -224,19 +224,11 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
     private void AdvanceLeg(PhaseContext ctx)
     {
-        ApplyCrossingRevertAtFix(ctx, Legs[_legIndex]);
-        ApplyCrossingSpeedRevertAtFix(ctx, Legs[_legIndex]);
-        ReportLeavingCrossingHold(ctx);
-        InsertCrossingHoldIfLow(ctx);
-        // The leg's fix is behind the aircraft now, so a CFIX naming it once a vector or the handover has ended the phase is
-        // refused as already past, as RefusePassedCodedFix refuses it while the phase flies on.
-        if (Legs[_legIndex].FixName is { } legFix)
+        // A joined direct-to-fix leg ends with its turn, its fix still ahead: the route flies the fix after the hand-over, and
+        // sequences it, applies its crossings and marks it reached there.
+        if (!Legs[_legIndex].EndsAfterTurn)
         {
-            ctx.Targets.RecordSequencedFix(legFix);
-            if (!IsFlownAgain(legFix))
-            {
-                ctx.Aircraft.Queue.MarkReachedFix(legFix, []);
-            }
+            ArriveAtLegFix(ctx);
         }
 
         _legIndex++;
@@ -251,15 +243,38 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         }
     }
 
+    /// <summary>The active leg reaches its fix: its crossings and holds at the fix apply, and the fix is recorded as passed.</summary>
+    private void ArriveAtLegFix(PhaseContext ctx)
+    {
+        ApplyCrossingRevertAtFix(ctx, Legs[_legIndex]);
+        ApplyCrossingSpeedRevertAtFix(ctx, Legs[_legIndex]);
+        ReportLeavingCrossingHold(ctx);
+        InsertCrossingHoldIfLow(ctx);
+        // The leg's fix is behind the aircraft now, so a CFIX naming it once a vector or the handover has ended the phase is
+        // refused as already past, as RefusePassedCodedFix refuses it while the phase flies on.
+        if (Legs[_legIndex].FixName is { } legFix)
+        {
+            ctx.Targets.RecordSequencedFix(legFix);
+            if (!IsFlownAgain(legFix))
+            {
+                ctx.Aircraft.Queue.MarkReachedFix(legFix, []);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a coded leg flies to the fix <paramref name="name"/>. A joined direct-to-fix leg (<see cref="ProcedureLeg.EndsAfterTurn"/>)
+    /// does not: it ends with its turn and the route flies its fix after the hand-over, so the hand-over keeps that fix.
+    /// </summary>
+    internal bool LegFliesTo(string name) => Legs.Any(leg => !leg.EndsAfterTurn && name.Equals(leg.FixName, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Whether the current leg's fix <paramref name="name"/> is still ahead: on a later coded leg, or on the pending route past the
     /// leading fixes the handover drops as flown (<see cref="Finish"/>).
     /// </summary>
     private bool IsFlownAgain(string name) =>
         Legs.Skip(_legIndex + 1).Any(leg => name.Equals(leg.FixName, StringComparison.OrdinalIgnoreCase))
-        || PostRoute
-            .SkipWhile(target => Legs.Any(leg => target.Name.Equals(leg.FixName, StringComparison.OrdinalIgnoreCase)))
-            .Any(target => name.Equals(target.Name, StringComparison.OrdinalIgnoreCase));
+        || PostRoute.SkipWhile(target => LegFliesTo(target.Name)).Any(target => name.Equals(target.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Sets the initial target heading + preferred turn direction when a leg becomes active.</summary>
     private void ApplyActiveLegHeading(PhaseContext ctx)
@@ -1138,9 +1153,9 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         List<NavigationTarget> holders = NavigationCommandHandler.TakePendingSpeedReverts(ctx.Targets.NavigationRoute);
         ctx.Targets.NavigationRoute.Clear();
 
-        var flown = new HashSet<string>(Legs.Where(l => l.FixName is not null).Select(l => l.FixName!), StringComparer.OrdinalIgnoreCase);
+        // A joined direct-to-fix leg's fix is not flown by the legs (LegFliesTo), so it stays the route's first target.
         int start = 0;
-        while (start < PostRoute.Count && flown.Contains(PostRoute[start].Name))
+        while ((start < PostRoute.Count) && LegFliesTo(PostRoute[start].Name))
         {
             start++;
         }
