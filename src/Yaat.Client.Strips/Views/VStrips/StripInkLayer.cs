@@ -17,17 +17,20 @@ public sealed class StripInkLayer : Control
     /// <summary>Defines the <see cref="Ink"/> property.</summary>
     public static readonly StyledProperty<StripInk?> InkProperty = AvaloniaProperty.Register<StripInkLayer, StripInk?>(nameof(Ink));
 
-    /// <summary>Defines the <see cref="PendingStroke"/> property.</summary>
-    public static readonly StyledProperty<StripInkStroke?> PendingStrokeProperty = AvaloniaProperty.Register<StripInkLayer, StripInkStroke?>(
-        nameof(PendingStroke)
+    /// <summary>Defines the <see cref="LiveStroke"/> property.</summary>
+    public static readonly StyledProperty<StripInkStroke?> LiveStrokeProperty = AvaloniaProperty.Register<StripInkLayer, StripInkStroke?>(
+        nameof(LiveStroke)
     );
 
     /// <summary>Defines the <see cref="HalfStripRight"/> property.</summary>
     public static readonly StyledProperty<bool> HalfStripRightProperty = AvaloniaProperty.Register<StripInkLayer, bool>(nameof(HalfStripRight));
 
+    // The strokes sent and not yet echoed back in Ink, oldest first.
+    private readonly List<StripInkStroke> _sentStrokes = [];
+
     static StripInkLayer()
     {
-        AffectsRender<StripInkLayer>(InkProperty, PendingStrokeProperty, HalfStripRightProperty);
+        AffectsRender<StripInkLayer>(InkProperty, LiveStrokeProperty, HalfStripRightProperty);
     }
 
     /// <summary>The strip's committed ink, drawn first.</summary>
@@ -37,11 +40,32 @@ public sealed class StripInkLayer : Control
         set => SetValue(InkProperty, value);
     }
 
-    /// <summary>The stroke being written, drawn on top of <see cref="Ink"/>, or null between strokes.</summary>
-    public StripInkStroke? PendingStroke
+    /// <summary>The stroke being written, drawn on top of every other, or null between strokes.</summary>
+    public StripInkStroke? LiveStroke
     {
-        get => GetValue(PendingStrokeProperty);
-        set => SetValue(PendingStrokeProperty, value);
+        get => GetValue(LiveStrokeProperty);
+        set => SetValue(LiveStrokeProperty, value);
+    }
+
+    /// <summary>The strokes sent and awaiting their echo, oldest first, drawn over <see cref="Ink"/> in that order.</summary>
+    public IReadOnlyList<StripInkStroke> SentStrokes => _sentStrokes;
+
+    /// <summary>Draws a sent stroke until <see cref="RemoveSentStroke"/> takes it away.</summary>
+    public void AddSentStroke(StripInkStroke stroke)
+    {
+        _sentStrokes.Add(stroke);
+        InvalidateVisual();
+    }
+
+    /// <summary>Stops drawing this sent stroke (its echo landed, or it was refused); other sent strokes stay.</summary>
+    public void RemoveSentStroke(StripInkStroke stroke)
+    {
+        int index = _sentStrokes.FindIndex(s => ReferenceEquals(s, stroke));
+        if (index >= 0)
+        {
+            _sentStrokes.RemoveAt(index);
+            InvalidateVisual();
+        }
     }
 
     /// <summary>
@@ -75,9 +99,14 @@ public sealed class StripInkLayer : Control
             }
         }
 
-        if (PendingStroke is { } pending)
+        foreach (StripInkStroke sent in _sentStrokes)
         {
-            DrawStroke(context, pending);
+            DrawStroke(context, sent);
+        }
+
+        if (LiveStroke is { } live)
+        {
+            DrawStroke(context, live);
         }
     }
 

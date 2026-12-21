@@ -6,6 +6,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Ink;
@@ -39,6 +40,9 @@ public partial class VStripsView
     private static readonly TimeSpan InkNoticeHold = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan InkNoticeFade = TimeSpan.FromMilliseconds(150);
 
+    // The pointer states whose themed highlight a plain menu section turns off.
+    private static readonly string[] PlainSectionStates = [":pointerover", ":selected"];
+
     private IDisposable? _inkNoticeHide;
     private int _inkNoticeGeneration;
 
@@ -58,9 +62,16 @@ public partial class VStripsView
     private int _inkColour;
     private Point _inkLastInStrip;
 
+    // The strokes sent on each strip and not yet echoed back, and the send order across strips.
+    private readonly Dictionary<StripItemViewModel, SentInkStrip> _sentInk = [];
+    private int _sentInkSequence;
+
     // True once a move of the stroke being written has reported the held pen tip (the left-button flag); reset where a
     // stroke starts and ends. A stroke whose moves never report it keeps writing until the pen lifts.
     private bool _inkHeldFlagSeen;
+
+    /// <summary>The strips with a sent stroke awaiting its echo: each one is watched for its ink changes.</summary>
+    internal int PendingInkStripCountForTests => _sentInk.Count;
 
     // True while a pen stroke is being written: touches are ignored until it ends.
     private bool IsInking => _inkPointer is not null;
@@ -135,7 +146,7 @@ public partial class VStripsView
         StripInkStroke stroke = BuildInkStroke();
         Point at = _inkLastInStrip;
         EndInkStroke();
-        target.Layer.PendingStroke = stroke;
+        target.Layer.LiveStroke = null;
 
         // Handled as the press was: a touch-like pointer's lift would otherwise focus an annotation box under the pen.
         e.Handled = true;
@@ -160,7 +171,7 @@ public partial class VStripsView
     {
         if (_inkTarget is { } target)
         {
-            target.Layer.PendingStroke = null;
+            target.Layer.LiveStroke = null;
         }
 
         EndInkStroke();
@@ -246,7 +257,7 @@ public partial class VStripsView
         }
 
         _inkLastInStrip = e.GetPosition(target.View);
-        target.Layer.PendingStroke = BuildInkStroke();
+        target.Layer.LiveStroke = BuildInkStroke();
     }
 
     // A pen that reports no pressure gives every sample Avalonia's default, so the stroke is drawn at constant width.
@@ -265,56 +276,154 @@ public partial class VStripsView
     }
 
     /// <summary>
-    /// Sends the finished stroke, keeping it drawn until the strip's ink changes from the server. A strip already at
-    /// the stroke cap sends nothing and shows the full notice; a refused send drops the stroke and shows the server's
-    /// text verbatim.
+    /// Sends the finished stroke, keeping it drawn until its own echo lands in the strip's ink. A strip already at the
+    /// stroke cap sends nothing and shows the full notice; a refused send drops this stroke alone and shows the
+    /// server's text verbatim.
     /// </summary>
     private async Task SendInkStrokeAsync(InkTarget target, StripInkStroke stroke, Point at)
     {
-        StripInkLayer layer = target.Layer;
         if (DataContext is not VStripsViewModel vm)
         {
-            ClearPendingStroke(layer, stroke);
             return;
         }
-        int strokesBefore = target.Strip.Ink?.Strokes.Count ?? 0;
-        if (strokesBefore >= StripInk.MaxStrokes)
+        if (InkCountOf(target.Strip) >= StripInk.MaxStrokes)
         {
-            ClearPendingStroke(layer, stroke);
             ShowInkNotice(target.View, at, InkFullNotice);
             return;
         }
 
-        // Listening before the send: the server's echo of the new ink can land before the send's own answer. Only an
-        // update that brings more strokes than the strip had is that echo; a field edit or an offset leaves the stroke.
-        void OnStripChanged(object? sender, PropertyChangedEventArgs args)
-        {
-            if ((args.PropertyName == nameof(StripItemViewModel.Ink)) && ((target.Strip.Ink?.Strokes.Count ?? 0) > strokesBefore))
-            {
-                target.Strip.PropertyChanged -= OnStripChanged;
-                ClearPendingStroke(layer, stroke);
-            }
-        }
-
-        target.Strip.PropertyChanged += OnStripChanged;
+        // Tracked before the send: the server's echo of the new ink can land before the send's own answer.
+        SentInk sent = TrackSentStroke(target, stroke);
         string? refusal = await vm.SendStripInkAsync(target.Strip, StripInkCodec.Encode(new StripInk([stroke])));
         if (refusal is null)
         {
             return;
         }
 
-        target.Strip.PropertyChanged -= OnStripChanged;
-        ClearPendingStroke(layer, stroke);
+        DropSentStroke(sent);
         ShowInkNotice(target.View, at, refusal);
     }
 
-    // Clears the live stroke only while it is still this one: a newer stroke on the same strip keeps its drawing.
-    private static void ClearPendingStroke(StripInkLayer layer, StripInkStroke stroke)
+    private static int InkCountOf(StripItemViewModel strip) => strip.Ink?.Strokes.Count ?? 0;
+
+    // Draws the sent stroke and records the stroke count its echo brings: the strip's count now, plus one for each
+    // stroke on the strip still awaiting its own echo (whose send order it keeps), plus this one. The strip is watched
+    // while any stroke awaits.
+    private SentInk TrackSentStroke(InkTarget target, StripInkStroke stroke)
     {
-        if (ReferenceEquals(layer.PendingStroke, stroke))
+        if (!_sentInk.TryGetValue(target.Strip, out SentInkStrip? pending))
         {
-            layer.PendingStroke = null;
+            pending = new SentInkStrip(InkCountOf(target.Strip));
+            _sentInk[target.Strip] = pending;
+            target.Strip.PropertyChanged += OnSentInkStripChanged;
         }
+
+        HashSet<int> ahead = [.. pending.Strokes.Select(s => s.Sequence)];
+        var entry = new SentInk(target, stroke, ++_sentInkSequence, ahead) { EchoCount = InkCountOf(target.Strip) + ahead.Count + 1 };
+        pending.Strokes.Add(entry);
+        target.Layer.AddSentStroke(stroke);
+        return entry;
+    }
+
+    // Only an update that brings a sent stroke's count is its echo; a field edit or an offset leaves the strokes.
+    private void OnSentInkStripChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if ((args.PropertyName == nameof(StripItemViewModel.Ink)) && (sender is StripItemViewModel strip))
+        {
+            ClearEchoedStrokes(strip);
+        }
+    }
+
+    // Clears each sent stroke whose echo has landed: the strip's ink holds at least the count it was sent against. A
+    // count that went down (a snapshot restore or a session clear wiped the strip) brings no echo: every stroke still
+    // awaiting one on the strip is dropped.
+    private void ClearEchoedStrokes(StripItemViewModel strip)
+    {
+        if (!_sentInk.TryGetValue(strip, out SentInkStrip? pending))
+        {
+            return;
+        }
+
+        int count = InkCountOf(strip);
+        bool wiped = count < pending.Count;
+        pending.Count = count;
+        foreach (SentInk echoed in pending.Strokes.FindAll(s => wiped || (count >= s.EchoCount)))
+        {
+            UntrackSentStroke(strip, pending, echoed);
+        }
+    }
+
+    // A refused stroke never lands: it stops being drawn, and each stroke sent while it awaited its echo on the strip
+    // expects one stroke fewer, which an echo already in may meet. A stroke sent after it had cleared never counted it.
+    private void DropSentStroke(SentInk refused)
+    {
+        StripItemViewModel strip = refused.Target.Strip;
+        if (!_sentInk.TryGetValue(strip, out SentInkStrip? pending))
+        {
+            return;
+        }
+
+        foreach (SentInk later in pending.Strokes.Where(s => s.Ahead.Contains(refused.Sequence)))
+        {
+            later.EchoCount--;
+        }
+        if (pending.Strokes.Contains(refused))
+        {
+            UntrackSentStroke(strip, pending, refused);
+        }
+
+        ClearEchoedStrokes(strip);
+    }
+
+    private void UntrackSentStroke(StripItemViewModel strip, SentInkStrip pending, SentInk entry)
+    {
+        pending.Strokes.Remove(entry);
+        entry.Target.Layer.RemoveSentStroke(entry.Stroke);
+        if (pending.Strokes.Count == 0)
+        {
+            _sentInk.Remove(strip);
+            strip.PropertyChanged -= OnSentInkStripChanged;
+        }
+    }
+
+    /// <summary>The view left the tree: every stroke awaiting its echo stops being drawn and no strip is watched.</summary>
+    private void DropAllSentInk()
+    {
+        foreach ((StripItemViewModel strip, SentInkStrip pending) in _sentInk)
+        {
+            strip.PropertyChanged -= OnSentInkStripChanged;
+            foreach (SentInk entry in pending.Strokes)
+            {
+                entry.Target.Layer.RemoveSentStroke(entry.Stroke);
+            }
+        }
+
+        _sentInk.Clear();
+    }
+
+    /// <summary>A strip's strokes sent and awaiting their echo, oldest first, and the strip's stroke count when last seen.</summary>
+    private sealed class SentInkStrip(int count)
+    {
+        public List<SentInk> Strokes { get; } = [];
+
+        public int Count { get; set; } = count;
+    }
+
+    /// <summary>
+    /// A stroke sent and awaiting its echo: where it is drawn, the stroke, its send order, the send order of each stroke
+    /// on the same strip still awaiting its echo when it was sent, and the strip's stroke count once its echo lands.
+    /// </summary>
+    private sealed class SentInk(InkTarget target, StripInkStroke stroke, int sequence, IReadOnlySet<int> ahead)
+    {
+        public InkTarget Target { get; } = target;
+
+        public StripInkStroke Stroke { get; } = stroke;
+
+        public int Sequence { get; } = sequence;
+
+        public IReadOnlySet<int> Ahead { get; } = ahead;
+
+        public int EchoCount { get; set; }
     }
 
     /// <summary>The strip a stroke is written on: its view model, its control and the control's ink layer.</summary>
@@ -322,7 +431,9 @@ public partial class VStripsView
 
     /// <summary>
     /// Builds the strip menu's ink row: a "PEN INK" label over the four vNAS palette colours as round swatches, the
-    /// selected one ringed, as the look mock draws it. Picking a swatch sets
+    /// selected one ringed, as the look mock draws it. The row acts as a plain section rather than a menu item (a flyout
+    /// wraps any other control in a menu item, so it stays one): the pointer over it highlights nothing, and a click on
+    /// the label or between the swatches, or Enter on it, leaves the menu open. Picking a swatch sets
     /// <see cref="VStripsViewModel.InkColourIndex"/> — the colour the next strokes are drawn in — and closes the menu;
     /// the strokes already drawn keep their own colour. The empty-rack menu has no such row.
     /// </summary>
@@ -389,7 +500,30 @@ public partial class VStripsView
         var header = new StackPanel { Spacing = 2 };
         header.Children.Add(label);
         header.Children.Add(row);
-        return new MenuItem { Name = "InkColourItem", Header = header };
+        return PlainMenuSection("InkColourItem", header);
+    }
+
+    // A menu item that acts as a plain section: a click or Enter on it leaves the menu open, and its own style keeps the
+    // hover and selection highlight of the themed menus (Menus.axaml) off its row.
+    private static MenuItem PlainMenuSection(string name, Control content)
+    {
+        var item = new MenuItem
+        {
+            Name = name,
+            Header = content,
+            StaysOpenOnClick = true,
+        };
+        // Pseudo-class styles, as the themed ones are: an unconditional style ranks below a triggered one.
+        foreach (string state in PlainSectionStates)
+        {
+            item.Styles.Add(
+                new Style(x => x.OfType<MenuItem>().Class(state).Template().OfType<Border>().Name("PART_LayoutRoot"))
+                {
+                    Setters = { new Setter(Border.BackgroundProperty, Brushes.Transparent) },
+                }
+            );
+        }
+        return item;
     }
 
     /// <summary>
@@ -495,7 +629,7 @@ public partial class VStripsView
             rings[i].BorderBrush = (i == index) ? ring : Brushes.Transparent;
         }
 
-        // A plain menu item closes its flyout itself; a control inside an item's header does not.
+        // A menu item closes its flyout itself; the ink row is a plain section, so its swatch closes it.
         CloseInkMenu();
     }
 

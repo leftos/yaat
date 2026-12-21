@@ -607,6 +607,166 @@ public class StripPressGestureViewTests
         }
     }
 
+    // Escape during a one-finger drag cancels the drag, but the finger is still down: a second finger then lands as
+    // the second of two, so it neither presses nor drags a strip.
+    [AvaloniaFact]
+    public void DraggingFinger_Escape_ThenSecondFinger_DragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y + 30));
+            Assert.False(source.IsVisible, "precondition: the first finger's pan did not start a drag");
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible, "Escape left the dragged strip out of its slot");
+
+            Pointer second = Touch(2);
+            Point secondAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s2), second, secondAt);
+            rig.Move(StripHitTarget(s2), second, new Point(secondAt.X + 20, secondAt.Y + 40));
+
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "the second finger dragged its strip after Escape");
+            rig.Release(StripHitTarget(s2), second, new Point(secondAt.X + 20, secondAt.Y + 40));
+            rig.Release(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y + 30));
+            Assert.Empty(rig.Captured);
+            Assert.Equal(["S1", "S2"], [.. rig.Vm.Bays[0].Racks[0].Strips.Select(s => s.Id)]);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A finger resting on the view while a pen writes (a palm) is still down once the pen lifts: the next finger lands
+    // held beside it, so it neither presses nor drags a strip, nor pans or pinches with the palm.
+    [AvaloniaFact]
+    public void PenStroke_FingerRestsThroughIt_NextFingerDragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var pen = new Pointer(7, PointerType.Pen, true);
+            rig.Press(StripHitTarget(s1), pen, at);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+            Pointer palm = Touch(1);
+            rig.Press(StripHitTarget(s2), palm, s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Release(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+
+            Pointer finger = Touch(2);
+            Point fingerAt = s1.TranslatePoint(new Point(60, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s1), finger, fingerAt);
+            Vector offset = racks.Offset;
+            rig.Move(StripHitTarget(s1), finger, new Point(fingerAt.X + 20, fingerAt.Y + 40));
+
+            Assert.True(source.IsVisible, "a finger dragged a strip while a palm rested from the pen's stroke");
+            Assert.False(rig.Vm.IsZoomGestureActive, "the finger formed a gesture with the resting palm");
+            Assert.Equal(1.5, rig.Vm.ZoomScale, 3);
+            Assert.Equal(offset, racks.Offset);
+            rig.Release(StripHitTarget(s1), finger, new Point(fingerAt.X + 20, fingerAt.Y + 40));
+            Assert.Empty(rig.Captured);
+            Assert.Equal(["S1", "S2"], [.. rig.Vm.Bays[0].Racks[0].Strips.Select(s => s.Id)]);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // The palm lifting while the finger that landed beside it rests leaves that finger held: its slide neither drags a
+    // strip nor pans or pinches about the lifted palm.
+    [AvaloniaFact]
+    public void PenStroke_PalmLiftsWhileTheNextFingerRests_TheFingersSlideDoesNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Pointer palm = PenStrokeWithARestingPalm(rig, s1, s2);
+            Vector offset = racks.Offset;
+
+            Pointer finger = Touch(2);
+            Point fingerAt = s1.TranslatePoint(new Point(60, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s1), finger, fingerAt);
+            rig.Release(StripHitTarget(s2), palm, s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Move(StripHitTarget(s1), finger, new Point(fingerAt.X + 20, fingerAt.Y + 40));
+
+            Assert.True(source.IsVisible, "the held finger dragged a strip once the palm lifted");
+            Assert.False(rig.Vm.IsZoomGestureActive, "the held finger formed a gesture about the lifted palm");
+            Assert.Equal(1.5, rig.Vm.ZoomScale, 3);
+            Assert.Equal(offset, racks.Offset);
+            rig.Release(StripHitTarget(s1), finger, new Point(fingerAt.X + 20, fingerAt.Y + 40));
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Once the palm and the finger that landed beside it have both lifted, the next finger lands alone and drags.
+    [AvaloniaFact]
+    public void PenStroke_PalmAndHeldFingerLift_TheNextFingerDragsAgain()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Pointer palm = PenStrokeWithARestingPalm(rig, s1, s2);
+            Pointer finger = Touch(2);
+            Point fingerAt = s1.TranslatePoint(new Point(60, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s1), finger, fingerAt);
+            rig.Release(StripHitTarget(s2), palm, s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Release(StripHitTarget(s1), finger, fingerAt);
+
+            AssertTheNextFingerDrags(rig, s1, source);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Detaching the view forgets a palm still resting from a pen's stroke: once reattached, a finger lands alone and
+    // drags.
+    [AvaloniaFact]
+    public void ViewDetachedWithAPalmHeld_TheNextFingerAfterReattachDrags()
+    {
+        Rig rig = Boot();
+        try
+        {
+            PenStrokeWithARestingPalm(rig, StripControl(rig.View, "S1"), StripControl(rig.View, "S2"));
+            rig.Window.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            rig.Window.Content = rig.View;
+            Dispatcher.UIThread.RunJobs();
+            rig.Window.UpdateLayout();
+            VStripsViewInteractionTests.RealizeContainers(rig.View);
+
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            AssertTheNextFingerDrags(rig, s1, s1.FindAncestorOfType<ContentPresenter>()!);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
     // Moves from a pointer that does not own the press leave it alone: a pen
     // hovering with no button does not clear it, and a left-button move from a
     // pointer that never pressed does not drag; the pressing finger still drags.
@@ -778,8 +938,9 @@ public class StripPressGestureViewTests
             Assert.True(source.IsVisible, "the pen's move dragged the strip");
             Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible);
             StripInkLayer layer = s1.GetVisualDescendants().OfType<StripInkLayer>().Single();
-            Assert.NotNull(layer.PendingStroke);
-            Assert.True(layer.PendingStroke.Points.Count >= 2, $"the pen's stroke kept {layer.PendingStroke.Points.Count} point(s)");
+            Assert.NotNull(layer.LiveStroke);
+            Assert.True(layer.LiveStroke.Points.Count >= 2, $"the pen's stroke kept {layer.LiveStroke.Points.Count} point(s)");
+            Assert.False(rig.Vm.IsZoomGestureActive, "a finger landing during the pen's stroke started a zoom gesture");
         }
         finally
         {
@@ -816,10 +977,10 @@ public class StripPressGestureViewTests
             Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
             Assert.False(rig.Vm.IsZoomGestureActive, "the fingers started a zoom gesture during the pen's stroke");
             Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
-            int before = layer.PendingStroke!.Points.Count;
+            int before = layer.LiveStroke!.Points.Count;
             rig.Move(StripHitTarget(s1), pen, new Point(at.X + 30, at.Y + 15));
-            Assert.NotNull(layer.PendingStroke);
-            Assert.True(layer.PendingStroke.Points.Count > before, $"the stroke stayed at {before} point(s) after the pen moved on");
+            Assert.NotNull(layer.LiveStroke);
+            Assert.True(layer.LiveStroke.Points.Count > before, $"the stroke stayed at {before} point(s) after the pen moved on");
         }
         finally
         {
@@ -1590,6 +1751,31 @@ public class StripPressGestureViewTests
     }
 
     private static Pointer Touch(int id) => new(id, PointerType.Touch, id == 1);
+
+    /// <summary>A pen stroke on S1 with a palm landing on S2 during it; the pen lifts and the palm stays down.</summary>
+    private static Pointer PenStrokeWithARestingPalm(Rig rig, FlightStripControl s1, FlightStripControl s2)
+    {
+        Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+        var pen = new Pointer(7, PointerType.Pen, true);
+        rig.Press(StripHitTarget(s1), pen, at);
+        rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+        Pointer palm = Touch(1);
+        rig.Press(StripHitTarget(s2), palm, s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+        rig.Release(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+        return palm;
+    }
+
+    /// <summary>A new finger on the strip lands alone: an 11 px move drags it, and Escape puts it back.</summary>
+    private static void AssertTheNextFingerDrags(Rig rig, FlightStripControl strip, ContentPresenter source)
+    {
+        Pointer next = Touch(3);
+        Point at = strip.TranslatePoint(new Point(60, 20), rig.Window)!.Value;
+        rig.Press(StripHitTarget(strip), next, at);
+        rig.Move(StripHitTarget(strip), next, new Point(at.X + 11, at.Y));
+        Assert.False(source.IsVisible, "the next finger did not drag the strip once every held contact had lifted");
+        rig.Window.DispatchKey(Key.Escape);
+        Assert.True(source.IsVisible);
+    }
 
     private static Pointer Mouse() => new(0, PointerType.Mouse, true);
 

@@ -5,6 +5,11 @@
 ### Fixed
 
 - With Run scenario strip moves off, the terminal says each scenario strip move it skipped.
+- In vStrips, a finger that lands while a palm from a pen stroke still rests pans, pinches and drags nothing until every finger lifts.
+- In vStrips, pressing Esc during a one-finger strip drag no longer lets a second finger drag a strip.
+- vStrips pen ink keeps each stroke drawn until the server has it, so fast writing no longer flickers.
+- A pen held on a printer-queue strip's text box in vStrips no longer opens the strip menu; bay strips still do.
+- The PEN INK row of the vStrips strip menu no longer highlights or closes the menu; only a colour swatch acts.
 - A STARS interfacility handoff to a neighbouring ARTCC's position on the scenario roster (Fresno to Bakersfield) now starts instead of showing ILL POS.
 - ARWY accepts an airport whose id looks like a runway, such as ARWY D86 13 31, ARWY D86 D13 and ARWY D86 NONE.
 - CVA takes its floor without the A after a runway, such as CVA 29R 025 or CVA 29R FAT 025.

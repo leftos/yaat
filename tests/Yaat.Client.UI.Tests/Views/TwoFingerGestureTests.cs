@@ -6,7 +6,8 @@ namespace Yaat.Client.UI.Tests.Views;
 
 // The pure two-finger tracker behind the vStrips pan and pinch: the second
 // contact engages it, the midpoint and the distance ratio drive it, a third
-// finger is ignored, and one lift ends it until every finger is up.
+// finger is ignored, one lift ends it until every finger is up, and a contact
+// held while a pen or mouse owned the press never forms it.
 public class TwoFingerGestureTests
 {
     [Fact]
@@ -135,6 +136,70 @@ public class TwoFingerGestureTests
         Assert.Equal(new Point(70, 0), step!.Value.PreviousMidpoint);
         Assert.Equal(new Point(80, 0), step.Value.Midpoint);
         Assert.Equal(2.0 * 40 / 20, step.Value.Scale, 9);
+    }
+
+    // A held contact (a palm under a pen) is no contact of the gesture: the next finger is held beside it instead of
+    // engaging a pan or pinch about it.
+    [Fact]
+    public void HeldContact_NextFingerIsAbsorbedAndHeld_NeverEngages()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Hold(1);
+
+        Assert.True(gesture.IsHeld(1));
+        Assert.True(gesture.Absorbs(1));
+        Assert.False(gesture.Owns(1));
+        Assert.Equal(TwoFingerContact.Absorbed, gesture.Down(2, new Point(40, 0)));
+        Assert.True(gesture.IsHeld(2));
+        Assert.False(gesture.IsEngaged);
+        Assert.False(gesture.IsActive);
+        Assert.Null(gesture.Move(2, new Point(90, 0)));
+    }
+
+    // The held set stays while any of it is down: the first held contact lifting leaves the next finger held, and a
+    // finger landing then is held too.
+    [Fact]
+    public void HeldContactLifts_WhileAnotherIsHeld_NewFingersStayHeld()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Hold(1);
+        gesture.Down(2, new Point(40, 0));
+
+        gesture.Up(1);
+
+        Assert.False(gesture.IsHeld(1));
+        Assert.True(gesture.IsHeld(2));
+        Assert.Null(gesture.Move(2, new Point(90, 0)));
+        Assert.Equal(TwoFingerContact.Absorbed, gesture.Down(3, new Point(10, 0)));
+        Assert.False(gesture.IsEngaged);
+    }
+
+    // Once every held contact has lifted the next finger lands solo, and a second one engages as usual.
+    [Fact]
+    public void EveryHeldContactLifts_NextFingerIsSolo()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Hold(1);
+        gesture.Down(2, new Point(40, 0));
+        gesture.Up(1);
+        gesture.Up(2);
+
+        Assert.False(gesture.Absorbs(2));
+        Assert.Equal(TwoFingerContact.Solo, gesture.Down(3, new Point(0, 0)));
+        Assert.Equal(TwoFingerContact.Engaged, gesture.Down(4, new Point(40, 0)));
+    }
+
+    // A reset (the view left the tree) forgets held contacts too.
+    [Fact]
+    public void Reset_ForgetsHeldContacts()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Hold(1);
+
+        gesture.Reset();
+
+        Assert.False(gesture.IsHeld(1));
+        Assert.Equal(TwoFingerContact.Solo, gesture.Down(2, new Point(0, 0)));
     }
 
     [Fact]

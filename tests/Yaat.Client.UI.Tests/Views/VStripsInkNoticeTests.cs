@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -266,6 +268,71 @@ public class VStripsInkNoticeTests
         }
     }
 
+    // The ink row stays a menu item (a flyout wraps every other control in one), but it acts as a plain section: the
+    // pointer over its label or between its swatches does not highlight it, and a click there leaves the menu open
+    // with the colour unchanged.
+    [AvaloniaFact]
+    public void HoverAndClickOnTheInkRowOffTheSwatches_LeaveTheMenuOpenAndUnhighlighted()
+    {
+        (VStripsViewModel vm, VStripsView view, Window window) = Boot();
+        try
+        {
+            MenuFlyout menu = view.ShowStripContextMenu(view, vm.ItemsByIdForTests["S1"], vm, new Point(10, 10));
+            Dispatcher.UIThread.RunJobs();
+            MenuItem item = InkItem(menu);
+            TopLevel root = TopLevel.GetTopLevel(item)!;
+            Border layoutRoot = item.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_LayoutRoot");
+            TextBlock label = Assert.IsType<TextBlock>(Assert.IsType<StackPanel>(item.Header).Children[0]);
+            Button first = Assert.IsType<Button>(SwatchRow(item).Children[0]);
+            Point onLabel = label.TranslatePoint(new Point(4, label.Bounds.Height / 2), root)!.Value;
+            Point betweenSwatches = first.TranslatePoint(new Point(first.Bounds.Width + 4, first.Bounds.Height / 2), root)!.Value;
+
+            Point[] spots = [onLabel, betweenSwatches];
+            foreach (Point at in spots)
+            {
+                root.MouseMove(at);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(IsClear(layoutRoot.Background), $"the ink row highlighted under the pointer at {at}");
+                root.MouseDown(at, MouseButton.Left);
+                root.MouseUp(at, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(menu.IsOpen, $"a click on the ink row at {at} closed the menu");
+                Assert.True(IsClear(layoutRoot.Background), $"the ink row highlighted after a click at {at}");
+            }
+
+            Assert.Equal(0, vm.InkColourIndex);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    // Enter on the ink row, the plain section's keyboard click, leaves the menu open with the colour unchanged.
+    [AvaloniaFact]
+    public void EnterOnTheInkRow_LeavesTheMenuOpenAndTheColourUnchanged()
+    {
+        (VStripsViewModel vm, VStripsView view, Window window) = Boot();
+        try
+        {
+            MenuFlyout menu = view.ShowStripContextMenu(view, vm.ItemsByIdForTests["S1"], vm, new Point(10, 10));
+            Dispatcher.UIThread.RunJobs();
+            MenuItem item = InkItem(menu);
+            Assert.True(item.Focus(), "precondition: the ink row took no focus");
+            Dispatcher.UIThread.RunJobs();
+
+            TopLevel.GetTopLevel(item)!.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(menu.IsOpen, "Enter on the ink row closed the menu");
+            Assert.Equal(0, vm.InkColourIndex);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
     [AvaloniaFact]
     public void ClickingASwatch_MovesTheSelectionRingToIt()
     {
@@ -305,6 +372,8 @@ public class VStripsInkNoticeTests
         (Window window, VStripsView view) = VStripsViewInteractionTests.BootView(vm, width);
         return (vm, view, window);
     }
+
+    private static bool IsClear(IBrush? brush) => (brush is null) || (brush is ISolidColorBrush { Color.A: 0 });
 
     private static IBrush? RingOf(Button swatch) => (swatch.Content as Border)?.BorderBrush;
 

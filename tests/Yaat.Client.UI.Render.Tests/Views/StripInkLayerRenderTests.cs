@@ -28,6 +28,7 @@ public sealed class StripInkLayerRenderTests
     private const int StrokeFromX = 50;
     private const int StrokeToX = 300;
     private const int StrokeY = 37;
+    private const int LiveStrokeY = 12;
 
     [AvaloniaFact]
     public void TheLayer_DrawsTheRedStroke_AndLeavesTheRestOfTheStripClear()
@@ -43,6 +44,26 @@ public sealed class StripInkLayerRenderTests
                 AssertRed(Pixel(bitmap, 175, StrokeY), "the stroke's middle");
                 AssertNotRed(Pixel(bitmap, 175, 10), "above the stroke");
                 AssertNotRed(Pixel(bitmap, 450, StrokeY), "past the stroke's end");
+            }
+        );
+    }
+
+    // A stroke awaiting its echo stays drawn while the next one is written: the layer draws its sent strokes as well as
+    // the live one.
+    [AvaloniaFact]
+    public void ASentStroke_StaysDrawnWhileTheNextStrokeIsLive()
+    {
+        var layer = new StripInkLayer { LiveStroke = RedStrokeAt(LiveStrokeY) };
+        layer.AddSentStroke(RedStroke());
+
+        Render(
+            layer,
+            StripWidth,
+            StripHeight,
+            (_, bitmap) =>
+            {
+                AssertRed(Pixel(bitmap, 175, StrokeY), "the sent stroke's middle");
+                AssertRed(Pixel(bitmap, 175, LiveStrokeY), "the live stroke's middle");
             }
         );
     }
@@ -179,11 +200,14 @@ public sealed class StripInkLayerRenderTests
 
     private static byte[] EncodedRedStroke() => StripInkCodec.Encode(RedInk());
 
-    private static StripInkStroke RedStroke()
+    private static StripInkStroke RedStroke() => RedStrokeAt(StrokeY);
+
+    // The same red line at control-space height controlY.
+    private static StripInkStroke RedStrokeAt(int controlY)
     {
         int fromX = RoundToGrid(StrokeFromX * (540.0 / 535));
         int toX = RoundToGrid(StrokeToX * (540.0 / 535));
-        int y = RoundToGrid(StrokeY * (66.0 / 74));
+        int y = RoundToGrid(controlY * (66.0 / 74));
         return new StripInkStroke(1, 20, false, [new StripInkPoint(fromX, y), new StripInkPoint(toX, y)], []);
     }
 

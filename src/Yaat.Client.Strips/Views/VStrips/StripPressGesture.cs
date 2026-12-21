@@ -29,7 +29,8 @@ internal sealed class DispatcherLongPressScheduler : ILongPressScheduler
 /// without a touch device: the drag threshold per pointer type, and the long-press that opens
 /// the same menu a right-press opens. A touch, pen or mouse press arms a timer unless Shift or Alt is held or a
 /// touch or mouse lands inside a <see cref="TextBox"/> (a tap there still focuses it, and a pan from it drags the strip; a pen
-/// inks over the box, so it arms there too); one contact arms, so a second press while armed cancels without re-arming, and moves and
+/// inks over a bay strip's box, so it arms there too, but not over a box that takes no ink); one contact arms, so a
+/// second press while armed cancels without re-arming, and moves and
 /// releases of any other pointer are ignored. Release, a move past the pointer type's drag threshold, or a drag
 /// start cancels it; when it fires, the callback gets the press point. A mouse arms because a touch-display Mac's
 /// finger arrives as a mouse with no right button; a real mouse held still that long gets the menu too.
@@ -66,20 +67,23 @@ internal sealed class StripPressGesture(ILongPressScheduler scheduler, Action<Po
 
     /// <summary>
     /// True when a press of this pointer type, source and modifiers may long-press. A finger or mouse in a text box does
-    /// not arm (a tap there focuses it); a pen does, since its stroke inks over the box rather than typing in it.
+    /// not arm (a tap there focuses it); a pen does where it inks (<paramref name="penInks"/>, a strip in the bays),
+    /// since its stroke inks over the box rather than typing in it.
     /// </summary>
-    public static bool CanArm(PointerType type, object? source, KeyModifiers modifiers) =>
-        ((modifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.None) && ((type == PointerType.Pen) || !IsInsideTextBox(source));
+    public static bool CanArm(PointerType type, object? source, KeyModifiers modifiers, bool penInks) =>
+        ((modifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.None)
+        && (((type == PointerType.Pen) && penInks) || !IsInsideTextBox(source));
 
     /// <summary>
-    /// Starts a press: arms the long-press for a touch or mouse press outside a text box, or a pen press anywhere, with neither
-    /// Shift nor Alt held. A press by another pointer while armed is a second contact: it cancels.
+    /// Starts a press: arms the long-press for a touch or mouse press outside a text box, or a pen press anywhere it inks
+    /// (<paramref name="penInks"/>; elsewhere outside a text box), with neither Shift nor Alt held. A press by another
+    /// pointer while armed is a second contact: it cancels.
     /// </summary>
-    public void Press(IPointer pointer, Point point, object? source, KeyModifiers modifiers)
+    public void Press(IPointer pointer, Point point, object? source, KeyModifiers modifiers, bool penInks)
     {
         bool secondContact = (_timer is not null) && (pointer.Id != _pointerId);
         Cancel();
-        if (secondContact || !CanArm(pointer.Type, source, modifiers))
+        if (secondContact || !CanArm(pointer.Type, source, modifiers, penInks))
         {
             return;
         }

@@ -11,7 +11,10 @@ internal enum TwoFingerContact
     /// <summary>The second finger: the two-finger gesture starts with it.</summary>
     Engaged,
 
-    /// <summary>A finger landing while the gesture holds (a third finger, or one after a lift): ignored.</summary>
+    /// <summary>
+    /// A finger landing while the gesture holds (a third finger, or one after a lift), or while a held contact is down:
+    /// ignored.
+    /// </summary>
     Absorbed,
 }
 
@@ -24,7 +27,9 @@ internal readonly record struct TwoFingerStep(Point PreviousMidpoint, Point Midp
 /// second contact engages the gesture with no travel threshold, and from then on every move of either
 /// finger reports the midpoint's travel and the distance ratio to the fingers' spacing at that second
 /// contact. A third finger is ignored. One of the two lifting ends the pan and pinch, and every finger
-/// still down (or landing) stays owned, doing nothing, until all have lifted.
+/// still down (or landing) stays owned, doing nothing, until all have lifted. A contact that landed while a pen or
+/// mouse owned the press is held apart, never a contact of the gesture: while any held contact is down every new
+/// finger is held too, and none forms the gesture.
 /// </summary>
 internal sealed class TwoFingerGesture
 {
@@ -32,6 +37,7 @@ internal sealed class TwoFingerGesture
 
     private readonly HashSet<int> _down = [];
     private readonly HashSet<int> _stale = [];
+    private readonly HashSet<int> _held = [];
     private int _firstId = NoPointer;
     private int _secondId = NoPointer;
     private Point _first;
@@ -48,9 +54,20 @@ internal sealed class TwoFingerGesture
     /// <summary>True when the pointer is down and belongs to the engaged gesture, not to a one-finger press.</summary>
     public bool Owns(int pointerId) => IsEngaged && _down.Contains(pointerId);
 
+    /// <summary>True when the pointer is a held contact: down, and never a contact of the gesture.</summary>
+    public bool IsHeld(int pointerId) => _held.Contains(pointerId);
+
+    /// <summary>True when the pointer's moves and lift are the tracker's alone: a finger of the engaged gesture, or a held contact.</summary>
+    public bool Absorbs(int pointerId) => Owns(pointerId) || IsHeld(pointerId);
+
     /// <summary>A touch contact landed at <paramref name="point"/>.</summary>
     public TwoFingerContact Down(int pointerId, Point point)
     {
+        if (_held.Count > 0)
+        {
+            _held.Add(pointerId);
+            return TwoFingerContact.Absorbed;
+        }
         if (IsEngaged)
         {
             _down.Add(pointerId);
@@ -71,6 +88,12 @@ internal sealed class TwoFingerGesture
         IsActive = true;
         return TwoFingerContact.Engaged;
     }
+
+    /// <summary>
+    /// A touch contact landed while a pen or mouse owns the press: it is held apart until it lifts, never a contact of
+    /// the gesture, and every finger landing while it is down is held too.
+    /// </summary>
+    public void Hold(int pointerId) => _held.Add(pointerId);
 
     /// <summary>A touch contact moved; the step when it is one of the two active fingers, else null.</summary>
     public TwoFingerStep? Move(int pointerId, Point point)
@@ -119,7 +142,7 @@ internal sealed class TwoFingerGesture
     /// <summary>A touch contact lifted or was cancelled; unknown pointers are ignored.</summary>
     public void Up(int pointerId)
     {
-        if (!_down.Remove(pointerId))
+        if (_held.Remove(pointerId) || !_down.Remove(pointerId))
         {
             return;
         }
@@ -150,6 +173,7 @@ internal sealed class TwoFingerGesture
     {
         _down.Clear();
         _stale.Clear();
+        _held.Clear();
         IsEngaged = false;
         IsActive = false;
         (_firstId, _secondId) = (NoPointer, NoPointer);

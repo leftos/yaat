@@ -34,7 +34,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(new Pointer(1, type, true), new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(new Pointer(1, type, true), new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
 
         Assert.True(gesture.IsArmed);
         Assert.Equal(StripPressGesture.LongPressDelay, scheduler.Due);
@@ -51,7 +51,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Release(Finger);
 
         Assert.True(scheduler.Disposed);
@@ -68,7 +68,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Move(Finger, new Point(50, 60));
 
         Assert.False(gesture.IsArmed);
@@ -84,7 +84,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Move(Finger, new Point(49, 60));
 
         Assert.True(gesture.IsArmed);
@@ -100,7 +100,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Cancel();
 
         Assert.False(gesture.IsArmed);
@@ -119,7 +119,7 @@ public class StripPressGestureTests
         var gesture = new StripPressGesture(scheduler, fired.Add);
         var mouse = new Pointer(1, PointerType.Mouse, true);
 
-        gesture.Press(mouse, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(mouse, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         Assert.True(gesture.IsArmed);
         Assert.Equal(StripPressGesture.LongPressDelay, scheduler.Due);
 
@@ -140,7 +140,7 @@ public class StripPressGestureTests
         var scheduler = new FakeLongPressScheduler();
         var gesture = new StripPressGesture(scheduler, _ => Assert.Fail("a Shift/Alt press must never long-press"));
 
-        gesture.Press(Finger, new Point(40, 60), source: null, modifiers);
+        gesture.Press(Finger, new Point(40, 60), source: null, modifiers, penInks: true);
 
         Assert.False(gesture.IsArmed);
         Assert.Equal(0, scheduler.ScheduleCount);
@@ -153,8 +153,8 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
-        gesture.Press(SecondFinger, new Point(140, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
+        gesture.Press(SecondFinger, new Point(140, 60), source: null, KeyModifiers.None, penInks: true);
 
         Assert.False(gesture.IsArmed);
         Assert.True(scheduler.Disposed);
@@ -170,7 +170,7 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Move(SecondFinger, new Point(140, 60));
         gesture.Release(SecondFinger);
 
@@ -186,9 +186,9 @@ public class StripPressGestureTests
         var fired = new List<Point>();
         var gesture = new StripPressGesture(scheduler, fired.Add);
 
-        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(40, 60), source: null, KeyModifiers.None, penInks: true);
         gesture.Release(Finger);
-        gesture.Press(Finger, new Point(70, 80), source: null, KeyModifiers.None);
+        gesture.Press(Finger, new Point(70, 80), source: null, KeyModifiers.None, penInks: true);
 
         // The first press's timer ticks late, after the second press armed.
         scheduler.Fire(index: 0);
@@ -219,14 +219,50 @@ public class StripPressGestureTests
             // A tap on the text lands on the TextBox's templated presenter, so
             // the check must walk ancestors, not only test the source itself.
             TextPresenter presenter = textBox.GetVisualDescendants().OfType<TextPresenter>().First();
-            gesture.Press(Finger, new Point(10, 10), presenter, KeyModifiers.None);
-            gesture.Press(Finger, new Point(10, 10), textBox, KeyModifiers.None);
+            gesture.Press(Finger, new Point(10, 10), presenter, KeyModifiers.None, penInks: true);
+            gesture.Press(Finger, new Point(10, 10), textBox, KeyModifiers.None, penInks: true);
 
             Assert.False(gesture.IsArmed);
             Assert.Equal(0, scheduler.ScheduleCount);
 
             // Control: a touch press on a non-text visual does arm.
-            gesture.Press(Finger, new Point(10, 10), window, KeyModifiers.None);
+            gesture.Press(Finger, new Point(10, 10), window, KeyModifiers.None, penInks: true);
+            Assert.True(gesture.IsArmed);
+            gesture.Cancel();
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // A pen inks over a text box only where penInks says it does (a strip in the bays): anywhere else a pen in a text
+    // box is a tap there and does not arm, while the same press where it inks does.
+    [AvaloniaFact]
+    public void PenPress_InsideTextBox_ArmsOnlyWhereItInks()
+    {
+        var textBox = new TextBox { Text = "ANNOT" };
+        var window = new Window
+        {
+            Width = 200,
+            Height = 100,
+            Content = textBox,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var scheduler = new FakeLongPressScheduler();
+            var gesture = new StripPressGesture(scheduler, _ => { });
+            var pen = new Pointer(7, PointerType.Pen, true);
+
+            Assert.False(StripPressGesture.CanArm(PointerType.Pen, textBox, KeyModifiers.None, penInks: false));
+            gesture.Press(pen, new Point(10, 10), textBox, KeyModifiers.None, penInks: false);
+            Assert.False(gesture.IsArmed);
+            Assert.Equal(0, scheduler.ScheduleCount);
+
+            gesture.Press(pen, new Point(10, 10), textBox, KeyModifiers.None, penInks: true);
             Assert.True(gesture.IsArmed);
             gesture.Cancel();
         }
