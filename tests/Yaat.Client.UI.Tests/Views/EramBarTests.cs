@@ -313,6 +313,9 @@ public class EramBarTests : IDisposable
     {
         await using Opened scope = await OpenWithGeoMapsAsync();
         scope.Click(EramButtonType.GeomapMenu);
+        scope.Bar.SetAltHeld(true);
+        Assert.Null(scope.Toolbar.Find(EramButtonType.Filter1));
+        Assert.Equal(20, Enumerable.Range(0, 20).Count(i => scope.Toolbar.Find(EramButtonType.Filter21 + i) is not null));
 
         scope.Click(EramButtonType.Filter21);
 
@@ -420,6 +423,85 @@ public class EramBarTests : IDisposable
         scope.Click(EramButtonType.MapBcg1, MouseButton.Middle);
 
         Assert.Equal(start + mapA.Step, mapA.Get(scope.Scope.Brightness));
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_ShowsItsBcgs1To20_EachAtTheDefault12()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        List<string> labels = ScopeViewModelEramGeoMapTests.GeoMap("ZOAHI").BcgMenu;
+        scope.Click(EramButtonType.BrightnessMenu);
+
+        scope.Click(EramButtonType.MapBrightnessMenu);
+
+        Assert.All(Enumerable.Range(0, 20), i => Assert.Equal((labels[i], "12"), LinesOf(scope, EramButtonType.MapBcg1 + i)));
+        Assert.Equal(("SECTOR", "12"), LinesOf(scope, EramButtonType.MapBcg1));
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg21));
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_AltDownOnTheWindowShowsBcgs21To40_AndAltUpBrings1To20Back()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+
+        scope.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftAlt });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg1));
+        Assert.Equal(("STRATUM", "12"), LinesOf(scope, EramButtonType.MapBcg23));
+        Assert.Equal(("TDM LBL", "12"), LinesOf(scope, EramButtonType.MapBcg40));
+        Assert.Equal(("", "12"), LinesOf(scope, EramButtonType.MapBcg21));
+
+        scope.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.LeftAlt });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg23));
+        Assert.Equal(("SECTOR", "12"), LinesOf(scope, EramButtonType.MapBcg1));
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_SetAltHeldShowsBcgs21To40()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+
+        scope.Bar.SetAltHeld(true);
+
+        Assert.Equal(("STRATUM", "12"), LinesOf(scope, EramButtonType.MapBcg23));
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg3));
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_MiddleOnBcg3RaisesItOneStep()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+
+        scope.Click(EramButtonType.MapBcg3, MouseButton.Middle);
+
+        Assert.Equal(".scope brite bcg3 14", scope.Main.StatusText);
+        Assert.Equal(14, scope.Scope.EramBcgBrightnessOf(3));
+        Assert.Equal("14", scope.Toolbar.Find(EramButtonType.MapBcg3)!.Line2);
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_LeftOnABcgAt0RunsNothing()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Scope.RunCommand(ScopeToolbarButtons.BriteCommand("bcg3", 0));
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+        Assert.Equal("0", scope.Toolbar.Find(EramButtonType.MapBcg3)!.Line2);
+        scope.Main.StatusText = "unchanged";
+
+        scope.Click(EramButtonType.MapBcg3, MouseButton.Left);
+
+        Assert.Equal("unchanged", scope.Main.StatusText);
+        Assert.Equal(0, scope.Scope.EramBcgBrightnessOf(3));
     }
 
     [AvaloniaFact]

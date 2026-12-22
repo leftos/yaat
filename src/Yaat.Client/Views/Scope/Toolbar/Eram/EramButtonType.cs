@@ -335,11 +335,129 @@ public enum EramButtonType
     /// <summary>CRC's BRIGHT item CPDLC menu; YAAT has no feature behind it yet.</summary>
     CpdlcBrightnessMenu,
 
-    /// <summary>CRC's first map brightness control group, which YAAT draws as MAP A and steps the BRITE MAP A group with.</summary>
+    /// <summary>
+    /// CRC's first map brightness control group: BCG 1 while a GeoMap shows, else MAP A, which steps the BRITE MAP A group.
+    /// </summary>
     MapBcg1,
 
-    /// <summary>CRC's second map brightness control group, which YAAT draws as MAP B and steps the BRITE MAP B group with.</summary>
+    /// <summary>
+    /// CRC's second map brightness control group: BCG 2 while a GeoMap shows, else MAP B, which steps the BRITE MAP B group.
+    /// </summary>
     MapBcg2,
+
+    /// <summary>CRC's map brightness control group 3, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg3,
+
+    /// <summary>CRC's map brightness control group 4, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg4,
+
+    /// <summary>CRC's map brightness control group 5, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg5,
+
+    /// <summary>CRC's map brightness control group 6, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg6,
+
+    /// <summary>CRC's map brightness control group 7, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg7,
+
+    /// <summary>CRC's map brightness control group 8, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg8,
+
+    /// <summary>CRC's map brightness control group 9, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg9,
+
+    /// <summary>CRC's map brightness control group 10, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg10,
+
+    /// <summary>CRC's map brightness control group 11, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg11,
+
+    /// <summary>CRC's map brightness control group 12, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg12,
+
+    /// <summary>CRC's map brightness control group 13, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg13,
+
+    /// <summary>CRC's map brightness control group 14, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg14,
+
+    /// <summary>CRC's map brightness control group 15, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg15,
+
+    /// <summary>CRC's map brightness control group 16, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg16,
+
+    /// <summary>CRC's map brightness control group 17, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg17,
+
+    /// <summary>CRC's map brightness control group 18, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg18,
+
+    /// <summary>CRC's map brightness control group 19, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg19,
+
+    /// <summary>CRC's map brightness control group 20, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg20,
+
+    /// <summary>CRC's map brightness control group 21, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg21,
+
+    /// <summary>CRC's map brightness control group 22, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg22,
+
+    /// <summary>CRC's map brightness control group 23, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg23,
+
+    /// <summary>CRC's map brightness control group 24, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg24,
+
+    /// <summary>CRC's map brightness control group 25, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg25,
+
+    /// <summary>CRC's map brightness control group 26, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg26,
+
+    /// <summary>CRC's map brightness control group 27, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg27,
+
+    /// <summary>CRC's map brightness control group 28, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg28,
+
+    /// <summary>CRC's map brightness control group 29, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg29,
+
+    /// <summary>CRC's map brightness control group 30, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg30,
+
+    /// <summary>CRC's map brightness control group 31, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg31,
+
+    /// <summary>CRC's map brightness control group 32, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg32,
+
+    /// <summary>CRC's map brightness control group 33, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg33,
+
+    /// <summary>CRC's map brightness control group 34, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg34,
+
+    /// <summary>CRC's map brightness control group 35, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg35,
+
+    /// <summary>CRC's map brightness control group 36, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg36,
+
+    /// <summary>CRC's map brightness control group 37, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg37,
+
+    /// <summary>CRC's map brightness control group 38, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg38,
+
+    /// <summary>CRC's map brightness control group 39, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg39,
+
+    /// <summary>CRC's map brightness control group 40, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
+    MapBcg40,
 
     /// <summary>CRC's RADAR FILTER item ALL LDBS; YAAT has no feature behind it yet.</summary>
     AllLdbsFilter,
@@ -747,7 +865,7 @@ public static class EramButtonTypeExtensions
             EramButtonType.YaatBriteTools => ("TOOLS", ""),
             EramButtonType.YaatBriteLens => ("LENS", ""),
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ("", ""),
-            EramButtonType.MapBcg1 or EramButtonType.MapBcg2 => ("", ""),
+            >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40 => ("", ""),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not an ERAM toolbar button"),
         };
 
@@ -780,7 +898,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.FdbLine4Brightness
             or EramButtonType.DwellBrightness
             or EramButtonType.TextBrightness => true,
-            EramButtonType.MapBrightnessMenu or EramButtonType.MapBcg1 or EramButtonType.MapBcg2 => true,
+            EramButtonType.MapBrightnessMenu or (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) => true,
             EramButtonType.FdbFontSize or EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.HistoryFilter => true,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => true,

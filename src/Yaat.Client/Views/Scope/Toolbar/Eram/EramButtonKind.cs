@@ -59,7 +59,7 @@ public static class EramButtonKindExtensions
             EramButtonType.YaatToolSize => EramButtonKind.IncDec,
             >= EramButtonType.YaatBriteAlerts and <= EramButtonType.YaatBriteLens => EramButtonKind.IncDec,
             >= EramButtonType.BackgroundBrightness and <= EramButtonType.DwellBrightness => EramButtonKind.IncDec,
-            EramButtonType.MapBcg1 or EramButtonType.MapBcg2 or EramButtonType.NonAdsbBrightness => EramButtonKind.IncDec,
+            (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) or EramButtonType.NonAdsbBrightness => EramButtonKind.IncDec,
             >= EramButtonType.FdbFontSize and <= EramButtonType.FdbPortalFontSize => EramButtonKind.IncDec,
             EramButtonType.VectorLength or EramButtonType.HistoryFilter or EramButtonType.FdbLeaderLength => EramButtonKind.IncDec,
             _ => EramButtonKind.Toggle,

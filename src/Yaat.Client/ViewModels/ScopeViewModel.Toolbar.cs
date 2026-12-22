@@ -252,6 +252,22 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
+    /// Moves ERAM GeoMap BCG <paramref name="bcg"/> (1 to 40) by <paramref name="steps"/> of <see cref="EramBcgStep"/>, within 0
+    /// to <see cref="MaxEramBcgBrightness"/>, through its <c>.scope brite bcgN</c> command; a step that moves it nowhere runs nothing.
+    /// </summary>
+    /// <param name="bcg">The BCG number, 1 to 40.</param>
+    /// <param name="steps">How many steps to move it: positive brighter, negative dimmer.</param>
+    internal void StepEramBcg(int bcg, int steps)
+    {
+        int current = EramBcgBrightnessOf(bcg);
+        int next = Math.Clamp(current + (steps * EramBcgStep), 0, MaxEramBcgBrightness);
+        if (next != current)
+        {
+            RunCommand(ScopeToolbarButtons.BriteCommand($"bcg{bcg}", next));
+        }
+    }
+
+    /// <summary>
     /// Whether <paramref name="button"/> draws in the active state: a menu while its tray is open, a toggle while what it
     /// turns on is on (<see cref="IsToggleOn"/>), a profile pick while its profile is the shown one, a datablock pick while its
     /// setting is the room's, a command button while the template it picks is in use, a pref-set button while its set is the

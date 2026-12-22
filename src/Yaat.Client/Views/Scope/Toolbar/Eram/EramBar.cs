@@ -29,8 +29,11 @@ public sealed class EramBar : UserControl
     private ScopeViewModel? _viewModel;
     private string _builtGeomap = "";
     private string _builtPrefsets = "";
+    private string _builtMapBrightness = "";
     private bool _menuCheckPending;
     private TopLevel? _escapeOn;
+    private TopLevel? _altOn;
+    private bool _altHeld;
 
     /// <summary>The bar, with no Scope until its DataContext is one.</summary>
     public EramBar()
@@ -73,7 +76,8 @@ public sealed class EramBar : UserControl
     /// <param name="type">The button asked about.</param>
     internal static bool HasAction(EramButtonType type) =>
         (type == EramButtonType.RangeView)
-        || (type is EramButtonType.GeomapMenu or EramButtonType.PrefsetMenu)
+        || (type is EramButtonType.GeomapMenu or EramButtonType.PrefsetMenu or EramButtonType.MapBrightnessMenu)
+        || (type is >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40)
         || (EramMenus.Fixed(type) is not null)
         || (SpinnerOf(type) is not null)
         || (PressIdOf(type) is not null);
@@ -101,6 +105,13 @@ public sealed class EramBar : UserControl
         Refresh();
     }
 
+    /// <summary>A bar entering a window follows Alt on it, which pages GEOMAP and MAP BRIGHT.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowAlt(TopLevel.GetTopLevel(this));
+    }
+
     /// <summary>A bar leaving the window, as on a dock or a bar swap, closes the trays it opened on its Scope and its menu.</summary>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -112,7 +123,75 @@ public sealed class EramBar : UserControl
 
         Toolbar.OpenMenu = null;
         FollowEscape();
+        FollowAlt(null);
     }
+
+    /// <summary>
+    /// Sets whether Alt is held, as CRC's <c>AltIsHeld</c>: GEOMAP and MAP BRIGHT show their entries 21 to 40 while it is, 1 to
+    /// 20 while it is not, so a change rebuilds whichever of them is open.
+    /// </summary>
+    /// <param name="held">Whether Alt is down.</param>
+    internal void SetAltHeld(bool held)
+    {
+        if (held == _altHeld)
+        {
+            return;
+        }
+
+        _altHeld = held;
+        if ((Toolbar.OpenMenu == EramButtonType.GeomapMenu) || (Toolbar.OpenSubmenu == EramButtonType.MapBrightnessMenu))
+        {
+            Toolbar.RefreshMenu();
+            Refresh();
+        }
+    }
+
+    /// <summary>
+    /// Follows Alt on <paramref name="on"/>, the bar's window, and stops following it on the one before: its Alt keys, seen
+    /// even when another handler took them, and its deactivation, which lets Alt go as CRC's does. Null follows nothing.
+    /// </summary>
+    private void FollowAlt(TopLevel? on)
+    {
+        if (on == _altOn)
+        {
+            return;
+        }
+
+        if (_altOn is { } old)
+        {
+            old.RemoveHandler(KeyDownEvent, OnTopLevelAltKey);
+            old.RemoveHandler(KeyUpEvent, OnTopLevelAltKey);
+            if (old is WindowBase oldWindow)
+            {
+                oldWindow.Deactivated -= OnTopLevelDeactivated;
+            }
+        }
+
+        _altOn = on;
+        SetAltHeld(false);
+        if (on is null)
+        {
+            return;
+        }
+
+        on.AddHandler(KeyDownEvent, OnTopLevelAltKey, RoutingStrategies.Tunnel, handledEventsToo: true);
+        on.AddHandler(KeyUpEvent, OnTopLevelAltKey, RoutingStrategies.Tunnel, handledEventsToo: true);
+        if (on is WindowBase window)
+        {
+            window.Deactivated += OnTopLevelDeactivated;
+        }
+    }
+
+    // Alt going down or up on the window pages GEOMAP and MAP BRIGHT; the key stays the window's, never marked handled.
+    private void OnTopLevelAltKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            SetAltHeld(e.RoutedEvent == KeyDownEvent);
+        }
+    }
+
+    private void OnTopLevelDeactivated(object? sender, EventArgs e) => SetAltHeld(false);
 
     /// <summary>The spinner an inc/dec button steps, or null for any other button.</summary>
     private static ScopeButtonId? SpinnerOf(EramButtonType type) =>
@@ -263,6 +342,11 @@ public sealed class EramBar : UserControl
             return ScopeToolbarButtons.RangeLabel(viewModel.RangeNm);
         }
 
+        if (EramBcgOf(type, viewModel) is { } bcg)
+        {
+            return viewModel.EramBcgBrightnessOf(bcg).ToString(CultureInfo.InvariantCulture);
+        }
+
         // MAP A and MAP B keep their labels: the letter is their second line.
         if ((type is EramButtonType.MapBcg1 or EramButtonType.MapBcg2) || (ValueIdOf(type) is not { } id))
         {
@@ -272,7 +356,7 @@ public sealed class EramBar : UserControl
         return viewModel.SpinnerValue(Classic(id));
     }
 
-    /// <summary>The buttons <paramref name="menu"/> holds: GeoMap's and PREFSET's from the Scope, the rest from their tables.</summary>
+    /// <summary>The buttons <paramref name="menu"/> holds: GeoMap's, MAP BRIGHT's and PREFSET's from the Scope, the rest from their tables.</summary>
     /// <remarks>Notes the map list or the set names it builds from, so a rebuild happens only when they change.</remarks>
     private IReadOnlyList<EramMenuButton>? MenuFor(EramButtonType menu)
     {
@@ -284,6 +368,9 @@ public sealed class EramBar : UserControl
             case EramButtonType.PrefsetMenu:
                 _builtPrefsets = PrefsetList();
                 return EramMenus.Prefset([.. PrefSetNames()]);
+            case EramButtonType.MapBrightnessMenu:
+                _builtMapBrightness = MapBrightnessList();
+                return MapBrightnessMenu();
             default:
                 return EramMenus.Fixed(menu);
         }
@@ -312,17 +399,29 @@ public sealed class EramBar : UserControl
     /// </summary>
     private IReadOnlyList<EramMenuButton> GeomapMenu() =>
         (_viewModel?.CurrentEramGeoMap is { } geoMap)
-            ? EramMenus.GeomapFilters([.. geoMap.FilterMenu.Select(f => (f.LabelLine1, f.LabelLine2))])
-            : EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))]);
+            ? EramMenus.GeomapFilters([.. geoMap.FilterMenu.Select(f => (f.LabelLine1, f.LabelLine2))], _altHeld)
+            : EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))], _altHeld);
 
     /// <summary>
     /// The list the GeoMap menu is built from: the current ERAM GeoMap's id while the Scope has one, else the map toggles'
-    /// STARS ids in order.
+    /// STARS ids in order, then the page Alt shows.
     /// </summary>
     private string GeomapList() =>
-        (_viewModel?.CurrentEramGeoMap is { } geoMap)
-            ? $"geomap:{geoMap.Id}"
-            : string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+        (
+            (_viewModel?.CurrentEramGeoMap is { } geoMap)
+                ? $"geomap:{geoMap.Id}"
+                : string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)))
+        ) + $":{_altHeld}";
+
+    /// <summary>
+    /// The MAP BRIGHT menu's buttons: the current ERAM GeoMap's BCGs on the page Alt shows while the Scope has one, else MAP A
+    /// and MAP B.
+    /// </summary>
+    private IReadOnlyList<EramMenuButton> MapBrightnessMenu() =>
+        (_viewModel?.CurrentEramGeoMap is { } geoMap) ? EramMenus.MapBrightnessBcgs(geoMap.BcgMenu, _altHeld) : EramMenus.MapBrightness;
+
+    /// <summary>The list the MAP BRIGHT menu is built from: the current ERAM GeoMap's id and the Alt page, or MAP A and MAP B's.</summary>
+    private string MapBrightnessList() => (_viewModel?.CurrentEramGeoMap is { } geoMap) ? $"bcg:{geoMap.Id}:{_altHeld}" : "mapab";
 
     /// <summary>The GEOMAP button's two lines: the current ERAM GeoMap's label while the Scope has one, else its own.</summary>
     private static (string Line1, string Line2) GeomapLines(ScopeViewModel viewModel) =>
@@ -349,7 +448,10 @@ public sealed class EramBar : UserControl
         Dispatcher.UIThread.Post(CheckMenu);
     }
 
-    /// <summary>Rebuilds the open GeoMap or PREFSET menu when its list has changed; its buttons' lit state is Refresh's.</summary>
+    /// <summary>
+    /// Rebuilds the open GeoMap, MAP BRIGHT or PREFSET menu when its list has changed; its buttons' lit state and values are
+    /// Refresh's.
+    /// </summary>
     private void CheckMenu()
     {
         _menuCheckPending = false;
@@ -359,6 +461,7 @@ public sealed class EramBar : UserControl
             EramButtonType.PrefsetMenu => PrefsetList() != _builtPrefsets,
             _ => false,
         };
+        stale |= (Toolbar.OpenSubmenu == EramButtonType.MapBrightnessMenu) && (MapBrightnessList() != _builtMapBrightness);
         if (stale)
         {
             Toolbar.RefreshMenu();
@@ -525,9 +628,25 @@ public sealed class EramBar : UserControl
     private static int? GeoMapFilterOf(EramButtonType type, ScopeViewModel viewModel) =>
         (viewModel.ShowsEramGeoMap && (type is >= EramButtonType.Filter1 and <= EramButtonType.Filter40)) ? type - EramButtonType.Filter1 + 1 : null;
 
+    /// <summary>
+    /// The ERAM GeoMap BCG number (1 to 40) a MAP BRIGHT cell of <paramref name="type"/> steps while the Scope shows a GeoMap;
+    /// null for any other button, and for MAP A and MAP B with no GeoMap shown, which step their BRITE groups.
+    /// </summary>
+    private static int? EramBcgOf(EramButtonType type, ScopeViewModel viewModel) =>
+        (viewModel.ShowsEramGeoMap && (type is >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40)) ? type - EramButtonType.MapBcg1 + 1 : null;
+
     private void OnIncDec(object? sender, EramButtonEventArgs e)
     {
-        if ((_viewModel is { } viewModel) && (SpinnerOf(e.Type) is { } id))
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (EramBcgOf(e.Type, viewModel) is { } bcg)
+        {
+            viewModel.StepEramBcg(bcg, e.Delta);
+        }
+        else if (SpinnerOf(e.Type) is { } id)
         {
             viewModel.StepSpinner(id, e.Delta);
         }

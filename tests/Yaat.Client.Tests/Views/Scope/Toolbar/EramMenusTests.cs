@@ -142,8 +142,7 @@ public class EramMenusTests
         EramButtonType.DwellBrightness,
         EramButtonType.TextBrightness,
         EramButtonType.MapBrightnessMenu,
-        EramButtonType.MapBcg1,
-        EramButtonType.MapBcg2,
+        .. Enumerable.Range(0, 40).Select(i => EramButtonType.MapBcg1 + i),
         EramButtonType.FdbFontSize,
         EramButtonType.DestinationDisplay,
         EramButtonType.AircraftDataDisplay,
@@ -203,7 +202,6 @@ public class EramMenusTests
     [Theory]
     [InlineData(EramButtonType.AtcToolsMenu)]
     [InlineData(EramButtonType.BrightnessMenu)]
-    [InlineData(EramButtonType.MapBrightnessMenu)]
     [InlineData(EramButtonType.FontSizeMenu)]
     [InlineData(EramButtonType.DbFieldsMenu)]
     [InlineData(EramButtonType.ViewsMenu)]
@@ -222,6 +220,7 @@ public class EramMenusTests
     [Theory]
     [InlineData(EramButtonType.GeomapMenu)]
     [InlineData(EramButtonType.PrefsetMenu)]
+    [InlineData(EramButtonType.MapBrightnessMenu)]
     [InlineData(EramButtonType.CursorMenu)]
     [InlineData(EramButtonType.CpdlcBrightnessMenu)]
     [InlineData(EramButtonType.RangeView)]
@@ -232,14 +231,18 @@ public class EramMenusTests
     {
         (int, string)[] maps = [.. Enumerable.Range(1, 25).Select(i => (i, $"M{i}"))];
 
-        IReadOnlyList<EramMenuButton> menu = EramMenus.Geomap(maps);
+        IReadOnlyList<EramMenuButton> menu = EramMenus.Geomap(maps, altPage: false);
+        IReadOnlyList<EramMenuButton> alt = EramMenus.Geomap(maps, altPage: true);
 
-        Assert.Equal(25, menu.Count);
+        Assert.Equal(20, menu.Count);
         Assert.Equal((EramButtonType.Filter1, 0, 0), Cell(menu[0]));
         Assert.Equal((EramButtonType.Filter10, 0, 9), Cell(menu[9]));
         Assert.Equal((EramButtonType.Filter11, 1, 0), Cell(menu[10]));
         Assert.Equal((EramButtonType.Filter20, 1, 9), Cell(menu[19]));
-        Assert.Equal((EramButtonType.Filter21, 0, 10), Cell(menu[20]));
+        Assert.Equal(5, alt.Count);
+        Assert.Equal((EramButtonType.Filter21, 0, 0), Cell(alt[0]));
+        Assert.Equal(("21", "M21"), alt[0].Lines);
+        Assert.Equal("21", alt[0].Key);
         Assert.Equal(("1", "M1"), menu[0].Lines);
         Assert.Equal("1", menu[0].Key);
     }
@@ -249,10 +252,47 @@ public class EramMenusTests
     {
         (int, string)[] maps = [.. Enumerable.Range(1, 45).Select(i => (i, ""))];
 
-        IReadOnlyList<EramMenuButton> menu = EramMenus.Geomap(maps);
+        IReadOnlyList<EramMenuButton> menu = EramMenus.Geomap(maps, altPage: true);
 
-        Assert.Equal(EramMenus.MaxGeomapFilters, menu.Count);
-        Assert.Equal((EramButtonType.Filter40, 1, 19), Cell(menu[^1]));
+        Assert.Equal(20, menu.Count);
+        Assert.Equal((EramButtonType.Filter40, 1, 9), Cell(menu[^1]));
+    }
+
+    [Fact]
+    public void GeomapFilters_ShowsFilters1To20_ThenWithAltHeld21To40_InTheSameCells()
+    {
+        (string, string)[] filters = [.. Enumerable.Range(1, 40).Select(i => ($"F{i}", ""))];
+
+        IReadOnlyList<EramMenuButton> page1 = EramMenus.GeomapFilters(filters, altPage: false);
+        IReadOnlyList<EramMenuButton> page2 = EramMenus.GeomapFilters(filters, altPage: true);
+
+        Assert.Equal(Enumerable.Range(0, 20).Select(i => (EramButtonType.Filter1 + i, (i / 10) % 2, i % 10)), Cells(page1));
+        Assert.Equal(Enumerable.Range(0, 20).Select(i => (EramButtonType.Filter21 + i, (i / 10) % 2, i % 10)), Cells(page2));
+        Assert.Equal(("F1", ""), page1[0].Lines);
+        Assert.Equal(("F21", ""), page2[0].Lines);
+    }
+
+    [Fact]
+    public void MapBrightnessBcgs_ShowsBcgs1To20_ThenWithAltHeld21To40_LabelledByTheBcgMenu()
+    {
+        string[] labels = [.. Enumerable.Range(1, 40).Select(i => (i == 22) ? "" : $"B{i}")];
+
+        IReadOnlyList<EramMenuButton> page1 = EramMenus.MapBrightnessBcgs(labels, altPage: false);
+        IReadOnlyList<EramMenuButton> page2 = EramMenus.MapBrightnessBcgs(labels, altPage: true);
+
+        Assert.Equal(Enumerable.Range(0, 20).Select(i => (EramButtonType.MapBcg1 + i, (i / 10) % 2, i % 10)), Cells(page1));
+        Assert.Equal(Enumerable.Range(0, 20).Select(i => (EramButtonType.MapBcg1 + 20 + i, (i / 10) % 2, i % 10)), Cells(page2));
+        Assert.Equal(labels.Take(20).Select(label => (label, "")), page1.Select(b => b.Lines));
+        Assert.Equal(labels.Skip(20).Select(label => (label, "")), page2.Select(b => b.Lines));
+        Assert.Equal(("", ""), page2[1].Lines);
+    }
+
+    [Fact]
+    public void MapBrightnessBcgs_ShortList_GivesOneCellPerEntry_AndPastFortyIsIgnored()
+    {
+        Assert.Equal(3, EramMenus.MapBrightnessBcgs(["A", "B", "C"], altPage: false).Count);
+        Assert.Empty(EramMenus.MapBrightnessBcgs(["A", "B", "C"], altPage: true));
+        Assert.Equal(20, EramMenus.MapBrightnessBcgs([.. Enumerable.Range(1, 45).Select(i => $"B{i}")], altPage: true).Count);
     }
 
     [Fact]

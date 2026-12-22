@@ -66,8 +66,8 @@ public static class EramMenus
     ];
 
     /// <summary>
-    /// CRC's <c>MapBrightnessMenu</c> with YAAT's two map brightness groups, MAP A and MAP B, in the cells of CRC's first two
-    /// numbered BCGs.
+    /// CRC's <c>MapBrightnessMenu</c> for a Radar showing no ERAM GeoMap: YAAT's two map brightness groups, MAP A and MAP B, in
+    /// the cells of CRC's first two numbered BCGs. A Radar showing a GeoMap gets <see cref="MapBrightnessBcgs"/> instead.
     /// </summary>
     public static IReadOnlyList<EramMenuButton> MapBrightness { get; } =
     [new(0, 0, EramButtonType.MapBcg1) { Lines = ("MAP", "A") }, new(0, 1, EramButtonType.MapBcg2) { Lines = ("MAP", "B") }];
@@ -217,7 +217,7 @@ public static class EramMenus
 
     /// <summary>
     /// The fixed buttons of the menu <paramref name="menu"/> opens, or null for a menu whose buttons follow the Scope
-    /// (GeoMap, PREFSET) and for any button with no YAAT menu.
+    /// (GeoMap, MAP BRIGHT, PREFSET) and for any button with no YAAT menu.
     /// </summary>
     /// <param name="menu">The menu button.</param>
     public static IReadOnlyList<EramMenuButton>? Fixed(EramButtonType menu) =>
@@ -225,7 +225,6 @@ public static class EramMenus
         {
             EramButtonType.AtcToolsMenu => AtcTools,
             EramButtonType.BrightnessMenu => Brightness,
-            EramButtonType.MapBrightnessMenu => MapBrightness,
             EramButtonType.FontSizeMenu => FontSize,
             EramButtonType.DbFieldsMenu => DbFields,
             EramButtonType.ViewsMenu => Views,
@@ -243,37 +242,55 @@ public static class EramMenus
         };
 
     /// <summary>
-    /// The GeoMap menu with no current GeoMap: one STARS map toggle per entry of <paramref name="maps"/>, up to <see cref="MaxGeomapFilters"/>, the
-    /// i-th at CRC's <c>GeomapMenu</c> cell (row <c>i / 10 % 2</c>, column <c>i % 10</c>); CRC shows filters 21 to 40 in place
-    /// of the first twenty while Alt is held, so YAAT, with no Alt page, sets them in the ten columns after the first twenty's.
-    /// Each filter is labelled with its map's STARS id over its short name and keyed by the STARS id.
+    /// The GeoMap menu with no current GeoMap: one STARS map toggle per entry of <paramref name="maps"/> on the page shown, the
+    /// i-th (up to <see cref="MaxGeomapFilters"/>) at CRC's <c>GeomapMenu</c> cell (row <c>i / 10 % 2</c>, column <c>i % 10</c>):
+    /// entries 1 to 20 while Alt is up, 21 to 40 in the same cells while it is held. Each filter is labelled with its map's
+    /// STARS id over its short name and keyed by the STARS id.
     /// </summary>
     /// <param name="maps">Each filter's map, in order.</param>
-    public static IReadOnlyList<EramMenuButton> Geomap(IReadOnlyList<(int StarsId, string ShortName)> maps) =>
+    /// <param name="altPage">Whether Alt is held: true shows entries 21 to 40, false entries 1 to 20.</param>
+    public static IReadOnlyList<EramMenuButton> Geomap(IReadOnlyList<(int StarsId, string ShortName)> maps, bool altPage) =>
         [
-            .. maps.Take(MaxGeomapFilters)
-                .Select(
-                    (map, i) =>
-                        GeomapCell(i) with
-                        {
-                            Lines = (map.StarsId.ToString(CultureInfo.InvariantCulture), map.ShortName),
-                            Key = map.StarsId.ToString(CultureInfo.InvariantCulture),
-                        }
+            .. PageOf(maps.Count, altPage)
+                .Select(i =>
+                    GeomapCell(i, EramButtonType.Filter1) with
+                    {
+                        Lines = (maps[i].StarsId.ToString(CultureInfo.InvariantCulture), maps[i].ShortName),
+                        Key = maps[i].StarsId.ToString(CultureInfo.InvariantCulture),
+                    }
                 ),
         ];
 
     /// <summary>
-    /// The GeoMap menu of an ERAM GeoMap: one filter per entry of <paramref name="filters"/>, entry n - 1 as Filter n, in the
-    /// cells and up to the cap of <see cref="Geomap"/>, each labelled with its two lines (a blank label a blank cell) and keyed
+    /// The GeoMap menu of an ERAM GeoMap: one filter per entry of <paramref name="filters"/> on the page shown, entry n - 1 as
+    /// Filter n, in the cells of <see cref="Geomap"/>, each labelled with its two lines (a blank label a blank cell) and keyed
     /// by nothing, so a press toggles no map.
     /// </summary>
     /// <param name="filters">The GeoMap's filter labels, in its filter menu's order.</param>
-    public static IReadOnlyList<EramMenuButton> GeomapFilters(IReadOnlyList<(string Line1, string Line2)> filters) =>
-        [.. filters.Take(MaxGeomapFilters).Select((lines, i) => GeomapCell(i) with { Lines = lines })];
+    /// <param name="altPage">Whether Alt is held: true shows filters 21 to 40, false filters 1 to 20.</param>
+    public static IReadOnlyList<EramMenuButton> GeomapFilters(IReadOnlyList<(string Line1, string Line2)> filters, bool altPage) =>
+        [.. PageOf(filters.Count, altPage).Select(i => GeomapCell(i, EramButtonType.Filter1) with { Lines = filters[i] })];
 
-    // The i-th GeoMap filter's cell: row i / 10 % 2, column i % 10, the second twenty in the ten columns after the first's.
-    private static EramMenuButton GeomapCell(int i) =>
-        new((i / GeomapFiltersPerRow) % 2, (i % GeomapFiltersPerRow) + (i / GeomapFiltersPerPage * GeomapFiltersPerRow), EramButtonType.Filter1 + i);
+    /// <summary>
+    /// CRC's <c>MapBrightnessMenu</c> of an ERAM GeoMap: one BCG per entry of <paramref name="bcgLabels"/> on the page shown,
+    /// entry n - 1 as MapBcg n, in the GeoMap menu's cells, labelled with its entry over an empty second line, which the bar
+    /// fills with the BCG's brightness; a blank label is still a cell, and entries past 40 are left out.
+    /// </summary>
+    /// <param name="bcgLabels">The GeoMap's BCG menu labels, in order.</param>
+    /// <param name="altPage">Whether Alt is held: true shows BCGs 21 to 40, false BCGs 1 to 20.</param>
+    public static IReadOnlyList<EramMenuButton> MapBrightnessBcgs(IReadOnlyList<string> bcgLabels, bool altPage) =>
+        [.. PageOf(bcgLabels.Count, altPage).Select(i => GeomapCell(i, EramButtonType.MapBcg1) with { Lines = (bcgLabels[i], "") })];
+
+    // The indices of a 40-entry menu's page: 0 to 19, or 20 to 39 while Alt is held, cut at the list's length.
+    private static IEnumerable<int> PageOf(int count, bool altPage)
+    {
+        int first = altPage ? GeomapFiltersPerPage : 0;
+        int end = Math.Min(Math.Min(count, MaxGeomapFilters), first + GeomapFiltersPerPage);
+        return Enumerable.Range(first, Math.Max(0, end - first));
+    }
+
+    // The i-th entry's cell (0 to 39) of a paged menu: row i / 10 % 2, column i % 10, the type first + i.
+    private static EramMenuButton GeomapCell(int i, EramButtonType first) => new((i / GeomapFiltersPerRow) % 2, i % GeomapFiltersPerRow, first + i);
 
     /// <summary>
     /// The PREFSET menu: one button per pref set of <paramref name="setNames"/> in their order, each labelled with its name
