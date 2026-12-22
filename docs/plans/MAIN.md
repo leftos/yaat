@@ -153,7 +153,6 @@
 - [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
 - [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
 - [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
-- [/] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 - [ ] YAAT-4076 ERAM Field E click opens the handoff menu for a special state; CRC always opens the Speed Menu
@@ -1534,6 +1533,7 @@
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
 - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
 - [ ] YAAT-3924 Planner and runtime push turns end at different positions (step-size drift ~1.5 ft), so a thin-margin plan can still stall
+  - [/] YAAT-4083 Fix the suite regressions the step-free tug turn geometry causes, and list its remaining verdict flips
 
 ## Ground commands: grammar and readbacks
 
