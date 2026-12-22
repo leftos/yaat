@@ -1,0 +1,565 @@
+using System.Globalization;
+using System.Text.Json;
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
+
+namespace Yaat.Sim.Tests.Simulation.GroundConflict;
+
+/// <summary>
+/// YAAT-3936: each adapter that builds an aircraft's <see cref="RemainingSweep"/> for the ground conflict detector hands out the
+/// samples its source did before the type existed, on the real SFO layout: a tug move's remaining run, a tow's poses (its live
+/// pose, its remaining path thinned to 10 ft and its end pose), the one pose of a tow resting where it ended, a taxier's path
+/// ahead (its pose, the rest of its slow turn, its route out to the 800 ft horizon), a turn about's reversal arc, and the
+/// traces of a push waiting on its stand. A pass with no consumer of a tow's path never moves its snapshotted path anchors.
+/// </summary>
+public class RemainingSweepTests(ITestOutputHelper output)
+{
+    private const string Tow = "UAL462";
+    private const string Taxier = "UAL300";
+
+    /// <summary>The stand pulled to spot <see cref="Spot"/> (YAAT-3883's pull), and the type parked there when the table has none.</summary>
+    private const string PullStand = "D4";
+
+    private const string Spot = "5A";
+    private const string FallbackType = "B737";
+
+    /// <summary>The layout node the taxier is spawned at, and its true heading there (YAAT-3883's taxier, turning onto A).</summary>
+    private const int TaxierNodeId = 1922;
+
+    private const double TaxierHeadingDeg = 298.0;
+
+    /// <summary>How far the pull must have taken the tow from its stand, feet, for it to be under way.</summary>
+    private const double PullUnderWayFt = 30.0;
+
+    /// <summary>The tow's poses are its remaining path sampled every this many feet, feet.</summary>
+    private const double TowPoseStepFt = 10.0;
+
+    /// <summary>The taxier's route is sampled no more than this far apart along it, feet.</summary>
+    private const double TaxierStepFt = 5.0;
+
+    /// <summary>How far ahead the taxier's route is swept: no route segment starts past it, feet.</summary>
+    private const double LookAheadFt = 800.0;
+
+    /// <summary>A slow turn is sampled no more than this far apart, degrees.</summary>
+    private const double TurnSampleDeg = 5.0;
+
+    /// <summary>A margin over one route segment for the path's end past the horizon (a fillet's length against its edge's), feet.</summary>
+    private const double SegmentMarginFt = 50.0;
+
+    /// <summary>How far the tow is moved by hand before the pass, past the 2 ft its path is re-simulated after, feet.</summary>
+    private const double NudgeFt = 5.0;
+
+    /// <summary>How close to the route's last node a path that stops short of the horizon must end, feet.</summary>
+    private const double RouteEndToleranceFt = 1.0;
+
+    private const double StoppedKts = 0.1;
+    private const int HangTicks = 900;
+    private const int TurnTicks = 120;
+    private const int PushBudgetTicks = 600;
+
+    /// <summary>The KOAK turn about: a piston, which a turn about on a taxiway does not refuse, 35% along the C edge.</summary>
+    private const string KoakId = "OAK";
+
+    private const string KoakCallsign = "N346G";
+    private const string KoakType = "C172";
+    private const double KoakAlongFraction = 0.35;
+
+    private const int KoakTurnAboutTicks = 60;
+
+    /// <summary>The rolling KOAK case: where along the C edge it starts, the clearance ahead it rolls on, the speed it reaches, knots.</summary>
+    private const double KoakRollingFraction = 0.85;
+
+    private const string KoakAheadCommand = "TAXI C H";
+    private const double KoakRollingKts = 10.0;
+    private const int KoakRollUpTicks = 120;
+
+    [Fact]
+    public void TugMoveSweep_IsTheTugsRemainingRun()
+    {
+        if (StagePullUnderWay() is not { } run)
+        {
+            return;
+        }
+
+        RemainingSweep sweep = GroundConflictDetector.TugMoveRemainingSweep(run.Tow, run.Push);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> expected = run.Push.RemainingPath(run.Tow, PushbackPhase.RunContinuation(run.Tow));
+        Assert.Equal<(PushbackPose Pose, double AlongFt)>(expected, sweep.Path);
+        Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
+        Assert.Equal(expected[^1].AlongFt, sweep.RemainingFt);
+    }
+
+    [Fact]
+    public void TowSweep_IsItsLivePose_ItsRemainingPathThinnedTo10Ft_AndItsEndPose()
+    {
+        if (StagePullUnderWay() is not { } run)
+        {
+            return;
+        }
+
+        RemainingSweep sweep = GroundConflictDetector.TowSweep(run.Tow) ?? throw new InvalidOperationException($"{Tow} has no tow sweep");
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> remaining = run.Push.RemainingPath(run.Tow, PushbackPhase.RunContinuation(run.Tow));
+        List<PushbackPose> expected = [new PushbackPose(run.Tow.Position, run.Tow.TrueHeading.Degrees)];
+        double nextFt = TowPoseStepFt;
+        foreach ((PushbackPose pose, double alongFt) in remaining)
+        {
+            if (alongFt >= nextFt)
+            {
+                expected.Add(pose);
+                nextFt = alongFt + TowPoseStepFt;
+            }
+        }
+
+        expected.Add(remaining[^1].Pose);
+        output.WriteLine($"{remaining.Count} path samples over {remaining[^1].AlongFt:F1} ft, {expected.Count} tow poses");
+        Assert.True(expected.Count > 2, $"{Tow} has no path left to thin");
+        Assert.Equal<PushbackPose>(expected, sweep.Poses);
+        Assert.Equal<(PushbackPose Pose, double AlongFt)>(remaining, sweep.Path);
+        Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
+        Assert.Equal(remaining[^1].AlongFt, sweep.RemainingFt);
+    }
+
+    [Fact]
+    public void TowSweep_OfATowRestingWhereItEnded_IsItsOnePose()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState tow = SpawnPull(ground);
+        int resting = SfoGroundHarness.TickUntil(
+            ground.Engine,
+            () => (tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase) && (tow.GroundSpeed < StoppedKts) && !(tow.Targets.TargetSpeed > 0),
+            HangTicks,
+            null
+        );
+        Assert.True(resting > 0, $"hung: {Tow} never came to rest at {Spot} within {HangTicks} ticks");
+
+        RemainingSweep sweep = GroundConflictDetector.TowSweep(tow) ?? throw new InvalidOperationException($"{Tow} at rest has no tow sweep");
+        Assert.Equal(new PushbackPose(tow.Position, tow.TrueHeading.Degrees), Assert.Single(sweep.Poses));
+        Assert.Empty(sweep.Path);
+        Assert.False(sweep.TowedNoseFirst, "a resting aircraft has no tug ahead of its nose");
+        Assert.Equal(0.0, sweep.RemainingFt);
+    }
+
+    [Fact]
+    public void TaxierAheadSweep_IsItsPose_TheRestOfItsSlowTurn_ThenItsRouteToTheHorizon()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        GroundNode node =
+            ground.Layout.Nodes.GetValueOrDefault(TaxierNodeId) ?? throw new InvalidOperationException($"SFO layout has no node {TaxierNodeId}");
+        AircraftState taxier = SfoGroundHarness.SpawnAt(
+            ground,
+            Taxier,
+            "B738",
+            (node, new TrueHeading(TaxierHeadingDeg)),
+            new HoldingInPositionPhase()
+        );
+        CommandResult taxi = ground.Engine.SendCommand(Taxier, "TAXI A");
+        Assert.True(taxi.Success, taxi.Message);
+        int turning = SfoGroundHarness.TickUntil(ground.Engine, () => NavigatorOf(taxier)?.CurrentSlowTurn is not null, TurnTicks, null);
+        Assert.True(turning > 0, $"{Taxier} never began a slow turn within {TurnTicks} ticks of TAXI A");
+
+        (TaxiingPhase phase, TaxiRoute route) = TaxiOf(taxier);
+        PathPrimitiveSlowTurn turn = phase.Navigator.CurrentSlowTurn ?? throw new InvalidOperationException("no slow turn");
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierAheadSweep(taxier, phase, route).Path;
+        Assert.Equal((new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0), path[0]);
+        int turnSamples = AssertSlowTurn(path, 1, turn, SweptSoFarDeg(turn, taxier.Position));
+        AssertRouteToHorizon(path, 1 + turnSamples, route);
+    }
+
+    [Theory]
+    [InlineData("F6", "F7")]
+    [InlineData("D3", "D4")]
+    [InlineData("D4", "D5")]
+    public void TaxierTurnAboutSweep_OffAStandBesideAParkedAircraft_IsItsPose_ItsReversal_ThenItsRoute(string stand, string parkedStand)
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = PushOffBeside(ground, stand, parkedStand);
+        CommandResult taxi = ground.Engine.SendCommand(Taxier, "TAXI A");
+        Assert.True(taxi.Success, taxi.Message);
+        AssertTurnAboutSweep(pusher, expectBrake: false, expectPendingArc: false);
+    }
+
+    /// <summary>
+    /// A C172 35% of the way along KOAK's long C edge west of H, facing H, cleared TAXI C J behind it (the turn about
+    /// <c>GroundNavigatorArcRestoreTests</c> flies): it opens with the jog that centres the reversal, the reversal waiting behind it.
+    /// </summary>
+    [Fact]
+    public void TaxierTurnAboutSweep_OnKoakC_IsItsPose_ItsJog_ThenItsReversalArc_ThenItsRoute()
+    {
+        if (KoakTurnAbout(rolling: false) is not { } aircraft)
+        {
+            return;
+        }
+
+        AssertTurnAboutSweep(aircraft, expectBrake: false, expectPendingArc: true);
+    }
+
+    /// <summary>
+    /// The same C172 rolling along C toward H at taxi speed (<c>TaxiStartsOnOccupiedTaxiwayTests</c>' rolling turn about), then
+    /// cleared TAXI C J behind it: it holds a brake leg straight on to its pivot speed first, and its turn about starts from the
+    /// brake leg's end, at 0° of its jog's sweep, the reversal waiting behind the jog.
+    /// </summary>
+    [Fact]
+    public void TaxierTurnAboutSweep_RollingOnKoakC_IsItsPose_ItsBrakeLeg_ThenItsTurnAbout_ThenItsRoute()
+    {
+        if (KoakTurnAbout(rolling: true) is not { } aircraft)
+        {
+            return;
+        }
+
+        AssertTurnAboutSweep(aircraft, expectBrake: true, expectPendingArc: true);
+    }
+
+    [Fact]
+    public void PushStandWaitSweep_HoldsTheTracesOfEveryMoveLeft_SimulatedFromTheLivePose_AndKeepsThem()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SpawnPull(ground);
+        PushbackPhase push = Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
+        List<TugMove> moves = [];
+        PhaseList phases = pusher.Phases ?? throw new InvalidOperationException("no phases");
+        for (int i = Math.Max(0, phases.CurrentIndex); (i < phases.Phases.Count) && (phases.Phases[i] is PushbackPhase queued); i++)
+        {
+            moves.Add(queued.Move);
+        }
+
+        RemainingSweep sweep = GroundConflictDetector.PushStandWaitSweep(pusher, push, moves);
+        var pose = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees);
+        IReadOnlyList<TugMoveTrace> expected = TugKinematics
+            .Simulate(pose, moves, AircraftFootprint.FromType(pusher.AircraftType), TugMovePlanner.StepFt)
+            .Moves;
+        Assert.Equal(expected.Count, sweep.Traces.Count);
+        for (int i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i].Move, sweep.Traces[i].Move);
+            Assert.Equal<PushbackPose>(expected[i].Samples, sweep.Traces[i].Samples);
+        }
+
+        Assert.Same(sweep.Traces, GroundConflictDetector.PushStandWaitSweep(pusher, push, moves).Traces);
+    }
+
+    [Fact]
+    public void APassWithNoConsumerOfATowsPath_LeavesItsSnapshotAnchors()
+    {
+        if (StagePullUnderWay() is not { } run)
+        {
+            return;
+        }
+
+        run.Tow.Position = GeoMath.ProjectPointRaw(run.Tow.Position, run.Tow.TrueHeading.Degrees, NudgeFt / GeoMath.FeetPerNm);
+        string before = Anchors(run.Push);
+        GroundConflictDetector.ApplySpeedLimits([run.Tow], run.Ground.Layout);
+        Assert.Equal(before, Anchors(run.Push));
+
+        _ = GroundConflictDetector.TowSweep(run.Tow);
+        Assert.NotEqual(before, Anchors(run.Push));
+    }
+
+    /// <summary>
+    /// Asserts a turn-about sweep against the navigator's pieces now: the live pose, the brake leg when it has one, the rest of
+    /// the slow turn now current (from its start behind a brake leg), the reversal waiting behind a jog, then the route.
+    /// </summary>
+    private void AssertTurnAboutSweep(AircraftState aircraft, bool expectBrake, bool expectPendingArc)
+    {
+        (TaxiingPhase phase, TaxiRoute route) = TaxiOf(aircraft);
+        GroundNavigator navigator = phase.Navigator;
+        output.WriteLine(Pieces(aircraft));
+        Assert.Equal(expectBrake, navigator.TurnAboutBrake is not null);
+        Assert.Equal(expectPendingArc, navigator.PendingTurnAboutArc is not null);
+        PathPrimitiveSlowTurn current = navigator.CurrentSlowTurn ?? throw new InvalidOperationException($"{aircraft.Callsign} has no slow turn");
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route).Path;
+        Assert.Equal((new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees), 0.0), path[0]);
+        int index = 1;
+        if (navigator.TurnAboutBrake is { } brake)
+        {
+            int brakeSamples = AssertStraightTo(path, index, brake.EndPoint);
+            Assert.True(brakeSamples > 0, "the staged brake leg added no samples");
+            index += brakeSamples;
+        }
+
+        double fromDeg = (navigator.TurnAboutBrake is null) ? SweptSoFarDeg(current, aircraft.Position) : 0.0;
+        index += AssertSlowTurn(path, index, current, fromDeg);
+        if (navigator.PendingTurnAboutArc is { } reversal)
+        {
+            index += AssertSlowTurn(path, index, reversal, 0.0);
+        }
+
+        AssertRouteToHorizon(path, index, route);
+    }
+
+    /// <summary>
+    /// The KOAK C turn about, staged at rest 35% along the edge, or <paramref name="rolling"/> from 85% along it toward H until
+    /// it reaches <see cref="KoakRollingKts"/>, then cleared TAXI C J behind it and ticked until its navigator plays a jog or
+    /// holds a brake leg (or the budget runs out); null without navdata or the KOAK layout.
+    /// </summary>
+    private AircraftState? KoakTurnAbout(bool rolling)
+    {
+        TestVnasData.EnsureInitialized();
+        var groundData = new TestAirportGroundData();
+        if ((TestVnasData.NavigationDb is null) || (groundData.GetLayout(KoakId) is not { } layout))
+        {
+            return null;
+        }
+
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "test-oak-remaining-sweep",
+                ScenarioName = "OAK remaining sweep",
+                RngSeed = 42,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = KoakId,
+                AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
+            },
+        };
+        (GroundNode towardH, GroundNode behind) = KoakTaxiwayC.LongEdgeWestOfH(layout);
+        AircraftState aircraft = SpawnOnKoakC(layout, towardH, behind, rolling ? KoakRollingFraction : KoakAlongFraction);
+        engine.World.AddAircraft(aircraft);
+        if (rolling)
+        {
+            RollAlongKoakC(engine, aircraft);
+        }
+
+        CommandResult taxi = engine.SendCommand(KoakCallsign, "TAXI C J");
+        Assert.True(taxi.Success, taxi.Message);
+        output.WriteLine($"t=0 {Pieces(aircraft)} at {aircraft.GroundSpeed:F1} kt");
+        SfoGroundHarness.TickUntil(
+            engine,
+            () => (NavigatorOf(aircraft) is { } nav) && ((nav.PendingTurnAboutArc is not null) || (nav.TurnAboutBrake is not null)),
+            KoakTurnAboutTicks,
+            s => output.WriteLine($"t={s} {Pieces(aircraft)} at {aircraft.GroundSpeed:F1} kt")
+        );
+        return aircraft;
+    }
+
+    /// <summary>Clears the aircraft along C toward H and ticks it until it rolls at <see cref="KoakRollingKts"/>.</summary>
+    private void RollAlongKoakC(SimulationEngine engine, AircraftState aircraft)
+    {
+        CommandResult ahead = engine.SendCommand(KoakCallsign, KoakAheadCommand);
+        output.WriteLine($"{KoakAheadCommand}: {ahead.Success} \"{ahead.Message}\"");
+        Assert.True(ahead.Success, ahead.Message);
+        int rollingAt = SfoGroundHarness.TickUntil(engine, () => aircraft.GroundSpeed >= KoakRollingKts, KoakRollUpTicks, null);
+        Assert.True(rollingAt > 0, $"{KoakCallsign} never reached {KoakRollingKts:F0} kt within {KoakRollUpTicks} ticks");
+    }
+
+    private static AircraftState SpawnOnKoakC(AirportGroundLayout layout, GroundNode towardH, GroundNode behind, double fraction)
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = KoakCallsign,
+            AircraftType = KoakType,
+            Position = new LatLon(
+                towardH.Position.Lat + ((behind.Position.Lat - towardH.Position.Lat) * fraction),
+                towardH.Position.Lon + ((behind.Position.Lon - towardH.Position.Lon) * fraction)
+            ),
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(behind.Position, towardH.Position)),
+            Altitude = 0,
+            IndicatedAirspeed = 0,
+            IsOnGround = true,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = KoakId,
+                Destination = KoakId,
+                FlightRules = "VFR",
+                Altitude = PlannedAltitude.Vfr(1500),
+            },
+            Phases = new PhaseList(),
+        };
+        aircraft.Phases.Add(new HoldingInPositionPhase());
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
+        aircraft.Ground.Layout = layout;
+        aircraft.Ground.CurrentTaxiway = "C";
+        return aircraft;
+    }
+
+    /// <summary>Asserts the slow turn's samples from <paramref name="index"/> on, every 5° or less from its swept part; their count.</summary>
+    private static int AssertSlowTurn(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int index, PathPrimitiveSlowTurn turn, double fromDeg)
+    {
+        double leftDeg = turn.SweepDeg - fromDeg;
+        int steps = Math.Max(1, (int)Math.Ceiling(leftDeg / TurnSampleDeg));
+        double startFt = path[index - 1].AlongFt;
+        for (int step = 1; step <= steps; step++)
+        {
+            double aheadDeg = leftDeg * step / steps;
+            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, fromDeg + aheadDeg);
+            Assert.Equal((new PushbackPose(position, headingDeg), startFt + (turn.RadiusFt * aheadDeg * Math.PI / 180.0)), path[index + step - 1]);
+        }
+
+        return steps;
+    }
+
+    /// <summary>
+    /// Asserts a straight from the sample before <paramref name="index"/> to <paramref name="end"/>: a turn in place onto its
+    /// bearing every 5° or less, then a pose every 5 ft or less; their count (none when it is under 5 ft long).
+    /// </summary>
+    private static int AssertStraightTo(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int index, LatLon end)
+    {
+        (PushbackPose from, double startFt) = path[index - 1];
+        double lengthFt = GeoMath.DistanceNm(from.Position, end) * GeoMath.FeetPerNm;
+        if (lengthFt < TaxierStepFt)
+        {
+            return 0;
+        }
+
+        double bearingDeg = GeoMath.BearingTo(from.Position, end);
+        double offDeg = GeoMath.SignedBearingDifference(from.NoseTrueDeg, bearingDeg);
+        int pivotSteps = (int)Math.Ceiling(Math.Abs(offDeg) / TurnSampleDeg);
+        for (int step = 1; step <= pivotSteps; step++)
+        {
+            Assert.Equal((new PushbackPose(from.Position, from.NoseTrueDeg + (offDeg * step / pivotSteps)), startFt), path[index + step - 1]);
+        }
+
+        int steps = (int)Math.Ceiling(lengthFt / TaxierStepFt);
+        for (int step = 1; step <= steps; step++)
+        {
+            double fraction = (double)step / steps;
+            LatLon position = GeoMath.ProjectPointRaw(from.Position, bearingDeg, lengthFt * fraction / GeoMath.FeetPerNm);
+            Assert.Equal((new PushbackPose(position, bearingDeg), startFt + (lengthFt * fraction)), path[index + pivotSteps + step - 1]);
+        }
+
+        return pivotSteps + steps;
+    }
+
+    /// <summary>
+    /// Asserts the route part of a taxier's path from <paramref name="index"/> on: samples never more than 5 ft apart along it,
+    /// reaching the 800 ft horizon or the route's end, and ending within one route segment of it (no segment starts past it).
+    /// </summary>
+    private void AssertRouteToHorizon(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int index, TaxiRoute route)
+    {
+        Assert.True(index < path.Count, "the path has no route samples");
+        for (int i = index; i < path.Count; i++)
+        {
+            double stepFt = path[i].AlongFt - path[i - 1].AlongFt;
+            Assert.True((stepFt >= 0.0) && (stepFt <= TaxierStepFt + 1e-9), $"sample {i} is {stepFt:F3} ft past the one before it");
+        }
+
+        double longestFt = 0.0;
+        for (int i = route.CurrentSegmentIndex; i < route.Segments.Count; i++)
+        {
+            longestFt = Math.Max(longestFt, route.Segments[i].Edge.DistanceNm * GeoMath.FeetPerNm);
+        }
+
+        output.WriteLine($"{path.Count} samples to {path[^1].AlongFt:F1} ft; longest route segment {longestFt:F1} ft");
+        double toRouteEndFt = GeoMath.DistanceNm(path[^1].Pose.Position, route.Segments[^1].Edge.ToNode.Position) * GeoMath.FeetPerNm;
+        Assert.True(
+            (path[^1].AlongFt >= LookAheadFt) || (toRouteEndFt < RouteEndToleranceFt),
+            $"the path ends at {path[^1].AlongFt:F1} ft, short of the horizon and {toRouteEndFt:F1} ft from the route's end"
+        );
+        Assert.True(path[^1].AlongFt < LookAheadFt + longestFt + SegmentMarginFt, $"the path runs on to {path[^1].AlongFt:F1} ft");
+    }
+
+    /// <summary>How much of <paramref name="turn"/> an aircraft at <paramref name="position"/> has already swept, degrees.</summary>
+    private static double SweptSoFarDeg(PathPrimitiveSlowTurn turn, LatLon position)
+    {
+        double bearingDeg = GeoMath.BearingTo(new LatLon(turn.CenterLat, turn.CenterLon), position);
+        double turnedDeg = turn.RightTurn ? (bearingDeg - turn.StartBearingFromCenterDeg) : (turn.StartBearingFromCenterDeg - bearingDeg);
+        double sweptDeg = ((turnedDeg % 360.0) + 360.0) % 360.0;
+        return (sweptDeg > turn.SweepDeg) ? 0.0 : sweptDeg;
+    }
+
+    /// <summary>The navigator's turn-about pieces now: the sweep of its current slow turn, a pending reversal arc, a brake leg.</summary>
+    private static string Pieces(AircraftState aircraft)
+    {
+        if (NavigatorOf(aircraft) is not { } nav)
+        {
+            return $"phase {aircraft.Phases?.CurrentPhase?.Name}";
+        }
+
+        string turn = nav.CurrentSlowTurn?.SweepDeg.ToString("F1", CultureInfo.InvariantCulture) ?? "none";
+        return $"slow turn {turn}, pending arc {nav.PendingTurnAboutArc is not null}, brake {nav.TurnAboutBrake is not null}";
+    }
+
+    private static GroundNavigator? NavigatorOf(AircraftState aircraft) => (aircraft.Phases?.CurrentPhase as TaxiingPhase)?.Navigator;
+
+    private static (TaxiingPhase Phase, TaxiRoute Route) TaxiOf(AircraftState taxier)
+    {
+        TaxiingPhase phase = Assert.IsType<TaxiingPhase>(taxier.Phases?.CurrentPhase);
+        TaxiRoute route = FollowingPhase.DrivenRouteOf(taxier) ?? throw new InvalidOperationException($"{taxier.Callsign} has no route");
+        return (phase, route);
+    }
+
+    /// <summary>Both cache anchors of the tug phase as its snapshot writes them.</summary>
+    private static string Anchors(PushbackPhase push)
+    {
+        PushbackPhaseDto dto = Assert.IsType<PushbackPhaseDto>(push.ToSnapshot());
+        return JsonSerializer.Serialize(new[] { dto.MovePathAnchor, dto.RunPathAnchor });
+    }
+
+    /// <summary>The real type at <see cref="PullStand"/> parked there and given PUSH to <see cref="Spot"/>, a pull.</summary>
+    private static AircraftState SpawnPull(SfoGround ground)
+    {
+        string type = RealStandTypes.MostCommon("KSFO", PullStand) ?? FallbackType;
+        AircraftState tow = SfoGroundHarness.SpawnParked(ground, Tow, type, PullStand);
+        tow.Ground.ParkingSpot = PullStand;
+        CommandResult push = ground.Engine.SendCommand(Tow, $"PUSH ${Spot}");
+        Assert.True(push.Success, push.Message);
+        return tow;
+    }
+
+    /// <summary>The pull off <see cref="PullStand"/> ticked until it is <see cref="PullUnderWayFt"/> off its stand; null without navdata.</summary>
+    private PullRun? StagePullUnderWay()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return null;
+        }
+
+        AircraftState tow = SpawnPull(ground);
+        GroundNode stand = ground.Layout.FindParkingByName(PullStand) ?? throw new InvalidOperationException($"SFO layout has no stand {PullStand}");
+        int underWay = SfoGroundHarness.TickUntil(
+            ground.Engine,
+            () =>
+                (tow.Phases?.CurrentPhase is PushbackPhase { Kind: PushbackLegKind.Pull })
+                && ((GeoMath.DistanceNm(tow.Position, stand.Position) * GeoMath.FeetPerNm) >= PullUnderWayFt),
+            HangTicks,
+            null
+        );
+        Assert.True(underWay > 0, $"hung: {Tow} never got {PullUnderWayFt:F0} ft into its pull within {HangTicks} ticks");
+        return new PullRun(ground, tow, Assert.IsType<PushbackPhase>(tow.Phases?.CurrentPhase));
+    }
+
+    /// <summary>
+    /// UAL462 parked on <paramref name="parkedStand"/>, UAL300 on <paramref name="stand"/> given a bare PUSH flown to its end
+    /// (YAAT-3898's staging), both the type that really parks there.
+    /// </summary>
+    private static AircraftState PushOffBeside(SfoGround ground, string stand, string parkedStand)
+    {
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, Tow, TypeAt(parkedStand), parkedStand);
+        parked.Ground.ParkingSpot = parkedStand;
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Taxier, TypeAt(stand), stand);
+        pusher.Ground.ParkingSpot = stand;
+        CommandResult push = ground.Engine.SendCommand(Taxier, "PUSH");
+        Assert.True(push.Success, push.Message);
+        SfoGroundHarness.TickUntil(ground.Engine, () => pusher.Phases?.CurrentPhase is HoldingAfterPushbackPhase, PushBudgetTicks, null);
+        Assert.IsType<HoldingAfterPushbackPhase>(pusher.Phases?.CurrentPhase);
+        return pusher;
+    }
+
+    private static string TypeAt(string stand) =>
+        RealStandTypes.MostCommon("KSFO", stand) ?? throw new InvalidOperationException($"no stand type for {stand}");
+
+    /// <summary>A staged pull: the ground, the towed aircraft and its running tug phase.</summary>
+    private sealed record PullRun(SfoGround Ground, AircraftState Tow, PushbackPhase Push);
+}

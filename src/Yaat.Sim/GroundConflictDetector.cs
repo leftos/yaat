@@ -9,7 +9,8 @@
 //
 //   • Distant           — beyond search range; skip.
 //   • Stationary        — both aircraft parked / holding; skip.
-//   • Pushback          — at least one pushing back; pushback-buffer logic only.
+//   • Pushback          — at least one pushing back; runs the tug move's outline
+//     sweeps, give-way, the push tie-breaks and the taxier holds for a tow.
 //   • SameEdgeTrailing  — both on same edge, same direction. Trailer slows to
 //     leader's speed (or stops if too close).
 //   • SameEdgeHeadOn    — same edge, opposite direction. Pick a deterministic
@@ -2253,7 +2254,8 @@ public static partial class GroundConflictDetector
         if (lateralFt > requiredLateralFt)
         {
             diagnosticLog?.Invoke(
-                $"    [Closing] {pair.Mover.Callsign}→{pair.Obstacle.Callsign}: lateral={lateralFt:F0}ft > clearance({requiredLateralFt:F0}ft), can pass"
+                $"    [Closing] {pair.Mover.Callsign}→{pair.Obstacle.Callsign}: "
+                    + $"lateral={lateralFt:F0}ft > clearance({requiredLateralFt:F0}ft), can pass"
             );
             return true;
         }
@@ -2494,35 +2496,6 @@ public static partial class GroundConflictDetector
         || (aircraft.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
 
     /// <summary>
-    /// The rest of the run the tug goes straight on into after the move it is flying
-    /// (<see cref="PushbackPhase.RunContinuation"/>). Every move of the run is the kind the current one is, which is
-    /// what lets the sweep judge them all on the one <see cref="GroundOutlineSize"/>.
-    ///
-    /// <para>Sweeping the run rather than the move is what gives the tug room to brake: a neighbour the next move walks
-    /// into is invisible while <see cref="PushbackPhase.RemainingPath"/> covers this move alone, and by the time that
-    /// move starts the tow is already carrying its commanded speed into it.</para>
-    ///
-    /// <para>Built once per mover per <see cref="ApplySpeedLimits"/> pass (<see cref="_tugRunContinuations"/>): the run
-    /// is a property of the mover alone and cannot change inside a pass, and the outline sweep asks for it on every
-    /// obstacle the mover is measured against.</para>
-    /// </summary>
-    private static IReadOnlyList<TugMove> TugRunContinuation(AircraftState mover)
-    {
-        if (_tugRunContinuations is not { } cache)
-        {
-            return PushbackPhase.RunContinuation(mover);
-        }
-
-        if (!cache.TryGetValue(mover, out IReadOnlyList<TugMove>? cached))
-        {
-            cached = PushbackPhase.RunContinuation(mover);
-            cache[mover] = cached;
-        }
-
-        return cached;
-    }
-
-    /// <summary>
     /// The whole of what a tug move owes a parked or held neighbour: null while it may carry on, otherwise the speed the
     /// tug can still brake to a stop from — at the towbar rate (<see cref="CategoryPerformance.TugDecelRate"/>) — before
     /// the two outlines meet, once the outline sweep (<see cref="TugMoveFoulsParkedAt"/>) says the move fouls the
@@ -2675,7 +2648,7 @@ public static partial class GroundConflictDetector
     {
         var moverFootprint = AircraftFootprint.FromType(mover.AircraftType);
         var obstacleFootprint = AircraftFootprint.FromType(obstacle.AircraftType);
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = tugMove.RemainingPath(mover, TugRunContinuation(mover));
+        RemainingSweep sweep = TugMoveRemainingSweep(mover, tugMove);
         double? rowFt = mover.Ground.TowRowAnchor is { } anchor
             ? mover.Ground.TowRowClearances.RowClearanceFt(
                 anchor,
@@ -2687,11 +2660,11 @@ public static partial class GroundConflictDetector
             : null;
         bool tightPass = mover.Ground.TowTightPasses.Contains(obstacle.Callsign) && TugParkedNeighbours.IsAtStand(NeighbourCandidate.From(obstacle));
         return GroundOutlineSweep.Sweep(
-            path,
+            sweep.Path,
             tugMove.StartPose(mover),
             TugNeighbourSweep.AnchorFt(rowFt, tightPass),
             new GroundOutlineFrame(mover.Position),
-            GroundOutlineSize.Of(moverFootprint, towedNoseFirst: tugMove.Kind == PushbackLegKind.Pull),
+            GroundOutlineSize.Of(moverFootprint, towedNoseFirst: sweep.TowedNoseFirst),
             obstacle.Position,
             obstacle.TrueHeading.Degrees,
             GroundOutlineSize.Of(obstacleFootprint, towedNoseFirst: false)
@@ -4440,7 +4413,10 @@ public static partial class GroundConflictDetector
             return new GiveWayRoutes(held, traffic, heldRoute, route, requiredPastFt);
         }
 
-        /// <summary>The junction at the traffic route's node <paramref name="nodeIndex"/>; null when the routes do not meet across each other there.</summary>
+        /// <summary>
+        /// The junction at the traffic route's node <paramref name="nodeIndex"/>; null when the routes do not meet across each other
+        /// there.
+        /// </summary>
         internal GiveWayJunction? JunctionAt(int nodeIndex) => CrossesHeldRoute(_held, TrafficRoute, nodeIndex) ? JunctionOf(nodeIndex) : null;
 
         /// <summary>
@@ -4661,7 +4637,9 @@ public static partial class GroundConflictDetector
         return pastFt;
     }
 
-    /// <summary>How far (ft) <paramref name="aircraft"/> is past <paramref name="last"/>'s end node along its chord, negative while short of it.</summary>
+    /// <summary>
+    /// How far (ft) <paramref name="aircraft"/> is past <paramref name="last"/>'s end node along its chord, negative while short of it.
+    /// </summary>
     private static double PastRouteEndFt(AircraftState aircraft, TaxiRouteSegment last)
     {
         LatLon from = last.Edge.FromNode.Position;

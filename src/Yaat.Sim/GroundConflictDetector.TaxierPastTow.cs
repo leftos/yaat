@@ -14,20 +14,8 @@ namespace Yaat.Sim;
 /// </summary>
 public static partial class GroundConflictDetector
 {
-    /// <summary>How far apart the taxier's path is sampled, feet.</summary>
-    private const double TaxierSweepStepFt = 5.0;
-
-    /// <summary>How far ahead along its route the taxier's path is swept, feet.</summary>
-    private const double TaxierSweepLookAheadFt = 800.0;
-
-    /// <summary>How far apart a turn (an arc, or a pivot where the route leaves the taxier's heading) is sampled, degrees.</summary>
-    private const double TaxierTurnSampleDeg = 5.0;
-
     /// <summary>A heading change past this, degrees, along the taxier's path is the start of its turn.</summary>
     private const double TaxierTurnStartDeg = 2.0;
-
-    /// <summary>How far apart the tow's remaining path is sampled, feet; its end pose is always included.</summary>
-    private const double TowPoseStepFt = 10.0;
 
     /// <summary>A taxier faster than this, knots, is rolling: one rolling inside its turn is never braked by this rule.</summary>
     internal const double TaxierRollingKts = 0.5;
@@ -40,9 +28,6 @@ public static partial class GroundConflictDetector
 
     /// <summary>A margin over both reaches for the widest pair's floor, feet, in the pair's reach test.</summary>
     private const double TaxierReachMarginFt = 50.0;
-
-    /// <summary>How many points along the current fillet are tried for the one nearest the aircraft.</summary>
-    private const int FilletNearestSteps = 40;
 
     /// <summary>
     /// The hold each taxier takes for each tug move in the <see cref="ApplySpeedLimits"/> pass in flight (null: none), keyed by
@@ -71,9 +56,6 @@ public static partial class GroundConflictDetector
     /// clear of the tow's path does; a taxier kept held inside the floor leaves the tow its normal limits against it.
     /// </summary>
     private readonly record struct TaxierHold((double Limit, string Reason, double? RoomFt, StopClosure Closure) Limit, bool LiftsTow);
-
-    /// <summary>The tow's poses the taxier is judged against, whether a tug leads its nose there, and the length of path left, feet.</summary>
-    private readonly record struct TowPoses(IReadOnlyList<PushbackPose> Poses, bool TowedNoseFirst, double RemainingFt);
 
     /// <summary>Opens the pass's taxier-past-tow state.</summary>
     private static void OpenTaxierPastTowPass()
@@ -255,13 +237,13 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static TaxierHold? ComputeTaxierHold(AircraftState taxier, AircraftState tow, Action<string>? diagnosticLog)
     {
-        if ((TaxierRouteOf(taxier) is not { } taxi) || (TowPosesOf(tow) is not { } towPoses) || IsOutOfTaxierReach(taxier, tow, towPoses))
+        if ((TaxierRouteOf(taxier) is not { } taxi) || (TowSweep(tow) is not { } towSweep) || IsOutOfTaxierReach(taxier, tow, towSweep))
         {
             return null;
         }
 
-        List<(PushbackPose Pose, double AlongFt)> path = TaxierPathAhead(taxier, taxi.Phase, taxi.Route);
-        if (FirstTaxierFoul(taxier, path, tow, towPoses) is not { } foulIndex)
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierAheadSweep(taxier, taxi.Phase, taxi.Route).Path;
+        if (FirstTaxierFoul(taxier, path, tow, towSweep) is not { } foulIndex)
         {
             return null;
         }
@@ -301,8 +283,8 @@ public static partial class GroundConflictDetector
             return false;
         }
 
-        List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, taxi.Phase, taxi.Route);
-        var parkedPose = new TowPoses([new PushbackPose(parked.Position, parked.TrueHeading.Degrees)], TowedNoseFirst: false, 0.0);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutSweep(taxier, taxi.Phase, taxi.Route).Path;
+        RemainingSweep parkedPose = RestingSweep(new PushbackPose(parked.Position, parked.TrueHeading.Degrees));
         if (FirstTaxierFoul(taxier, path, parked, parkedPose) is not null)
         {
             diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn fouls, keeping the closing hold");
@@ -315,12 +297,12 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Whether <paramref name="taxier"/> turns about past <paramref name="parked"/>: the obstacle is parked or held at rest and no
-    /// tow the taxier-past-tow rule judges (<see cref="TowPosesOf"/>), and it lies under 90° off the taxier's heading but 90° or
+    /// tow the taxier-past-tow rule judges (<see cref="TowSweep"/>), and it lies under 90° off the taxier's heading but 90° or
     /// more off the direction its route leads (<see cref="ClosingDirectionDeg"/>).
     /// </summary>
     private static bool IsTurnAboutPastParked(AircraftState taxier, AircraftState parked)
     {
-        if (!IsParkedOrHeld(parked) || (TowPosesOf(parked) is not null) || (ClosingDirectionDeg(taxier) is not { } routeDeg))
+        if (!IsParkedOrHeld(parked) || (TowSweep(parked) is not null) || (ClosingDirectionDeg(taxier) is not { } routeDeg))
         {
             return false;
         }
@@ -347,13 +329,13 @@ public static partial class GroundConflictDetector
     /// Whether the pair is too far apart for the taxier's sweep to reach any of the tow's poses: farther than the look-ahead,
     /// the tow's remaining path, both outlines' reach and the floor together.
     /// </summary>
-    private static bool IsOutOfTaxierReach(AircraftState taxier, AircraftState tow, TowPoses towPoses)
+    private static bool IsOutOfTaxierReach(AircraftState taxier, AircraftState tow, RemainingSweep towSweep)
     {
         double reachFt =
             TaxierSweepLookAheadFt
-            + towPoses.RemainingFt
+            + towSweep.RemainingFt
             + GroundOutlineSize.Of(AircraftFootprint.FromType(taxier.AircraftType), towedNoseFirst: false).ReachFt
-            + GroundOutlineSize.Of(AircraftFootprint.FromType(tow.AircraftType), towPoses.TowedNoseFirst).ReachFt
+            + GroundOutlineSize.Of(AircraftFootprint.FromType(tow.AircraftType), towSweep.TowedNoseFirst).ReachFt
             + TaxierReachMarginFt;
         return (GeoMath.DistanceNm(taxier.Position, tow.Position) * FtPerNm) > reachFt;
     }
@@ -371,69 +353,34 @@ public static partial class GroundConflictDetector
         taxier.Targets.DesiredDecelRate ?? CategoryPerformance.TaxiDecelRate(AircraftCategorization.Categorize(taxier.AircraftType));
 
     /// <summary>
-    /// The poses of <paramref name="tow"/> a taxier is judged against: where it stands and the rest of its path to its end,
-    /// end pose included, while its tug move is active (a pull or a push, moving or stopped partway); where it rests once a
-    /// completed tow has left it at rest; null for any other aircraft, a push still waiting on its stand included.
-    /// </summary>
-    private static TowPoses? TowPosesOf(AircraftState tow)
-    {
-        // A push still waiting on its stand is a parked aircraft to everyone else, judged as one.
-        if (StandPresence.IsParkedOnStandForOthers(tow))
-        {
-            return null;
-        }
-
-        var here = new PushbackPose(tow.Position, tow.TrueHeading.Degrees);
-        if (tow.Phases?.CurrentPhase is PushbackPhase { Status: PhaseStatus.Active } tugMove)
-        {
-            IReadOnlyList<(PushbackPose Pose, double AlongFt)> remaining = tugMove.RemainingPath(tow, TugRunContinuation(tow));
-            List<PushbackPose> poses = [here];
-            double nextFt = TowPoseStepFt;
-            foreach ((PushbackPose pose, double alongFt) in remaining)
-            {
-                if (alongFt >= nextFt)
-                {
-                    poses.Add(pose);
-                    nextFt = alongFt + TowPoseStepFt;
-                }
-            }
-
-            if (remaining.Count > 0)
-            {
-                poses.Add(remaining[^1].Pose);
-            }
-
-            double remainingFt = remaining.Count > 0 ? remaining[^1].AlongFt : 0.0;
-            return new TowPoses(poses, tugMove.Kind == PushbackLegKind.Pull, remainingFt);
-        }
-
-        return ((tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase) && IsAtRest(tow)) ? new TowPoses([here], TowedNoseFirst: false, 0.0) : null;
-    }
-
-    /// <summary>
     /// The index of the first sample of <paramref name="path"/> where the taxier's outline comes within the pair's floor
     /// (<see cref="GroundOutlineSweep.FloorFt"/> at the full buffer, not anchored to where the taxier stands) of any of the
     /// tow's poses; null when the whole path keeps it.
     /// </summary>
-    private static int? FirstTaxierFoul(AircraftState taxier, List<(PushbackPose Pose, double AlongFt)> path, AircraftState tow, TowPoses towPoses)
+    private static int? FirstTaxierFoul(
+        AircraftState taxier,
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        AircraftState tow,
+        RemainingSweep towSweep
+    )
     {
         var taxierFootprint = AircraftFootprint.FromType(taxier.AircraftType);
         var towFootprint = AircraftFootprint.FromType(tow.AircraftType);
         var taxierSize = GroundOutlineSize.Of(taxierFootprint, towedNoseFirst: false);
-        var towSize = GroundOutlineSize.Of(towFootprint, towPoses.TowedNoseFirst);
+        var towSize = GroundOutlineSize.Of(towFootprint, towSweep.TowedNoseFirst);
         double bufferFt = GroundOutlineSweep.PairWingtipBufferFt(taxierSize.DesignGroup, towSize.DesignGroup);
         double floorFt = GroundOutlineSweep.FloorFt(double.MaxValue, bufferFt);
         double reachFt = taxierSize.ReachFt + towSize.ReachFt + floorFt;
         for (int i = 0; i < path.Count; i++)
         {
-            foreach (PushbackPose towPose in towPoses.Poses)
+            foreach (PushbackPose towPose in towSweep.Poses)
             {
                 if ((GeoMath.DistanceNm(path[i].Pose.Position, towPose.Position) * FtPerNm) >= reachFt)
                 {
                     continue;
                 }
 
-                double clearanceFt = GroundOutline.ClearanceBetween(towPose, towFootprint, towPoses.TowedNoseFirst, path[i].Pose, taxierFootprint);
+                double clearanceFt = GroundOutline.ClearanceBetween(towPose, towFootprint, towSweep.TowedNoseFirst, path[i].Pose, taxierFootprint);
                 if (clearanceFt < floorFt)
                 {
                     return i;
@@ -448,183 +395,21 @@ public static partial class GroundConflictDetector
     /// How far along <paramref name="path"/> the taxier's heading first changes by more than <see cref="TaxierTurnStartDeg"/>,
     /// feet.
     /// </summary>
-    private static double TurnStartAlongFt(AircraftState taxier, List<(PushbackPose Pose, double AlongFt)> path)
+    private static double TurnStartAlongFt(AircraftState taxier, IReadOnlyList<(PushbackPose Pose, double AlongFt)> path)
     {
         double headingDeg = taxier.TrueHeading.Degrees;
         double previousFt = 0.0;
-        foreach ((PushbackPose pose, double alongFt) in path)
+        for (int i = 0; i < path.Count; i++)
         {
-            if (Math.Abs(GeoMath.SignedBearingDifference(headingDeg, pose.NoseTrueDeg)) > TaxierTurnStartDeg)
+            if (Math.Abs(GeoMath.SignedBearingDifference(headingDeg, path[i].Pose.NoseTrueDeg)) > TaxierTurnStartDeg)
             {
                 return previousFt;
             }
 
-            previousFt = alongFt;
+            previousFt = path[i].AlongFt;
         }
 
         return double.MaxValue;
-    }
-
-    /// <summary>
-    /// The taxier's poses ahead, each with how far along it sits, feet, out to <see cref="TaxierSweepLookAheadFt"/>: where it
-    /// stands, the rest of the slow turn its navigator plays (from the sweep already reached), or a turn in place onto the route
-    /// where the route leaves its heading, then its route's segments, straights and fillets, from the current one on (the
-    /// current fillet from its point nearest the aircraft), so no pose behind the aircraft counts.
-    /// </summary>
-    private static List<(PushbackPose Pose, double AlongFt)> TaxierPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
-    {
-        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
-        if (phase.Navigator.CurrentSlowTurn is { } turn)
-        {
-            AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
-        }
-
-        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
-        {
-            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
-        }
-
-        return path;
-    }
-
-    /// <summary>
-    /// The poses the turn-about release (<see cref="TaxierTurnAboutClearsParked"/>) judges, each with how far along it sits,
-    /// feet: the path the navigator will fly, in the order it flies it. Where the taxier stands; the brake leg a rolling
-    /// taxier holds straight before its turn about (<see cref="GroundNavigator.TurnAboutBrake"/>); the rest of the slow turn
-    /// now current (a turn about's jog, or its reversal alone), from its start when the brake leg plays first; the reversal
-    /// arc waiting behind the jog (<see cref="GroundNavigator.PendingTurnAboutArc"/>); then the route's segments as
-    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>.
-    /// </summary>
-    private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
-    {
-        GroundNavigator navigator = phase.Navigator;
-        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
-        if (navigator.TurnAboutBrake is { } brake)
-        {
-            AddStraightTo(path, brake.EndPoint);
-        }
-
-        if (navigator.CurrentSlowTurn is { } turn)
-        {
-            AddSlowTurn(path, turn, (navigator.TurnAboutBrake is null) ? SweptSoFarDeg(turn, taxier.Position) : 0.0);
-        }
-
-        if (navigator.PendingTurnAboutArc is { } reversal)
-        {
-            AddSlowTurn(path, reversal, 0.0);
-        }
-
-        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
-        {
-            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
-        }
-
-        return path;
-    }
-
-    /// <summary>How much of <paramref name="turn"/> the aircraft at <paramref name="position"/> has already swept, degrees.</summary>
-    private static double SweptSoFarDeg(PathPrimitiveSlowTurn turn, LatLon position)
-    {
-        double bearingDeg = GeoMath.BearingTo(new LatLon(turn.CenterLat, turn.CenterLon), position);
-        double turnedDeg = turn.RightTurn ? (bearingDeg - turn.StartBearingFromCenterDeg) : (turn.StartBearingFromCenterDeg - bearingDeg);
-        double sweptDeg = ((turnedDeg % 360.0) + 360.0) % 360.0;
-        return (sweptDeg > turn.SweepDeg) ? 0.0 : sweptDeg;
-    }
-
-    /// <summary>
-    /// Appends the rest of a slow turn's poses, from <paramref name="fromDeg"/> of sweep on, every
-    /// <see cref="TaxierTurnSampleDeg"/>.
-    /// </summary>
-    private static void AddSlowTurn(List<(PushbackPose Pose, double AlongFt)> path, PathPrimitiveSlowTurn turn, double fromDeg)
-    {
-        double leftDeg = turn.SweepDeg - fromDeg;
-        int steps = Math.Max(1, (int)Math.Ceiling(leftDeg / TaxierTurnSampleDeg));
-        double startFt = path[^1].AlongFt;
-        for (int step = 1; step <= steps; step++)
-        {
-            double aheadDeg = leftDeg * step / steps;
-            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, fromDeg + aheadDeg);
-            path.Add((new PushbackPose(position, headingDeg), startFt + (turn.RadiusFt * aheadDeg * Math.PI / 180.0)));
-        }
-    }
-
-    /// <summary>
-    /// Appends one route segment's poses from where the path has got to: a fillet along its curve (from its point nearest the
-    /// last pose when <paramref name="fromNearest"/>), a straight from the last pose to its end node, turning in place first when
-    /// the straight leaves the last pose's heading.
-    /// </summary>
-    private static void AddSegment(List<(PushbackPose Pose, double AlongFt)> path, PathPrimitive primitive, bool fromNearest)
-    {
-        if (primitive is PathPrimitiveBezier bezier)
-        {
-            double fromT = fromNearest ? NearestT(bezier.Curve, path[^1].Pose.Position) : 0.0;
-            double lengthFt = bezier.LengthFt * (1.0 - fromT);
-            int steps = Math.Max(1, (int)Math.Ceiling(lengthFt / TaxierSweepStepFt));
-            double startFt = path[^1].AlongFt;
-            for (int step = 1; step <= steps; step++)
-            {
-                double t = fromT + ((1.0 - fromT) * step / steps);
-                (double lat, double lon) = bezier.Curve.Evaluate(t);
-                path.Add((new PushbackPose(new LatLon(lat, lon), bezier.Curve.TangentBearing(t)), startFt + (lengthFt * step / steps)));
-            }
-
-            return;
-        }
-
-        if (primitive is PathPrimitiveStraight straight)
-        {
-            AddStraightTo(path, new LatLon(straight.ToLat, straight.ToLon));
-        }
-    }
-
-    /// <summary>
-    /// The curve parameter of the point of <paramref name="curve"/> nearest <paramref name="position"/>, to
-    /// 1/<see cref="FilletNearestSteps"/>.
-    /// </summary>
-    private static double NearestT(CubicBezier curve, LatLon position)
-    {
-        double bestT = 0.0;
-        double bestNm = double.MaxValue;
-        for (int step = 0; step <= FilletNearestSteps; step++)
-        {
-            double t = (double)step / FilletNearestSteps;
-            (double lat, double lon) = curve.Evaluate(t);
-            double distNm = GeoMath.DistanceNm(position, new LatLon(lat, lon));
-            if (distNm < bestNm)
-            {
-                bestNm = distNm;
-                bestT = t;
-            }
-        }
-
-        return bestT;
-    }
-
-    /// <summary>Appends a straight from the last pose to <paramref name="end"/>, with a turn in place first onto its bearing.</summary>
-    private static void AddStraightTo(List<(PushbackPose Pose, double AlongFt)> path, LatLon end)
-    {
-        (PushbackPose from, double startFt) = path[^1];
-        double lengthFt = GeoMath.DistanceNm(from.Position, end) * FtPerNm;
-        if (lengthFt < TaxierSweepStepFt)
-        {
-            return;
-        }
-
-        double bearingDeg = GeoMath.BearingTo(from.Position, end);
-        double offDeg = GeoMath.SignedBearingDifference(from.NoseTrueDeg, bearingDeg);
-        int pivotSteps = (int)Math.Ceiling(Math.Abs(offDeg) / TaxierTurnSampleDeg);
-        for (int step = 1; step <= pivotSteps; step++)
-        {
-            path.Add((new PushbackPose(from.Position, from.NoseTrueDeg + (offDeg * step / pivotSteps)), startFt));
-        }
-
-        int steps = (int)Math.Ceiling(lengthFt / TaxierSweepStepFt);
-        for (int step = 1; step <= steps; step++)
-        {
-            double fraction = (double)step / steps;
-            LatLon position = GeoMath.ProjectPointRaw(from.Position, bearingDeg, lengthFt * fraction / FtPerNm);
-            path.Add((new PushbackPose(position, bearingDeg), startFt + (lengthFt * fraction)));
-        }
     }
 
     /// <summary>

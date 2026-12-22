@@ -251,11 +251,11 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static bool TowFoulsPushPath(AircraftState pusher, PushStandWaitPath path, AircraftState other, PushbackPhase otherPush)
     {
-        PushStandWaitPath towPath = PushStandWaitPathOf(other, otherPush, TowMovesOwed(other, otherPush));
-        for (int i = 0; i < towPath.Traces.Count; i++)
+        IReadOnlyList<TugMoveTrace> traces = PushStandWaitSweep(other, otherPush, TowMovesOwed(other, otherPush)).Traces;
+        for (int i = 0; i < traces.Count; i++)
         {
-            IReadOnlyList<PushbackPose> samples = towPath.Traces[i].Samples;
-            bool pulled = towPath.Traces[i].Move.Kind == PushbackLegKind.Pull;
+            IReadOnlyList<PushbackPose> samples = traces[i].Samples;
+            bool pulled = traces[i].Move.Kind == PushbackLegKind.Pull;
             for (int j = (i == 0) ? 1 : 0; j < samples.Count; j++)
             {
                 if (FoulsPushPath(pusher, path, other, new JudgedPose(samples[j], pulled), useRow: false))
@@ -399,38 +399,6 @@ public static partial class GroundConflictDetector
         }
 
         return samples;
-    }
-
-    /// <summary>
-    /// The whole path of a push, or of a tow a push waits for (<see cref="TowFoulsPushPath"/>), from its live pose:
-    /// <paramref name="moves"/>, reversals included, simulated as the planner simulates them (<see cref="TugKinematics.Simulate"/>),
-    /// for a push every move it has left (<see cref="QueuedTugMoves"/>) and for a tow the moves it still owes
-    /// (<see cref="TowMovesOwed"/>). Kept while its pose and moves stay the same.
-    /// </summary>
-    private static PushStandWaitPath PushStandWaitPathOf(AircraftState pusher, PushbackPhase push, IReadOnlyList<TugMove> moves)
-    {
-        var pose = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees);
-        if (
-            PushStandWaitPaths.TryGetValue(push, out PushStandWaitPath? cached)
-            && (cached.Pose == pose)
-            && cached.Moves.SequenceEqual(moves)
-            && string.Equals(cached.AircraftType, pusher.AircraftType, StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return cached;
-        }
-
-        var footprint = AircraftFootprint.FromType(pusher.AircraftType);
-        var path = new PushStandWaitPath
-        {
-            Pose = pose,
-            Moves = moves,
-            Traces = TugKinematics.Simulate(pose, moves, footprint, TugMovePlanner.StepFt).Moves,
-            Footprint = footprint,
-            AircraftType = pusher.AircraftType,
-        };
-        PushStandWaitPaths.AddOrUpdate(push, path);
-        return path;
     }
 
     /// <summary>The move the aircraft's current tug phase flies and those of every tug phase queued straight behind it, in order.</summary>

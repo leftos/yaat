@@ -1,0 +1,358 @@
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+
+namespace Yaat.Sim;
+
+/// <summary>
+/// The adapters that build an aircraft's <see cref="RemainingSweep"/> from the source the detector reads its path from, each
+/// sampled as that source samples it: a taxier's path ahead (<see cref="TaxierAheadSweep"/>, <see cref="TaxierTurnAboutSweep"/>),
+/// a tug move's remaining run (<see cref="TugMoveRemainingSweep"/>), a tow's poses (<see cref="TowSweep"/>), a pose at rest
+/// (<see cref="RestingSweep"/>) and a push waiting on its stand (<see cref="PushStandWaitSweep"/>). Each is built only where its
+/// path is read, never once per aircraft per pass: <see cref="PushbackPhase.RemainingPath"/> moves an anchor the snapshot keeps.
+/// </summary>
+public static partial class GroundConflictDetector
+{
+    /// <summary>How far apart the taxier's path is sampled, feet.</summary>
+    private const double TaxierSweepStepFt = 5.0;
+
+    /// <summary>How far ahead along its route the taxier's path is swept, feet.</summary>
+    private const double TaxierSweepLookAheadFt = 800.0;
+
+    /// <summary>How far apart a turn (an arc, or a pivot where the route leaves the taxier's heading) is sampled, degrees.</summary>
+    private const double TaxierTurnSampleDeg = 5.0;
+
+    /// <summary>How far apart the tow's remaining path is sampled, feet; its end pose is always included.</summary>
+    private const double TowPoseStepFt = 10.0;
+
+    /// <summary>How many points along the current fillet are tried for the one nearest the aircraft.</summary>
+    private const int FilletNearestSteps = 40;
+
+    /// <summary>The sweep of a taxier's path ahead (<see cref="TaxierPathAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>.</summary>
+    /// <param name="taxier">The taxiing aircraft.</param>
+    /// <param name="phase">Its taxi phase.</param>
+    /// <param name="route">The route it taxies.</param>
+    /// <returns>Its path ahead.</returns>
+    internal static RemainingSweep TaxierAheadSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        List<(PushbackPose Pose, double AlongFt)> path = TaxierPathAhead(taxier, phase, route);
+        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt);
+    }
+
+    /// <summary>
+    /// The sweep of a taxier turning about (<see cref="TaxierTurnAboutPathAhead"/>): its brake leg, jog and reversal arc, then its
+    /// route out to <see cref="TaxierSweepLookAheadFt"/>.
+    /// </summary>
+    /// <param name="taxier">The taxiing aircraft.</param>
+    /// <param name="phase">Its taxi phase.</param>
+    /// <param name="route">The route it taxies.</param>
+    /// <returns>Its path ahead, the turn about first.</returns>
+    internal static RemainingSweep TaxierTurnAboutSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, phase, route);
+        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt);
+    }
+
+    /// <summary>
+    /// The sweep of a running tug move: the rest of its move and of the run the tug goes straight on into
+    /// (<see cref="PushbackPhase.RemainingPath"/>, <see cref="TugRunContinuation"/>), its tug ahead of the nose on a pull.
+    /// </summary>
+    /// <param name="mover">The towed aircraft.</param>
+    /// <param name="tugMove">Its running tug move.</param>
+    /// <returns>Its remaining run.</returns>
+    internal static RemainingSweep TugMoveRemainingSweep(AircraftState mover, PushbackPhase tugMove)
+    {
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = tugMove.RemainingPath(mover, TugRunContinuation(mover));
+        return new RemainingSweep(path, [], [], tugMove.Kind == PushbackLegKind.Pull, path[^1].AlongFt);
+    }
+
+    /// <summary>
+    /// The sweep of <paramref name="tow"/> a taxier is judged against: while its tug move is active (a pull or a push, moving or
+    /// stopped partway), its remaining run with its poses where it stands, along the rest of its path every
+    /// <see cref="TowPoseStepFt"/> and at its end (duplicates kept); once a completed tow has left it at rest, the one pose where
+    /// it rests (<see cref="RestingSweep"/>); null for any other aircraft, a push still waiting on its stand included.
+    /// </summary>
+    /// <param name="tow">The aircraft a taxier may have to wait for.</param>
+    /// <returns>The tow's sweep, or null when it is no tow to the taxier.</returns>
+    internal static RemainingSweep? TowSweep(AircraftState tow)
+    {
+        // A push still waiting on its stand is a parked aircraft to everyone else, judged as one.
+        if (StandPresence.IsParkedOnStandForOthers(tow))
+        {
+            return null;
+        }
+
+        var here = new PushbackPose(tow.Position, tow.TrueHeading.Degrees);
+        if (tow.Phases?.CurrentPhase is PushbackPhase { Status: PhaseStatus.Active } tugMove)
+        {
+            IReadOnlyList<(PushbackPose Pose, double AlongFt)> remaining = tugMove.RemainingPath(tow, TugRunContinuation(tow));
+            List<PushbackPose> poses = ThinnedTowPoses(here, remaining);
+            double remainingFt = remaining.Count > 0 ? remaining[^1].AlongFt : 0.0;
+            return new RemainingSweep(remaining, poses, [], tugMove.Kind == PushbackLegKind.Pull, remainingFt);
+        }
+
+        return ((tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase) && IsAtRest(tow)) ? RestingSweep(here) : null;
+    }
+
+    /// <summary>
+    /// A tow's poses along <paramref name="remaining"/>: <paramref name="here"/>, then a pose every <see cref="TowPoseStepFt"/>
+    /// along the path, then its end pose (duplicates kept).
+    /// </summary>
+    private static List<PushbackPose> ThinnedTowPoses(PushbackPose here, IReadOnlyList<(PushbackPose Pose, double AlongFt)> remaining)
+    {
+        List<PushbackPose> poses = [here];
+        double nextFt = TowPoseStepFt;
+        foreach ((PushbackPose pose, double alongFt) in remaining)
+        {
+            if (alongFt >= nextFt)
+            {
+                poses.Add(pose);
+                nextFt = alongFt + TowPoseStepFt;
+            }
+        }
+
+        if (remaining.Count > 0)
+        {
+            poses.Add(remaining[^1].Pose);
+        }
+
+        return poses;
+    }
+
+    /// <summary>The sweep of an aircraft at rest: its one pose, no tug ahead of its nose, no path left.</summary>
+    private static RemainingSweep RestingSweep(PushbackPose pose) => new([], [pose], [], TowedNoseFirst: false, 0.0);
+
+    /// <summary>
+    /// The sweep of a push waiting on its stand, or of a tow a push waits for: the traces of <paramref name="moves"/> simulated
+    /// from its live pose (<see cref="PushStandWaitPathOf"/>), kept as they are and kept while its pose and moves stay the same.
+    /// </summary>
+    /// <param name="pusher">The towed aircraft.</param>
+    /// <param name="push">Its tug phase, the key its simulated path is kept by.</param>
+    /// <param name="moves">The moves it has left, in order.</param>
+    /// <returns>Its traces.</returns>
+    internal static RemainingSweep PushStandWaitSweep(AircraftState pusher, PushbackPhase push, IReadOnlyList<TugMove> moves) =>
+        new([], [], PushStandWaitPathOf(pusher, push, moves).Traces, TowedNoseFirst: false, 0.0);
+
+    /// <summary>
+    /// The taxier's poses ahead, each with how far along it sits, feet, out to <see cref="TaxierSweepLookAheadFt"/>: where it
+    /// stands, the rest of the slow turn its navigator plays (from the sweep already reached), or a turn in place onto the route
+    /// where the route leaves its heading, then its route's segments, straights and fillets, from the current one on (the
+    /// current fillet from its point nearest the aircraft), so no pose behind the aircraft counts.
+    /// </summary>
+    private static List<(PushbackPose Pose, double AlongFt)> TaxierPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
+        if (phase.Navigator.CurrentSlowTurn is { } turn)
+        {
+            AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
+        }
+
+        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
+        {
+            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// The poses the turn-about release (<see cref="TaxierTurnAboutClearsParked"/>) judges, each with how far along it sits,
+    /// feet: the path the navigator will fly, in the order it flies it. Where the taxier stands; the brake leg a rolling
+    /// taxier holds straight before its turn about (<see cref="GroundNavigator.TurnAboutBrake"/>); the rest of the slow turn
+    /// now current (a turn about's jog, or its reversal alone), from its start when the brake leg plays first; the reversal
+    /// arc waiting behind the jog (<see cref="GroundNavigator.PendingTurnAboutArc"/>); then the route's segments as
+    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>.
+    /// </summary>
+    private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        GroundNavigator navigator = phase.Navigator;
+        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
+        if (navigator.TurnAboutBrake is { } brake)
+        {
+            AddStraightTo(path, brake.EndPoint);
+        }
+
+        if (navigator.CurrentSlowTurn is { } turn)
+        {
+            AddSlowTurn(path, turn, (navigator.TurnAboutBrake is null) ? SweptSoFarDeg(turn, taxier.Position) : 0.0);
+        }
+
+        if (navigator.PendingTurnAboutArc is { } reversal)
+        {
+            AddSlowTurn(path, reversal, 0.0);
+        }
+
+        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
+        {
+            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
+        }
+
+        return path;
+    }
+
+    /// <summary>How much of <paramref name="turn"/> the aircraft at <paramref name="position"/> has already swept, degrees.</summary>
+    private static double SweptSoFarDeg(PathPrimitiveSlowTurn turn, LatLon position)
+    {
+        double bearingDeg = GeoMath.BearingTo(new LatLon(turn.CenterLat, turn.CenterLon), position);
+        double turnedDeg = turn.RightTurn ? (bearingDeg - turn.StartBearingFromCenterDeg) : (turn.StartBearingFromCenterDeg - bearingDeg);
+        double sweptDeg = ((turnedDeg % 360.0) + 360.0) % 360.0;
+        return (sweptDeg > turn.SweepDeg) ? 0.0 : sweptDeg;
+    }
+
+    /// <summary>
+    /// Appends the rest of a slow turn's poses, from <paramref name="fromDeg"/> of sweep on, every
+    /// <see cref="TaxierTurnSampleDeg"/>.
+    /// </summary>
+    private static void AddSlowTurn(List<(PushbackPose Pose, double AlongFt)> path, PathPrimitiveSlowTurn turn, double fromDeg)
+    {
+        double leftDeg = turn.SweepDeg - fromDeg;
+        int steps = Math.Max(1, (int)Math.Ceiling(leftDeg / TaxierTurnSampleDeg));
+        double startFt = path[^1].AlongFt;
+        for (int step = 1; step <= steps; step++)
+        {
+            double aheadDeg = leftDeg * step / steps;
+            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, fromDeg + aheadDeg);
+            path.Add((new PushbackPose(position, headingDeg), startFt + (turn.RadiusFt * aheadDeg * Math.PI / 180.0)));
+        }
+    }
+
+    /// <summary>
+    /// Appends one route segment's poses from where the path has got to: a fillet along its curve (from its point nearest the
+    /// last pose when <paramref name="fromNearest"/>), a straight from the last pose to its end node, turning in place first when
+    /// the straight leaves the last pose's heading.
+    /// </summary>
+    private static void AddSegment(List<(PushbackPose Pose, double AlongFt)> path, PathPrimitive primitive, bool fromNearest)
+    {
+        if (primitive is PathPrimitiveBezier bezier)
+        {
+            double fromT = fromNearest ? NearestT(bezier.Curve, path[^1].Pose.Position) : 0.0;
+            double lengthFt = bezier.LengthFt * (1.0 - fromT);
+            int steps = Math.Max(1, (int)Math.Ceiling(lengthFt / TaxierSweepStepFt));
+            double startFt = path[^1].AlongFt;
+            for (int step = 1; step <= steps; step++)
+            {
+                double t = fromT + ((1.0 - fromT) * step / steps);
+                (double lat, double lon) = bezier.Curve.Evaluate(t);
+                path.Add((new PushbackPose(new LatLon(lat, lon), bezier.Curve.TangentBearing(t)), startFt + (lengthFt * step / steps)));
+            }
+
+            return;
+        }
+
+        if (primitive is PathPrimitiveStraight straight)
+        {
+            AddStraightTo(path, new LatLon(straight.ToLat, straight.ToLon));
+        }
+    }
+
+    /// <summary>
+    /// The curve parameter of the point of <paramref name="curve"/> nearest <paramref name="position"/>, to
+    /// 1/<see cref="FilletNearestSteps"/>.
+    /// </summary>
+    private static double NearestT(CubicBezier curve, LatLon position)
+    {
+        double bestT = 0.0;
+        double bestNm = double.MaxValue;
+        for (int step = 0; step <= FilletNearestSteps; step++)
+        {
+            double t = (double)step / FilletNearestSteps;
+            (double lat, double lon) = curve.Evaluate(t);
+            double distNm = GeoMath.DistanceNm(position, new LatLon(lat, lon));
+            if (distNm < bestNm)
+            {
+                bestNm = distNm;
+                bestT = t;
+            }
+        }
+
+        return bestT;
+    }
+
+    /// <summary>Appends a straight from the last pose to <paramref name="end"/>, with a turn in place first onto its bearing.</summary>
+    private static void AddStraightTo(List<(PushbackPose Pose, double AlongFt)> path, LatLon end)
+    {
+        (PushbackPose from, double startFt) = path[^1];
+        double lengthFt = GeoMath.DistanceNm(from.Position, end) * FtPerNm;
+        if (lengthFt < TaxierSweepStepFt)
+        {
+            return;
+        }
+
+        double bearingDeg = GeoMath.BearingTo(from.Position, end);
+        double offDeg = GeoMath.SignedBearingDifference(from.NoseTrueDeg, bearingDeg);
+        int pivotSteps = (int)Math.Ceiling(Math.Abs(offDeg) / TaxierTurnSampleDeg);
+        for (int step = 1; step <= pivotSteps; step++)
+        {
+            path.Add((new PushbackPose(from.Position, from.NoseTrueDeg + (offDeg * step / pivotSteps)), startFt));
+        }
+
+        int steps = (int)Math.Ceiling(lengthFt / TaxierSweepStepFt);
+        for (int step = 1; step <= steps; step++)
+        {
+            double fraction = (double)step / steps;
+            LatLon position = GeoMath.ProjectPointRaw(from.Position, bearingDeg, lengthFt * fraction / FtPerNm);
+            path.Add((new PushbackPose(position, bearingDeg), startFt + (lengthFt * fraction)));
+        }
+    }
+
+    /// <summary>
+    /// The rest of the run the tug goes straight on into after the move it is flying
+    /// (<see cref="PushbackPhase.RunContinuation"/>). Every move of the run is the kind the current one is, which is
+    /// what lets the sweep judge them all on the one <see cref="GroundOutlineSize"/>.
+    ///
+    /// <para>Sweeping the run rather than the move is what gives the tug room to brake: a neighbour the next move walks
+    /// into is invisible while <see cref="PushbackPhase.RemainingPath"/> covers this move alone, and by the time that
+    /// move starts the tow is already carrying its commanded speed into it.</para>
+    ///
+    /// <para>Built once per mover per <see cref="ApplySpeedLimits"/> pass (<see cref="_tugRunContinuations"/>): the run
+    /// is a property of the mover alone and cannot change inside a pass, and the outline sweep asks for it on every
+    /// obstacle the mover is measured against.</para>
+    /// </summary>
+    private static IReadOnlyList<TugMove> TugRunContinuation(AircraftState mover)
+    {
+        if (_tugRunContinuations is not { } cache)
+        {
+            return PushbackPhase.RunContinuation(mover);
+        }
+
+        if (!cache.TryGetValue(mover, out IReadOnlyList<TugMove>? cached))
+        {
+            cached = PushbackPhase.RunContinuation(mover);
+            cache[mover] = cached;
+        }
+
+        return cached;
+    }
+
+    /// <summary>
+    /// The whole path of a push, or of a tow a push waits for (<see cref="TowFoulsPushPath"/>), from its live pose:
+    /// <paramref name="moves"/>, reversals included, simulated as the planner simulates them (<see cref="TugKinematics.Simulate"/>),
+    /// for a push every move it has left (<see cref="QueuedTugMoves"/>) and for a tow the moves it still owes
+    /// (<see cref="TowMovesOwed"/>). Kept while its pose and moves stay the same.
+    /// </summary>
+    private static PushStandWaitPath PushStandWaitPathOf(AircraftState pusher, PushbackPhase push, IReadOnlyList<TugMove> moves)
+    {
+        var pose = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees);
+        if (
+            PushStandWaitPaths.TryGetValue(push, out PushStandWaitPath? cached)
+            && (cached.Pose == pose)
+            && cached.Moves.SequenceEqual(moves)
+            && string.Equals(cached.AircraftType, pusher.AircraftType, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return cached;
+        }
+
+        var footprint = AircraftFootprint.FromType(pusher.AircraftType);
+        var path = new PushStandWaitPath
+        {
+            Pose = pose,
+            Moves = moves,
+            Traces = TugKinematics.Simulate(pose, moves, footprint, TugMovePlanner.StepFt).Moves,
+            Footprint = footprint,
+            AircraftType = pusher.AircraftType,
+        };
+        PushStandWaitPaths.AddOrUpdate(push, path);
+        return path;
+    }
+}
