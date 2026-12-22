@@ -732,7 +732,7 @@ public static class TugMovePlanner
     public const double FarFacingJunctionFt = 1500.0;
 
     /// <summary>The simulation step every candidate is flown with, feet.</summary>
-    internal const double StepFt = 1.0;
+    internal const double StepFt = TugKinematics.GridStepFt;
 
     // PUSH $spot pull-forward: clamp(factor × fuselage length, min, max) ft behind the stop point. Aviation-reviewed.
     private const double SpotPullForwardFactor = 0.75;

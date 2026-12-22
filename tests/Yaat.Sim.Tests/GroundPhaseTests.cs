@@ -245,6 +245,23 @@ public class GroundPhaseTests
         return (false, ticks);
     }
 
+    /// <summary>
+    /// The nose turned no more than the arc of radius <paramref name="radiusFt"/> through the tick's chord allows, plus a
+    /// floating-point epsilon: heading change over distance within 1/R.
+    /// </summary>
+    private static void AssertWithinArcCurvature(PushTick tick, double radiusFt)
+    {
+        double arcFt = 2.0 * radiusFt * Math.Asin(Math.Min(1.0, tick.MovedFt / (2.0 * radiusFt)));
+        double turnRad = tick.NoseTurnDeg * Math.PI / 180.0;
+        Assert.True(
+            turnRad <= (arcFt / radiusFt) + CurvatureEpsilonRad,
+            $"the nose turned {tick.NoseTurnDeg:F4}° over {tick.MovedFt:F3} ft, past 1/R = 1/{radiusFt:F1} ft"
+        );
+    }
+
+    /// <summary>Floating-point slack on a heading change, radians.</summary>
+    private const double CurvatureEpsilonRad = 1e-6;
+
     private static void AssertWithinCurvature(PushTick tick, double radiusFt)
     {
         double turnRad = tick.NoseTurnDeg * Math.PI / 180.0;
@@ -887,7 +904,16 @@ public class GroundPhaseTests
 
         Assert.True(run.Completed, "the turn never completed");
         Assert.All(run.Ticks, t => AssertWithinCurvature(t, radiusFt));
-        Assert.All(run.Ticks, t => Assert.True(t.PushGapDeg is <= 0.01, $"push heading {t.PushGapDeg:F2}° off the nose's reciprocal"));
+        // The tail leads along each step's arc: the push heading is the arc's chord, so it sits off the nose's reciprocal (the
+        // tangent at the step's end) by half the step's turn and no more.
+        Assert.All(
+            run.Ticks,
+            t =>
+                Assert.True(
+                    t.PushGapDeg is { } gap && (gap <= ((t.NoseTurnDeg / 2.0) + 0.01)),
+                    $"push heading {t.PushGapDeg:F2}° off the nose's reciprocal, past half the {t.NoseTurnDeg:F2}° step turn"
+                )
+        );
         Assert.True(new TrueHeading(90).AbsAngleTo(aircraft.TrueHeading) <= 0.5, $"ended with the nose on {aircraft.TrueHeading.Degrees:F1}°");
     }
 
@@ -1015,8 +1041,9 @@ public class GroundPhaseTests
     }
 
     /// <summary>
-    /// Pins: a push toward a point off its tail steers by curvature — a stopped aircraft does not rotate, and a moving
-    /// one turns no tighter than the routine radius — and ends on the point.
+    /// Pins: a push toward a point off its tail steers by curvature — every step, the first from rest included, turns the
+    /// nose no more than the distance it moved over the routine radius (the grid steers each step as an arc, so heading
+    /// change over distance stays within 1/R) — and ends on the point.
     /// </summary>
     [Fact]
     public void PushbackPhase_ToPoint_TurnsNoTighterThanTheRadius()
@@ -1029,8 +1056,7 @@ public class GroundPhaseTests
         (bool Completed, List<PushTick> Ticks) run = RunPush(aircraft, phase, ctx, 600);
 
         Assert.True(run.Completed, "the push never reached its point");
-        Assert.Equal(0.0, run.Ticks[0].NoseTurnDeg, 6);
-        Assert.All(run.Ticks, t => AssertWithinCurvature(t, radiusFt));
+        Assert.All(run.Ticks, t => AssertWithinArcCurvature(t, radiusFt));
         Assert.True(run.Ticks.Max(t => t.NoseTurnDeg) > 0.5, "the push never turned, so the bound proved nothing");
         Assert.True(GeoMath.DistanceNm(aircraft.Position, target) * GeoMath.FeetPerNm <= 3.0, "ended off the point");
     }

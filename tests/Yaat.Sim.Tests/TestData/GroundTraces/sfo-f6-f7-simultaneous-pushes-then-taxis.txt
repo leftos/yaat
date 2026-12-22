@@ -74,17 +74,17 @@ t=37 UAL301 Pushback limit=- yield=-
 t=37 UAL302 Holding After Pushback limit=- yield=-
 t=38 UAL301 Pushback limit=- yield=-
 t=38 UAL302 Holding After Pushback limit=- yield=-
-t=39 UAL301 Pushback limit=- yield=-
+t=39 UAL301 Pushback limit=4.65 yield=-
 t=39 UAL302 Holding After Pushback limit=- yield=-
-t=40 UAL301 Pushback limit=4.32 yield=-
+t=40 UAL301 Pushback limit=3.81 yield=-
 t=40 UAL302 Holding After Pushback limit=- yield=-
-t=41 UAL301 Pushback limit=3.38 yield=UAL302
+t=41 UAL301 Pushback limit=2.82 yield=UAL302
 t=41 UAL302 Holding After Pushback limit=- yield=-
-t=42 UAL301 Pushback limit=2.38 yield=UAL302
+t=42 UAL301 Pushback limit=1.82 yield=UAL302
 t=42 UAL302 Holding After Pushback limit=- yield=-
-t=43 UAL301 Pushback limit=1.38 yield=UAL302
+t=43 UAL301 Pushback limit=0.82 yield=UAL302
 t=43 UAL302 Holding After Pushback limit=- yield=-
-t=44 UAL301 Pushback limit=0.38 yield=UAL302
+t=44 UAL301 Pushback limit=0.00 yield=UAL302
 t=44 UAL302 Holding After Pushback limit=- yield=-
 t=45 UAL301 Pushback limit=0.00 yield=UAL302 warn=[UAL301 holding its push for UAL302]
 t=45 UAL302 Holding After Pushback limit=- yield=-
@@ -217,7 +217,7 @@ t=108 UAL302 Taxiing limit=0.00 yield=-
 t=109 UAL301 Taxiing limit=5.00 yield=UAL302
 t=109 UAL302 Taxiing limit=0.00 yield=-
 t=110 UAL301 Taxiing limit=5.00 yield=UAL302
-t=110 UAL302 Taxiing limit=5.00 yield=-
+t=110 UAL302 Taxiing limit=0.00 yield=-
 t=111 UAL301 Taxiing limit=5.00 yield=UAL302
 t=111 UAL302 Taxiing limit=5.00 yield=-
 t=112 UAL301 Taxiing limit=5.00 yield=UAL302
@@ -260,7 +260,7 @@ t=130 UAL301 Taxiing limit=0.00 yield=UAL302
 t=130 UAL302 Taxiing limit=- yield=-
 t=131 UAL301 Taxiing limit=0.00 yield=UAL302
 t=131 UAL302 Taxiing limit=- yield=-
-t=132 UAL301 Taxiing limit=5.00 yield=UAL302
+t=132 UAL301 Taxiing limit=0.00 yield=UAL302
 t=132 UAL302 Taxiing limit=- yield=-
 t=133 UAL301 Taxiing limit=5.00 yield=UAL302
 t=133 UAL302 Taxiing limit=- yield=-
@@ -282,13 +282,13 @@ t=141 UAL301 Taxiing limit=5.00 yield=UAL302
 t=141 UAL302 Taxiing limit=- yield=-
 t=142 UAL301 Taxiing limit=5.00 yield=UAL302
 t=142 UAL302 Taxiing limit=- yield=-
-t=143 UAL301 Taxiing limit=6.87 yield=-
+t=143 UAL301 Taxiing limit=6.24 yield=-
 t=143 UAL302 Taxiing limit=- yield=-
-t=144 UAL301 Taxiing limit=7.87 yield=-
+t=144 UAL301 Taxiing limit=7.24 yield=-
 t=144 UAL302 Taxiing limit=- yield=-
-t=145 UAL301 Taxiing limit=8.87 yield=-
+t=145 UAL301 Taxiing limit=8.24 yield=-
 t=145 UAL302 Taxiing limit=- yield=-
-t=146 UAL301 Taxiing limit=9.87 yield=-
+t=146 UAL301 Taxiing limit=9.24 yield=-
 t=146 UAL302 Taxiing limit=- yield=-
-t=147 UAL301 Taxiing limit=10.87 yield=-
+t=147 UAL301 Taxiing limit=10.24 yield=-
 t=147 UAL302 Taxiing limit=- yield=-

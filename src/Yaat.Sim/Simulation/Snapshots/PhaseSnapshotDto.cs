@@ -1322,6 +1322,30 @@ public sealed class PushbackPhaseDto : PhaseDto
     public bool ProgressCaptured { get; init; }
     public double ProgressMaxTravelDeviationDeg { get; init; }
 
+    /// <summary>
+    /// The direction of travel the move's path has reached, degrees true (<c>TugMoveProgress.TravelTrueDeg</c>): a pull's
+    /// nose is on the chord of the step it is flying, so its tangent is kept here. Optional — null before the move begins,
+    /// and a snapshot written before V64 restores it null, so the move reads its travel off the aircraft's nose until its
+    /// next tick records it, as it did before.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ProgressTravelTrueDeg { get; init; }
+
+    /// <summary>
+    /// The grid hand-off from the move before, which ran on into this one at speed (<c>PushbackPhase.HandOnTheGrid</c>), until
+    /// this move starts. Optional — null otherwise, and a snapshot written before V64 restores it null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TugHandOffDto? HandOff { get; init; }
+
+    /// <summary>
+    /// The grid step the move is flying through (<c>TugMoveProgress.Step</c>). Optional — null before the move begins one,
+    /// and a snapshot written before V64 restores it null, so the move begins a grid step from the live pose on its next
+    /// tick.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TugGridStepDto? ProgressGridStep { get; init; }
+
     public double LastLatitude { get; init; }
     public double LastLongitude { get; init; }
     public double DwellElapsedSeconds { get; init; }
@@ -2801,6 +2825,47 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// <summary>An altitude speed limit's altitude has been reached; written only when true.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? SpeedLimitAltitudeReached { get; init; }
+}
+
+/// <summary>Where a tug move ended on its grid and how far its last sub-tick carried past it (<c>PushbackPhase.HandOnTheGrid</c>).</summary>
+public sealed class TugHandOffDto
+{
+    /// <summary>The end: latitude.</summary>
+    public required double Latitude { get; init; }
+
+    /// <summary>The end: longitude.</summary>
+    public required double Longitude { get; init; }
+
+    /// <summary>The end: nose heading, degrees true.</summary>
+    public required double NoseTrueDeg { get; init; }
+
+    /// <summary>The sub-tick's travel past the end, feet.</summary>
+    public required double CarryFt { get; init; }
+}
+
+/// <summary>A tug move's grid step part-way flown (<c>TugGridStep</c>), every member as the step holds it.</summary>
+public sealed class TugGridStepDto
+{
+    /// <summary>The grid point the step began at: latitude.</summary>
+    public required double FromLatitude { get; init; }
+
+    /// <summary>The grid point the step began at: longitude.</summary>
+    public required double FromLongitude { get; init; }
+
+    /// <summary>The grid point the step began at: nose heading, degrees true.</summary>
+    public required double FromNoseTrueDeg { get; init; }
+
+    /// <summary>The direction of travel at the step's end, degrees true.</summary>
+    public required double ToTravelTrueDeg { get; init; }
+
+    /// <summary>The step's length, feet.</summary>
+    public required double LengthFt { get; init; }
+
+    /// <summary>How far along the step the move is, feet.</summary>
+    public required double DoneFt { get; init; }
+
+    /// <summary>The move's distance at the step's start, feet.</summary>
+    public required double StartDistanceFt { get; init; }
 }
 
 /// <summary>

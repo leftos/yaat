@@ -245,12 +245,12 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
     /// The widest way past the aircraft tows some 11,200 ft; one within the limit keeps the usual floor too, and is flown.
     /// </summary>
     [Theory]
-    [InlineData("B4", "A13R", 3409.0, 4212.0)]
-    [InlineData("B4", "A13V", 3409.0, 4212.0)]
-    [InlineData("B4", "A14T", 3409.0, 4212.0)]
-    [InlineData("B5S", "A13R", 3440.0, 4203.0)]
-    [InlineData("B5S", "A13V", 3440.0, 4203.0)]
-    [InlineData("B5S", "A14T", 3440.0, 4203.0)]
+    [InlineData("B4", "A13R", 3379.6, 4198.56)]
+    [InlineData("B4", "A13V", 3379.6, 4198.56)]
+    [InlineData("B4", "A14T", 3379.6, 4198.56)]
+    [InlineData("B5S", "A13R", 3404.0, 4188.89)]
+    [InlineData("B5S", "A13V", 3404.0, 4188.89)]
+    [InlineData("B5S", "A14T", 3404.0, 4188.89)]
     public void PastAParkedAircraft_AMuchLongerWayRoundIsPassedOver_ForOneWithinTheLimit(
         string stand,
         string parkedStand,
@@ -317,7 +317,7 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         TugPlan plan = Assert.IsType<TugPlan>(PlanPast(ground, "D9", "5A", "D3").Plan);
         output.WriteLine($"usual {TowFt(usual):F0} ft, planned {TowFt(plan):F0} ft");
         Assert.InRange(TowFt(usual), 1018.0, 1038.0);
-        Assert.InRange(TowFt(plan), 1058.0, 1078.0);
+        Assert.InRange(TowFt(plan), 1045.0, 1065.0);
         Assert.Empty(plan.TightPasses);
     }
 
@@ -420,7 +420,7 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         TugRequest request = Request(ground, "G10", Spot(ground, "11"), Spot(ground, "9"), Spot(ground, "11"));
         TugPlan? plan = TugMovePlanner.Plan(ground.Layout, request, out string refusal);
         Assert.True(plan is not null, refusal);
-        Assert.Equal(2014.0, TowFt(plan), 10.0);
+        Assert.Equal(1954.8, TowFt(plan), 10.0);
 
         var builder = new TugPlanBuilder(ground.Layout, request) { TightPass = false };
         Assert.True(builder.TryPlan(out refusal), refusal);
@@ -434,8 +434,8 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
     /// stand is held to it too: the much longer one is passed over for one within it that keeps the usual floor.
     /// </summary>
     [Theory]
-    [InlineData("F17", "7A", "F16", 1922.0, 1999.0)]
-    [InlineData("F14", "7B", "F12", 1724.0, 1822.0)]
+    [InlineData("F17", "7A", "F16", 1908.75, 1987.33)]
+    [InlineData("F14", "7B", "F12", 1711.75, 1808.35)]
     public void PastAParkedAircraftBesideTheStand_AMuchLongerWayRoundIsPassedOver_ForOneWithinTheLimit(
         string stand,
         string spot,
@@ -457,8 +457,12 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         Assert.Empty(plan.Warnings);
     }
 
+    /// <summary>
+    /// Off B11 past B15 the usual tow on chord steps is short enough that the way round fits inside the limit: it is planned,
+    /// ending at (37.608385,-122.386548) nose 117.9° (owner-accepted flip, YAAT-4083).
+    /// </summary>
     [Fact]
-    public void PastAParkedAircraftBesideTheStand_WithOnlyAMuchLongerWayRound_IsRefusedNamingIt()
+    public void PastAParkedAircraftBesideTheStand_WithALongerWayRound_TakesTheWayRound()
     {
         if (Build() is not { } ground)
         {
@@ -466,8 +470,10 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         }
 
         (TugPlan _, TugPlan? plan, string refusal) = PlanBothWays(ground, "B11", "B15", Spot(ground, "2"));
-        Assert.Null(plan);
-        Assert.Contains("would swing into UAL300 at B15", refusal);
+        Assert.True(plan is not null, refusal);
+        double endOffFt = GeoMath.DistanceNm(plan.End.Position, new LatLon(37.608385, -122.386548)) * GeoMath.FeetPerNm;
+        Assert.True(endOffFt <= 1.0, $"the plan ends {endOffFt:F1} ft from the measured end");
+        Assert.Equal(117.9, plan.End.NoseTrueDeg, 0.5);
     }
 
     /// <summary>A bare push onto a taxiway along the stand's lead-in is held to the limit as a push to a spot is.</summary>
@@ -497,8 +503,8 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
 
         (TugPlan usual, TugPlan? plan, string refusal) = PlanBothWays(ground, "F14", "F12", Spot(ground, "7A"), Spot(ground, "9"));
         Assert.True(plan is not null, refusal);
-        Assert.Equal(4064.0, TowFt(usual), 10.0);
-        Assert.Equal(4167.0, TowFt(plan), 10.0);
+        Assert.Equal(4052.7, TowFt(usual), 10.0);
+        Assert.Equal(4153.12, TowFt(plan), 10.0);
         Assert.Empty(plan.TightPasses);
         Assert.Empty(plan.Warnings);
     }
@@ -518,8 +524,8 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         TugGoal[] round = [Spot(ground, "5A"), Spot(ground, "5")];
         (TugPlan usual, TugPlan? twice, string refusal) = PlanBothWays(ground, "D4", "D5", [.. round, .. round]);
         Assert.True(twice is not null, refusal);
-        Assert.Equal(439.0, TowFt(usual), 10.0);
-        Assert.Equal(1169.0, TowFt(twice), 10.0);
+        Assert.Equal(425.4, TowFt(usual), 10.0);
+        Assert.Equal(1115.12, TowFt(twice), 10.0);
 
         (TugPlan _, TugPlan? thrice, refusal) = PlanBothWays(ground, "D4", "D5", [.. round, .. round, .. round]);
         Assert.Null(thrice);

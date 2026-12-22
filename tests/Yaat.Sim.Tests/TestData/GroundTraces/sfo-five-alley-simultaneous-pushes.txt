@@ -125,7 +125,7 @@ t=62 PSH5B Pushback limit=- yield=-
 t=63 PSH5A Pushback limit=- yield=-
 t=63 PSH5B Pushback limit=- yield=-
 t=64 PSH5A Pushback limit=- yield=-
-t=64 PSH5B Holding After Pushback limit=- yield=-
+t=64 PSH5B Pushback limit=- yield=-
 t=65 PSH5A Pushback limit=- yield=-
 t=65 PSH5B Holding After Pushback limit=- yield=-
 t=66 PSH5A Pushback limit=- yield=-
@@ -202,5 +202,7 @@ t=101 PSH5A Pushback limit=- yield=-
 t=101 PSH5B Holding After Pushback limit=- yield=-
 t=102 PSH5A Pushback limit=- yield=-
 t=102 PSH5B Holding After Pushback limit=- yield=-
-t=103 PSH5A Holding After Pushback limit=- yield=-
+t=103 PSH5A Pushback limit=- yield=-
 t=103 PSH5B Holding After Pushback limit=- yield=-
+t=104 PSH5A Holding After Pushback limit=- yield=-
+t=104 PSH5B Holding After Pushback limit=- yield=-

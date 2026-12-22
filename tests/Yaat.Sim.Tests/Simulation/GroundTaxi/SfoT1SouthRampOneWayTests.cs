@@ -432,9 +432,12 @@ public class SfoT1SouthRampOneWayTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The super given <c>PUSH M5</c> off B2 and cleared <c>TAXI A</c> while the tug is still pushing it back along M5, lined
+    /// The super given <c>PUSH M5</c> off B4 and cleared <c>TAXI A</c> while the tug is still pushing it back along M5, lined
     /// up with it: the route ahead needs a reversal on M5 its gear does not fit, but an aircraft still under tow is on the
-    /// ramp pavement it was pushed over, as one held after the push is, so it is not refused, turns about and taxis off.
+    /// ramp pavement it was pushed over, as one held after the push is, so it is not refused, turns about and taxis off. On the
+    /// 1 ft grid the push off B2 stays within node tolerance of an M5 node until it ends, so the super is pushed off B4, whose
+    /// tow runs along M5 past mid-edge; the clearance is given at the first physics sub-tick that has it under tow mid-edge on
+    /// M5 and lined up (YAAT-4083).
     /// </summary>
     [Fact]
     public void MidPushOntoM5_TaxiA_A388_TurnsAboutOnM5()
@@ -444,14 +447,26 @@ public class SfoT1SouthRampOneWayTests(ITestOutputHelper output)
             return;
         }
 
-        AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, "WJA1509", "A388", "B2");
+        AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, "WJA1509", "A388", "B4");
         CommandResult push = ground.Engine.SendCommand(aircraft.Callsign, "PUSH M5");
         Assert.True(push.Success, push.Message);
-        int alongM5At = SfoGroundHarness.TickUntil(ground.Engine, () => TowedAlongM5(ground.Layout, aircraft), 600, null);
-        Assert.True(alongM5At > 0, "the tug never pushed the super back along M5, lined up with it");
-        output.WriteLine($"mid-push at {aircraft.Position} facing {aircraft.TrueHeading.Degrees:F1}° after {alongM5At} s");
-
-        CommandResult result = ground.Engine.SendCommand(aircraft.Callsign, "TAXI A");
+        CommandResult? cleared = null;
+        SubTickDriver.TickSubTicksUntil(
+            ground.Engine,
+            aircraft.Callsign,
+            _ => cleared is not null,
+            600,
+            ac =>
+            {
+                if ((cleared is null) && TowedAlongM5(ground.Layout, ac))
+                {
+                    output.WriteLine($"mid-push at {ac.Position} facing {ac.TrueHeading.Degrees:F1}°");
+                    cleared = ground.Engine.SendCommand(ac.Callsign, "TAXI A");
+                }
+            }
+        );
+        Assert.True(cleared is not null, "the tug never pushed the super back along M5, lined up with it");
+        CommandResult result = cleared;
         output.WriteLine($"TAXI A: {result.Success} — {result.Message}");
         Assert.True(result.Success, result.Message);
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);

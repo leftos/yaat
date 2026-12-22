@@ -124,13 +124,51 @@ public sealed record TugMove
 /// <param name="DistanceFt">Distance travelled, feet.</param>
 /// <param name="Captured">A <see cref="TugMoveShape.ViaLine"/> move has captured its line (latched).</param>
 /// <param name="MaxTravelDeviationDeg">The largest angle the direction of travel has been from <paramref name="StartTravelTrueDeg"/>.</param>
-public readonly record struct TugMoveProgress(LatLon Start, double StartTravelTrueDeg, double DistanceFt, bool Captured, double MaxTravelDeviationDeg)
+/// <param name="TravelTrueDeg">
+/// The direction of travel now — the path's tangent, degrees true — or null when the move has not begun. A pull moves along
+/// the chord of each step's arc with its nose on that chord, so the tangent its pose turns on is kept here, not read back
+/// off the nose.
+/// </param>
+/// <param name="Step">
+/// The grid step the move is flying through (<see cref="TugKinematics.Fly"/>), or null when the move has not begun one: the
+/// planner's whole steps (<see cref="TugKinematics.Simulate"/>) never carry one. A step part-way flown holds the move's
+/// distance, capture and deviation at the grid point it began from, so the move completes only on a grid point.
+/// </param>
+public readonly record struct TugMoveProgress(
+    LatLon Start,
+    double StartTravelTrueDeg,
+    double DistanceFt,
+    bool Captured,
+    double MaxTravelDeviationDeg,
+    double? TravelTrueDeg,
+    TugGridStep? Step
+)
 {
     /// <summary>The progress of a move that has not yet moved.</summary>
     /// <param name="pose">The pose the move starts from.</param>
     /// <param name="move">The move.</param>
-    /// <returns>Zero distance, not captured, no deviation.</returns>
-    public static TugMoveProgress Begin(PushbackPose pose, TugMove move) => new(pose.Position, pose.TravelTrueDeg(move.Kind), 0.0, false, 0.0);
+    /// <returns>Zero distance, not captured, no deviation, travelling the way the pose points.</returns>
+    public static TugMoveProgress Begin(PushbackPose pose, TugMove move)
+    {
+        double travelDeg = pose.TravelTrueDeg(move.Kind);
+        return new(pose.Position, travelDeg, 0.0, false, 0.0, travelDeg, null);
+    }
+}
+
+/// <summary>
+/// One step of a move's fixed grid (<see cref="TugKinematics.GridStepFt"/>) as the runtime flies through it a sub-tick at a
+/// time: the arc from the grid point it began at, turning the travel onto <paramref name="ToTravelTrueDeg"/> over
+/// <paramref name="LengthFt"/>, of which <paramref name="DoneFt"/> is flown.
+/// </summary>
+/// <param name="From">The grid point the step began at.</param>
+/// <param name="ToTravelTrueDeg">The direction of travel at the step's end, degrees true (<see cref="TugKinematics.SteerTravel"/>).</param>
+/// <param name="LengthFt">The step's length, feet: the grid step, or less where it completes a straight or a turn.</param>
+/// <param name="DoneFt">How far along the step the move is, feet; equal to <paramref name="LengthFt"/> once it is flown.</param>
+/// <param name="StartDistanceFt">The move's distance at <paramref name="From"/>, feet.</param>
+public readonly record struct TugGridStep(PushbackPose From, double ToTravelTrueDeg, double LengthFt, double DoneFt, double StartDistanceFt)
+{
+    /// <summary>The step is flown to its end, which is a grid point.</summary>
+    public bool IsFinished => DoneFt >= LengthFt;
 }
 
 /// <summary>One move as <see cref="TugKinematics.Simulate"/> flew it.</summary>
@@ -188,6 +226,11 @@ public sealed record TugSimulation
 /// moves along the aircraft's own axis (the main gear cannot slide sideways): tail-first on a push, nose-first on a
 /// pull. Steering is by curvature, never by turn rate — over a step of <c>d</c> feet the direction of travel turns
 /// by at most <c>d / R</c> radians, so a stopped aircraft never rotates and the path does not depend on speed.
+///
+/// <para>Each step is an arc: the travel turns from <c>ψ0</c> to <c>ψ1</c> over it, the reference point moves along the
+/// arc's chord (<c>ψ0 + Δψ/2</c>, <see cref="ChordTravelDeg"/>) and the pose ends on the tangent <c>ψ1</c>. A step that
+/// would carry a straight or a turn past its end is cut to what is left of it (<see cref="DistanceToEndFt"/>), so a move
+/// ends on its end at any step size, and the planner's 1 ft steps and the runtime's sub-tick steps fly the same path.</para>
 /// </summary>
 public static class TugKinematics
 {
@@ -245,6 +288,31 @@ public static class TugKinematics
     /// on its facing at every step size (the last step lands on the facing itself).
     /// </summary>
     private const double FacingToleranceDeg = 1e-6;
+
+    /// <summary>
+    /// How far short of its distance a straight may be and count as complete, feet: floating-point slack only, so a straight
+    /// whose completing step was cut to what it still owed does not take a further sliver of a step.
+    /// </summary>
+    private const double EndSlackFt = 1e-6;
+
+    /// <summary>
+    /// The largest turn over a step that still counts as no turn, degrees: floating-point slack only
+    /// (<see cref="ChordTravelDeg"/>).
+    /// </summary>
+    private const double StraightTurnSlackDeg = 1e-9;
+
+    /// <summary>
+    /// The fixed step every tug move is flown on, feet: the planner's step (<see cref="Simulate"/> at this step) and the
+    /// runtime's grid (<see cref="Fly"/>), so the two fly the same arcs and a move ends on the same grid point in both.
+    /// </summary>
+    public const double GridStepFt = 1.0;
+
+    /// <summary>
+    /// How little distance counts as none, feet: floating-point slack only (<see cref="Fly"/>), so a sub-tick that physics
+    /// moved onto a grid point by a hair less than the step still owed finishes the step.
+    /// </summary>
+    private const double FlySlackFt = 1e-6;
+
     private const double SampleSpacingFt = 5.0;
     private const double SampleSpacingSlackFt = 1e-9;
     private const double StraightBudgetSlackFt = 1.0;
@@ -297,21 +365,61 @@ public static class TugKinematics
         return GeoMath.TurnHeadingToward(new TrueHeading(currentDeg), commandedDeg, maxTurnDeg).Degrees;
     }
 
-    /// <summary>Moves the reference point one step along the direction of travel and lines the body up with it.</summary>
+    /// <summary>
+    /// How far a move still has to travel before it ends, feet, where that is known in advance: what a straight still owes,
+    /// or the arc that turns a turn's travel onto its facing (the turn angle left, in radians, times the radius). Null for a
+    /// to-point or line move, which ends inside a window rather than at a distance. A step longer than this overshoots
+    /// the move's end, so <see cref="Simulate"/> and the runtime cut the completing step to it.
+    /// </summary>
+    /// <param name="pose">The current pose.</param>
+    /// <param name="move">The move being flown.</param>
+    /// <param name="progress">The move's progress so far.</param>
+    /// <param name="radiusFt">The turn radius, feet.</param>
+    /// <returns>The distance left to the move's end, feet, never negative; null when the move does not end at a distance.</returns>
+    public static double? DistanceToEndFt(PushbackPose pose, TugMove move, TugMoveProgress progress, double radiusFt) =>
+        move.Shape switch
+        {
+            TugMoveShape.Straight => Math.Max(0.0, move.StraightDistanceFt - progress.DistanceFt),
+            TugMoveShape.TurnTo => AbsDiffDeg(pose.TravelTrueDeg(move.Kind), PushbackPose.FlipForKind(move.FacingTrueDeg, move.Kind))
+                * DegToRad
+                * radiusFt,
+            _ => null,
+        };
+
+    /// <summary>
+    /// Moves the reference point one step along the arc that turns the pose's direction of travel onto
+    /// <paramref name="travelTrueDeg"/> — the step's length along the arc's chord (<see cref="ChordTravelDeg"/>) — and
+    /// lines the body up with the new travel. A step that does not turn moves along the travel itself.
+    /// </summary>
     /// <param name="pose">The current pose.</param>
     /// <param name="move">The move being flown (its kind sets which end of the body leads).</param>
-    /// <param name="travelTrueDeg">The direction of travel for this step, degrees true.</param>
+    /// <param name="travelTrueDeg">The direction of travel at the end of the step (<see cref="SteerTravel"/>), degrees true.</param>
     /// <param name="stepFt">The step length, feet.</param>
     /// <returns>The new pose: nose on the travel for a pull, on its reciprocal for a push.</returns>
     public static PushbackPose Advance(PushbackPose pose, TugMove move, double travelTrueDeg, double stepFt)
     {
-        LatLon position = GeoMath.ProjectPoint(pose.Position, new TrueHeading(travelTrueDeg), stepFt / GeoMath.FeetPerNm);
+        double chordDeg = ChordTravelDeg(pose.TravelTrueDeg(move.Kind), travelTrueDeg);
+        LatLon position = GeoMath.ProjectPoint(pose.Position, new TrueHeading(chordDeg), stepFt / GeoMath.FeetPerNm);
         return new PushbackPose(position, PushbackPose.FlipForKind(travelTrueDeg, move.Kind));
     }
 
     /// <summary>
-    /// Adds a step to a move's progress: the distance, the largest travel deviation from the start, and — for a line
-    /// move — the capture latch (within 1 ft of the line and 1° of its direction).
+    /// The direction a step's arc moves the reference point along: the chord's, halfway between the travel the step starts
+    /// on and the one it ends on (<c>ψ0 + Δψ/2</c>, the shorter way round). A step that turns by no more than floating-point
+    /// slack answers the end travel itself, so a straight leg moves exactly as it is steered.
+    /// </summary>
+    /// <param name="fromTravelDeg">The direction of travel the step starts on, degrees true.</param>
+    /// <param name="toTravelDeg">The direction of travel the step ends on, degrees true.</param>
+    /// <returns>The chord's direction, degrees true in [0, 360).</returns>
+    public static double ChordTravelDeg(double fromTravelDeg, double toTravelDeg)
+    {
+        double turnDeg = new TrueHeading(fromTravelDeg).SignedAngleTo(new TrueHeading(toTravelDeg));
+        return Math.Abs(turnDeg) <= StraightTurnSlackDeg ? toTravelDeg : new TrueHeading(fromTravelDeg + (turnDeg / 2.0)).Degrees;
+    }
+
+    /// <summary>
+    /// Adds a step to a move's progress: the distance, the direction of travel the pose now has, the largest travel deviation
+    /// from the start, and — for a line move — the capture latch (within 1 ft of the line and 1° of its direction).
     /// </summary>
     /// <param name="progress">The progress before the step.</param>
     /// <param name="pose">The pose after the step.</param>
@@ -320,18 +428,22 @@ public static class TugKinematics
     /// <returns>The progress after the step.</returns>
     public static TugMoveProgress Record(TugMoveProgress progress, PushbackPose pose, TugMove move, double stepFt)
     {
-        double deviationDeg = AbsDiffDeg(pose.TravelTrueDeg(move.Kind), progress.StartTravelTrueDeg);
+        double travelDeg = pose.TravelTrueDeg(move.Kind);
+        double deviationDeg = AbsDiffDeg(travelDeg, progress.StartTravelTrueDeg);
         bool captured = progress.Captured || ((move.Shape == TugMoveShape.ViaLine) && IsOnLine(pose, move));
         return progress with
         {
             DistanceFt = progress.DistanceFt + stepFt,
             Captured = captured,
             MaxTravelDeviationDeg = Math.Max(progress.MaxTravelDeviationDeg, deviationDeg),
+            TravelTrueDeg = travelDeg,
         };
     }
 
     /// <summary>
-    /// Whether a move has finished: a straight has covered its distance; a to-point is within 1 ft of its point, or
+    /// Whether a move has finished — only ever on a grid point, never part-way through a grid step (<see cref="Fly"/>): a
+    /// straight has covered its distance (less floating-point slack, <see cref="EndSlackFt"/>); a to-point is within 1 ft of
+    /// its point, or
     /// within 3 ft with the point abeam or behind the direction of travel; a floating line move has captured; a line
     /// move with a stop has captured <em>and</em> reached the stop's along-line position less 1 ft — one that reaches
     /// the stop first carries on until it captures, one that captures first carries on along the line to the stop; a
@@ -342,9 +454,12 @@ public static class TugKinematics
     /// <param name="progress">The move's progress.</param>
     /// <returns>True when the move is done.</returns>
     public static bool IsComplete(PushbackPose pose, TugMove move, TugMoveProgress progress) =>
+        (progress.Step is not { IsFinished: false }) && IsCompleteAtGridPoint(pose, move, progress);
+
+    private static bool IsCompleteAtGridPoint(PushbackPose pose, TugMove move, TugMoveProgress progress) =>
         move.Shape switch
         {
-            TugMoveShape.Straight => progress.DistanceFt >= move.StraightDistanceFt,
+            TugMoveShape.Straight => progress.DistanceFt >= (move.StraightDistanceFt - EndSlackFt),
             TugMoveShape.ToPoint => HasReachedPoint(pose, move),
             TugMoveShape.ViaLine => progress.Captured
                 && ((move.StopAt is not { } stop) || (AlongLineFt(pose.Position, stop, move) >= -StopToleranceFt)),
@@ -353,7 +468,169 @@ public static class TugKinematics
         };
 
     /// <summary>
-    /// Flies the moves in order with fixed-length steps, each from the previous one's end pose. A move that travels
+    /// Flies a move on along its fixed grid by <paramref name="distanceFt"/>, the way the runtime moves a sub-tick at a time:
+    /// each grid step is steered from the grid point it begins at, exactly as <see cref="Simulate"/> steers it at
+    /// <see cref="GridStepFt"/> (cut where it completes a straight or a turn), and a distance that ends part-way through a
+    /// step ends on that step's arc. The planner and the runtime therefore fly the same path whatever the sub-ticks, and a
+    /// move completes only on a grid point. Stops early once the move is complete.
+    /// </summary>
+    /// <param name="pose">The live pose; used only to begin the first grid step when the move has none.</param>
+    /// <param name="move">The move being flown.</param>
+    /// <param name="progress">The move's progress so far.</param>
+    /// <param name="radiusFt">The turn radius, feet.</param>
+    /// <param name="distanceFt">How far to fly, feet.</param>
+    /// <returns>
+    /// The pose and progress after flying, and how much of <paramref name="distanceFt"/> was left unflown because the move
+    /// completed first, feet: what a move that runs on carries into the next one.
+    /// </returns>
+    public static (PushbackPose Pose, TugMoveProgress Progress, double UnflownFt) Fly(
+        PushbackPose pose,
+        TugMove move,
+        TugMoveProgress progress,
+        double radiusFt,
+        double distanceFt
+    )
+    {
+        PushbackPose at = CursorPose(pose, move, progress);
+        double leftFt = distanceFt;
+        while ((leftFt > FlySlackFt) && !IsComplete(at, move, progress))
+        {
+            TugGridStep step = progress.Step is { IsFinished: false } inFlight ? inFlight : BeginGridStep(at, move, progress, radiusFt);
+            double roomFt = step.LengthFt - step.DoneFt;
+            bool finishes = leftFt >= (roomFt - FlySlackFt);
+            (at, progress) = FlyAlong(step, move, progress, finishes ? roomFt : leftFt, finishes);
+            leftFt = finishes ? leftFt - roomFt : 0.0;
+        }
+
+        return (at, progress, Math.Max(0.0, leftFt));
+    }
+
+    /// <summary>
+    /// How far the move has left to the grid point it completes on, feet, when that is no further than
+    /// <paramref name="withinFt"/>; null otherwise. Looks ahead grid step by grid step (<see cref="Fly"/>), so the runtime
+    /// can land the sub-tick that reaches it exactly on it.
+    /// </summary>
+    /// <param name="pose">The live pose (<see cref="Fly"/>).</param>
+    /// <param name="move">The move being flown.</param>
+    /// <param name="progress">The move's progress so far.</param>
+    /// <param name="radiusFt">The turn radius, feet.</param>
+    /// <param name="withinFt">How far ahead to look, feet.</param>
+    /// <returns>The distance to the completing grid point, feet, or null when it lies further than <paramref name="withinFt"/>.</returns>
+    public static double? DistanceToCompletionFt(PushbackPose pose, TugMove move, TugMoveProgress progress, double radiusFt, double withinFt)
+    {
+        PushbackPose at = CursorPose(pose, move, progress);
+        double aheadFt = 0.0;
+        while (!IsComplete(at, move, progress))
+        {
+            TugGridStep step = progress.Step is { IsFinished: false } inFlight ? inFlight : BeginGridStep(at, move, progress, radiusFt);
+            double roomFt = step.LengthFt - step.DoneFt;
+            if ((aheadFt + roomFt) > (withinFt + FlySlackFt))
+            {
+                return null;
+            }
+
+            (at, progress) = FlyAlong(step, move, progress, roomFt, finishes: true);
+            aheadFt += roomFt;
+        }
+
+        return aheadFt;
+    }
+
+    /// <summary>
+    /// The pose and progress at the end of the grid step the move is part-way through — the grid point the planner's path
+    /// passes next — or the given ones when the move is on a grid point.
+    /// </summary>
+    /// <param name="pose">The live pose, returned as it is on a grid point.</param>
+    /// <param name="move">The move being flown.</param>
+    /// <param name="progress">The move's progress so far.</param>
+    /// <returns>The next grid point's pose and progress, and how far ahead of the move it is, feet.</returns>
+    public static (PushbackPose Pose, TugMoveProgress Progress, double AheadFt) ToGridPoint(PushbackPose pose, TugMove move, TugMoveProgress progress)
+    {
+        if (progress.Step is not { IsFinished: false } step)
+        {
+            return (CursorPose(pose, move, progress), progress, 0.0);
+        }
+
+        double roomFt = step.LengthFt - step.DoneFt;
+        (PushbackPose end, TugMoveProgress after) = FlyAlong(step, move, progress, roomFt, finishes: true);
+        return (end, after, roomFt);
+    }
+
+    /// <summary>
+    /// Where the move's grid has it: the live pose before its first grid step, else the point its grid step has reached
+    /// (on the step's arc, or the step's end once it is flown).
+    /// </summary>
+    private static PushbackPose CursorPose(PushbackPose pose, TugMove move, TugMoveProgress progress) =>
+        progress.Step is { } step ? PoseAlong(step, move, step.DoneFt) : pose;
+
+    /// <summary>
+    /// Begins a grid step at a grid point: as long as the grid step, or what is left of a straight or a turn, and steered
+    /// as <see cref="Simulate"/> steers its step from there.
+    /// </summary>
+    private static TugGridStep BeginGridStep(PushbackPose at, TugMove move, TugMoveProgress progress, double radiusFt)
+    {
+        double lengthFt = Math.Min(GridStepFt, DistanceToEndFt(at, move, progress, radiusFt) ?? GridStepFt);
+        double travelDeg = SteerTravel(at, move, progress, radiusFt, lengthFt);
+        return new TugGridStep(at, travelDeg, lengthFt, 0.0, progress.DistanceFt);
+    }
+
+    /// <summary>
+    /// Flies <paramref name="flyFt"/> on along a grid step. One that finishes the step lands on its end as
+    /// <see cref="Advance"/> and <see cref="Record"/> put it — the planner's grid point, to the bit — and records the step;
+    /// one that stops short moves the distance on along the step's arc and the capture and deviation wait for its end.
+    /// </summary>
+    private static (PushbackPose Pose, TugMoveProgress Progress) FlyAlong(
+        TugGridStep step,
+        TugMove move,
+        TugMoveProgress progress,
+        double flyFt,
+        bool finishes
+    )
+    {
+        if (finishes)
+        {
+            PushbackPose end = Advance(step.From, move, step.ToTravelTrueDeg, step.LengthFt);
+            TugMoveProgress recorded = Record(progress with { DistanceFt = step.StartDistanceFt }, end, move, step.LengthFt);
+            return (end, recorded with { Step = step with { DoneFt = step.LengthFt } });
+        }
+
+        double doneFt = step.DoneFt + flyFt;
+        PushbackPose along = PoseAlong(step, move, doneFt);
+        return (
+            along,
+            progress with
+            {
+                DistanceFt = step.StartDistanceFt + doneFt,
+                TravelTrueDeg = along.TravelTrueDeg(move.Kind),
+                Step = step with { DoneFt = doneFt },
+            }
+        );
+    }
+
+    /// <summary>
+    /// The pose <paramref name="alongFt"/> along a grid step's arc: the travel turned by that share of the step's turn, the
+    /// reference point moved along the chord of the arc flown so far (<see cref="ChordTravelDeg"/>). At the step's end it is
+    /// <see cref="Advance"/>'s pose.
+    /// </summary>
+    private static PushbackPose PoseAlong(TugGridStep step, TugMove move, double alongFt)
+    {
+        if (alongFt >= step.LengthFt)
+        {
+            return Advance(step.From, move, step.ToTravelTrueDeg, step.LengthFt);
+        }
+
+        double fromDeg = step.From.TravelTrueDeg(move.Kind);
+        double turnDeg = new TrueHeading(fromDeg).SignedAngleTo(new TrueHeading(step.ToTravelTrueDeg));
+        double travelDeg = new TrueHeading(fromDeg + (turnDeg * (alongFt / step.LengthFt))).Degrees;
+        double chordDeg = ChordTravelDeg(fromDeg, travelDeg);
+        LatLon position = GeoMath.ProjectPoint(step.From.Position, new TrueHeading(chordDeg), alongFt / GeoMath.FeetPerNm);
+        return new PushbackPose(position, PushbackPose.FlipForKind(travelDeg, move.Kind));
+    }
+
+    /// <summary>
+    /// Flies the moves in order with fixed-length steps, each from the previous one's end pose; the step that completes a
+    /// straight or a turn is cut to what is left of it (<see cref="DistanceToEndFt"/>), so the move ends exactly on its end.
+    /// A move that travels
     /// past its budget — a straight's distance + 1 ft; a turn's 2πR + 50 ft; otherwise max(3 × the direct distance to
     /// the point, the stop or the line, 600 ft) — is reported not completed, and every later move is skipped.
     /// </summary>
@@ -390,11 +667,12 @@ public static class TugKinematics
         bool completed = IsComplete(pose, move, progress);
         while (!completed && (progress.DistanceFt <= budgetFt))
         {
-            double travelDeg = SteerTravel(pose, move, progress, radiusFt, stepFt);
-            pose = Advance(pose, move, travelDeg, stepFt);
-            progress = Record(progress, pose, move, stepFt);
+            double thisStepFt = Math.Min(stepFt, DistanceToEndFt(pose, move, progress, radiusFt) ?? stepFt);
+            double travelDeg = SteerTravel(pose, move, progress, radiusFt, thisStepFt);
+            pose = Advance(pose, move, travelDeg, thisStepFt);
+            progress = Record(progress, pose, move, thisStepFt);
             completed = IsComplete(pose, move, progress);
-            sinceSampleFt += stepFt;
+            sinceSampleFt += thisStepFt;
             if (sinceSampleFt >= (SampleSpacingFt - SampleSpacingSlackFt))
             {
                 samples.Add(pose);

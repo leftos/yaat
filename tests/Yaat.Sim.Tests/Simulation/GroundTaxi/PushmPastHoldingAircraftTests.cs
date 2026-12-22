@@ -48,11 +48,11 @@ public class PushmPastHoldingAircraftTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Off C8 past a ramp node ahead of the nose to 5B, with an aircraft holding on 5B and one parked on C10: the parked one,
-    /// which will not move, is named, not the node no tow goes to.
+    /// Off C8 past a ramp node ahead of the nose to 5B, with an aircraft holding on 5B and one parked on C10: still refused,
+    /// now for the node ahead of the nose, whose check fails before the swing past the parked one is judged (YAAT-4083).
     /// </summary>
     [Fact]
-    public void Pushm_AHoldingAndAParkedAircraftInTheWay_IsRefusedNamingTheParkedOne()
+    public void Pushm_AHoldingAndAParkedAircraftInTheWay_IsRefusedNamingTheNodeAheadOfTheNose()
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
         {
@@ -63,9 +63,10 @@ public class PushmPastHoldingAircraftTests(ITestOutputHelper output)
         HoldOnSpot(ground, "C9", "5B");
         Spawn(ground, Parked, "C10");
 
-        CommandResult push = Send(ground, $"PUSHM #{RampNodeAt(ground, AheadOfC8)} $5B");
+        int aheadNode = RampNodeAt(ground, AheadOfC8);
+        CommandResult push = Send(ground, $"PUSHM #{aheadNode} $5B");
         Assert.False(push.Success, push.Message);
-        Assert.Contains("would swing into UAL301 at C10", push.Message);
+        Assert.Equal($"Unable, node {aheadNode} is ahead of the nose — the aircraft has to be pushed back off the stand first", push.Message);
         Assert.IsType<AtParkingPhase>(pusher.Phases?.CurrentPhase);
     }
 

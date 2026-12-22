@@ -320,6 +320,14 @@ The runway's hold-short bars within 200 ft along-track of the one nearest the re
 A taxiway a landing aircraft has said "unable" to: it is skipped by every exit search while the aircraft rolls, for the rest of that landing, until an accepted `EXIT` names it again; once stopped on the runway the aircraft may still taxi to it (`PhaseList.GivenUpExitTaxiways`, docs/landing-and-runway-exit.md).
 _Avoid_: missed exit (an exit passed without an instruction is not given up)
 
+**Grid hand-off** (of a tug move):
+What a tug move that runs on into the next one passes it: its end point on the grid and the distance the last sub-tick carried past it (`PushbackPhase.HandOnTheGrid`, docs/ground/pushback.md).
+_Avoid_: handoff (that is the radar track transfer)
+
+**Grid step** (of a tug move):
+One 1 ft arc of a tug move's fixed path (`TugKinematics.GridStepFt`), flown alike by the planner and the runtime; a sub-tick can end part-way along it (`TugGridStep`), and a move completes only at its end (docs/ground/pushback.md).
+_Avoid_: step (a member of the spine)
+
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
 _Avoid_: check-in (a check-in is the call on a frequency change), initial contact (an airborne check-in still follows a release request)

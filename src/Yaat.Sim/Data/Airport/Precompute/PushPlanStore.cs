@@ -240,8 +240,28 @@ public sealed class PushPlanStore
         string stand,
         AirplaneDesignGroup group,
         AirportSidecarCatalog sidecars
+    ) => PlanFromShippedData(layout, stand, group, sidecars, ShippedSeed.Value);
+
+    /// <summary>
+    /// <see cref="PlanFromShippedData(AirportGroundLayout, string, AirplaneDesignGroup, AirportSidecarCatalog)"/> reading
+    /// <paramref name="seed"/> in place of the shipped seed: the stand's entry in it where it is current and the layout is not
+    /// a local layout override (<see cref="LocalLayoutOverrides"/>), else <see cref="PushTargetPlanner.ComputeStand"/> with the
+    /// shipped envelopes.
+    /// </summary>
+    /// <param name="layout">The layout the stand is on.</param>
+    /// <param name="stand">The stand's name as the layout's node names it.</param>
+    /// <param name="group">The aircraft's design group.</param>
+    /// <param name="sidecars">The airport sidecars the planner reads.</param>
+    /// <param name="seed">The push-target seed read before planning the stand live.</param>
+    /// <returns>The plan, or null when the stand has none.</returns>
+    internal static PushTargetEntry? PlanFromShippedData(
+        AirportGroundLayout layout,
+        string stand,
+        AirplaneDesignGroup group,
+        AirportSidecarCatalog sidecars,
+        PushTargetSeed seed
     ) =>
-        (LocalLayoutOverrides.IsLocalOverride(layout) ? null : SeededPlan(layout.AirportId, stand, group))
+        (LocalLayoutOverrides.IsLocalOverride(layout) ? null : SeededPlan(seed, layout.AirportId, stand, group))
         ?? PushTargetPlanner.ComputeStand(layout, ShippedEnvelopes.Value, sidecars, stand, group);
 
     /// <summary>The stand's plan, made with the store's planner.</summary>
@@ -287,12 +307,12 @@ public sealed class PushPlanStore
         return true;
     }
 
-    /// <summary>The shipped seed's entry for the stand, or null when there is none or the shipped data folder is absent.</summary>
-    private static PushTargetEntry? SeededPlan(string airportId, string stand, AirplaneDesignGroup group)
+    /// <summary>The seed's entry for the stand, or null when there is none or the data folder it reads is absent.</summary>
+    private static PushTargetEntry? SeededPlan(PushTargetSeed seed, string airportId, string stand, AirplaneDesignGroup group)
     {
         try
         {
-            return ShippedSeed.Value.Find(airportId, stand, group);
+            return seed.Find(airportId, stand, group);
         }
         catch (DirectoryNotFoundException ex)
         {

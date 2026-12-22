@@ -159,11 +159,11 @@ t=79 ARR1 Taxiing limit=- yield=-
 t=80 PSH1 Pushback limit=- yield=-
 t=80 ARR1 Taxiing limit=- yield=-
 t=81 PSH1 Pushback limit=- yield=-
-t=81 ARR1 Taxiing limit=5.42 yield=-
+t=81 ARR1 Taxiing limit=6.92 yield=-
 t=82 PSH1 Pushback limit=- yield=-
 t=82 ARR1 Taxiing limit=5.00 yield=-
 t=83 PSH1 Pushback limit=- yield=-
-t=83 ARR1 Taxiing limit=- yield=-
+t=83 ARR1 Taxiing limit=5.00 yield=-
 t=84 PSH1 Pushback limit=0.00 yield=-
 t=84 ARR1 Taxiing limit=- yield=-
 t=85 PSH1 Pushback limit=6.20 yield=-
@@ -174,13 +174,13 @@ t=87 PSH1 Pushback limit=6.19 yield=-
 t=87 ARR1 Taxiing limit=- yield=-
 t=88 PSH1 Pushback limit=6.19 yield=-
 t=88 ARR1 Taxiing limit=- yield=-
-t=89 PSH1 Pushback limit=6.54 yield=-
+t=89 PSH1 Pushback limit=6.29 yield=-
 t=89 ARR1 Taxiing limit=- yield=-
-t=90 PSH1 Pushback limit=7.54 yield=-
+t=90 PSH1 Pushback limit=7.29 yield=-
 t=90 ARR1 Taxiing limit=- yield=-
-t=91 PSH1 Pushback limit=8.54 yield=-
+t=91 PSH1 Pushback limit=8.29 yield=-
 t=91 ARR1 Taxiing limit=- yield=-
-t=92 PSH1 Pushback limit=9.54 yield=-
+t=92 PSH1 Pushback limit=9.29 yield=-
 t=92 ARR1 Taxiing limit=- yield=-
 t=93 PSH1 Pushback limit=- yield=-
 t=93 ARR1 Taxiing limit=- yield=-
@@ -240,5 +240,7 @@ t=120 PSH1 Pushback limit=- yield=-
 t=120 ARR1 At Parking limit=- yield=-
 t=121 PSH1 Pushback limit=- yield=-
 t=121 ARR1 At Parking limit=- yield=-
-t=122 PSH1 Holding After Pushback limit=- yield=-
+t=122 PSH1 Pushback limit=- yield=-
 t=122 ARR1 At Parking limit=- yield=-
+t=123 PSH1 Holding After Pushback limit=- yield=-
+t=123 ARR1 At Parking limit=- yield=-

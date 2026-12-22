@@ -63,7 +63,7 @@ public class Yaat3900D2PushStallTests(ITestOutputHelper output)
     /// <summary>
     /// The planner's neighbour sweep finds where the flown path comes inside the tight-pass floor between two of its
     /// 5 ft samples: the D2 bare push's faced stop (a push turn to 355°, then a push onto the straight-back line along
-    /// 145°, stopping where the straight push would) dips to about 9.0 ft from D3's outline, under the 9.5 ft floor,
+    /// 145°, stopping where the straight push would) dips to about 8.8 ft from D3's outline, under the 9.5 ft floor,
     /// at a point no 5 ft sample lands on.
     /// </summary>
     [Fact]
@@ -120,7 +120,8 @@ public class Yaat3900D2PushStallTests(ITestOutputHelper output)
         );
 
         Assert.Equal(9.5, floorFt, 2);
-        Assert.InRange(denseMinFt, 8.98, 9.08);
+        // Re-pinned from 9.03 once turns were flown arc-exact (each step along its chord, the turn ending exactly on its facing).
+        Assert.InRange(denseMinFt, 8.79, 8.89);
         Assert.True(denseMinFt < floorFt, $"the path's dense minimum {denseMinFt:F2} ft is not under the {floorFt:F2} ft floor");
         Assert.NotNull(foulAlongFt);
         Assert.True(Math.Abs(foulAlongFt.Value - denseAlongFt) <= 2.5, $"{foulAlongFt.Value:F1} vs {denseAlongFt:F1} ft along");

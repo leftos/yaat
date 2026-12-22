@@ -239,7 +239,9 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     /// measured along the tow's remaining path, the rest of the current push and every move after it, the pull included. At the
     /// tick of the push leg nearest the pull's end in a straight line, the remaining path is the rest of the push and the pull
     /// as flown from there. (On this stand the push leg comes within 20 ft of the end only where the path left is under 20 ft
-    /// too, so the test pins the sum of the remaining moves rather than a straight line under 20 ft with a path over it.)
+    /// too, so the test pins the sum of the remaining moves rather than a straight line under 20 ft with a path over it.) The
+    /// planner and the runtime fly one grid, so the expectation is the planned tow's length on that grid less the distance
+    /// flown so far (YAAT-4083).
     /// </summary>
     [Fact]
     public void PushThenPullToASpot_NearItsEnd_MeasuresTheRemainingPathOfEveryMoveLeft()
@@ -251,6 +253,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
 
         AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, Pusher, PullType, PullStand);
         aircraft.Ground.ParkingSpot = PullStand;
+        var start = new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees);
         CommandResult push = ground.Engine.SendCommand(Pusher, PullCommand);
         Assert.True(push.Success, push.Message);
         PushbackPhase[] moves = [.. aircraft.Phases!.Phases.OfType<PushbackPhase>()];
@@ -259,6 +262,9 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
         Assert.True((moves[0].Kind == PushbackLegKind.Push) && (moves[^1].Kind == PushbackLegKind.Pull), $"test setup: {kinds}");
 
         LatLon end = moves[^1].PlannedEnd;
+        double towFt = PlannedTowFt(start, moves, aircraft.AircraftType);
+        LatLon last = aircraft.Position;
+        double flownFt = 0.0;
         double leastFt = double.PositiveInfinity;
         double remainingFt = double.NaN;
         double movesLeftFt = double.NaN;
@@ -268,6 +274,8 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
             PushBudgetSeconds,
             _ =>
             {
+                flownFt += FeetBetween(last, aircraft.Position);
+                last = aircraft.Position;
                 if (
                     (aircraft.Phases?.CurrentPhase is PushbackPhase { Kind: PushbackLegKind.Push } move)
                     && (FeetBetween(aircraft.Position, end) < leastFt)
@@ -275,7 +283,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
                 {
                     leastFt = FeetBetween(aircraft.Position, end);
                     remainingFt = move.TowRemainingFt(aircraft);
-                    movesLeftFt = MovesLeftFt(aircraft, move);
+                    movesLeftFt = towFt - flownFt;
                 }
             }
         );
@@ -292,20 +300,18 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The rest of <paramref name="move"/> (<see cref="PushbackPhase.RemainingMove"/>) and every tug move after it, flown on from
-    /// where <paramref name="aircraft"/> stands, summed, feet.
+    /// The whole tow's length on the planner's grid (<see cref="TugMovePlanner.StepFt"/>) from <paramref name="start"/>, every
+    /// move of <paramref name="moves"/> summed, feet: the path the runtime flies, grid point for grid point.
     /// </summary>
-    private static double MovesLeftFt(AircraftState aircraft, PushbackPhase move)
+    private static double PlannedTowFt(PushbackPose start, PushbackPhase[] moves, string aircraftType)
     {
-        PhaseList phases = aircraft.Phases!;
-        TugMove[] left = [move.RemainingMove, .. phases.Phases.Skip(phases.CurrentIndex + 1).OfType<PushbackPhase>().Select(p => p.Move)];
-        TugSimulation flown = TugKinematics.Simulate(
-            new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees),
-            left,
-            AircraftFootprint.FromType(aircraft.AircraftType),
+        TugSimulation planned = TugKinematics.Simulate(
+            start,
+            [.. moves.Select(m => m.Move)],
+            AircraftFootprint.FromType(aircraftType),
             TugMovePlanner.StepFt
         );
-        return flown.Moves.Sum(m => m.PathLengthFt);
+        return planned.Moves.Sum(m => m.PathLengthFt);
     }
 
     /// <summary>

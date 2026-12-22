@@ -103,8 +103,8 @@ public class Yaat3786OakStand24PushTeFaceSouthTests
         _output.WriteLine($"PUSH TE FACE N: {result.Success} \"{result.Message}\"; moves {string.Join(", ", moves)}");
         Assert.True(result.Success, result.Message);
 
-        // Recorded on base efdcf1133: Push Straight 56.0, Push ViaLine 139.0.
-        AssertMoves(moves, [(PushbackLegKind.Push, TugMoveShape.Straight, 56.0), (PushbackLegKind.Push, TugMoveShape.ViaLine, 139.0)]);
+        // Recorded on base efdcf1133: Push Straight 56.0, Push ViaLine 139.0; 134.0 on chord steps (YAAT-4083).
+        AssertMoves(moves, [(PushbackLegKind.Push, TugMoveShape.Straight, 56.0), (PushbackLegKind.Push, TugMoveShape.ViaLine, 134.0)]);
     }
 
     private (SimulationEngine Engine, AirportGroundLayout Layout, AircraftState Aircraft)? Restore()

@@ -121,6 +121,7 @@ public class GroundConflictGoldenTraceTests
                 && (first.Phases?.CurrentPhase is PushbackPhase)
                 && (first.GroundSpeed <= TugReleasePhase.AtRestKts)
                 && (first.Ground.SpeedLimit is <= 0.0)
+                && (first.Ground.TowPushHold is { Announced: true })
         );
         Assert.True(held, "F6 never came to rest held in its push while F7 holds after its own");
         Send(ground.Engine, "UAL302", "TAXI A");

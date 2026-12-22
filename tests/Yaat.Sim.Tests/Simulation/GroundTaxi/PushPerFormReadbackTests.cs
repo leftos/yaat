@@ -142,7 +142,7 @@ public class PushPerFormReadbackTests(ITestOutputHelper output)
         GroundNode b9 = ground.Layout.FindParkingByName("B9") ?? throw new InvalidOperationException("SFO gate B9 missing");
         (string readback, _) = Send(ground, "B8", Narrowbody, $"PUSH #{b9.Id}");
 
-        Assert.Equal("Push to gate B9, park (tail will foul taxiway A, coordinate with ground)", readback);
+        Assert.Equal("Push to gate B9, park", readback);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class PushPerFormReadbackTests(ITestOutputHelper output)
             return;
         }
 
-        Assert.Equal("Push to gate B9, park on the stand (tail will foul taxiway A, coordinate with ground)", pushed.Readback);
+        Assert.Equal("Push to gate B9, park on the stand", pushed.Readback);
     }
 
     [Fact]

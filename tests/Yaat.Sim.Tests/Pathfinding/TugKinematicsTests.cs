@@ -339,10 +339,21 @@ public class TugKinematicsTests
             PushbackPose next = TugKinematics.Advance(pose, move, travel, StepFt);
             progress = TugKinematics.Record(progress, next, move, StepFt);
 
+            // Each step is an arc: the reference point moves along its chord, halfway between the travel it starts and ends on,
+            // and the body ends on the arc's tangent — so the nose never crabs off the path by more than half a step's turn.
             double movedDeg = GeoMath.BearingTo(pose.Position, next.Position);
-            double expectedNose = kind == PushbackLegKind.Push ? movedDeg + 180.0 : movedDeg;
-            Assert.True(AbsDiffDeg(movedDeg, travel) <= 0.01, $"step {steps}: moved along {movedDeg:F3}°, steered {travel:F3}°");
-            Assert.True(AbsDiffDeg(next.NoseTrueDeg, expectedNose) <= 0.01, $"step {steps}: nose {next.NoseTrueDeg:F3}° crabs off {movedDeg:F3}°");
+            double chordDeg = TugKinematics.ChordTravelDeg(pose.TravelTrueDeg(kind), travel);
+            double halfTurnDeg = AbsDiffDeg(pose.TravelTrueDeg(kind), travel) / 2.0;
+            double expectedNose = kind == PushbackLegKind.Push ? travel + 180.0 : travel;
+            Assert.True(AbsDiffDeg(movedDeg, chordDeg) <= 0.01, $"step {steps}: moved along {movedDeg:F3}°, the arc's chord {chordDeg:F3}°");
+            Assert.True(
+                AbsDiffDeg(next.NoseTrueDeg, expectedNose) <= 0.01,
+                $"step {steps}: nose {next.NoseTrueDeg:F3}° off the tangent {travel:F3}°"
+            );
+            Assert.True(
+                AbsDiffDeg(next.TravelTrueDeg(kind), movedDeg) <= halfTurnDeg + 0.01,
+                $"step {steps}: travel {next.TravelTrueDeg(kind):F3}° crabs off the step moved along {movedDeg:F3}°"
+            );
             pose = next;
         }
 

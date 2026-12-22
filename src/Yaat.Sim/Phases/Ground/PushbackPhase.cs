@@ -66,6 +66,25 @@ public sealed class PushbackPhase : Phase
     /// <summary>Feet per second per knot: how fast a knot is, for the braking curve's unit conversion.</summary>
     private const double FtPerSecPerKt = GeoMath.FeetPerNm / 3600.0;
 
+    /// <summary>
+    /// Nautical miles to a degree of latitude on the flat earth <c>FlightPhysics.UpdatePosition</c> moves a ground aircraft on,
+    /// and <see cref="GeoMath.ProjectPoint(LatLon, TrueHeading, double)"/> projects the planner's steps on (<see cref="TravelledFt"/>).
+    /// </summary>
+    private const double FlatNmPerDegLat = 60.0;
+
+    /// <summary>
+    /// The most a sub-tick of physics can have moved the aircraft since the move last recorded it, feet (5 kt for a quarter
+    /// second is about 2.1 ft): a larger jump is a position set from outside the tow (a test staging a pose, a reposition),
+    /// which <see cref="CaughtUp"/> does not fly along the grid.
+    /// </summary>
+    private const double CatchUpLimitFt = 5.0;
+
+    /// <summary>
+    /// How close a sub-tick's target may be and still be flown on the direction of travel rather than aimed at, feet
+    /// (<see cref="AimAt"/>).
+    /// </summary>
+    private const double AimSlackFt = 1e-6;
+
     /// <summary>How far the aircraft moves before <see cref="RemainingPath"/> simulates the move again, feet.</summary>
     private const double RemainingPathRebuildFt = 2.0;
 
@@ -80,6 +99,15 @@ public sealed class PushbackPhase : Phase
     private bool _progressPending;
     private LatLon? _pendingPushedFrom;
     private double _timeSinceLastLog;
+
+    /// <summary>
+    /// Where the move before this one ended on its grid and how far its last sub-tick carried past that end, when it ran on
+    /// into this one at speed (<see cref="HandOnTheGrid"/>): <see cref="OnStart"/> begins this move's grid there. Null otherwise.
+    /// </summary>
+    private TugHandOff? _handOff;
+
+    /// <summary>The grid hand-off between two tug moves (<see cref="HandOnTheGrid"/>).</summary>
+    private readonly record struct TugHandOff(PushbackPose Start, double CarryFt);
 
     /// <summary>The move finished short (<see cref="FinishShort"/>): it ends at a stop and hands nothing on at speed.</summary>
     private bool _endsShort;
@@ -216,15 +244,50 @@ public sealed class PushbackPhase : Phase
     internal double TowRemainingFt(AircraftState aircraft)
     {
         PhaseList phases = aircraft.Phases!;
-        TugMove[] moves =
-        [
-            RemainingMoveAt(_progress.DistanceFt),
-            .. phases.Phases.Skip(phases.CurrentIndex + 1).OfType<PushbackPhase>().Select(p => p.Move),
-        ];
-        return TugKinematics
-            .Simulate(PoseOf(aircraft), moves, AircraftFootprint.FromType(aircraft.AircraftType), TugMovePlanner.StepFt)
-            .Moves.Sum(m => m.PathLengthFt);
+        TugMove[] later = [.. phases.Phases.Skip(phases.CurrentIndex + 1).OfType<PushbackPhase>().Select(p => p.Move)];
+        (PushbackPose cursor, TugMoveProgress progress) = CaughtUp(aircraft);
+        (PushbackPose gridPose, TugMoveProgress gridProgress, double aheadFt) = TugKinematics.ToGridPoint(cursor, Move, progress);
+        return aheadFt
+            + TugKinematics
+                .Simulate(
+                    gridPose,
+                    RestOfTow(gridPose, gridProgress, later),
+                    AircraftFootprint.FromType(aircraft.AircraftType),
+                    TugMovePlanner.StepFt
+                )
+                .Moves.Sum(m => m.PathLengthFt);
     }
+
+    /// <summary>
+    /// The move's grid brought up to where the aircraft now stands: the progress records physics' last move only on the next
+    /// sub-tick (<see cref="OnTick"/>), so a reader between the two — the conflict detector after physics — flies the
+    /// distance moved since on along the grid first. The live pose and progress unchanged when the move is not running.
+    /// </summary>
+    /// <param name="aircraft">The aircraft this phase is driving.</param>
+    /// <returns>Where the grid has the aircraft, and the progress there.</returns>
+    private (PushbackPose Cursor, TugMoveProgress Progress) CaughtUp(AircraftState aircraft)
+    {
+        PushbackPose pose = PoseOf(aircraft);
+        double travelledFt = TravelledFt(_lastPosition, aircraft.Position);
+        if ((Status != PhaseStatus.Active) || _progressPending || IsUnset(_lastPosition) || (travelledFt <= 0.0) || (travelledFt > CatchUpLimitFt))
+        {
+            return (pose, _progress);
+        }
+
+        double gridTravelDeg = _progress.TravelTrueDeg ?? pose.TravelTrueDeg(Move.Kind);
+        var flownFrom = new PushbackPose(_lastPosition, PushbackPose.FlipForKind(gridTravelDeg, Move.Kind));
+        double radiusFt = TugKinematics.TurnRadiusFt(AircraftFootprint.FromType(aircraft.AircraftType), Move.Tight);
+        (PushbackPose flown, TugMoveProgress progress, _) = TugKinematics.Fly(flownFrom, Move, _progress, radiusFt, travelledFt);
+        return (flown, progress);
+    }
+
+    /// <summary>
+    /// The moves left from a grid point of this move (<see cref="TugKinematics.ToGridPoint"/>): the rest of this move — a
+    /// straight for the distance it then owes, any other shape as it is — unless the move completes on that point, then
+    /// <paramref name="continuation"/>.
+    /// </summary>
+    private TugMove[] RestOfTow(PushbackPose gridPose, TugMoveProgress gridProgress, IReadOnlyList<TugMove> continuation) =>
+        TugKinematics.IsComplete(gridPose, Move, gridProgress) ? [.. continuation] : [RemainingMoveAt(gridProgress.DistanceFt), .. continuation];
 
     /// <summary>The last tug move on <paramref name="phases"/>, from the current phase on.</summary>
     private static PushbackPhase LastTugMove(PhaseList phases) => phases.Phases.Skip(phases.CurrentIndex).OfType<PushbackPhase>().Last();
@@ -355,7 +418,8 @@ public sealed class PushbackPhase : Phase
     /// the aircraft: poses with how far along the remaining path each one sits — the live pose first at zero feet, then
     /// the moves simulated from it as one chain (this move a straight for the distance it still owes, any other shape as
     /// it is), no more than <see cref="TugPathSamples.SpacingFt"/> and <see cref="TugPathSamples.TurnDeg"/> apart, with the
-    /// along-distance running on through every move. Only the live pose once this move is complete.
+    /// along-distance running on through every move. Only the live pose once this move is marked complete, or is complete
+    /// with nothing to continue into.
     ///
     /// <para><see cref="GroundConflictDetector"/> sweeps the aircraft's outline along this path to decide whether a
     /// parked or held neighbour is in the way, and the along-path distance at which it first fouls one is how far the
@@ -379,34 +443,52 @@ public sealed class PushbackPhase : Phase
     {
         PathCache cache = continuation.Count == 0 ? _movePathCache : _runPathCache;
         PushbackPose pose = PoseOf(aircraft);
-        AdoptPendingAnchor(cache, aircraft, continuation);
-        bool sameContinuation = SameMoves(cache.Continuation, continuation);
-        if ((cache.PathFromHere is { } cached) && (cache.PathFromHerePose == pose) && sameContinuation)
+        (PushbackPose Cursor, TugMoveProgress Progress) caught = CaughtUp(aircraft);
+        AdoptPendingAnchor(cache, aircraft, continuation, caught.Progress);
+        if (CachedPath(cache, pose, caught.Progress.DistanceFt, SameMoves(cache.Continuation, continuation)) is { } cached)
         {
             return cached;
         }
 
         cache.PathFromHerePose = pose;
-        if ((Status == PhaseStatus.Completed) || TugKinematics.IsComplete(pose, Move, _progress))
-        {
-            IReadOnlyList<(PushbackPose Pose, double AlongFt)> here = [(pose, 0.0)];
-            cache.PathFromHere = here;
-            return here;
-        }
+        cache.PathFromHereProgressFt = caught.Progress.DistanceFt;
+        cache.PathFromHere = HasNothingLeft(caught, continuation) ? [(pose, 0.0)] : PathFromSimulation(cache, aircraft, caught, continuation);
+        return cache.PathFromHere;
+    }
 
-        List<(PushbackPose Pose, double AlongFt)>? simulated = cache.SimulatedPath;
-        double movedFt = simulated is null ? 0.0 : FeetBetween(cache.SimulatedFrom.Position, pose.Position);
-        if ((simulated is null) || (movedFt > RemainingPathRebuildFt) || !sameContinuation)
-        {
-            simulated = SimulateRemaining(aircraft.AircraftType, pose, _progress.DistanceFt, continuation);
-            cache.SimulatedPath = simulated;
-            cache.SimulatedFrom = pose;
-            cache.SimulatedProgressFt = _progress.DistanceFt;
-            cache.Continuation = continuation;
-            movedFt = 0.0;
-        }
+    /// <summary>
+    /// The path <paramref name="cache"/> last handed out, when it was built at <paramref name="pose"/> and
+    /// <paramref name="progressFt"/> for the same continuation; null otherwise.
+    /// </summary>
+    private static IReadOnlyList<(PushbackPose Pose, double AlongFt)>? CachedPath(
+        PathCache cache,
+        PushbackPose pose,
+        double progressFt,
+        bool sameContinuation
+    ) =>
+        (cache.PathFromHere is { } cached) && (cache.PathFromHerePose == pose) && (cache.PathFromHereProgressFt == progressFt) && sameContinuation
+            ? cached
+            : null;
 
-        var path = new List<(PushbackPose Pose, double AlongFt)>(simulated.Count) { (pose, 0.0) };
+    /// <summary>
+    /// Whether the remaining path is the live pose alone: the move is marked complete, or it is complete on its caught-up
+    /// progress with nothing to continue into. A move complete on its caught-up progress but not yet marked so (physics carried
+    /// it across its end since the last tick) still hands out the run it continues into, from that grid point
+    /// (<see cref="RestOfTow"/>).
+    /// </summary>
+    private bool HasNothingLeft((PushbackPose Cursor, TugMoveProgress Progress) caught, IReadOnlyList<TugMove> continuation) =>
+        (Status == PhaseStatus.Completed) || ((continuation.Count == 0) && TugKinematics.IsComplete(caught.Cursor, Move, caught.Progress));
+
+    /// <summary>The live pose at zero feet, then the simulated chain's samples not yet passed, charged the distance already covered.</summary>
+    private List<(PushbackPose Pose, double AlongFt)> PathFromSimulation(
+        PathCache cache,
+        AircraftState aircraft,
+        (PushbackPose Cursor, TugMoveProgress Progress) caught,
+        IReadOnlyList<TugMove> continuation
+    )
+    {
+        (List<(PushbackPose Pose, double AlongFt)> simulated, double movedFt) = Simulated(cache, aircraft, caught, continuation);
+        var path = new List<(PushbackPose Pose, double AlongFt)>(simulated.Count) { (PoseOf(aircraft), 0.0) };
         foreach ((PushbackPose sample, double alongFt) in simulated)
         {
             if (alongFt > movedFt)
@@ -415,8 +497,38 @@ public sealed class PushbackPhase : Phase
             }
         }
 
-        cache.PathFromHere = path;
         return path;
+    }
+
+    /// <summary>
+    /// The cache's simulated chain and how far the aircraft has moved past its start, feet: kept while the aircraft is within
+    /// <see cref="RemainingPathRebuildFt"/> of where it ran and the continuation is the same, else simulated again. The chain is
+    /// simulated from the grid point the move passes next (<see cref="TugKinematics.ToGridPoint"/>), so it follows the grid the
+    /// aircraft flies; a sample's distance is counted from there, and the move's progress says how far the aircraft is past it
+    /// (negative while it is still short of it).
+    /// </summary>
+    private (List<(PushbackPose Pose, double AlongFt)> Simulated, double MovedFt) Simulated(
+        PathCache cache,
+        AircraftState aircraft,
+        (PushbackPose Cursor, TugMoveProgress Progress) caught,
+        IReadOnlyList<TugMove> continuation
+    )
+    {
+        TugMoveProgress progress = caught.Progress;
+        List<(PushbackPose Pose, double AlongFt)>? simulated = cache.SimulatedPath;
+        double movedFt = simulated is null ? 0.0 : progress.DistanceFt - cache.SimulatedProgressFt;
+        if ((simulated is not null) && (movedFt <= RemainingPathRebuildFt) && SameMoves(cache.Continuation, continuation))
+        {
+            return (simulated, movedFt);
+        }
+
+        (PushbackPose gridPose, TugMoveProgress gridProgress, _) = TugKinematics.ToGridPoint(caught.Cursor, Move, progress);
+        simulated = SimulateRemaining(aircraft.AircraftType, gridPose, gridProgress, continuation);
+        cache.SimulatedPath = simulated;
+        cache.SimulatedFrom = gridPose;
+        cache.SimulatedProgressFt = gridProgress.DistanceFt;
+        cache.Continuation = continuation;
+        return (simulated, progress.DistanceFt - gridProgress.DistanceFt);
     }
 
     /// <summary>
@@ -428,7 +540,7 @@ public sealed class PushbackPhase : Phase
     /// continuation differs by reference (<see cref="SameMoves"/>). A re-plan into moves equal by value between the capture
     /// and the first call therefore re-simulates in the live run but adopts the anchor on the restore.</para>
     /// </summary>
-    private void AdoptPendingAnchor(PathCache cache, AircraftState aircraft, IReadOnlyList<TugMove> continuation)
+    private void AdoptPendingAnchor(PathCache cache, AircraftState aircraft, IReadOnlyList<TugMove> continuation, TugMoveProgress progress)
     {
         if (cache.PendingAnchor is not { } anchor)
         {
@@ -451,7 +563,8 @@ public sealed class PushbackPhase : Phase
             return;
         }
 
-        cache.SimulatedPath = SimulateRemaining(aircraft.AircraftType, anchor.Pose, anchor.ProgressFt, continuation);
+        TugMoveProgress anchorProgress = progress with { DistanceFt = anchor.ProgressFt, Step = null };
+        cache.SimulatedPath = SimulateRemaining(aircraft.AircraftType, anchor.Pose, anchorProgress, continuation);
         cache.SimulatedFrom = anchor.Pose;
         cache.SimulatedProgressFt = anchor.ProgressFt;
         cache.Continuation = continuation;
@@ -475,6 +588,9 @@ public sealed class PushbackPhase : Phase
         public IReadOnlyList<(PushbackPose Pose, double AlongFt)>? PathFromHere { get; set; }
 
         public PushbackPose PathFromHerePose { get; set; }
+
+        /// <summary>The move's progress the path last handed out was built at: its distances along are counted from it.</summary>
+        public double PathFromHereProgressFt { get; set; }
 
         public IReadOnlyList<TugMove>? Continuation { get; set; }
 
@@ -525,7 +641,8 @@ public sealed class PushbackPhase : Phase
         Move.Shape == TugMoveShape.Straight ? Move with { StraightDistanceFt = Math.Max(0.0, Move.StraightDistanceFt - progressFt) } : Move;
 
     /// <summary>
-    /// The rest of this move and then <paramref name="continuation"/> flown from <paramref name="pose"/> as one chain,
+    /// The rest of this move (<see cref="RestOfTow"/>) and then <paramref name="continuation"/> flown from the grid point
+    /// <paramref name="pose"/> as one chain,
     /// with each sample's distance along the whole path; the simulation's 5 ft samples are subdivided wherever the nose
     /// turns more than <see cref="TugPathSamples.TurnDeg"/> between two of them (over 5 ft the chord and the arc differ by
     /// well under a tenth of a foot). Every move after the first opens on the previous one's end pose, which is dropped
@@ -534,17 +651,17 @@ public sealed class PushbackPhase : Phase
     private List<(PushbackPose Pose, double AlongFt)> SimulateRemaining(
         string aircraftType,
         PushbackPose pose,
-        double progressFt,
+        TugMoveProgress progress,
         IReadOnlyList<TugMove> continuation
     )
     {
         IReadOnlyList<TugMoveTrace> traces = TugKinematics
-            .Simulate(pose, [RemainingMoveAt(progressFt), .. continuation], AircraftFootprint.FromType(aircraftType), TugMovePlanner.StepFt)
+            .Simulate(pose, RestOfTow(pose, progress, continuation), AircraftFootprint.FromType(aircraftType), TugMovePlanner.StepFt)
             .Moves;
-        var samples = new List<PushbackPose>();
+        var samples = new List<PushbackPose> { pose };
         foreach (TugMoveTrace trace in traces)
         {
-            for (int i = samples.Count == 0 ? 0 : 1; i < trace.Samples.Count; i++)
+            for (int i = 1; i < trace.Samples.Count; i++)
             {
                 samples.Add(trace.Samples[i]);
             }
@@ -579,9 +696,8 @@ public sealed class PushbackPhase : Phase
     public override void OnStart(PhaseContext ctx)
     {
         AircraftState aircraft = ctx.Aircraft;
+        BeginGrid(aircraft);
         PushbackPose pose = PoseOf(aircraft);
-        _progress = TugMoveProgress.Begin(pose, Move);
-        _lastPosition = pose.Position;
         ctx.Targets.TargetTrueHeading = null;
         aircraft.IsOnGround = true;
         aircraft.Ground.PushbackTrueHeading = Move.Kind == PushbackLegKind.Push ? new TrueHeading(pose.TravelTrueDeg(Move.Kind)) : null;
@@ -624,6 +740,38 @@ public sealed class PushbackPhase : Phase
         }
     }
 
+    /// <summary>
+    /// Lines the aircraft up with where its grid has it after physics moved it: the nose on the grid's tangent (a pull's
+    /// reciprocal-free), so a sub-tick that physics flew short of the target — a hold or a conflict limit braking it — leaves
+    /// no nose turned for travel it did not make. <see cref="Drive"/> sets the next sub-tick's headings after this.
+    /// </summary>
+    private void AlignToGrid(AircraftState aircraft, PushbackPose flown)
+    {
+        if (_progress.Step is not null)
+        {
+            aircraft.TrueHeading = new TrueHeading(flown.NoseTrueDeg);
+        }
+    }
+
+    /// <summary>
+    /// Begins the move's progress: from the previous move's end on its grid, flying on the travel it carried past it, when
+    /// it handed the grid on (<see cref="HandOnTheGrid"/>); else from the live pose.
+    /// </summary>
+    private void BeginGrid(AircraftState aircraft)
+    {
+        _lastPosition = aircraft.Position;
+        if (_handOff is not { } handOff)
+        {
+            _progress = TugMoveProgress.Begin(PoseOf(aircraft), Move);
+            return;
+        }
+
+        _handOff = null;
+        _progress = TugMoveProgress.Begin(handOff.Start, Move);
+        double radiusFt = TugKinematics.TurnRadiusFt(AircraftFootprint.FromType(aircraft.AircraftType), Move.Tight);
+        (_, _progress, _) = TugKinematics.Fly(handOff.Start, Move, _progress, radiusFt, handOff.CarryFt);
+    }
+
     public override bool OnTick(PhaseContext ctx)
     {
         AircraftState aircraft = ctx.Aircraft;
@@ -633,15 +781,28 @@ public sealed class PushbackPhase : Phase
             ResolvePending(aircraft, pose);
         }
 
-        _progress = TugKinematics.Record(_progress, pose, Move, FeetBetween(_lastPosition, pose.Position));
-        _lastPosition = pose.Position;
+        double radiusFt = TugKinematics.TurnRadiusFt(AircraftFootprint.FromType(aircraft.AircraftType), Move.Tight);
+        // A move with no grid step yet begins its grid where the aircraft stood before this sub-tick moved it.
+        double gridTravelDeg = _progress.TravelTrueDeg ?? pose.TravelTrueDeg(Move.Kind);
+        var flownFrom = new PushbackPose(_lastPosition, PushbackPose.FlipForKind(gridTravelDeg, Move.Kind));
+        (PushbackPose flown, _progress, double unflownFt) = TugKinematics.Fly(
+            flownFrom,
+            Move,
+            _progress,
+            radiusFt,
+            TravelledFt(_lastPosition, aircraft.Position)
+        );
+        _lastPosition = aircraft.Position;
+        AlignToGrid(aircraft, flown);
+        pose = PoseOf(aircraft);
         ApplyParkingSpotOnFirstMove(aircraft);
 
         // Completion is judged before the hold: the feet a braking tow covers still belong to the move, so a hold
         // that lands inside the braking distance can carry the move through its end, and a finished move hands over
         // then rather than sitting on a covered distance until the hold is lifted.
-        if (TugKinematics.IsComplete(pose, Move, _progress))
+        if (TugKinematics.IsComplete(flown, Move, _progress))
         {
+            HandOnTheGrid(aircraft, flown, unflownFt);
             HandOver(ctx, pose);
             if (Log.IsEnabled(LogLevel.Debug))
             {
@@ -706,6 +867,13 @@ public sealed class PushbackPhase : Phase
         // (CommandDispatcher.ClearPhaseChain). One that finds it at rest lets the tug go here.
         bool completed = endStatus == PhaseStatus.Completed;
         bool braking = !completed && (ctx.Aircraft.GroundSpeed > TugReleasePhase.AtRestKts);
+
+        // A pull flies each step along its arc's chord with the nose on that chord (Drive); the move ends with the nose on the
+        // tangent its path has reached, which is where the next move, a release brake or a taxi picks it up.
+        if ((Move.Kind == PushbackLegKind.Pull) && (_progress.TravelTrueDeg is { } travelDeg))
+        {
+            ctx.Aircraft.TrueHeading = new TrueHeading(travelDeg);
+        }
         if (completed)
         {
             HandOver(ctx, PoseOf(ctx.Aircraft));
@@ -869,6 +1037,12 @@ public sealed class PushbackPhase : Phase
     /// <para>The speed depends on the steer angle the step implies (<see cref="MoveSpeedKts"/>), and the step on the
     /// speed, so the step is first probed at the straight-ahead speed: its turn gives the steer angle, the steer angle
     /// the main gear's speed, and the step at that speed is the one steered and flown.</para>
+    ///
+    /// <para>The sub-tick follows the move's fixed grid (<see cref="TugKinematics.Fly"/>): the point the grid's arcs reach
+    /// after this sub-tick's travel is the target, and physics is aimed straight at it from where the aircraft stands — the
+    /// push heading on a push, the nose on a pull — so the aircraft flies the planner's path whatever its sub-ticks are. The
+    /// nose takes the target's tangent on a push; on a pull the move's progress keeps it. A sub-tick that would carry the
+    /// move past the grid point it completes on is flown at the speed that lands it there (<see cref="LandOnEnd"/>).</para>
     /// </summary>
     private void Drive(PhaseContext ctx, PushbackPose pose)
     {
@@ -878,25 +1052,72 @@ public sealed class PushbackPhase : Phase
         double radiusFt = TugKinematics.TurnRadiusFt(footprint, Move.Tight);
         double turnLimitKts = TurnEntryLimitKts(ctx);
         double probeStepFt = StepFt(ctx, MoveSpeedKts(ctx, pose, steerDeg: 0.0, turnLimitKts));
-        double probeTurnDeg = TravelTurnDeg(pose, TugKinematics.SteerTravel(pose, Move, _progress, radiusFt, probeStepFt));
+        double probeTurnDeg = TravelTurnDeg(pose, TugKinematics.Fly(pose, Move, _progress, radiusFt, probeStepFt).Pose.TravelTrueDeg(Move.Kind));
         double speedKts = MoveSpeedKts(ctx, pose, SteerDeg(footprint, probeTurnDeg, probeStepFt), turnLimitKts);
         double stepFt = StepFt(ctx, speedKts);
-        double travelDeg = TugKinematics.SteerTravel(pose, Move, _progress, radiusFt, stepFt);
+        if (!HandsOnAtSpeed && (stepFt > 0.0) && (TugKinematics.DistanceToCompletionFt(pose, Move, _progress, radiusFt, stepFt) is { } leftFt))
+        {
+            speedKts = LandOnEnd(ctx, leftFt);
+            stepFt = leftFt;
+        }
+
+        (PushbackPose target, _, _) = TugKinematics.Fly(pose, Move, _progress, radiusFt, stepFt);
+        double travelDeg = target.TravelTrueDeg(Move.Kind);
         ctx.Targets.TargetSpeed = speedKts;
-        var travel = new TrueHeading(travelDeg);
+        TrueHeading aim = AimAt(aircraft.Position, target.Position, travelDeg);
         double travelTurnDeg = TravelTurnDeg(pose, travelDeg);
         if (Move.Kind == PushbackLegKind.Push)
         {
-            aircraft.Ground.PushbackTrueHeading = travel;
-            aircraft.TrueHeading = travel.ToReciprocal();
+            aircraft.Ground.PushbackTrueHeading = aim;
+            aircraft.TrueHeading = new TrueHeading(target.NoseTrueDeg);
         }
         else
         {
             aircraft.Ground.PushbackTrueHeading = null;
-            aircraft.TrueHeading = travel;
+            aircraft.TrueHeading = aim;
         }
 
         SteerTowbar(aircraft, footprint, travelTurnDeg, stepFt);
+    }
+
+    /// <summary>
+    /// The heading physics moves the aircraft on to reach <paramref name="target"/>: the bearing to it, or the direction of
+    /// travel when the target is no more than floating-point slack away.
+    /// </summary>
+    private static TrueHeading AimAt(LatLon from, LatLon target, double travelDeg) =>
+        (FeetBetween(from, target) > AimSlackFt) ? new TrueHeading(GeoMath.BearingTo(from, target)) : new TrueHeading(travelDeg);
+
+    /// <summary>
+    /// Sets the speed that lands this sub-tick's step exactly on the grid point the move completes on,
+    /// <paramref name="leftFt"/> away, and returns it: physics moves the aircraft at the airspeed it finds, so the airspeed is
+    /// set to it as well as the target. Only a move that ends at a standstill lands (one that runs on carries the rest of
+    /// its sub-tick into the next move, <see cref="HandOnTheGrid"/>), and it reaches its end at the final-approach crawl, so
+    /// the landing sub-tick costs no visible change of pace and no position snap.
+    /// </summary>
+    /// <param name="ctx">The phase context.</param>
+    /// <param name="leftFt">How far the move has left to its end, feet; no more than the step physics would fly.</param>
+    /// <returns>The landing speed, knots.</returns>
+    private static double LandOnEnd(PhaseContext ctx, double leftFt)
+    {
+        double landingKts = leftFt / (FtPerSecPerKt * ctx.DeltaSeconds);
+        ctx.Aircraft.IndicatedAirspeed = landingKts;
+        return landingKts;
+    }
+
+    /// <summary>
+    /// Hands the grid on to the next tug move when this one runs on into it at speed: the next move begins its grid on this
+    /// one's end — the grid point the planner ends it on — and flies the part of this sub-tick's travel that went past it
+    /// (<paramref name="carryFt"/>) on its own grid, so the tow runs through the boundary at speed with no position snap.
+    /// </summary>
+    /// <param name="aircraft">The aircraft this phase is driving.</param>
+    /// <param name="end">This move's end on its grid.</param>
+    /// <param name="carryFt">This sub-tick's travel past the end, feet.</param>
+    private void HandOnTheGrid(AircraftState aircraft, PushbackPose end, double carryFt)
+    {
+        if (HandsOnAtSpeed && (aircraft.Phases is { } phases) && (phases.Phases.ElementAtOrDefault(phases.CurrentIndex + 1) is PushbackPhase next))
+        {
+            next._handOff = new TugHandOff(end, carryFt);
+        }
     }
 
     /// <summary>
@@ -955,9 +1176,12 @@ public sealed class PushbackPhase : Phase
         return Math.Atan(wheelbaseFt * curvaturePerFt) * RadToDeg;
     }
 
-    /// <summary>How far a step onto <paramref name="travelDeg"/> turns the move's direction of travel from the pose's, degrees, positive clockwise.</summary>
+    /// <summary>
+    /// How far a step onto <paramref name="travelDeg"/> turns the move's direction of travel from where its grid has it
+    /// (<see cref="TugMoveProgress.TravelTrueDeg"/>, else the pose's), degrees, positive clockwise.
+    /// </summary>
     private double TravelTurnDeg(PushbackPose pose, double travelDeg) =>
-        new TrueHeading(pose.TravelTrueDeg(Move.Kind)).SignedAngleTo(new TrueHeading(travelDeg));
+        new TrueHeading(_progress.TravelTrueDeg ?? pose.TravelTrueDeg(Move.Kind)).SignedAngleTo(new TrueHeading(travelDeg));
 
     /// <summary>
     /// The distance physics will move the aircraft this sub-tick: the airspeed after this sub-tick's tow acceleration
@@ -972,14 +1196,18 @@ public sealed class PushbackPhase : Phase
     /// <param name="ctx">The phase context.</param>
     /// <param name="targetKts">The speed this step is aimed at, knots.</param>
     /// <returns>The step's length, feet.</returns>
-    private static double StepFt(PhaseContext ctx, double targetKts)
+    private static double StepFt(PhaseContext ctx, double targetKts) => StepSpeedKts(ctx, targetKts) * FtPerSecPerKt * ctx.DeltaSeconds;
+
+    /// <summary>
+    /// The airspeed physics will move the aircraft at this sub-tick, knots: the airspeed after this sub-tick's tow
+    /// acceleration or braking toward the target, clamped to the speed limit; zero at rest (<see cref="StepFt"/>).
+    /// </summary>
+    /// <param name="ctx">The phase context.</param>
+    /// <param name="targetKts">The speed this step is aimed at, knots.</param>
+    /// <returns>The sub-tick's airspeed, knots.</returns>
+    private static double StepSpeedKts(PhaseContext ctx, double targetKts)
     {
         AircraftState aircraft = ctx.Aircraft;
-        if (aircraft.IndicatedAirspeed <= TugReleasePhase.AtRestKts)
-        {
-            return 0.0;
-        }
-
         double limitKts = aircraft.Ground.SpeedLimit ?? double.PositiveInfinity;
         double goalKts = Math.Min(targetKts, limitKts);
         double speedKts = aircraft.IndicatedAirspeed;
@@ -995,7 +1223,7 @@ public sealed class PushbackPhase : Phase
         }
 
         speedKts = Math.Min(speedKts, limitKts);
-        return Math.Max(0.0, speedKts) * ctx.DeltaSeconds / 3600.0 * GeoMath.FeetPerNm;
+        return Math.Max(0.0, speedKts);
     }
 
     /// <summary>
@@ -1252,9 +1480,29 @@ public sealed class PushbackPhase : Phase
         }
     }
 
-    private static PushbackPose PoseOf(AircraftState aircraft) => new(aircraft.Position, aircraft.TrueHeading.Degrees);
+    /// <summary>
+    /// The live pose: the aircraft's position and nose, except that a pull that has begun turns on the direction of travel
+    /// its grid has reached (<see cref="TugMoveProgress.TravelTrueDeg"/>), since its nose is aimed along the sub-tick's chord.
+    /// </summary>
+    private PushbackPose PoseOf(AircraftState aircraft) =>
+        (Move.Kind == PushbackLegKind.Pull) && (_progress.TravelTrueDeg is { } travelDeg)
+            ? new(aircraft.Position, travelDeg)
+            : new(aircraft.Position, aircraft.TrueHeading.Degrees);
 
     private static double FeetBetween(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
+
+    /// <summary>
+    /// How far physics moved the aircraft between two sub-ticks, feet, measured on the flat earth it moves on
+    /// (<see cref="FlatNmPerDegLat"/>, east-west scaled by the cosine of the start's latitude) — the measure the planner's steps
+    /// are counted in, so a move's progress, a straight's distance and the step that lands on the end agree with the plan.
+    /// A great-circle distance (<see cref="FeetBetween"/>) reads the same move about 0.07% longer.
+    /// </summary>
+    private static double TravelledFt(LatLon from, LatLon to)
+    {
+        double northNm = (to.Lat - from.Lat) * FlatNmPerDegLat;
+        double eastNm = (to.Lon - from.Lon) * FlatNmPerDegLat * Math.Cos(from.Lat * Math.PI / 180.0);
+        return Math.Sqrt((northNm * northNm) + (eastNm * eastNm)) * GeoMath.FeetPerNm;
+    }
 
     /// <summary>A pre-tug-move snapshot recorded a start of (0, 0) for a pushback that had not started.</summary>
     private static bool IsUnset(LatLon position) => (position.Lat == 0.0) && (position.Lon == 0.0);
@@ -1297,6 +1545,17 @@ public sealed class PushbackPhase : Phase
             ProgressDistanceFt = _progress.DistanceFt,
             ProgressCaptured = _progress.Captured,
             ProgressMaxTravelDeviationDeg = _progress.MaxTravelDeviationDeg,
+            ProgressTravelTrueDeg = _progress.TravelTrueDeg,
+            HandOff = _handOff is { } handOff
+                ? new TugHandOffDto
+                {
+                    Latitude = handOff.Start.Position.Lat,
+                    Longitude = handOff.Start.Position.Lon,
+                    NoseTrueDeg = handOff.Start.NoseTrueDeg,
+                    CarryFt = handOff.CarryFt,
+                }
+                : null,
+            ProgressGridStep = _progress.Step is { } step ? GridStepDto(step) : null,
             LastLatitude = _lastPosition.Lat,
             LastLongitude = _lastPosition.Lon,
             DwellElapsedSeconds = _dwellElapsedSeconds,
@@ -1356,8 +1615,13 @@ public sealed class PushbackPhase : Phase
                 dto.ProgressStartTravelTrueDeg,
                 dto.ProgressDistanceFt,
                 dto.ProgressCaptured,
-                dto.ProgressMaxTravelDeviationDeg
+                dto.ProgressMaxTravelDeviationDeg,
+                dto.ProgressTravelTrueDeg,
+                dto.ProgressGridStep is { } step ? GridStepFromSnapshot(step) : null
             ),
+            _handOff = dto.HandOff is { } handOff
+                ? new TugHandOff(new PushbackPose(new LatLon(handOff.Latitude, handOff.Longitude), handOff.NoseTrueDeg), handOff.CarryFt)
+                : null,
             _lastPosition = new LatLon(dto.LastLatitude, dto.LastLongitude),
             _dwellElapsedSeconds = dto.DwellElapsedSeconds,
             _progressPending = dto.ProgressPending,
@@ -1369,6 +1633,27 @@ public sealed class PushbackPhase : Phase
         phase._runPathCache.PendingAnchor = AnchorFromSnapshot(dto.RunPathAnchor);
         return phase;
     }
+
+    private static TugGridStepDto GridStepDto(TugGridStep step) =>
+        new()
+        {
+            FromLatitude = step.From.Position.Lat,
+            FromLongitude = step.From.Position.Lon,
+            FromNoseTrueDeg = step.From.NoseTrueDeg,
+            ToTravelTrueDeg = step.ToTravelTrueDeg,
+            LengthFt = step.LengthFt,
+            DoneFt = step.DoneFt,
+            StartDistanceFt = step.StartDistanceFt,
+        };
+
+    private static TugGridStep GridStepFromSnapshot(TugGridStepDto dto) =>
+        new(
+            new PushbackPose(new LatLon(dto.FromLatitude, dto.FromLongitude), dto.FromNoseTrueDeg),
+            dto.ToTravelTrueDeg,
+            dto.LengthFt,
+            dto.DoneFt,
+            dto.StartDistanceFt
+        );
 
     private static PathAnchor? AnchorFromSnapshot(RemainingPathAnchorDto? dto) =>
         dto is null

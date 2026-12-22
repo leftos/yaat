@@ -163,11 +163,11 @@ public partial class TugPathCheckClampedOvershootTests
     /// SFO G11R and G10 <c>PUSH A FACE N</c> with a B738: no existing test drives them. The stands are the geojson's
     /// <c>{"type": "parking", "name": "G11R", "heading": 25} [-122.39385479, 37.61815595]</c> and
     /// <c>{"type": "parking", "name": "G10", "heading": 196} [-122.39329072, 37.61915742]</c>, both south-west of A's
-    /// dead end at node 33 (probe above). The push ends on A's extended line 838 ft past node 33 from G11R, so it is refused
+    /// dead end at node 33 (probe above). The push ends on A's extended line 832 ft past node 33 from G11R, so it is refused
     /// for overshooting A.
     /// </summary>
     [Theory]
-    [InlineData("G11R", 838.0)]
+    [InlineData("G11R", 832.0)]
     public void GGatePushAFaceNorth_EndsPastAsDeadEnd_IsRefused(string standName, double pastFt)
     {
         if (Load("SFO") is not { } layout)
@@ -228,7 +228,7 @@ public partial class TugPathCheckClampedOvershootTests
     }
 
     /// <summary>
-    /// The same push with the design group II envelope ends about 93 ft past R1's charted end: refused. Called on the
+    /// The same push with the design group II envelope ends about 90 ft past R1's charted end: refused. Called on the
     /// planner directly, as above.
     /// </summary>
     [Fact]
@@ -246,7 +246,7 @@ public partial class TugPathCheckClampedOvershootTests
         };
         Assert.Null(Plan(layout, request, out string refusal));
         Assert.Matches(@"^Unable, the move to taxiway R1 would take the aircraft \d+ ft past taxiway R1$", refusal);
-        AssertPastFt(refusal, 93.0);
+        AssertPastFt(refusal, 90.0);
     }
 
     /// <summary>

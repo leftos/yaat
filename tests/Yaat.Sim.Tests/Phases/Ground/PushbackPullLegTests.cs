@@ -54,6 +54,12 @@ public class PushbackPullLegTests(ITestOutputHelper output)
     private const double CurvatureSlackRad = 0.002;
 
     /// <summary>
+    /// How far a pull's nose may turn at zero travel as its move ends, degrees: a pull flies each step with the nose on the
+    /// step's chord, and the nose settles onto the path's tangent when the move ends — half a step's turn, at most 0.25°.
+    /// </summary>
+    private const double EndSettleDeg = 0.25;
+
+    /// <summary>
     /// A pull leg tows the aircraft nose-first: the pushback heading stays null for the whole leg — which is
     /// what makes <see cref="FlightPhysics"/> displace the aircraft forward rather than backward — and the
     /// aircraft comes to rest on the target.
@@ -177,7 +183,8 @@ public class PushbackPullLegTests(ITestOutputHelper output)
     /// One end of the aircraft is the tug's to steer, and it is steered by curvature alone. A pull onto a line
     /// running 90° off the way the nose points, 40 ft to the side, has to turn hard; measured from the positions
     /// the engine actually produced, every second's nose turn stays within the distance moved that second over
-    /// the turn radius, and a second without movement turns the nose not at all.
+    /// the turn radius, and a second without movement turns the nose not at all — save the second the move ends in, when
+    /// the nose settles from the last step's chord onto the path's tangent (<see cref="EndSettleDeg"/>).
     /// </summary>
     [Fact]
     public void PullLineCapture_NeverTurnsTheNoseTighterThanTheRadius()
@@ -217,7 +224,8 @@ public class PushbackPullLegTests(ITestOutputHelper output)
             {
                 double movedFt = DistanceFt(previousPosition, ac.Position);
                 double turnDeg = previousNose.AbsAngleTo(ac.TrueHeading);
-                double boundRad = ((movedFt / radiusFt) * CurvatureSlack) + CurvatureSlackRad;
+                double settleRad = ac.Phases?.CurrentPhase is PushbackPhase ? 0.0 : EndSettleDeg * Math.PI / 180.0;
+                double boundRad = ((movedFt / radiusFt) * CurvatureSlack) + CurvatureSlackRad + settleRad;
                 output.WriteLine($"  t={second, 3}s moved={movedFt, 5:F2}ft turned={turnDeg, 5:F2}° nose={ac.TrueHeading.Degrees, 6:F1}°");
                 Assert.True(
                     (turnDeg * Math.PI / 180.0) <= boundRad,

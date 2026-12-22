@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 63;
+    public const int CurrentSchemaVersion = 64;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -644,6 +644,13 @@ public static class SnapshotSchemaMigrator
         //   at a single altitude and amended to an above form migrates with none. Inherent to pre-63 data: V62 never stored
         //   the filed notation.
         MigrateV63ClimbViaCap(snapshot);
+
+        // V63→V64: PushbackPhaseDto.ProgressTravelTrueDeg, ProgressGridStep and HandOff added. A tug move flies a fixed
+        //   1 ft grid of arcs, the planner's steps, a sub-tick at a time: its progress keeps the grid step it is part-way
+        //   through and the tangent its path has reached (a pull's nose is aimed along the sub-tick's chord, not on it); a
+        //   move run on into at speed begins its grid on the previous move's end (the hand-off). No data transformation: a
+        //   pre-64 move restores all three null, begins a grid step from the live pose on its next tick and reads its travel
+        //   off the nose until then.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

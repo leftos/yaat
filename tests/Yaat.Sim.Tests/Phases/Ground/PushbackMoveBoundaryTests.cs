@@ -271,7 +271,7 @@ public class PushbackMoveBoundaryTests
         Assert.True(issued.Success, $"'{command}' from {PusherGate} failed: {issued.Message}");
 
         List<PushbackPhase> phases = [.. aircraft.Phases!.Phases.OfType<PushbackPhase>()];
-        (int move, LatLon entryPoint, double entrySteerDeg) = PlannedTurnEntry(
+        (int move, LatLon entryPoint, double entrySteerDeg, List<(LatLon From, double SteerDeg)> turning) = PlannedTurnEntry(
             start,
             [.. phases.Select(p => p.Move)],
             AircraftFootprint.FromType(PusherType)
@@ -296,7 +296,7 @@ public class PushbackMoveBoundaryTests
                 turned = (steerDeg >= TurnNoticedDeg) && (distanceFt <= EntryReachedFt);
                 if (!turned)
                 {
-                    run.Add(new SubTickSample(a.IndicatedAirspeed / Math.Cos(steerDeg * Math.PI / 180.0), distanceFt));
+                    run.Add(new SubTickSample(a.IndicatedAirspeed / Math.Cos(steerDeg * Math.PI / 180.0), distanceFt, a.Position));
                 }
             }
         );
@@ -305,7 +305,20 @@ public class PushbackMoveBoundaryTests
         double decelKtPerSec = CategoryPerformance.TugDecelRate(AircraftCategory.Jet);
         double turnKts = pushKts * Math.Cos(entrySteerDeg * Math.PI / 180.0);
         Assert.True(turned, $"the tug never entered the planned turn in move {move + 1} ({entrySteerDeg:F1}° of steer)");
-        double FloorKts(SubTickSample s) => Math.Min(pushKts, BrakeFloorKts(s, turnKts, decelKtPerSec));
+        double FloorKts(SubTickSample s) =>
+            Math.Min(
+                pushKts,
+                turning.Min(t =>
+                    BrakeFloorKts(
+                        s with
+                        {
+                            DistanceFt = GeoMath.DistanceNm(s.Position, t.From) * GeoMath.FeetPerNm,
+                        },
+                        pushKts * Math.Cos(t.SteerDeg * Math.PI / 180.0),
+                        decelKtPerSec
+                    )
+                )
+            );
         int atPace = run.FindIndex(s => (Math.Abs(s.TugKts - pushKts) <= BrakeFloorToleranceKts) && (FloorKts(s) >= pushKts));
         _output.WriteLine(
             $"turn entry at {entrySteerDeg:F1}° (turn pace {turnKts:F2} kt); last of the run in, tug/floor@ft: "
@@ -337,10 +350,15 @@ public class PushbackMoveBoundaryTests
     /// <summary>
     /// Where the plan first turns inside a move: the start of the first planned step whose nose-gear steer angle,
     /// <c>atan(L·κ)</c> on the type's wheelbase, reaches <see cref="TurnNoticedDeg"/> after a straight step of the
-    /// same move, with that move's index and that angle. A move that turns from its first step is not entered from a
-    /// straight run inside it.
+    /// same move, with that move's index and that angle, and every step of that move from the entry on that steers at least
+    /// <see cref="TurnNoticedDeg"/> (its start and steer angle), each a turn the brake must reach at its own pace. A move
+    /// that turns from its first step is not entered from a straight run inside it.
     /// </summary>
-    private static (int Move, LatLon Point, double SteerDeg) PlannedTurnEntry(PushbackPose start, List<TugMove> moves, AircraftFootprint footprint)
+    private static (int Move, LatLon Point, double SteerDeg, List<(LatLon From, double SteerDeg)> Turning) PlannedTurnEntry(
+        PushbackPose start,
+        List<TugMove> moves,
+        AircraftFootprint footprint
+    )
     {
         double wheelbaseFt =
             ((footprint.WheelbaseFt is { } recorded) && (recorded > 0.0)) ? recorded : TugKinematics.TurnRadiusFt(footprint, tight: false);
@@ -353,13 +371,32 @@ public class PushbackMoveBoundaryTests
                 double steerDeg = PlannedSteerDeg(trace[i - 1], trace[i], wheelbaseFt);
                 if ((steerDeg >= TurnNoticedDeg) && (PlannedSteerDeg(trace[i - 2], trace[i - 1], wheelbaseFt) < TurnNoticedDeg))
                 {
-                    return (m, trace[i - 1].Position, steerDeg);
+                    return (m, trace[i - 1].Position, steerDeg, TurningSteps(trace, i, wheelbaseFt));
                 }
             }
         }
 
         Assert.Fail("the plan never turns inside a move");
         return default;
+    }
+
+    /// <summary>
+    /// The planned steps of <paramref name="trace"/> from step <paramref name="entry"/> on that steer at least
+    /// <see cref="TurnNoticedDeg"/>: each step's start and its steer angle.
+    /// </summary>
+    private static List<(LatLon From, double SteerDeg)> TurningSteps(IReadOnlyList<PushbackPose> trace, int entry, double wheelbaseFt)
+    {
+        List<(LatLon From, double SteerDeg)> turning = [];
+        for (int j = entry; j < trace.Count; j++)
+        {
+            double steerDeg = PlannedSteerDeg(trace[j - 1], trace[j], wheelbaseFt);
+            if (steerDeg >= TurnNoticedDeg)
+            {
+                turning.Add((trace[j - 1].Position, steerDeg));
+            }
+        }
+
+        return turning;
     }
 
     /// <summary>The nose-gear steer angle a planned step implies, degrees: <c>atan(L·κ)</c>, <c>κ</c> the step's turn per foot.</summary>
@@ -372,9 +409,9 @@ public class PushbackMoveBoundaryTests
 
     /// <summary>
     /// One physics sub-tick of the tow's run in to the turn: the tug's speed (the gear's over the cosine of the towbar
-    /// steer) and the distance to the planned turn entry.
+    /// steer), the distance to the planned turn entry and where the aircraft stands.
     /// </summary>
-    private readonly record struct SubTickSample(double TugKts, double DistanceFt);
+    private readonly record struct SubTickSample(double TugKts, double DistanceFt, LatLon Position);
 
     /// <summary>
     /// Every stand the tug comes to is reached at the crawl, not dropped onto from walking pace: the last rolling

@@ -44,7 +44,7 @@ public partial class TugMovePlannerTests
     private const int Gate32LeadInTeJunction = 244;
 
     /// <summary>The SFO apron node 377 ft of push behind stand B20.</summary>
-    private const int B20ApronNode = 1871;
+    private const int B20ApronNode = 1873;
 
     /// <summary>How far (ft) a stand's lead-in walk may run to the taxiway it meets, as the planner walks it.</summary>
     private const double LeadInWalkFt = 400.0;
@@ -164,7 +164,7 @@ public partial class TugMovePlannerTests
     /// <summary>
     /// D15 → 6A stays clear of every protected taxiway's object-free area, so the stepped candidates and the overswing
     /// filter never come into it: the plan is the ranking's own, move for move (pinned from the planner before the
-    /// stepped template existed).
+    /// stepped template existed; the line move re-pinned once turns were flown arc-exact and ended exactly on their end).
     /// </summary>
     [Fact]
     public void D15ToSixA_ClearOfTheTaxiways_KeepsTheRankingsPlanMoveForMove()
@@ -188,8 +188,8 @@ public partial class TugMovePlannerTests
         [
             (PushbackLegKind.Push, TugMoveShape.Straight, false, false, 65.0),
             (PushbackLegKind.Push, TugMoveShape.Straight, false, false, 223.0),
-            (PushbackLegKind.Push, TugMoveShape.ViaLine, false, false, 88.0),
-            (PushbackLegKind.Pull, TugMoveShape.ViaLine, true, true, 447.0),
+            (PushbackLegKind.Push, TugMoveShape.ViaLine, false, false, 82.0),
+            (PushbackLegKind.Pull, TugMoveShape.ViaLine, true, true, 440.0),
         ];
         Assert.Empty(plan.Warnings.OfType<TugFoulsTaxiwayWarning>());
         Assert.Equal(expected.Length, plan.Moves.Count);
@@ -694,8 +694,8 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
-    /// A marked point with a facing no plan can end on — where the aircraft stands, nose reversed — is refused naming
-    /// the facing as the controller gave it.
+    /// A marked point with a facing no plan can end on — where the aircraft stands on spot 10's stop, nose reversed — is
+    /// refused naming the facing as the controller gave it.
     /// </summary>
     [Fact]
     public void MarkedPointFacingNoPlanEndsOn_RefusedNamingTheFacing()
@@ -705,7 +705,7 @@ public partial class TugMovePlannerTests
             return;
         }
 
-        GroundNode spot = Spot(layout, "6A");
+        GroundNode spot = Spot(layout, "10");
         Assert.True(AirportGroundLayout.TryGetSpotOutboundHeading(spot, out double outbound));
         LatLon stop = TugMovePlanner.SpotStopGeometry(spot, outbound, AircraftFootprint.FromType(Narrowbody)).Stop;
         double reversed = new TrueHeading(outbound).ToReciprocal().Degrees;
@@ -2163,8 +2163,8 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
-    /// SFO B20 to the apron node behind it with a B738 on B27V: the longer straight back that clears B27V reaches into taxiway
-    /// M1's object-free area, which the usual push stays out of, so it is not flown; a plan that reaches into it says so.
+    /// SFO B20 to an apron node behind it with a B738 on B27V: the usual push stays out of every taxiway's object-free area,
+    /// the longer straight back that clears B27V is not flown, and the plan that reaches into a taxiway's area says so.
     /// </summary>
     [Fact]
     public void LongerStraightToANode_FoulingATaxiway_IsNotKept()
@@ -2207,8 +2207,8 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
-    /// SFO C7 to spot 5 with a B772 parked on C9, which no path clears by 25 ft: two of the paths with the fewest reversals
-    /// clear it by 10 ft, and the shorter one is flown, though the other keeps over 5 ft more room.
+    /// SFO C7 to spot 5 with a B77W parked on C9, which no path clears by 25 ft: the paths with the fewest reversals clear
+    /// it by about 12 to 19 ft, and the shortest of them is flown, though the roomiest keeps over 5 ft more room.
     /// </summary>
     [Fact]
     public void TightPass_FliesTheShorterPath_NotTheRoomierOne()
@@ -2224,7 +2224,7 @@ public partial class TugMovePlannerTests
             Callsign = "PARKED1",
             Position = c9.Position,
             TrueHeadingDeg = c9.TrueHeading!.Value.Degrees,
-            Footprint = AircraftFootprint.FromType("B772"),
+            Footprint = AircraftFootprint.FromType("B77W"),
             StandName = "C9",
             AtStand = true,
             TowedNoseFirst = false,
@@ -2253,7 +2253,7 @@ public partial class TugMovePlannerTests
         Assert.True(PassFt(roomiest.Traces) > PassFt(kept.Traces) + TugPlanBuilder.ClearanceTieBandFt, "the kept path is about as roomy");
         Assert.True(kept.PathLengthFt < roomiest.PathLengthFt, $"kept {kept.PathLengthFt:F0} ft, not the shorter path");
         Assert.Equal("T2 other kind first, Pull side, off a TurnTo push-off to 182°", kept.Template);
-        Assert.InRange(plan.Moves.Sum(m => m.PathLengthFt), 574.0, 584.0);
+        Assert.InRange(plan.Moves.Sum(m => m.PathLengthFt), 559.0, 569.0);
         Assert.Equal(["PARKED1"], plan.TightPasses);
 
         double PassFt(IReadOnlyList<TugMoveTrace> moves) => TugNeighbourSweep.ClosestFt(moves, parked, request.Start.Position, request.Footprint);

@@ -11,7 +11,7 @@
         80.5,
         260.5
       ],
-      "PathLengthFt": 257,
+      "PathLengthFt": 251.1,
       "Moves": [
         {
           "Kind": "Push",
@@ -26,8 +26,8 @@
           "StopAtLongitude": null,
           "StraightDistanceFt": 101.1,
           "FacingTrueDeg": 0,
-          "PlannedEndLatitude": 37.7101871,
-          "PlannedEndLongitude": -122.2126857
+          "PlannedEndLatitude": 37.710186,
+          "PlannedEndLongitude": -122.2126829
         },
         {
           "Kind": "Push",
@@ -42,8 +42,8 @@
           "StopAtLongitude": null,
           "StraightDistanceFt": 0,
           "FacingTrueDeg": 0,
-          "PlannedEndLatitude": 37.7103615,
-          "PlannedEndLongitude": -122.2131442
+          "PlannedEndLatitude": 37.7103643,
+          "PlannedEndLongitude": -122.2131232
         }
       ]
     },
@@ -56,7 +56,7 @@
         15,
         195
       ],
-      "PathLengthFt": 546,
+      "PathLengthFt": 545.3,
       "Moves": [
         {
           "Kind": "Push",
@@ -71,8 +71,8 @@
           "StopAtLongitude": null,
           "StraightDistanceFt": 545.26,
           "FacingTrueDeg": 0,
-          "PlannedEndLatitude": 37.7107018,
-          "PlannedEndLongitude": -122.214081
+          "PlannedEndLatitude": 37.7107009,
+          "PlannedEndLongitude": -122.2140786
         }
       ]
     }

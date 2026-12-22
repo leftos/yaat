@@ -19,6 +19,9 @@ public class PushPlanStoreLocalOverrideTests
     private const string Stand = "S7";
     private const string MarkMember = "isLocalOverride";
 
+    /// <summary>The shipped ARTCC sidecars the seed's sidecar hash is taken over, as the shipped seed's.</summary>
+    private static readonly string ArtccsDir = Path.Combine(AppContext.BaseDirectory, "Data", "ARTCCs");
+
     private static readonly AirplaneDesignGroup B738Group = AirplaneDesignGroups.GroupForType("B738");
 
     public PushPlanStoreLocalOverrideTests()
@@ -27,9 +30,10 @@ public class PushPlanStoreLocalOverrideTests
     }
 
     /// <summary>
-    /// OAK stand S7 turned 90 degrees in an edited copy of the real map: unmarked, the edited layout still reads the shipped
-    /// seed planned on the vNAS map (the same plan as the unedited layout); marked as an override, it is planned live on the
-    /// edited map, which pushes differently.
+    /// OAK stand S7 turned 90 degrees in an edited copy of the real map: unmarked, the edited layout still reads the seed
+    /// planned on the vNAS map (the same plan as the unedited layout); marked as an override, it is planned live on the
+    /// edited map, which pushes differently. The seed is planned here and keyed current for the running sources, so the
+    /// test does not depend on whether the shipped cache is current.
     /// </summary>
     [Fact]
     public void PlanFromShippedData_ForALocalOverride_PlansTheStandLive_NotFromTheShippedSeed()
@@ -39,15 +43,42 @@ public class PushPlanStoreLocalOverrideTests
         AirportGroundLayout vnas = Parse(vnasMap);
         AirportGroundLayout edited = Parse(WithStandTurned(vnasMap, Stand, 90));
 
-        PushTargetEntry? seeded = PushPlanStore.PlanFromShippedData(vnas, Stand, B738Group, sidecars);
-        PushTargetEntry? editedFromSeed = PushPlanStore.PlanFromShippedData(edited, Stand, B738Group, sidecars);
-        LocalLayoutOverrides.Mark(edited);
-        PushTargetEntry? live = PushPlanStore.PlanFromShippedData(edited, Stand, B738Group, sidecars);
+        string root = Path.Combine(Path.GetTempPath(), "push-plan-store-override-" + Guid.NewGuid());
+        try
+        {
+            PushTargetSeed seed = CurrentSeed(root, vnas, sidecars);
+            PushTargetEntry? seeded = PushPlanStore.PlanFromShippedData(vnas, Stand, B738Group, sidecars, seed);
+            PushTargetEntry? editedFromSeed = PushPlanStore.PlanFromShippedData(edited, Stand, B738Group, sidecars, seed);
+            LocalLayoutOverrides.Mark(edited);
+            PushTargetEntry? live = PushPlanStore.PlanFromShippedData(edited, Stand, B738Group, sidecars, seed);
 
-        Assert.NotNull(seeded);
-        Assert.Equal(Json(seeded), Json(editedFromSeed));
-        Assert.NotNull(live);
-        Assert.NotEqual(Json(seeded), Json(live));
+            Assert.NotNull(seeded);
+            Assert.Equal(Json(seed.Find("OAK", Stand, B738Group)), Json(seeded));
+            Assert.Equal(Json(seeded), Json(editedFromSeed));
+            Assert.NotNull(live);
+            Assert.NotEqual(Json(seeded), Json(live));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A seed under <paramref name="root"/> holding S7's B738-group plan made on <paramref name="vnas"/>, keyed the way a
+    /// client over the shipped sidecars keys a current seed (<see cref="PrecomputeKey.CurrentOffline"/>).
+    /// </summary>
+    private static PushTargetSeed CurrentSeed(string root, AirportGroundLayout vnas, AirportSidecarCatalog sidecars)
+    {
+        PushTargetEntry planned =
+            PushTargetPlanner.ComputeStand(vnas, DesignGroupEnvelopes.LoadShipped(), sidecars, Stand, B738Group)
+            ?? throw new InvalidOperationException($"OAK stand {Stand} has no plan for design group {B738Group}");
+        var store = new PrecomputeStore(root);
+        store.Write(new PrecomputeEntry("OAK", PrecomputeKey.CurrentOffline(AirportSidecarHash.For(ArtccsDir, "OAK")), vnas, [planned]));
+        return new PushTargetSeed(store, ArtccsDir);
     }
 
     [Fact]

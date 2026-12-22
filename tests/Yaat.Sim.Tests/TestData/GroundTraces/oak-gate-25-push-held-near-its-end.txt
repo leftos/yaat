@@ -36,15 +36,15 @@ t=18 N123AB Pushback limit=- yield=-
 t=18 UAL2 Holding After Pushback limit=- yield=-
 t=19 N123AB Pushback limit=- yield=-
 t=19 UAL2 Holding After Pushback limit=- yield=-
-t=20 N123AB Pushback limit=4.89 yield=UAL2
+t=20 N123AB Pushback limit=4.87 yield=UAL2
 t=20 UAL2 Holding After Pushback limit=- yield=-
-t=21 N123AB Pushback limit=3.89 yield=UAL2
+t=21 N123AB Pushback limit=3.87 yield=UAL2
 t=21 UAL2 Holding After Pushback limit=- yield=-
-t=22 N123AB Pushback limit=2.89 yield=UAL2
+t=22 N123AB Pushback limit=2.87 yield=UAL2
 t=22 UAL2 Holding After Pushback limit=- yield=-
-t=23 N123AB Pushback limit=1.89 yield=UAL2
+t=23 N123AB Pushback limit=1.87 yield=UAL2
 t=23 UAL2 Holding After Pushback limit=- yield=-
-t=24 N123AB Pushback limit=0.89 yield=UAL2
+t=24 N123AB Pushback limit=0.87 yield=UAL2
 t=24 UAL2 Holding After Pushback limit=- yield=-
 t=25 N123AB Pushback limit=0.00 yield=UAL2
 t=25 UAL2 Holding After Pushback limit=- yield=-

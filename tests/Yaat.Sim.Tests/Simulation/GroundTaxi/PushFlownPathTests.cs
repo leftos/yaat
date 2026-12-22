@@ -12,11 +12,10 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <em>planned</em> trace, so a flown path that wanders further off that trace than the margin can brush a taxiway the
 /// plan was chosen to miss.
 ///
-/// <para>Two departures are pinned here, one per assertion. The step the phase steers has to be the distance physics is
-/// about to move the aircraft — the airspeed after this sub-tick's tow acceleration or braking — or a braking step turns
-/// less than the distance it covers allows and the aircraft drifts wide of the plan. And each move has to steer on its
-/// first sub-tick: physics moves the aircraft before the next tick reaches the new move's <c>OnTick</c>, so a move that
-/// waits one sub-tick runs its first couple of feet along the previous move's direction.</para>
+/// <para>The planner and the runtime fly one grid (<see cref="TugKinematics.GridStepFt"/>): each grid step is steered from
+/// the grid point it begins at, whatever the sub-ticks, so the flown and the planned path are compared at the same grid
+/// points — the planned grid point a given distance along the tow against where the flown path was that same distance
+/// along it (YAAT-4083).</para>
 /// </summary>
 public class PushFlownPathTests
 {
@@ -50,36 +49,60 @@ public class PushFlownPathTests
         Assert.True(result.Success, result.Message);
         List<PushbackPhase> phases = [.. ac.Phases!.Phases.OfType<PushbackPhase>()];
         var footprint = AircraftFootprint.FromType(type);
-        double radiusFt = TugKinematics.TurnRadiusFt(footprint, tight: false);
-        TugSimulation planned = TugKinematics.Simulate(start, [.. phases.Select(p => p.Move)], footprint, TugMovePlanner.StepFt);
+        List<(double AlongFt, LatLon Position)> grid = PlannedGridPoints(start, [.. phases.Select(p => p.Move)], footprint);
 
-        List<(int Move, PushbackPose Pose)> flown = FlyPhases(ground.Engine, ac, phases);
+        List<LatLon> flown = FlyPhases(ground.Engine, ac);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
-        (double worstOffFt, double worstRatio, double worstOverRatio) = Measure(flown, phases, planned, radiusFt);
-        _output.WriteLine($"{command} from {gate} in a {type}: worst off track {worstOffFt:F2} ft, turn ratio {worstRatio:F2}..{worstOverRatio:F2}");
+        (double worstOffFt, double worstAlongFt, int matched) = WorstOffAtGridPoints(flown, grid);
+        _output.WriteLine(
+            $"{command} from {gate} in a {type}: {matched} of {grid.Count} grid points matched; worst off {worstOffFt:F2} ft "
+                + $"at {worstAlongFt:F0} ft along the tow"
+        );
 
-        Assert.True(
-            worstRatio >= 0.99,
-            $"a saturated turning step turned only {worstRatio:F2} of the curvature the radius allows over the distance it moved"
-        );
-        Assert.True(
-            worstOverRatio <= 1.01,
-            $"a saturated turning step turned {worstOverRatio:F2} of the curvature the radius allows over the distance it moved: "
-                + "tighter than the radius"
-        );
+        Assert.True(matched >= grid.Count - 1, $"only {matched} of the {grid.Count} planned grid points lie along the flown tow");
         Assert.True(
             worstOffFt <= TugTaxiwayClearance.ClearanceMarginFt,
-            $"the flown path ran {worstOffFt:F2} ft off the planned track, past the {TugTaxiwayClearance.ClearanceMarginFt:F0} ft margin"
+            $"the flown path ran {worstOffFt:F2} ft off the planned grid point {worstAlongFt:F0} ft along the tow, "
+                + $"past the {TugTaxiwayClearance.ClearanceMarginFt:F0} ft margin"
         );
     }
 
     /// <summary>
-    /// Runs the tow a physics sub-tick at a time, recording where the aircraft was after each one and which move of the
-    /// plan was running then, the first entry being the pose the push started from.
+    /// The planned tow's grid points, each with how far along the tow it lies, feet: every move flown on from where the
+    /// one before ended a grid step at a time (<see cref="TugKinematics.Fly"/>), the first entry being the start.
     /// </summary>
-    private static List<(int Move, PushbackPose Pose)> FlyPhases(SimulationEngine engine, AircraftState ac, List<PushbackPhase> phases)
+    private static List<(double AlongFt, LatLon Position)> PlannedGridPoints(PushbackPose start, List<TugMove> moves, AircraftFootprint footprint)
     {
-        var flown = new List<(int Move, PushbackPose Pose)> { (0, new PushbackPose(ac.Position, ac.TrueHeading.Degrees)) };
+        var points = new List<(double AlongFt, LatLon Position)> { (0.0, start.Position) };
+        PushbackPose pose = start;
+        double towFt = 0.0;
+        foreach (TugMove move in moves)
+        {
+            double radiusFt = TugKinematics.TurnRadiusFt(footprint, move.Tight);
+            var progress = TugMoveProgress.Begin(pose, move);
+            while (!TugKinematics.IsComplete(pose, move, progress) && (progress.DistanceFt <= MaxMoveFt))
+            {
+                (pose, progress, _) = TugKinematics.Fly(pose, move, progress, radiusFt, TugKinematics.GridStepFt);
+                double moveFt = progress.Step is { IsFinished: false } step ? step.StartDistanceFt + step.DoneFt : progress.DistanceFt;
+                points.Add((towFt + moveFt, pose.Position));
+            }
+
+            towFt += progress.DistanceFt;
+        }
+
+        return points;
+    }
+
+    /// <summary>A bound on any one move here, feet, so a move that never completes cannot loop forever.</summary>
+    private const double MaxMoveFt = 5000.0;
+
+    /// <summary>
+    /// Runs the tow a physics sub-tick at a time, recording where the aircraft was after each one, the first entry being
+    /// where the push started from.
+    /// </summary>
+    private static List<LatLon> FlyPhases(SimulationEngine engine, AircraftState ac)
+    {
+        var flown = new List<LatLon> { ac.Position };
         for (int second = 0; (second < 300) && (ac.Phases?.CurrentPhase is PushbackPhase); second++)
         {
             engine.BeginSecond();
@@ -88,10 +111,7 @@ public class PushFlownPathTests
             for (int sub = 0; sub < SimulationEngine.PhysicsSubTickRate; sub++)
             {
                 engine.RunPhysicsSubTick(1.0 / SimulationEngine.PhysicsSubTickRate, sub);
-                if (ac.Phases?.CurrentPhase is PushbackPhase running)
-                {
-                    flown.Add((phases.IndexOf(running), new PushbackPose(ac.Position, ac.TrueHeading.Degrees)));
-                }
+                flown.Add(ac.Position);
             }
 
             engine.RunPostPhysics(engine.BareHost);
@@ -102,63 +122,50 @@ public class PushFlownPathTests
     }
 
     /// <summary>
-    /// The three departures over the flown sub-ticks: the farthest any pose sat from the planned trace, against the move
-    /// that was running and its neighbours (a pose at a move boundary belongs to both), and the least and the greatest
-    /// share of the curvature the turn radius allows that a step actually turned while the move was asking for all of it
-    /// — the first catches a step that turns too little for the distance it moved, the second one that turns too much.
+    /// The farthest a planned grid point lies from where the flown path was the same distance along the tow (the flown
+    /// distance summed sub-tick by sub-tick, interpolated between the two sub-ticks either side), feet; how far along the
+    /// tow that was; and how many grid points the flown tow reached.
     /// </summary>
-    private static (double OffFt, double Ratio, double OverRatio) Measure(
-        List<(int Move, PushbackPose Pose)> flown,
-        List<PushbackPhase> phases,
-        TugSimulation planned,
-        double radiusFt
-    )
+    private static (double OffFt, double AlongFt, int Matched) WorstOffAtGridPoints(List<LatLon> flown, List<(double AlongFt, LatLon Position)> grid)
     {
         double worstOffFt = 0.0;
-        double worstRatio = 1.0;
-        double worstOverRatio = 1.0;
-        for (int k = 1; k < flown.Count; k++)
+        double worstAlongFt = 0.0;
+        int matched = 0;
+        int k = 1;
+        double beforeFt = 0.0;
+        double stepFt = flown.Count > 1 ? FeetBetween(flown[0], flown[1]) : 0.0;
+        foreach ((double alongFt, LatLon planned) in grid)
         {
-            (int move, PushbackPose pose) = flown[k];
-            PushbackPose before = flown[k - 1].Pose;
-            TugMove tug = phases[move].Move;
-            int lo = Math.Max(0, move - 1);
-            int hi = Math.Min(phases.Count, move + 2);
-            worstOffFt = Math.Max(worstOffFt, Enumerable.Range(lo, hi - lo).Min(m => OffTrackFt(planned.Moves[m].Samples, pose.Position)));
-
-            double stepFt = GeoMath.DistanceNm(before.Position, pose.Position) * GeoMath.FeetPerNm;
-            if (stepFt < 0.05)
+            while ((k < flown.Count - 1) && (beforeFt + stepFt < alongFt))
             {
-                continue;
+                beforeFt += stepFt;
+                k++;
+                stepFt = FeetBetween(flown[k - 1], flown[k]);
             }
 
-            double travelBefore = before.TravelTrueDeg(tug.Kind);
-            double turnDeg = new TrueHeading(travelBefore).SignedAngleTo(new TrueHeading(pose.TravelTrueDeg(tug.Kind)));
-            double allowedDeg = stepFt / radiusFt * 180.0 / Math.PI;
-            var progress = new TugMoveProgress(before.Position, travelBefore, 0.0, false, 0.0);
-            double wantDeg = new TrueHeading(travelBefore).SignedAngleTo(
-                new TrueHeading(TugKinematics.CommandedTravelDeg(before, tug, progress, radiusFt))
+            if (beforeFt + stepFt < alongFt - FlownEndSlackFt)
+            {
+                break;
+            }
+
+            double t = stepFt > 0.0 ? Math.Clamp((alongFt - beforeFt) / stepFt, 0.0, 1.0) : 0.0;
+            var at = new LatLon(
+                flown[k - 1].Lat + (t * (flown[k].Lat - flown[k - 1].Lat)),
+                flown[k - 1].Lon + (t * (flown[k].Lon - flown[k - 1].Lon))
             );
-            if (Math.Abs(wantDeg) > allowedDeg * 1.05)
+            matched++;
+            double offFt = FeetBetween(at, planned);
+            if (offFt > worstOffFt)
             {
-                double ratio = Math.Sign(wantDeg) * turnDeg / allowedDeg;
-                worstRatio = Math.Min(worstRatio, ratio);
-                worstOverRatio = Math.Max(worstOverRatio, ratio);
+                (worstOffFt, worstAlongFt) = (offFt, alongFt);
             }
         }
 
-        return (worstOffFt, worstRatio, worstOverRatio);
+        return (worstOffFt, worstAlongFt, matched);
     }
 
-    /// <summary>How far <paramref name="point"/> lies from the nearest of the sample-to-sample segments, feet.</summary>
-    private static double OffTrackFt(IReadOnlyList<PushbackPose> samples, LatLon point)
-    {
-        double best = double.PositiveInfinity;
-        for (int i = 1; i < samples.Count; i++)
-        {
-            best = Math.Min(best, GeoMath.DistanceToSegmentFt(point, samples[i - 1].Position, samples[i].Position));
-        }
+    /// <summary>How far past the flown tow's end a planned grid point may lie and still be matched to it, feet.</summary>
+    private const double FlownEndSlackFt = 0.5;
 
-        return best;
-    }
+    private static double FeetBetween(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
 }

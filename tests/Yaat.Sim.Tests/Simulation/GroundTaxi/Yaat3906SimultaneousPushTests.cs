@@ -383,8 +383,8 @@ public class Yaat3906SimultaneousPushTests(ITestOutputHelper output)
     /// <summary>How far off its planned end a push may finish and still count as finished at it, feet.</summary>
     private const double PlannedEndToleranceFt = 1.0;
 
-    /// <summary>How far short of its planned end F6 holds, feet, as measured: about 25.5 ft.</summary>
-    private const double ExpectedShortfallFt = 25.5;
+    /// <summary>How far short of its planned end F6 holds, feet, as measured: about 26.9 ft.</summary>
+    private const double ExpectedShortfallFt = 26.9;
 
     /// <summary>How far the measured shortfall may drift, feet.</summary>
     private const double ShortfallToleranceFt = 1.0;
