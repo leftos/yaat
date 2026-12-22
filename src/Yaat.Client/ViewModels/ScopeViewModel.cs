@@ -81,6 +81,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _currentEramGeoMap, value))
             {
                 OnPropertyChanged(nameof(EramDrawFilters));
+                OnPropertyChanged(nameof(EramDrawBcgBrightness));
             }
         }
     }
@@ -126,6 +127,73 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether ERAM GeoMap filter <paramref name="filter"/> is on; false for a number outside 1 to 40.</summary>
     internal bool IsEramFilterOn(int filter) => (filter is >= 1 and <= MaxEramFilter) && ((EramActiveFilters & (1UL << filter)) != 0);
+
+    /// <summary>The highest ERAM GeoMap BCG (brightness control group) number; BCGs run 1 to 40.</summary>
+    internal const int MaxEramBcg = 40;
+
+    /// <summary>The brightness every ERAM BCG opens at and <c>.scope brite default</c> resets it to, as CRC's.</summary>
+    internal const int DefaultEramBcgBrightness = 12;
+
+    /// <summary>The highest brightness of an ERAM BCG; the lowest is 0, which draws nothing.</summary>
+    internal const int MaxEramBcgBrightness = 100;
+
+    /// <summary>How far one MAP BRIGHT step moves an ERAM BCG's brightness, as CRC's.</summary>
+    internal const int EramBcgStep = 2;
+
+    private static readonly IReadOnlyList<int> DefaultEramBcgs = Array.AsReadOnly(Enumerable.Repeat(DefaultEramBcgBrightness, MaxEramBcg).ToArray());
+
+    private IReadOnlyList<int> _eramBcgBrightness = DefaultEramBcgs;
+
+    /// <summary>
+    /// The brightness of each ERAM GeoMap BCG, 0 to 100, index 0 holding BCG 1: for the Scope as a whole rather than per
+    /// GeoMap, all <see cref="DefaultEramBcgBrightness"/> on a fresh Scope. MR leaves them, <c>.scope brite default</c> resets
+    /// them, a pref set sets the ones it saved. Every change is a new list, so a reader can compare by reference.
+    /// </summary>
+    public IReadOnlyList<int> EramBcgBrightness
+    {
+        get => _eramBcgBrightness;
+        private set
+        {
+            if (!_eramBcgBrightness.SequenceEqual(value))
+            {
+                _eramBcgBrightness = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(EramDrawBcgBrightness));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The BCG brightness the drawn video maps' lines take: <see cref="EramBcgBrightness"/> while the Scope shows an ERAM
+    /// GeoMap (<see cref="ShowsEramGeoMap"/>), else null, and the maps draw by MAP A and MAP B (STARS, Mixed, ERAM with no
+    /// GeoMap).
+    /// </summary>
+    public IReadOnlyList<int>? EramDrawBcgBrightness => ShowsEramGeoMap ? EramBcgBrightness : null;
+
+    /// <summary>Sets ERAM GeoMap BCG <paramref name="bcg"/> (1 to 40) to <paramref name="value"/> (0 to 100).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bcg"/> is outside 1 to 40, or the value outside 0 to 100.</exception>
+    internal void SetEramBcgBrightness(int bcg, int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(bcg, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(bcg, MaxEramBcg);
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxEramBcgBrightness);
+        int[] next = [.. EramBcgBrightness];
+        next[bcg - 1] = value;
+        EramBcgBrightness = Array.AsReadOnly(next);
+    }
+
+    /// <summary>The brightness of ERAM GeoMap BCG <paramref name="bcg"/> (1 to 40).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bcg"/> is outside 1 to 40.</exception>
+    internal int EramBcgBrightnessOf(int bcg)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(bcg, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(bcg, MaxEramBcg);
+        return EramBcgBrightness[bcg - 1];
+    }
+
+    /// <summary>Sets every ERAM GeoMap BCG back to <see cref="DefaultEramBcgBrightness"/>.</summary>
+    internal void ResetEramBcgBrightness() => EramBcgBrightness = DefaultEramBcgs;
 
     /// <summary>
     /// Chooses the ERAM GeoMap by id (null for the first) and redraws; an id the map source's GeoMaps lack resolves to the

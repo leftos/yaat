@@ -85,6 +85,14 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? EramMapFilters { get; init; }
 
+    /// <summary>
+    /// The brightness of each ERAM GeoMap BCG, index 0 holding BCG 1, or null while every BCG was at its default of 12; a
+    /// null list is left out of the file, and a file without one sets every BCG to 12. On load each value is clamped to 0 to
+    /// 100, BCGs the list does not reach take 12, and entries past the 40th are ignored.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? EramBcgBrightness { get; init; }
+
     /// <summary>The classic bar's button names; empty when the Scope showed the STARS or ERAM bar.</summary>
     public IReadOnlyList<string> Toolbar { get; init; } = [];
 

@@ -272,6 +272,51 @@ public class ScopeViewModelEramGeoMapTests
     }
 
     [AvaloniaFact]
+    public void EramBcgBrightness_IsTwelveForEveryBcg_OnAFreshScope()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        Assert.Equal(Enumerable.Repeat(12, 40), scope.EramBcgBrightness);
+        Assert.Equal(12, scope.EramBcgBrightnessOf(40));
+    }
+
+    [AvaloniaFact]
+    public void SetEramBcgBrightness_OutsideItsRanges_Throws()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.SetEramBcgBrightness(0, 50));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.SetEramBcgBrightness(41, 50));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.SetEramBcgBrightness(1, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.SetEramBcgBrightness(1, 101));
+    }
+
+    [AvaloniaFact]
+    public void EramDrawBcgBrightness_IsNullUnderStarsAndMixed_AndTheBcgValuesUnderEramWithAGeoMap()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.SetEramBcgBrightness(3, 40);
+        var changed = new List<string?>();
+        scope.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Null(scope.EramDrawBcgBrightness);
+
+        scope.ProfileKind = ScopeProfileKind.Mixed;
+        Assert.Null(scope.EramDrawBcgBrightness);
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        Assert.Equal(scope.EramBcgBrightness, scope.EramDrawBcgBrightness);
+        Assert.Equal(40, scope.EramDrawBcgBrightness![2]);
+        Assert.Contains(nameof(ScopeViewModel.EramDrawBcgBrightness), changed);
+
+        changed.Clear();
+        scope.SetEramBcgBrightness(5, 0);
+        Assert.Equal(0, scope.EramDrawBcgBrightness![4]);
+        Assert.Contains(nameof(ScopeViewModel.EramBcgBrightness), changed);
+        Assert.Contains(nameof(ScopeViewModel.EramDrawBcgBrightness), changed);
+    }
+
+    [AvaloniaFact]
     public void CapturedSet_WritesTheOnFiltersAscending_AndLeavesTheKeyOutWithNoneOn()
     {
         using ScopeViewModel scope = OpenScope(withGeoMaps: true);
@@ -301,6 +346,42 @@ public class ScopeViewModelEramGeoMapTests
 
         scope.ApplyPrefSet(set with { EramMapFilters = null });
         Assert.Equal(0UL, scope.EramActiveFilters);
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_LeavesTheBcgBrightnessOutWhileEveryBcgIsTwelve_AndRoundTripsItOtherwise()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+
+        ScopePrefSet none = scope.CapturePrefSet("ENROUTE");
+        scope.SetEramBcgBrightness(1, 50);
+        scope.SetEramBcgBrightness(40, 0);
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+        IReadOnlyList<int> saved = scope.EramBcgBrightness;
+        scope.ResetEramBcgBrightness();
+
+        scope.ApplyPrefSet(set);
+
+        Assert.Null(none.EramBcgBrightness);
+        Assert.Equal(saved, set.EramBcgBrightness);
+        Assert.Equal(saved, scope.EramBcgBrightness);
+    }
+
+    [AvaloniaFact]
+    public void AppliedSet_ClampsTheBcgValues_PadsMissingOnesWithTwelve_AndIgnoresEntriesPastForty()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+
+        scope.ApplyPrefSet(set with { EramBcgBrightness = [50, 200, -3] });
+        Assert.Equal([50, 100, 0, .. Enumerable.Repeat(12, 37)], scope.EramBcgBrightness);
+
+        scope.ApplyPrefSet(set with { EramBcgBrightness = [.. Enumerable.Repeat(30, 40), 90, 90, 90, 90, 90] });
+        Assert.Equal(Enumerable.Repeat(30, 40), scope.EramBcgBrightness);
+
+        scope.ApplyPrefSet(set with { EramBcgBrightness = null });
+        Assert.Equal(Enumerable.Repeat(12, 40), scope.EramBcgBrightness);
     }
 
     [AvaloniaFact]

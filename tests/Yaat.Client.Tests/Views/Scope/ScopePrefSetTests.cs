@@ -72,6 +72,26 @@ public class ScopePrefSetTests
     }
 
     [Fact]
+    public void EramBcgBrightness_IsSavedAsEramBcgBrightness_AndANullOneIsLeftOut()
+    {
+        int[] values = [.. Enumerable.Range(1, 40).Select(n => n * 2)];
+        string json = JsonSerializer.Serialize(FullSet() with { EramBcgBrightness = values }, ScopePrefSet.JsonOptions);
+        string without = JsonSerializer.Serialize(FullSet() with { EramBcgBrightness = null }, ScopePrefSet.JsonOptions);
+
+        Assert.Equal(values, JsonDocument.Parse(json).RootElement.GetProperty("eramBcgBrightness").EnumerateArray().Select(e => e.GetInt32()));
+        Assert.Equal(values, RoundTrip(FullSet() with { EramBcgBrightness = values }).EramBcgBrightness);
+        Assert.False(JsonDocument.Parse(without).RootElement.TryGetProperty("eramBcgBrightness", out _));
+    }
+
+    [Fact]
+    public void MissingEramBcgBrightness_LoadsAsNull()
+    {
+        ScopePrefSet loaded = RoundTrip(FullSet() with { EramBcgBrightness = null });
+
+        Assert.Null(loaded.EramBcgBrightness);
+    }
+
+    [Fact]
     public void MissingEramGeoMap_LoadsAsNull()
     {
         const string json = """

@@ -1020,6 +1020,12 @@ public sealed record ScopeRenderSnapshot(
     /// </summary>
     public ulong? MapDrawFilters { get; init; }
 
+    /// <summary>
+    /// The ERAM BCG brightness the video maps' lines are coloured by (<c>ScopeViewModel.EramDrawBcgBrightness</c>); null
+    /// draws them by MAP A and MAP B.
+    /// </summary>
+    public IReadOnlyList<int>? MapBcgBrightness { get; init; }
+
     /// <summary>The Terminus strike ERAM-owned tracks' text draws at when the ERAM text is realistic; null draws it compact.</summary>
     public int? EramStrikePx { get; init; }
 }
@@ -1285,7 +1291,13 @@ public sealed partial class ScopeRenderer : IDisposable
         canvas.Clear(SKColors.Black);
         _videoMapRenderer.BrightnessA = snapshot.Brightness.MapA / 100f;
         _videoMapRenderer.BrightnessB = snapshot.Brightness.MapB / 100f;
-        _videoMapRenderer.Render(canvas, vp, snapshot.VideoMaps, snapshot.BrightnessLookup, snapshot.MapDrawFilters);
+        _videoMapRenderer.Render(
+            canvas,
+            vp,
+            snapshot.VideoMaps,
+            snapshot.BrightnessLookup,
+            new VideoMapDrawState(snapshot.MapDrawFilters, snapshot.MapBcgBrightness)
+        );
         DrawMapToolsUnder(canvas, snapshot, vp);
 
         foreach (ScopeTrack track in snapshot.Frame.Tracks)

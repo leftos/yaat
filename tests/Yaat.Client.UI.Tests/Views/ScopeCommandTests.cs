@@ -36,8 +36,8 @@ public class ScopeCommandTests
     private const string VectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
     private const string BriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20"
-        + " | .scope brite default";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100;"
+        + " bcg1-bcg40 0-100; line4 -20-0; dwell 0-20 | .scope brite default";
 
     [AvaloniaFact]
     public async Task Profile_SwitchesTheProfileAndItsTemplate_AndEchoes()
@@ -489,6 +489,71 @@ public class ScopeCommandTests
 
             Assert.Equal(BriteUsage, main.StatusText);
             Assert.Equal(before, scope.Brightness);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task BriteBcg_SetsThatBcg_AndEchoesInLowercase()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope brite bcg23 40");
+            Assert.Equal(40, scope.EramBcgBrightnessOf(23));
+            Assert.Equal(".scope brite bcg23 40", main.StatusText);
+
+            main.RunScopeCommand(".SCOPE BRITE BCG1 0");
+            Assert.Equal(0, scope.EramBcgBrightnessOf(1));
+            Assert.Equal(".scope brite bcg1 0", main.StatusText);
+            Assert.Equal(ScopeViewModel.DefaultEramBcgBrightness, scope.EramBcgBrightnessOf(2));
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".scope brite bcg0 40")]
+    [InlineData(".scope brite bcg41 40")]
+    [InlineData(".scope brite bcg1 101")]
+    [InlineData(".scope brite bcg1 -1")]
+    [InlineData(".scope brite bcg 40")]
+    [InlineData(".scope brite bcg1")]
+    public async Task BriteBcg_OutOfRangeOrMalformed_GivesTheBriteUsage_AndLeavesTheBcgs(string command)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            IReadOnlyList<int> before = scope.EramBcgBrightness;
+
+            main.RunScopeCommand(command);
+
+            Assert.Equal(BriteUsage, main.StatusText);
+            Assert.Equal(before, scope.EramBcgBrightness);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task BriteDefault_ResetsEveryBcgToTwelve()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            scope.SetEramBcgBrightness(5, 50);
+            scope.SetEramBcgBrightness(40, 0);
+
+            main.RunScopeCommand(".scope brite default");
+
+            Assert.Equal(Enumerable.Repeat(ScopeViewModel.DefaultEramBcgBrightness, ScopeViewModel.MaxEramBcg), scope.EramBcgBrightness);
         }
         finally
         {

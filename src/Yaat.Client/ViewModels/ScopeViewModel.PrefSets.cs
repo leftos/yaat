@@ -121,6 +121,7 @@ public sealed partial class ScopeViewModel
             RundownOrigin = (RundownOrigin == DefaultRundownOrigin) ? null : new ScopePrefPoint(RundownOrigin.X, RundownOrigin.Y),
             EramGeoMap = CurrentEramGeoMap?.Id,
             EramMapFilters = CaptureEramMapFilters(),
+            EramBcgBrightness = CaptureEramBcgBrightness(),
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
@@ -169,6 +170,7 @@ public sealed partial class ScopeViewModel
         ApplyMapTools(set.MapTools);
         SetEramGeoMap(set.EramGeoMap);
         ApplyEramMapFilters(set.EramMapFilters);
+        ApplyEramBcgBrightness(set.EramBcgBrightness);
         return hold ? 0 : ApplySeededParts(set);
     }
 
@@ -178,6 +180,20 @@ public sealed partial class ScopeViewModel
     // Turns on exactly the saved filters (none for null), ignoring numbers outside 1 to 40.
     private void ApplyEramMapFilters(IReadOnlyList<int>? filters) =>
         EramActiveFilters = (filters ?? []).Where(n => n is >= 1 and <= MaxEramFilter).Aggregate(0UL, (mask, n) => mask | (1UL << n));
+
+    // The ERAM GeoMap BCG brightness, or null while every BCG is at its default.
+    private List<int>? CaptureEramBcgBrightness() =>
+        EramBcgBrightness.All(value => value == DefaultEramBcgBrightness) ? null : [.. EramBcgBrightness];
+
+    // Sets the BCGs to the saved values (all default for null), each clamped to 0 to 100; BCGs past the list's end take the
+    // default and entries past the 40th are ignored.
+    private void ApplyEramBcgBrightness(IReadOnlyList<int>? values) =>
+        EramBcgBrightness = Array.AsReadOnly(
+            Enumerable
+                .Range(0, MaxEramBcg)
+                .Select(i => ((values is not null) && (i < values.Count)) ? Math.Clamp(values[i], 0, MaxEramBcgBrightness) : DefaultEramBcgBrightness)
+                .ToArray()
+        );
 
     /// <summary>Applies the parts of <paramref name="set"/> a seed overwrites: its range, centre and maps.</summary>
     /// <returns>The number of the set's maps this scope lacks.</returns>

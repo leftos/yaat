@@ -67,8 +67,11 @@ public partial class MainViewModel
     private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
 
     private const string ScopeBriteUsage =
-        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100; line4 -20-0; dwell 0-20"
-        + " | .scope brite default";
+        "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100;"
+        + " bcg1-bcg40 0-100; line4 -20-0; dwell 0-20 | .scope brite default";
+
+    // The word .scope brite takes, with the BCG number appended, to set one ERAM GeoMap BCG.
+    private const string ScopeBriteBcgPrefix = "bcg";
 
     /// <summary>
     /// <c>.scope brite default</c>: resets every BRITE group to <see cref="ScopeBrightness.Default"/> and echoes itself; ERAM's
@@ -520,7 +523,14 @@ public partial class MainViewModel
         if ((parts.Length == 3) && string.Equals(parts[2], ScopeBriteDefaultWord, StringComparison.OrdinalIgnoreCase))
         {
             scope.Brightness = ScopeBrightness.Default;
+            scope.ResetEramBcgBrightness();
             return ScopeBriteDefaultCommand;
+        }
+
+        if (ParseBriteBcg(parts) is { } bcg)
+        {
+            scope.SetEramBcgBrightness(bcg.Bcg, bcg.Value);
+            return ScopeBriteBcgCommand(bcg.Bcg, bcg.Value);
         }
 
         if (
@@ -535,6 +545,31 @@ public partial class MainViewModel
 
         scope.SetBrightness(group.Name, value);
         return ScopeToolbarButtons.BriteCommand(group.Name, value);
+    }
+
+    /// <summary>
+    /// The <c>.scope brite bcgN V</c> command that sets ERAM GeoMap BCG <paramref name="bcg"/> to <paramref name="value"/>,
+    /// which it also echoes.
+    /// </summary>
+    internal static string ScopeBriteBcgCommand(int bcg, int value) =>
+        string.Create(CultureInfo.InvariantCulture, $".scope brite {ScopeBriteBcgPrefix}{bcg} {value}");
+
+    // The BCG number (1 to 40) and value (0 to 100) of ".scope brite bcgN V", or null when the words are not that.
+    private static (int Bcg, int Value)? ParseBriteBcg(string[] parts)
+    {
+        if (
+            (parts.Length != 4)
+            || !parts[2].StartsWith(ScopeBriteBcgPrefix, StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(parts[2].AsSpan(ScopeBriteBcgPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int bcg)
+            || !int.TryParse(parts[3], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
+            || (bcg is < 1 or > ScopeViewModel.MaxEramBcg)
+            || (value is < 0 or > ScopeViewModel.MaxEramBcgBrightness)
+        )
+        {
+            return null;
+        }
+
+        return (bcg, value);
     }
 
     private static string SetScopeRange(ScopeViewModel scope, string[] parts)

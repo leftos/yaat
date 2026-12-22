@@ -236,6 +236,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     /// </summary>
     public static readonly StyledProperty<ulong?> EramDrawFiltersProperty = AvaloniaProperty.Register<ScopeCanvas, ulong?>(nameof(EramDrawFilters));
 
+    /// <summary>
+    /// The ERAM BCG brightness the video maps' lines are coloured by (<c>ScopeViewModel.EramDrawBcgBrightness</c>); null
+    /// draws them by MAP A and MAP B. Read on the UI thread into the render snapshot.
+    /// </summary>
+    public static readonly StyledProperty<IReadOnlyList<int>?> EramDrawBcgBrightnessProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        IReadOnlyList<int>?
+    >(nameof(EramDrawBcgBrightness));
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -535,6 +544,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(EramDrawFiltersProperty, value);
     }
 
+    /// <summary>The ERAM BCG brightness the video maps' lines are coloured by; null draws them by MAP A and MAP B.</summary>
+    public IReadOnlyList<int>? EramDrawBcgBrightness
+    {
+        get => GetValue(EramDrawBcgBrightnessProperty);
+        set => SetValue(EramDrawBcgBrightnessProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -714,6 +730,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         )
         {
             MapDrawFilters = EramDrawFilters,
+            MapBcgBrightness = EramDrawBcgBrightness,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
             EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
         };
@@ -884,6 +901,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         MeasureAnchorProperty,
         MinSepProperty,
         EramDrawFiltersProperty,
+        EramDrawBcgBrightnessProperty,
     ];
 
     /// <summary>The properties that move the scope's centre.</summary>

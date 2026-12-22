@@ -142,4 +142,18 @@ public class ScopeEramMrTests
         Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
         Assert.Equal(0UL, scope.EramActiveFilters);
     }
+
+    [AvaloniaFact]
+    public async Task Mr_LeavesTheBcgBrightness()
+    {
+        using ScopeViewModel scope = Open(withGeoMaps: true, ScopeProfileKind.Eram);
+        scope.SetEramBcgBrightness(7, 60);
+        IReadOnlyList<int> before = scope.EramBcgBrightness;
+
+        await RunAsync(scope, "MR ZOALOW");
+
+        Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(before, scope.EramBcgBrightness);
+        Assert.Equal(60, scope.EramBcgBrightnessOf(7));
+    }
 }

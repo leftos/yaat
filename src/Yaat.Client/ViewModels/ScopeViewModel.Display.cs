@@ -263,6 +263,7 @@ public sealed partial class ScopeViewModel
 
         // A profile switch changes whether the GeoMap's filters apply.
         OnPropertyChanged(nameof(EramDrawFilters));
+        OnPropertyChanged(nameof(EramDrawBcgBrightness));
     }
 
     // The cached maps of mapIds in their order, skipping any the cache lacks.
