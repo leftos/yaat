@@ -127,6 +127,7 @@ Services/
   TrainingDataService.cs         # Fetches weather profiles from the vNAS data API (data-api.vnas.vatsim.net); scenarios are read through Yaat.Sim VnasTrainingClient
   (UpdateService.cs lives in Yaat.Client.Core; MainViewModel constructs it with channel: null)
   ScenarioDifficultyHelper.cs   # Scenario difficulty classification
+  LayoutOverrideFileReader.cs   # Reads a layout override file and checks its encoded size before upload (the Load Scenario window and the load share it); Centre gives a map's centre for airport inference
   VideoMapService.cs            # Video map download/cache/parse (conditional HTTP freshness check); LoadMapsAsync loads a batch, LoadMapAsync one map with a cancellation token (the route composer's, shared with the radar when a room is joined)
   ScopeMapSource.cs             # MainViewModel.ScopeMaps: the main facility's video-map catalogue (ScopeMapInfo), MVA facility, fixes, primary airport, centre, MVA-tint default and position-display data and ERAM GeoMaps for the Radar; fetches the maps itself, fed by MainViewModel beside the Radar; Loaded/Cleared events
   VnasConfigService.cs          # Fetches vNAS configuration (base URLs for video maps, tower cab images)

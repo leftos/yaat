@@ -412,6 +412,7 @@ manifest.json                # Version, RngSeed, SessionStartUtc, InitialActiveR
                              # ClientVersion, ClientBuildKind, ServerVersion, ServerName (optional),
                              # Snapshots[], LayoutAirportIds[], AirportGeoJsonIds[],
                              # LayoutFormatVersion, MissingLayoutAirportIds[],
+                             # OverrideLayoutAirportIds[] (omitted when the room ran on no layout override),
                              # WindGridHashes[] (omitted when the recording flies no GFS grid)
 scenario.json.br             # Brotli-compressed scenario JSON
 scenario-sidecar.json.br     # Brotli-compressed scenario sidecar text a Test in Room room ran on (optional; no manifest field, the entry's presence says it)
@@ -459,6 +460,8 @@ The client's replay command bubbles (Radar and Ground) read the terminal lines a
 A recording bundles the built layout, sidecar `cornerFillets` overrides included, and replay never reads the sidecar, so a later sidecar edit cannot change a recorded airport's arcs. The same holds for the scenario sidecar's parts (generators, `liveSession`, enabled flags, aircraft fields): the server merges them into the scenario JSON once at a fresh load and the recording holds the merged JSON, so a rewind, restore or recording load never re-merges.
 
 `MissingLayoutAirportIds` lists the FAA codes the room had pinned with no map (empty in archives written before it), so a load pins them with none instead of falling through to the live map.
+
+`OverrideLayoutAirportIds` lists the FAA codes of the bundled layouts parsed from a local layout override. A load of an archive in another layout format parses each of those again from its bundled GeoJSON instead of pinning it live, and fails when one no longer parses; node ids may be renumbered by that re-parse. A current-format override layout keeps its mark through `GroundLayoutSerializer` (`"isLocalOverride": true`).
 
 `LayoutFormatVersion` is `RecordingArchive.CurrentLayoutFormatVersion` when written (null in older archives), and a server load reads bundled layouts only in that format. A layout in format 1 carries its runway coordinates, edge shapes (value tuples, so `GroundLayoutSerializer.Options` includes fields) and the runway-end turnoff, no-turnoff and threshold-displacement maps.
 
@@ -715,7 +718,7 @@ Tests: `RoomLogStoreTests`, `FileLoggerRoomScopeTests`, `SessionLogAnonymizerTes
   Weather advances in the sim on both; a recorded weather change also tears the live METAR re-issuer down (`ApplyRecordedWeatherChange`), and the live host rebuilds it on return to live (`EnsureLiveMetarIssuer`).
 - **A server rewind reads the room's resource pin, not the live vNAS caches.** Every reload of a room's scenario — restart, rewind, rewind-from-snapshot, session restore, the export reconstruction — rebuilds the loader and engine on the ARTCC configs and airport layouts the room's load used (`TrainingRoom.ResourcePin`), so an edit on vNAS between the load and the rewind cannot make the rewind diverge from the live run; a correction reaches the room at its next scenario load.
 
-  A recording load replaces the pin with the resources its own scenario names. A server archive load pins the layouts and missing-map airports the archive bundles (`BundledAirportLayouts.FromRecording`) and fetches only the airports it lacks or holds in another layout format, logging each once, so a vNAS map change since the recording cannot renumber the graph under its snapshots. A session restore does the same from its checkpoint; a `SessionRecording` load fetches every layout.
+  A recording load replaces the pin with the resources its own scenario names. A server archive load pins the layouts and missing-map airports the archive bundles (`BundledAirportLayouts.FromRecording`) and fetches only the airports it lacks or holds in another layout format (its layout overrides are re-parsed from the bundled GeoJSON, not fetched), logging each once, so a vNAS map change since the recording cannot renumber the graph under its snapshots. A session restore does the same from its checkpoint; a `SessionRecording` load fetches every layout.
 
   The v1 recording migration (`RecordingManager.MigrateToV2Async`, run by `tools/Yaat.RecordingUpgrader`) replays a v1 recording on its own scenario's resources, never the calling room's. See [server-rooms-and-hub.md](server-rooms-and-hub.md#the-resource-pin).
 - **`Ground.Layout` doesn't round-trip.** Only the `LayoutAirportId` does. If a restore is missing a layout, that airport's GeoJSON wasn't loaded — fix the loader, don't add the layout to the DTO.

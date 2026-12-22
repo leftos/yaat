@@ -109,7 +109,7 @@ A scenario load is two halves (`Simulation/ScenarioLifecycleService.cs`), compos
 
   Then it fetches the manifest's ARTCC configs (`ArtccConfigService.EnsureLoadedAsync`) and, once those are in, its airport layouts (`AirportGroundDataService.PrefetchAsync`, handed each airport's tower-cab videomap source from `ResolveTowerCabMap`, which reads the loaded configs), every item within a group at once; the GeoJSON parses of one load go one airport at a time through a per-load `SemaphoreSlim` parse gate, since they are CPU work on the thread pool the tick loop also runs on, while the downloads overlap.
 
-  Once the layouts are in it pins them (`PinnedAirportGroundData.FromBundle` with `BundledAirportLayouts.None`, since a scenario load has no archive), warms the CIFP SID/STAR/approach tables of the manifest's airports and runs `ScenarioLoader.Load` on a fresh `SimulationEngine`.
+  Once the layouts are in it pins them (`PinnedAirportGroundData.FromBundle`; a scenario load has no archive, so the bundle is empty unless it carries layout overrides, below), warms the CIFP SID/STAR/approach tables of the manifest's airports and runs `ScenarioLoader.Load` on a fresh `SimulationEngine`.
 
   The engine keeps its push plans in the room's `TrainingRoom.PushPlans` (a `PushPlanStore` passed to `PrepareScenarioAsync` and every engine the room builds), and the load plans the push-back stand of every jet and turboprop the scenario parks, delayed aircraft included, into it (`PlanPushBackStands`, in parallel on half the cores) so AI Ground's push rule reads a plan rather than making one on the tick.
 
@@ -148,7 +148,7 @@ Layouts live in a `PinnedAirportGroundData` over the live service, keyed by FAA 
 
 A pin seeded from an archive (`PinnedAirportGroundData.FromBundle`, given the `BundledAirportLayouts` a recording or checkpoint holds) starts with the bundled layouts, each paired with its bundled GeoJSON (a null source when the archive has none), and with the archive's missing-map airports pinned with no layout; only the scenario's other airports are read from the live service.
 
-An archive whose `LayoutFormatVersion` is not `RecordingArchive.CurrentLayoutFormatVersion` has its layouts left unread, and those airports are pinned live; its missing-map airports are kept.
+An archive whose `LayoutFormatVersion` is not `RecordingArchive.CurrentLayoutFormatVersion` has its layouts left unread, and those airports are pinned live, except its layout overrides (below); its missing-map airports are kept.
 
 Seeding logs at Information, once per airport: a scenario airport the archive does not bundle (`not bundled in the recording`/`checkpoint`), one whose bundled layout is in an older or newer layout format, and a bundled airport whose live map the service already holds and which differs from the bundled source, is gone, or failed to fetch (`replaying the recorded layout; ...`).
 
@@ -178,6 +178,14 @@ An archive load (`LoadRecordingArchiveGuardedAsync`, and the unguarded `LoadReco
 The layout prefetch skips the airports the archive settles, and the pin is seeded from them (`FromBundle`), so the replay runs on the graph its snapshots were taken on even after vNAS changes a map.
 
 A `SessionRecording` load (`LoadRecordingGuardedAsync`) carries no layouts and pins the live ones (`BundledAirportLayouts.None`).
+
+**Layout override pins.** A scenario load that names uploaded overrides (`TrainingRoom.TakePendingLayoutOverrides`; see [training-hub-contract.md](training-hub-contract.md#layout-override-uploads)) carries them as `BundledAirportLayouts.ForOverrides`. Before the prefetch, each is parsed as its vNAS map would be, sidecars and tower-cab videomap included (`AirportGroundDataService.BuildOverrideAsync`), and marked (`LocalLayoutOverrides`).
+
+The shared layout cache is neither read nor written, the airport's vNAS map is not fetched, and one that does not parse fails the load at the layouts step.
+
+The mark is what the shipped push-target seed, the Ground View badge and the archive manifests' `OverrideLayoutAirportIds` read; `GroundLayoutSerializer` keeps it through a recording or checkpoint.
+
+An archive in another layout format carries its listed overrides on `BundledAirportLayouts.Overrides`, and the load parses them again from the bundled GeoJSON. A recording whose override no longer parses fails its load; a checkpoint restore logs a warning and restores that airport on the live map. A re-parse under a changed format may renumber nodes.
 
 **Checkpoints.** A planned-restart checkpoint saves every pinned config (`artcc-configs.json.br`, version 2 on) and every pinned airport (`layouts/`, `airport-geojson/` and the manifest's `MissingLayoutAirportIds`, checkpoint version 3).
 
@@ -371,6 +379,8 @@ Each room owns its own `ActiveSim` / `ActiveScenario` / `World` (falling back to
 A load, restart, or rewind builds a **new** `SimScenarioState`, and `ScenarioLifecycleService` seeds it with `room.SessionSettings.ApplyTo(scenario)` at both construction sites; a recording load and a rewind or seek then replace those with the defaults plus the tape's t≤0 setting records, and a restart writes the room's non-default settings to its fresh log as t=0 records.
 
 Every tape setting change applied in playback or reconstruction refreshes the room's copy (`RoomHost.ApplyRecordedAction`), and the clients are sent `SessionSettingsChanged` (`TrainingBroadcastService.BuildSessionSettings` / `SendSessionSettings`). The scenario stays the runtime source of truth (every gate and DTO reads it, falling back to the room copy only when no scenario is loaded, so a loaded scenario's `AutoDeleteOverride` goes out as its own value, null included, never the room copy's); `SimControlService` writes both. See [scenario-loading-and-generation.md](scenario-loading-and-generation.md#session-settings-belong-to-the-room-not-the-scenario-object).
+
+**Pending layout overrides are room state too.** Uploads wait on the room by id until the uploading connection loads or leaves (`TrainingRoomManager.LeaveRoom`).
 
 **The load flag and the resource pin are room state.** `LoadingBy` (claimed by `TryBeginLoad`, released by `EndLoad`) and `ResourcePin` live on the room rather than the scenario, since a load holds the flag before any new scenario exists and every reload reads the pin; see **Scenario load: prepare, commit and the load flag** above.
 

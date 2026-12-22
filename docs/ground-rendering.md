@@ -112,6 +112,10 @@ For an airport the room has no ground layout for, the hub answers a `GroundLayou
 - **Interaction**: `GroundCanvas.HasGroundGraph` is false, so every node, threshold, runway-surface and hold-short hit, the hover hand cursor and route or push drawing are off. Aircraft still select, their menu and the range-and-bearing tool work.
 - **Toolbar**: TWY, HS, PARK and SPOT are hidden through `IsVisible`; their saved modes are untouched.
 
+## Local layout override
+
+`GroundViewModel.IsLocalOverride` mirrors `GroundLayoutDto.IsLocalOverride`; `GroundView.axaml` shows the `LocalOverrideBadge` bottom left while it is true. The client's rebuilt domain layout is marked (`LocalLayoutOverrides`), so the Push back to… menu skips the shipped seed.
+
 ## ADW markings
 
 An **Arrival/Departure Window** is one of the facility-directive aids 7110.65 §3-9-9.b permits in lieu of

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
+
 ### Fixed
 
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.

@@ -317,7 +317,7 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
   One at its stand does not by itself: `VerdictPast` plans the target as the command would (`TugMovePlanner.Plan` on the request's layout, with its parked and distant neighbours), and the target is Clear when that plan is made, round the aircraft or past it close, and Blocked when the plan is refused or waits for an aircraft held or holding.
 
   The plan is made once for the same inputs (`PushReplanMemo`, one per aircraft: its pose, stand, footprint and the neighbours within 3,000 ft).
-- **The AI Ground push plan.** AI Ground pushes a jet or turboprop off a `PushBack` stand (`PushOffStandRule`) to the first target of the stand's plan that the live check grades Clear. The plan is read from `PushPlanStore` (`Data/Airport/Precompute/PushPlanStore.cs`), keyed on the layout (by identity), the stand and the design group, and made off the tick: the shipped seed's entry where current, else `PushTargetPlanner.ComputeStand` with the shipped envelopes and the airport sidecars.
+- **The AI Ground push plan.** AI Ground pushes a jet or turboprop off a `PushBack` stand (`PushOffStandRule`) to the first target of the stand's plan that the live check grades Clear. The plan is read from `PushPlanStore` (`Data/Airport/Precompute/PushPlanStore.cs`), keyed on the layout (by identity), the stand and the design group, and made off the tick: the shipped seed's entry where current and the layout is not a local layout override (`LocalLayoutOverrides`), else `PushTargetPlanner.ComputeStand` with the shipped envelopes and the airport sidecars.
 
   When it is made: a scenario load's prepare and a reload plan every parked push-back stand of the scenario, delayed aircraft included (`PlanParked`, in parallel, through the server's `LoadSeeded`); a spawned aircraft plans its own stand (`PlanSpawned`, from `SimulationEngine.AfterAircraftSpawned`) only while the room's AI Ground is active. Placing a load's aircraft (`AfterLoadedAircraftPlaced`) and a replay plan nothing.
 
@@ -331,7 +331,7 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
 
   For an aircraft at parking, `PushTargetSeed` (`Data/Airport/Precompute/PushTargetSeed.cs`) reads the shipped entry for its stand and design group (`AirplaneDesignGroups.GroupForType`) without materializing the layout, and the menu opens at once with every target the aircraft flies (`PushTargetLiveCheck.IsFlyable`), none yet checked against the aircraft about, so none is grey and nothing is planned on the UI thread.
 
-  With no usable entry (no file, a file stale offline by `PrecomputeKey.PushTargetsMatchOffline`, no entry for the stand or group), the submenu shows `Computing targets…`.
+  With no usable entry (a layout override, whose map the seed was not planned on; no file, a file stale offline by `PrecomputeKey.PushTargetsMatchOffline`, no entry for the stand or group), the submenu shows `Computing targets…`.
 
   A background client task then plans the origin live (`PushTargetPlanner.ComputeStand` for a stand, `ComputeHeld` for a held pose), live-checks every target (a check may plan a push again past a parked aircraft, so the checks run off the UI thread) and replaces the list in place (`PushTargetList`), so the live plan can add, remove or re-grade what the seed showed. The seed is only a first fill; there is no server compute, hub method or DTO for push targets.
 

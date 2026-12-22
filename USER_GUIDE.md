@@ -763,6 +763,8 @@ An interactive airport surface map showing taxiways, runways, and aircraft posit
 - **Clock line**: the top-left of the view always shows the real-world UTC time as `HHmm/ss`, then with a scenario loaded two spaces and the sim clock as `+HH:MM:SS` (`1523/41  +00:42:17`), in light gray; the UTC half keeps running while paused and the sim half holds. The weather readout sits under it
 - **Node id**: hold **Ctrl** and move the pointer. The nearest ground node within about 40 px gets a ring and a label such as `#123 · Parking A7`. The `#123` part is the id that `PUSH #123` and `PUSHM` take
 
+**Local layout override.** When the room's map for the airport is a [layout override](#layout-overrides), a **Local layout override** badge shows at the bottom left.
+
 **Airport with no ground map.** An airport first named after the load (and any airport in a room with no resource pin) opens with its runways only, drawn from navdata: the usual runway fill, outline and centreline, with the **RWY** toggle putting each end's designator just beyond its threshold, and the note "No ground map — runways only" at the bottom right. The view fits the runways. Aircraft show and can be selected, their menu and the range-and-bearing tool work, but there are no node, threshold, runway-surface or hold-short menus, no taxi or push route drawing, and the **TWY**, **HS**, **PARK** and **SPOT** toggles are hidden (their saved modes are kept for an airport that has a map). An airport navdata does not know shows no map at all.
 
 **Tug.** While an aircraft is being pushed or towed, a small tractor is drawn on its towbar ahead of the nose. It swings with the nose-gear steering the way a real tug does — out to the aircraft's left as a push turns the nose right, straight during a reversal pause — so you can read which way a push is going before the aircraft itself has visibly turned. It disappears when the tug lets go, and is not drawn when the view is zoomed out too far to show it.
@@ -804,7 +806,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   Under All Commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All Commands, by phase:
   - *At Parking*: "Push back" (default — a straight-back push, the nose keeps the stand heading) and "Push back, face {taxiway}" per connected edge (use this, or a typed `PUSH Y A1` / `PUSH Y FACE S`, when the aircraft should end up aligned for its taxi out).
 
-    Then a "Push back to…" submenu of the places a tug push can take the aircraft, in two sections sorted by distance: "Behind the aircraft" (badge TL or TW) and "Taxi spots" (badge S). A target with two or more facings shows "then face" under its name and one chip per direction (N, S, …) that picks which way the aircraft ends up facing; a target with one facing shows a dim "faces E" note. The strip button's flyout shows the same list and follows it as it fills.
+    Then a "Push back to…" submenu of the places a tug push can take the aircraft, in two sections sorted by distance: "Behind the aircraft" (badge TL or TW) and "Taxi spots" (badge S). A target with two or more facings shows "then face" under its name and one chip per direction (N, S, …) that picks which way the aircraft ends up facing; a target with one facing shows a dim "faces E" note. The strip button's flyout shows the same list and follows it as it fills. On a [layout override](#layout-overrides) the list is computed from that map rather than starting from the shipped targets, so it shows `Computing targets…` first.
 
     Each row shows a distance hint such as ~250 ft; a target whose push is refused for a parked neighbour (no way past it, or one held after its own push that the push cannot pass) turns grey when its check ends, does nothing when clicked, names that aircraft ("blocked by SWA919") and carries a "push anyway" chip that sends the forced push (`PUSHF`). A target whose push is accepted and waits for an aircraft that may move stays available: it reads "waits for UAL300" and sends the plain push.
 
@@ -2307,6 +2309,20 @@ The dialog shows your current value next to the source value for each setting, g
 
 Select a scenario and click **Load** (or double-click). Aircraft spawn at their configured starting positions. The window title shows the room name and scenario name. To switch scenarios, load a new one — a confirmation dialog appears if one is already active.
 
+#### Layout overrides
+
+A layout override is a local airport map file (GeoJSON) that a load uses in place of the airport's vNAS map, for trying a map change before it is published. In the **Load Scenario** window, the **Layout overrides** section sits between the tabs and the buttons. **Add...** picks one or more `.geojson` or `.json` files, **Clear** removes every row and a row's **Remove** drops one.
+
+Each row shows the file name (hover for the full path) and an airport box. The box is filled from the file name when the map's centre is within 10 nm of that airport; otherwise type the airport the map is of. A row with a problem says why underneath: no airport, a second override for the same airport, a missing or unreadable file, or a file over 900,000 bytes as sent. While any row has a problem, **Load** and **Load File…** are disabled and double-click does nothing.
+
+Overrides apply to the load you start from this window, from either tab. **Load Recent Scenario**, the `--scenario` launch option, **Test in Room** and live traffic never apply them. The window remembers the files and airports you last loaded with, an empty list included, and fills them in next time; **Cancel** changes nothing. Settings export leaves them out.
+
+The files are read again and uploaded when the load is sent, after the switch confirmation or the Scenario Setup dialog. A file that is missing, unreadable, too large or refused by the server stops the load before the scenario is sent: the status bar shows **Load error:** and the terminal **Load scenario failed:**, with the reason. The server refuses a map with no runway or no taxiway, and one that is not of the airport named.
+
+The override holds for the room until the next scenario or recording load, so a restart or rewind keeps it. The **Airport layouts** step names each override and its validation warnings, including one for an airport the scenario does not use, and the terminal shows `Airport layout override: OAK from oak.geojson`. The [Ground View](#ground-view) shows a **Local layout override** badge. CRC's video maps stay the vNAS ones, while ASDE-X hold bars follow the override.
+
+Recordings and checkpoints carry the override maps. One saved in an older or newer layout format reads the map file again, which can renumber its ground nodes. A recording whose override no longer parses does not load; a room restored after a server restart puts that airport on the live map instead. An uploaded file's content travels in recordings and bug report bundles, and its file name appears in the terminal and server logs without being pseudonymised.
+
 #### While a scenario loads
 
 A progress panel titled with the scenario's name appears over the main window and lists each step of the load: **Read scenario**, **ARTCC configuration**, **Airport layouts**, **Build aircraft**, **Set up the room** and **Re-apply weather**. Each step shows how it is going:
@@ -3402,7 +3418,7 @@ Recordings are self-contained archives that include the scenario definition, RNG
 
 A recording that carries more than 16 different wind grids, or a wind grid larger than 512 KB, is refused whole. In a room you see **Recording refused: it carries {n} wind grids…** or **Recording refused: wind grid {id}… is larger than 524,288 bytes.**, and the room keeps the scenario it had.
 
-A loaded solo recording comes up in solo mode, so its replay speaks every pilot line and keeps its recorded conflict-alert inhibits. A replayed recording or restored session uses the airport maps it was saved with.
+A loaded solo recording comes up in solo mode, so its replay speaks every pilot line and keeps its recorded conflict-alert inhibits. A replayed recording or restored session uses the airport maps it was saved with, [layout overrides](#layout-overrides) included.
 
 ### Filing a Bug Report
 
