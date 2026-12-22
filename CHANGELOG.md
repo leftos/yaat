@@ -11,6 +11,7 @@
 - An ERAM full data block shows only the altitude on line 2, and the CID, airport letter and ground speed on line 3, as CRC does.
 - The ERAM Radar starts at 300 NM centred on the ARTCC, as CRC does, and zooms out to 1300 NM.
 - An ERAM full data block shows a point out as a yellow P or a white A above line 1, as CRC does.
+- The ERAM Radar draws the room's NEXRAD precipitation under its maps, in CRC's ERAM colours.
 - An ERAM data block no longer shows STARS's VFR star; DB FIELDS > SAT COMM shows CRC's SatComm star after a satcom-equipped callsign.
 - The ERAM Radar draws Mode C intruder and reduced-separation targets with their own symbols, as CRC does.
 - CRC's NEXRAD precipitation now shows in rooms with live weather, and clears at once when an authored weather preset is loaded.

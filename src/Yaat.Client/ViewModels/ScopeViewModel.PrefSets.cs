@@ -124,6 +124,7 @@ public sealed partial class ScopeViewModel
             EramMapFilters = CaptureEramMapFilters(),
             EramBcgBrightness = CaptureEramBcgBrightness(),
             EramDisplayBrightness = EramBrightness.ToSaved(),
+            NexradLevels = (NexradLevels == NexradPicture.DefaultLevels) ? null : NexradLevels,
             EramWeatherReports = NullIfEmpty(EramWeatherReports),
             EramAltimeters = NullIfEmpty(EramAltimeters),
             EramBeaconCodes = NullIfEmpty(EramBeaconCodes),
@@ -177,8 +178,26 @@ public sealed partial class ScopeViewModel
         ApplyEramMapFilters(set.EramMapFilters);
         ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
         EramBrightness = EramBrightness.FromSaved(set.EramDisplayBrightness, set.Name);
+        ApplyNexradLevels(set.NexradLevels ?? NexradPicture.DefaultLevels);
         ApplyEramLists(set);
         return hold ? 0 : ApplySeededParts(set);
+    }
+
+    // Takes the saved NEXRAD levels when they are 0 to 3, else keeps the current ones with a warning.
+    private void ApplyNexradLevels(int levels)
+    {
+        if (levels is >= 0 and <= NexradPicture.MaxLevels)
+        {
+            NexradLevels = levels;
+            return;
+        }
+
+        Log.LogWarning(
+            "NEXRAD levels of {Value} are not ones the scope takes (0 to {Max}); keeping {Current}",
+            levels,
+            NexradPicture.MaxLevels,
+            NexradLevels
+        );
     }
 
     // One of ERAM's lists as a pref set saves it: null while empty, so the file leaves it out.

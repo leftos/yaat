@@ -90,6 +90,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     public event Action<RpoLobbyChangedDto>? RpoLobbyChanged;
     public event Action<CrcRoomMembersChangedDto>? CrcRoomMembersChanged;
     public event Action<WeatherChangedDto>? WeatherChanged;
+    public event Action<NexradChangedDto>? NexradChanged;
     public event Action<ArrivalGeneratorsChangedDto>? ArrivalGeneratorsChanged;
     public event Action<HeldDeparturesChangedDto>? HeldDeparturesChanged;
     public event Action<ActiveRunwaysChangedDto>? ActiveRunwaysChanged;
@@ -247,6 +248,8 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
                 MetarsChanged?.Invoke(dto.Metars ?? []);
             }
         );
+
+        _connection.On<NexradChangedDto>("NexradChanged", dto => NexradChanged?.Invoke(dto));
 
         _connection.On<ArrivalGeneratorsChangedDto>("ArrivalGeneratorsChanged", dto => ArrivalGeneratorsChanged?.Invoke(dto));
         _connection.On<HeldDeparturesChangedDto>("HeldDeparturesChanged", dto => HeldDeparturesChanged?.Invoke(dto));
@@ -2684,6 +2687,12 @@ public record WeatherChangedDto(
 );
 
 public record WindLayerDto(int Altitude, int Direction, int Speed, int? Gusts);
+
+/// <summary>
+/// The room's NEXRAD composite reflectivity picture (<c>NexradChanged</c>): <see cref="Image"/> is the PNG (base64 on the
+/// wire), null to clear the picture, and the four bounds are the exact box it covers, in degrees.
+/// </summary>
+public record NexradChangedDto(byte[]? Image, double North, double South, double West, double East);
 
 public record FlightPlanAmendmentDto(
     string? AircraftType = null,

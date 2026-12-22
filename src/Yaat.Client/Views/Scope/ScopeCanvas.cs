@@ -257,6 +257,18 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         EramBrightness.Default
     );
 
+    /// <summary>
+    /// The room's NEXRAD picture (<c>MainViewModel.Nexrad</c>), drawn by the ERAM look under the video maps; null draws none.
+    /// Immutable, so the render snapshot reads it as is.
+    /// </summary>
+    public static readonly StyledProperty<NexradPicture?> NexradProperty = AvaloniaProperty.Register<ScopeCanvas, NexradPicture?>(nameof(Nexrad));
+
+    /// <summary>ERAM's NEXRAD levels the picture draws at (<c>ScopeViewModel.NexradLevels</c>), 0 drawing none.</summary>
+    public static readonly StyledProperty<int> NexradLevelsProperty = AvaloniaProperty.Register<ScopeCanvas, int>(
+        nameof(NexradLevels),
+        NexradPicture.DefaultLevels
+    );
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -570,6 +582,20 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(EramBrightnessProperty, value);
     }
 
+    /// <summary>The room's NEXRAD picture, drawn by the ERAM look under the video maps; null draws none.</summary>
+    public NexradPicture? Nexrad
+    {
+        get => GetValue(NexradProperty);
+        set => SetValue(NexradProperty, value);
+    }
+
+    /// <summary>ERAM's NEXRAD levels the picture draws at, 0 drawing none.</summary>
+    public int NexradLevels
+    {
+        get => GetValue(NexradLevelsProperty);
+        set => SetValue(NexradLevelsProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -751,6 +777,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             MapDrawFilters = EramDrawFilters,
             MapBcgBrightness = EramDrawBcgBrightness,
             EramBrightness = EramBrightness,
+            Nexrad = Nexrad,
+            NexradLevels = NexradLevels,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
             EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
         };
@@ -923,6 +951,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         EramDrawFiltersProperty,
         EramDrawBcgBrightnessProperty,
         EramBrightnessProperty,
+        NexradProperty,
+        NexradLevelsProperty,
     ];
 
     /// <summary>The properties that move the scope's centre.</summary>

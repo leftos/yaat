@@ -29,6 +29,13 @@ public sealed partial class ScopeViewModel
     private EramBrightness _eramBrightness = Views.Scope.EramBrightness.Default;
 
     /// <summary>
+    /// ERAM's NEXRAD levels (CRC's NX LVL): 0 draws no precipitation, 1 the extreme cells, 2 adds the heavy, 3 adds the
+    /// moderate. Opens at CRC's 3 and is kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private int _nexradLevels = NexradPicture.DefaultLevels;
+
+    /// <summary>
     /// Whether a spinner on the Scope's STARS DCB holds the pointer, so Esc goes to the spinner to cancel it before the Scope
     /// view's own Esc chain runs. Set by the bar as the latch begins and cleared as it is accepted or cancelled.
     /// </summary>

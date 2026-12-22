@@ -84,6 +84,8 @@ public partial class ScopeView
         vm.PropertyChanged += OnFixesAndMarkersPropertyChanged;
         vm.PropertyChanged += OnDeconflictPropertyChanged;
         vm.PropertyChanged += OnHoldKeysPropertyChanged;
+        vm.Main.PropertyChanged += OnNexradMainPropertyChanged;
+        SyncNexrad(vm);
         Canvas.DeconflictMode = vm.DeconflictMode;
         SyncPanZoomLock(vm);
         SyncRangeRing(vm);
@@ -99,6 +101,8 @@ public partial class ScopeView
         vm.PropertyChanged -= OnFixesAndMarkersPropertyChanged;
         vm.PropertyChanged -= OnDeconflictPropertyChanged;
         vm.PropertyChanged -= OnHoldKeysPropertyChanged;
+        vm.Main.PropertyChanged -= OnNexradMainPropertyChanged;
+        Canvas.Nexrad = null;
         Canvas.ReleaseReadouts();
         Canvas.DeconflictMode = DatablockDeconflictMode.Off;
         Canvas.IsPanZoomEnabled = true;
@@ -144,6 +148,9 @@ public partial class ScopeView
 
         switch (e.PropertyName)
         {
+            case nameof(ScopeViewModel.NexradLevels):
+                SyncNexrad(vm);
+                break;
             case nameof(ScopeViewModel.IsPanZoomLocked):
                 SyncPanZoomLock(vm);
                 break;
@@ -163,6 +170,21 @@ public partial class ScopeView
                 SyncWeather(vm);
                 break;
         }
+    }
+
+    // The room's NEXRAD picture lives on the main view model, shared by every Scope window.
+    private void OnNexradMainPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if ((e.PropertyName == nameof(MainViewModel.Nexrad)) && (DataContext is ScopeViewModel vm))
+        {
+            SyncNexrad(vm);
+        }
+    }
+
+    private void SyncNexrad(ScopeViewModel vm)
+    {
+        Canvas.Nexrad = vm.Main.Nexrad;
+        Canvas.NexradLevels = vm.NexradLevels;
     }
 
     private void SyncPanZoomLock(ScopeViewModel vm) => Canvas.IsPanZoomEnabled = !vm.IsPanZoomLocked;

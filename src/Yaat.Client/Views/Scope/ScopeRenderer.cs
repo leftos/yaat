@@ -1027,6 +1027,15 @@ public sealed record ScopeRenderSnapshot(
     public bool AppliesEramBrightness => Frame.SymbolTemplateId == ScopeTemplates.EramId;
 
     /// <summary>
+    /// The room's NEXRAD picture, drawn just above the background and under the video maps while
+    /// <see cref="AppliesEramBrightness"/>; null draws none.
+    /// </summary>
+    public NexradPicture? Nexrad { get; init; }
+
+    /// <summary>ERAM's NEXRAD levels <see cref="Nexrad"/> draws at: 0 none, 1 extreme, 2 adds heavy, 3 adds moderate.</summary>
+    public int NexradLevels { get; init; } = NexradPicture.DefaultLevels;
+
+    /// <summary>
     /// The ERAM GeoMap filters the video maps' lines are tested against (<c>ScopeViewModel.EramDrawFilters</c>); null draws
     /// every line.
     /// </summary>
@@ -1308,6 +1317,7 @@ public sealed partial class ScopeRenderer : IDisposable
         _eram = snapshot.AppliesEramBrightness ? snapshot.EramBrightness : null;
         _mapTools.EramBrightness = _eram ?? EramBrightness.Default;
         canvas.Clear(SKColors.Black);
+        DrawNexrad(canvas, vp, snapshot);
         _videoMapRenderer.BrightnessA = snapshot.Brightness.MapA / 100f;
         _videoMapRenderer.BrightnessB = snapshot.Brightness.MapB / 100f;
         _videoMapRenderer.Render(
@@ -1551,6 +1561,8 @@ public sealed partial class ScopeRenderer : IDisposable
     public void Dispose()
     {
         _videoMapRenderer.Dispose();
+        _nexradMaskPaint.Dispose();
+        _nexradCheckerPaint.Dispose();
         _rangeBearingRenderer.Dispose();
         _minSepRenderer.Dispose();
         _ringPaint.Dispose();

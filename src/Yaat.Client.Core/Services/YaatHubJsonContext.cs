@@ -54,6 +54,7 @@ namespace Yaat.Client.Services;
 [JsonSerializable(typeof(PullRpoResultDto))]
 [JsonSerializable(typeof(CrcRoomMembersChangedDto))]
 [JsonSerializable(typeof(WeatherChangedDto))]
+[JsonSerializable(typeof(NexradChangedDto))]
 [JsonSerializable(typeof(ArrivalGeneratorsChangedDto))]
 [JsonSerializable(typeof(HeldDeparturesChangedDto))]
 [JsonSerializable(typeof(ActiveRunwaysChangedDto))]

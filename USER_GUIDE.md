@@ -1271,7 +1271,7 @@ A middle click or wheel up raises a value one step and a left click or wheel dow
 
 Under the ERAM profile, **PR TGT** and **UNP TGT** set the brightness of the target symbols of correlated and uncorrelated tracks, **PR HST** and **UNP HST** their history, **LDB** the limited and partial blocks (in place of FDB) and **ON-FREQ** the VCI.
 
-**BUTTON** sets the brightness of the toolbar buttons' fill, **BORDER** of the button and strip borders, **TOOLBAR** of the bar, move-down tab and menu backgrounds, and **TB BRDR** of the bar's border; PR TGT also dims the pinned markers' symbols. The other cells are kept but change nothing on screen yet. Mixed and STARS draw as their BRITE groups say.
+**BUTTON** sets the brightness of the toolbar buttons' fill, **BORDER** of the button and strip borders, **TOOLBAR** of the bar, move-down tab and menu backgrounds, and **TB BRDR** of the bar's border; PR TGT also dims the pinned markers' symbols, and **NEXRAD** sets the brightness of the [precipitation](#viewing-metars). The other cells are kept but change nothing on screen yet. Mixed and STARS draw as their BRITE groups say.
 
 The **YAAT** button opens the YAAT menu: **PROFILE** (showing the profile; its menu offers **STARS**, **ERAM** and **MIXED**), **DATABLOCK** (showing the datablock setting; its menu offers **DEFAULT** and **EUROSCOPE**), **OTHERS** (showing its level), **AUTO**, **TOOLS**, **TDM**, **MVA**, **DISPLAY**, **DB**, **VIEWS**, **PILOT LENS** and **BRITE**. Its menus open as submenus and act as the classic buttons described below; opening TOOLS arms the Rings tool and closing it disarms.
 
@@ -2463,6 +2463,8 @@ The reported observation reflects the conditions at the moment it was issued and
 **The METAR and altimeter shown in CRC do not reflect the weather YAAT is simulating.** CRC displays real-world VATSIM weather, and there is no protocol path for a trainer to tell CRC what it is simulating (this is equally true of ATCTrainer). The METAR tab in YAAT is the authoritative view of simulated conditions. Until you load a weather profile or live weather, YAAT simulates calm wind and 29.92 — so brief students to ignore the CRC METAR and use the altimeter YAAT reports.
 
 **CRC's NEXRAD precipitation is real-world radar.** It shows when the room has no weather or live weather (including saved live weather, or any profile shaped like it: METARs and a surface wind layer at 0 ft). Loading any other weather profile or timeline clears it at once, and clearing the weather brings it back.
+
+The **Radar** draws the same precipitation under the ERAM profile, above the background and under the video maps: extreme cells solid cyan, heavy cells a cyan and black checker, moderate cells solid blue; light precipitation is not drawn. All three levels are always shown (there is no NX LVL button yet), and BRIGHT's **NEXRAD** cell sets their brightness. The STARS and Mixed profiles and the Ground View draw none.
 
 ### Loading Live Weather
 

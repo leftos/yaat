@@ -169,6 +169,13 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     /// </summary>
     public int DeclutterLevel { get; init; }
 
+    /// <summary>
+    /// ERAM's NEXRAD levels, 0 to 3 (<c>ScopeViewModel.NexradLevels</c>), or null while at CRC's default 3; a null value is left
+    /// out of the file, and a file without one loads 3.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? NexradLevels { get; init; }
+
     /// <summary>Whether top-down mode shows ground targets.</summary>
     public bool Tdm { get; init; }
 

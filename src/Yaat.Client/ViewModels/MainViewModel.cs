@@ -2127,6 +2127,7 @@ public partial class MainViewModel : ObservableObject
         _connection.RpoLobbyChanged += OnRpoLobbyChanged;
         _connection.CrcRoomMembersChanged += OnCrcRoomMembersChanged;
         _connection.WeatherChanged += OnWeatherChanged;
+        _connection.NexradChanged += dto => _ = OnNexradChanged(dto);
         _connection.ArrivalGeneratorsChanged += OnArrivalGeneratorsChanged;
         _connection.HeldDeparturesChanged += OnHeldDeparturesChanged;
         _connection.ActiveRunwaysChanged += OnActiveRunwaysChanged;

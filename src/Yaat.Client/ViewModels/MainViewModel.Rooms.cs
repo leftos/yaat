@@ -1082,6 +1082,9 @@ public partial class MainViewModel
         // and settles on an empty list.
         ApplyWeatherChanged(NoRoomWeather);
 
+        // The NEXRAD picture is the room's too; the next join's NexradChanged re-seeds it.
+        ApplyNexrad(null);
+
         // Out of the room the strip views lose their facility scope too, not just their content: the bays came
         // from the room's ARTCC config, and the next room re-bootstraps them from its own. ApplyBayConfig(null)
         // is the drop — it takes the bays, the printer layout and the facility with it.
