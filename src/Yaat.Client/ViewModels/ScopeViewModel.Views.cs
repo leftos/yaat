@@ -10,10 +10,11 @@ using Yaat.Sim;
 namespace Yaat.Client.ViewModels;
 
 /// <summary>
-/// The Scope's views: the SSA, the LA/CA/MCI list, the RPO queue, the CRR view and ERAM's WX REPORT, ALTIM SET and CODE lists.
-/// An open view sits in the views dock, in a fixed order (SSA, LA/CA/MCI, RPO QUEUE, CRR, WX REPORT, ALTIM SET, CODE), or floats
-/// on the scope at its place (<see cref="ScopeDockViewModel.Place"/>);
-/// the SSA opens floating at the scope's top-left. Every writer of a view's state (<c>.view</c>, the toolbar's VIEWS toggles, a card's close and dock
+/// The Scope's views: the SSA, the LA/CA/MCI list, the RPO queue, the CRR view and ERAM's WX REPORT, ALTIM SET, CODE and Check
+/// List views. An open view sits in the views dock, in a fixed order (SSA, LA/CA/MCI, RPO QUEUE, CRR, WX REPORT, ALTIM SET, CODE,
+/// CHECK), or floats on the scope at its place (<see cref="ScopeDockViewModel.Place"/>);
+/// the SSA opens floating at the scope's top-left and the Check List view at CRC's (20,110) from it. The Check List view shows one
+/// list at a time (<see cref="CheckList"/>). Every writer of a view's state (<c>.view</c>, the toolbar's VIEWS toggles, a card's close and dock
 /// buttons, a card's move, a pref-set load) goes through <see cref="SetViewOpen"/>, <see cref="SetViewPlace"/>,
 /// <see cref="ApplyOpenViews"/> or <see cref="RestoreViewPlace"/>. The stations and codes ERAM's lists show are the Scope's own
 /// (<see cref="EramWeatherReports"/>, <see cref="EramAltimeters"/>, <see cref="EramBeaconCodes"/>), kept per pref set.
@@ -26,6 +27,7 @@ public sealed partial class ScopeViewModel
     private IReadOnlyList<string> _eramWeatherReports = [];
     private IReadOnlyList<string> _eramAltimeters = [];
     private IReadOnlyList<string> _eramBeaconCodes = [];
+    private EramCheckList _checkList = EramCheckList.Pos;
 
     /// <summary>The stations' ICAO ids <c>WR</c> requested for the WX REPORT view, oldest first.</summary>
     public IReadOnlyList<string> EramWeatherReports
@@ -46,6 +48,16 @@ public sealed partial class ScopeViewModel
     {
         get => _eramBeaconCodes;
         private set => SetProperty(ref _eramBeaconCodes, value);
+    }
+
+    /// <summary>
+    /// The list the Check List view shows, or shows when it next opens: the single home of the selected check list. POS CHECK
+    /// until a list is picked; never saved, as CRC's ActiveChecklist.
+    /// </summary>
+    public EramCheckList CheckList
+    {
+        get => _checkList;
+        private set => SetProperty(ref _checkList, value);
     }
 
     private SsaViewModel _ssa;
@@ -79,7 +91,7 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Whether <paramref name="name"/> names a view (<c>ssa</c>, <c>ca</c>, <c>rpoq</c>, <c>crr</c>, <c>wxr</c>, <c>altim</c> or
-    /// <c>code</c>; lowercase).
+    /// <c>code</c> or <c>check</c>; lowercase).
     /// </summary>
     public static bool IsViewName(string name) =>
         name
@@ -89,7 +101,8 @@ public sealed partial class ScopeViewModel
                 or ScopeToolbarButtons.ViewCrrName
                 or ScopeToolbarButtons.ViewWxReportName
                 or ScopeToolbarButtons.ViewAltimSetName
-                or ScopeToolbarButtons.ViewCodeName;
+                or ScopeToolbarButtons.ViewCodeName
+                or ScopeToolbarButtons.ViewCheckName;
 
     /// <summary>Whether the view named <paramref name="name"/> is open.</summary>
     public bool IsViewOpen(string name) => _openViews.Any(v => v.Name == name);
@@ -136,11 +149,27 @@ public sealed partial class ScopeViewModel
         SyncViewCollections();
     }
 
-    /// <summary>Opens exactly the views named in <paramref name="names"/> and closes the others; an unknown name is ignored.</summary>
+    /// <summary>Whether the Check List view is open showing <paramref name="list"/>.</summary>
+    public bool IsCheckListShown(EramCheckList list) => (CheckList == list) && IsViewOpen(ScopeToolbarButtons.ViewCheckName);
+
+    /// <summary>Shows <paramref name="list"/> in the Check List view, opening the view at its place if it is closed.</summary>
+    public void ShowCheckList(EramCheckList list)
+    {
+        CheckList = list;
+        SetViewOpen(ScopeToolbarButtons.ViewCheckName, true);
+
+        // The toolbars redraw their lit buttons on OpenViews, which a switch of list in the open view does not change by itself.
+        SyncViewCollections();
+    }
+
+    /// <summary>
+    /// Opens exactly the views named in <paramref name="names"/> and closes the others; an unknown name is ignored. The Check
+    /// List view is left as it is: a pref set never holds it open, as CRC never saves its active check list.
+    /// </summary>
     public void ApplyOpenViews(IEnumerable<string> names)
     {
         HashSet<string> wanted = new(names, StringComparer.Ordinal);
-        foreach (ScopeDockViewModel view in _allViews)
+        foreach (ScopeDockViewModel view in _allViews.Where(v => v.Name != ScopeToolbarButtons.ViewCheckName))
         {
             SetViewOpen(view.Name, wanted.Contains(view.Name));
         }
@@ -170,6 +199,7 @@ public sealed partial class ScopeViewModel
             new WxReportViewModel(this),
             new AltimSetViewModel(this),
             new BeaconCodeViewModel(this),
+            new CheckListViewModel(this) { Place = new ScopePlacement(ScopeCorner.TopLeft, 20, 110) },
         ];
         SetViewOpen(ScopeToolbarButtons.ViewSsaName, true);
     }

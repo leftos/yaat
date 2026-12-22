@@ -39,6 +39,12 @@ public sealed partial class ScopeViewCard : UserControl
     /// <summary>A view's text.</summary>
     public static readonly IBrush ViewTextBrush = Brushes.LimeGreen;
 
+    /// <summary>The Check List view's text: CRC's white at its default brightness (76).</summary>
+    public static readonly IBrush CheckListTextBrush = new SolidColorBrush(Color.Parse("#c2c2c2"));
+
+    /// <summary>A highlighted Check List item's background: CRC's gray at its default highlight brightness (40).</summary>
+    public static readonly IBrush CheckListHighlightBrush = new SolidColorBrush(Color.Parse("#666666"));
+
     /// <summary>A view's alert text, such as the SSA's status outside a room.</summary>
     public static readonly IBrush AlertBrush = new SolidColorBrush(Color.Parse("#ff4040"));
 
@@ -47,6 +53,7 @@ public sealed partial class ScopeViewCard : UserControl
     {
         InitializeComponent();
         PickArea.PointerPressed += OnPickAreaPressed;
+        AddHandler(PointerPressedEvent, OnCheckRowPressed);
     }
 
     /// <summary>The name of the view the card shows (<c>ssa</c>, <c>ca</c>, <c>rpoq</c>, <c>crr</c>), or null before it is bound.</summary>
@@ -80,6 +87,22 @@ public sealed partial class ScopeViewCard : UserControl
 
         e.Handled = true;
         RaiseEvent(new ScopeViewMoveRequestedEventArgs(MoveRequestedEvent, this, e));
+    }
+
+    /// <summary>A left or middle press on a Check List item toggles its highlight, as CRC's item press does.</summary>
+    private void OnCheckRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if ((DataContext is not CheckListViewModel) || ((e.Source as StyledElement)?.DataContext is not CheckListRow row))
+        {
+            return;
+        }
+
+        PointerPointProperties pressed = e.GetCurrentPoint(this).Properties;
+        if (pressed.IsLeftButtonPressed || pressed.IsMiddleButtonPressed)
+        {
+            e.Handled = true;
+            row.Toggle();
+        }
     }
 }
 

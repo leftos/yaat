@@ -163,7 +163,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        if (TryPressFlip(button.Id) || TryPressRingTool(button) || TryPressMapSearch(button))
+        if (TryPressLocal(button))
         {
             return;
         }
@@ -447,8 +447,38 @@ public sealed partial class ScopeViewModel
             ScopeButtonId.LensOn or ScopeButtonId.LensPath or ScopeButtonId.LensQueue or ScopeButtonId.LensCheckIn => IsLensToggleOn(button.Id),
             ScopeButtonId.Mva or ScopeButtonId.DisplayFix or ScopeButtonId.DisplayLock or ScopeButtonId.DisplayWx or ScopeButtonId.RrShow =>
                 IsMapToolToggleOn(button.Id),
-            _ => (button.Value is { } view) && IsViewOpen(view),
+            _ => IsViewToggleOn(button),
         };
+
+    /// <summary>
+    /// Whether the VIEWS toggle <paramref name="button"/> is on: a check list's while the Check List view shows its list, any
+    /// other's while its view is open.
+    /// </summary>
+    private bool IsViewToggleOn(ScopeButton button) =>
+        (ScopeToolbarButtons.CheckListOf(button.Id) is { } list) ? IsCheckListShown(list) : ((button.Value is { } view) && IsViewOpen(view));
+
+    /// <summary>Whether a press of <paramref name="button"/> was one the Scope acts on itself, rather than by the button's kind.</summary>
+    private bool TryPressLocal(ScopeButton button) =>
+        TryPressFlip(button.Id) || TryPressRingTool(button) || TryPressMapSearch(button) || TryPressCheckList(button);
+
+    /// <summary>
+    /// A press of a check list toggle: shows its list through <c>.view check pos|emerg</c>, switching the open view to it, or
+    /// closes the view through <c>.view check off</c> when its list is the one shown; the tray stays open, as for any toggle.
+    /// </summary>
+    private bool TryPressCheckList(ScopeButton button)
+    {
+        if (ScopeToolbarButtons.CheckListOf(button.Id) is not { } list)
+        {
+            return false;
+        }
+
+        RunCommand(
+            IsCheckListShown(list)
+                ? ScopeToolbarButtons.ViewCommand(ScopeToolbarButtons.ViewCheckName, false)
+                : ScopeToolbarButtons.CheckListCommand(list)
+        );
+        return true;
+    }
 
     /// <summary>
     /// Steps the CHAR size by <paramref name="steps"/> points through <c>.scope db char</c>; a step past a limit stops at it,

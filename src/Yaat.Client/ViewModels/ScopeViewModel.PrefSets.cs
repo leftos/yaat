@@ -117,7 +117,7 @@ public sealed partial class ScopeViewModel
                 DbSettings.SatComm
             ),
             Maps = CaptureMaps(),
-            OpenViews = [.. OpenViews],
+            OpenViews = [.. OpenViews.Where(name => name != ScopeToolbarButtons.ViewCheckName)],
             ViewPlaces = [.. _allViews.Select(CaptureViewPlace)],
             RundownOrigin = (RundownOrigin == DefaultRundownOrigin) ? null : new ScopePrefPoint(RundownOrigin.X, RundownOrigin.Y),
             EramGeoMap = CurrentEramGeoMap?.Id,

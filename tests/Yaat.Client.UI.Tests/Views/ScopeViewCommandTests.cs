@@ -12,7 +12,9 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeViewCommandTests
 {
-    private const string Usage = "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>";
+    private const string Usage =
+        "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>"
+        + " | .view check <pos|emerg|on|off|dock>";
 
     [AvaloniaFact]
     public async Task CrrOn_OpensTheCrrView_AndOff_ClosesIt()

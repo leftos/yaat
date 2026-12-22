@@ -9,7 +9,9 @@ namespace Yaat.Client.ViewModels;
 /// </summary>
 public partial class MainViewModel
 {
-    private const string ViewUsage = "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>";
+    private const string ViewUsage =
+        "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>"
+        + " | .view check <pos|emerg|on|off|dock>";
 
     /// <summary>
     /// Runs a <c>.view</c> command against <see cref="OpenScope"/>, as typed; nothing is added to the command history. Test
@@ -73,8 +75,23 @@ public partial class MainViewModel
                 scope.SetViewPlace(name, null);
                 return ScopeToolbarButtons.ViewDockCommand(name);
             default:
-                return ViewUsage;
+                return RunCheckListAction(scope, name, action);
         }
+    }
+
+    /// <summary>
+    /// <c>.view check pos|emerg</c>: shows that list in the Check List view, opening the view if closed; any other word, or a
+    /// list word on another view, gives the usage and changes nothing.
+    /// </summary>
+    private static string RunCheckListAction(ScopeViewModel scope, string name, string action)
+    {
+        if ((name != ScopeToolbarButtons.ViewCheckName) || (ScopeToolbarButtons.ParseCheckList(action) is not { } list))
+        {
+            return ViewUsage;
+        }
+
+        scope.ShowCheckList(list);
+        return ScopeToolbarButtons.CheckListCommand(list);
     }
 
     /// <summary><c>.view &lt;name&gt; tear tl|tr|bl|br &lt;dx&gt; &lt;dy&gt;</c>: opens the view if closed and floats it there.</summary>

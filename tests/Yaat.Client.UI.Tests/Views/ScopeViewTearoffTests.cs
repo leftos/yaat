@@ -28,7 +28,9 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeViewTearoffTests
 {
-    private const string Usage = "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>";
+    private const string Usage =
+        "Usage: .view <ssa|ca|rpoq|crr> <on|off|dock> | .view <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>"
+        + " | .view check <pos|emerg|on|off|dock>";
 
     private static readonly ScopePlacement SsaDefault = new(ScopeCorner.TopLeft, 8, 8);
 

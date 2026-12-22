@@ -456,6 +456,54 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task CheckLists_OpensPosCheckAndEmergCheck_BothLive()
+    {
+        await using Opened scope = await OpenAsync();
+
+        scope.Click(EramButtonType.CheckListsMenu);
+
+        Assert.Equal(("POS", "CHECK"), LinesOf(scope, EramButtonType.PosCheck));
+        Assert.Equal(("EMERG", "CHECK"), LinesOf(scope, EramButtonType.EmergCheck));
+        Assert.False(scope.Toolbar.Find(EramButtonType.PosCheck)!.IsOn);
+        Assert.False(scope.Toolbar.Find(EramButtonType.EmergCheck)!.IsOn);
+    }
+
+    /// <summary>
+    /// A CHECK LISTS button shows its own list, switches the view to it from the other list, and closes the view when its list
+    /// is the one shown; only the shown list's button is lit. Left or middle alike.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(null, EramButtonType.PosCheck, EramCheckList.Pos, MouseButton.Left)]
+    [InlineData(EramCheckList.Pos, EramButtonType.PosCheck, null, MouseButton.Left)]
+    [InlineData(EramCheckList.Emerg, EramButtonType.PosCheck, EramCheckList.Pos, MouseButton.Left)]
+    [InlineData(null, EramButtonType.EmergCheck, EramCheckList.Emerg, MouseButton.Middle)]
+    [InlineData(EramCheckList.Pos, EramButtonType.EmergCheck, EramCheckList.Emerg, MouseButton.Left)]
+    [InlineData(EramCheckList.Emerg, EramButtonType.EmergCheck, null, MouseButton.Middle)]
+    public async Task ACheckListPress_OpensSwitchesOrClosesTheCheckListView(
+        EramCheckList? shown,
+        EramButtonType press,
+        EramCheckList? expected,
+        MouseButton button
+    )
+    {
+        await using Opened scope = await OpenAsync();
+        if (shown is { } list)
+        {
+            scope.Main.RunViewCommand(ScopeToolbarButtons.CheckListCommand(list));
+        }
+
+        scope.Click(EramButtonType.CheckListsMenu);
+
+        scope.Click(press, button);
+
+        EramCheckList? now = scope.Scope.IsViewOpen(ScopeToolbarButtons.ViewCheckName) ? scope.Scope.CheckList : null;
+        Assert.Equal(
+            (expected, expected == EramCheckList.Pos, expected == EramCheckList.Emerg),
+            (now, scope.Toolbar.Find(EramButtonType.PosCheck)!.IsOn, scope.Toolbar.Find(EramButtonType.EmergCheck)!.IsOn)
+        );
+    }
+
+    [AvaloniaFact]
     public async Task DbFieldsDest_LightsDestAndType_AndShowsTheFourthLine()
     {
         await using Opened scope = await OpenAsync();

@@ -111,7 +111,6 @@ public class EramMasterLayoutTests
             EramButtonType.AnnotationMenu,
             EramButtonType.SdSettingMenu,
             EramButtonType.CursorMenu,
-            EramButtonType.CheckListsMenu,
             EramButtonType.CategoryMenus,
             EramButtonType.AltitudeLimitsMenu,
         ];

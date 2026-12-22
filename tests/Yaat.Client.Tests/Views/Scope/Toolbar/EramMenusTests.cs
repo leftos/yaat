@@ -134,6 +134,7 @@ public class EramMenusTests
         EramButtonType.DbFieldsMenu,
         EramButtonType.VectorLength,
         EramButtonType.ViewsMenu,
+        EramButtonType.CheckListsMenu,
         EramButtonType.GeomapMenu,
         EramButtonType.RadarFilterMenu,
         EramButtonType.PrefsetMenu,
@@ -190,6 +191,8 @@ public class EramMenusTests
         .. Enumerable
             .Range((int)EramButtonType.YaatMenu, (int)EramButtonType.YaatBriteLens - (int)EramButtonType.YaatMenu + 1)
             .Select(i => (EramButtonType)i),
+        EramButtonType.PosCheck,
+        EramButtonType.EmergCheck,
     ];
 
     private static readonly (EramButtonType Type, int Row, int Column)[] Yaat =
@@ -234,6 +237,13 @@ public class EramMenusTests
     public void Views_IsCrcsTable() => Assert.Equal(Views, Cells(EramMenus.Views));
 
     [Fact]
+    public void CheckLists_IsCrcsTable()
+    {
+        Assert.Equal([(EramButtonType.PosCheck, 0, 0), (EramButtonType.EmergCheck, 0, 1)], Cells(EramMenus.CheckLists));
+        Assert.Equal([("POS", "CHECK"), ("EMERG", "CHECK")], EramMenus.CheckLists.Select(b => b.Lines));
+    }
+
+    [Fact]
     public void MapBrightness_HoldsMapAAndMapB_WhereCrcsFirstTwoBcgsSit()
     {
         Assert.Equal([(EramButtonType.MapBcg1, 0, 0), (EramButtonType.MapBcg2, 0, 1)], Cells(EramMenus.MapBrightness));
@@ -247,6 +257,7 @@ public class EramMenusTests
     [InlineData(EramButtonType.FontSizeMenu)]
     [InlineData(EramButtonType.DbFieldsMenu)]
     [InlineData(EramButtonType.ViewsMenu)]
+    [InlineData(EramButtonType.CheckListsMenu)]
     [InlineData(EramButtonType.RadarFilterMenu)]
     [InlineData(EramButtonType.YaatMenu)]
     [InlineData(EramButtonType.YaatProfileMenu)]
@@ -406,6 +417,8 @@ public class EramMenusTests
     [InlineData(EramButtonType.YaatToolJRing, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.YaatDbAtpaAlertCones, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.YaatLensCheckIn, EramButtonKind.Toggle)]
+    [InlineData(EramButtonType.PosCheck, EramButtonKind.Toggle)]
+    [InlineData(EramButtonType.EmergCheck, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.HideToolbar, EramButtonKind.Command)]
     [InlineData(EramButtonType.YaatProfileMixed, EramButtonKind.Command)]
     [InlineData(EramButtonType.YaatDisplayDcnf, EramButtonKind.Command)]

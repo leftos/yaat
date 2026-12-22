@@ -719,6 +719,12 @@ public enum EramButtonType
 
     /// <summary>The BRITE item LENS, which steps the pilot lens' brightness as the classic LENS spinner does; YAAT's own.</summary>
     YaatBriteLens,
+
+    /// <summary>CRC's CHECK LISTS item POS CHECK, which shows or hides the position relief check list.</summary>
+    PosCheck,
+
+    /// <summary>CRC's CHECK LISTS item EMERG CHECK, which shows or hides the emergency check list.</summary>
+    EmergCheck,
 }
 
 /// <summary>The two text lines CRC draws on an ERAM toolbar button, and the buttons YAAT has a feature for.</summary>
@@ -887,6 +893,8 @@ public static class EramButtonTypeExtensions
             EramButtonType.YaatBriteAlerts => ("ALERTS", ""),
             EramButtonType.YaatBriteTools => ("TOOLS", ""),
             EramButtonType.YaatBriteLens => ("LENS", ""),
+            EramButtonType.PosCheck => ("POS", "CHECK"),
+            EramButtonType.EmergCheck => ("EMERG", "CHECK"),
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ("", ""),
             >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40 => ("", ""),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not an ERAM toolbar button"),
@@ -914,6 +922,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.ShowToolbar => true,
             EramButtonType.CrrView or EramButtonType.CaView or EramButtonType.WeatherMenu or EramButtonType.NexradIntensity => true,
             EramButtonType.WxView or EramButtonType.AsView or EramButtonType.CodeView => true,
+            EramButtonType.CheckListsMenu or EramButtonType.PosCheck or EramButtonType.EmergCheck => true,
             EramButtonType.PairedTargetBrightness
             or EramButtonType.UnpairedTargetBrightness
             or EramButtonType.PairedTargetHistoryBrightness

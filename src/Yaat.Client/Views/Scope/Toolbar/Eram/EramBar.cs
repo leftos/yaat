@@ -272,6 +272,8 @@ public sealed class EramBar : UserControl
             EramButtonType.WxView => ScopeButtonId.ViewWxReport,
             EramButtonType.AsView => ScopeButtonId.ViewAltimSet,
             EramButtonType.CodeView => ScopeButtonId.ViewCode,
+            EramButtonType.PosCheck => ScopeButtonId.ViewPosCheck,
+            EramButtonType.EmergCheck => ScopeButtonId.ViewEmergCheck,
             EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => ScopeButtonId.Db4thLine,
             EramButtonType.SatCommDisplay => ScopeButtonId.DbSatComm,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ScopeButtonId.MapToggle,

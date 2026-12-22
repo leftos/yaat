@@ -116,6 +116,9 @@ public static class EramMenus
         new(0, 8, EramButtonType.FdbPortalFenceDisplay),
     ];
 
+    /// <summary>CRC's <c>CheckListsMenu</c>: POS CHECK and EMERG CHECK side by side.</summary>
+    public static IReadOnlyList<EramMenuButton> CheckLists { get; } = [new(0, 0, EramButtonType.PosCheck), new(0, 1, EramButtonType.EmergCheck)];
+
     /// <summary>CRC's <c>ViewsMenu</c>.</summary>
     public static IReadOnlyList<EramMenuButton> Views { get; } =
     [
@@ -240,6 +243,7 @@ public static class EramMenus
             EramButtonType.FontSizeMenu => FontSize,
             EramButtonType.DbFieldsMenu => DbFields,
             EramButtonType.ViewsMenu => Views,
+            EramButtonType.CheckListsMenu => CheckLists,
             EramButtonType.RadarFilterMenu => RadarFilter,
             EramButtonType.YaatMenu => Yaat,
             EramButtonType.YaatProfileMenu => YaatProfile,

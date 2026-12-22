@@ -67,6 +67,21 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </DataTemplate>
+    <DataTemplate x:DataType="vm:CheckListViewModel">
+      <!--
+        ERAM's Check List: CRC's white on black, one bordered item per line; a left or middle press on an item toggles its gray
+        highlight (ScopeViewCard's row press). An empty list shows the header alone.
+      -->
+      <ItemsControl Background="Black" Padding="4,2" IsVisible="{Binding HasRows}" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CheckListRow">
+            <Border Classes="checkRow" Classes.selected="{Binding IsSelected}">
+              <TextBlock Text="{Binding Text}" Foreground="{x:Static dock:ScopeViewCard.CheckListTextBrush}" />
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
   </UserControl.DataTemplates>
   <UserControl.Styles>
     <Style Selector="TextBlock.ssaStatus">
@@ -85,6 +100,16 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.checkRow">
+      <Setter Property="Background" Value="Black" />
+      <Setter Property="BorderBrush" Value="{x:Static dock:ScopeViewCard.CheckListTextBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="Border.checkRow.selected">
+      <Setter Property="Background" Value="{x:Static dock:ScopeViewCard.CheckListHighlightBrush}" />
     </Style>
     <Style Selector="Button.cardButton">
       <Setter Property="Focusable" Value="False" />

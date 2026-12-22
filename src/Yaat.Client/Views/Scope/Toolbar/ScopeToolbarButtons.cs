@@ -109,6 +109,12 @@ public enum ScopeButtonId
     /// <summary>The Views menu's CODE toggle: ERAM's Beacon Code view.</summary>
     ViewCode,
 
+    /// <summary>The Views menu's POS CHECK toggle: ERAM's Check List view with the position relief check list.</summary>
+    ViewPosCheck,
+
+    /// <summary>The Views menu's EMERG CHECK toggle: ERAM's Check List view with the emergency check list.</summary>
+    ViewEmergCheck,
+
     /// <summary>The TOOLS menu; its tray holds the Rings tool.</summary>
     Tools,
 
@@ -288,6 +294,16 @@ public sealed record ScopeButton(
     string? Command
 );
 
+/// <summary>The ERAM check list the Check List view shows: one at a time, as CRC's ActiveChecklist.</summary>
+public enum EramCheckList
+{
+    /// <summary>The position relief check list (POS CHECK).</summary>
+    Pos,
+
+    /// <summary>The emergency check list (EMERG CHECK).</summary>
+    Emerg,
+}
+
 /// <summary>The Scope toolbar's buttons, in bar order, and the <c>.scope</c> and <c>.view</c> commands they run.</summary>
 public static class ScopeToolbarButtons
 {
@@ -402,6 +418,8 @@ public static class ScopeToolbarButtons
                 ViewToggle(ScopeButtonId.ViewWxReport, "WX REPORT", ViewWxReportName),
                 ViewToggle(ScopeButtonId.ViewAltimSet, "ALTIM SET", ViewAltimSetName),
                 ViewToggle(ScopeButtonId.ViewCode, "CODE", ViewCodeName),
+                CheckListToggle(ScopeButtonId.ViewPosCheck, "POS CHECK", EramCheckList.Pos),
+                CheckListToggle(ScopeButtonId.ViewEmergCheck, "EMERG CHECK", EramCheckList.Emerg),
             ],
             null,
             null
@@ -466,6 +484,9 @@ public static class ScopeToolbarButtons
 
     /// <summary>The ERAM Beacon Code view's name, as <c>.view</c> takes it.</summary>
     public const string ViewCodeName = "code";
+
+    /// <summary>The ERAM Check List view's name, as <c>.view</c> takes it.</summary>
+    public const string ViewCheckName = "check";
 
     /// <summary>The DB 4TH LINE item, as <c>.scope db</c> takes it.</summary>
     public const string DbLine4Item = "4thline";
@@ -587,6 +608,30 @@ public static class ScopeToolbarButtons
     /// <summary>The command that floats the view named <paramref name="viewName"/> on the scope at <paramref name="place"/>.</summary>
     public static string ViewTearCommand(string viewName, ScopePlacement place) =>
         string.Create(CultureInfo.InvariantCulture, $"{ViewCommandStem(viewName)} tear {ScopePlacement.NameOf(place.Corner)} {place.Dx} {place.Dy}");
+
+    /// <summary>The command that shows <paramref name="list"/> in the Check List view, opening the view if closed.</summary>
+    public static string CheckListCommand(EramCheckList list) => $"{ViewCommandStem(ViewCheckName)} {CheckListWord(list)}";
+
+    /// <summary>The word <c>.view check</c> takes for <paramref name="list"/>: <c>pos</c> or <c>emerg</c>.</summary>
+    public static string CheckListWord(EramCheckList list) => (list == EramCheckList.Emerg) ? "emerg" : "pos";
+
+    /// <summary>The check list <paramref name="word"/> names (<c>pos</c> or <c>emerg</c>, any case), or null for any other word.</summary>
+    public static EramCheckList? ParseCheckList(string word) =>
+        word.ToLowerInvariant() switch
+        {
+            "pos" => EramCheckList.Pos,
+            "emerg" => EramCheckList.Emerg,
+            _ => null,
+        };
+
+    /// <summary>The check list the VIEWS toggle with <paramref name="id"/> shows, or null for any other button.</summary>
+    public static EramCheckList? CheckListOf(ScopeButtonId id) =>
+        id switch
+        {
+            ScopeButtonId.ViewPosCheck => EramCheckList.Pos,
+            ScopeButtonId.ViewEmergCheck => EramCheckList.Emerg,
+            _ => null,
+        };
 
     /// <summary>The command that returns the view named <paramref name="viewName"/> to the dock.</summary>
     public static string ViewDockCommand(string viewName) => $"{ViewCommandStem(viewName)} dock";
@@ -734,6 +779,10 @@ public static class ScopeToolbarButtons
         new(id, label, ScopeButtonKind.Toggle, [], viewName, ViewCommandStem(viewName));
 
     private static string ViewCommandStem(string viewName) => $".view {viewName}";
+
+    // A check list toggle shows its list in the one Check List view (ScopeViewModel.Press), so it is lit only while its own list shows.
+    private static ScopeButton CheckListToggle(ScopeButtonId id, string label, EramCheckList list) =>
+        new(id, label, ScopeButtonKind.Toggle, [], ViewCheckName, CheckListCommand(list));
 
     private static ScopeButton DbToggle(ScopeButtonId id, string label, string item) =>
         new(id, label, ScopeButtonKind.Toggle, [], item, DbCommandStem(item));

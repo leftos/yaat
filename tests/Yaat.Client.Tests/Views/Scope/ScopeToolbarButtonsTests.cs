@@ -325,13 +325,18 @@ public class ScopeToolbarButtonsTests
                 ScopeButtonId.ViewWxReport,
                 ScopeButtonId.ViewAltimSet,
                 ScopeButtonId.ViewCode,
+                ScopeButtonId.ViewPosCheck,
+                ScopeButtonId.ViewEmergCheck,
             ],
             views.Children.Select(c => c.Id)
         );
-        Assert.Equal(["SSA", "LA/CA/MCI", "RPO QUEUE", "CRR", "WX REPORT", "ALTIM SET", "CODE"], views.Children.Select(c => c.Label));
-        Assert.Equal(["ssa", "ca", "rpoq", "crr", "wxr", "altim", "code"], views.Children.Select(c => c.Value));
         Assert.Equal(
-            [".view ssa", ".view ca", ".view rpoq", ".view crr", ".view wxr", ".view altim", ".view code"],
+            ["SSA", "LA/CA/MCI", "RPO QUEUE", "CRR", "WX REPORT", "ALTIM SET", "CODE", "POS CHECK", "EMERG CHECK"],
+            views.Children.Select(c => c.Label)
+        );
+        Assert.Equal(["ssa", "ca", "rpoq", "crr", "wxr", "altim", "code", "check", "check"], views.Children.Select(c => c.Value));
+        Assert.Equal(
+            [".view ssa", ".view ca", ".view rpoq", ".view crr", ".view wxr", ".view altim", ".view code", ".view check pos", ".view check emerg"],
             views.Children.Select(c => c.Command)
         );
         Assert.All(views.Children, c => Assert.Equal(ScopeButtonKind.Toggle, c.Kind));

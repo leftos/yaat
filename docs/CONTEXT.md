@@ -967,6 +967,9 @@ Brightness control group: an ERAM GeoMap's brightness setting that a map feature
 **Brightness group (Radar)**:
 One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, kept in pref sets and the saved state, never sent to the server.
 
+**Check List view (Radar)**:
+ERAM's one view for the ARTCC's position relief (POS CHECK) or emergency (EMERG CHECK) check list, showing one at a time, whose items highlight on a press (`CheckListViewModel`, `.view check`).
+
 **Compact text (Radar)**:
 A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size, which an ERAM block's **Font size** steps up from (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
 _Avoid_: normal text
@@ -1125,7 +1128,7 @@ The grid of a menu button's children shown under the toolbar while the main row 
 The position the Scope is viewed from: the instructor's active position (the scenario's student position by default, changed with `AS`), whose ERAM sector decides VCI, R and the handoff text (`ScopeViewer`).
 
 **Views dock (Radar)**:
-The fixed-width right-hand column of the Scope under the toolbar that holds its docked views and hides when none is docked: today the SSA and the LA/CA/MCI list, each a card opened and closed by the VIEWS tray or `.view`, and floating off the dock when torn off (`Views/Scope/Dock/`); the Tab list is planned (docs/plans/yaat-scope/README.md).
+The fixed-width right-hand column of the Scope under the toolbar that holds its docked views and hides when none is docked: each view a card opened and closed by the VIEWS tray or `.view`, and floating off the dock when torn off (`Views/Scope/Dock/`); the Tab list is planned (docs/plans/yaat-scope/README.md).
 
 **Zoom band**:
 A range interval in a profile (e.g. up to 30 NM, 30–120 NM, beyond) that sets defaults such as other controllers' block level, vector length and history count; the Scope's band is the first whose `maxNm` is null or at least the range (inclusive); its `unowned` (`stars` or `eram`) is the look an unowned track draws in on the Mixed template. A manual change pins the value until AUTO.
