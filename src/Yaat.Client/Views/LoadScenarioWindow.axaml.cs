@@ -1,11 +1,16 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 
@@ -13,9 +18,13 @@ namespace Yaat.Client.Views;
 
 /// <summary>
 /// Dialog result: either a local file path (string) or an API scenario ID to fetch. A downloaded (mirrored) scenario
-/// picked offline is a file path: its mirror file.
+/// picked offline is a file path: its mirror file. Either way it carries the layout overrides the load applies.
 /// </summary>
-public sealed record ScenarioLoadResult(string? FilePath, string? ApiScenarioId, string? ApiScenarioName = null);
+public sealed record ScenarioLoadResult(string? FilePath, string? ApiScenarioId, string? ApiScenarioName = null)
+{
+    /// <summary>The local airport layout override files the load applies, each with its airport; empty for none.</summary>
+    public IReadOnlyList<LayoutOverrideFile> LayoutOverrides { get; init; } = [];
+}
 
 public partial class LoadScenarioWindow : Window
 {
@@ -56,6 +65,17 @@ public partial class LoadScenarioWindow : Window
 
     private readonly Button _loadButton;
     private readonly TabControl _sourceTabs;
+
+    // Layout overrides section
+    private readonly ObservableCollection<LayoutOverrideRow> _overrideRows = [];
+    private readonly Button _loadFileButton;
+    private readonly Button _clearOverridesButton;
+
+    /// <summary>The layout override rows the section lists, in order.</summary>
+    internal IReadOnlyList<LayoutOverrideRow> LayoutOverrideRows => _overrideRows;
+
+    /// <summary>Completes once every listed override file has been checked (and its airport inferred). Tests await it.</summary>
+    internal Task LayoutOverridesReady { get; private set; } = Task.CompletedTask;
 
     /// <summary>Completes once the recent-scenario file checks finish and the list is populated. Tests await it.</summary>
     internal Task RecentListReady { get; private set; } = Task.CompletedTask;
@@ -106,7 +126,12 @@ public partial class LoadScenarioWindow : Window
         // Wire events
         this.FindControl<Button>("CancelButton")!.Click += (_, _) => DialogPresenter.Close(this, null);
         this.FindControl<Button>("BrowseButton")!.Click += OnBrowseClick;
-        this.FindControl<Button>("LoadFileButton")!.Click += OnLoadFileClick;
+        _loadFileButton = this.FindControl<Button>("LoadFileButton")!;
+        _loadFileButton.Click += OnLoadFileClick;
+        _clearOverridesButton = this.FindControl<Button>("ClearLayoutOverridesButton")!;
+        _clearOverridesButton.Click += (_, _) => ClearOverrides();
+        this.FindControl<Button>("AddLayoutOverrideButton")!.Click += OnAddLayoutOverrideClick;
+        this.FindControl<ItemsControl>("LayoutOverrideList")!.ItemsSource = _overrideRows;
         _removeRecentButton.Click += OnRemoveRecentClick;
         _loadButton.Click += OnLoadClick;
 
@@ -146,6 +171,8 @@ public partial class LoadScenarioWindow : Window
         {
             ArtccListReady = LoadArtccScenariosAsync();
         }
+
+        PreFillOverrides(preferences.LayoutOverrideFiles);
 
         // Pre-populate local folder if previously used
         string? lastFolder = preferences.LastScenarioFolder;
@@ -562,12 +589,17 @@ public partial class LoadScenarioWindow : Window
 
     private async void OnLoadFileClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (!OverridesValid)
+        {
+            return;
+        }
+
         string? path = await _filePicker.OpenFileAsync(
             new OpenFileOptions("Load Scenario File", [new FilePickerFilter("Scenario files", ["*.json"])])
         );
         if (path is not null)
         {
-            DialogPresenter.Close(this, new ScenarioLoadResult(path, null));
+            CloseWithLoad(new ScenarioLoadResult(path, null));
         }
     }
 
@@ -595,7 +627,7 @@ public partial class LoadScenarioWindow : Window
     {
         if (_recentScenarioList.SelectedItem is RecentScenarioItem { IsMissing: false } item)
         {
-            DialogPresenter.Close(this, new ScenarioLoadResult(item.FilePath, null));
+            CloseWithLoad(new ScenarioLoadResult(item.FilePath, null));
         }
     }
 
@@ -621,21 +653,126 @@ public partial class LoadScenarioWindow : Window
 
     private void UpdateLoadButton()
     {
-        if (IsArtccTabActive)
+        bool picked = IsArtccTabActive
+            ? _artccScenarioList.SelectedItem is ArtccScenarioItem
+            : (_recentScenarioList.SelectedItem is RecentScenarioItem { IsMissing: false }) || (_localScenarioList.SelectedItem is LocalScenarioItem);
+        _loadButton.IsEnabled = picked && OverridesValid;
+    }
+
+    // Every exit that loads closes here: not while an override row has a problem (the double-tap and Load File exits
+    // bypass the disabled Load button), and with the section's overrides, which are remembered for the next load.
+    private void CloseWithLoad(ScenarioLoadResult result)
+    {
+        if (!OverridesValid)
         {
-            _loadButton.IsEnabled = _artccScenarioList.SelectedItem is ArtccScenarioItem;
             return;
         }
 
-        _loadButton.IsEnabled =
-            (_recentScenarioList.SelectedItem is RecentScenarioItem { IsMissing: false }) || (_localScenarioList.SelectedItem is LocalScenarioItem);
+        List<LayoutOverrideFile> overrides = [.. _overrideRows.Select(r => new LayoutOverrideFile(r.NormalizedAirportId, r.FilePath))];
+        _preferences.SetLayoutOverrideFiles(overrides);
+        DialogPresenter.Close(this, result with { LayoutOverrides = overrides });
+    }
+
+    // --- Layout overrides ---
+
+    private bool OverridesValid => _overrideRows.All(r => r.Problem is null);
+
+    private void PreFillOverrides(IReadOnlyList<LayoutOverrideFile> remembered)
+    {
+        List<LayoutOverrideRow> rows = [.. remembered.Select(f => AddOverrideRow(f.FilePath, f.AirportId))];
+        LayoutOverridesReady = CheckOverridesAsync(rows, inferAirport: false);
+    }
+
+    private async void OnAddLayoutOverrideClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        IReadOnlyList<string> paths = await _filePicker.OpenFilesAsync(
+            new OpenFileOptions("Add Layout Override", [new FilePickerFilter("GeoJSON files", ["*.geojson", "*.json"])])
+        );
+        List<LayoutOverrideRow> rows = [.. paths.Select(p => AddOverrideRow(p, ""))];
+        LayoutOverridesReady = Task.WhenAll(LayoutOverridesReady, CheckOverridesAsync(rows, inferAirport: true));
+        await LayoutOverridesReady;
+    }
+
+    private LayoutOverrideRow AddOverrideRow(string filePath, string airportId)
+    {
+        var row = new LayoutOverrideRow(filePath, airportId, RemoveOverrideRow);
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LayoutOverrideRow.AirportId))
+            {
+                RevalidateOverrides();
+            }
+        };
+        _overrideRows.Add(row);
+        RevalidateOverrides();
+        return row;
+    }
+
+    private void RemoveOverrideRow(LayoutOverrideRow row)
+    {
+        _overrideRows.Remove(row);
+        RevalidateOverrides();
+    }
+
+    private void ClearOverrides()
+    {
+        _overrideRows.Clear();
+        RevalidateOverrides();
+    }
+
+    // Reads each file as an upload will (missing, unreadable, over the size cap) and, for a newly added one, infers its
+    // airport from the file stem; the file is read again when the load uploads it.
+    private async Task CheckOverridesAsync(List<LayoutOverrideRow> rows, bool inferAirport)
+    {
+        foreach (LayoutOverrideRow row in rows)
+        {
+            (string? geoJson, string? problem) = await LayoutOverrideFileReader.ReadAsync(row.FilePath);
+            string? inferred = (inferAirport && (geoJson is not null)) ? await Task.Run(() => InferAirport(row.FilePath, geoJson)) : null;
+            row.FileProblem = problem;
+            if ((inferred is not null) && string.IsNullOrWhiteSpace(row.AirportId))
+            {
+                row.AirportId = inferred;
+            }
+
+            RevalidateOverrides();
+        }
+    }
+
+    private static string? InferAirport(string path, string geoJson) =>
+        AirportEditorAirportId.Infer(null, path, LayoutOverrideFileReader.Centre(geoJson));
+
+    // A row's problem: its file's, else a missing airport, else an airport another row also names.
+    private void RevalidateOverrides()
+    {
+        var perAirport = _overrideRows
+            .Where(r => r.NormalizedAirportId.Length > 0)
+            .GroupBy(r => r.NormalizedAirportId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        foreach (LayoutOverrideRow row in _overrideRows)
+        {
+            row.Problem = row.FileProblem ?? AirportProblem(row.NormalizedAirportId, perAirport);
+        }
+
+        _clearOverridesButton.IsEnabled = _overrideRows.Count > 0;
+        _loadFileButton.IsEnabled = OverridesValid;
+        UpdateLoadButton();
+    }
+
+    private static string? AirportProblem(string airportId, Dictionary<string, int> perAirport)
+    {
+        if (airportId.Length == 0)
+        {
+            return "Type the airport this map is of.";
+        }
+
+        return perAirport[airportId] > 1 ? $"Another override is also for {airportId}: remove one." : null;
     }
 
     private void OnArtccDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (_artccScenarioList.SelectedItem is ArtccScenarioItem item)
         {
-            DialogPresenter.Close(this, ArtccResult(item));
+            CloseWithLoad(ArtccResult(item));
         }
     }
 
@@ -643,7 +780,7 @@ public partial class LoadScenarioWindow : Window
     {
         if (_localScenarioList.SelectedItem is LocalScenarioItem item)
         {
-            DialogPresenter.Close(this, new ScenarioLoadResult(item.FilePath, null));
+            CloseWithLoad(new ScenarioLoadResult(item.FilePath, null));
         }
     }
 
@@ -651,15 +788,15 @@ public partial class LoadScenarioWindow : Window
     {
         if (IsArtccTabActive && _artccScenarioList.SelectedItem is ArtccScenarioItem artcc)
         {
-            DialogPresenter.Close(this, ArtccResult(artcc));
+            CloseWithLoad(ArtccResult(artcc));
         }
         else if (!IsArtccTabActive && _recentScenarioList.SelectedItem is RecentScenarioItem { IsMissing: false } recent)
         {
-            DialogPresenter.Close(this, new ScenarioLoadResult(recent.FilePath, null));
+            CloseWithLoad(new ScenarioLoadResult(recent.FilePath, null));
         }
         else if (!IsArtccTabActive && _localScenarioList.SelectedItem is LocalScenarioItem local)
         {
-            DialogPresenter.Close(this, new ScenarioLoadResult(local.FilePath, null));
+            CloseWithLoad(new ScenarioLoadResult(local.FilePath, null));
         }
     }
 
@@ -803,4 +940,48 @@ internal sealed record RecentScenarioItem(string Key, string DisplayName, string
 {
     /// <summary>Dim a missing entry so it reads as unavailable; loadable entries are fully opaque.</summary>
     public double Opacity => IsMissing ? 0.5 : 1.0;
+}
+
+/// <summary>
+/// A row of the Load Scenario window's layout overrides section: an override file, the airport it is of (inferred from
+/// the file stem, or typed), and the problem that keeps the load from using it, if any.
+/// </summary>
+internal sealed class LayoutOverrideRow : ObservableObject
+{
+    private string _airportId;
+    private string? _problem;
+
+    public LayoutOverrideRow(string filePath, string airportId, Action<LayoutOverrideRow> remove)
+    {
+        FilePath = filePath;
+        _airportId = airportId;
+        RemoveCommand = new RelayCommand(() => remove(this));
+    }
+
+    public string FilePath { get; }
+
+    public string FileName => Path.GetFileName(FilePath);
+
+    /// <summary>The airport as shown and typed in the row.</summary>
+    public string AirportId
+    {
+        get => _airportId;
+        set => SetProperty(ref _airportId, value ?? "");
+    }
+
+    /// <summary>The airport as the load names it: the typed id, upper-cased, as an FAA code; empty when none is typed.</summary>
+    public string NormalizedAirportId =>
+        string.IsNullOrWhiteSpace(AirportId) ? "" : AirportLayoutDownloader.ToFaaCode(AirportId.Trim().ToUpperInvariant());
+
+    /// <summary>Why the file cannot be uploaded (missing, unreadable, over the cap), or null; "checking" until it is read.</summary>
+    public string? FileProblem { get; set; } = "Checking the file…";
+
+    /// <summary>What keeps the load from using this row, shown under it; null when it is usable.</summary>
+    public string? Problem
+    {
+        get => _problem;
+        set => SetProperty(ref _problem, value);
+    }
+
+    public IRelayCommand RemoveCommand { get; }
 }

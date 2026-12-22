@@ -2201,14 +2201,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        // The window's layout overrides apply to this load only; every other entry point passes none.
         if (result.FilePath is not null)
         {
-            vm.ScenarioFilePath = result.FilePath;
-            await vm.LoadScenarioCommand.ExecuteAsync(null);
+            await vm.LoadScenarioFileAsync(result.FilePath, result.LayoutOverrides);
         }
         else if (result.ApiScenarioId is not null)
         {
-            await LoadScenarioFromApiAsync(vm, result.ApiScenarioId, result.ApiScenarioName);
+            await LoadScenarioFromApiAsync(vm, result.ApiScenarioId, result.ApiScenarioName, result.LayoutOverrides);
         }
     }
 
@@ -2788,7 +2788,8 @@ public partial class MainWindow : Window
 
         if (entry.IsApi)
         {
-            await LoadScenarioFromApiAsync(vm, entry.ApiId!, entry.Name);
+            // A Recent Scenarios load applies no layout override, whatever the Load Scenario window last picked.
+            await LoadScenarioFromApiAsync(vm, entry.ApiId!, entry.Name, []);
         }
         else
         {
@@ -2798,15 +2799,20 @@ public partial class MainWindow : Window
                 return;
             }
 
-            vm.ScenarioFilePath = entry.FilePath;
-            await vm.LoadScenarioCommand.ExecuteAsync(null);
+            // A Recent Scenarios load applies no layout override, whatever the Load Scenario window last picked.
+            await vm.LoadScenarioFileAsync(entry.FilePath, []);
         }
     }
 
-    private static async Task LoadScenarioFromApiAsync(MainViewModel vm, string apiScenarioId, string? displayName = null)
+    private static async Task LoadScenarioFromApiAsync(
+        MainViewModel vm,
+        string apiScenarioId,
+        string? displayName,
+        IReadOnlyList<LayoutOverrideFile> layoutOverrides
+    )
     {
         vm.StatusText = "Loading scenario…";
-        await vm.LoadScenarioFromIdAsync(apiScenarioId, displayName);
+        await vm.LoadScenarioFromIdAsync(apiScenarioId, displayName, layoutOverrides);
     }
 
     private static async Task LoadWeatherFromApiAsync(MainViewModel vm, string apiWeatherId, string? displayName = null)

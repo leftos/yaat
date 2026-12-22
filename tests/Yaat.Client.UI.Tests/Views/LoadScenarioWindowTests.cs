@@ -706,6 +706,342 @@ public class LoadScenarioWindowTests : IDisposable
         }
     }
 
+    // --- Layout overrides ---
+
+    /// <summary>
+    /// A copy of the committed OAK layout with a named edit (a marker property), under a fresh folder as
+    /// <paramref name="fileName"/>; "oak.geojson" lets the picker infer OAK from the file stem.
+    /// </summary>
+    private string EditedOak(string fileName = "oak.geojson", string edit = "ZZ99")
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"yaat-layout-override-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        _tempDirs.Add(dir);
+        System.Text.Json.Nodes.JsonNode map = System.Text.Json.Nodes.JsonNode.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "oak.geojson"))
+        )!;
+        map["yaatTestStand"] = edit;
+        string path = Path.Combine(dir, fileName);
+        File.WriteAllText(path, map.ToJsonString());
+        return path;
+    }
+
+    // Adds the files through the Add button and waits for their checks.
+    private static async Task AddOverridesAsync(LoadScenarioWindow window, FakeFilePickerService picker, params string[] paths)
+    {
+        picker.QueueOpenFiles(paths);
+        Click(window, "AddLayoutOverrideButton");
+        await window.LayoutOverridesReady;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static bool LoadEnabled(Window window) => window.FindControl<Button>("LoadButton")!.IsEnabled;
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_PickedForAnArtccScenario_ComesBackWithIt_AndIsRemembered()
+    {
+        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        string oak = EditedOak();
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.ArtccListReady;
+            await AddOverridesAsync(window, picker, oak);
+            Assert.Equal("OAK", Assert.Single(window.LayoutOverrideRows).AirportId);
+
+            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
+            Dispatcher.UIThread.RunJobs();
+            Click(window, "LoadButton");
+
+            ScenarioLoadResult? result = await pending;
+            Assert.Equal([new LayoutOverrideFile("OAK", oak)], result!.LayoutOverrides);
+            Assert.Equal([new LayoutOverrideFile("OAK", oak)], new UserPreferences().LayoutOverrideFiles);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_PickedForARecentEntry_ComesBackWithIt()
+    {
+        string existing = CopyExampleScenario();
+        string oak = EditedOak();
+        var prefs = new UserPreferences();
+        prefs.AddRecentScenario(existing, "Recent One");
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.RecentListReady;
+            SelectLocalTab(window);
+            await AddOverridesAsync(window, picker, oak);
+            ListBox recentList = window.FindControl<ListBox>("RecentScenarioList")!;
+            recentList.SelectedItem = ((IEnumerable<RecentScenarioItem>)recentList.ItemsSource!).Single();
+            Dispatcher.UIThread.RunJobs();
+            Click(window, "LoadButton");
+
+            ScenarioLoadResult? result = await pending;
+            Assert.Equal(existing, result!.FilePath);
+            Assert.Equal([new LayoutOverrideFile("OAK", oak)], result.LayoutOverrides);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_PickedForAFolderEntry_ComesBackWithIt_OnADoubleClick()
+    {
+        string existing = CopyExampleScenario();
+        string oak = EditedOak();
+        var prefs = new UserPreferences();
+        prefs.SetLastScenarioFolder(Path.GetDirectoryName(existing)!);
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            SelectLocalTab(window);
+            await AddOverridesAsync(window, picker, oak);
+            ListBox indexedList = window.FindControl<ListBox>("LocalScenarioList")!;
+            indexedList.SelectedItem = ((IEnumerable<LocalScenarioItem>)indexedList.ItemsSource!).Single();
+            Dispatcher.UIThread.RunJobs();
+            indexedList.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, null!));
+            Dispatcher.UIThread.RunJobs();
+
+            ScenarioLoadResult? result = await pending;
+            Assert.Equal(existing, result!.FilePath);
+            Assert.Equal([new LayoutOverrideFile("OAK", oak)], result.LayoutOverrides);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_WithAnAirportTypedIn_ComesBackFromLoadFile()
+    {
+        string scenario = CopyExampleScenario();
+        string map = EditedOak("edited-ground.geojson");
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            SelectLocalTab(window);
+            await AddOverridesAsync(window, picker, map);
+            LayoutOverrideRow row = Assert.Single(window.LayoutOverrideRows);
+            Assert.Equal("", row.AirportId);
+            Assert.NotNull(row.Problem);
+            Assert.False(window.FindControl<Button>("LoadFileButton")!.IsEnabled);
+
+            row.AirportId = "koak";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(row.Problem);
+            picker.QueueOpenFile(scenario);
+            Click(window, "LoadFileButton");
+
+            ScenarioLoadResult? result = await pending;
+            Assert.Equal(scenario, result!.FilePath);
+            Assert.Equal([new LayoutOverrideFile("OAK", map)], result.LayoutOverrides);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_WithACoordinateOutOfRange_IsAddedWithNoAirport()
+    {
+        string map = EditedOak();
+        File.WriteAllText(
+            map,
+            """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[1e999,37.7]}}]}"""
+        );
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        try
+        {
+            _ = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+
+            await AddOverridesAsync(window, picker, map);
+
+            LayoutOverrideRow row = Assert.Single(window.LayoutOverrideRows);
+            Assert.Equal("", row.AirportId);
+            Assert.Equal("Type the airport this map is of.", row.Problem);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_TwoForOneAirport_BlockLoad()
+    {
+        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.ArtccListReady;
+            await AddOverridesAsync(window, picker, EditedOak(), EditedOak(edit: "ZZ98"));
+            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.All(window.LayoutOverrideRows, r => Assert.Contains("OAK", r.Problem, StringComparison.Ordinal));
+            Assert.False(LoadEnabled(window));
+            window.FindControl<ListBox>("ArtccScenarioList")!.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, null!));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(pending.IsCompleted);
+
+            window.LayoutOverrideRows[1].RemoveCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(LoadEnabled(window));
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_OverTheSizeCap_BlocksLoad()
+    {
+        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        string big = EditedOak();
+        File.WriteAllText(big, "{\"pad\":\"" + new string('a', 900_001) + "\"}");
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            _ = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.ArtccListReady;
+            await AddOverridesAsync(window, picker, big);
+            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("900,000", Assert.Single(window.LayoutOverrideRows).Problem, StringComparison.Ordinal);
+            Assert.False(LoadEnabled(window));
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_Remembered_PreFillsThePicker_AndClearThenLoadForgetsIt()
+    {
+        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        string oak = EditedOak();
+        prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", oak)]);
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.ArtccListReady;
+            await window.LayoutOverridesReady;
+            LayoutOverrideRow row = Assert.Single(window.LayoutOverrideRows);
+            Assert.Equal(("OAK", oak), (row.AirportId, row.FilePath));
+            Assert.Null(row.Problem);
+
+            Click(window, "ClearLayoutOverridesButton");
+            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
+            Dispatcher.UIThread.RunJobs();
+            Click(window, "LoadButton");
+
+            Assert.Empty((await pending)!.LayoutOverrides);
+            Assert.Empty(new UserPreferences().LayoutOverrideFiles);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_Cancel_KeepsTheRememberedSet()
+    {
+        string oak = EditedOak();
+        var prefs = new UserPreferences();
+        prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", oak)]);
+        var picker = new FakeFilePickerService();
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.LayoutOverridesReady;
+            Click(window, "ClearLayoutOverridesButton");
+            await AddOverridesAsync(window, picker, EditedOak(edit: "ZZ98"));
+
+            Click(window, "CancelButton");
+
+            Assert.Null(await pending);
+            Assert.Equal([new LayoutOverrideFile("OAK", oak)], new UserPreferences().LayoutOverrideFiles);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LayoutOverride_RememberedFileMissing_IsShown_AndBlocksLoad()
+    {
+        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        string gone = Path.Combine(Path.GetTempPath(), $"yaat-gone-{Guid.NewGuid():N}", "oak.geojson");
+        prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", gone)]);
+        Window owner = ShowOwner();
+        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        try
+        {
+            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
+            Dispatcher.UIThread.RunJobs();
+            await window.ArtccListReady;
+            await window.LayoutOverridesReady;
+            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("missing", Assert.Single(window.LayoutOverrideRows).Problem, StringComparison.Ordinal);
+            Assert.False(LoadEnabled(window));
+            window.FindControl<ListBox>("ArtccScenarioList")!.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, null!));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(pending.IsCompleted);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
     /// <summary>Copies a real ATCTrainer scenario JSON into a fresh temp folder and returns the copy's path.</summary>
     private string CopyExampleScenario()
     {

@@ -110,6 +110,7 @@ public partial class GroundViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRunwaysOnly))]
+    [NotifyPropertyChangedFor(nameof(IsLocalOverride))]
     private GroundLayoutDto? _layout;
 
     /// <summary>
@@ -118,6 +119,12 @@ public partial class GroundViewModel : ObservableObject
     /// such an airport, with runways and no nodes.
     /// </summary>
     public bool IsRunwaysOnly => (Layout?.IsRunwaysOnly) == true;
+
+    /// <summary>
+    /// True while the layout is a local airport layout override the room loaded in place of the vNAS map
+    /// (<see cref="GroundLayoutDto.IsLocalOverride"/>): the view shows a badge saying so.
+    /// </summary>
+    public bool IsLocalOverride => (Layout?.IsLocalOverride) == true;
 
     [ObservableProperty]
     private AircraftModel? _selectedAircraft;
@@ -1367,11 +1374,13 @@ public partial class GroundViewModel : ObservableObject
         };
 
     /// <summary>
-    /// The shipped seed's entry for <paramref name="request"/>'s stand; null when the origin is not a stand or the seed holds
-    /// no entry for it, so the list computes.
+    /// The shipped seed's entry for <paramref name="request"/>'s stand; null when the origin is not a stand, the seed holds
+    /// no entry for it, or the layout is a local layout override (the seed was planned on the vNAS map), so the list computes.
     /// </summary>
     private PushTargetEntry? SeedFor(LivePushPlanRequest request) =>
-        request.Origin.Stand is { } stand ? PushTargetSeedInstance().Find(request.Layout.AirportId, stand, request.Group) : null;
+        (request.Origin.Stand is { } stand) && !LocalLayoutOverrides.IsLocalOverride(request.Layout)
+            ? PushTargetSeedInstance().Find(request.Layout.AirportId, stand, request.Group)
+            : null;
 
     /// <summary>The push-target seed, created over the shipped <c>Data/PrecomputeCache</c> on first use.</summary>
     private PushTargetSeed PushTargetSeedInstance() =>
@@ -5066,7 +5075,7 @@ public partial class GroundViewModel : ObservableObject
 
     private static AirportGroundLayout ReconstructLayout(GroundLayoutDto dto)
     {
-        var layout = new AirportGroundLayout { AirportId = dto.AirportId };
+        AirportGroundLayout layout = NewDomainLayout(dto);
 
         foreach (GroundNodeDto nodeDto in dto.Nodes)
         {
@@ -5144,6 +5153,19 @@ public partial class GroundViewModel : ObservableObject
         }
 
         layout.RebuildAdjacencyLists();
+        return layout;
+    }
+
+    // An empty domain layout for the DTO's airport, marked when the DTO is a local layout override so the push menu
+    // skips the shipped seed for it.
+    private static AirportGroundLayout NewDomainLayout(GroundLayoutDto dto)
+    {
+        var layout = new AirportGroundLayout { AirportId = dto.AirportId };
+        if (dto.IsLocalOverride)
+        {
+            LocalLayoutOverrides.Mark(layout);
+        }
+
         return layout;
     }
 }

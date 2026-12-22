@@ -941,6 +941,12 @@ public sealed partial class UserPreferences
     public bool DataGridAlternatingRowColor => _data.DataGridAlternatingRowColor;
     public string? LastScenarioFolder => _data.LastScenarioFolder;
 
+    /// <summary>
+    /// The layout override files the Load Scenario window last loaded with, each with the airport it overrides; the window
+    /// pre-fills its picker with them. Empty until a load with the window remembers some.
+    /// </summary>
+    public IReadOnlyList<LayoutOverrideFile> LayoutOverrideFiles => _data.LayoutOverrideFiles;
+
     /// <summary>The ARTCC last picked in the Scenario Editor's selector; never the room ARTCC (<see cref="ArtccId"/>).</summary>
     public string? ScenarioEditorLastArtcc => _data.ScenarioEditorLastArtcc;
 
@@ -1793,6 +1799,15 @@ public sealed partial class UserPreferences
     public void SetLastScenarioFolder(string? folder)
     {
         _data.LastScenarioFolder = folder;
+        Save();
+    }
+
+    /// <summary>Remembers the layout override files a load from the Load Scenario window used.</summary>
+    /// <param name="files">The files and their airports; an empty list forgets them.</param>
+    public void SetLayoutOverrideFiles(IReadOnlyList<LayoutOverrideFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        _data.LayoutOverrideFiles = [.. files];
         Save();
     }
 
@@ -3409,6 +3424,7 @@ public sealed partial class UserPreferences
             ShowReplayCommandBubbles = GetFieldOr(obj, "showReplayCommandBubbles", true),
             DataGridAlternatingRowColor = GetFieldOr(obj, "dataGridAlternatingRowColor", true),
             LastScenarioFolder = GetFieldOr<string?>(obj, "lastScenarioFolder", null),
+            LayoutOverrideFiles = GetFieldOr<List<LayoutOverrideFile>>(obj, "layoutOverrideFiles", []),
             ScenarioEditorLastArtcc = GetFieldOr<string?>(obj, "scenarioEditorLastArtcc", null),
             SpawnPlannerLastFolder = GetFieldOr<string?>(obj, "spawnPlannerLastFolder", null),
             ScenarioMetricsIntervalMinutes = Math.Clamp(
@@ -3919,6 +3935,7 @@ public sealed partial class UserPreferences
         public bool DataGridAlternatingRowColor { get; set; } = true;
         public string? LastActiveRoomId { get; set; }
         public string? LastScenarioFolder { get; set; }
+        public List<LayoutOverrideFile> LayoutOverrideFiles { get; set; } = [];
         public string? ScenarioEditorLastArtcc { get; set; }
         public string? SpawnPlannerLastFolder { get; set; }
         public int ScenarioMetricsIntervalMinutes { get; set; } = ScenarioMetrics.DefaultIntervalMinutes;
@@ -4433,6 +4450,11 @@ public sealed class RecentScenario
     public bool IsApi => ApiId is not null;
     public string Key => ApiId ?? FilePath;
 }
+
+/// <summary>A local airport layout override file the Load Scenario window loads with, and the airport it overrides.</summary>
+/// <param name="AirportId">The airport the file's map is of, as the picker shows it.</param>
+/// <param name="FilePath">The GeoJSON file's path on this machine.</param>
+public sealed record LayoutOverrideFile(string AirportId, string FilePath);
 
 public sealed class RecentWeather
 {

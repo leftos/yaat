@@ -172,7 +172,7 @@ public class ScenarioEditorTestInRoomTests
     {
         MainViewModel room = MentorInRoom();
         room.ActiveScenarioId = "scenario-1";
-        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1", []);
         Assert.True(room.ShowScenarioSwitchConfirmation);
 
         await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", null);
@@ -187,7 +187,7 @@ public class ScenarioEditorTestInRoomTests
         var stored = new UserPreferences();
         stored.SetSoloTrainingMode(true);
         MainViewModel room = MentorInRoom();
-        await room.LoadScenarioFromJsonAsync(PacedScenario, "Paced", "P1");
+        await room.LoadScenarioFromJsonAsync(PacedScenario, "Paced", "P1", []);
         Assert.True(room.ShowScenarioSetup);
 
         // Solo mode off, so the test load itself needs no setup.
@@ -252,7 +252,7 @@ public class ScenarioEditorTestInRoomTests
 
         Assert.Equal([CarriedSidecar], sent);
         room.Preferences.SetSoloTrainingMode(false);
-        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1", []);
         Assert.Equal([CarriedSidecar, null], sent);
     }
 
@@ -269,7 +269,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.True(room.ShowScenarioSetup);
         room.CancelScenarioSetupCommand.Execute(null);
         room.Preferences.SetSoloTrainingMode(false);
-        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1", []);
 
         Assert.Equal([null], sent);
     }
@@ -295,7 +295,7 @@ public class ScenarioEditorTestInRoomTests
 
         Task testLoad = room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", CarriedSidecar);
         await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1");
+        await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1", []);
         release.SetResult(Failed);
         await testLoad;
 
@@ -320,7 +320,7 @@ public class ScenarioEditorTestInRoomTests
         MainViewModel room = MentorInRoom();
         room.ActiveScenarioId = "scenario-1";
 
-        await room.LoadScenarioFromJsonAsync(Scenario("T1", "Tango"), "Tango", "A1");
+        await room.LoadScenarioFromJsonAsync(Scenario("T1", "Tango"), "Tango", "A1", []);
 
         Assert.True(room.ShowScenarioSwitchConfirmation);
     }

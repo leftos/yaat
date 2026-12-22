@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
@@ -27,6 +28,12 @@ public partial class MainViewModel
     // held for the dialog's round trip; null for every other load.
     private string? _pendingDifficultySidecarJson;
 
+    // The layout overrides the next load applies: set by the entry point that starts it (a Load Scenario window pick; none
+    // for every other entry) and taken by ExecuteLoadScenario, so a pick parked at the switch question never reaches another
+    // load. _pendingDifficultyLayoutOverrides carries them through the setup dialog.
+    private IReadOnlyList<LayoutOverrideFile> _pendingLayoutOverrides = [];
+    private IReadOnlyList<LayoutOverrideFile> _pendingDifficultyLayoutOverrides = [];
+
     /// <summary>
     /// Sends a load to the server: the scenario and the sidecar it carries, with the three solo pacing percentages
     /// (parking initial call-up, arrival generator, go-around). Tests replace it to see what a load sends.
@@ -39,8 +46,26 @@ public partial class MainViewModel
     > SendLoadScenario { get; set; } =
         static (connection, payload, rates) =>
             connection.LoadScenarioAsync(
-                new LoadScenarioRequestDto(payload.Json, rates.Parking, rates.Arrival, rates.GoAround, [], payload.CarriedSidecarJson)
+                new LoadScenarioRequestDto(
+                    payload.Json,
+                    rates.Parking,
+                    rates.Arrival,
+                    rates.GoAround,
+                    [.. payload.LayoutOverrideIds],
+                    payload.CarriedSidecarJson
+                )
             );
+
+    /// <summary>
+    /// Uploads one layout override for the load about to be sent (<see cref="ServerConnection.UploadLayoutOverrideAsync"/>):
+    /// the airport, the file's GeoJSON and its name. Tests replace it to see what a load uploads, and in what order.
+    /// </summary>
+    internal Func<
+        ServerConnection,
+        (string AirportId, string GeoJson, string FileName),
+        Task<LayoutOverrideUploadResultDto>
+    > UploadLayoutOverride { get; set; } =
+        static (connection, upload) => connection.UploadLayoutOverrideAsync(upload.AirportId, upload.GeoJson, upload.FileName);
 
     // When the active scenario started, as Discord counts it: a joiner's is back-dated by the room's
     // elapsed time so the timer on their profile matches everyone else's rather than restarting at zero.
@@ -217,12 +242,14 @@ public partial class MainViewModel
     private string ScenarioLoadTitle(bool fromCatalog) => fromCatalog ? ScenarioFilePath : Path.GetFileName(ScenarioFilePath);
 
     /// <summary>
-    /// Loads a scenario from pre-fetched JSON (e.g. from the vNAS data API).
+    /// Loads a scenario from pre-fetched JSON (e.g. from the vNAS data API), applying <paramref name="layoutOverrides"/>
+    /// (a Load Scenario window pick; empty for none).
     /// </summary>
-    public async Task LoadScenarioFromJsonAsync(string json, string displayName, string? apiId = null)
+    public async Task LoadScenarioFromJsonAsync(string json, string displayName, string? apiId, IReadOnlyList<LayoutOverrideFile> layoutOverrides)
     {
         _pendingScenarioSource = json;
         _pendingApiScenarioId = apiId;
+        _pendingLayoutOverrides = layoutOverrides;
         ScenarioFilePath = displayName;
 
         if (ActiveScenarioId is not null)
@@ -258,6 +285,7 @@ public partial class MainViewModel
 
         _pendingScenarioSource = json;
         _pendingApiScenarioId = apiId;
+        _pendingLayoutOverrides = [];
         ScenarioFilePath = displayName;
         _skipRecentScenario = true;
         try
@@ -283,12 +311,26 @@ public partial class MainViewModel
         ShowScenarioSwitchConfirmation = false;
         _pendingScenarioSource = null;
         _pendingApiScenarioId = null;
+        _pendingLayoutOverrides = [];
+    }
+
+    /// <summary>
+    /// Loads the scenario file at <paramref name="filePath"/> as the Load Scenario command does, applying
+    /// <paramref name="layoutOverrides"/> (a Load Scenario window pick; empty for a Recent Scenarios load).
+    /// </summary>
+    public async Task LoadScenarioFileAsync(string filePath, IReadOnlyList<LayoutOverrideFile> layoutOverrides)
+    {
+        ScenarioFilePath = filePath;
+        _pendingLayoutOverrides = layoutOverrides;
+        await LoadScenarioCommand.ExecuteAsync(null);
     }
 
     // Loads the pending scenario (or the file at ScenarioFilePath), carrying carriedSidecarJson with it (null for every load
     // but Test in Room's).
     private async Task ExecuteLoadScenario(string? carriedSidecarJson)
     {
+        IReadOnlyList<LayoutOverrideFile> layoutOverrides = _pendingLayoutOverrides;
+        _pendingLayoutOverrides = [];
         LoadOverlay.BeginLocal(ScenarioLoadTitle(fromCatalog: _pendingScenarioSource is not null));
         try
         {
@@ -327,13 +369,13 @@ public partial class MainViewModel
             if (setupPlan.RequiresSetup)
             {
                 LoadOverlay.ApplyRefusal();
-                ShowScenarioSetupDialog(setupPlan, new ScenarioPayload(json, carriedSidecarJson), apiId);
+                ShowScenarioSetupDialog(setupPlan, new ScenarioPayload(json, carriedSidecarJson) { LayoutOverrides = layoutOverrides }, apiId);
                 return;
             }
 
             (int defaultParkingRate, int defaultArrivalRate) = NoDialogLoadRates();
             await SendScenarioToServer(
-                new ScenarioPayload(json, carriedSidecarJson),
+                new ScenarioPayload(json, carriedSidecarJson) { LayoutOverrides = layoutOverrides },
                 apiId,
                 defaultParkingRate,
                 defaultArrivalRate,
@@ -372,6 +414,7 @@ public partial class MainViewModel
         _pendingDifficultyApiId = apiId;
         _pendingDifficultySkipRecent = _skipRecentScenario;
         _pendingDifficultySidecarJson = payload.CarriedSidecarJson;
+        _pendingDifficultyLayoutOverrides = payload.LayoutOverrides;
         ShowScenarioSetup = true;
     }
 
@@ -382,11 +425,12 @@ public partial class MainViewModel
         string? json = _pendingScenarioJson;
         string? apiId = _pendingDifficultyApiId;
         bool skipRecent = _pendingDifficultySkipRecent;
-        string? sidecarJson = _pendingDifficultySidecarJson;
+        var payload = new ScenarioPayload(json ?? "", _pendingDifficultySidecarJson) { LayoutOverrides = _pendingDifficultyLayoutOverrides };
         _pendingScenarioJson = null;
         _pendingDifficultyApiId = null;
         _pendingDifficultySkipRecent = false;
         _pendingDifficultySidecarJson = null;
+        _pendingDifficultyLayoutOverrides = [];
 
         if (json is null)
         {
@@ -410,7 +454,7 @@ public partial class MainViewModel
         _skipRecentScenario = skipRecent;
         try
         {
-            await SendConfirmedScenarioAsync(new ScenarioPayload(json, sidecarJson), level, apiId, setup.SaveGoAround, setup.Rates);
+            await SendConfirmedScenarioAsync(payload, level, apiId, setup.SaveGoAround, setup.Rates);
         }
         finally
         {
@@ -492,6 +536,7 @@ public partial class MainViewModel
         _pendingDifficultyApiId = null;
         _pendingDifficultySkipRecent = false;
         _pendingDifficultySidecarJson = null;
+        _pendingDifficultyLayoutOverrides = [];
         DifficultyOptions.Clear();
         OnPropertyChanged(nameof(ShowScenarioSetupDifficulty));
         ShowScenarioSetupPacingControls = false;
@@ -506,7 +551,7 @@ public partial class MainViewModel
     /// JSON load pipeline — so catalog loads get the same difficulty and solo-pacing setup as
     /// local-file loads. Surfaces the gate denial inline when the scenario is out of reach.
     /// </summary>
-    public async Task LoadScenarioFromIdAsync(string apiScenarioId, string? displayName = null)
+    public async Task LoadScenarioFromIdAsync(string apiScenarioId, string? displayName, IReadOnlyList<LayoutOverrideFile> layoutOverrides)
     {
         try
         {
@@ -531,7 +576,7 @@ public partial class MainViewModel
                 return;
             }
 
-            await LoadScenarioFromJsonAsync(result.Json, displayName ?? apiScenarioId, apiScenarioId);
+            await LoadScenarioFromJsonAsync(result.Json, displayName ?? apiScenarioId, apiScenarioId, layoutOverrides);
         }
         catch (Exception ex)
         {
@@ -548,9 +593,13 @@ public partial class MainViewModel
         int soloGoAroundProbabilityPercent
     )
     {
+        IReadOnlyList<string> layoutOverrideIds = await UploadLayoutOverridesAsync(payload.LayoutOverrides);
         LoadScenarioResultDto result = await SendLoadScenario(
             _connection,
-            payload,
+            payload with
+            {
+                LayoutOverrideIds = layoutOverrideIds,
+            },
             (soloParkingInitialCallupRatePercent, soloArrivalGeneratorRatePercent, soloGoAroundProbabilityPercent)
         );
 
@@ -567,6 +616,41 @@ public partial class MainViewModel
         AddSystemEntry($"Scenario loaded: {result.Name}" + $" ({result.AllAircraft.Count} aircraft)");
 
         // Warnings are already displayed and logged via PendingBroadcasts from the server.
+    }
+
+    /// <summary>
+    /// Reads every override file again and checks its size, then uploads each, returning the ids in order. Runs after the
+    /// load's last confirm, since a load drops the connection's uploads it does not name. A file that cannot be read or is
+    /// over the cap throws before anything is uploaded; a refused upload throws with the server's reason and the file named.
+    /// Either way the load is not sent.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> UploadLayoutOverridesAsync(IReadOnlyList<LayoutOverrideFile> files)
+    {
+        var maps = new List<(LayoutOverrideFile File, string GeoJson)>(files.Count);
+        foreach (LayoutOverrideFile file in files)
+        {
+            (string? geoJson, string? problem) = await LayoutOverrideFileReader.ReadAsync(file.FilePath);
+            maps.Add((file, geoJson ?? throw new InvalidDataException(problem)));
+        }
+
+        var ids = new List<string>(maps.Count);
+        foreach ((LayoutOverrideFile file, string geoJson) in maps)
+        {
+            string fileName = Path.GetFileName(file.FilePath);
+            try
+            {
+                ids.Add((await UploadLayoutOverride(_connection, (file.AirportId, geoJson, fileName))).Id);
+            }
+            catch (HubException ex)
+            {
+                throw new InvalidDataException(
+                    $"Layout override {fileName} for {file.AirportId} was refused: {GfsGridFetcher.RefusalReason(ex.Message)}",
+                    ex
+                );
+            }
+        }
+
+        return ids;
     }
 
     /// <summary>
@@ -1243,11 +1327,19 @@ public partial class MainViewModel
 
     /// <summary>
     /// A scenario load's payload: the scenario JSON and the scenario sidecar file text it carries (Test in Room), which the
-    /// server uses in place of its bundled sidecar; null for every other load.
+    /// server uses in place of its bundled sidecar; null for every other load. A Load Scenario window load also carries its
+    /// layout override files, uploaded just before the send, whose ids the send then names.
     /// </summary>
     /// <param name="Json">The scenario JSON.</param>
     /// <param name="CarriedSidecarJson">The carried sidecar text, or null.</param>
-    internal sealed record ScenarioPayload(string Json, string? CarriedSidecarJson);
+    internal sealed record ScenarioPayload(string Json, string? CarriedSidecarJson)
+    {
+        /// <summary>The layout override files the load applies; empty for none.</summary>
+        public IReadOnlyList<LayoutOverrideFile> LayoutOverrides { get; init; } = [];
+
+        /// <summary>The ids the server gave the uploaded overrides, which the send names; empty until they are uploaded.</summary>
+        public IReadOnlyList<string> LayoutOverrideIds { get; init; } = [];
+    }
 }
 
 public record DifficultyOption(string Level, int AircraftCount)

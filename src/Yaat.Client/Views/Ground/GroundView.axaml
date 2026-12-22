@@ -205,6 +205,21 @@
         HasSavedView="{Binding HasSavedView, Mode=OneWay}"
       />
 
+      <!-- A room's local layout override, drawn in place of the airport's vNAS map -->
+      <Border
+        x:Name="LocalOverrideBadge"
+        IsVisible="{Binding IsLocalOverride}"
+        IsHitTestVisible="False"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Bottom"
+        Margin="8"
+        Padding="6,2"
+        CornerRadius="3"
+        Background="{DynamicResource YaatWarningBrush}"
+      >
+        <TextBlock Text="Local layout override" Foreground="Black" FontSize="{DynamicResource UiFontSizeSmall}" />
+      </Border>
+
       <!-- No layout message -->
       <TextBlock
         Text="No airport layout loaded"

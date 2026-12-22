@@ -360,7 +360,7 @@ public class MainViewModelSessionSettingsTests
         stored.SetSoloPacingRates(50, 35);
         var vm = new MainViewModel(new FakeFilePickerService());
 
-        await vm.LoadScenarioFromJsonAsync(ScenarioWithParkingAndArrivalGenerator, "Pacing test");
+        await vm.LoadScenarioFromJsonAsync(ScenarioWithParkingAndArrivalGenerator, "Pacing test", null, []);
 
         Assert.True(vm.ShowScenarioSetup);
         Assert.Equal(40, vm.ScenarioSetupParkingInitialCallupIntervalSeconds);

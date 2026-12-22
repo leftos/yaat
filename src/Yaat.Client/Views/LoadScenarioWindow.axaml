@@ -19,6 +19,52 @@
       <Button Content="Cancel" x:Name="CancelButton" Width="80" />
     </StackPanel>
 
+    <!-- Above the buttons, outside the tabs: the local airport layout overrides this load applies, whichever tab the
+         scenario comes from. Pre-filled with the last load's; a row with a problem disables Load. -->
+    <DockPanel DockPanel.Dock="Bottom" x:Name="LayoutOverrideSection" Margin="0,8,0,0">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Grid.Column="0" Text="Layout overrides" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Add…" x:Name="AddLayoutOverrideButton" Margin="8,0,0,0" />
+        <Button Grid.Column="2" Content="Clear" x:Name="ClearLayoutOverridesButton" Margin="8,0,0,0" IsEnabled="False" />
+      </Grid>
+      <TextBlock
+        DockPanel.Dock="Top"
+        Text="Local airport map files (GeoJSON) this load uses in place of the airports' vNAS maps."
+        TextWrapping="Wrap"
+        Margin="0,2,0,4"
+        Foreground="{DynamicResource SubtleTextBrush}"
+        FontSize="{DynamicResource UiFontSizeSmall}"
+      />
+      <ScrollViewer MaxHeight="110">
+        <ItemsControl x:Name="LayoutOverrideList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="views:LayoutOverrideRow">
+              <StackPanel Margin="0,2,0,2">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock
+                    Grid.Column="0"
+                    Text="{Binding FileName}"
+                    ToolTip.Tip="{Binding FilePath}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                  />
+                  <TextBox Grid.Column="1" Text="{Binding AirportId}" Width="80" Margin="8,0,0,0" PlaceholderText="Airport" />
+                  <Button Grid.Column="2" Content="Remove" Command="{Binding RemoveCommand}" Margin="8,0,0,0" />
+                </Grid>
+                <TextBlock
+                  Text="{Binding Problem}"
+                  IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  TextWrapping="Wrap"
+                  Foreground="{DynamicResource YaatWarningBrush}"
+                  FontSize="{DynamicResource UiFontSizeSmall}"
+                />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+
     <TabControl x:Name="SourceTabs">
       <!-- ARTCC Scenarios tab -->
       <TabItem Header="ARTCC Scenarios" x:Name="ArtccTab">

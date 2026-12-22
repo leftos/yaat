@@ -185,6 +185,23 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
         Assert.Equal([(Callsign, "PUSHF S", "AB")], host.Sent);
     }
 
+    /// <summary>
+    /// The shipped seed was planned on the vNAS map, so on a room's local layout override the list starts with no seed
+    /// targets and waits for the live plan, as for an unseeded stand.
+    /// </summary>
+    [AvaloniaFact]
+    public void PushbackTo_OnALocalLayoutOverride_StartsWithNoSeedTargets()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        (_, MainViewModel main, ClientMenuHost host) = ClientMenuHostGroundTests.AtGate26(seedCopy.NewSeed());
+        Assert.NotEmpty(host.GetPushbackTargets(Callsign).Targets);
+
+        main.Ground.SetLayoutForTesting(MenuGoldenFixtures.OakLayoutForClient with { IsLocalOverride = true });
+        PushTargetList list = host.GetPushbackTargets(Callsign);
+
+        Assert.Empty(list.Targets);
+    }
+
     /// <summary>The sections read "Behind the aircraft" (taxilanes and taxiways) then "Taxi spots", apart by a separator.</summary>
     [AvaloniaFact]
     public void PushbackTo_Sections_AreBehindTheAircraftThenTaxiSpots()

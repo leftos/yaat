@@ -231,6 +231,7 @@ public sealed partial class UserPreferences
         ["lastActiveRoomId"] = "session state",
         ["lastLiveSession"] = "session state",
         ["lastScenarioFolder"] = "a path on this machine",
+        ["layoutOverrideFiles"] = "a path on this machine",
         ["scenarioEditorLastArtcc"] = "session state: the Scenario Editor's last ARTCC pick",
         ["spawnPlannerLastFolder"] = "a path on this machine",
         ["scenarioEditorAircraftGrid"] = "per-machine view state of the Scenario Editor's aircraft grid",
