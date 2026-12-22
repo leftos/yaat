@@ -156,11 +156,10 @@
 - [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
 - [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
 - [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
-- [ ] YAAT-4060 Rebuild the ERAM FDB lines 2 and 3 from CRC's fields A to F · release vNext
+- [/] YAAT-4060 Rebuild the ERAM FDB lines 2 and 3 from CRC's fields A to F · release vNext
 - [ ] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
 - [ ] YAAT-4063 Replace the STARS VFR star on ERAM FDB line 1 with the SatComm indicator · release vNext
 - [ ] YAAT-4064 Draw the ERAM Mode C intruder target · release vNext
-- [/] YAAT-4065 Answer client-side ERAM refusals with ERAM Response Area texts · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 
@@ -1488,7 +1487,7 @@
 - [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
-### 2 Refinements and rulings (9/41 done)
+### 2 Refinements and rulings (10/41 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1513,7 +1512,6 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [/] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext
   - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
   - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
   - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
