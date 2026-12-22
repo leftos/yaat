@@ -148,18 +148,17 @@
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
 - [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
-  - [ ] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
+  - [/] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
 - [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
 - [/] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext
 - [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
 - [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
 - [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
 - [ ] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
-- [/] YAAT-4063 Replace the STARS VFR star on ERAM FDB line 1 with the SatComm indicator · release vNext
-- [/] YAAT-4064 Draw the ERAM Mode C intruder target · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 - [ ] YAAT-4076 ERAM Field E click opens the handoff menu for a special state; CRC always opens the Speed Menu
+- [ ] YAAT-4080 CRC NEXRAD may draw west of true: server sizes the image by mid latitude, CRC reads it by the south latitude
 
 ## Controller-AI coaching
 
@@ -1327,7 +1326,7 @@
 
 - [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
 - [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
-- [ ] YAAT-4077 Load Local Scenario: run a scenario against local airport-layout GeoJSON overrides instead of the cached vNAS layout · release vNext
+- [/] YAAT-4077 Load Local Scenario: run a scenario against local airport-layout GeoJSON overrides instead of the cached vNAS layout · release vNext
 
 ## Taxi append
 
@@ -1511,7 +1510,7 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
+  - [/] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
   - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
   - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
   - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext
