@@ -2447,6 +2447,8 @@ The reported observation reflects the conditions at the moment it was issued and
 
 **The METAR and altimeter shown in CRC do not reflect the weather YAAT is simulating.** CRC displays real-world VATSIM weather, and there is no protocol path for a trainer to tell CRC what it is simulating (this is equally true of ATCTrainer). The METAR tab in YAAT is the authoritative view of simulated conditions. Until you load a weather profile or live weather, YAAT simulates calm wind and 29.92 — so brief students to ignore the CRC METAR and use the altimeter YAAT reports.
 
+**CRC's NEXRAD precipitation is real-world radar.** It shows when the room has no weather or live weather (including saved live weather, or any profile shaped like it: METARs and a surface wind layer at 0 ft). Loading any other weather profile or timeline clears it at once, and clearing the weather brings it back.
+
 ### Loading Live Weather
 
 **Scenario > Load Live Weather** fetches real-world METARs and winds aloft from aviationweather.gov. Requires a room, an ARTCC ID, and navdata. Navdata loads in the background at startup — the menu item stays disabled until it finishes, and the status bar reports when it is ready.

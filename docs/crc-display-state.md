@@ -88,7 +88,7 @@ Triggered by specific state changes:
 | `BroadcastCoordinationAsync` | coordination list / tower list changes (a line number assigned or released for a listed aircraft re-pushes only the training hub's lists, not this topic) |
 | `BroadcastDeletesAsync` / `BroadcastStarsDeletesAsync` | aircraft departure |
 | `BroadcastEramSectorConfigurationAsync` | targeted facility update |
-| `BroadcastNexradDataAsync` | weather pull |
+| `BroadcastNexradDataAsync` | each NEXRAD refresh; a weather load, clear, rewind or recording load (empty data clears the picture) |
 | `BroadcastToTopicSubscribersAsync` | generic by topic + facility filter |
 | `BroadcastToCrcClientsAsync` | room-wide with optional client/callsign filter |
 

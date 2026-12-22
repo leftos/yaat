@@ -240,7 +240,7 @@ Once the scenario is read, the room group gets the terminal line `{initials} is 
 
 ## Server → client broadcast catalog
 
-Every `On<T>` handler is registered in `ServerConnection.ConnectAsync` (`ServerConnection.cs:110`-`172`). Event string →
+Every `On<T>` handler is registered in `ServerConnection.ConnectAsync` (`ServerConnection.cs`). Event string →
 payload DTO → the `ServerConnection` C# event it re-raises:
 
 | Invoke string | Payload | `ServerConnection` event |
@@ -256,6 +256,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `RpoLobbyChanged` | `RpoLobbyChangedDto` | `RpoLobbyChanged` (every waiting main client, instructors flagged `IsInstructor`, kicked users included) |
 | `CrcRoomMembersChanged` | `CrcRoomMembersChangedDto` | `CrcRoomMembersChanged` |
 | `WeatherChanged` | `WeatherChangedDto` (`Name`, `WindLayers`, `Precipitation`, `Metars`, `SourceJson`, then `WindGridCycleUtc` and `WindGridForecastHours`: the GFS run and forecast hour of the grid the weather flies on, read from the registered `GriddedWindField`, both null when it names none) | `WeatherChanged` — a load's own broadcast carries that load's weather JSON in `SourceJson` (`RoomEngine` sets `WeatherSourceJson` before broadcasting); the client keys the METAR header's winds-aloft line on it |
+| `NexradChanged` | `NexradChangedDto(Image, North, South, West, East)`: `Image` is the NEXRAD composite reflectivity PNG (`byte[]?`, base64 on the wire) and the four bounds are the exact box it covers, in degrees; a null `Image` clears the picture | none yet (the client registers no handler). Sent to the room group at each NEXRAD refresh for rooms with no weather or live weather (`NexradFeed.IsShownFor`), on a weather load, clear or restore, and after a rewind or recording load; a joiner gets it after the `WeatherChanged` seed, as a clear when nothing applies. Authored preset weather, or no cached picture for the ARTCC, sends a clear |
 | `ArrivalGeneratorsChanged` | `ArrivalGeneratorsChangedDto` | `ArrivalGeneratorsChanged` |
 | `HeldDeparturesChanged` | `HeldDeparturesChangedDto` (carries `RundownDto`) | `HeldDeparturesChanged` |
 | `ActiveRunwaysChanged` | `ActiveRunwaysChangedDto(ByAirport)` — airport → the ends' tokens (`30`, `D28L`, `A28R`) | `ActiveRunwaysChanged` — sent when a live `ARWY` sets or clears an airport's list, and whenever the list differs from the last one sent: each tick beside the timers (a played-back `ARWY`), and at the landing of a scenario load, restart, rewind or recording load. Seeded on join via `RoomStateDto.ActiveRunways` |
@@ -448,7 +449,7 @@ through to reflection and works fine — so a forgotten registration is invisibl
 It covers **Core return types only** — broadcast (`.On<T>`) payloads, method arguments, and the Strips/Tdls contexts aren't reflectable from the method surface and stay unguarded, apart from the `ScenarioLoadProgress` payload: named facts pin `ScenarioLoadProgressDto` and `LoadStepDto` in the context and deserialize the server's load shapes (`Steps`, `LoadingBy`) into the client records.
 
 The fix is a `[JsonSerializable]` registration in one of **three** source-generated contexts, inserted at the head of the
-resolver chain in the `AddJsonProtocol` callback inside `ServerConnection.ConnectAsync` (`ServerConnection.cs:103`-`106`),
+resolver chain in the `AddJsonProtocol` callback inside `ServerConnection.ConnectAsync`,
 at chain positions **0 / 1 / 2**:
 
 | Position | Context | Assembly | Owns |
@@ -524,7 +525,7 @@ settings flyout goes on showing the old value — see
 ## Streaming methods don't use `InvokeAsync`
 
 `ExportRecording` and `LoadRecording` move large payloads as chunked `IAsyncEnumerable<byte[]>` (16 KB chunks; see
-`ServerConnection.ChunkBytes`, `ServerConnection.cs:563`) via `StreamAsync` / a streamed parameter, not `InvokeAsync<T>`.
+`ServerConnection.ChunkBytes`) via `StreamAsync` / a streamed parameter, not `InvokeAsync<T>`.
 Export progress rides a **separate** broadcast side-channel, `ExportRecordingProgress` (a server→client `(int, int)`
 event), not the stream itself. Copying the `InvokeAsync<T>` wrapper pattern for a large recording payload will fail.
 

@@ -222,7 +222,7 @@ Authoritative interface definitions: `..\_ext\vatsim-vnas\messaging\` (sibling r
 
 ### NEXRAD
 
-- [x] `ReceiveNexradData(Topic, NexradDataDto)` — WMS fetch (default; `Nexrad:Enabled=false` is the offline kill-switch) from NOAA opengeo `conus_cref_qcd`, 5 min cache, 5 min background refresh broadcast; empty-sentinel when the room carries a preset `WeatherProfile`
+- [x] `ReceiveNexradData(Topic, NexradDataDto)` — WMS fetch (default; `Nexrad:Enabled=false` is the offline kill-switch) from NOAA opengeo `conus_cref_qcd`, 5 min cache, 5 min background refresh broadcast, pushed at once on weather load, clear, rewind and recording load; rooms with no weather or live weather get the picture, authored preset weather gets the empty sentinel
 
 ---
 
@@ -286,7 +286,7 @@ Authoritative interface definitions: `..\_ext\vatsim-vnas\messaging\` (sibling r
 
 ### Bucket F — Deferred (upstream-blocked)
 
-- [x] Real NEXRAD fetch — `WmsNexradProvider` + `NexradRefreshHostedService` wired by default (5 min cadence, NOAA opengeo WMS, preset-weather gate); `Nexrad:Enabled=false` is the offline kill-switch
+- [x] Real NEXRAD fetch — `WmsNexradProvider` + `NexradRefreshHostedService` wired by default (5 min cadence, NOAA opengeo WMS, authored-preset-weather gate); `Nexrad:Enabled=false` is the offline kill-switch
 - [x] `ReceiveAsdexAlerts` / `DeleteAsdexAlerts` — `AsdexSafetyLogicDetector` in Yaat.Sim (closed-runway / occupied / opposite-direction / converging / taxiway-landing, with only closed-runway raised while the facility's runway configuration is LIMITED; per-tick `SimulationEngine.TickAsdexAlerts`, the diff broadcast by `RoomHost.OnAsdexAlertsChanged`)
 - [x] ASDE-X + SAID target history trails — `DtoConverter.BuildSurfaceHistory` from `AircraftState.PositionHistory` (newest-first, cap 5)
 - [x] Coasted/dropped surface tracks on disconnect — `SurfaceCoastStore`; 45 s coast/drop per `asdex.md` (individual removals only; bulk wipes hard-delete)

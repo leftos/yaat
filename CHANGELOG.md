@@ -12,6 +12,7 @@
 - The ERAM Radar starts at 300 NM centred on the ARTCC, as CRC does, and zooms out to 1300 NM.
 - An ERAM data block no longer shows STARS's VFR star; DB FIELDS > SAT COMM shows CRC's SatComm star after a satcom-equipped callsign.
 - The ERAM Radar draws Mode C intruder and reduced-separation targets with their own symbols, as CRC does.
+- CRC's NEXRAD precipitation now shows in rooms with live weather, and clears at once when an authored weather preset is loaded.
 
 ## v0.22.1-beta [2026/12/21]
 
