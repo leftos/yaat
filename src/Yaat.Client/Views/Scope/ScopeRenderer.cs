@@ -1095,6 +1095,8 @@ public sealed partial class ScopeRenderer : IDisposable
     private static readonly SKColor StarsOwnedColor = SKColors.White;
     private static readonly SKColor StarsUnownedColor = new(50, 205, 50);
     private static readonly SKColor StarsPointoutColor = SKColors.Yellow;
+    private static readonly SKColor EramPointoutPendingColor = SKColors.Yellow;
+    private static readonly SKColor EramPointoutAcknowledgedColor = SKColors.White;
     private static readonly SKColor StarsHighlightColor = SKColors.Cyan;
     private static readonly SKColor NoteColor = new(255, 200, 60);
     private static readonly SKColor NoLandingClearanceColor = SKColors.Red;
@@ -2414,6 +2416,8 @@ public sealed partial class ScopeRenderer : IDisposable
             ScopeColorToken.AtpaWarning => AtpaWarningColor,
             ScopeColorToken.AtpaAlert => AtpaAlertColor,
             ScopeColorToken.Pointout => StarsPointoutColor,
+            ScopeColorToken.EramPointoutPending => EramPointoutPendingColor,
+            ScopeColorToken.EramPointoutAcknowledged => EramPointoutAcknowledgedColor,
             _ => block,
         };
 

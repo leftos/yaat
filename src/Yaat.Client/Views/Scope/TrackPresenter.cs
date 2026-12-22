@@ -862,8 +862,38 @@ public static class TrackPresenter
         fields.AddRange(EramLine3Fields(input));
         fields.AddRange(EramLine4Fields(input));
         fields.AddRange(EramColumn0Fields(input));
+        fields.Add(EramPointoutMarkField(input));
         return fields;
     }
+
+    /// <summary>
+    /// ERAM line 0 (CRC <c>FdbRenderObject</c>, docs/crc/eram.md "Point Outs"): a yellow <c>P</c> while a point out shown to the
+    /// viewer's sector is open, a white <c>A</c> when every one shown is from that sector and acknowledged, else empty. A point out
+    /// is shown when it is not R-side cleared and is from the viewer's sector, or to it and not yet acknowledged. With no ERAM
+    /// sector to compare against it is empty.
+    /// </summary>
+    private static ScopeField EramPointoutMarkField(TrackPresenterInput input)
+    {
+        (string? sectorId, string? facilityId) = EramStatusLine.ViewerSector(input.Display.Viewer);
+        if ((sectorId is null) || (facilityId is null))
+        {
+            return Steady(ScopeFieldSlot.EramPointoutMark, "", ScopeColorToken.Default);
+        }
+
+        List<EramPointoutDto> shown = [.. input.Aircraft.EramPointouts.Where(p => ShowsPointout(p, facilityId, sectorId))];
+        if (shown.Count == 0)
+        {
+            return Steady(ScopeFieldSlot.EramPointoutMark, "", ScopeColorToken.Default);
+        }
+
+        return shown.All(p => p.Acknowledged && p.From.Is(facilityId, sectorId))
+            ? Steady(ScopeFieldSlot.EramPointoutMark, "A", ScopeColorToken.EramPointoutAcknowledged)
+            : Steady(ScopeFieldSlot.EramPointoutMark, "P", ScopeColorToken.EramPointoutPending);
+    }
+
+    // CRC FdbRenderObject's point-out filter: not R-side cleared, and from the viewer's sector or to it unacknowledged.
+    private static bool ShowsPointout(EramPointoutDto pointout, string facilityId, string sectorId) =>
+        !pointout.RSideCleared && (pointout.From.Is(facilityId, sectorId) || (pointout.To.Is(facilityId, sectorId) && !pointout.Acknowledged));
 
     /// <summary>
     /// ERAM column 0: the VCI mark (a placeholder cell the renderer draws in) while the viewer's sector is on frequency or the

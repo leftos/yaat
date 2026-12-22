@@ -111,6 +111,10 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     [ObservableProperty]
     private IReadOnlyList<EramSectorKey> _eramFourthLineSuppressedSectors = [];
 
+    /// <summary>The ERAM point outs on this track, the FDB line-0 P/A mark's input; empty when there is none.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<EramPointoutDto> _eramPointouts = [];
+
     /// <summary>The label of the ERAM CRR group this track is a member of; null when it is in none.</summary>
     [ObservableProperty]
     private string? _eramCrrGroup;
@@ -1763,6 +1767,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             Cid = dto.Cid ?? "",
             EramAirportLetter = dto.EramAirportLetter,
             EramSymbolType = dto.EramSymbolType,
+            EramPointouts = [.. dto.EramPointouts ?? []],
             TaxiDestination = dto.TaxiDestination,
             TaxiTurnAboutTargetNodeId = dto.TaxiTurnAboutTargetNodeId,
             HoldKind = dto.HoldKind,
@@ -1857,10 +1862,10 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         ((dto.PatternLeg is { } leg) && (dto.PatternDistanceNm is { } distanceNm)) ? new PatternPosition(leg, dto.PatternSide, distanceNm) : null;
 
     /// <summary>
-    /// The current sector list when the incoming one holds the same sectors in the same order (so no change is raised), else
-    /// a copy of the incoming one; a missing list is empty.
+    /// The current list when the incoming one holds the same items in the same order (so no change is raised), else a copy of
+    /// the incoming one; a missing list is empty.
     /// </summary>
-    private static IReadOnlyList<EramSectorKey> SameOrCopy(IReadOnlyList<EramSectorKey> current, List<EramSectorKey>? incoming) =>
+    private static IReadOnlyList<T> SameOrCopy<T>(IReadOnlyList<T> current, List<T>? incoming) =>
         current.SequenceEqual(incoming ?? []) ? current : [.. incoming ?? []];
 
     public void UpdateFromDto(AircraftDto dto, Func<AircraftModel, double?>? computeDistance = null)
@@ -1959,6 +1964,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         Cid = dto.Cid ?? "";
         EramAirportLetter = dto.EramAirportLetter;
         EramSymbolType = dto.EramSymbolType;
+        EramPointouts = SameOrCopy(EramPointouts, dto.EramPointouts);
         EramDwellLockedSectors = SameOrCopy(EramDwellLockedSectors, dto.EramDwellLockedSectors);
         EramFourthLineSuppressedSectors = SameOrCopy(EramFourthLineSuppressedSectors, dto.EramFourthLineSuppressedSectors);
         TaxiDestination = dto.TaxiDestination;

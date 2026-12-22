@@ -57,6 +57,12 @@ public enum ScopeColorToken
 
     /// <summary>A waiting point-out on the EuroScope tag (the STARS block's point-out yellow).</summary>
     Pointout,
+
+    /// <summary>The ERAM FDB line-0 <c>P</c>: a point out from or to the viewer's sector is open (yellow).</summary>
+    EramPointoutPending,
+
+    /// <summary>The ERAM FDB line-0 <c>A</c>: every point out shown is the viewer's and acknowledged (white).</summary>
+    EramPointoutAcknowledged,
 }
 
 /// <summary>A track block's colour role; the renderer resolves it through the frame's palette.</summary>

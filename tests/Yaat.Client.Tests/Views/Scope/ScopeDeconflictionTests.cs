@@ -34,7 +34,7 @@ public class ScopeDeconflictionTests
         };
 
     /// <summary>Builds the frame of <paramref name="aircraft"/> through <paramref name="build"/>, with the fonts alive meanwhile.</summary>
-    private static T Frame<T>(IReadOnlyList<AircraftModel> aircraft, FrameSetup setup, Func<ScopeFrameInput, T> build)
+    private static T Frame<T>(IReadOnlyList<AircraftModel> aircraft, FrameSetup setup, Func<ScopeFrameInput, T> build, ScopeViewer? viewer = null)
     {
         using SKFont font = PlatformHelper.MonospaceFontBold(FontSize);
         using var paint = new SKPaint();
@@ -45,7 +45,10 @@ public class ScopeDeconflictionTests
             setup.TemplateId ?? ScopeTemplates.StarsId,
             ScopeTextMetrics.FromStyle(new TextStyle(font, paint)),
             ScopeTestAircraft.AllAlerts,
-            ScopeTestAircraft.AllDisplay,
+            ScopeTestAircraft.AllDisplay with
+            {
+                Viewer = viewer ?? ScopeViewer.None,
+            },
             setup.Offsets ?? new Dictionary<string, SKPoint>(),
             new HashSet<string>(),
             MvaFacilityId: null,
@@ -68,6 +71,46 @@ public class ScopeDeconflictionTests
         Frame(aircraft, setup, input => new ScopeDeconfliction().Build(mode, input, step: true));
 
     private static ScopeFrame Plain(IReadOnlyList<AircraftModel> aircraft, FrameSetup setup = default) => Frame(aircraft, setup, ScopeFrame.Build);
+
+    // YAAT-4061: with deconfliction on, the ERAM line-0 P is part of the block's footprint. A block just clear of the one above it
+    // gains a P that reaches into that block; Snap moves the pair until the P no longer overlaps it.
+    [Fact]
+    public void Snap_EramLine0Pointout_IsPartOfTheBlockFootprint()
+    {
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
+        var setup = new FrameSetup(TemplateId: ScopeTemplates.EramId);
+        AircraftModel[] pair = StackedEramPair(viewer, setup);
+        pair[1].EramPointouts = [new EramPointoutDto(new EramSectorKey("ZOA", "44"), new EramSectorKey("ZOA", "35"), false, false)];
+
+        ScopeFrame plain = Frame(pair, setup, ScopeFrame.Build, viewer);
+        ScopeFrame snapped = Frame(
+            pair,
+            setup,
+            input => new ScopeDeconfliction().Build(DatablockDeconflictMode.CompassSnap, input, step: true),
+            viewer
+        );
+
+        Assert.True(Overlap(PointoutRect(plain, pair[1]), TrackOf(plain, pair[0].Callsign).Block.Bounds) > 0, "the P reaches into the block above");
+        Assert.Equal(0f, Overlap(PointoutRect(snapped, pair[1]), TrackOf(snapped, pair[0].Callsign).Block.Bounds));
+        Assert.Equal(0f, PairOverlap(snapped));
+    }
+
+    private static SKRect PointoutRect(ScopeFrame frame, AircraftModel ac) =>
+        TrackOf(frame, ac.Callsign).Block.Fields.Single(f => f.Slot == ScopeFieldSlot.EramPointoutMark).Rect;
+
+    // Two ERAM tracks one above the other, the lower one's block (with no P) 2 px below the upper one's, measured on a plain frame.
+    private static AircraftModel[] StackedEramPair(ScopeViewer viewer, FrameSetup setup)
+    {
+        const double probeDeltaLat = 0.01;
+        AircraftModel[] probe = OverlappingPair(secondLon: -122.0);
+        probe[1].Position = new LatLon(37.0 - probeDeltaLat, -122.0);
+        ScopeFrame plain = Frame(probe, setup, ScopeFrame.Build, viewer);
+        ScopeTrack upper = TrackOf(plain, probe[0].Callsign);
+        float pxPerDegree = Math.Abs(TrackOf(plain, probe[1].Callsign).Symbol.Y - upper.Symbol.Y) / (float)probeDeltaLat;
+        float dy = upper.Block.Bounds.Height + 2f;
+        probe[1].Position = new LatLon(37.0 - (dy / pxPerDegree), -122.0);
+        return probe;
+    }
 
     /// <summary>Two tracks a hair apart, so their default blocks all but cover each other.</summary>
     private static AircraftModel[] OverlappingPair() => OverlappingPair(secondLon: -122.0005);

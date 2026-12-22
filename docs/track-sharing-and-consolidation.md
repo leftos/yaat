@@ -302,7 +302,7 @@ ERAM uses a **list** of `EramPointoutState` (`EramPointoutState.cs:9`) on `Aircr
 receiving facility+sector strings and three lifecycle bits: `IsAcknowledged`, `IsRSideCleared`,
 `IsDSideCleared` (R-side = radar controller, D-side = data controller). `EramPointoutState` mirrors vatsim-server-rs
 `radar_state::PointoutState`. They map to the `EramDataBlocks` topic as `EramPointout` items in `DtoConverter.ToEramDataBlock`
-(`DtoConverter.cs:365`); the wire id is synthesized as `PO_{callsign}_{origFac}_{origSector}_{recvSector}`.
+(`DtoConverter.cs:365`); the wire id is synthesized as `PO_{callsign}_{origFac}_{origSector}_{recvSector}`. The training hub carries the list too, as `AircraftStateDto.EramPointouts` (`DtoConverter.TrainingEramPointouts`), for the Scope's line-0 `P`/`A` mark ([training-hub-contract.md](training-hub-contract.md)).
 
 ## Snapshot policy
 

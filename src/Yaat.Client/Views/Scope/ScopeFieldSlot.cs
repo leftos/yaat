@@ -147,6 +147,13 @@ public enum ScopeFieldSlot
 
     /// <summary>EuroScope tag: a waiting point-out's sectors, <c>PO {from}&gt;{to}</c>.</summary>
     PointoutSectors,
+
+    /// <summary>
+    /// ERAM FDB line 0, above line 1 at column 0 (CRC <c>FdbRenderObject</c>): a yellow <c>P</c> while a point out from the viewer's
+    /// sector, or one to it not yet acknowledged, is open; a white <c>A</c> when every one shown is from the viewer's sector and
+    /// acknowledged; empty otherwise.
+    /// </summary>
+    EramPointoutMark,
 }
 
 /// <summary>Questions about a <see cref="ScopeFieldSlot"/>.</summary>

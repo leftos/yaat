@@ -66,7 +66,10 @@ public sealed record ScopeTemplate(
 
 /// <summary>One column-0 mark: a slot drawn left of the text block on a fixed row, whether or not a line takes that row.</summary>
 /// <param name="Slot">The slot drawn.</param>
-/// <param name="Row">The 1-based block row it sits on.</param>
+/// <param name="Row">
+/// The 1-based block row it sits on; 0 is the row above line 1 (ERAM line 0), which takes no text row but grows the block's
+/// bounds upward.
+/// </param>
 public sealed record ScopeColumn0Mark(ScopeFieldSlot Slot, int Row);
 
 /// <summary>The templates step 1 ships, looked up by id.</summary>
@@ -148,9 +151,10 @@ public static class ScopeTemplates
     /// flush after it (a special status text, or else the airport letter and ground speed in the ground-speed slot), then the
     /// HSF indicator; line 4 one of the HSF free text, the HSF heading and speed tokens (a blank pad before a speed shown
     /// alone), or the type/destination fallback; then the ModeC, warning, conflict and note lines. Column 0 holds the VCI mark
-    /// on row 2 and the not-your-control <c>R</c> on row 3. Limited draws CRC's paired LDB (the aircraft id, the padded CERA or
-    /// Mode C altitude, the special-purpose code) and Partial its enhanced paired LDB (the aircraft id, the ERAM altitude and its
-    /// mismatch cell, the special-purpose code); every placement is reserved, since the whole LDB blinks while a special code
+    /// on row 2 and the not-your-control <c>R</c> on row 3, and line 0 above line 1 at column 0 the point out's <c>P</c> or
+    /// <c>A</c>. Limited draws CRC's paired LDB (the aircraft id, the padded CERA or Mode C altitude, the special-purpose
+    /// code) and Partial its enhanced paired LDB (the aircraft id, the ERAM altitude and its mismatch cell, the special-purpose
+    /// code); every placement is reserved, since the whole LDB blinks while a special code
     /// shows. Dwell adds the STARS altitude's line under line 2 while the two sides differ. Ground draws the ground target's
     /// block in top-down mode.
     /// </summary>
@@ -188,7 +192,7 @@ public static class ScopeTemplates
                 Line(false, Flashing(ScopeFieldSlot.ConflictAlert)),
                 Line(false, Steady(ScopeFieldSlot.InstructorNote)),
             ],
-            Column0: [new(ScopeFieldSlot.Vci, 2), new(ScopeFieldSlot.NotYourControl, 3)],
+            Column0: [new(ScopeFieldSlot.EramPointoutMark, 0), new(ScopeFieldSlot.Vci, 2), new(ScopeFieldSlot.NotYourControl, 3)],
             LimitedLines: [Line(true, Flashing(ScopeFieldSlot.Callsign)), Line(false, Flashing(ScopeFieldSlot.Altitude)), SpcLine()],
             PartialLines:
             [

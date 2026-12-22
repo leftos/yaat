@@ -308,6 +308,51 @@ public class ScopeCanvasHitTestTests
         Assert.All(fields, f => Assert.NotEqual("", f.Text));
     }
 
+    // YAAT-4061: the ERAM line-0 point-out mark sits inside the block's bounds, so a click on it hits the aircraft's block.
+    [Fact]
+    public void HitTest_Eram_Line0PointoutMark_HitsTheBlock()
+    {
+        AircraftModel ac = PointoutAircraft(withPointout: true);
+        ScopeFrame frame;
+        using (MapBlinkPin.Phase(true))
+        {
+            frame = BuildViewedFrom(Sector44, ac);
+        }
+
+        FieldRect p = FieldOf(frame, ScopeFieldSlot.EramPointoutMark);
+        (float x, float y) = Centre(p);
+        Assert.Same(ac, frame.BlockAt(x, y));
+        Assert.True(Assert.Single(frame.Tracks).Block.Bounds.Top <= p.Rect.Top - ScopeTemplates.Eram.Padding);
+    }
+
+    // YAAT-4061: a P appearing does not move the block: the same offset from the symbol and the same line-1 rect.
+    [Fact]
+    public void Eram_Line0PointoutMark_DoesNotMoveTheBlock()
+    {
+        ScopeFrame plain;
+        ScopeFrame marked;
+        using (MapBlinkPin.Phase(true))
+        {
+            plain = BuildViewedFrom(Sector44, PointoutAircraft(withPointout: false));
+            marked = BuildViewedFrom(Sector44, PointoutAircraft(withPointout: true));
+        }
+
+        Assert.Equal(Assert.Single(plain.Tracks).BlockOffset, Assert.Single(marked.Tracks).BlockOffset);
+        Assert.Equal(FieldOf(plain, ScopeFieldSlot.Callsign).Rect, FieldOf(marked, ScopeFieldSlot.Callsign).Rect);
+    }
+
+    private static readonly ScopeViewer Sector44 = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
+
+    // An aircraft with, or without, a point out pending from sector 44 to sector 35.
+    private static AircraftModel PointoutAircraft(bool withPointout)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.EramPointouts = withPointout
+            ? [new Yaat.Client.Services.EramPointoutDto(new EramSectorKey("ZOA", "44"), new EramSectorKey("ZOA", "35"), false, false)]
+            : [];
+        return ac;
+    }
+
     private static ScopeFrame BuildViewedFrom(ScopeViewer viewer, AircraftModel aircraft)
     {
         using var font = new SKFont { Size = 12f };

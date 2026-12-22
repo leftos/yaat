@@ -597,6 +597,74 @@ public class AircraftDtoSituationTests
         Assert.Equal("3Y(1)", model.OwnerDisplay);
     }
 
+    private static EramPointoutDto PointoutDto(string from, string to, bool acknowledged) =>
+        new(new EramSectorKey("ZOA", from), new EramSectorKey("ZOA", to), acknowledged, RSideCleared: false);
+
+    [Fact]
+    public void Model_CopiesPointouts_OnCreate_AndDefaultsToEmpty()
+    {
+        AircraftDto set = Dto(AircraftSituation.Final) with { EramPointouts = [PointoutDto("44", "35", acknowledged: false)] };
+
+        Assert.Equal([PointoutDto("44", "35", acknowledged: false)], AircraftModel.FromDto(set).EramPointouts);
+        Assert.Empty(AircraftModel.FromDto(Dto(AircraftSituation.Final)).EramPointouts);
+    }
+
+    [Fact]
+    public void Json_Pointouts_RoundTrip_AndMissingDeserializesAsNull()
+    {
+        AircraftDto set = Dto(AircraftSituation.Final) with { EramPointouts = [PointoutDto("44", "35", acknowledged: true)] };
+        string json = JsonSerializer.Serialize(set, WireOptions);
+
+        AircraftDto back = JsonSerializer.Deserialize<AircraftDto>(json, WireOptions)!;
+
+        Assert.Equal([PointoutDto("44", "35", acknowledged: true)], back.EramPointouts);
+        Assert.Null(JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\"}", WireOptions)!.EramPointouts);
+    }
+
+    [Fact]
+    public void Json_Pointouts_ReadTheServersWireNames()
+    {
+        const string json =
+            "{\"callsign\":\"UAL1\",\"eramPointouts\":[{\"from\":{\"facility\":\"ZOA\",\"sector\":\"44\"},"
+            + "\"to\":{\"facility\":\"ZLA\",\"sector\":\"15\"},\"acknowledged\":true,\"rSideCleared\":true}]}";
+
+        AircraftDto back = JsonSerializer.Deserialize<AircraftDto>(json, WireOptions)!;
+
+        Assert.Equal([new EramPointoutDto(new EramSectorKey("ZOA", "44"), new EramSectorKey("ZLA", "15"), true, true)], back.EramPointouts);
+    }
+
+    [Fact]
+    public void ApplyDto_SamePointouts_RaisesNoPropertyChanged()
+    {
+        AircraftDto set = Dto(AircraftSituation.Final) with { EramPointouts = [PointoutDto("44", "35", acknowledged: false)] };
+        var model = AircraftModel.FromDto(set);
+        IReadOnlyList<EramPointoutDto> before = model.EramPointouts;
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        model.UpdateFromDto(set with { EramPointouts = [PointoutDto("44", "35", acknowledged: false)] });
+
+        Assert.DoesNotContain(nameof(AircraftModel.EramPointouts), changed);
+        Assert.Same(before, model.EramPointouts);
+    }
+
+    [Fact]
+    public void ApplyDto_ChangedPointouts_Updates()
+    {
+        var model = AircraftModel.FromDto(Dto(AircraftSituation.Final) with { EramPointouts = [PointoutDto("44", "35", acknowledged: false)] });
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final) with { EramPointouts = [PointoutDto("44", "35", acknowledged: true)] });
+        Assert.Equal([PointoutDto("44", "35", acknowledged: true)], model.EramPointouts);
+        Assert.Contains(nameof(AircraftModel.EramPointouts), changed);
+
+        changed.Clear();
+        model.UpdateFromDto(Dto(AircraftSituation.Final));
+        Assert.Empty(model.EramPointouts);
+        Assert.Contains(nameof(AircraftModel.EramPointouts), changed);
+    }
+
     private static AircraftDto Dto(AircraftSituation situation) =>
         new()
         {

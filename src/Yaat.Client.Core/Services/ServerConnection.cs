@@ -1755,6 +1755,11 @@ public record AircraftDto
     public string? EramAirportLetter { get; init; } = null;
     public Yaat.Sim.EramTargetSymbolType? EramSymbolType { get; init; } = null;
 
+    // The ERAM point outs on this track: each one's initiating and receiving sector, whether the receiver acknowledged it and
+    // whether it was R-side cleared; null from a server that predates it. The Scope draws the FDB line-0 P/A mark from them.
+    // Kept name-for-name in sync with the server's AircraftStateDto.
+    public List<EramPointoutDto>? EramPointouts { get; init; } = null;
+
     // The identities the client compares with the position it acts as (Yaat.Sim.TrackCoordinationView): the owner's and the
     // handoff peer's facility ids, the position that redirected the handoff, and the pending pointout's recipient and sender
     // TCP codes (null unless the pointout is pending). Kept name-for-name in sync with the server's AircraftStateDto.
@@ -2846,3 +2851,9 @@ public record AircraftAssignmentsDto(Dictionary<string, string> Assignments, Lis
 
 /// <summary>One facility's surface temp data rendered as committable ARTCC sidecar JSON.</summary>
 public record SurfaceTempDataExportDto(string FacilityId, string Json);
+
+/// <summary>
+/// One ERAM point out, as <see cref="AircraftDto.EramPointouts"/> lists it: the initiating and the receiving sector, whether the
+/// receiver acknowledged it, and whether it was R-side cleared.
+/// </summary>
+public record EramPointoutDto(EramSectorKey From, EramSectorKey To, bool Acknowledged, bool RSideCleared);

@@ -503,4 +503,122 @@ public class ScopeEramTemplateTests
 
     private static ScopeBlockLayout LayOut(AircraftModel ac, ScopeTextMetrics metrics) =>
         DatablockTemplate.Layout(TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EramId)), metrics);
+
+    // YAAT-4061, CRC FdbRenderObject and docs/crc/eram.md "Point Outs": FDB line 0 shows a yellow P while a point out from the
+    // viewer's sector, or one to it not yet acknowledged, is open (and not R-side cleared); a white A when every one shown is from
+    // the viewer's sector and acknowledged; nothing otherwise.
+    private static readonly ScopeViewer Sector44 = new(new Yaat.Sim.ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
+
+    // A point out between two ZOA sectors: pending, acknowledged, or R-side cleared before any acknowledgement.
+    private static EramPointoutDto Pending(string from, string to) => Pointout(from, to, acknowledged: false, rSideCleared: false);
+
+    private static EramPointoutDto Acknowledged(string from, string to) => Pointout(from, to, acknowledged: true, rSideCleared: false);
+
+    private static EramPointoutDto RSideCleared(string from, string to) => Pointout(from, to, acknowledged: false, rSideCleared: true);
+
+    private static EramPointoutDto Pointout(string from, string to, bool acknowledged, bool rSideCleared) =>
+        new(new Yaat.Sim.EramSectorKey("ZOA", from), new Yaat.Sim.EramSectorKey("ZOA", to), acknowledged, rSideCleared);
+
+    private static TrackPresenterInput PointoutInput(string templateId, params EramPointoutDto[] pointouts)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.EramPointouts = pointouts;
+        return ScopeTestAircraft.Input(ac, templateId) with { Display = ScopeTestAircraft.AllDisplay with { Viewer = Sector44 } };
+    }
+
+    private static ScopeField PointoutMark(params EramPointoutDto[] pointouts) =>
+        Assert.Single(TrackPresenter.Present(PointoutInput(ScopeTemplates.EramId, pointouts)).Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark);
+
+    [Fact]
+    public void EramPointoutMark_OutboundPending_IsAYellowP()
+    {
+        ScopeField mark = PointoutMark(Pending("44", "35"));
+
+        Assert.Equal("P", mark.Text);
+        Assert.Equal(ScopeColorToken.EramPointoutPending, mark.Token);
+    }
+
+    [Fact]
+    public void EramPointoutMark_InboundUnacknowledged_IsAYellowP()
+    {
+        ScopeField mark = PointoutMark(Pending("35", "44"));
+
+        Assert.Equal("P", mark.Text);
+        Assert.Equal(ScopeColorToken.EramPointoutPending, mark.Token);
+    }
+
+    [Fact]
+    public void EramPointoutMark_AllOursAndAcknowledged_IsAWhiteA()
+    {
+        ScopeField mark = PointoutMark(Acknowledged("44", "35"), Acknowledged("44", "36"));
+
+        Assert.Equal("A", mark.Text);
+        Assert.Equal(ScopeColorToken.EramPointoutAcknowledged, mark.Token);
+    }
+
+    [Fact]
+    public void EramPointoutMark_OursAcknowledgedBesideOursPending_IsP() =>
+        Assert.Equal("P", PointoutMark(Acknowledged("44", "35"), Pending("44", "36")).Text);
+
+    [Fact]
+    public void EramPointoutMark_InboundAcknowledged_RSideCleared_OrNotOurs_ShowsNothing()
+    {
+        Assert.Equal("", PointoutMark(Acknowledged("35", "44")).Text);
+        Assert.Equal("", PointoutMark(RSideCleared("44", "35")).Text);
+        Assert.Equal("", PointoutMark(RSideCleared("35", "44")).Text);
+        Assert.Equal("", PointoutMark(Pending("35", "36")).Text);
+    }
+
+    [Fact]
+    public void EramPointoutMark_NoPointouts_ShowsNothing_AndTheBlockKeepsItsLayout()
+    {
+        using var font = new SKFont { Size = 12f };
+        using var paint = new SKPaint();
+        var metrics = ScopeTextMetrics.FromStyle(new TextStyle(font, paint));
+
+        TrackPresentation none = TrackPresenter.Present(PointoutInput(ScopeTemplates.EramId));
+        ScopeBlockLayout plain = DatablockTemplate.Layout(none, metrics);
+        ScopeBlockLayout marked = DatablockTemplate.Layout(
+            TrackPresenter.Present(PointoutInput(ScopeTemplates.EramId, Pending("44", "35"))),
+            metrics
+        );
+
+        Assert.Equal("", Assert.Single(none.Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark).Text);
+        Assert.DoesNotContain(plain.Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark);
+        // Line 0 adds no row: line 1 and the block's top and height stay where a block without a point out has them.
+        FieldRect callsign = Assert.Single(plain.Fields, f => f.Slot == ScopeFieldSlot.Callsign);
+        Assert.Equal(callsign.Rect, Assert.Single(marked.Fields, f => f.Slot == ScopeFieldSlot.Callsign).Rect);
+        Assert.Equal(plain.TextBounds, marked.TextBounds);
+        // The P sits one row above line 1, left of the text block at column 0.
+        FieldRect p = Assert.Single(marked.Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark);
+        Assert.Equal("P", p.Text);
+        Assert.Equal(callsign.Rect.Top - metrics.LineHeight, p.Rect.Top, 3);
+        Assert.True(p.Rect.Right <= callsign.Rect.Left, $"P ends at {p.Rect.Right}, the callsign starts at {callsign.Rect.Left}");
+    }
+
+    // YAAT-4061: the block's bounds grow up to hold the line-0 mark, so hit-testing and deconfliction see it.
+    [Fact]
+    public void EramPointoutMark_GrowsTheBoundsUp()
+    {
+        using var font = new SKFont { Size = 12f };
+        using var paint = new SKPaint();
+        var metrics = ScopeTextMetrics.FromStyle(new TextStyle(font, paint));
+        ScopeBlockLayout marked = DatablockTemplate.Layout(
+            TrackPresenter.Present(PointoutInput(ScopeTemplates.EramId, Pending("44", "35"))),
+            metrics
+        );
+
+        FieldRect p = Assert.Single(marked.Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark);
+        Assert.True(marked.Bounds.Top <= p.Rect.Top - ScopeTemplates.Eram.Padding, $"bounds top {marked.Bounds.Top}, P top {p.Rect.Top}");
+    }
+
+    [Fact]
+    public void StarsPresentation_HasNoEramPointoutMark_AndItsTemplateNoLine0()
+    {
+        TrackPresentation p = TrackPresenter.Present(PointoutInput(ScopeTemplates.StarsId, Pending("44", "35")));
+
+        Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.EramPointoutMark);
+        Assert.DoesNotContain(ScopeTemplates.Stars.Lines.SelectMany(l => l.Slots), s => s.Slot == ScopeFieldSlot.EramPointoutMark);
+        Assert.Null(ScopeTemplates.Stars.Column0);
+    }
 }

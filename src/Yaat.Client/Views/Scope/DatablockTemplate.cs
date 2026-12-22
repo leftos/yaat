@@ -49,7 +49,8 @@ public sealed record ScopeBlockLayout(SKRect Bounds, IReadOnlyList<FieldRect> Fi
 /// <para>
 /// A field takes part when it has text, or when its slot is reserved or the block is blanked whole
 /// (<see cref="TrackPresentation.BlankedWhole"/>) and its stable text is non-empty; such a field is measured on its stable
-/// text, so neither its rect nor the block bounds change between flash phases. A line takes a row when one of its fields takes part, or when the template always shows it.
+/// text, so neither its rect nor the block bounds change between flash phases. A line takes a row when one of its fields takes
+/// part, or when the template always shows it.
 /// </para>
 /// </summary>
 public static class DatablockTemplate
@@ -109,9 +110,10 @@ public static class DatablockTemplate
             return new ScopeBlockLayout(bounds, rects, bounds);
         }
 
-        SKRect column0 = LayColumn0(marks, metrics, new Column0Fields(bySlot, presentation.BlankedWhole), rects, insertedRows);
+        (SKRect column0, SKRect line0) = LayColumn0(marks, metrics, new Column0Fields(bySlot, presentation.BlankedWhole), rects, insertedRows);
         SKRect? vciCell = VciCellOf(marks, metrics, bySlot, insertedRows);
-        return new ScopeBlockLayout(Widen(bounds, column0, template.Padding), rects, bounds, vciCell);
+        SKRect widened = Widen(Widen(bounds, column0, template.Padding), line0, template.Padding);
+        return new ScopeBlockLayout(widened, rects, bounds, vciCell);
     }
 
     /// <summary>
@@ -146,11 +148,12 @@ public static class DatablockTemplate
         (level == ScopeBlockLevel.Dwell) && (template.DwellLines is not null) && !template.Lines.Contains(line);
 
     /// <summary>
-    /// Adds a rect for each column-0 mark with text, or with stable text when the block is blanked whole, right-aligned <see cref="ColumnGap"/> left of the text block on its row,
-    /// and returns the extent of the marks with stable text; <see cref="SKRect.Empty"/> when none shows. A mark stays beside the line it belongs
-    /// to: each dwell-only row laid at or above its row (<paramref name="insertedRows"/>, 1-based) moves it down one row.
+    /// Adds a rect for each column-0 mark with text, or with stable text when the block is blanked whole, right-aligned
+    /// <see cref="ColumnGap"/> left of the text block on its row, and returns the extent of the marks with stable text, the row-0
+    /// (ERAM line-0) marks' apart; each <see cref="SKRect.Empty"/> when none shows. A mark stays beside the line it belongs to:
+    /// each dwell-only row laid at or above its row (<paramref name="insertedRows"/>, 1-based) moves it down one row.
     /// </summary>
-    private static SKRect LayColumn0(
+    private static (SKRect Rows, SKRect Line0) LayColumn0(
         IReadOnlyList<ScopeColumn0Mark> marks,
         ScopeTextMetrics metrics,
         Column0Fields fields,
@@ -159,6 +162,7 @@ public static class DatablockTemplate
     )
     {
         SKRect extent = SKRect.Empty;
+        SKRect line0 = SKRect.Empty;
         foreach (ScopeColumn0Mark mark in marks)
         {
             if (!fields.BySlot.TryGetValue(mark.Slot, out ScopeField? field))
@@ -180,19 +184,33 @@ public static class DatablockTemplate
                 // A mark lit only for the moment (the VCI hover preview) is drawn but widens no bounds.
                 continue;
             }
-            extent = extent.IsEmpty ? rect : SKRect.Union(extent, rect);
+            if (mark.Row == 0)
+            {
+                line0 = UnionOf(line0, rect);
+            }
+            else
+            {
+                extent = UnionOf(extent, rect);
+            }
         }
-        return extent;
+        return (extent, line0);
     }
 
     /// <summary>
-    /// <paramref name="bounds"/> widened left, and down when the block has fewer rows than a mark's, to hold
-    /// <paramref name="marks"/> with <paramref name="pad"/>; unchanged when no mark shows.
+    /// <paramref name="bounds"/> widened left, up when a mark sits above line 1 (the ERAM line-0 mark), and down when the block
+    /// has fewer rows than a mark's, to hold <paramref name="marks"/> with <paramref name="pad"/>; unchanged when no mark shows.
     /// </summary>
     private static SKRect Widen(SKRect bounds, SKRect marks, float pad) =>
         marks.IsEmpty
             ? bounds
-            : new SKRect(MathF.Min(bounds.Left, marks.Left - pad), bounds.Top, bounds.Right, MathF.Max(bounds.Bottom, marks.Bottom + pad));
+            : new SKRect(
+                MathF.Min(bounds.Left, marks.Left - pad),
+                MathF.Min(bounds.Top, marks.Top - pad),
+                bounds.Right,
+                MathF.Max(bounds.Bottom, marks.Bottom + pad)
+            );
+
+    private static SKRect UnionOf(SKRect extent, SKRect rect) => extent.IsEmpty ? rect : SKRect.Union(extent, rect);
 
     private static List<PlacedField> PresentFields(ScopeTemplateLine line, Dictionary<ScopeFieldSlot, ScopeField> bySlot, bool blankedWhole)
     {
