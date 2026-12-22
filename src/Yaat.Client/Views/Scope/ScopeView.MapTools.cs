@@ -147,7 +147,10 @@ public partial class ScopeView
             case nameof(ScopeViewModel.IsPanZoomLocked):
                 SyncPanZoomLock(vm);
                 break;
-            case nameof(ScopeViewModel.ShowRangeRing) or nameof(ScopeViewModel.RangeRingSizeNm) or nameof(ScopeViewModel.RangeRingCenterShown):
+            case nameof(ScopeViewModel.ShowRangeRing)
+            or nameof(ScopeViewModel.RangeRingSizeNm)
+            or nameof(ScopeViewModel.RangeRingCenterShown)
+            or nameof(ScopeViewModel.ShowsRangeRings):
                 SyncRangeRing(vm);
                 break;
             case nameof(ScopeViewModel.IsPlacingRangeRing):
@@ -165,7 +168,10 @@ public partial class ScopeView
     private void SyncPanZoomLock(ScopeViewModel vm) => Canvas.IsPanZoomEnabled = !vm.IsPanZoomLocked;
 
     private void SyncRangeRing(ScopeViewModel vm) =>
-        Canvas.RangeRing = (vm.ShowRangeRing && (vm.RangeRingCenterShown is { } center)) ? new ScopeRangeRing(center, vm.RangeRingSizeNm) : null;
+        Canvas.RangeRing =
+            (vm.ShowsRangeRings && vm.ShowRangeRing && (vm.RangeRingCenterShown is { } center))
+                ? new ScopeRangeRing(center, vm.RangeRingSizeNm)
+                : null;
 
     // With WX on the overlay always draws: the clock line alone while no weather is loaded. ERAM's declutter level 3 takes the
     // clock line (CRC's time view) off it, leaving the weather lines.

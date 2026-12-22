@@ -263,6 +263,7 @@ public partial class MainViewModel
     {
         ReducedDriRefusal,
         ScopeNoHomeCenter,
+        ScopeRrInEramRefusal,
         "Pref sets are not available",
         "No facility: pref sets need an active position",
         ScopeViewModel.NoActivePrefSetMessage,

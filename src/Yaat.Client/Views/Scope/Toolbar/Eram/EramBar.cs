@@ -131,9 +131,8 @@ public sealed class EramBar : UserControl
             EramButtonType.HistoryFilter => ScopeButtonId.Hist,
             EramButtonType.YaatToolSize => ScopeButtonId.ToolSize,
             EramButtonType.YaatBriteAlerts => ScopeButtonId.BriteAlerts,
-            EramButtonType.YaatBriteRings => ScopeButtonId.BriteRings,
+            EramButtonType.YaatBriteTools => ScopeButtonId.BriteRings,
             EramButtonType.YaatBriteLens => ScopeButtonId.BriteLens,
-            EramButtonType.YaatDisplayRrSize => ScopeButtonId.RrSize,
             _ => null,
         };
 
@@ -188,9 +187,6 @@ public sealed class EramBar : UserControl
             EramButtonType.YaatLensPath => ScopeButtonId.LensPath,
             EramButtonType.YaatLensQueue => ScopeButtonId.LensQueue,
             EramButtonType.YaatLensCheckIn => ScopeButtonId.LensCheckIn,
-            EramButtonType.YaatDisplayRrShow => ScopeButtonId.RrShow,
-            EramButtonType.YaatDisplayRrPlace => ScopeButtonId.RrPlace,
-            EramButtonType.YaatDisplayRrCenter => ScopeButtonId.RrCenter,
             _ => null,
         };
 

@@ -759,7 +759,7 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task YaatBriteRings_StepsTheValueTheClassicRingsSpinnerSteps()
+    public async Task YaatBriteTools_StepsTheValueTheClassicRingsSpinnerSteps()
     {
         await using Opened scope = await OpenAsync();
         ScopeBrightnessGroup rings = ScopeBrightness.FindGroup("rings")!;
@@ -767,38 +767,32 @@ public class EramBarTests : IDisposable
         scope.Scope.RunCommand(ScopeToolbarButtons.BriteCommand("rings", start));
         scope.Click(EramButtonType.YaatMenu);
         scope.Click(EramButtonType.YaatBriteMenu);
+        EramToolbarButton tools = scope.Toolbar.Find(EramButtonType.YaatBriteTools)!;
+        Assert.Equal(("TOOLS", scope.Scope.SpinnerValue(ScopeToolbarButtons.Find(ScopeButtonId.BriteRings)!)), (tools.Line1, tools.Line2));
 
-        scope.Click(EramButtonType.YaatBriteRings, MouseButton.Middle);
+        scope.Click(EramButtonType.YaatBriteTools, MouseButton.Middle);
 
         Assert.Equal(start + rings.Step, rings.Get(scope.Scope.Brightness));
         ScopeButton classic = ScopeToolbarButtons.Find(ScopeButtonId.BriteRings)!;
-        Assert.Equal(scope.Scope.SpinnerValue(classic), scope.Toolbar.Find(EramButtonType.YaatBriteRings)!.Line2);
+        Assert.Equal(scope.Scope.SpinnerValue(classic), scope.Toolbar.Find(EramButtonType.YaatBriteTools)!.Line2);
 
         scope.Scope.StepSpinner(ScopeButtonId.BriteRings, -1);
 
         Assert.Equal(start, rings.Get(scope.Scope.Brightness));
-        Assert.Equal(scope.Scope.SpinnerValue(classic), scope.Toolbar.Find(EramButtonType.YaatBriteRings)!.Line2);
+        Assert.Equal(scope.Scope.SpinnerValue(classic), scope.Toolbar.Find(EramButtonType.YaatBriteTools)!.Line2);
     }
 
     [AvaloniaFact]
-    public async Task YaatDisplayRrShow_TogglesTheRangeRings_AsTheClassicRrShowDoes()
+    public async Task YaatDisplay_HoldsNoRangeRingItems()
     {
         await using Opened scope = await OpenAsync();
-        ScopeButton classic = ScopeToolbarButtons.Find(ScopeButtonId.RrShow)!;
-        bool before = scope.Scope.ShowRangeRing;
         scope.Click(EramButtonType.YaatMenu);
         scope.Click(EramButtonType.YaatDisplayMenu);
 
-        scope.Click(EramButtonType.YaatDisplayRrShow);
+        EramToolbarButton[] display = [.. scope.Toolbar.MenuButtons.Skip(EramMenus.Yaat.Count)];
 
-        Assert.Equal(!before, scope.Scope.ShowRangeRing);
-        Assert.Equal(!before, scope.Scope.IsActive(classic));
-        Assert.Equal(!before, scope.Toolbar.Find(EramButtonType.YaatDisplayRrShow)!.IsOn);
-
-        scope.Scope.Press(classic);
-
-        Assert.Equal(before, scope.Scope.ShowRangeRing);
-        Assert.Equal(before, scope.Toolbar.Find(EramButtonType.YaatDisplayRrShow)!.IsOn);
+        Assert.Equal(["FIX", "LOCK", "DCNF", "OFF CNTR"], display.Select(button => $"{button.Line1} {button.Line2}".Trim()));
+        Assert.DoesNotContain(scope.Toolbar.MenuButtons, button => button.Line1.Contains("RR", StringComparison.Ordinal));
     }
 
     [AvaloniaTheory]

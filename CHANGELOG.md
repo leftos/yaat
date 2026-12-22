@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The Radar's ERAM profile no longer draws range rings or offers range-ring controls, and its BRITE RINGS item now reads TOOLS.
 - Commands with an altitude below 1,000 ft, such as CM 005 or EXP 0550, now echo and replay at that altitude.
 - A go-around refused beside a climb suggests a form that keeps the go-around's own heading, pattern or missed approach.
 - With Run scenario strip moves off, the terminal says each scenario strip move it skipped.

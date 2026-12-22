@@ -575,23 +575,14 @@ public enum EramButtonType
     /// <summary>The BRITE item ALERTS, which steps the alerts' brightness as the classic ALERTS spinner does; YAAT's own.</summary>
     YaatBriteAlerts,
 
-    /// <summary>The BRITE item RINGS, which steps the range rings' brightness as the classic RINGS spinner does; YAAT's own.</summary>
-    YaatBriteRings,
+    /// <summary>
+    /// The BRITE item TOOLS, which steps the J-rings', cones', DRI and ATPA cones' brightness as the classic RINGS spinner
+    /// does; YAAT's own.
+    /// </summary>
+    YaatBriteTools,
 
     /// <summary>The BRITE item LENS, which steps the pilot lens' brightness as the classic LENS spinner does; YAAT's own.</summary>
     YaatBriteLens,
-
-    /// <summary>The DISPLAY item RR SHOW, which toggles the range rings as the classic RR tray's SHOW does; YAAT's own.</summary>
-    YaatDisplayRrShow,
-
-    /// <summary>The DISPLAY item PLACE RR, which places the range rings' centre as the classic PLACE RR does; YAAT's own.</summary>
-    YaatDisplayRrPlace,
-
-    /// <summary>The DISPLAY item RR SIZE, which steps the range rings' spacing as the classic RR tray's SIZE does; YAAT's own.</summary>
-    YaatDisplayRrSize,
-
-    /// <summary>The DISPLAY item RR CNTR, which centres the range rings as the classic RR CNTR does; YAAT's own.</summary>
-    YaatDisplayRrCenter,
 }
 
 /// <summary>The two text lines CRC draws on an ERAM toolbar button, and the buttons YAAT has a feature for.</summary>
@@ -753,12 +744,8 @@ public static class EramButtonTypeExtensions
             EramButtonType.YaatLensQueue => ("QUEUE", ""),
             EramButtonType.YaatLensCheckIn => ("CHECKIN", ""),
             EramButtonType.YaatBriteAlerts => ("ALERTS", ""),
-            EramButtonType.YaatBriteRings => ("RINGS", ""),
+            EramButtonType.YaatBriteTools => ("TOOLS", ""),
             EramButtonType.YaatBriteLens => ("LENS", ""),
-            EramButtonType.YaatDisplayRrShow => ("RR", "SHOW"),
-            EramButtonType.YaatDisplayRrPlace => ("PLACE", "RR"),
-            EramButtonType.YaatDisplayRrSize => ("RR", "SIZE"),
-            EramButtonType.YaatDisplayRrCenter => ("RR", "CNTR"),
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ("", ""),
             EramButtonType.MapBcg1 or EramButtonType.MapBcg2 => ("", ""),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not an ERAM toolbar button"),
@@ -804,9 +791,9 @@ public static class EramButtonTypeExtensions
 
     /// <summary>
     /// Whether the button is YAAT's own rather than ERAM's: HIDE TOOLBAR, SHOW TOOLBAR and the YAAT menu's buttons, from
-    /// <see cref="EramButtonType.YaatMenu"/> to <see cref="EramButtonType.YaatDisplayRrCenter"/>.
+    /// <see cref="EramButtonType.YaatMenu"/> to <see cref="EramButtonType.YaatBriteLens"/>.
     /// </summary>
     /// <param name="type">The button asked about.</param>
     public static bool IsYaat(this EramButtonType type) =>
-        type is EramButtonType.HideToolbar or EramButtonType.ShowToolbar or (>= EramButtonType.YaatMenu and <= EramButtonType.YaatDisplayRrCenter);
+        type is EramButtonType.HideToolbar or EramButtonType.ShowToolbar or (>= EramButtonType.YaatMenu and <= EramButtonType.YaatBriteLens);
 }

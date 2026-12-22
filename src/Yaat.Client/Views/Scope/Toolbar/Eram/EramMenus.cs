@@ -183,20 +183,10 @@ public static class EramMenus
         );
 
     /// <summary>
-    /// The YAAT menu's DISPLAY: the classic DISPLAY tray but WX, which ATC TOOLS holds, then the classic RR tray, as ERAM has
-    /// no range-ring control of its own; two rows column by column.
+    /// The YAAT menu's DISPLAY: the classic DISPLAY tray but WX, which ATC TOOLS holds; two rows column by column.
     /// </summary>
     public static IReadOnlyList<EramMenuButton> YaatDisplay { get; } =
-        TwoRows(
-            EramButtonType.YaatDisplayFix,
-            EramButtonType.YaatDisplayLock,
-            EramButtonType.YaatDisplayDcnf,
-            EramButtonType.YaatDisplayOffCntr,
-            EramButtonType.YaatDisplayRrShow,
-            EramButtonType.YaatDisplayRrPlace,
-            EramButtonType.YaatDisplayRrSize,
-            EramButtonType.YaatDisplayRrCenter
-        );
+        TwoRows(EramButtonType.YaatDisplayFix, EramButtonType.YaatDisplayLock, EramButtonType.YaatDisplayDcnf, EramButtonType.YaatDisplayOffCntr);
 
     /// <summary>
     /// The YAAT menu's DB: the classic DB tray but 4TH LINE, which DB FIELDS' DEST and TYPE press, and CHAR, which FONT's FDB
@@ -219,11 +209,11 @@ public static class EramMenus
         TwoRows(EramButtonType.YaatLensOn, EramButtonType.YaatLensPath, EramButtonType.YaatLensQueue, EramButtonType.YaatLensCheckIn);
 
     /// <summary>
-    /// The YAAT menu's BRITE: the classic BRITE tray's ALERTS, RINGS and LENS, which ERAM's BRIGHT has no group for, two rows
-    /// column by column.
+    /// The YAAT menu's BRITE: the classic BRITE tray's ALERTS, TOOLS (the classic RINGS spinner) and LENS, which ERAM's BRIGHT
+    /// has no group for, two rows column by column.
     /// </summary>
     public static IReadOnlyList<EramMenuButton> YaatBrite { get; } =
-        TwoRows(EramButtonType.YaatBriteAlerts, EramButtonType.YaatBriteRings, EramButtonType.YaatBriteLens);
+        TwoRows(EramButtonType.YaatBriteAlerts, EramButtonType.YaatBriteTools, EramButtonType.YaatBriteLens);
 
     /// <summary>
     /// The fixed buttons of the menu <paramref name="menu"/> opens, or null for a menu whose buttons follow the Scope

@@ -11,6 +11,7 @@ using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
@@ -22,7 +23,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// tray holds SHOW, PLACE RR (the next map click places the centre), SIZE (2, 5, 10, 15, 20) and RR CNTR; Esc cancels an
 /// armed PLACE RR, and arming the Rings tool disarms it; the armed press lands on a datablock or a symbol ahead of the block
 /// drag; a reseed and a late recentre of the map source put the ring back on the home centre, and a set applied while the
-/// scope waits for the map source keeps its ring after the seed; the ring is kept in a pref set.
+/// scope waits for the map source keeps its ring after the seed; the ring is kept in a pref set. An ERAM Scope draws no
+/// ring and refuses <c>.scope rr</c>, keeping the saved ring settings and drawing it again under STARS or Mixed.
 /// </summary>
 public class ScopeRangeRingTests
 {
@@ -409,6 +411,115 @@ public class ScopeRangeRingTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Stars, true)]
+    [InlineData(ScopeProfileKind.Mixed, true)]
+    [InlineData(ScopeProfileKind.Eram, false)]
+    public void TheCanvasRing_DrawsOnEveryProfileButEram(ScopeProfileKind profile, bool drawn)
+    {
+        (ScopeViewModel scope, ScopeView view, Window window) = ShowScopeAs(profile);
+        try
+        {
+            Assert.True(scope.ShowRangeRing);
+
+            Assert.Equal(drawn ? new ScopeRangeRing(new LatLon(HomeLat, HomeLon), 5) : null, view.Canvas.RangeRing);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SwitchingFromEramToStars_DrawsTheSavedRingAgain()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window) = ShowScopeAs(ScopeProfileKind.Eram);
+        try
+        {
+            scope.RangeRingSizeNm = 10;
+            scope.PlaceRangeRing(new LatLon(37.5, -122.1));
+            Assert.Null(view.Canvas.RangeRing);
+
+            scope.Main.PickScopeProfileByHand(ScopeProfileKind.Mixed);
+            Settle(window);
+            Assert.Equal(new ScopeRangeRing(new LatLon(37.5, -122.1), 10), view.Canvas.RangeRing);
+
+            scope.Main.PickScopeProfileByHand(ScopeProfileKind.Eram);
+            Settle(window);
+            Assert.Null(view.Canvas.RangeRing);
+
+            scope.Main.PickScopeProfileByHand(ScopeProfileKind.Stars);
+            Settle(window);
+            Assert.Equal(new ScopeRangeRing(new LatLon(37.5, -122.1), 10), view.Canvas.RangeRing);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void EnteringEram_ClearsAnArmedPlaceRr()
+    {
+        (ScopeViewModel scope, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            scope.Main.RunScopeCommand(".scope rr place");
+            Settle(window);
+            Assert.True(scope.IsPlacingRangeRing);
+            Assert.True(view.Canvas.IsPlacingRangeRing);
+
+            scope.Main.PickScopeProfileByHand(ScopeProfileKind.Eram);
+            Settle(window);
+
+            Assert.False(scope.IsPlacingRangeRing);
+            Assert.False(view.Canvas.IsPlacingRangeRing);
+            Assert.True(scope.ShowRangeRing);
+            Assert.Null(view.Canvas.RangeRing);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RrVerbs_InEramMode_AreRefused_AndChangeNothing()
+    {
+        const string refusal = "Range rings are not available in ERAM mode";
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.PickScopeProfileByHand(ScopeProfileKind.Eram);
+            scope.RangeRingSizeNm = 10;
+            scope.PlaceRangeRing(new LatLon(37.5, -122.1));
+
+            foreach (string command in new[] { ".scope rr off", ".scope rr on", ".scope rr size 15", ".scope rr center", ".scope rr place" })
+            {
+                main.RunScopeCommand(command);
+                Assert.Equal(refusal, main.StatusText);
+
+                var sink = new RefusalSink();
+                await main.SendTextAsync(command, sink, main.Preferences.CommandScheme);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal([refusal], sink.Errors);
+                Assert.Empty(sink.Statuses);
+            }
+
+            Assert.False(scope.IsPlacingRangeRing);
+            Assert.True(scope.ShowRangeRing);
+            Assert.Equal(10, scope.RangeRingSizeNm);
+            Assert.Equal(new LatLon(37.5, -122.1), scope.RangeRingCenter);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void ThePlacedRingAndWx_AreKeptInAPrefSet_DefaultMapToolsTakesTheDefaults()
     {
@@ -446,9 +557,17 @@ public class ScopeRangeRingTests
         return (main, scope);
     }
 
-    private static (ScopeViewModel Scope, ScopeView View, Window Window) ShowScope()
+    private static (ScopeViewModel Scope, ScopeView View, Window Window) ShowScope() => ShowInWindow(SeededScope().Scope);
+
+    private static (ScopeViewModel Scope, ScopeView View, Window Window) ShowScopeAs(ScopeProfileKind profile)
     {
-        (_, ScopeViewModel scope) = SeededScope();
+        (MainViewModel main, ScopeViewModel scope) = SeededScope();
+        main.PickScopeProfileByHand(profile);
+        return ShowInWindow(scope);
+    }
+
+    private static (ScopeViewModel Scope, ScopeView View, Window Window) ShowInWindow(ScopeViewModel scope)
+    {
         var view = new ScopeView { DataContext = scope };
         var window = new Window
         {
@@ -527,5 +646,23 @@ public class ScopeRangeRingTests
     {
         FieldRect field = Assert.Single(view.Canvas.CurrentFrame.Tracks).Block.Fields.First(f => f.Slot == slot);
         return new Point(field.Rect.MidX, field.Rect.MidY);
+    }
+
+    /// <summary>Records what a send reports: a refusal must arrive as an error, never a status.</summary>
+    private sealed class RefusalSink : ICommandTextSink
+    {
+        public List<string> Statuses { get; } = [];
+
+        public List<string> Errors { get; } = [];
+
+        public void ReportStatus(string status) => Statuses.Add(status);
+
+        public void ReportError(string message) => Errors.Add(message);
+
+        public void ClearInput() { }
+
+        public void AddHistory(string callsign, string command) { }
+
+        public void AddWarning(string message) { }
     }
 }

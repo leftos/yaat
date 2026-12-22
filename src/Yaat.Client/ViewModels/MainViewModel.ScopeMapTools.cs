@@ -20,6 +20,8 @@ public partial class MainViewModel
 
     private const string ScopeRrUsage = "Usage: .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20>";
 
+    internal const string ScopeRrInEramRefusal = "Range rings are not available in ERAM mode";
+
     private const string ScopeWxUsage = "Usage: .scope wx <on|off>";
 
     private const string ScopeDcnfUsage = "Usage: .scope dcnf <off|snap|free>";
@@ -181,14 +183,24 @@ public partial class MainViewModel
         return $"Radar DCNF {ScopeDeconfliction.NameOf(mode).ToUpperInvariant()}";
     }
 
-    /// <summary><c>.scope rr on|off|place|center</c> and <c>.scope rr size 2|5|10|15|20</c>: the range ring.</summary>
-    private static string SetScopeRr(ScopeViewModel scope, string[] parts) =>
-        parts.Length switch
+    /// <summary>
+    /// <c>.scope rr on|off|place|center</c> and <c>.scope rr size 2|5|10|15|20</c>: the range ring; refused under ERAM,
+    /// which has no range rings, changing nothing.
+    /// </summary>
+    private static string SetScopeRr(ScopeViewModel scope, string[] parts)
+    {
+        if (!scope.ShowsRangeRings)
+        {
+            return ScopeRrInEramRefusal;
+        }
+
+        return parts.Length switch
         {
             3 => RunScopeRrAction(scope, parts[2]),
             4 when string.Equals(parts[2], "size", StringComparison.OrdinalIgnoreCase) => SetScopeRrSize(scope, parts[3]),
             _ => ScopeRrUsage,
         };
+    }
 
     /// <summary>
     /// <c>.scope rr on|off</c> turns the ring on or off, <c>place</c> arms PLACE RR and <c>center</c> returns the ring to the

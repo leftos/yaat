@@ -12,7 +12,7 @@ public static class ScopeButtonTips
     public const string YaatOpener = "Opens YAAT-only controls that are not on a real STARS or ERAM scope.";
 
     /// <summary>The tooltip of the ERAM YAAT menu's BRITE, which holds the YAAT-only brightness controls.</summary>
-    private const string YaatBrite = "Opens brightness controls for YAAT's alerts, rings and pilot lens.";
+    private const string YaatBrite = "Opens brightness controls for YAAT's alerts, tools and pilot lens.";
 
     private static readonly Dictionary<ScopeButtonId, string> TextsById = new()
     {

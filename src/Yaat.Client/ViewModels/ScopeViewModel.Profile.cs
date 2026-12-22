@@ -24,6 +24,13 @@ public sealed partial class ScopeViewModel
     [ObservableProperty]
     private ScopeDatablockKind _datablockKind;
 
+    /// <summary>
+    /// Whether the scope draws its range ring (<see cref="ShowRangeRing"/>, <see cref="RangeRingSizeNm"/> and
+    /// <see cref="RangeRingCenter"/>); false under the ERAM profile, which has no range rings, while the saved settings stay
+    /// and draw again under STARS or Mixed.
+    /// </summary>
+    public bool ShowsRangeRings => ProfileKind != ScopeProfileKind.Eram;
+
     /// <summary>The bar the scope shows, picked from <see cref="ProfileKind"/>.</summary>
     [ObservableProperty]
     private ScopeBarKind _barKind = ScopeBarKind.Stars;
@@ -104,6 +111,13 @@ public sealed partial class ScopeViewModel
         EntryCaret = EntryText.Length;
         OnPropertyChanged(nameof(TemplateId));
         OnPropertyChanged(nameof(SymbolTemplateId));
+        OnPropertyChanged(nameof(ShowsRangeRings));
+
+        // ERAM has no range rings, so an armed PLACE RR has nothing to place.
+        if (newValue == ScopeProfileKind.Eram)
+        {
+            IsPlacingRangeRing = false;
+        }
 
         // The declutter level hides the CRR view on the ERAM layout only.
         SyncViewCollections();
