@@ -150,7 +150,6 @@
 - [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
   - [ ] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
 - [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
-- [/] YAAT-4055 Seed the ERAM Radar's range and centre from ERAM defaults, not the STARS area · release vNext
 - [ ] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext
 - [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
 - [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
