@@ -149,7 +149,6 @@
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
 - [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
   - [ ] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
-- [/] YAAT-4053 Split ERAM paired and unpaired target and history brightness, and wire the remaining BRIGHT controls with CRC's defaults · release vNext
 - [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
 - [ ] YAAT-4055 Seed the ERAM Radar's range and centre from ERAM defaults, not the STARS area · release vNext
 - [ ] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext
