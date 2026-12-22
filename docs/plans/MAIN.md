@@ -140,6 +140,11 @@
 - [ ] YAAT-2632 Scope STARS: MF D: flight-plan digest, slewed coordinates, consolidation display
 
 ### No milestone
+- [ ] YAAT-4044 ERAM profile doesn't load ERAM GeoMaps (GEOMAP menu lists the FAT video maps instead) · release vNext
+  - [/] YAAT-4045 Read ERAM GeoMaps from the ARTCC config and send a centre position its GeoMaps · release vNext
+  - [ ] YAAT-4046 Show a centre position's ERAM GeoMaps in the Radar's GEOMAP menu, one at a time · release vNext
+  - [ ] YAAT-4047 Filter ERAM GeoMap features by the GeoMap's filter buttons and BCG groups · release vNext
+  - [ ] YAAT-4048 Add MR, the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 
@@ -572,7 +577,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (11/34 done)
+### 1 Defects (12/35 done)
 - [ ] YAAT-3889 Server rooms/hub: a rewind leaves the held-departures rundown and active timers stale on clients — BroadcastRundown/TimersIfChanged latch during the suppressed reconstruction and ResyncEngineStateAsync never re-pushes them
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-649 Rebuild the server's ERAM disconnect coasts from the Sim after a rewind or reload
@@ -650,6 +655,7 @@
 - [ ] YAAT-3713 Treat a no-TCP student as signed in outside the coordination flyouts (MenuSession.Acting, SSA, AS combo)
 - [ ] YAAT-3715 AS and scenario load give a no-TCP tower student different position configs
 - [ ] YAAT-3804 Read a digit-sector TCP such as NCT 95 as a handoff in a STARS implied entry
+- [ ] YAAT-4049 Share the OpenPositions controller-list test fixture between the 3800 and 4042 handoff-string tests
 
 ## Server: coordination, auto-accept and auto-track
 
@@ -1465,7 +1471,7 @@
 - [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
-### 2 Refinements and rulings (8/41 done)
+### 2 Refinements and rulings (9/41 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1490,7 +1496,6 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext+1
-  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext+1
   - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext+1
   - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext+1
   - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext+1
@@ -1617,7 +1622,6 @@
 - [ ] YAAT-1505 Snapshot pending pilot traffic and field lookouts so a rewind keeps them
 - [ ] YAAT-2349 Carry the recording's student position in RewindResultDto so a recording load replaces the old position
 - [ ] YAAT-3475 CFR departure reads DateTime.UtcNow inside Yaat.Sim (ActionArms): use the session clock
-- [ ] YAAT-4034 Echo a student's CRC track actions in the terminal so replay shows their bubbles · release vNext
 - [ ] YAAT-4035 Replay bubbles: another member's forward seek flashes bubbles for every skipped command
 
 ## Live traffic
@@ -1742,9 +1746,8 @@
 ### 1 Defects (1/2 done)
 - [ ] YAAT-3870 Direct to flyout lists a made-up arc or pattern point and drops the fixes behind it
 
-### 2 Refinements and rulings (0/2 done)
+### 2 Refinements and rulings (1/2 done)
 - [ ] YAAT-3987 Let the Takeoff flyout send an ODP heading a climb gradient opens
-- [/] YAAT-4010 Offer the Radar's Draw route as a quick command for VFR aircraft · release vNext
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -2120,12 +2123,12 @@
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
-- [/] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext
 - [ ] YAAT-3954 Split FavoritesBarView's favorite drag handlers under the complexity limit
 - [ ] YAAT-3971 Spacing report: wake on the parallels, a heavy-type fallback, and an established-on-final filter
-- [ ] YAAT-4032 Refuse an LA above the aircraft's ceiling when a queued or conditional block is issued
 - [ ] YAAT-4036 Split CommandParser.ParseForceDirectTo under the length and complexity limits
 - [ ] YAAT-4037 CTOPP hover altitude canonical text reads back 100 times too high below 1,000 ft
+- [ ] YAAT-4039 Log a failed fire-and-forget terminal broadcast on the server
+- [ ] YAAT-4040 Write a pattern go-around's altitude in its command text (GA MRT 030 replays as GA MRT)
 
 ## Design files
 
