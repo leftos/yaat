@@ -141,7 +141,6 @@
 
 ### No milestone
 - [ ] YAAT-4044 ERAM profile doesn't load ERAM GeoMaps (GEOMAP menu lists the FAT video maps instead) · release vNext
-  - [/] YAAT-4046 Draw a centre position's current ERAM GeoMap on the Radar and switch it with MR · release vNext
   - [ ] YAAT-4047 Filter ERAM GeoMap features by the GeoMap's filter buttons and BCG groups · release vNext
   - [ ] YAAT-4048 Add the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
