@@ -45,6 +45,9 @@ public sealed record ScopeAlertOptions(
 /// The "STARS field menus" setting: a STARS block's altitude, speed, beacon and line-3 fields open pick menus; off, they are
 /// inert and a click on them only selects.
 /// </param>
+/// <param name="EramSatComm">
+/// The ERAM DB FIELDS menu's SAT COMM: an ERAM block draws the SatComm star right of a satcom-equipped flight's callsign.
+/// </param>
 /// <param name="BeaconReadout">
 /// The STARS beacon code readout is held (F1): a STARS block shows the beacon code in place of the callsign, and an associated
 /// track's block draws Full.
@@ -62,6 +65,7 @@ public sealed record ScopeDisplayOptions(
     bool EramLine4Type,
     bool EramLine4Destination,
     bool StarsFieldMenus,
+    bool EramSatComm,
     bool BeaconReadout = false
 );
 
@@ -803,7 +807,7 @@ public static class TrackPresenter
         ScopeColorToken typeToken = typeMismatch ? ScopeColorToken.TypeMismatch : ScopeColorToken.Default;
         return
         [
-            .. CallsignFields(input),
+            .. CallsignFields(input, VfrMarkField(ac)),
             Steady(ScopeFieldSlot.PointoutMark, PendingPointoutMark(ac), ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Altitude, AltitudeHundreds(ac), MvaToken(input.Mva)),
             Steady(ScopeFieldSlot.GroundSpeed, GroundSpeedTens(ac), ScopeColorToken.Default),
@@ -821,19 +825,30 @@ public static class TrackPresenter
         ];
     }
 
-    // Line 1's callsign, its VFR mark and the student-level marker, as the STARS and ERAM full blocks draw them.
-    private static ScopeField[] CallsignFields(TrackPresenterInput input)
+    // Line 1's callsign, the template's star mark and the student-level marker, as the STARS and ERAM full blocks draw them.
+    private static ScopeField[] CallsignFields(TrackPresenterInput input, ScopeField mark)
     {
         AircraftModel ac = input.Aircraft;
-        bool isVfr = ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase);
         string levelMark = input.Display.MarkStudentLevel ? DatablockText.StudentLevelMarker(ac.StudentDatablockLevel) : "";
         return
         [
             Steady(ScopeFieldSlot.Callsign, StarsCallsignText(input), ScopeColorToken.Default),
-            Steady(ScopeFieldSlot.VfrMark, isVfr ? "*" : "", ScopeColorToken.Default),
+            mark,
             Steady(ScopeFieldSlot.StudentLevelMark, levelMark, ScopeColorToken.Default),
         ];
     }
+
+    // The STARS star after a VFR callsign.
+    private static ScopeField VfrMarkField(AircraftModel ac) =>
+        Steady(ScopeFieldSlot.VfrMark, ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase) ? "*" : "", ScopeColorToken.Default);
+
+    // The ERAM SatComm star (CRC FdbRenderObject): a satcom-equipped flight while DB FIELDS > SAT COMM shows it.
+    private static ScopeField SatCommMarkField(TrackPresenterInput input) =>
+        Steady(
+            ScopeFieldSlot.SatCommMark,
+            (input.Display.EramSatComm && EramSatComm.IsEquipped(input.Aircraft.IcaoEquipmentCodes)) ? "*" : "",
+            ScopeColorToken.Default
+        );
 
     /// <summary>
     /// The ERAM template's fields, as CRC's <c>FdbRenderObject</c> draws them: line 1 the callsign; line 2 Field B and
@@ -843,7 +858,7 @@ public static class TrackPresenter
     private static List<ScopeField> EramFields(TrackPresenterInput input)
     {
         var eramAltitude = EramAltitudeInput.From(input.Aircraft);
-        List<ScopeField> fields = [.. CallsignFields(input), EramAltitudeField(eramAltitude), MismatchField(eramAltitude)];
+        List<ScopeField> fields = [.. CallsignFields(input, SatCommMarkField(input)), EramAltitudeField(eramAltitude), MismatchField(eramAltitude)];
         fields.AddRange(EramLine3Fields(input));
         fields.AddRange(EramLine4Fields(input));
         fields.AddRange(EramColumn0Fields(input));

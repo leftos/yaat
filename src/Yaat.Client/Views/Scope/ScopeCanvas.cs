@@ -1535,7 +1535,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     /// <summary>
     /// The display hints from the preferences; line 4's type and destination fallback from the DB settings' 4TH LINE, the type also
-    /// while the ERAM type readout is held; the STARS beacon code readout while it is held.
+    /// while the ERAM type readout is held; the STARS beacon code readout while it is held; the SatComm star from SAT COMM.
     /// </summary>
     private ScopeDisplayOptions BuildDisplayOptions(ScopePalette palette)
     {
@@ -1554,6 +1554,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             EramLine4Type: line4 || IsTypeReadoutHeld,
             EramLine4Destination: line4,
             StarsFieldMenus: prefs?.ScopeStarsFieldMenus ?? false,
+            EramSatComm: DbSettings?.SatComm ?? false,
             BeaconReadout: IsBeaconReadoutHeld
         );
     }

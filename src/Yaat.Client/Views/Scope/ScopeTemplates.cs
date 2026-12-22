@@ -142,8 +142,9 @@ public static class ScopeTemplates
     );
 
     /// <summary>
-    /// The ERAM datablock: line 1 as STARS but the pending point-out's <c>PO</c>; line 2 the ERAM altitude (Field B, its
-    /// character 4 and Field C) and the altitude-mismatch cell flush after it, and nothing else; line 3 the CID, then Field E
+    /// The ERAM datablock: line 1 as STARS but the pending point-out's <c>PO</c>, with the SatComm star in place of the VFR
+    /// star; line 2 the ERAM altitude (Field B, its character 4 and Field C) and the altitude-mismatch cell flush after it,
+    /// and nothing else; line 3 the CID, then Field E
     /// flush after it (a special status text, or else the airport letter and ground speed in the ground-speed slot), then the
     /// HSF indicator; line 4 one of the HSF free text, the HSF heading and speed tokens (a blank pad before a speed shown
     /// alone), or the type/destination fallback; then the ModeC, warning, conflict and note lines. Column 0 holds the VCI mark
@@ -163,7 +164,7 @@ public static class ScopeTemplates
                 Line(
                     true,
                     Steady(ScopeFieldSlot.Callsign),
-                    new ScopeSlotPlacement(ScopeFieldSlot.VfrMark, "", false),
+                    new ScopeSlotPlacement(ScopeFieldSlot.SatCommMark, "", false),
                     new ScopeSlotPlacement(ScopeFieldSlot.StudentLevelMark, "", false)
                 ),
                 Line(true, Steady(ScopeFieldSlot.EramAltitude), new ScopeSlotPlacement(ScopeFieldSlot.AltitudeMismatch, "", false)),

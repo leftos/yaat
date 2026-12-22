@@ -113,7 +113,8 @@ public sealed partial class ScopeViewModel
                 DbSettings.AtpaAlertCones,
                 DbSettings.AtpaMonitorCones,
                 DbSettings.EramCaRing,
-                DbSettings.CharSize
+                DbSettings.CharSize,
+                DbSettings.SatComm
             ),
             Maps = CaptureMaps(),
             OpenViews = [.. OpenViews],
@@ -403,7 +404,7 @@ public sealed partial class ScopeViewModel
             );
         }
 
-        DbSettings = new ScopeDbSettings(db.Line4, db.HoverDwell, db.Atpa, db.AtpaAlertCones, db.AtpaMonitorCones, db.EramCaRing, size);
+        DbSettings = new ScopeDbSettings(db.Line4, db.HoverDwell, db.Atpa, db.AtpaAlertCones, db.AtpaMonitorCones, db.EramCaRing, size, db.SatComm);
     }
 
     private void ApplyRange(double rangeNm)

@@ -64,7 +64,7 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Whether <paramref name="item"/> names a DB on/off item (<c>4thline</c>, <c>dwell</c>, <c>atpa</c>, <c>alertcones</c>,
-    /// <c>monitorcones</c>, <c>caring</c>; lowercase).
+    /// <c>monitorcones</c>, <c>caring</c>, <c>satcomm</c>; lowercase).
     /// </summary>
     public static bool IsDbToggleItem(string item) =>
         item
@@ -73,7 +73,8 @@ public sealed partial class ScopeViewModel
                 or ScopeToolbarButtons.DbAtpaItem
                 or ScopeToolbarButtons.DbAtpaAlertConesItem
                 or ScopeToolbarButtons.DbAtpaMonitorConesItem
-                or ScopeToolbarButtons.DbCaRingItem;
+                or ScopeToolbarButtons.DbCaRingItem
+                or ScopeToolbarButtons.DbSatCommItem;
 
     /// <summary>
     /// Sets the BRITE group named <paramref name="group"/> (case-insensitive) to <paramref name="value"/>, as
@@ -134,6 +135,7 @@ public sealed partial class ScopeViewModel
             ScopeToolbarButtons.DbAtpaAlertConesItem => DbSettings with { AtpaAlertCones = on },
             ScopeToolbarButtons.DbAtpaMonitorConesItem => DbSettings with { AtpaMonitorCones = on },
             ScopeToolbarButtons.DbCaRingItem => DbSettings with { EramCaRing = on },
+            ScopeToolbarButtons.DbSatCommItem => DbSettings with { SatComm = on },
             _ => throw new ArgumentException($"Unknown scope DB item: {item}", nameof(item)),
         };
 
@@ -290,6 +292,7 @@ public sealed partial class ScopeViewModel
 /// <param name="AtpaMonitorCones">MONITOR CONES: an ATPA pair in the Monitor state draws its cone.</param>
 /// <param name="EramCaRing">CA RING: an ERAM conflict pair draws its ring on each member but an MCI pair's Mode C intruder.</param>
 /// <param name="CharSize">CHAR: the datablock point size, <see cref="MinCharSize"/> to <see cref="MaxCharSize"/>.</param>
+/// <param name="SatComm">SAT COMM (ERAM DB FIELDS): ERAM blocks draw the SatComm star after a satcom-equipped callsign.</param>
 public sealed record ScopeDbSettings(
     bool Line4,
     bool HoverDwell,
@@ -297,7 +300,8 @@ public sealed record ScopeDbSettings(
     bool AtpaAlertCones,
     bool AtpaMonitorCones,
     bool EramCaRing,
-    int CharSize
+    int CharSize,
+    bool SatComm
 )
 {
     /// <summary>The smallest CHAR size.</summary>
@@ -311,7 +315,7 @@ public sealed record ScopeDbSettings(
 
     /// <summary>
     /// The settings a scope opens with: 4TH LINE, DWELL, ALERT CONES, MONITOR CONES and CA RING on, ATPA DIST and CHAR as the
-    /// preferences have them.
+    /// preferences have them, SAT COMM off (CRC's default DB field filters hide the SatComm star).
     /// </summary>
     public static ScopeDbSettings FromPreferences(UserPreferences preferences) =>
         new(
@@ -321,6 +325,7 @@ public sealed record ScopeDbSettings(
             AtpaAlertCones: true,
             AtpaMonitorCones: true,
             EramCaRing: true,
-            CharSize: Math.Clamp(preferences.RadarDatablockFontSize, MinCharSize, MaxCharSize)
+            CharSize: Math.Clamp(preferences.RadarDatablockFontSize, MinCharSize, MaxCharSize),
+            SatComm: false
         );
 }

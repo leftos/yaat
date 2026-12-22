@@ -413,6 +413,7 @@ public sealed partial class ScopeViewModel
             ScopeButtonId.DbAtpaAlertCones => DbSettings.AtpaAlertCones,
             ScopeButtonId.DbAtpaMonitorCones => DbSettings.AtpaMonitorCones,
             ScopeButtonId.DbCaRing => DbSettings.EramCaRing,
+            ScopeButtonId.DbSatComm => DbSettings.SatComm,
             ScopeButtonId.LensOn or ScopeButtonId.LensPath or ScopeButtonId.LensQueue or ScopeButtonId.LensCheckIn => IsLensToggleOn(button.Id),
             ScopeButtonId.Mva or ScopeButtonId.DisplayFix or ScopeButtonId.DisplayLock or ScopeButtonId.DisplayWx or ScopeButtonId.RrShow =>
                 IsMapToolToggleOn(button.Id),

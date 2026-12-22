@@ -92,6 +92,36 @@ public class ScopePrefSetTests
     }
 
     [Fact]
+    public void MissingSatComm_LoadsOff()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "eram",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
+
+        Assert.False(loaded.Db.SatComm);
+    }
+
+    [Fact]
+    public void TheSatComm_IsSavedAsSatComm_AndRoundTrips()
+    {
+        ScopePrefSet set = FullSet() with { Db = new ScopePrefDb(true, false, true, true, true, true, 14, SatComm: true) };
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions));
+
+        Assert.True(document.RootElement.GetProperty("db").GetProperty("satComm").GetBoolean());
+        Assert.True(RoundTrip(set).Db.SatComm);
+        Assert.False(RoundTrip(set with { Db = set.Db with { SatComm = false } }).Db.SatComm);
+    }
+
+    [Fact]
     public void MissingEramGeoMap_LoadsAsNull()
     {
         const string json = """

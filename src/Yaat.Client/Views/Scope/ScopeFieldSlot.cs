@@ -18,6 +18,9 @@ public enum ScopeFieldSlot
     /// <summary>The <c>*</c> after a VFR callsign.</summary>
     VfrMark,
 
+    /// <summary>The ERAM <c>*</c> after a satcom-equipped flight's callsign, while DB FIELDS &gt; SAT COMM shows it.</summary>
+    SatCommMark,
+
     /// <summary>The <c>(LDB)</c>/<c>(PDB)</c> marker after the callsign: the level the student's scope shows the track at.</summary>
     StudentLevelMark,
 

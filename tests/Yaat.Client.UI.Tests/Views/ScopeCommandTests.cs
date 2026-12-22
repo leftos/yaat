@@ -613,7 +613,7 @@ public class ScopeCommandTests
 
     private const string MapUsage = "Usage: .scope map <id> <on|off> | .scope map clear";
 
-    private const string DbUsage = "Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring> <on|off> | .scope db char <8-24>";
+    private const string DbUsage = "Usage: .scope db <4thline|dwell|atpa|alertcones|monitorcones|caring|satcomm> <on|off> | .scope db char <8-24>";
 
     /// <summary>A Scope seeded from a loaded map source with maps 2 and 10, every map off.</summary>
     private static async Task<(MainViewModel Main, ScopeViewModel Scope)> OpenScopeWithMapsAsync()
@@ -715,6 +715,7 @@ public class ScopeCommandTests
     [InlineData(".scope db alertcones off", "alertcones")]
     [InlineData(".scope db monitorcones off", "monitorcones")]
     [InlineData(".scope db caring off", "caring")]
+    [InlineData(".scope db satcomm off", "satcomm")]
     [InlineData(".scope db 4thline off", "4thline")]
     [InlineData(".SCOPE DB DWELL OFF", "dwell")]
     public async Task Db_ToggleOff_SetsItsSetting_AndEchoesInLowercase(string command, string item)
@@ -722,7 +723,14 @@ public class ScopeCommandTests
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         try
         {
-            ScopeDbSettings before = scope.DbSettings with { Atpa = true, AtpaAlertCones = true, AtpaMonitorCones = true, EramCaRing = true };
+            ScopeDbSettings before = scope.DbSettings with
+            {
+                Atpa = true,
+                AtpaAlertCones = true,
+                AtpaMonitorCones = true,
+                EramCaRing = true,
+                SatComm = true,
+            };
             scope.DbSettings = before;
 
             main.RunScopeCommand(command);
@@ -734,6 +742,7 @@ public class ScopeCommandTests
                 "alertcones" => before with { AtpaAlertCones = false },
                 "monitorcones" => before with { AtpaMonitorCones = false },
                 "caring" => before with { EramCaRing = false },
+                "satcomm" => before with { SatComm = false },
                 "4thline" => before with { Line4 = false },
                 _ => before with { HoverDwell = false },
             };
@@ -742,6 +751,27 @@ public class ScopeCommandTests
             main.RunScopeCommand($".scope db {item} on");
             Assert.Equal($".scope db {item} on", main.StatusText);
             Assert.Equal(before, scope.DbSettings);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Db_SatComm_SurvivesAPrefSetCaptureAndApply()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.RunScopeCommand(".scope db satcomm on");
+            ScopePrefSet saved = scope.CapturePrefSet("SAT");
+            main.RunScopeCommand(".scope db satcomm off");
+
+            scope.ApplyPrefSet(saved);
+
+            Assert.True(saved.Db.SatComm);
+            Assert.True(scope.DbSettings.SatComm);
         }
         finally
         {

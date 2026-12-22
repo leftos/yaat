@@ -6,8 +6,8 @@ using Yaat.Sim;
 namespace Yaat.Client.Views.Scope;
 
 /// <summary>
-/// An ERAM target glyph: the radar return's shape by its state (CRC <c>EramTargetSymbolType</c>), for the states the Scope has a
-/// source for. A weak primary, an MCI target and a reduced-separation target have none, so they are never drawn.
+/// An ERAM target glyph: the radar return's shape by its state (CRC <c>EramTargetSymbolType</c>). The weak primary, MCI and
+/// reduced-separation glyphs are drawn only when the server sends that symbol type (<see cref="AircraftModel.EramSymbolType"/>).
 /// </summary>
 public enum EramTargetGlyph
 {
@@ -28,6 +28,18 @@ public enum EramTargetGlyph
 
     /// <summary>A beacon return on code 1200: a V.</summary>
     Vfr,
+
+    /// <summary>
+    /// A weak primary-only return with no correlated flight plan: a short bar, the strong primary's plus without its stem; a
+    /// stand-in, as CRC's Table 1 has no weak-primary image.
+    /// </summary>
+    UncorrelatedPrimaryWeak,
+
+    /// <summary>A Mode C intruder (an uncorrelated Mode C beacon inside the MCI band): an I.</summary>
+    Mci,
+
+    /// <summary>A correlated beacon in single-sensor coverage, eligible for reduced separation: a filled dot.</summary>
+    ReducedSeparation,
 }
 
 /// <summary>An ERAM track-position symbol, drawn at the target under a full block (CRC <c>TrackSymbol</c>).</summary>
@@ -64,8 +76,9 @@ public readonly record struct EramSymbolState(EramTargetGlyph? Target, EramTrack
     public static bool IsCoasting(AircraftModel ac) => ac.EramIsCoastTrack || ac.EramIsCoverageCoasting;
 
     /// <summary>
-    /// <paramref name="ac"/>'s target glyph: none while coasting; a primary (X correlated, + not) when its transponder is on
-    /// standby or off, as it then replies with no code; else ident's bars, then the 1200 V, then the beacon (\ correlated, / not).
+    /// <paramref name="ac"/>'s target glyph: none while coasting; else the server's symbol type, drawn as sent, when it has one;
+    /// else a primary (X correlated, + not) when its transponder is on standby or off, as it then replies with no code; else
+    /// ident's bars, then the 1200 V, then the beacon (\ correlated, / not).
     /// </summary>
     public static EramTargetGlyph? TargetOf(AircraftModel ac)
     {
@@ -74,16 +87,28 @@ public readonly record struct EramSymbolState(EramTargetGlyph? Target, EramTrack
             return null;
         }
 
+        if (ac.EramSymbolType is { } type)
+        {
+            return GlyphOf(type);
+        }
+
         return (ac.IsIdenting && !RepliesAsPrimary(ac)) ? EramTargetGlyph.Ident : SteadyTargetOf(ac);
     }
 
     /// <summary>
     /// <paramref name="ac"/>'s steady target glyph: the one its correlation and code give, ident and coast ignored: a primary
     /// (X correlated, + not) on standby or off, else the 1200 V, else the beacon (\ correlated, / not). A history sample first
-    /// seen with no record of its own takes it (<see cref="EramHistoryGlyphs"/>).
+    /// seen with no record of its own takes it (<see cref="EramHistoryGlyphs"/>). The server's symbol type, when it has one, is
+    /// drawn as sent, but for an identing beacon: the server sends that before it weighs VFR, MCI or reduced separation, so the
+    /// client's own derivation gives its steady glyph.
     /// </summary>
     public static EramTargetGlyph SteadyTargetOf(AircraftModel ac)
     {
+        if ((ac.EramSymbolType is { } type) && (type != EramTargetSymbolType.IdentingBeacon))
+        {
+            return GlyphOf(type);
+        }
+
         if (RepliesAsPrimary(ac))
         {
             return ac.EramIsCorrelated ? EramTargetGlyph.CorrelatedPrimary : EramTargetGlyph.UncorrelatedPrimary;
@@ -94,8 +119,29 @@ public readonly record struct EramSymbolState(EramTargetGlyph? Target, EramTrack
             return EramTargetGlyph.Vfr;
         }
 
-        return ac.EramIsCorrelated ? EramTargetGlyph.CorrelatedBeacon : EramTargetGlyph.UncorrelatedBeacon;
+        return BeaconOf(ac);
     }
+
+    // The beacon glyph by correlation: \ correlated, / not.
+    private static EramTargetGlyph BeaconOf(AircraftModel ac) =>
+        ac.EramIsCorrelated ? EramTargetGlyph.CorrelatedBeacon : EramTargetGlyph.UncorrelatedBeacon;
+
+    // The glyph of the server's symbol type, one to one: docs/crc/eram.md Table 1's shapes, but for the weak primary, which
+    // Table 1 has no row for (the server sends only the strong form today) and whose glyph is a stand-in.
+    private static EramTargetGlyph GlyphOf(EramTargetSymbolType type) =>
+        type switch
+        {
+            EramTargetSymbolType.UncorrelatedPrimaryStrong => EramTargetGlyph.UncorrelatedPrimary,
+            EramTargetSymbolType.UncorrelatedPrimaryWeak => EramTargetGlyph.UncorrelatedPrimaryWeak,
+            EramTargetSymbolType.CorrelatedPrimary => EramTargetGlyph.CorrelatedPrimary,
+            EramTargetSymbolType.UncorrelatedBeacon => EramTargetGlyph.UncorrelatedBeacon,
+            EramTargetSymbolType.CorrelatedBeacon => EramTargetGlyph.CorrelatedBeacon,
+            EramTargetSymbolType.ReducedSeparation => EramTargetGlyph.ReducedSeparation,
+            EramTargetSymbolType.IdentingBeacon => EramTargetGlyph.Ident,
+            EramTargetSymbolType.Mci => EramTargetGlyph.Mci,
+            EramTargetSymbolType.Vfr => EramTargetGlyph.Vfr,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, $"no ERAM glyph for symbol type {type}"),
+        };
 
     // A transponder on standby or off replies with no code, so its target draws as a primary.
     private static bool RepliesAsPrimary(AircraftModel ac) => AircraftTransponder.IsNotReplyingMode(ac.TransponderMode);
@@ -190,6 +236,11 @@ internal static class EramGlyphs
     private static readonly EramGlyphShape UncorrelatedPrimary = Shape(lines: [], rects: [(5, 1, 2, 13), (2, 7, 8, 2)]);
     private static readonly EramGlyphShape Ident = Shape(lines: [], rects: [(0, 2, 12, 2), (0, 7, 12, 2), (0, 12, 12, 2)]);
     private static readonly EramGlyphShape Vfr = Shape(lines: [(1, 1, 6, 10), (11, 1, 6, 10)], rects: [(5, 10, 2, 4)]);
+
+    // A stand-in with no CRC reference image: Table 1 has no weak-primary row.
+    private static readonly EramGlyphShape UncorrelatedPrimaryWeak = Shape(lines: [], rects: [(2, 7, 8, 2)]);
+    private static readonly EramGlyphShape Mci = Shape(lines: [], rects: [(5, 1, 2, 13), (2, 1, 8, 2), (2, 12, 8, 2)]);
+    private static readonly EramGlyphShape ReducedSeparation = new(new SKPath(), DotPath());
     private static readonly EramGlyphShape Flat = new(DiamondPath(), new SKPath());
     private static readonly EramGlyphShape Free = new(FreePath(), new SKPath());
     private static readonly EramGlyphShape Coast = Shape(lines: [], rects: [(3, 1, 2, 13), (7, 1, 2, 13), (1, 4, 10, 2), (1, 9, 10, 2)]);
@@ -205,6 +256,9 @@ internal static class EramGlyphs
             EramTargetGlyph.UncorrelatedPrimary => UncorrelatedPrimary,
             EramTargetGlyph.Ident => Ident,
             EramTargetGlyph.Vfr => Vfr,
+            EramTargetGlyph.UncorrelatedPrimaryWeak => UncorrelatedPrimaryWeak,
+            EramTargetGlyph.Mci => Mci,
+            EramTargetGlyph.ReducedSeparation => ReducedSeparation,
             _ => throw new ArgumentOutOfRangeException(nameof(glyph), glyph, $"no ERAM glyph shape for {glyph}"),
         };
 
@@ -255,6 +309,14 @@ internal static class EramGlyphs
         }
 
         return new EramGlyphShape(strokes, fills);
+    }
+
+    // A filled dot on the cell's centre (docs/crc/eram.md Table 1, Reduced Separation).
+    private static SKPath DotPath()
+    {
+        var path = new SKPath();
+        path.AddCircle(6, 7.5f, 4);
+        return path;
     }
 
     // The mock's "M6,1 L11,7.5 L6,14 L1,7.5 Z".

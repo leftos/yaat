@@ -54,6 +54,7 @@ public static class ScopeButtonTips
         [ScopeButtonId.DbAtpaAlertCones] = "Draws the ATPA cone for pairs in the Warning or Alert state.",
         [ScopeButtonId.DbAtpaMonitorCones] = "Draws the ATPA cone for pairs in the Monitor state.",
         [ScopeButtonId.DbCaRing] = "Draws a ring around each ERAM conflict alert pair.",
+        [ScopeButtonId.DbSatComm] = "Shows the SatComm star after a satcom-equipped flight's callsign in ERAM datablocks.",
         [ScopeButtonId.DbChar] = "Sets the datablock character size.",
         [ScopeButtonId.Views] = "Opens YAAT's list views, such as SSA and the RPO queue.",
         [ScopeButtonId.ViewSsa] = "Shows or hides the SSA list.",

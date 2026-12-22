@@ -23,8 +23,9 @@ public class ScopeEramTemplateTests
         Assert.Equal([ScopeFieldSlot.EramAltitude, ScopeFieldSlot.AltitudeMismatch], line2.Slots.Select(s => s.Slot));
         Assert.Equal(ScopeGapMode.TextSeparator, ScopeTemplates.Eram.GapMode);
         Assert.Same(ScopeTemplates.Eram, ScopeTemplates.Get(ScopeTemplates.EramId));
+        // Line 1 is STARS's but the point-out's PO, with the SatComm star where STARS has its VFR star (YAAT-4063).
         Assert.Equal(
-            ScopeTemplates.Stars.Lines[0].Slots.Select(s => s.Slot).Where(s => s != ScopeFieldSlot.PointoutMark),
+            [ScopeFieldSlot.Callsign, ScopeFieldSlot.SatCommMark, ScopeFieldSlot.StudentLevelMark],
             ScopeTemplates.Eram.Lines[0].Slots.Select(s => s.Slot)
         );
     }
@@ -61,6 +62,47 @@ public class ScopeEramTemplateTests
         TrackPresentation p = TrackPresenter.Present(input);
 
         Assert.DoesNotContain(p.Fields, f => f.Slot is ScopeFieldSlot.CwtType or ScopeFieldSlot.Atpa or ScopeFieldSlot.Ident);
+    }
+
+    // YAAT-4063, CRC FdbRenderObject: line 1 draws the SatComm star right of the callsign for a satcom-equipped flight while
+    // DB FIELDS > SAT COMM shows it (off by default); the ERAM block has no VFR star.
+    [Theory]
+    [InlineData("SDE3FGHIJ5M1RWXY", "IFR", true, "*")]
+    [InlineData("SDE3FGHIJ5M1RWXY", "IFR", false, "")]
+    [InlineData("SDE3FGHIW", "IFR", true, "")]
+    [InlineData("SDE3FGHIW", "VFR", true, "")]
+    [InlineData("SDE3FGHIJ5M1RWXY", "VFR", false, "")]
+    public void EramPresentation_Line1_ShowsTheSatCommStar_WhenEquippedAndShown(string equipment, string rules, bool shown, string star)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.IcaoEquipmentCodes = equipment;
+        ac.FlightRules = rules;
+        TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.EramId) with
+        {
+            Display = ScopeTestAircraft.AllDisplay with { EramSatComm = shown },
+        };
+
+        TrackPresentation p = TrackPresenter.Present(input);
+
+        Assert.Equal(star, Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.SatCommMark).Text);
+        Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.VfrMark);
+    }
+
+    [Fact]
+    public void StarsPresentation_KeepsTheVfrStar_AndHasNoSatCommStar()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.IcaoEquipmentCodes = "SDE3FGHIJ5M1RWXY";
+        ac.FlightRules = "VFR";
+        TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.StarsId) with
+        {
+            Display = ScopeTestAircraft.AllDisplay with { EramSatComm = true },
+        };
+
+        TrackPresentation p = TrackPresenter.Present(input);
+
+        Assert.Equal("*", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.VfrMark).Text);
+        Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.SatCommMark);
     }
 
     // CRC FdbRenderObject.GetFieldE: the destination's airport letter, or a space, then the ground speed in three digits, at most 999.

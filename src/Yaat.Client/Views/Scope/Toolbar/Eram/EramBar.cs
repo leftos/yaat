@@ -257,6 +257,7 @@ public sealed class EramBar : UserControl
             EramButtonType.CaView => ScopeButtonId.ViewCa,
             EramButtonType.WeatherMenu => ScopeButtonId.DisplayWx,
             EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => ScopeButtonId.Db4thLine,
+            EramButtonType.SatCommDisplay => ScopeButtonId.DbSatComm,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ScopeButtonId.MapToggle,
             EramButtonType.PrefsetSet => ScopeButtonId.PrefSet,
             EramButtonType.PrefsetSave => ScopeButtonId.PrefSave,

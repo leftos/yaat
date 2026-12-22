@@ -1335,7 +1335,8 @@ internal static class ScopeTestAircraft
         Viewer: ScopeViewer.None,
         EramLine4Type: true,
         EramLine4Destination: true,
-        StarsFieldMenus: true
+        StarsFieldMenus: true,
+        EramSatComm: false
     );
 
     /// <summary>A beacon-code mismatch: Mode C reporting 1200 while 0301 is assigned.</summary>

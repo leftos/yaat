@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Views.Scope;
+using Yaat.Sim;
 using static Yaat.Client.Views.Scope.EramTargetGlyph;
 using static Yaat.Client.Views.Scope.EramTrackSymbol;
 using static Yaat.Client.Views.Scope.ScopeBlockLevel;
@@ -227,5 +228,75 @@ public class EramSymbolStateTests
         };
 
         Assert.Equal(expected, EramSymbolState.Of(ModelOf(c), c.Level).Target);
+    }
+
+    // YAAT-4064: the server's symbol type (CRC's, DtoConverter.ComputeEramSymbolType) is drawn as sent, 1:1, over the client's
+    // own derivation, which would draw an uncorrelated beacon here.
+    [Theory]
+    [InlineData(EramTargetSymbolType.Mci, Mci)]
+    [InlineData(EramTargetSymbolType.ReducedSeparation, ReducedSeparation)]
+    [InlineData(EramTargetSymbolType.UncorrelatedPrimaryWeak, UncorrelatedPrimaryWeak)]
+    [InlineData(EramTargetSymbolType.UncorrelatedPrimaryStrong, UncorrelatedPrimary)]
+    [InlineData(EramTargetSymbolType.CorrelatedPrimary, CorrelatedPrimary)]
+    [InlineData(EramTargetSymbolType.CorrelatedBeacon, CorrelatedBeacon)]
+    [InlineData(EramTargetSymbolType.IdentingBeacon, Ident)]
+    [InlineData(EramTargetSymbolType.Vfr, Vfr)]
+    public void ServerSymbolType_DrawsItsGlyph(EramTargetSymbolType type, EramTargetGlyph expected)
+    {
+        AircraftModel ac = ModelOf(new Case { Code = 4523 });
+        ac.EramSymbolType = type;
+
+        Assert.Equal(expected, EramSymbolState.TargetOf(ac));
+    }
+
+    // The server sends IdentingBeacon before it weighs VFR, MCI or reduced separation, so the steady glyph of an identing
+    // target is the client's own derivation: the 1200 V, a primary on standby, else the beacon its correlation gives.
+    [Theory]
+    [InlineData("C", EramSymbolState.VfrCode, false, Vfr)]
+    [InlineData("C", 4521u, true, CorrelatedBeacon)]
+    [InlineData("C", 4521u, false, UncorrelatedBeacon)]
+    [InlineData("Standby", 4521u, true, CorrelatedPrimary)]
+    [InlineData("Standby", 4521u, false, UncorrelatedPrimary)]
+    public void ServerIdentingBeacon_SteadyGlyph_IsTheClientDerivation(string mode, uint code, bool correlated, EramTargetGlyph expected)
+    {
+        AircraftModel ac = ModelOf(
+            new Case
+            {
+                Mode = mode,
+                Code = code,
+                Correlated = correlated,
+            }
+        );
+        ac.EramSymbolType = EramTargetSymbolType.IdentingBeacon;
+
+        Assert.Equal(expected, EramSymbolState.SteadyTargetOf(ac));
+    }
+
+    [Fact]
+    public void ServerIdentingBeacon_On1200_TargetIsTheIdentBars()
+    {
+        AircraftModel ac = ModelOf(new Case { Code = EramSymbolState.VfrCode });
+        ac.EramSymbolType = EramTargetSymbolType.IdentingBeacon;
+
+        Assert.Equal(Ident, EramSymbolState.TargetOf(ac));
+    }
+
+    [Fact]
+    public void ServerSymbolType_WhileCoasting_DrawsNoGlyph()
+    {
+        AircraftModel ac = ModelOf(new Case { Status = "coast" });
+        ac.EramSymbolType = EramTargetSymbolType.Mci;
+
+        Assert.Null(EramSymbolState.TargetOf(ac));
+    }
+
+    [Fact]
+    public void NoServerSymbolType_KeepsTheClientDerivation()
+    {
+        AircraftModel ac = ModelOf(new Case { Code = EramSymbolState.VfrCode });
+        ac.EramSymbolType = null;
+
+        Assert.Equal(Vfr, EramSymbolState.TargetOf(ac));
+        Assert.Equal(Vfr, EramSymbolState.SteadyTargetOf(ac));
     }
 }

@@ -212,7 +212,8 @@ public class ScopeDbSettingsTests
         AtpaAlertCones: true,
         AtpaMonitorCones: true,
         EramCaRing: true,
-        CharSize: 14
+        CharSize: 14,
+        SatComm: false
     );
 
     private static FontSizePrefs Sizes(UserPreferences prefs, int radarDatablock) =>

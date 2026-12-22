@@ -164,6 +164,7 @@ public class EramMenusTests
         EramButtonType.FdbFontSize,
         EramButtonType.DestinationDisplay,
         EramButtonType.AircraftDataDisplay,
+        EramButtonType.SatCommDisplay,
         EramButtonType.HistoryFilter,
         .. Enumerable.Range(0, EramMenus.MaxPagedEntries).Select(i => EramButtonType.Filter1 + i),
         EramButtonType.PrefsetSet,

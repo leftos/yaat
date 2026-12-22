@@ -217,7 +217,17 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
 /// <param name="AtpaMonitorCones">Whether an ATPA pair in the Monitor state draws its cone (MONITOR CONES).</param>
 /// <param name="EramCaRing">Whether an ERAM conflict pair draws its ring (CA RING).</param>
 /// <param name="CharSize">The datablock character size.</param>
-public sealed record ScopePrefDb(bool Line4, bool HoverDwell, bool Atpa, bool AtpaAlertCones, bool AtpaMonitorCones, bool EramCaRing, int CharSize);
+/// <param name="SatComm">Whether ERAM blocks draw the SatComm star (SAT COMM); a pref set saved without it reads off.</param>
+public sealed record ScopePrefDb(
+    bool Line4,
+    bool HoverDwell,
+    bool Atpa,
+    bool AtpaAlertCones,
+    bool AtpaMonitorCones,
+    bool EramCaRing,
+    int CharSize,
+    bool SatComm = false
+);
 
 /// <summary>The pilot lens's switches.</summary>
 /// <param name="Enabled">Whether the lens is on.</param>

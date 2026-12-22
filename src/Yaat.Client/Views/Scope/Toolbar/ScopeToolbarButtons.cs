@@ -82,6 +82,9 @@ public enum ScopeButtonId
     /// <summary>The DB menu's CHAR spinner.</summary>
     DbChar,
 
+    /// <summary>The ERAM DB FIELDS menu's SAT COMM toggle: ERAM blocks draw the SatComm star. Tray-only: no classic menu shows it.</summary>
+    DbSatComm,
+
     /// <summary>The Views menu.</summary>
     Views,
 
@@ -461,6 +464,9 @@ public static class ScopeToolbarButtons
     /// <summary>The DB CA RING item, as <c>.scope db</c> takes it.</summary>
     public const string DbCaRingItem = "caring";
 
+    /// <summary>The DB SAT COMM item, as <c>.scope db</c> takes it.</summary>
+    public const string DbSatCommItem = "satcomm";
+
     /// <summary>The DB CHAR item, as <c>.scope db</c> takes it.</summary>
     public const string DbCharItem = "char";
 
@@ -529,10 +535,20 @@ public static class ScopeToolbarButtons
     public static readonly ScopeButton BarShow = new(ScopeButtonId.BarShow, "SHOW BAR", ScopeButtonKind.Command, [], null, BarShowCommand);
 
     /// <summary>
-    /// The buttons that sit in a tray alone, in no bar slot and in no menu's children, so <see cref="Find"/> reaches them
-    /// here, and the SHOW tile's SHOW BAR.
+    /// The buttons in no bar slot and in no classic menu's children, so <see cref="Find"/> reaches them here: those that sit in
+    /// a tray alone, the SHOW tile's SHOW BAR, and the DB SAT COMM toggle, which only the ERAM DB FIELDS menu shows.
     /// </summary>
-    private static readonly IReadOnlyList<ScopeButton> TrayOnly = [MapClear, MapSearch, PrefSave, PrefSaveAs, PrefRename, PrefDelete, BarShow];
+    private static readonly IReadOnlyList<ScopeButton> TrayOnly =
+    [
+        MapClear,
+        MapSearch,
+        PrefSave,
+        PrefSaveAs,
+        PrefRename,
+        PrefDelete,
+        BarShow,
+        DbToggle(ScopeButtonId.DbSatComm, "SAT COMM", DbSatCommItem),
+    ];
 
     /// <summary>The PREF tray's button for the pref set named <paramref name="name"/>, which loads it.</summary>
     public static ScopeButton PrefSetButton(string name) =>
