@@ -328,6 +328,73 @@ public class AircraftDtoSituationTests
         Assert.Null(model.EramCrrGroup);
     }
 
+    [Fact]
+    public void Json_Cid_ReadsTheServersWireName_AndMissingDeserializesAsNull()
+    {
+        AircraftDto back = JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\",\"cid\":\"1234567\"}", WireOptions)!;
+
+        Assert.Equal("1234567", back.Cid);
+        Assert.Null(JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\"}", WireOptions)!.Cid);
+    }
+
+    [Fact]
+    public void Model_TakesTheCid_OnCreate_AndOnUpdate()
+    {
+        var model = AircraftModel.FromDto(Dto(AircraftSituation.Final) with { Cid = "1234567" });
+        Assert.Equal("1234567", model.Cid);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final) with { Cid = "7654321" });
+        Assert.Equal("7654321", model.Cid);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final));
+        Assert.Equal("", model.Cid);
+    }
+
+    [Fact]
+    public void Json_EramAirportLetter_ReadsTheServersWireName_AndMissingDeserializesAsNull()
+    {
+        AircraftDto back = JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\",\"eramAirportLetter\":\"A\"}", WireOptions)!;
+
+        Assert.Equal("A", back.EramAirportLetter);
+        Assert.Null(JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\"}", WireOptions)!.EramAirportLetter);
+    }
+
+    [Fact]
+    public void Model_TakesTheEramAirportLetter_OnCreate_AndOnUpdate()
+    {
+        var model = AircraftModel.FromDto(Dto(AircraftSituation.Final) with { EramAirportLetter = "A" });
+        Assert.Equal("A", model.EramAirportLetter);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final) with { EramAirportLetter = "M" });
+        Assert.Equal("M", model.EramAirportLetter);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final));
+        Assert.Null(model.EramAirportLetter);
+    }
+
+    // The server writes the symbol as its integer: 7 is Mci.
+    [Fact]
+    public void Json_EramSymbolType_ReadsTheServersWireName_AndMissingDeserializesAsNull()
+    {
+        AircraftDto back = JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\",\"eramSymbolType\":7}", WireOptions)!;
+
+        Assert.Equal(EramTargetSymbolType.Mci, back.EramSymbolType);
+        Assert.Null(JsonSerializer.Deserialize<AircraftDto>("{\"callsign\":\"UAL1\"}", WireOptions)!.EramSymbolType);
+    }
+
+    [Fact]
+    public void Model_TakesTheEramSymbolType_OnCreate_AndOnUpdate()
+    {
+        var model = AircraftModel.FromDto(Dto(AircraftSituation.Final) with { EramSymbolType = EramTargetSymbolType.Mci });
+        Assert.Equal(EramTargetSymbolType.Mci, model.EramSymbolType);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final) with { EramSymbolType = EramTargetSymbolType.Vfr });
+        Assert.Equal(EramTargetSymbolType.Vfr, model.EramSymbolType);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Final));
+        Assert.Null(model.EramSymbolType);
+    }
+
     private static void AssertEramLine34Inputs(AircraftModel model, AircraftDto dto)
     {
         Assert.Equal(dto.EramAssignedHeading, model.EramAssignedHeading);

@@ -1748,6 +1748,13 @@ public record AircraftDto
     // EramCrrGroupsChanged and RoomStateDto.EramCrrGroups.
     public string? EramCrrGroup { get; init; } = null;
 
+    // The ERAM data block's line-3 and target inputs: the pilot's CID, the destination's ERAM airport character (null when the
+    // room ARTCC lists none) and the radar-target symbol the server computes. Each is null from a server that predates it. Kept
+    // name-for-name in sync with the server's AircraftStateDto.
+    public string? Cid { get; init; } = null;
+    public string? EramAirportLetter { get; init; } = null;
+    public Yaat.Sim.EramTargetSymbolType? EramSymbolType { get; init; } = null;
+
     // The identities the client compares with the position it acts as (Yaat.Sim.TrackCoordinationView): the owner's and the
     // handoff peer's facility ids, the position that redirected the handoff, and the pending pointout's recipient and sender
     // TCP codes (null unless the pointout is pending). Kept name-for-name in sync with the server's AircraftStateDto.
@@ -2638,7 +2645,10 @@ public record MapGroupDto(List<int?> MapIds, List<string> TcpCodes);
 /// The video maps the server sends for an ARTCC. &lt;see cref="FacilityId"/&gt;, &lt;see cref="Areas"/&gt;, &lt;see cref="VideoMaps"/&gt; and
 /// &lt;see cref="MapGroups"/&gt; are the STARS facility's for every student. &lt;see cref="EramGeoMaps"/&gt; holds the GeoMaps of the ERAM
 /// facility that owns the student's sector when the student works one, and &lt;see cref="EramGeoMapVideoMaps"/&gt; their video maps;
-/// both are empty for any other student, and null from a server that predates the fields.
+/// both are empty for any other student, and null from a server that predates the fields. &lt;see cref="EramCenterLat"/&gt; and
+/// &lt;see cref="EramCenterLon"/&gt; are the ERAM display's centre, the average of the ARTCC's visibility centres (null when it lists
+/// none); &lt;see cref="EramPositionReliefChecklist"/&gt; and &lt;see cref="EramEmergencyChecklist"/&gt; are the ERAM check lists. All four
+/// are null from a server that predates them.
 /// </summary>
 public record FacilityVideoMapsDto(
     string ArtccId,
@@ -2647,7 +2657,11 @@ public record FacilityVideoMapsDto(
     List<VideoMapInfoDto> VideoMaps,
     List<MapGroupDto> MapGroups,
     List<Yaat.Sim.Data.Vnas.EramGeoMapConfig>? EramGeoMaps = null,
-    List<VideoMapInfoDto>? EramGeoMapVideoMaps = null
+    List<VideoMapInfoDto>? EramGeoMapVideoMaps = null,
+    double? EramCenterLat = null,
+    double? EramCenterLon = null,
+    List<string>? EramPositionReliefChecklist = null,
+    List<string>? EramEmergencyChecklist = null
 );
 
 /// <summary>

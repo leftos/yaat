@@ -76,6 +76,30 @@ public class FacilityVideoMapsDtoWireTests
         Assert.Null(dto.EramGeoMapVideoMaps);
     }
 
+    [Fact]
+    public void ServerShape_CarriesTheEramCentreAndCheckLists_AndWithoutThemReadsNull()
+    {
+        string json = """
+            {"artccId":"ZOA","facilityId":"NCT","areas":[],"videoMaps":[],"mapGroups":[],"eramCenterLat":37.9,"eramCenterLon":-120.7,
+             "eramPositionReliefChecklist":["SIA DATA","EQUIP STATUS"],"eramEmergencyChecklist":["A/C ID/TYPE"]}
+            """;
+        string bare = """{"artccId":"ZOA","facilityId":"NCT","areas":[],"videoMaps":[],"mapGroups":[]}""";
+
+        FacilityVideoMapsDto? dto = JsonSerializer.Deserialize(json, YaatHubJsonContext.Default.FacilityVideoMapsDto);
+        FacilityVideoMapsDto? none = JsonSerializer.Deserialize(bare, YaatHubJsonContext.Default.FacilityVideoMapsDto);
+
+        Assert.NotNull(dto);
+        Assert.Equal(37.9, dto.EramCenterLat);
+        Assert.Equal(-120.7, dto.EramCenterLon);
+        Assert.Equal(["SIA DATA", "EQUIP STATUS"], dto.EramPositionReliefChecklist!);
+        Assert.Equal(["A/C ID/TYPE"], dto.EramEmergencyChecklist!);
+        Assert.NotNull(none);
+        Assert.Null(none.EramCenterLat);
+        Assert.Null(none.EramCenterLon);
+        Assert.Null(none.EramPositionReliefChecklist);
+        Assert.Null(none.EramEmergencyChecklist);
+    }
+
     private static ArtccConfigRoot LoadZoa() =>
         JsonSerializer.Deserialize<ArtccConfigRoot>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "zoa.json")),

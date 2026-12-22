@@ -145,6 +145,18 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     /// </summary>
     public IReadOnlyList<VideoMapInfoDto> EramGeoMapVideoMaps { get; private set; } = [];
 
+    /// <summary>
+    /// The ERAM display's centre the server sends, the average of the ARTCC's visibility centres; null when it lists none, from an
+    /// older server, before a load and after <see cref="Clear"/>.
+    /// </summary>
+    public LatLon? EramCenter { get; private set; }
+
+    /// <summary>The ERAM position relief check list's items in order; empty when the server sends none and after <see cref="Clear"/>.</summary>
+    public IReadOnlyList<string> EramPositionReliefChecklist { get; private set; } = [];
+
+    /// <summary>The ERAM emergency check list's items in order; empty when the server sends none and after <see cref="Clear"/>.</summary>
+    public IReadOnlyList<string> EramEmergencyChecklist { get; private set; } = [];
+
     /// <summary>The map group's STARS ids: the position's group when one was applied, else the facility's first group, else empty.</summary>
     public IReadOnlyList<int?> MapGroupMapIds => _positionMapGroupMapIds ?? _dtoMapGroupMapIds ?? [];
 
@@ -265,6 +277,9 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
         _brightnessLookup.Clear();
         EramGeoMaps = [];
         EramGeoMapVideoMaps = [];
+        EramCenter = null;
+        EramPositionReliefChecklist = [];
+        EramEmergencyChecklist = [];
         MvaFacilityId = null;
         _positionMapGroupMapIds = null;
         _dtoMapGroupMapIds = null;
@@ -499,6 +514,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
         }
 
         ApplyEramGeoMaps(dto);
+        ApplyEramDisplayData(dto);
         _dtoMapGroupMapIds = dto.MapGroups.Count > 0 ? dto.MapGroups[0].MapIds : null;
         ApplyLoadCenter(dto);
         HasCatalogue = true;
@@ -514,6 +530,14 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
         {
             _brightnessLookup[map.Id] = map.BrightnessCategory;
         }
+    }
+
+    // The ERAM display's centre and check lists; null and empty from an older server that sends none.
+    private void ApplyEramDisplayData(FacilityVideoMapsDto dto)
+    {
+        EramCenter = (dto.EramCenterLat, dto.EramCenterLon) is (double lat, double lon) ? new LatLon(lat, lon) : null;
+        EramPositionReliefChecklist = dto.EramPositionReliefChecklist ?? [];
+        EramEmergencyChecklist = dto.EramEmergencyChecklist ?? [];
     }
 
     // The STARS maps, then the GeoMaps' maps the STARS list lacks, so one download fetches both into the cache.

@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
+using Yaat.Sim;
 using Yaat.Sim.Data.Vnas;
 using static Yaat.Client.UI.Tests.Views.ScopeViewModelEramGeoMapTests;
 
@@ -60,6 +61,32 @@ public class ScopeMapSourceEramGeoMapTests
         Assert.Empty(vm.ScopeMaps.EramGeoMaps);
         Assert.Empty(vm.ScopeMaps.EramGeoMapVideoMaps);
         Assert.Equal(["fat-1"], vm.ScopeMaps.Maps.Select(m => m.MapId));
+    }
+
+    [AvaloniaFact]
+    public void AppliedDto_CarriesTheEramCentreAndCheckLists_AndClearResetsThem()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        FacilityVideoMapsDto dto = FatDto(null, null) with
+        {
+            EramCenterLat = 37.9,
+            EramCenterLon = -120.7,
+            EramPositionReliefChecklist = ["SIA DATA", "EQUIP STATUS"],
+            EramEmergencyChecklist = ["A/C ID/TYPE"],
+        };
+
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(dto, null, null);
+
+        LatLon center = Assert.NotNull(vm.ScopeMaps.EramCenter);
+        Assert.Equal((37.9, -120.7), (center.Lat, center.Lon));
+        Assert.Equal(["SIA DATA", "EQUIP STATUS"], vm.ScopeMaps.EramPositionReliefChecklist);
+        Assert.Equal(["A/C ID/TYPE"], vm.ScopeMaps.EramEmergencyChecklist);
+
+        vm.ScopeMaps.Clear();
+
+        Assert.Null(vm.ScopeMaps.EramCenter);
+        Assert.Empty(vm.ScopeMaps.EramPositionReliefChecklist);
+        Assert.Empty(vm.ScopeMaps.EramEmergencyChecklist);
     }
 
     [AvaloniaFact]

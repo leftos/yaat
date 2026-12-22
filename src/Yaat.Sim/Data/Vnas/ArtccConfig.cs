@@ -18,6 +18,13 @@ public class ArtccConfigRoot
     public List<VideoMapConfig> VideoMaps { get; set; } = [];
 
     /// <summary>
+    /// The ARTCC's visibility centres (vNAS <c>visibilityCenters</c>); CRC's ERAM display centres on their average when its
+    /// settings name no centre. Empty when the config lists none.
+    /// </summary>
+    [JsonPropertyName("visibilityCenters")]
+    public List<GeoPointConfig> VisibilityCenters { get; set; } = [];
+
+    /// <summary>
     /// The ERAM letter of each neighbouring center, keyed by ARTCC id (ZLA → "L"): the letter a controller types ahead
     /// of a sector number to hand a track to that center (<c>L25</c>). Not part of the vNAS config: each center's letter
     /// is its own <see cref="EramFacilityConfig.NasId"/>, so the server reads it from the neighbours named in
@@ -142,6 +149,49 @@ public class EramFacilityConfig
     /// </summary>
     [JsonPropertyName("geoMaps")]
     public List<EramGeoMapConfig> GeoMaps { get; set; } = [];
+
+    /// <summary>The items of the ERAM position relief check list (vNAS <c>positionReliefChecklist</c>), in order; empty when absent.</summary>
+    [JsonPropertyName("positionReliefChecklist")]
+    public List<string> PositionReliefChecklist { get; set; } = [];
+
+    /// <summary>The items of the ERAM emergency check list (vNAS <c>emergencyChecklist</c>), in order; empty when absent.</summary>
+    [JsonPropertyName("emergencyChecklist")]
+    public List<string> EmergencyChecklist { get; set; } = [];
+
+    /// <summary>
+    /// The single character an ERAM data block shows for an airport (vNAS <c>airportSingleChars</c>); CRC matches an entry's
+    /// airport id on the airport's FAA or ICAO id.
+    /// </summary>
+    [JsonPropertyName("airportSingleChars")]
+    public List<EramAirportSingleChar> AirportSingleChars { get; set; } = [];
+}
+
+/// <summary>A latitude and longitude in a vNAS config (vNAS <c>GeoPoint</c>).</summary>
+public sealed class GeoPointConfig
+{
+    /// <summary>Latitude in degrees.</summary>
+    [JsonPropertyName("lat")]
+    public double Lat { get; set; }
+
+    /// <summary>Longitude in degrees.</summary>
+    [JsonPropertyName("lon")]
+    public double Lon { get; set; }
+}
+
+/// <summary>One airport's ERAM single character (vNAS <c>AirportSingleChar</c>).</summary>
+public sealed class EramAirportSingleChar
+{
+    /// <summary>The entry's id.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    /// <summary>The airport, by its FAA or ICAO id.</summary>
+    [JsonPropertyName("airportId")]
+    public string AirportId { get; set; } = "";
+
+    /// <summary>The one character the data block shows for the airport.</summary>
+    [JsonPropertyName("airportChar")]
+    public string AirportChar { get; set; } = "";
 }
 
 /// <summary>
@@ -221,8 +271,25 @@ public class EramAsrLocation
 
 public class NeighboringStarsConfig
 {
+    /// <summary>The entry's id.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
     [JsonPropertyName("facilityId")]
     public string FacilityId { get; set; } = "";
+
+    /// <summary>The facility's three-character STARS id (NCT "QQQ"), Field E's whole token in the default format.</summary>
+    [JsonPropertyName("starsId")]
+    public string StarsId { get; set; } = "";
+
+    /// <summary>The facility's two-character STARS id, used by the two-letter Field E formats; null when the config has none.</summary>
+    [JsonPropertyName("twoCharacterStarsId")]
+    public string? TwoCharacterStarsId { get; set; }
+
+    /// <summary>How ERAM Field E names a sector of this facility (vNAS <c>FieldEFormat</c>).</summary>
+    [JsonPropertyName("fieldEFormat")]
+    [JsonConverter(typeof(JsonStringEnumConverter<EramFieldEFormat>))]
+    public EramFieldEFormat FieldEFormat { get; set; }
 
     /// <summary>Single character the ERAM controller types as the handoff prefix for this facility (e.g. "Q").</summary>
     [JsonPropertyName("singleCharacterStarsId")]
@@ -231,6 +298,28 @@ public class NeighboringStarsConfig
     /// <summary>Optional Field-E display letter that overrides <see cref="SingleCharacterStarsId"/> when present.</summary>
     [JsonPropertyName("fieldELetter")]
     public string? FieldELetter { get; set; }
+}
+
+/// <summary>
+/// How ERAM Field E names a sector of a neighbouring STARS facility (vNAS <c>FieldEFormat</c>), with L the Field E letter
+/// (<see cref="NeighboringStarsConfig.FieldELetter"/>, else <see cref="NeighboringStarsConfig.SingleCharacterStarsId"/>).
+/// </summary>
+public enum EramFieldEFormat
+{
+    /// <summary>The three-character STARS id alone.</summary>
+    FullStarsIdOnly,
+
+    /// <summary>L, the subset and the sector.</summary>
+    OneLetterAndSubset,
+
+    /// <summary>The two-character STARS id and the sector.</summary>
+    TwoLetters,
+
+    /// <summary>The two-character STARS id, the subset and the sector.</summary>
+    TwoLettersAndSubset,
+
+    /// <summary>L and the three-character STARS id.</summary>
+    OneLetterAndStarsIdOnly,
 }
 
 public class StarsPositionConfig

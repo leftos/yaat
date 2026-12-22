@@ -127,6 +127,18 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     [ObservableProperty]
     private string? _eramHandoffPeerFieldE;
 
+    /// <summary>The pilot's VATSIM CID, ERAM data block line 3; empty when the server sends none.</summary>
+    [ObservableProperty]
+    private string _cid = "";
+
+    /// <summary>The destination's ERAM airport character; null when the room ARTCC lists none for it.</summary>
+    [ObservableProperty]
+    private string? _eramAirportLetter;
+
+    /// <summary>The ERAM radar-target symbol the server computes; null from a server that predates it.</summary>
+    [ObservableProperty]
+    private EramTargetSymbolType? _eramSymbolType;
+
     /// <summary>The previous owner's sector id while the recently-accepted indicator is open; null otherwise.</summary>
     [ObservableProperty]
     private string? _eramRecentHandoffFromSectorId;
@@ -1748,6 +1760,9 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             EramDwellLockedSectors = [.. dto.EramDwellLockedSectors ?? []],
             EramFourthLineSuppressedSectors = [.. dto.EramFourthLineSuppressedSectors ?? []],
             EramCrrGroup = dto.EramCrrGroup,
+            Cid = dto.Cid ?? "",
+            EramAirportLetter = dto.EramAirportLetter,
+            EramSymbolType = dto.EramSymbolType,
             TaxiDestination = dto.TaxiDestination,
             TaxiTurnAboutTargetNodeId = dto.TaxiTurnAboutTargetNodeId,
             HoldKind = dto.HoldKind,
@@ -1941,6 +1956,9 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         EramRecentHandoffWasForced = dto.EramRecentHandoffWasForced;
         EramRecentHandoffPeerFieldE = dto.EramRecentHandoffPeerFieldE;
         EramCrrGroup = dto.EramCrrGroup;
+        Cid = dto.Cid ?? "";
+        EramAirportLetter = dto.EramAirportLetter;
+        EramSymbolType = dto.EramSymbolType;
         EramDwellLockedSectors = SameOrCopy(EramDwellLockedSectors, dto.EramDwellLockedSectors);
         EramFourthLineSuppressedSectors = SameOrCopy(EramFourthLineSuppressedSectors, dto.EramFourthLineSuppressedSectors);
         TaxiDestination = dto.TaxiDestination;
