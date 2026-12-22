@@ -150,15 +150,16 @@
 - [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
   - [/] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
 - [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
-- [/] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext
 - [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
 - [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
 - [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
-- [ ] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
+- [/] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 - [ ] YAAT-4076 ERAM Field E click opens the handoff menu for a special state; CRC always opens the Speed Menu
 - [ ] YAAT-4080 CRC NEXRAD may draw west of true: server sizes the image by mid latitude, CRC reads it by the south latitude
+- [ ] YAAT-4081 Clear an ERAM point out's A from the Scope's P/A menu, as CRC does
+- [ ] YAAT-4082 The .view usage text omits the ERAM wxr, altim and code views
 
 ## Controller-AI coaching
 
