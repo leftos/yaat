@@ -129,6 +129,14 @@ public sealed class RecordingManifest
     public List<string> MissingLayoutAirportIds { get; init; } = [];
 
     /// <summary>
+    /// The FAA codes of the bundled layouts parsed from a local layout override rather than from vNAS, so a load can parse
+    /// each one again from its bundled GeoJSON when the bundled layouts are in another layout format. Null when the
+    /// recording's room ran on no override, and then left out of the JSON; archives written before it was recorded read null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? OverrideLayoutAirportIds { get; init; }
+
+    /// <summary>
     /// The hashes of the GFS wind grids stored as <c>wind-grids/{hash}.grib2.br</c> entries (<see cref="RecordingArchive.WindGridEntryName"/>):
     /// every grid the recording's weather names, once each. Null when the recording flies no grid, and then left out of the
     /// JSON; archives written before grids were recorded read null.

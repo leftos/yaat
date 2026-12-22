@@ -22,6 +22,7 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
     private readonly List<string> _layoutAirportIds = [];
     private readonly List<string> _airportGeoJsonIds = [];
     private readonly List<string> _missingLayoutAirportIds = [];
+    private readonly List<string> _overrideLayoutAirportIds = [];
     private readonly HashSet<string> _airportGeoJsonIdSet = new(StringComparer.OrdinalIgnoreCase);
     private bool _finished;
     private int _actionCount;
@@ -130,11 +131,18 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
     }
 
     /// <summary>
-    /// Write a ground layout to the archive. Call once per unique airport.
+    /// Write a ground layout to the archive. Call once per unique airport. A layout parsed from a local layout override
+    /// (<see cref="Data.Airport.Precompute.LocalLayoutOverrides"/>) has its airport's FAA code listed in the manifest's
+    /// <see cref="RecordingManifest.OverrideLayoutAirportIds"/>.
     /// </summary>
     public void WriteLayout(AirportGroundLayout layout)
     {
         _layoutAirportIds.Add(layout.AirportId);
+        if (Data.Airport.Precompute.LocalLayoutOverrides.IsLocalOverride(layout))
+        {
+            _overrideLayoutAirportIds.Add(AirportLayoutDownloader.ToFaaCode(layout.AirportId));
+        }
+
         WriteLayoutEntry(_zip, layout);
     }
 
@@ -257,6 +265,7 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
             AirportGeoJsonIds = _airportGeoJsonIds.Count > 0 ? _airportGeoJsonIds : null,
             LayoutFormatVersion = RecordingArchive.CurrentLayoutFormatVersion,
             MissingLayoutAirportIds = _missingLayoutAirportIds,
+            OverrideLayoutAirportIds = _overrideLayoutAirportIds.Count > 0 ? _overrideLayoutAirportIds : null,
             WindGridHashes = _windGridHashes.Count > 0 ? _windGridHashes : null,
         };
 

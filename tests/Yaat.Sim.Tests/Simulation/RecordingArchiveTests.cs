@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Tests.Fillet;
@@ -388,6 +389,51 @@ public class RecordingArchiveTests : IDisposable
         ms.Position = 0;
         using var archive = RecordingArchive.Open(ms);
         Assert.Equal(["SFO", "SQL"], archive.Manifest.MissingLayoutAirportIds);
+    }
+
+    [Fact]
+    public void Finish_ListsOnlyTheOverriddenLayoutsAirports_ByFaaCode()
+    {
+        var overridden = new AirportGroundLayout { AirportId = "KOAK" };
+        LocalLayoutOverrides.Mark(overridden);
+        using var ms = new MemoryStream();
+        using (var writer = new RecordingArchiveWriter(ms))
+        {
+            writer.WriteScenario("{}");
+            writer.WriteActions([]);
+            writer.WriteLayout(overridden);
+            writer.WriteLayout(new AirportGroundLayout { AirportId = "KSFO" });
+            writer.Finish(new RecordingMetadata { RngSeed = 42, TotalElapsedSeconds = 0 });
+        }
+
+        ms.Position = 0;
+        using var archive = RecordingArchive.Open(ms);
+        Assert.Equal(["KOAK", "KSFO"], archive.Manifest.LayoutAirportIds);
+        Assert.Equal(["OAK"], archive.Manifest.OverrideLayoutAirportIds);
+    }
+
+    [Fact]
+    public void Finish_WithNoOverriddenLayout_LeavesTheOverrideListOutOfTheManifest()
+    {
+        using var ms = new MemoryStream();
+        using (var writer = new RecordingArchiveWriter(ms))
+        {
+            writer.WriteScenario("{}");
+            writer.WriteActions([]);
+            writer.WriteLayout(new AirportGroundLayout { AirportId = "KOAK" });
+            writer.Finish(new RecordingMetadata { RngSeed = 42, TotalElapsedSeconds = 0 });
+        }
+
+        ms.Position = 0;
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: true))
+        using (var reader = new StreamReader(zip.GetEntry("manifest.json")!.Open()))
+        {
+            Assert.DoesNotContain("OverrideLayoutAirportIds", reader.ReadToEnd(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        ms.Position = 0;
+        using var archive = RecordingArchive.Open(ms);
+        Assert.Null(archive.Manifest.OverrideLayoutAirportIds);
     }
 
     [Fact]
