@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.22.1-beta [2026/12/21]
+
+### Highlights
+
+- A center position's ERAM Radar draws its GeoMaps, switched with MR, with GEOMAP filters and MAP BRIGHT brightness groups, as in CRC.
+- During a Timeline Bar replay, a bubble on the Radar and Ground views shows each RPO or CRC command as it was issued.
+- Every command reads an altitude the same way: one to three digits are hundreds of feet, four or more are feet.
+- Scenario aircraft can carry an RPO note from the Scenario Editor, shown in YAAT only and importable from a CSV sheet.
 
 ### Fixed
 
@@ -26,9 +33,9 @@
 ### Added
 
 - VFR quick-command lists offer Draw route… beside Draw heading… to draw a route on the Radar; customised lists gain both once.
-- In solo training, a SID departure levelled below its heading or course leg's altitude asks once for higher: at once under a PDC hold, after a minute otherwise.
+- In solo training at a radar position, a SID departure levelled below its heading or course leg's altitude asks once for higher: at once under a PDC hold, after a minute otherwise.
 - During a Timeline Bar replay, a blue bubble at each aircraft on the Radar and Ground views shows each RPO or CRC command, track actions included; a toggle turns them off.
-- The terminal lists each CRC track action and data-block edit, such as a handoff or scratchpad, as a command from the student's position.
+- The terminal lists each STARS track action and data-block edit from CRC or the Scope, such as a handoff or scratchpad, under the acting position.
 - A scenario aircraft's RPO note from the Scenario Editor shows as its live note in YAAT at spawn, never in CRC; notes hold 64 characters.
 - The Scenario Editor's Aircraft tab imports RPO notes from a CSV or TSV notes sheet and lists rows it could not use.
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.

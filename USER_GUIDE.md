@@ -690,7 +690,7 @@ Drag column headers to rearrange. **Right-click any column header** to open the 
 
 **Right-click context menu:** The same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the [Ground View](#ground-view-1) show for that aircraft — quick commands and icon strip first, everything else under **All Commands** — so you can act on any aircraft without finding it on a scope.
 
-Only the Radar's and the Ground view's own **Display** items and **Draw route** are missing, since the list has nothing to draw them on; **Draw heading…** is there and brings the Radar forward. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
+Only the Radar's and the Ground view's own **Display** items and the Radar's own **Draw route** are missing, since the list has nothing to draw them on; **Draw heading…** and the quick command **Draw route…** are there and bring the Radar forward. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
 
 Right-clicking a row other than the selected one keeps your selection and opens that aircraft's menu with a **For** section on top holding the traffic actions for the selected aircraft (report in sight, follow, give way). A delayed aircraft's menu has only **Spawn now**, **Change spawn delay** and **Delete**.
 
