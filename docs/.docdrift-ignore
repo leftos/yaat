@@ -33,6 +33,9 @@ openapi/connect.yaml
 data/Facilities/Tdls*.cs
 data/Facilities/Tdls/OpConfig.cs
 PlistWriter.cs
+MapBrightnessMenu.cs
+IncDecButton.cs
+BcgExtensions.cs
 # Throwaway scripts that were never committed.
 scratchpad/speedscope_agg.py
 scratchpad/loop_audit2.py
