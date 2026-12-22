@@ -189,8 +189,8 @@ public static class EramMenus
         TwoRows(EramButtonType.YaatDisplayFix, EramButtonType.YaatDisplayLock, EramButtonType.YaatDisplayDcnf, EramButtonType.YaatDisplayOffCntr);
 
     /// <summary>
-    /// The YAAT menu's DB: the classic DB tray but 4TH LINE, which DB FIELDS' DEST and TYPE press, and CHAR, which FONT's FDB
-    /// steps; two rows column by column.
+    /// The YAAT menu's DB: the classic DB tray but 4TH LINE, which DB FIELDS' DEST and TYPE press, and CHAR, which only
+    /// ".scope db char" and the preferences set under ERAM; two rows column by column.
     /// </summary>
     public static IReadOnlyList<EramMenuButton> YaatDb { get; } =
         TwoRows(

@@ -86,6 +86,7 @@ public partial class ScopeView
         vm.PropertyChanged += OnHoldKeysPropertyChanged;
         vm.Main.PropertyChanged += OnNexradMainPropertyChanged;
         SyncNexrad(vm);
+        Canvas.EramFontSizes = vm.EramFontSizes;
         Canvas.DeconflictMode = vm.DeconflictMode;
         SyncPanZoomLock(vm);
         SyncRangeRing(vm);
@@ -150,6 +151,9 @@ public partial class ScopeView
         {
             case nameof(ScopeViewModel.NexradLevels):
                 SyncNexrad(vm);
+                break;
+            case nameof(ScopeViewModel.EramFontSizes):
+                Canvas.EramFontSizes = vm.EramFontSizes;
                 break;
             case nameof(ScopeViewModel.IsPanZoomLocked):
                 SyncPanZoomLock(vm);

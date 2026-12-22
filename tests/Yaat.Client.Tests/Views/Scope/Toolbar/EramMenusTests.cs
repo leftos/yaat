@@ -165,6 +165,8 @@ public class EramMenusTests
         EramButtonType.MapBrightnessMenu,
         .. Enumerable.Range(0, 40).Select(i => EramButtonType.MapBcg1 + i),
         EramButtonType.FdbFontSize,
+        EramButtonType.RdbFontSize,
+        EramButtonType.LdbFontSize,
         EramButtonType.DestinationDisplay,
         EramButtonType.AircraftDataDisplay,
         EramButtonType.SatCommDisplay,

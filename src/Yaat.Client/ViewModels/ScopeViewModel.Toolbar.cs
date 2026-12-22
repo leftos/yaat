@@ -36,6 +36,13 @@ public sealed partial class ScopeViewModel
     private int _nexradLevels = NexradPicture.DefaultLevels;
 
     /// <summary>
+    /// ERAM's FONT sizes (CRC's FONT menu: FDB, LDB, RDB), opening at CRC's 1 each; ERAM-template blocks step from the Scope's
+    /// ERAM text base by them. Kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private EramFontSizes _eramFontSizes = Views.Scope.EramFontSizes.Default;
+
+    /// <summary>
     /// Whether a spinner on the Scope's STARS DCB holds the pointer, so Esc goes to the spinner to cancel it before the Scope
     /// view's own Esc chain runs. Set by the bar as the latch begins and cleared as it is accepted or cancelled.
     /// </summary>
@@ -295,6 +302,22 @@ public sealed partial class ScopeViewModel
         if (next != current)
         {
             EramBrightness = EramBrightness.With(bcg, next);
+        }
+    }
+
+    /// <summary>
+    /// Moves the ERAM FONT size of <paramref name="kind"/> by <paramref name="steps"/>, within 1 and its kind's top
+    /// (<see cref="Views.Scope.EramFontSizes.MaxOf"/>); a step past either limit stops there.
+    /// </summary>
+    /// <param name="kind">The kind the FONT button sizes.</param>
+    /// <param name="steps">How many sizes to move it: positive larger, negative smaller.</param>
+    internal void StepEramFontSize(EramFontKind kind, int steps)
+    {
+        int current = EramFontSizes[kind];
+        int next = Math.Clamp(current + steps, Views.Scope.EramFontSizes.Min, Views.Scope.EramFontSizes.MaxOf(kind));
+        if (next != current)
+        {
+            EramFontSizes = EramFontSizes.With(kind, next);
         }
     }
 

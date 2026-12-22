@@ -667,16 +667,38 @@ public class EramBarTests : IDisposable
         Assert.Equal(ScopeToolbarButtons.RangeLabel(before - 1), scope.Toolbar.Find(EramButtonType.RangeView)!.Line2);
     }
 
-    [AvaloniaFact]
-    public async Task FontFdb_MiddleRaisesTheCharSizeOneStep()
+    [AvaloniaTheory]
+    [InlineData(EramButtonType.FdbFontSize, EramFontKind.Fdb, "FDB", 5)]
+    [InlineData(EramButtonType.LdbFontSize, EramFontKind.Ldb, "LDB", 5)]
+    [InlineData(EramButtonType.RdbFontSize, EramFontKind.Rdb, "RDB", 3)]
+    public async Task FontSize_ReadsOne_MiddleAndLeftStepIt_StoppingAtItsLimits_AndCharStays(
+        EramButtonType type,
+        EramFontKind kind,
+        string label,
+        int max
+    )
     {
         await using Opened scope = await OpenAsync();
-        scope.Scope.RunCommand(ScopeToolbarButtons.DbCharCommand(ScopeDbSettings.MinCharSize));
+        int charSize = scope.Scope.DbSettings.CharSize;
         scope.Click(EramButtonType.FontSizeMenu);
+        Assert.Equal((label, "1"), LinesOf(scope, type));
 
-        scope.Click(EramButtonType.FdbFontSize, MouseButton.Middle);
+        scope.Click(type, MouseButton.Left);
+        Assert.Equal(1, scope.Scope.EramFontSizes[kind]);
 
-        Assert.Equal(ScopeDbSettings.MinCharSize + 1, scope.Scope.DbSettings.CharSize);
+        for (int i = 0; i < max; i++)
+        {
+            scope.Click(type, MouseButton.Middle);
+        }
+
+        Assert.Equal(max, scope.Scope.EramFontSizes[kind]);
+        Assert.Equal((label, max.ToString(CultureInfo.InvariantCulture)), LinesOf(scope, type));
+
+        scope.Click(type, MouseButton.Left);
+
+        Assert.Equal(max - 1, scope.Scope.EramFontSizes[kind]);
+        Assert.Equal(EramFontSizes.Default.With(kind, max - 1), scope.Scope.EramFontSizes);
+        Assert.Equal(charSize, scope.Scope.DbSettings.CharSize);
     }
 
     [AvaloniaFact]

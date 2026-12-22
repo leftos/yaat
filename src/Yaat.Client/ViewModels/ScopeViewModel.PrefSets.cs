@@ -125,6 +125,7 @@ public sealed partial class ScopeViewModel
             EramBcgBrightness = CaptureEramBcgBrightness(),
             EramDisplayBrightness = EramBrightness.ToSaved(),
             NexradLevels = (NexradLevels == NexradPicture.DefaultLevels) ? null : NexradLevels,
+            EramFontSizes = EramFontSizes.ToSaved(),
             EramWeatherReports = NullIfEmpty(EramWeatherReports),
             EramAltimeters = NullIfEmpty(EramAltimeters),
             EramBeaconCodes = NullIfEmpty(EramBeaconCodes),
@@ -179,6 +180,7 @@ public sealed partial class ScopeViewModel
         ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
         EramBrightness = EramBrightness.FromSaved(set.EramDisplayBrightness, set.Name);
         ApplyNexradLevels(set.NexradLevels ?? NexradPicture.DefaultLevels);
+        EramFontSizes = Views.Scope.EramFontSizes.FromSaved(set.EramFontSizes, EramFontSizes, set.Name, Log);
         ApplyEramLists(set);
         return hold ? 0 : ApplySeededParts(set);
     }

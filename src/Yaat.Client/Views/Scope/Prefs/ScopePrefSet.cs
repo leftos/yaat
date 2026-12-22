@@ -176,6 +176,13 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? NexradLevels { get; init; }
 
+    /// <summary>
+    /// ERAM's FONT sizes (<c>ScopeViewModel.EramFontSizes</c>), or null while at CRC's defaults; a null value is left out of the
+    /// file, and a file without one loads the defaults.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EramFontSizes? EramFontSizes { get; init; }
+
     /// <summary>Whether top-down mode shows ground targets.</summary>
     public bool Tdm { get; init; }
 

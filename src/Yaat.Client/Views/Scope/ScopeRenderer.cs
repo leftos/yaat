@@ -163,14 +163,35 @@ public sealed record ScopeFrameInput(
     ScopeTextMetrics? EramMetrics = null,
     string UnownedTemplateId = ScopeTemplates.EramId,
     IReadOnlyList<RundownRow>? RundownRows = null,
-    SKPoint? RundownOrigin = null
+    SKPoint? RundownOrigin = null,
+    ScopeTextMetrics? EramLdbMetrics = null,
+    ScopeTextMetrics? EramRdbMetrics = null
 )
 {
     /// <summary>
-    /// The text metrics a track resolved to <paramref name="templateId"/> lays out with: <see cref="EramMetrics"/> (else
-    /// <see cref="Metrics"/>) for an ERAM-template track, <see cref="Metrics"/> for any other.
+    /// The text metrics a track resolved to <paramref name="templateId"/> lays out its block at <paramref name="level"/> with:
+    /// for an ERAM-template track its FONT kind's (<see cref="EramFontSizes.KindOf"/>), <see cref="EramMetrics"/> for an FDB and
+    /// <see cref="EramLdbMetrics"/> (else <see cref="EramMetrics"/>) for an LDB, else <see cref="Metrics"/>; <see cref="Metrics"/>
+    /// for any other track.
     /// </summary>
-    public ScopeTextMetrics MetricsFor(string templateId) => (templateId == ScopeTemplates.EramId) ? (EramMetrics ?? Metrics) : Metrics;
+    public ScopeTextMetrics MetricsFor(string templateId, ScopeBlockLevel level)
+    {
+        if (templateId != ScopeTemplates.EramId)
+        {
+            return Metrics;
+        }
+
+        ScopeTextMetrics fdb = EramMetrics ?? Metrics;
+        return (EramFontSizes.KindOf(level) == EramFontKind.Ldb) ? (EramLdbMetrics ?? fdb) : fdb;
+    }
+
+    /// <summary>
+    /// The text metrics the CRR readout (ERAM's RDB) of a track resolved to <paramref name="templateId"/> lays out with:
+    /// <see cref="EramRdbMetrics"/> (else <see cref="EramMetrics"/>, else <see cref="Metrics"/>) for an ERAM-template track,
+    /// <see cref="Metrics"/> for any other.
+    /// </summary>
+    public ScopeTextMetrics RdbMetricsFor(string templateId) =>
+        (templateId == ScopeTemplates.EramId) ? (EramRdbMetrics ?? EramMetrics ?? Metrics) : Metrics;
 }
 
 /// <summary>
@@ -275,6 +296,12 @@ public sealed record ScopeTrack(
     /// ERAM text's row pitch and its leader ending off the block's text box.
     /// </summary>
     public bool EramLook { get; init; }
+
+    /// <summary>
+    /// The ERAM FONT kind an ERAM-look track's block and lens text draw at (<see cref="EramFontSizes.KindOf"/> of its level);
+    /// FDB for any other track, which ignores it.
+    /// </summary>
+    public EramFontKind EramFont { get; init; }
 
     /// <summary>
     /// Whether the track's symbol draws in the ERAM look (its symbol template, the profile's, resolved to ERAM's
@@ -582,7 +609,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             InEramConflict: inEramConflict
         );
         TrackPresentation presentation = TrackPresenter.Present(presenterInput);
-        ScopeBlockLayout atOrigin = DatablockTemplate.Layout(presentation, input.MetricsFor(templateId));
+        ScopeBlockLayout atOrigin = DatablockTemplate.Layout(presentation, input.MetricsFor(templateId, presentation.Level));
         (float sx, float sy) = input.Viewport.LatLonToScreen(ac.Position.Lat, ac.Position.Lon);
         var seed = new ScopeBlockSeed(input, ac, atOrigin, new SKPoint(sx, sy), hidden, templateId) { Level = presentation.Level };
         (ScopeBlockLayout placed, SKPoint offset) = PlaceBlock(seed);
@@ -612,7 +639,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             presentation.ShowsLeader && !hidden,
             dwelled,
             IntentPathFor(ac, input, isSelected),
-            QueueBadgeFor(ac, templateId, input, sx, sy),
+            QueueBadgeFor(ac, input.MetricsFor(templateId, presentation.Level), input, sx, sy),
             CheckInTagFor(ac, input)
         )
         {
@@ -621,7 +648,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             BlockOffset = offset,
             CrrReadout =
                 (!hidden) && (CrrReadoutFor(ac, templateId, presentation.Level, input) is { } crr)
-                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.MetricsFor(templateId), input.RdbOffset)
+                    ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.RdbMetricsFor(templateId), input.RdbOffset)
                     : null,
         };
         return WithEramLook(track, templateId, symbolTemplateId, input);
@@ -629,7 +656,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
 
     /// <summary>
     /// <paramref name="track"/> with its block in the ERAM look when it resolved to the ERAM template
-    /// (<paramref name="templateId"/>), with its block's row pitch, and its symbol in the ERAM look when its symbol template
+    /// (<paramref name="templateId"/>), with its block's FONT kind and row pitch, and its symbol in the ERAM look when its symbol template
     /// (<paramref name="symbolTemplateId"/>) resolved to it: its glyph and track symbol at its level and the glyph of each of its
     /// newest HIST history samples (<see cref="EramHistoryGlyphs"/>); a track drawing no ERAM symbol has its history record
     /// forgotten, so a return to it seeds afresh.
@@ -637,7 +664,14 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     private static ScopeTrack WithEramLook(ScopeTrack track, string templateId, string symbolTemplateId, ScopeFrameInput input)
     {
         ScopeTrack looked =
-            (templateId == ScopeTemplates.EramId) ? track with { EramLook = true, EramRowPitch = input.MetricsFor(templateId).LineHeight } : track;
+            (templateId == ScopeTemplates.EramId)
+                ? track with
+                {
+                    EramLook = true,
+                    EramFont = EramFontSizes.KindOf(track.Level),
+                    EramRowPitch = input.MetricsFor(templateId, track.Level).LineHeight,
+                }
+                : track;
         if (symbolTemplateId != ScopeTemplates.EramId)
         {
             EramHistoryGlyphs.Forget(track.Aircraft);
@@ -667,10 +701,10 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// <summary>
     /// The queued-commands badge of <paramref name="ac"/> while the lens queue draws (<see cref="ScopeFrameInput.LensQueue"/>)
     /// and the aircraft has a pending line (<see cref="ScopeQueueBadge.PendingLines"/>); else null. Its text box sits below-left
-    /// of the symbol at (<paramref name="sx"/>, <paramref name="sy"/>), measured with the metrics of the track's kind
-    /// (<paramref name="templateId"/>), as its text draws in the track's font.
+    /// of the symbol at (<paramref name="sx"/>, <paramref name="sy"/>), measured with <paramref name="metrics"/>, the metrics the
+    /// track's block lays out with, as its text draws in the track's font.
     /// </summary>
-    private static ScopeQueueBadgeView? QueueBadgeFor(AircraftModel ac, string templateId, ScopeFrameInput input, float sx, float sy)
+    private static ScopeQueueBadgeView? QueueBadgeFor(AircraftModel ac, ScopeTextMetrics metrics, ScopeFrameInput input, float sx, float sy)
     {
         if (!input.LensQueue)
         {
@@ -686,7 +720,6 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         string text = lines.Count.ToString(CultureInfo.InvariantCulture);
         float right = sx - ScopeQueueBadge.SymbolGapPx;
         float top = sy + ScopeQueueBadge.SymbolGapPx;
-        ScopeTextMetrics metrics = input.MetricsFor(templateId);
         var rect = new SKRect(right - metrics.Measure(text), top, right, top + metrics.Size);
         bool hovered = string.Equals(ac.Callsign, input.QueueHoveredCallsign, StringComparison.Ordinal);
         return new ScopeQueueBadgeView(lines.Count, lines, rect, hovered);
@@ -1049,6 +1082,12 @@ public sealed record ScopeRenderSnapshot(
 
     /// <summary>The Terminus strike ERAM-owned tracks' text draws at when the ERAM text is realistic; null draws it compact.</summary>
     public int? EramStrikePx { get; init; }
+
+    /// <summary>
+    /// Each ERAM FONT kind's text (FDB, LDB, RDB) ERAM-look tracks draw in, over <see cref="EramStrikePx"/> and
+    /// <see cref="FontSize"/>; null draws every ERAM-look track by those.
+    /// </summary>
+    public EramKindFonts? EramFonts { get; init; }
 }
 
 /// <summary>The user-chosen colours a frame draws with; the render thread reads no preferences.</summary>
@@ -1290,7 +1329,8 @@ public sealed partial class ScopeRenderer : IDisposable
     // The frame's ERAM display brightness under the ERAM profile, null under any other; set at the start of each render.
     private EramBrightness? _eram;
 
-    private SKFont? _font;
+    // The compact fonts by size: one frame draws several (each ERAM FONT kind at its own size), so none is disposed mid-frame.
+    private readonly Dictionary<float, SKFont> _compactFonts = [];
 
     public ScopeRenderer()
     {
@@ -1350,7 +1390,7 @@ public sealed partial class ScopeRenderer : IDisposable
         {
             SKFont font = FontOf(track, snapshot);
             DrawTrack(canvas, track, font, snapshot.Palette, snapshot.Brightness);
-            DrawCrrReadout(canvas, track, font, snapshot.Brightness);
+            DrawCrrReadout(canvas, track, FontOf(track, EramFontKind.Rdb, snapshot), snapshot.Brightness);
         }
 
         // The pilot lens draws over targets and blocks, under the measure layer; a hovered badge's lines over every badge.
@@ -1594,7 +1634,12 @@ public sealed partial class ScopeRenderer : IDisposable
         _lensLabelFont.Dispose();
         _lensRestrictionFont.Dispose();
         _lensPath.Dispose();
-        _font?.Dispose();
+        foreach (SKFont compact in _compactFonts.Values)
+        {
+            compact.Dispose();
+        }
+
+        _compactFonts.Clear();
         DisposeTextFonts();
         DisposeFeatures();
     }
@@ -1862,12 +1907,13 @@ public sealed partial class ScopeRenderer : IDisposable
 
     private SKFont FontFor(float size)
     {
-        if ((_font is null) || (Math.Abs(_font.Size - size) > 0.01f))
+        if (!_compactFonts.TryGetValue(size, out SKFont? font))
         {
-            _font?.Dispose();
-            _font = PlatformHelper.MonospaceFontBold(size);
+            font = PlatformHelper.MonospaceFontBold(size);
+            _compactFonts[size] = font;
         }
-        return _font;
+
+        return font;
     }
 
     // A live-traffic shadow's symbol draws dashed; every other track's draws solid.

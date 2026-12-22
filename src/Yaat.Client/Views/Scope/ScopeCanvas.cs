@@ -269,6 +269,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         NexradPicture.DefaultLevels
     );
 
+    /// <summary>
+    /// ERAM's FONT sizes (<c>ScopeViewModel.EramFontSizes</c>) ERAM-template blocks step from the Scope's ERAM text base by.
+    /// Immutable, so the render snapshot reads it as is.
+    /// </summary>
+    public static readonly StyledProperty<EramFontSizes> EramFontSizesProperty = AvaloniaProperty.Register<ScopeCanvas, EramFontSizes>(
+        nameof(EramFontSizes),
+        EramFontSizes.Default
+    );
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -303,7 +312,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     private readonly Lock _renderLock = new();
     private readonly ScopeIntentPathCache _intentPaths = new();
     private readonly SKPaint _measurePaint = new();
-    private SKFont? _measureFont;
+    private readonly Dictionary<float, SKFont> _measureFonts = [];
 
     // Measure readouts: measured with the shared renderer's font; the spots each slot took last frame, for hysteresis. A
     // readout never nudges a block, deconflicted or not, so the nudge map stays empty.
@@ -596,6 +605,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(NexradLevelsProperty, value);
     }
 
+    /// <summary>ERAM's FONT sizes ERAM-template blocks step from the Scope's ERAM text base by.</summary>
+    public EramFontSizes EramFontSizes
+    {
+        get => GetValue(EramFontSizesProperty);
+        set => SetValue(EramFontSizesProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -743,7 +759,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         DisposeFeatures();
         _renderer.Dispose();
         _measurePaint.Dispose();
-        _measureFont?.Dispose();
+        foreach (SKFont font in _measureFonts.Values)
+        {
+            font.Dispose();
+        }
+
+        _measureFonts.Clear();
         _rblMeasureFont.Dispose();
     }
 
@@ -780,7 +801,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             Nexrad = Nexrad,
             NexradLevels = NexradLevels,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
-            EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
+            EramStrikePx = EramKindFontOf(EramFontKind.Fdb).StrikePx,
+            EramFonts = new EramKindFonts(EramKindFontOf(EramFontKind.Fdb), EramKindFontOf(EramFontKind.Ldb), EramKindFontOf(EramFontKind.Rdb)),
         };
     }
 
@@ -935,6 +957,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         LensPathCallsignsProperty,
         ShowTopDownProperty,
         TdmOnlyMapIdsProperty,
+        EramFontSizesProperty,
     ];
 
     /// <summary>
@@ -1494,7 +1517,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         ScopeAlertOptions alerts = BuildAlertOptions();
         ScopeDisplayOptions display = BuildDisplayOptions(palette);
         ScopeTextMetrics metrics = TextMetricsFor(ScopeTemplates.StarsId);
-        ScopeTextMetrics eramMetrics = TextMetricsFor(ScopeTemplates.EramId);
+        ScopeTextMetrics eramMetrics = EramTextMetrics(EramFontKind.Fdb);
         IReadOnlyDictionary<string, SKPoint> offsets = DataBlockState?.ManualOffsets ?? NoOffsets;
         IReadOnlySet<string> highlighted = DataBlockState?.HighlightedCallsigns ?? NoCallsigns;
         return OrderBubbledLast(
@@ -1538,7 +1561,9 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     RundownRows: RundownRows.Build(CoordinationLists, ScenarioElapsedSeconds),
                     RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin)),
                     RdbOffset: RdbOffset,
-                    SymbolTemplateId: SymbolTemplateId ?? TemplateId
+                    SymbolTemplateId: SymbolTemplateId ?? TemplateId,
+                    EramLdbMetrics: EramTextMetrics(EramFontKind.Ldb),
+                    EramRdbMetrics: EramTextMetrics(EramFontKind.Rdb)
                 ),
                 stepDeconfliction
             )
@@ -1673,19 +1698,47 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     private float DatablockFontSize() => DbSettings?.CharSize ?? Preferences?.RadarDatablockFontSize ?? 12;
 
     /// <summary>
-    /// The text metrics the tracks of one owner kind (<paramref name="templateId"/>: the ERAM template, or any other for STARS)
-    /// lay out with: CRC's ladder row for the kind's realistic size when its Scope text preference is realistic, else the
-    /// compact font at <see cref="DatablockFontSize"/>.
+    /// The text metrics the tracks of one owner kind (<paramref name="templateId"/>: the ERAM template, whose full blocks this
+    /// gives (<see cref="EramTextMetrics"/>), or any other for STARS) lay out with: CRC's ladder row for the kind's realistic size
+    /// when its Scope text preference is realistic, else the compact font at <see cref="DatablockFontSize"/>.
     /// </summary>
     private ScopeTextMetrics TextMetricsFor(string templateId)
     {
-        if (RealisticText(templateId) is not { } text)
+        if (templateId == ScopeTemplates.EramId)
         {
-            return ScopeTextMetrics.FromStyle(new TextStyle(MeasureFont(DatablockFontSize()), _measurePaint));
+            return EramTextMetrics(EramFontKind.Fdb);
         }
 
-        return (templateId == ScopeTemplates.EramId) ? ScopeTextFonts.EramMetrics(text.Size) : ScopeTextFonts.StarsMetrics(text.Size);
+        return (RealisticText(templateId) is { } text) ? ScopeTextFonts.StarsMetrics(text.Size) : CompactMetrics(DatablockFontSize());
     }
+
+    /// <summary>
+    /// The text metrics ERAM-template text of FONT kind <paramref name="kind"/> lays out with (<see cref="EramKindFontOf"/>):
+    /// CRC's ERAM ladder row at its stepped size when the ERAM text is realistic, else the compact font at its stepped points.
+    /// </summary>
+    private ScopeTextMetrics EramTextMetrics(EramFontKind kind)
+    {
+        int size = EramFontSizes[kind];
+        return (RealisticText(ScopeTemplates.EramId) is { } realistic)
+            ? ScopeTextFonts.EramMetrics(EramFontSizes.RealisticSize(realistic.Size, size))
+            : CompactMetrics(EramFontSizes.CompactPoints(DatablockFontSize(), size));
+    }
+
+    /// <summary>
+    /// ERAM FONT kind <paramref name="kind"/>'s text: the ladder strike its size steps to from the ERAM text size preference
+    /// (<see cref="EramFontSizes.RealisticSize"/>) when the ERAM text is realistic, else the points its size steps to from
+    /// <see cref="DatablockFontSize"/> (<see cref="EramFontSizes.CompactPoints"/>).
+    /// </summary>
+    private EramKindFont EramKindFontOf(EramFontKind kind)
+    {
+        int size = EramFontSizes[kind];
+        return (RealisticText(ScopeTemplates.EramId) is { } realistic)
+            ? new EramKindFont(ScopeTextFonts.EramStrikePx[EramFontSizes.RealisticSize(realistic.Size, size)], 0f)
+            : new EramKindFont(null, EramFontSizes.CompactPoints(DatablockFontSize(), size));
+    }
+
+    // Compact metrics measure with the cached font of their size, which stays alive while any frame measures with it.
+    private ScopeTextMetrics CompactMetrics(float size) => ScopeTextMetrics.FromStyle(new TextStyle(MeasureFont(size), _measurePaint));
 
     /// <summary>
     /// One owner kind's realistic text (<paramref name="templateId"/> as in <see cref="TextMetricsFor"/>): its CRC size, which
@@ -1710,14 +1763,17 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         return (eram ? ScopeTextFonts.EramStrikePx[size] : ScopeTextFonts.StarsStrikePx[size], size);
     }
 
+    // One measure font per size, kept until the canvas is disposed: a frame measures several sizes (each ERAM FONT kind's), and
+    // a frame's metrics keep measuring with their font after the sizes change.
     private SKFont MeasureFont(float size)
     {
-        if ((_measureFont is null) || (Math.Abs(_measureFont.Size - size) > 0.01f))
+        if (!_measureFonts.TryGetValue(size, out SKFont? font))
         {
-            _measureFont?.Dispose();
-            _measureFont = PlatformHelper.MonospaceFontBold(size);
+            font = PlatformHelper.MonospaceFontBold(size);
+            _measureFonts[size] = font;
         }
-        return _measureFont;
+
+        return font;
     }
 
     private void SyncCenterIntoViewport()

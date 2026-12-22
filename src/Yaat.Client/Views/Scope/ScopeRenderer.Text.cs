@@ -13,13 +13,27 @@ public sealed partial class ScopeRenderer
     private readonly Dictionary<int, SKFont> _realisticFonts = [];
     private readonly Dictionary<SKFont, float> _glyphPitches = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The font <paramref name="track"/>'s block and lens text draw in: its own FONT kind's (<see cref="ScopeTrack.EramFont"/>).</summary>
+    private SKFont FontOf(ScopeTrack track, ScopeRenderSnapshot snapshot) => FontOf(track, track.EramFont, snapshot);
+
     /// <summary>
-    /// The font <paramref name="track"/>'s text draws in: its kind's Terminus strike (<see cref="ScopeRenderSnapshot.EramStrikePx"/>
-    /// for an ERAM-look track, <see cref="ScopeRenderSnapshot.StarsStrikePx"/> for any other) when it has one, else the compact
-    /// font at the frame's size.
+    /// The font <paramref name="track"/>'s text of ERAM FONT kind <paramref name="kind"/> draws in: for an ERAM-look track the
+    /// kind's text (<see cref="ScopeRenderSnapshot.EramFonts"/>) when the frame carries it; else the owner kind's Terminus strike
+    /// (<see cref="ScopeRenderSnapshot.EramStrikePx"/> for an ERAM-look track, <see cref="ScopeRenderSnapshot.StarsStrikePx"/>
+    /// for any other) when it has one, else the compact font at the frame's size.
     /// </summary>
-    private SKFont FontOf(ScopeTrack track, ScopeRenderSnapshot snapshot) =>
-        ((track.EramLook ? snapshot.EramStrikePx : snapshot.StarsStrikePx) is { } strikePx) ? RealisticFont(strikePx) : FontFor(snapshot.FontSize);
+    private SKFont FontOf(ScopeTrack track, EramFontKind kind, ScopeRenderSnapshot snapshot)
+    {
+        if (track.EramLook && (snapshot.EramFonts is { } fonts))
+        {
+            EramKindFont text = fonts[kind];
+            return (text.StrikePx is { } px) ? RealisticFont(px) : FontFor(text.Points);
+        }
+
+        return ((track.EramLook ? snapshot.EramStrikePx : snapshot.StarsStrikePx) is { } strikePx)
+            ? RealisticFont(strikePx)
+            : FontFor(snapshot.FontSize);
+    }
 
     private SKFont RealisticFont(int strikePx)
     {

@@ -486,16 +486,16 @@ public enum EramButtonType
     /// <summary>CRC's RADAR FILTER item HISTORY, which steps the Scope's history count.</summary>
     HistoryFilter,
 
-    /// <summary>CRC's FONT item FDB, which steps the Scope's data-block CHAR size.</summary>
+    /// <summary>CRC's FONT item FDB, which steps the full data blocks' ERAM font size (1 to 5).</summary>
     FdbFontSize,
 
     /// <summary>CRC's FONT item TOOLBAR; YAAT has no feature behind it yet.</summary>
     ToolbarFontSize,
 
-    /// <summary>CRC's FONT item RDB; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's FONT item RDB, which steps the CRR distance readout's ERAM font size (1 to 3).</summary>
     RdbFontSize,
 
-    /// <summary>CRC's FONT item LDB; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's FONT item LDB, which steps the limited, partial and ground blocks' ERAM font size (1 to 5).</summary>
     LdbFontSize,
 
     /// <summary>CRC's FONT item OUTAGE; YAAT has no feature behind it yet.</summary>
@@ -918,7 +918,8 @@ public static class EramButtonTypeExtensions
             or EramButtonType.SelectLdbBrightness
             or EramButtonType.FdbPortalBrightness => true,
             EramButtonType.MapBrightnessMenu or (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) => true,
-            EramButtonType.FdbFontSize or EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
+            EramButtonType.FdbFontSize or EramButtonType.LdbFontSize or EramButtonType.RdbFontSize => true,
+            EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.SatCommDisplay => true,
             EramButtonType.HistoryFilter => true,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => true,

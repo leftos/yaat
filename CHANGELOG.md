@@ -16,6 +16,7 @@
 - The ERAM Radar draws Mode C intruder and reduced-separation targets with their own symbols, as CRC does.
 - CRC's NEXRAD precipitation now shows in rooms with live weather, and clears at once when an authored weather preset is loaded.
 - The ERAM Radar's WR, AR and codes-only QB entries fill the WX REPORT, ALTIM SET and CODE views, as in CRC.
+- The ERAM Radar's FONT menu sets the FDB, LDB and RDB text sizes on their own, as CRC does, instead of stepping the STARS character size.
 
 ## v0.22.1-beta [2026/12/21]
 

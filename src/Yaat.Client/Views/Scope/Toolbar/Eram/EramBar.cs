@@ -82,6 +82,7 @@ public sealed class EramBar : UserControl
         || (EramMenus.Fixed(type) is not null)
         || (SpinnerOf(type) is not null)
         || (EramDisplayBcgOf(type) is not null)
+        || (EramFontKindOf(type) is not null)
         || (PressIdOf(type) is not null);
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -227,6 +228,19 @@ public sealed class EramBar : UserControl
             _ => null,
         };
 
+    /// <summary>
+    /// The ERAM FONT kind a FONT button sizes on its own (<see cref="ScopeViewModel.StepEramFontSize"/>), or null for any other
+    /// button; LINE 4 stays unbuilt.
+    /// </summary>
+    private static EramFontKind? EramFontKindOf(EramButtonType type) =>
+        type switch
+        {
+            EramButtonType.FdbFontSize => EramFontKind.Fdb,
+            EramButtonType.LdbFontSize => EramFontKind.Ldb,
+            EramButtonType.RdbFontSize => EramFontKind.Rdb,
+            _ => null,
+        };
+
     /// <summary>The spinner an inc/dec button steps, or null for any other button.</summary>
     private static ScopeButtonId? SpinnerOf(EramButtonType type) =>
         type switch
@@ -238,7 +252,6 @@ public sealed class EramBar : UserControl
             EramButtonType.DwellBrightness => ScopeButtonId.BriteDwell,
             EramButtonType.MapBcg1 => ScopeButtonId.BriteMapA,
             EramButtonType.MapBcg2 => ScopeButtonId.BriteMapB,
-            EramButtonType.FdbFontSize => ScopeButtonId.DbChar,
             EramButtonType.HistoryFilter => ScopeButtonId.Hist,
             EramButtonType.YaatToolSize => ScopeButtonId.ToolSize,
             EramButtonType.YaatBriteAlerts => ScopeButtonId.BriteAlerts,
@@ -386,6 +399,11 @@ public sealed class EramBar : UserControl
         if (EramDisplayBcgOf(type) is { } displayBcg)
         {
             return viewModel.EramBrightness[displayBcg].ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (EramFontKindOf(type) is { } kind)
+        {
+            return viewModel.EramFontSizes[kind].ToString(CultureInfo.InvariantCulture);
         }
 
         // MAP A and MAP B keep their labels: the letter is their second line.
@@ -690,6 +708,10 @@ public sealed class EramBar : UserControl
         else if (EramDisplayBcgOf(e.Type) is { } displayBcg)
         {
             viewModel.StepEramBrightness(displayBcg, e.Delta);
+        }
+        else if (EramFontKindOf(e.Type) is { } kind)
+        {
+            viewModel.StepEramFontSize(kind, e.Delta);
         }
         else if (SpinnerOf(e.Type) is { } id)
         {

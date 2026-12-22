@@ -957,7 +957,7 @@ Brightness control group: an ERAM GeoMap's brightness setting that a map feature
 One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, kept in pref sets and the saved state, never sent to the server.
 
 **Compact text (Radar)**:
-A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
+A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size, which an ERAM block's **Font size** steps up from (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
 _Avoid_: normal text
 
 **COPX (Radar)**:
@@ -1008,6 +1008,9 @@ How much of a Radar datablock shows: Limited, Partial, Full, or Dwell (Full with
 **FieldRect**:
 One laid-out datablock field in Radar: its slot, screen rect, text, color token and field style; `DatablockTemplate` returns one list of them per block, and drawing and hit-testing both read it.
 
+**Font size (ERAM)**:
+The per-kind size CRC's FONT menu steps for ERAM-template blocks (`EramFontSizes`: FDB, LDB, RDB), stepped from the ERAM text size preference under Realistic text and from CHAR under Compact text; size 1 leaves that base.
+
 **GeoMap**:
 An ERAM display's named set of video maps whose features are grouped into filters; one is shown at a time.
 
@@ -1057,7 +1060,7 @@ The rebindable Radar key (Settings > Keys, `UserPreferences.DialectKey`, `radarD
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.
 
 **Realistic text (Radar)**:
-A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR; chosen per kind in Settings > Appearance > Scope text, so a Mixed Radar can draw one kind realistic and the other compact.
+A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR (an ERAM block's **Font size** steps up from the ERAM size); chosen per kind in Settings > Appearance > Scope text, so a Mixed Radar can draw one kind realistic and the other compact.
 
 **Response Area (RA)**:
 ERAM's message area above the MCA; in Radar on ERAM and Mixed an empty box above the MCA, kept for readouts.
