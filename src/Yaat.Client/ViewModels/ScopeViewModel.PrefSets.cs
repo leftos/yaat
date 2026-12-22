@@ -122,6 +122,7 @@ public sealed partial class ScopeViewModel
             EramGeoMap = CurrentEramGeoMap?.Id,
             EramMapFilters = CaptureEramMapFilters(),
             EramBcgBrightness = CaptureEramBcgBrightness(),
+            EramDisplayBrightness = EramBrightness.ToSaved(),
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
@@ -171,6 +172,7 @@ public sealed partial class ScopeViewModel
         SetEramGeoMap(set.EramGeoMap);
         ApplyEramMapFilters(set.EramMapFilters);
         ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
+        EramBrightness = EramBrightness.FromSaved(set.EramDisplayBrightness, set.Name);
         return hold ? 0 : ApplySeededParts(set);
     }
 

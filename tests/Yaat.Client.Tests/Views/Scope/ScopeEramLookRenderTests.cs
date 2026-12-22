@@ -24,7 +24,10 @@ public class ScopeEramLookRenderTests
     /// <summary>The datablock row pitch at the tests' font: its size plus 2 (<see cref="TextStyle.LineHeight"/>).</summary>
     private const float RowPitch = FontSize + 2f;
 
-    /// <summary>The environment variable that, set to 1, has <see cref="MixedScene_KeepsEachSamplesHistoryGlyph_AndDrawsEveryTrack_SavingThePngOnlyOnRequest"/> write its PNG.</summary>
+    /// <summary>
+    /// The environment variable that, set to 1, has
+    /// <see cref="MixedScene_KeepsEachSamplesHistoryGlyph_AndDrawsEveryTrack_SavingThePngOnlyOnRequest"/> write its PNG.
+    /// </summary>
     private const string SaveRendersVariable = "YAAT_SAVE_RENDERS";
 
     // CRC's ERAM yellows at its default brightness groups, and today's symbol blue, duplicated rather than exposed.
@@ -100,7 +103,10 @@ public class ScopeEramLookRenderTests
     private static SKBitmap Render(ScopeFrame frame, Setup setup) => Render(frame, setup, 1f);
 
     /// <summary>Renders <paramref name="frame"/> at <paramref name="scale"/> device pixels per DIP, as a scaled display does.</summary>
-    private static SKBitmap Render(ScopeFrame frame, Setup setup, float scale)
+    private static SKBitmap Render(ScopeFrame frame, Setup setup, float scale) => Render(frame, setup, scale, EramBrightness.Default);
+
+    /// <summary>Renders <paramref name="frame"/> at <paramref name="scale"/> with the ERAM display brightness <paramref name="eram"/>.</summary>
+    private static SKBitmap Render(ScopeFrame frame, Setup setup, float scale, EramBrightness eram)
     {
         var bitmap = new SKBitmap((int)MathF.Ceiling(setup.ViewportWidth * scale), (int)MathF.Ceiling(setup.ViewportHeight * scale));
         using var canvas = new SKCanvas(bitmap);
@@ -118,7 +124,10 @@ public class ScopeEramLookRenderTests
             new Dictionary<int, SKRect>(),
             null,
             null
-        );
+        )
+        {
+            EramBrightness = eram,
+        };
         renderer.Render(canvas, Viewport(setup), snapshot);
         canvas.Flush();
         return bitmap;
@@ -232,6 +241,152 @@ public class ScopeEramLookRenderTests
         Assert.True(AnyPixel(bitmap, new SKRectI(x - 2, y - 1, x + 2, y + 2), SymbolBlue), "the STARS track lost its blue circle");
         Assert.True(AnyPixel(bitmap, CellArea(eramTrack.Symbol, 6f, 7.5f), TargetYellow), "the ERAM track drew no target yellow");
         Assert.False(AnyPixel(bitmap, CellBox(eramTrack.Symbol), SymbolBlue), "a symbol-blue pixel in the ERAM glyph's cell");
+    }
+
+    [Fact]
+    public void PairedAndUnpairedTargets_DrawAtTheirOwnEramBrightness()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        var setup = new Setup();
+        AircraftModel paired = CorrelatedBeacon();
+        AircraftModel unpaired = CorrelatedBeacon();
+        unpaired.Callsign = "N123AB";
+        unpaired.EramIsCorrelated = false;
+        (double lat, double lon) = Viewport(setup).ScreenToLatLon(300, 400);
+        unpaired.Position = new LatLon(lat, lon);
+        ScopeFrame frame = Frame(setup, paired, unpaired);
+        ScopeTrack pairedTrack = TrackOf(frame, paired.Callsign);
+        ScopeTrack unpairedTrack = TrackOf(frame, "N123AB");
+        var halfYellow = new SKColor(100, 100, 0);
+
+        using SKBitmap bitmap = Render(frame, setup, 1f, EramBrightness.Default.With(EramBcg.UnpairedTarget, 46));
+
+        Assert.True(AnyPixel(bitmap, CellBox(pairedTrack.Symbol), TargetYellow), "the paired target lost its PR TGT yellow");
+        Assert.True(AnyPixel(bitmap, CellBox(unpairedTrack.Symbol), halfYellow), "the unpaired target drew no UNP TGT yellow");
+        Assert.False(AnyPixel(bitmap, CellBox(unpairedTrack.Symbol), TargetYellow), "the unpaired target drew at PR TGT");
+    }
+
+    [Fact]
+    public void LimitedBlock_AtLdb30_DrawsAtLdbAlone()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        ScopeFrame frame = Frame(Ldb, CorrelatedBeacon());
+        ScopeTrack track = Assert.Single(frame.Tracks);
+
+        using SKBitmap bitmap = Render(frame, Ldb, 1f, EramBrightness.Default.With(EramBcg.Ldb, 30));
+
+        SKRectI callsign = FieldPixels(track, ScopeFieldSlot.Callsign);
+        Assert.True(AnyPixel(bitmap, callsign, new SKColor(64, 64, 0)), "no half-LDB yellow in the callsign");
+        Assert.False(AnyPixel(bitmap, callsign, LdbYellow), "the callsign kept the default LDB yellow");
+    }
+
+    [Fact]
+    public void Vci_AtOnFreq45_DrawsDimmerThanAtTheDefault()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        var setup = new Setup { Viewer = Viewer };
+        AircraftModel ac = CorrelatedBeacon();
+        ac.Owner = "OAK_45_CTR";
+        ac.OwnerFacilityId = "ZOA";
+        ac.OwnerSectorCode = "C45";
+        ac.EramOnFrequencySectorIds = ["44"];
+        ScopeFrame frame = Frame(setup, ac);
+        ScopeTrack track = Assert.Single(frame.Tracks);
+        SKRectI vci = FieldPixels(track, ScopeFieldSlot.Vci);
+
+        using SKBitmap atDefault = Render(frame, setup);
+        using SKBitmap dimmed = Render(frame, setup, 1f, EramBrightness.Default.With(EramBcg.OnFreq, 45));
+
+        // A third render with ON-FREQ at 0 leaves the row's text alone; the VCI cell's pixels black there are the VCI's own.
+        using SKBitmap unlit = Render(frame, setup, 1f, EramBrightness.Default.With(EramBcg.OnFreq, 0));
+        SKRectI callsign = FieldPixels(track, ScopeFieldSlot.Callsign);
+        Assert.Equal(Pixels(atDefault, callsign), Pixels(dimmed, callsign));
+        List<(SKColor Default, SKColor Dimmed)> vciOnly =
+        [
+            .. Pixels(unlit, vci).Zip(Pixels(atDefault, vci), Pixels(dimmed, vci)).Where(p => p.First.Red == 0).Select(p => (p.Second, p.Third)),
+        ];
+        int brightestAtDefault = vciOnly.Max(p => (int)p.Default.Red);
+        int brightestDimmed = vciOnly.Max(p => (int)p.Dimmed.Red);
+
+        // ON-FREQ 45 of CRC's default 90 halves each channel: the brightest VCI red is at most half its default, plus 1 for
+        // the antialiasing's rounding.
+        Assert.True(brightestAtDefault > 100, $"the VCI at the default ON-FREQ peaked at red {brightestAtDefault}");
+        Assert.InRange(brightestDimmed, 1, (brightestAtDefault * 45 / 90) + 1);
+    }
+
+    [Fact]
+    public void PairedAndUnpairedHistory_DrawAtPrHstAndUnpHst()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        Setup setup = Ldb with { HistoryCount = 3 };
+        MapViewport vp = Viewport(setup);
+        AircraftModel paired = WithTrail(CorrelatedBeacon(), vp, Height / 2f);
+        AircraftModel unpaired = WithTrail(CorrelatedBeacon(), vp, Height / 4f);
+        unpaired.Callsign = "N123AB";
+        unpaired.EramIsCorrelated = false;
+        (double lat, double lon) = vp.ScreenToLatLon(Width / 2f, Height / 4f);
+        unpaired.Position = new LatLon(lat, lon);
+        ScopeFrame frame = Frame(setup, paired, unpaired);
+        var doubled = new SKColor(68, 68, 0);
+
+        using SKBitmap bitmap = Render(frame, setup, 1f, EramBrightness.Default.With(EramBcg.PairedHistory, 32));
+
+        SKPoint pairedSample = TrackOf(frame, paired.Callsign).History![0];
+        SKPoint unpairedSample = TrackOf(frame, "N123AB").History![0];
+        Assert.True(AnyPixel(bitmap, CellBox(pairedSample), doubled), "the paired history drew no PR HST yellow");
+        Assert.False(AnyPixel(bitmap, CellBox(pairedSample), HistoryYellow), "the paired history drew at UNP HST");
+        Assert.True(AnyPixel(bitmap, CellBox(unpairedSample), HistoryYellow), "the unpaired history left UNP HST");
+        Assert.False(AnyPixel(bitmap, CellBox(unpairedSample), doubled), "the unpaired history drew at PR HST");
+    }
+
+    [Theory]
+    [InlineData(ScopeProfile.OthersFull)]
+    [InlineData(ScopeProfile.OthersPartial)]
+    public void OnTheMixedProfile_TheEramRecordChangesNoPixel(string othersLevel)
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        Setup setup = new()
+        {
+            TemplateId = ScopeTemplates.MixedId,
+            OthersLevel = othersLevel,
+            HistoryCount = 3,
+            Viewer = Viewer,
+        };
+        MapViewport vp = Viewport(setup);
+        AircraftModel paired = WithTrail(CorrelatedBeacon(), vp, Height / 2f);
+        paired.EramOnFrequencySectorIds = ["44"];
+        AircraftModel unpaired = WithTrail(CorrelatedBeacon(), vp, Height / 4f);
+        unpaired.Callsign = "N123AB";
+        unpaired.EramIsCorrelated = false;
+        (double lat, double lon) = vp.ScreenToLatLon(Width / 2f, Height / 4f);
+        unpaired.Position = new LatLon(lat, lon);
+        ScopeFrame frame = Frame(setup, paired, unpaired);
+        EramBrightness changed = EramBrightness
+            .Default.With(EramBcg.PairedTarget, 40)
+            .With(EramBcg.UnpairedTarget, 40)
+            .With(EramBcg.PairedHistory, 50)
+            .With(EramBcg.UnpairedHistory, 50)
+            .With(EramBcg.Ldb, 20)
+            .With(EramBcg.OnFreq, 20);
+
+        using SKBitmap atDefault = Render(frame, setup, 1f, EramBrightness.Default);
+        using SKBitmap atChanged = Render(frame, setup, 1f, changed);
+
+        Assert.Equal(atDefault.Bytes, atChanged.Bytes);
+    }
+
+    /// <summary><paramref name="ac"/> placed at the centre column at <paramref name="y"/>, with a trail west of it.</summary>
+    private static AircraftModel WithTrail(AircraftModel ac, MapViewport vp, float y)
+    {
+        ac.PositionHistory =
+        [
+            .. HistoryOffsets.Select(d =>
+            {
+                (double lat, double lon) = vp.ScreenToLatLon((Width / 2f) - d, y);
+                return new[] { lat, lon };
+            }),
+        ];
+        return ac;
     }
 
     [Fact]

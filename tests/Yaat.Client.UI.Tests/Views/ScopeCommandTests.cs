@@ -543,6 +543,26 @@ public class ScopeCommandTests
     }
 
     [AvaloniaFact]
+    public async Task BriteDefault_ResetsTheEramDisplayBrightnessToCrcsDefaults()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            scope.StepEramBrightness(EramBcg.PairedTarget, -3);
+            scope.StepEramBrightness(EramBcg.Portal, 2);
+            Assert.NotEqual(EramBrightness.Default, scope.EramBrightness);
+
+            main.RunScopeCommand(".scope brite default");
+
+            Assert.Equal(EramBrightness.Default, scope.EramBrightness);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task BriteDefault_ResetsEveryBcgToTwelve()
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();

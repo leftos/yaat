@@ -898,6 +898,24 @@ public static class EramButtonTypeExtensions
             or EramButtonType.FdbLine4Brightness
             or EramButtonType.DwellBrightness
             or EramButtonType.TextBrightness => true,
+            EramButtonType.BackgroundBrightness
+            or EramButtonType.CursorBrightness
+            or EramButtonType.LdbBrightness
+            or EramButtonType.WeatherBrightness
+            or EramButtonType.NexradBrightness
+            or EramButtonType.BacklightBrightness
+            or EramButtonType.ButtonBrightness
+            or EramButtonType.BorderBrightness
+            or EramButtonType.ToolbarBrightness
+            or EramButtonType.ToolbarBorderBrightness
+            or EramButtonType.SdBorderBrightness
+            or EramButtonType.SatCommBrightness
+            or EramButtonType.FdbOnFrequencyBrightness
+            or EramButtonType.FdbPortalFenceBrightness
+            or EramButtonType.FelIndicatorBrightness
+            or EramButtonType.OutageBrightness
+            or EramButtonType.SelectLdbBrightness
+            or EramButtonType.FdbPortalBrightness => true,
             EramButtonType.MapBrightnessMenu or (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) => true,
             EramButtonType.FdbFontSize or EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.HistoryFilter => true,

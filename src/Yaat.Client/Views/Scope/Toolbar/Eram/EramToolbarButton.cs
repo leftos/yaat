@@ -25,6 +25,7 @@ public sealed class EramToolbarButton : Grid
     private bool _isOn;
     private bool _isOpenMenu;
     private bool _isSuppressed;
+    private EramBrightness _brightness = EramBrightness.Default;
 
     /// <summary>A control for <paramref name="type"/>, drawn for its kind and for whether YAAT can drive it.</summary>
     /// <param name="type">The button the control stands for.</param>
@@ -82,6 +83,20 @@ public sealed class EramToolbarButton : Grid
 
     /// <summary>The button this control stands for.</summary>
     public EramButtonType Type { get; }
+
+    /// <summary>The ERAM display brightness the button draws at: its fill at BUTTON, its borders at BORDER.</summary>
+    public EramBrightness Brightness
+    {
+        get => _brightness;
+        set
+        {
+            if (!_brightness.Equals(value))
+            {
+                _brightness = value;
+                ApplyLook();
+            }
+        }
+    }
 
     /// <summary>What tells the button apart from others of its type: a GeoMap filter's STARS id, a pref set's name; null for any other.</summary>
     public string? Key { get; }
@@ -208,8 +223,11 @@ public sealed class EramToolbarButton : Grid
     private void ApplyLook()
     {
         (Color fill, Color text) = Look();
-        PickArea.Background = EramColors.Solid(fill);
+        PickArea.Background = EramColors.Solid(EramColors.Scaled(fill, EramBcg.Button, _brightness));
         TextLines.Foreground = EramColors.Solid(text);
+        IBrush border = EramColors.Solid(EramColors.Scaled(EramColors.Border, EramBcg.Border, _brightness));
+        PickArea.BorderBrush = border;
+        Strip.BorderBrush = border;
     }
 
     private (Color Fill, Color Text) Look() =>

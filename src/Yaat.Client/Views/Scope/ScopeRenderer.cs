@@ -1015,6 +1015,18 @@ public sealed record ScopeRenderSnapshot(
     public int? StarsStrikePx { get; init; }
 
     /// <summary>
+    /// The ERAM display brightness the ERAM look draws at: target glyphs at PR TGT or UNP TGT, history at PR HST or UNP HST,
+    /// limited blocks at LDB and the VCI at ON-FREQ; CRC's defaults draw today's pixels.
+    /// </summary>
+    public EramBrightness EramBrightness { get; init; } = EramBrightness.Default;
+
+    /// <summary>
+    /// Whether <see cref="EramBrightness"/> applies: only under the ERAM profile, whose frames follow the ERAM template's
+    /// symbols; on Mixed and STARS the ERAM-look tracks keep the BRITE groups.
+    /// </summary>
+    public bool AppliesEramBrightness => Frame.SymbolTemplateId == ScopeTemplates.EramId;
+
+    /// <summary>
     /// The ERAM GeoMap filters the video maps' lines are tested against (<c>ScopeViewModel.EramDrawFilters</c>); null draws
     /// every line.
     /// </summary>
@@ -1264,6 +1276,9 @@ public sealed partial class ScopeRenderer : IDisposable
     // Stroke paints drawn in the Scope's line style (no AA, device-pixel width) each frame; each carries its base width in DIPs.
     private readonly (SKPaint Paint, float BaseWidth)[] _strokePaints;
 
+    // The frame's ERAM display brightness under the ERAM profile, null under any other; set at the start of each render.
+    private EramBrightness? _eram;
+
     private SKFont? _font;
 
     public ScopeRenderer()
@@ -1288,6 +1303,8 @@ public sealed partial class ScopeRenderer : IDisposable
     public void Render(SKCanvas canvas, MapViewport vp, ScopeRenderSnapshot snapshot)
     {
         MapLineStyle.Apply(_strokePaints, MapLineStyle.GetScale(canvas));
+        _eram = snapshot.AppliesEramBrightness ? snapshot.EramBrightness : null;
+        _mapTools.EramBrightness = _eram ?? EramBrightness.Default;
         canvas.Clear(SKColors.Black);
         _videoMapRenderer.BrightnessA = snapshot.Brightness.MapA / 100f;
         _videoMapRenderer.BrightnessB = snapshot.Brightness.MapB / 100f;
@@ -1383,7 +1400,7 @@ public sealed partial class ScopeRenderer : IDisposable
 
         if (track.EramSymbolLook)
         {
-            DrawEramHistory(canvas, dots, track.HistoryGlyphs, percent);
+            DrawEramHistory(canvas, dots, track.HistoryGlyphs, EramHistoryColor(track, percent));
             return;
         }
 
@@ -1397,16 +1414,16 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// Draws each ERAM history sample in <paramref name="dots"/> as the glyph its target had then (<paramref name="glyphs"/>), all
-    /// in the one dim history yellow at HIST with no alpha ramp; a sample with no glyph (taken while coasting) draws nothing.
+    /// in the one dim history yellow <paramref name="color"/> (<see cref="EramHistoryColor"/>) with no alpha ramp; a sample with no glyph
+    /// (taken while coasting) draws nothing.
     /// </summary>
-    private void DrawEramHistory(SKCanvas canvas, IReadOnlyList<SKPoint> dots, IReadOnlyList<EramTargetGlyph?>? glyphs, int percent)
+    private void DrawEramHistory(SKCanvas canvas, IReadOnlyList<SKPoint> dots, IReadOnlyList<EramTargetGlyph?>? glyphs, SKColor color)
     {
         if (glyphs is null)
         {
             return;
         }
 
-        SKColor color = ScopeBrightness.Apply(EramGlyphs.HistoryColor, percent);
         _glyphStrokePaint.Color = color;
         _glyphFillPaint.Color = color;
         for (int i = 0; i < Math.Min(dots.Count, glyphs.Count); i++)
@@ -1865,7 +1882,15 @@ public sealed partial class ScopeRenderer : IDisposable
         }
 
         SKColor rawBlockColor = BlockColorOf(track, palette);
-        SKColor blockColor = ScopeBrightness.Apply(rawBlockColor, Lifted(track, brightness.Fdb, brightness.Dwell));
+        ScopeBrightness blockBrightness = brightness;
+        if (EramLdbOf(track) is { } ldb)
+        {
+            // An ERAM limited block draws at LDB alone, never also at the FDB group.
+            rawBlockColor = EramBrightness.Scale(rawBlockColor, EramBcg.Ldb, ldb);
+            blockBrightness = brightness with { Fdb = 100 };
+        }
+
+        SKColor blockColor = ScopeBrightness.Apply(rawBlockColor, Lifted(track, blockBrightness.Fdb, brightness.Dwell));
         if (track.IsDwelled)
         {
             _dwellBoxPaint.Color = blockColor;
@@ -1877,8 +1902,8 @@ public sealed partial class ScopeRenderer : IDisposable
         {
             if (field.Text.Length > 0)
             {
-                int percent = Lifted(track, FieldPercent(field, brightness), brightness.Dwell);
-                DrawField(canvas, field, font, ScopeBrightness.Apply(ColorFor(field.Token, rawBlockColor), percent));
+                int percent = Lifted(track, FieldPercent(field, blockBrightness), brightness.Dwell);
+                DrawField(canvas, field, font, EramOnFreqScaled(track, field, ScopeBrightness.Apply(ColorFor(field.Token, rawBlockColor), percent)));
             }
         }
     }
@@ -1899,8 +1924,8 @@ public sealed partial class ScopeRenderer : IDisposable
     }
 
     /// <summary>
-    /// Draws an ERAM-look track's track-position symbol in FDB yellow at FDB, then its target glyph over it in its symbol colour
-    /// (<see cref="SymbolColorOf"/>) at TARGETS, each lifted by DWELL when dwelled; a shadow's strokes draw dashed.
+    /// Draws an ERAM-look track's track-position symbol in FDB yellow at FDB, lifted by DWELL when dwelled, then its target
+    /// glyph over it at <see cref="EramTargetColor"/>; a shadow's strokes draw dashed.
     /// </summary>
     private void DrawEramSymbols(SKCanvas canvas, ScopeTrack track, ScopePalette palette, ScopeBrightness brightness)
     {
@@ -1914,11 +1939,58 @@ public sealed partial class ScopeRenderer : IDisposable
 
         if (track.EramSymbols.Target is { } target)
         {
-            stroke.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
+            stroke.Color = EramTargetColor(track, palette, brightness);
             _glyphFillPaint.Color = stroke.Color;
             EramGlyphs.Draw(canvas, EramGlyphs.ShapeOf(target), track.Symbol, stroke, _glyphFillPaint);
         }
     }
+
+    /// <summary>Whether <paramref name="track"/> is paired with a flight plan (ERAM correlated), so draws at PR TGT and PR HST.</summary>
+    private static bool IsPaired(ScopeTrack track) => track.Aircraft.EramIsCorrelated;
+
+    /// <summary>
+    /// An ERAM-look target glyph's colour: under the ERAM profile its symbol colour at PR TGT when paired, UNP TGT when not;
+    /// under any other at TARGETS, lifted by DWELL when dwelled.
+    /// </summary>
+    private SKColor EramTargetColor(ScopeTrack track, ScopePalette palette, ScopeBrightness brightness)
+    {
+        SKColor color = SymbolColorOf(track, palette);
+        if (_eram is not { } eram)
+        {
+            return ScopeBrightness.Apply(color, Lifted(track, brightness.Targets, brightness.Dwell));
+        }
+
+        EramBcg bcg = IsPaired(track) ? EramBcg.PairedTarget : EramBcg.UnpairedTarget;
+        return EramBrightness.Scale(color, bcg, eram[bcg]);
+    }
+
+    /// <summary>
+    /// An ERAM-look history's colour: under the ERAM profile at PR HST when paired, UNP HST when not; under any other at
+    /// HIST (<paramref name="percent"/>).
+    /// </summary>
+    private SKColor EramHistoryColor(ScopeTrack track, int percent)
+    {
+        if (_eram is not { } eram)
+        {
+            return ScopeBrightness.Apply(EramGlyphs.HistoryColor, percent);
+        }
+
+        EramBcg bcg = IsPaired(track) ? EramBcg.PairedHistory : EramBcg.UnpairedHistory;
+        return EramBrightness.Scale(EramGlyphs.HistoryColor, bcg, eram[bcg]);
+    }
+
+    /// <summary>The LDB value an ERAM-look limited or partial block draws at under the ERAM profile; null for any other block.</summary>
+    private int? EramLdbOf(ScopeTrack track) =>
+        ((_eram is { } eram) && track.EramLook && (track.Level is ScopeBlockLevel.Limited or ScopeBlockLevel.Partial)) ? eram[EramBcg.Ldb] : null;
+
+    /// <summary>
+    /// <paramref name="color"/> scaled to ON-FREQ when <paramref name="field"/> is an ERAM-look track's VCI under the ERAM
+    /// profile.
+    /// </summary>
+    private SKColor EramOnFreqScaled(ScopeTrack track, FieldRect field, SKColor color) =>
+        ((_eram is { } eram) && track.EramLook && field.Style.HasFlag(ScopeFieldStyle.Vci))
+            ? EramBrightness.Scale(color, EramBcg.OnFreq, eram[EramBcg.OnFreq])
+            : color;
 
     /// <summary>
     /// <paramref name="percent"/>, lifted by <paramref name="dwell"/> when <paramref name="track"/> is dwelled.

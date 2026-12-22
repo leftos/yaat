@@ -93,6 +93,14 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? EramBcgBrightness { get; init; }
 
+    /// <summary>
+    /// The ERAM display brightness (<see cref="EramBrightness.ToSaved"/>), keyed by camelCase BCG name, or null while every
+    /// value was CRC's default; a null map is left out of the file, and a file without one, as one saved before these values,
+    /// loads CRC's defaults (<see cref="EramBrightness.FromSaved"/>).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, int>? EramDisplayBrightness { get; init; }
+
     /// <summary>The classic bar's button names; empty when the Scope showed the STARS or ERAM bar.</summary>
     public IReadOnlyList<string> Toolbar { get; init; } = [];
 

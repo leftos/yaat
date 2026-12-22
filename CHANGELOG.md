@@ -7,6 +7,7 @@
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
 - On an ERAM datablock, a handoff to a STARS position shows that position's id, formed as CRC does, instead of UNK.
 - The ERAM Radar answers its own refusals in ERAM wording, such as NOT ADAPTED, FH FORMAT or FLID NOT STORED, instead of YAAT's English.
+- The ERAM Radar's BRIGHT menu sets each brightness group on its own with CRC's defaults, and PR and UNP targets and history step separately.
 
 ## v0.22.1-beta [2026/12/21]
 

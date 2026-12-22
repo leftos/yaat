@@ -81,6 +81,7 @@ public sealed class EramBar : UserControl
         || (type is >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40)
         || (EramMenus.Fixed(type) is not null)
         || (SpinnerOf(type) is not null)
+        || (EramDisplayBcgOf(type) is not null)
         || (PressIdOf(type) is not null);
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -194,13 +195,43 @@ public sealed class EramBar : UserControl
 
     private void OnTopLevelDeactivated(object? sender, EventArgs e) => SetAltHeld(false);
 
+    /// <summary>
+    /// The ERAM display BCG a BRIGHT cell steps on its own (<see cref="ScopeViewModel.StepEramBrightness"/>), or null for any
+    /// other button; FDB, TEXT, LINE 4 and DWELL step their BRITE groups instead (<see cref="SpinnerOf"/>).
+    /// </summary>
+    private static EramBcg? EramDisplayBcgOf(EramButtonType type) =>
+        type switch
+        {
+            EramButtonType.BackgroundBrightness => EramBcg.Background,
+            EramButtonType.CursorBrightness => EramBcg.Cursor,
+            EramButtonType.PairedTargetBrightness => EramBcg.PairedTarget,
+            EramButtonType.UnpairedTargetBrightness => EramBcg.UnpairedTarget,
+            EramButtonType.PairedTargetHistoryBrightness => EramBcg.PairedHistory,
+            EramButtonType.UnpairedTargetHistoryBrightness => EramBcg.UnpairedHistory,
+            EramButtonType.LdbBrightness => EramBcg.Ldb,
+            EramButtonType.WeatherBrightness => EramBcg.Weather,
+            EramButtonType.NexradBrightness => EramBcg.Nexrad,
+            EramButtonType.BacklightBrightness => EramBcg.SystemBrightness,
+            EramButtonType.ButtonBrightness => EramBcg.Button,
+            EramButtonType.BorderBrightness => EramBcg.Border,
+            EramButtonType.ToolbarBrightness => EramBcg.Toolbar,
+            EramButtonType.ToolbarBorderBrightness => EramBcg.ToolbarBorder,
+            EramButtonType.SdBorderBrightness => EramBcg.ActiveBorderBorder,
+            EramButtonType.SatCommBrightness => EramBcg.SatComm,
+            EramButtonType.FdbOnFrequencyBrightness => EramBcg.OnFreq,
+            EramButtonType.FdbPortalFenceBrightness => EramBcg.Fence,
+            EramButtonType.FelIndicatorBrightness => EramBcg.DbFel,
+            EramButtonType.OutageBrightness => EramBcg.Outage,
+            EramButtonType.SelectLdbBrightness => EramBcg.Sldb,
+            EramButtonType.FdbPortalBrightness => EramBcg.Portal,
+            _ => null,
+        };
+
     /// <summary>The spinner an inc/dec button steps, or null for any other button.</summary>
     private static ScopeButtonId? SpinnerOf(EramButtonType type) =>
         type switch
         {
             EramButtonType.VectorLength => ScopeButtonId.Vector,
-            EramButtonType.PairedTargetBrightness or EramButtonType.UnpairedTargetBrightness => ScopeButtonId.BriteTargets,
-            EramButtonType.PairedTargetHistoryBrightness or EramButtonType.UnpairedTargetHistoryBrightness => ScopeButtonId.BriteHist,
             EramButtonType.FdbBrightness => ScopeButtonId.BriteFdb,
             EramButtonType.TextBrightness => ScopeButtonId.BriteText,
             EramButtonType.FdbLine4Brightness => ScopeButtonId.BriteLine4,
@@ -346,6 +377,11 @@ public sealed class EramBar : UserControl
         if (EramBcgOf(type, viewModel) is { } bcg)
         {
             return viewModel.EramBcgBrightnessOf(bcg).ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (EramDisplayBcgOf(type) is { } displayBcg)
+        {
+            return viewModel.EramBrightness[displayBcg].ToString(CultureInfo.InvariantCulture);
         }
 
         // MAP A and MAP B keep their labels: the letter is their second line.
@@ -647,6 +683,10 @@ public sealed class EramBar : UserControl
         {
             viewModel.StepEramBcg(bcg, e.Delta);
         }
+        else if (EramDisplayBcgOf(e.Type) is { } displayBcg)
+        {
+            viewModel.StepEramBrightness(displayBcg, e.Delta);
+        }
         else if (SpinnerOf(e.Type) is { } id)
         {
             viewModel.StepSpinner(id, e.Delta);
@@ -726,6 +766,7 @@ public sealed class EramBar : UserControl
             return;
         }
 
+        Toolbar.Brightness = viewModel.EramBrightness;
         foreach (EramToolbarButton button in Toolbar.AllButtons)
         {
             if (GeoMapFilterOf(button.Type, viewModel) is { } filter)

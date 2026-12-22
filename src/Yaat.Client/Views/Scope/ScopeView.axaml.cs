@@ -284,6 +284,7 @@ public partial class ScopeView : UserControl
                     or nameof(ScopeViewModel.BrightnessLookup)
                     or nameof(ScopeViewModel.EramDrawFilters)
                     or nameof(ScopeViewModel.EramDrawBcgBrightness)
+                    or nameof(ScopeViewModel.EramBrightness)
             )
         )
         {
@@ -297,6 +298,7 @@ public partial class ScopeView : UserControl
         Canvas.BrightnessLookup = vm.BrightnessLookup;
         Canvas.EramDrawFilters = vm.EramDrawFilters;
         Canvas.EramDrawBcgBrightness = vm.EramDrawBcgBrightness;
+        Canvas.EramBrightness = vm.EramBrightness;
         Canvas.MarkDirty();
     }
 

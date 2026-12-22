@@ -75,7 +75,8 @@ public partial class MainViewModel
 
     /// <summary>
     /// <c>.scope brite default</c>: resets every BRITE group to <see cref="ScopeBrightness.Default"/> and the 40 ERAM GeoMap
-    /// BCGs to 12, and echoes itself; ERAM's Ctrl+Shift+B runs it.
+    /// BCGs to 12 and the ERAM display brightness to CRC's defaults (<see cref="EramBrightness.Default"/>), and echoes itself;
+    /// ERAM's Ctrl+Shift+B runs it.
     /// </summary>
     internal const string ScopeBriteDefaultCommand = ".scope brite default";
 
@@ -524,6 +525,7 @@ public partial class MainViewModel
         {
             scope.Brightness = ScopeBrightness.Default;
             scope.ResetEramBcgBrightness();
+            scope.EramBrightness = EramBrightness.Default;
             return ScopeBriteDefaultCommand;
         }
 

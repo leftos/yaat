@@ -220,6 +220,93 @@ public class EramBarTests : IDisposable
         Assert.Equal(start, text.Get(scope.Scope.Brightness));
     }
 
+    [AvaloniaTheory]
+    [InlineData(EramButtonType.PairedTargetBrightness, EramBcg.PairedTarget, EramBcg.UnpairedTarget, 92, 94)]
+    [InlineData(EramButtonType.UnpairedTargetBrightness, EramBcg.UnpairedTarget, EramBcg.PairedTarget, 92, 94)]
+    [InlineData(EramButtonType.PairedTargetHistoryBrightness, EramBcg.PairedHistory, EramBcg.UnpairedHistory, 16, 18)]
+    [InlineData(EramButtonType.UnpairedTargetHistoryBrightness, EramBcg.UnpairedHistory, EramBcg.PairedHistory, 16, 18)]
+    public async Task BrightTargetOrHistory_MiddleRaisesOnlyItsOwnEramValueOneStep_LeftLowersIt(
+        EramButtonType type,
+        EramBcg own,
+        EramBcg other,
+        int start,
+        int raised
+    )
+    {
+        await using Opened scope = await OpenAsync();
+        ScopeBrightness stars = scope.Scope.Brightness;
+        scope.Click(EramButtonType.BrightnessMenu);
+
+        scope.Click(type, MouseButton.Middle);
+
+        Assert.Equal(raised, scope.Scope.EramBrightness[own]);
+        Assert.Equal(start, scope.Scope.EramBrightness[other]);
+        Assert.Equal(stars, scope.Scope.Brightness);
+        Assert.Equal(raised.ToString(CultureInfo.InvariantCulture), scope.Toolbar.Find(type)!.Line2);
+
+        scope.Click(type, MouseButton.Left);
+
+        Assert.Equal(start, scope.Scope.EramBrightness[own]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(EramButtonType.BackgroundBrightness, EramBcg.Background)]
+    [InlineData(EramButtonType.CursorBrightness, EramBcg.Cursor)]
+    [InlineData(EramButtonType.PairedTargetBrightness, EramBcg.PairedTarget)]
+    [InlineData(EramButtonType.UnpairedTargetBrightness, EramBcg.UnpairedTarget)]
+    [InlineData(EramButtonType.PairedTargetHistoryBrightness, EramBcg.PairedHistory)]
+    [InlineData(EramButtonType.UnpairedTargetHistoryBrightness, EramBcg.UnpairedHistory)]
+    [InlineData(EramButtonType.LdbBrightness, EramBcg.Ldb)]
+    [InlineData(EramButtonType.WeatherBrightness, EramBcg.Weather)]
+    [InlineData(EramButtonType.NexradBrightness, EramBcg.Nexrad)]
+    [InlineData(EramButtonType.BacklightBrightness, EramBcg.SystemBrightness)]
+    [InlineData(EramButtonType.ButtonBrightness, EramBcg.Button)]
+    [InlineData(EramButtonType.BorderBrightness, EramBcg.Border)]
+    [InlineData(EramButtonType.ToolbarBrightness, EramBcg.Toolbar)]
+    [InlineData(EramButtonType.ToolbarBorderBrightness, EramBcg.ToolbarBorder)]
+    [InlineData(EramButtonType.SdBorderBrightness, EramBcg.ActiveBorderBorder)]
+    [InlineData(EramButtonType.SatCommBrightness, EramBcg.SatComm)]
+    [InlineData(EramButtonType.FdbOnFrequencyBrightness, EramBcg.OnFreq)]
+    [InlineData(EramButtonType.FdbPortalFenceBrightness, EramBcg.Fence)]
+    [InlineData(EramButtonType.FelIndicatorBrightness, EramBcg.DbFel)]
+    [InlineData(EramButtonType.OutageBrightness, EramBcg.Outage)]
+    [InlineData(EramButtonType.SelectLdbBrightness, EramBcg.Sldb)]
+    [InlineData(EramButtonType.FdbPortalBrightness, EramBcg.Portal)]
+    public async Task BrightEramCell_StepsOnlyItsOwnValueOneStep_AndShowsIt(EramButtonType type, EramBcg bcg)
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+        EramBcgRange range = EramBrightness.RangeOf(bcg);
+        bool atMax = range.Default == range.Max;
+        int expected = atMax ? (range.Default - range.Step) : (range.Default + range.Step);
+
+        scope.Click(type, atMax ? MouseButton.Left : MouseButton.Middle);
+
+        Assert.Equal(EramBrightness.Default.With(bcg, expected), scope.Scope.EramBrightness);
+        Assert.Equal(expected.ToString(CultureInfo.InvariantCulture), scope.Toolbar.Find(type)!.Line2);
+    }
+
+    [AvaloniaFact]
+    public async Task BrightButtonAndToolbar_RedrawTheButtonFillAndTheTrayBackground()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+
+        scope.Click(EramButtonType.ButtonBrightness, MouseButton.Middle);
+        scope.Click(EramButtonType.ToolbarBrightness, MouseButton.Middle);
+
+        // IncDecGreen (0, 205, 0) at BUTTON 82 of its default 80; the toolbar grey 199 at TOOLBAR 42 of its default 40.
+        Assert.Equal(Color.FromRgb(0, 210, 0), ((ISolidColorBrush)scope.Toolbar.Find(EramButtonType.FdbBrightness)!.PickArea.Background!).Color);
+        Assert.Equal(Color.FromRgb(208, 208, 208), ((ISolidColorBrush)scope.Toolbar.Expansion!.Background!).Color);
+        Assert.Equal(Color.FromRgb(208, 208, 208), ((ISolidColorBrush)scope.Toolbar.MoveDown.Background!).Color);
+        Assert.Equal(Color.FromRgb(208, 208, 208), ((ISolidColorBrush)scope.Toolbar.Frame.Background!).Color);
+
+        // The border white 243 at TB BRDR 52 of its default 50.
+        scope.Click(EramButtonType.ToolbarBorderBrightness, MouseButton.Middle);
+
+        Assert.Equal(Color.FromRgb(252, 252, 252), ((ISolidColorBrush)scope.Toolbar.Frame.BorderBrush!).Color);
+    }
+
     [AvaloniaFact]
     public async Task Vector_MiddleAndLeft_StepTheVectorMinutes()
     {
@@ -389,12 +476,12 @@ public class EramBarTests : IDisposable
         scope.Click(EramButtonType.BrightnessMenu);
         ScopeBrightness before = scope.Scope.Brightness;
         string? status = scope.Main.StatusText;
-        EramToolbarButton background = scope.Toolbar.Find(EramButtonType.BackgroundBrightness)!;
-        Assert.False(background.IsBuilt);
+        EramToolbarButton cpdlc = scope.Toolbar.Find(EramButtonType.CpdlcBrightnessMenu)!;
+        Assert.False(cpdlc.IsBuilt);
         // The click never reaches the button: a disabled button is not hit-test visible, so the press falls through.
-        Assert.False(background.IsHitTestVisible);
+        Assert.False(cpdlc.IsHitTestVisible);
 
-        scope.Click(EramButtonType.BackgroundBrightness, MouseButton.Middle);
+        scope.Click(EramButtonType.CpdlcBrightnessMenu, MouseButton.Middle);
 
         Assert.Equal(before, scope.Scope.Brightness);
         Assert.Equal(status, scope.Main.StatusText);

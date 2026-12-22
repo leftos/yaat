@@ -176,6 +176,9 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     // The stroke paints put in the Scope's line style each frame; each carries its base width in DIPs.
     private readonly (SKPaint Paint, float BaseWidth)[] _strokePaints;
 
+    /// <summary>The ERAM display brightness an ERAM Scope's pinned markers draw their symbols at (PR TGT); CRC's defaults to start.</summary>
+    public EramBrightness EramBrightness { get; set; } = EramBrightness.Default;
+
     public ScopeMapToolsRenderer() => _strokePaints = [(_ringPaint, 1f), (_fixPaint, 1f), (_programmedFixPaint, 2f)];
 
     /// <summary>
@@ -223,8 +226,8 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     /// Draws the map tools under the tracks, in the Scope's line style like every other map stroke: the range ring of
     /// <paramref name="overlays"/> at the RINGS brightness of <paramref name="brightness"/>, then its fixes at the MAP B
     /// brightness, then its pinned markers in CRC's look for the profile: the pinned markers' symbols and labels on any Scope
-    /// but an ERAM one in LimeGreen at LST, an ERAM Scope's (<paramref name="eramLook"/>) in ERAM green, the symbol at TARGETS
-    /// (CRC's PR TGT) and the label at TEXT.
+    /// but an ERAM one in LimeGreen at LST, an ERAM Scope's (<paramref name="eramLook"/>) in ERAM green, the symbol at PR TGT
+    /// (<see cref="EramBrightness"/>) and the label at TEXT.
     /// </summary>
     public void DrawUnder(SKCanvas canvas, ScopeOverlays overlays, MapViewport vp, ScopeBrightness brightness, bool eramLook)
     {
@@ -241,7 +244,7 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
 
         if (overlays.Markers is { } markers)
         {
-            DrawMarkers(canvas, markers, vp, MarkerColorsOf(brightness, eramLook));
+            DrawMarkers(canvas, markers, vp, MarkerColorsOf(brightness, eramLook, EramBrightness));
         }
     }
 
@@ -329,9 +332,12 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     }
 
     /// <summary>The symbol and label colours of the pinned markers on a STARS Scope, or an ERAM one by <paramref name="eramLook"/>.</summary>
-    private static (SKColor Symbol, SKColor Label) MarkerColorsOf(ScopeBrightness brightness, bool eramLook) =>
+    private static (SKColor Symbol, SKColor Label) MarkerColorsOf(ScopeBrightness brightness, bool eramLook, EramBrightness eram) =>
         eramLook
-            ? (ScopeBrightness.Apply(EramMarkerColor, brightness.Targets), ScopeBrightness.Apply(EramMarkerColor, brightness.Text))
+            ? (
+                EramBrightness.Scale(EramMarkerColor, EramBcg.PairedTarget, eram[EramBcg.PairedTarget]),
+                ScopeBrightness.Apply(EramMarkerColor, brightness.Text)
+            )
             : (ScopeBrightness.Apply(StarsMarkerColor, brightness.Lst), ScopeBrightness.Apply(StarsMarkerColor, brightness.Lst));
 
     /// <summary>

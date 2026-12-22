@@ -157,22 +157,31 @@ public class ScopeMapToolsRendererTests
     }
 
     [Fact]
-    public void AnEramMarker_DrawsItsSymbolAtTargets_AndItsLabelAtText_InEramGreen()
+    public void AnEramMarker_DrawsItsSymbolAtPrTgt_AndItsLabelAtText_InEramGreen()
     {
-        // TARGETS dims the symbol alone, and TEXT at 100 keeps the label at full ERAM green.
+        // PR TGT at half its default dims the symbol alone; STARS TARGETS no longer reaches it, and TEXT at 100 keeps the
+        // label at full ERAM green.
         ScopeBrightness halfTargets = ScopeBrightness.Default with
         {
             Targets = 50,
             Text = 100,
         };
-        using (SKBitmap bitmap = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", halfTargets, eramLook: true))
+        EramBrightness halfPairedTarget = EramBrightness.Default.With(EramBcg.PairedTarget, 46);
+        using (
+            SKBitmap bitmap = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", ScopeBrightness.Default with { Text = 100 }, halfPairedTarget)
+        )
         {
             AssertPixel(bitmap, (198, 148), new SKColor(0, 121, 0));
             AssertLabelBox(bitmap, EramGreen);
         }
 
-        // TEXT steps the label alone; the symbol keeps TARGETS's value.
-        using SKBitmap dimmed = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", halfTargets with { Text = 50 }, eramLook: true);
+        using (SKBitmap starsTargets = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", halfTargets, EramBrightness.Default))
+        {
+            AssertPixel(starsTargets, (198, 148), EramGreen);
+        }
+
+        // TEXT steps the label alone; the symbol keeps PR TGT's value.
+        using SKBitmap dimmed = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC", halfTargets with { Text = 50 }, halfPairedTarget);
         AssertPixel(dimmed, (198, 148), new SKColor(0, 121, 0));
         AssertLabelBox(dimmed, new SKColor(0, 121, 0));
     }
@@ -187,8 +196,28 @@ public class ScopeMapToolsRendererTests
 
         using SKBitmap bitmap = RenderFrame(vp, ProfileFrame(vp, ScopeTemplates.EuroScopeId, ScopeTemplates.EramId), marker, halfTargets);
 
-        AssertPixel(bitmap, (198, 148), new SKColor(0, 121, 0));
+        // The ERAM look draws the symbol at PR TGT, here at its default, so STARS TARGETS at half leaves it full ERAM green.
+        AssertPixel(bitmap, (198, 148), EramGreen);
         AssertLabelBox(bitmap, EramGreen);
+    }
+
+    [Fact]
+    public void ThroughTheRenderer_PrTgtDimsAnEramProfilesMarker_AndLeavesAMixedProfilesAlone()
+    {
+        MapViewport vp = Viewport();
+        (double lat, double lon) = vp.ScreenToLatLon(200, 150);
+        var marker = new ScopeMarker("KSJC", new LatLon(lat, lon), ScopeMarkerSymbol.Airport);
+        EramBrightness halfPairedTarget = EramBrightness.Default.With(EramBcg.PairedTarget, 46);
+        ScopeFrame eram = ProfileFrame(vp, ScopeTemplates.EramId, ScopeTemplates.EramId);
+        ScopeFrame mixed = ProfileFrame(vp, ScopeTemplates.MixedId, ScopeTemplates.MixedId);
+
+        using SKBitmap eramDimmed = RenderFrame(vp, eram, marker, ScopeBrightness.Default, halfPairedTarget);
+        using SKBitmap mixedDefault = RenderFrame(vp, mixed, marker, ScopeBrightness.Default, EramBrightness.Default);
+        using SKBitmap mixedDimmed = RenderFrame(vp, mixed, marker, ScopeBrightness.Default, halfPairedTarget);
+
+        // ERAM green (0, 243, 0) at PR TGT 46 of its default 92.
+        AssertPixel(eramDimmed, (198, 148), new SKColor(0, 121, 0));
+        Assert.Equal(mixedDefault.Bytes, mixedDimmed.Bytes);
     }
 
     [Fact]
@@ -287,6 +316,25 @@ public class ScopeMapToolsRendererTests
     private static SKBitmap DrawMarkerAtTheCentre(ScopeMarkerSymbol symbol, string name) =>
         DrawMarkerAtTheCentre(symbol, name, FullLst, eramLook: false);
 
+    private static SKBitmap DrawMarkerAtTheCentre(ScopeMarkerSymbol symbol, string name, ScopeBrightness brightness, EramBrightness eram)
+    {
+        MapViewport vp = Viewport();
+        (double lat, double lon) = vp.ScreenToLatLon(200, 150);
+        var bitmap = new SKBitmap(400, 300);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Black);
+        using var renderer = new ScopeMapToolsRenderer { EramBrightness = eram };
+        renderer.DrawUnder(
+            canvas,
+            new ScopeOverlays { Markers = [new ScopeMarker(name, new LatLon(lat, lon), symbol)] },
+            vp,
+            brightness,
+            eramLook: true
+        );
+        canvas.Flush();
+        return bitmap;
+    }
+
     private static SKBitmap DrawMarkerAtTheCentre(ScopeMarkerSymbol symbol, string name, ScopeBrightness brightness, bool eramLook)
     {
         MapViewport vp = Viewport();
@@ -366,7 +414,11 @@ public class ScopeMapToolsRendererTests
     }
 
     // Draws frame through the whole renderer, with marker as its one overlay.
-    private static SKBitmap RenderFrame(MapViewport vp, ScopeFrame frame, ScopeMarker marker, ScopeBrightness brightness)
+    private static SKBitmap RenderFrame(MapViewport vp, ScopeFrame frame, ScopeMarker marker, ScopeBrightness brightness) =>
+        RenderFrame(vp, frame, marker, brightness, EramBrightness.Default);
+
+    // Draws frame through the whole renderer with the ERAM display brightness eram, with marker as its one overlay.
+    private static SKBitmap RenderFrame(MapViewport vp, ScopeFrame frame, ScopeMarker marker, ScopeBrightness brightness, EramBrightness eram)
     {
         var bitmap = new SKBitmap(400, 300);
         using var canvas = new SKCanvas(bitmap);
@@ -384,7 +436,10 @@ public class ScopeMapToolsRendererTests
             new Dictionary<int, SKRect>(),
             null,
             new ScopeOverlays { Markers = [marker] }
-        );
+        )
+        {
+            EramBrightness = eram,
+        };
         renderer.Render(canvas, vp, snapshot);
         canvas.Flush();
         return bitmap;

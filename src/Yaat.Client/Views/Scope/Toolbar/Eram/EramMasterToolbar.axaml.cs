@@ -36,6 +36,7 @@ public partial class EramMasterToolbar : UserControl
     private EramToolbarButton? _menuOwner;
     private EramToolbarButton? _submenuOwner;
     private Func<EramButtonType, IReadOnlyList<EramMenuButton>?> _menuSource = EramMenus.Fixed;
+    private EramBrightness _brightness = EramBrightness.Default;
 
     /// <summary>The bar with its buttons in CRC's order.</summary>
     public EramMasterToolbar()
@@ -43,7 +44,7 @@ public partial class EramMasterToolbar : UserControl
         InitializeComponent();
         double charWidth = CharWidth(FontFamily, FontSize);
         Frame.Height = EramMasterLayout.BarHeight;
-        Frame.Background = EramColors.Solid(EramColors.Toolbar);
+        Frame.Background = ToolbarFill();
         Frame.BorderBrush = EramColors.Solid(EramColors.Border);
         Padded.Padding = new Thickness(EramMasterLayout.HorizontalPadding, EramMasterLayout.VerticalPadding);
         BuildMoveDown(charWidth);
@@ -209,7 +210,7 @@ public partial class EramMasterToolbar : UserControl
     private void BuildMoveDown(double charWidth)
     {
         MoveDown.Width = (EramMasterLayout.MoveDownChars * charWidth) + (2 * EramMasterLayout.MoveDownBorderWidth);
-        MoveDown.Background = EramColors.Solid(EramColors.Toolbar);
+        MoveDown.Background = ToolbarFill();
         MoveDown.BorderBrush = EramColors.Solid(EramColors.Gray);
         MoveDown.BorderThickness = new Thickness(EramMasterLayout.MoveDownBorderWidth);
         MoveDown.Child = new TextBlock
@@ -248,11 +249,44 @@ public partial class EramMasterToolbar : UserControl
 
     private EramToolbarButton NewButton(EramButtonType type, (string Line1, string Line2)? lines, string? key, int cellRow)
     {
-        var button = new EramToolbarButton(type, _pickAreaWidth, lines, key) { CellRow = cellRow };
+        var button = new EramToolbarButton(type, _pickAreaWidth, lines, key) { CellRow = cellRow, Brightness = _brightness };
         button.Invoked += OnButtonInvoked;
         button.Wheeled += OnButtonWheeled;
         return button;
     }
+
+    /// <summary>
+    /// The ERAM display brightness the bar draws at: its background at TOOLBAR, its border at TB BRDR, and each button's fill
+    /// at BUTTON and borders at BORDER (<see cref="EramToolbarButton.Brightness"/>).
+    /// </summary>
+    public EramBrightness Brightness
+    {
+        get => _brightness;
+        set
+        {
+            if (_brightness.Equals(value))
+            {
+                return;
+            }
+
+            _brightness = value;
+            Frame.Background = ToolbarFill();
+            MoveDown.Background = ToolbarFill();
+            foreach (Border? tray in new[] { Expansion, SubmenuExpansion })
+            {
+                tray?.Background = ToolbarFill();
+            }
+
+            Frame.BorderBrush = EramColors.Solid(EramColors.Scaled(EramColors.Border, EramBcg.ToolbarBorder, value));
+            foreach (EramToolbarButton button in AllButtons)
+            {
+                button.Brightness = value;
+            }
+        }
+    }
+
+    /// <summary>The bar's grey at TOOLBAR: its background, the move-down tab's and the menu trays'.</summary>
+    private IBrush ToolbarFill() => EramColors.Solid(EramColors.Scaled(EramColors.Toolbar, EramBcg.Toolbar, _brightness));
 
     private void ClearExpansions()
     {
@@ -293,7 +327,7 @@ public partial class EramMasterToolbar : UserControl
 
         var expansion = new Border
         {
-            Background = EramColors.Solid(EramColors.Toolbar),
+            Background = ToolbarFill(),
             BorderBrush = EramColors.Solid(EramColors.BurntCoral),
             BorderThickness = new Thickness(ExpansionOutline),
             Child = columns,

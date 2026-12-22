@@ -981,6 +981,9 @@ ERAM's display level, 0 to 3, which Ctrl+Shift+D steps (on release) and `.scope 
 **Dialect (Radar)**:
 The STARS or ERAM command language a Radar key or typed entry is read in: the profile's own, and on Mixed the selected track's owner's (a STARS-owned track reads STARS, an ERAM-owned one ERAM); with no track or an unowned one a key acts in the only dialect that binds it, and a key both bind passes on.
 
+**Display brightness (ERAM)**:
+The values the ERAM Scope's BRIGHT menu steps on CRC's own display BCGs (PR TGT, LDB, TOOLBAR and the like), apart from the BRITE brightness groups and the GeoMap BCGs; per Radar window, kept in pref sets and the saved state, never sent to the server.
+
 **Feedback area (Radar)**:
 The part of the Scope's entry area that shows the outcome of a sent entry (ACCEPT or the echo, a red error, or the handler's text); on STARS it replaces the Preview area, on ERAM/Mixed it is the lower half of the MCA, under the Preview area, and it clears on the next key (STARS), the next entry sent (ERAM/Mixed) or Esc.
 

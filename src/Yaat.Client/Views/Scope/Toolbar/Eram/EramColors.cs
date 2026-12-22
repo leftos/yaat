@@ -43,6 +43,19 @@ public static class EramColors
     /// <summary>How far a button YAAT has no feature for is dimmed, as CRC dims a button it cannot pick.</summary>
     public const double DisabledOpacity = 0.45;
 
+    /// <summary>
+    /// <paramref name="color"/>, drawn at <paramref name="bcg"/>'s CRC default, scaled to its value in
+    /// <paramref name="brightness"/> (<see cref="EramBrightness.Scale"/>); the identity at the default.
+    /// </summary>
+    /// <param name="color">The colour at the BCG's default.</param>
+    /// <param name="bcg">The BCG that dims or brightens it.</param>
+    /// <param name="brightness">The ERAM display brightness.</param>
+    public static Color Scaled(Color color, EramBcg bcg, EramBrightness brightness)
+    {
+        SkiaSharp.SKColor scaled = EramBrightness.Scale(new SkiaSharp.SKColor(color.R, color.G, color.B, color.A), bcg, brightness[bcg]);
+        return Color.FromArgb(scaled.Alpha, scaled.Red, scaled.Green, scaled.Blue);
+    }
+
     /// <summary>An immutable brush of <paramref name="color"/>, safe to share across threads.</summary>
     /// <param name="color">The colour to draw.</param>
     public static IBrush Solid(Color color) => new ImmutableSolidColorBrush(color);

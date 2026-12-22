@@ -245,6 +245,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         IReadOnlyList<int>?
     >(nameof(EramDrawBcgBrightness));
 
+    /// <summary>
+    /// The ERAM display brightness the ERAM look draws at (<c>ScopeViewModel.EramBrightness</c>). Read on the UI thread into the
+    /// render snapshot.
+    /// </summary>
+    public static readonly StyledProperty<EramBrightness> EramBrightnessProperty = AvaloniaProperty.Register<ScopeCanvas, EramBrightness>(
+        nameof(EramBrightness),
+        EramBrightness.Default
+    );
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -551,6 +560,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(EramDrawBcgBrightnessProperty, value);
     }
 
+    /// <summary>The ERAM display brightness the ERAM look draws at.</summary>
+    public EramBrightness EramBrightness
+    {
+        get => GetValue(EramBrightnessProperty);
+        set => SetValue(EramBrightnessProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -731,6 +747,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         {
             MapDrawFilters = EramDrawFilters,
             MapBcgBrightness = EramDrawBcgBrightness,
+            EramBrightness = EramBrightness,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
             EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
         };
@@ -902,6 +919,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         MinSepProperty,
         EramDrawFiltersProperty,
         EramDrawBcgBrightnessProperty,
+        EramBrightnessProperty,
     ];
 
     /// <summary>The properties that move the scope's centre.</summary>

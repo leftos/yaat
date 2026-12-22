@@ -22,6 +22,13 @@ public sealed partial class ScopeViewModel
     private readonly Dictionary<ScopeButtonId, ScrollStepAccumulator> _spinnerScroll = [];
 
     /// <summary>
+    /// The ERAM display brightness the BRIGHT menu's own cells step, opening at CRC's defaults
+    /// (<see cref="Views.Scope.EramBrightness.Default"/>); apart from the STARS BRITE groups, which <c>.scope brite</c> sets.
+    /// </summary>
+    [ObservableProperty]
+    private EramBrightness _eramBrightness = Views.Scope.EramBrightness.Default;
+
+    /// <summary>
     /// Whether a spinner on the Scope's STARS DCB holds the pointer, so Esc goes to the spinner to cancel it before the Scope
     /// view's own Esc chain runs. Set by the bar as the latch begins and cleared as it is accepted or cancelled.
     /// </summary>
@@ -264,6 +271,23 @@ public sealed partial class ScopeViewModel
         if (next != current)
         {
             RunCommand(ScopeToolbarButtons.BriteCommand($"bcg{bcg}", next));
+        }
+    }
+
+    /// <summary>
+    /// Moves the ERAM display BCG <paramref name="bcg"/> by <paramref name="steps"/> of its step, within its range
+    /// (<see cref="Views.Scope.EramBrightness.RangeOf"/>); a step past either limit stops there.
+    /// </summary>
+    /// <param name="bcg">The BCG the BRIGHT cell steps.</param>
+    /// <param name="steps">How many steps to move it: positive brighter, negative dimmer.</param>
+    internal void StepEramBrightness(EramBcg bcg, int steps)
+    {
+        EramBcgRange range = Views.Scope.EramBrightness.RangeOf(bcg);
+        int current = EramBrightness[bcg];
+        int next = Math.Clamp(current + (steps * range.Step), range.Min, range.Max);
+        if (next != current)
+        {
+            EramBrightness = EramBrightness.With(bcg, next);
         }
     }
 
