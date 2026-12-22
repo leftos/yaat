@@ -538,20 +538,34 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Bar_RemovedFromTheWindow_StopsFollowingAlt_SoGeomapOpensOnFilters1To20WhenItIsBack()
+    public async Task Bar_MovedToAnotherWindow_StopsFollowingAltOnTheOldOne_SoGeomapOpensOnFilters1To20()
     {
         await using Opened scope = await OpenWithGeoMapsAsync();
-        scope.Window.Content = null;
-        Dispatcher.UIThread.RunJobs();
+        var other = new Window { Width = WideWidth, Height = 800 };
+        try
+        {
+            scope.Window.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            other.Content = scope.Host;
+            other.ShowAndRunLayout();
 
-        scope.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftAlt });
-        Dispatcher.UIThread.RunJobs();
-        scope.Window.Content = scope.Host;
-        Dispatcher.UIThread.RunJobs();
-        scope.Click(EramButtonType.GeomapMenu);
+            scope.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftAlt });
+            Dispatcher.UIThread.RunJobs();
+            EramToolbarButton geomap = scope.Toolbar.Find(EramButtonType.GeomapMenu)!;
+            Point? centre = geomap.TranslatePoint(new Point(geomap.Bounds.Width / 2, geomap.Bounds.Height / 2), other);
+            Assert.NotNull(centre);
+            other.MouseDown(centre.Value, MouseButton.Left);
+            other.MouseUp(centre.Value, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
 
-        Assert.NotNull(scope.Toolbar.Find(EramButtonType.Filter1));
-        Assert.Null(scope.Toolbar.Find(EramButtonType.Filter21));
+            Assert.Equal(EramButtonType.GeomapMenu, scope.Toolbar.OpenMenu);
+            Assert.NotNull(scope.Toolbar.Find(EramButtonType.Filter1));
+            Assert.Null(scope.Toolbar.Find(EramButtonType.Filter21));
+        }
+        finally
+        {
+            other.Close();
+        }
     }
 
     [AvaloniaFact]

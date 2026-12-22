@@ -954,7 +954,7 @@ The marker that starts a YAAT command on the Scope's entry line (`$DM 110`, `$ U
 Brightness control group: an ERAM GeoMap's brightness setting that a map feature is assigned to.
 
 **Brightness group (Radar)**:
-One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, never saved or sent.
+One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, kept in pref sets and the saved state, never sent to the server.
 
 **Compact text (Radar)**:
 A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
