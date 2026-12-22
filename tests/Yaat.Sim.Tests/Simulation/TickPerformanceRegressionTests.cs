@@ -61,25 +61,31 @@ public class TickPerformanceRegressionTests
 
         double[] bytes = MeasureWindow(engine, static () => GC.GetAllocatedBytesForCurrentThread());
         long mean = (long)Math.Round(bytes.Average());
-        _output.WriteLine($"mean allocations: {mean:N0} bytes per sim-second over {WindowSeconds} s");
+        string rid = RuntimeInformation.RuntimeIdentifier;
+        _output.WriteLine($"mean allocations: {mean:N0} bytes per sim-second over {WindowSeconds} s on {rid}");
 
         if (Environment.GetEnvironmentVariable(RebaselineVariable) == "1")
         {
-            WriteBaseline(mean);
+            WriteBaseline(rid, mean);
             return;
         }
 
         TickAllocationBaseline baseline = ReadBaseline();
-        double limit = baseline.MeanBytesPerSecond * RegressionFactor;
+        if (!baseline.Platforms.TryGetValue(rid, out PlatformBaseline? platform))
+        {
+            Assert.Skip($"no tick allocation baseline for {rid} in {BaselinePath()}; measured {mean:N0}; {RebaselineHint}");
+        }
+
+        double limit = platform.MeanBytesPerSecond * RegressionFactor;
         Assert.True(
             mean <= limit,
-            $"tick allocations measured {mean:N0} bytes per sim-second; baseline {baseline.MeanBytesPerSecond:N0} "
-                + $"(baseline recorded on {baseline.RecordedOn}), +10% limit {limit:N0}; {RebaselineHint}"
+            $"tick allocations measured {mean:N0} bytes per sim-second; baseline {platform.MeanBytesPerSecond:N0} "
+                + $"(recorded on {platform.RecordedOn}, {rid}), +10% limit {limit:N0}; {RebaselineHint}"
         );
 
-        if (mean < (baseline.MeanBytesPerSecond * ImprovementFactor))
+        if (mean < (platform.MeanBytesPerSecond * ImprovementFactor))
         {
-            double improvedPct = 100.0 * (baseline.MeanBytesPerSecond - mean) / baseline.MeanBytesPerSecond;
+            double improvedPct = 100.0 * (platform.MeanBytesPerSecond - mean) / platform.MeanBytesPerSecond;
             _output.WriteLine($"allocations improved {improvedPct:F1}%: re-record with {RebaselineVariable}=1");
         }
     }
@@ -165,11 +171,12 @@ public class TickPerformanceRegressionTests
     private static double NearestRank(double[] sortedAscending, double fraction) =>
         sortedAscending[(int)Math.Ceiling(fraction * sortedAscending.Length) - 1];
 
-    private void WriteBaseline(long meanBytesPerSecond)
+    private void WriteBaseline(string rid, long meanBytesPerSecond)
     {
         string recordedOn = RuntimeInformation.OSDescription + " " + RuntimeInformation.ProcessArchitecture + " .NET " + Environment.Version;
-        TickAllocationBaseline baseline = new(ScenarioFile, Seed, WindowSeconds, meanBytesPerSecond, recordedOn);
-        string path = Path.Combine(SourceTestProjectDirectory(), BaselineRelativePath);
+        string path = BaselinePath();
+        TickAllocationBaseline baseline = File.Exists(path) ? ReadBaseline() : new TickAllocationBaseline(ScenarioFile, Seed, WindowSeconds, []);
+        baseline.Platforms[rid] = new PlatformBaseline(meanBytesPerSecond, recordedOn);
         File.WriteAllText(path, JsonSerializer.Serialize(baseline, BaselineJsonOptions) + "\n");
         _output.WriteLine($"re-recorded the tick allocation baseline at {path}");
     }
@@ -177,7 +184,7 @@ public class TickPerformanceRegressionTests
     /// <summary>Reads the committed baseline from the source tree and checks it was recorded on this room and window.</summary>
     private static TickAllocationBaseline ReadBaseline()
     {
-        string path = Path.Combine(SourceTestProjectDirectory(), BaselineRelativePath);
+        string path = BaselinePath();
         Assert.True(File.Exists(path), $"no tick allocation baseline at {path}; {RebaselineHint}");
         TickAllocationBaseline baseline =
             JsonSerializer.Deserialize<TickAllocationBaseline>(File.ReadAllText(path), BaselineJsonOptions)
@@ -188,8 +195,11 @@ public class TickPerformanceRegressionTests
             baseline.WindowSeconds == WindowSeconds,
             $"the baseline's windowSeconds is {baseline.WindowSeconds}, not {WindowSeconds}; {RebaselineHint}"
         );
+        Assert.True(baseline.Platforms is not null, $"{path} has no platforms map; {RebaselineHint}");
         return baseline;
     }
+
+    private static string BaselinePath() => Path.Combine(SourceTestProjectDirectory(), BaselineRelativePath);
 
     private static string SourceTestProjectDirectory()
     {
@@ -204,5 +214,7 @@ public class TickPerformanceRegressionTests
         throw new InvalidOperationException($"no Yaat.Sim.Tests.csproj above {AppContext.BaseDirectory}");
     }
 
-    private sealed record TickAllocationBaseline(string Scenario, int Seed, int WindowSeconds, long MeanBytesPerSecond, string RecordedOn);
+    private sealed record TickAllocationBaseline(string Scenario, int Seed, int WindowSeconds, Dictionary<string, PlatformBaseline> Platforms);
+
+    private sealed record PlatformBaseline(long MeanBytesPerSecond, string RecordedOn);
 }

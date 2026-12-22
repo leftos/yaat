@@ -2,6 +2,14 @@
   "scenario": "issue153-s2-oak-5-2-scenario.json",
   "seed": 42,
   "windowSeconds": 300,
-  "meanBytesPerSecond": 429154,
-  "recordedOn": "macOS 27.0.0 Arm64 .NET 10.0.12"
+  "platforms": {
+    "osx-arm64": {
+      "meanBytesPerSecond": 429154,
+      "recordedOn": "macOS 27.0.0 Arm64 .NET 10.0.12"
+    },
+    "win-x64": {
+      "meanBytesPerSecond": 495225,
+      "recordedOn": "Windows x64 builder@leftos-buildbox .NET 10 (measured at 2d55f20a0, YAAT-4075)"
+    }
+  }
 }
