@@ -1643,12 +1643,11 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// The racks' scroll gesture ended or coasts on: the finger it held has
     /// lifted (the lift went to the gesture, not to this view) or was
     /// cancelled, so the tracker forgets it. Not while the two-finger gesture
-    /// holds (taking the finger back onto this view ends the scroll gesture
-    /// too), unless the finger is a held contact, which the gesture never takes.
+    /// holds (taking the finger back onto this view ends the scroll gesture too).
     /// </summary>
     private void OnRacksScrollGestureOver(object? sender, RoutedEventArgs e)
     {
-        if ((_scrollHeldTouchId is not { } held) || (_twoFinger.IsEngaged && !_twoFinger.IsHeld(held)))
+        if ((_scrollHeldTouchId is not { } held) || _twoFinger.IsEngaged)
         {
             return;
         }
@@ -1697,9 +1696,9 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// is ignored by the press and drag and the press goes on; the tracker
     /// holds it apart, so once the owner lets go a finger still resting there
     /// keeps every next finger held beside it (absorbed, forming no gesture)
-    /// until all have lifted. During a drop's settle a touch is
-    /// left to the settle guard, which ignores every press. True when the press
-    /// is the gesture's.
+    /// until all have lifted, and a held touch never pans the racks. During a
+    /// drop's settle a touch is left to the settle guard, which ignores every
+    /// press. True when the press is the gesture's.
     /// </summary>
     private bool TryTwoFingerPress(PointerPressedEventArgs e)
     {
@@ -1710,7 +1709,8 @@ public partial class VStripsView : UserControl, IFlightStripHost
         if (NonTouchOwnsPress())
         {
             _twoFinger.Hold(e.Pointer.Id);
-            // Left unhandled: a touch on empty rack space still pans the racks.
+            // Not handled, but kept from the racks' scroll gesture: its recognizer runs on handled presses too, so only this stops it.
+            e.PreventGestureRecognition();
             return true;
         }
         TwoFingerContact contact = _twoFinger.Down(e.Pointer.Id, TwoFingerPoint(e));

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
+
 ## v0.22.1-beta [2026/12/21]
 
 ### Highlights

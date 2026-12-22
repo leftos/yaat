@@ -1112,7 +1112,7 @@ invariants below are load-bearing; each has a regression test in
   racks joins the pinch: `EngageTwoFinger` captures it onto the view, which ends
   the `ScrollViewer` gesture's hold, and its stale position rebases the pinch on
   its next move.
-- **Two fingers pan and pinch, wherever they land.** `TwoFingerGesture` (pure, `TwoFingerGestureTests`) tracks the contacts: the second is engaged, a third is ignored, and every finger stays owned, doing nothing, until all have lifted. A finger that lands while a pen or mouse owns the press, or while a held contact (`Hold`, `IsHeld`, `Absorbs`) is down, is held apart and never forms the gesture. After Esc (or another cancel) of a one-finger drag, a second finger cannot drag a strip.
+- **Two fingers pan and pinch, wherever they land.** `TwoFingerGesture` (pure, `TwoFingerGestureTests`) tracks the contacts: the second is engaged, a third is ignored, and every finger stays owned, doing nothing, until all have lifted. A finger that lands while a pen or mouse owns the press, or while a held contact (`Hold`, `IsHeld`, `Absorbs`) is down, is held apart: it never forms the gesture and never pans the racks (its press calls `PreventGestureRecognition()`, which keeps it from their scroll gesture). After Esc (or another cancel) of a one-finger drag, a second finger cannot drag a strip.
 
   `ApplyTwoFingerStep` sets the zoom to the pinch scale times the zoom at the second contact (0.5 to 1.5, the zoom buttons' range) and scrolls the racks so the content under the fingers' previous midpoint lands under the new one. Gesture presses and lifts are handled, so a finger never focuses an annotation box.
 

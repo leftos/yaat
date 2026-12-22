@@ -764,11 +764,11 @@ public class VStripsPenInkTests
         }
     }
 
-    // A palm resting during a pen stroke that drifts on empty rack space is taken by the racks' scroll gesture; a finger
-    // landing on a strip once the pen lifts is held beside it. The palm's lift then reaches the scroll gesture alone,
-    // and once the finger lifts too nothing is left held: the next pen stroke is sent and the next finger lands alone.
+    // A palm resting during a pen stroke that drifts on empty rack space is held and never pans the racks; a finger
+    // landing on a strip once the pen lifts is held beside it. The palm's lift goes through the view, and once the
+    // finger lifts too nothing is left held: the next pen stroke is sent and the next finger lands alone.
     [AvaloniaFact]
-    public void PalmScrollingTheRacksDuringAStroke_ThenAFingerOnAStrip_BothLift_PenAndFingerWorkAgain()
+    public void PalmDriftingDuringAStroke_ThenAFingerOnAStrip_BothLift_PenAndFingerWorkAgain()
     {
         Rig rig = Boot();
         try
@@ -785,23 +785,21 @@ public class VStripsPenInkTests
             Point palmAt = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
             var palm = new Pointer(1, PointerType.Touch, true);
             palm.Capture(rack1);
+            Vector before = racks.Offset;
             rig.Press(rack1, palm, palmAt);
             for (int dx = 4; dx <= 24; dx += 4)
             {
                 rig.Move(rack1, palm, new Point(palmAt.X - dx, palmAt.Y), RawInputModifiers.LeftMouseButton);
             }
-            Assert.True(racks.Offset.X > 0, "precondition: the palm's pan did not scroll the racks");
-            Assert.Null(palm.Captured);
+            Assert.Equal(before, racks.Offset);
+            Assert.Same(rack1, palm.Captured);
             rig.Release(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y));
             Assert.Single(rig.Transport.Sent);
 
             var finger = new Pointer(2, PointerType.Touch, false);
             Point fingerAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
             rig.Press(StripHitTarget(s2), finger, fingerAt);
-            // The scroll gesture holds the palm, so on a device its lift goes to the gesture alone, which ends: no release
-            // reaches the view. A raised release would route through the view, so the test raises the gesture's end.
-            racks.RaiseEvent(new ScrollGestureEndedEventArgs(0));
-            Dispatcher.UIThread.RunJobs();
+            rig.Release(rack1, palm, new Point(palmAt.X - 24, palmAt.Y));
             rig.Release(StripHitTarget(s2), finger, fingerAt);
 
             DrawStroke(rig, s1, pen, new Point(penAt.X + 60, penAt.Y));
@@ -813,6 +811,39 @@ public class VStripsPenInkTests
             rig.Move(StripHitTarget(s1), next, new Point(nextAt.X + 11, nextAt.Y), RawInputModifiers.LeftMouseButton);
             Assert.False(source.IsVisible, "a finger landing once the palm and the held finger lifted did not drag the strip");
             rig.Window.DispatchKey(Key.Escape);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void PalmDriftingOnEmptyRackDuringAStroke_LeavesTheRacksUnscrolled()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Border rack1 = EmptyRack(rig);
+            Point penAt = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+            rig.Press(StripHitTarget(s1), pen, penAt);
+            rig.Move(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y), RawInputModifiers.LeftMouseButton);
+            Vector before = racks.Offset;
+
+            Point palmAt = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            var palm = new Pointer(1, PointerType.Touch, true);
+            palm.Capture(rack1);
+            rig.Press(rack1, palm, palmAt);
+            rig.Move(rack1, palm, new Point(palmAt.X - 4, palmAt.Y), RawInputModifiers.LeftMouseButton);
+            rig.Move(rack1, palm, new Point(palmAt.X - 8, palmAt.Y), RawInputModifiers.LeftMouseButton);
+
+            Assert.Equal(before, racks.Offset);
+            rig.Release(rack1, palm, new Point(palmAt.X - 8, palmAt.Y));
+            rig.Release(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y));
+            Assert.Single(rig.Transport.Sent);
         }
         finally
         {

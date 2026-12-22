@@ -377,14 +377,37 @@ public class StripPressGestureViewTests
         try
         {
             FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
             var mouse = new Pointer(0, PointerType.Mouse, true);
-            rig.Press(StripHitTarget(s1), mouse, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Press(StripHitTarget(s1), mouse, at);
             Assert.False(mouse.IsGestureRecognitionSkipped, "a mouse press on a strip prevented the racks' scroll gesture");
+            rig.Release(StripHitTarget(s1), mouse, at);
 
             Border rack1 = EmptyRack(rig);
             Pointer finger = Touch(2);
             rig.Press(rack1, finger, rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value);
             Assert.False(finger.IsGestureRecognitionSkipped, "a touch press on empty rack space stopped the racks panning");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchOnEmptyRackDuringAMousePress_SkipsScrollGesture()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(StripHitTarget(s1), mouse, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+            Border rack1 = EmptyRack(rig);
+            Pointer finger = Touch(2);
+            rig.Press(rack1, finger, rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value);
+            Assert.True(finger.IsGestureRecognitionSkipped, "a touch on empty rack space during a mouse press left the racks' scroll gesture live");
         }
         finally
         {
