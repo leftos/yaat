@@ -171,13 +171,13 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Changes the range by <paramref name="delta"/> whole NM from its value, a decimal one kept (12.5 steps to 13.5),
-    /// through <c>.scope range</c>; a step that would leave <see cref="MinRangeNm"/> to <see cref="MaxRangeNm"/> NM changes
-    /// nothing.
+    /// through <c>.scope range</c>; a step that would leave the profile's limits (<see cref="ProfileMinRangeNm"/> to
+    /// <see cref="ProfileMaxRangeNm"/> NM) changes nothing.
     /// </summary>
     public void StepRange(int delta)
     {
         double next = RangeNm + delta;
-        if (next is >= MinRangeNm and <= MaxRangeNm)
+        if ((next >= ProfileMinRangeNm) && (next <= ProfileMaxRangeNm))
         {
             RunCommand(ScopeToolbarButtons.RangeCommand(next));
         }

@@ -332,8 +332,9 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// The first view of a key with no saved state: no map on, <see cref="DefaultRangeNm"/> and the map source's centre, and
-    /// no active set. A held set is dropped; while the map source has a load in flight its seed sets the range and centre.
+    /// The first view of a key with no saved state: no map on, the profile's default range (<see cref="ProfileDefaultRangeNm"/>)
+    /// and centre (the ERAM display's under ERAM when the server sends one, else the map source's), and no active set. A held
+    /// set is dropped; while the map source has a load in flight its seed sets the range and centre.
     /// </summary>
     private void ResetToDefaults()
     {
@@ -342,21 +343,23 @@ public sealed partial class ScopeViewModel
         ClearMaps();
         SetEramGeoMap(null);
         EramActiveFilters = 0;
-        RangeNm = DefaultRangeNm;
-        if (IsCentre(Main.ScopeMaps.CenterLat, Main.ScopeMaps.CenterLon))
+        RangeNm = ProfileDefaultRangeNm;
+        _seededRange = RangeNm;
+        (double lat, double lon) = SeededCenter();
+        if (IsCentre(lat, lon))
         {
-            CenterLat = Main.ScopeMaps.CenterLat;
-            CenterLon = Main.ScopeMaps.CenterLon;
+            CenterLat = lat;
+            CenterLon = lon;
         }
     }
 
     /// <summary>
     /// Applies a saved current state and makes its named set the active one when <paramref name="facility"/> holds a set
-    /// of that name; otherwise no set is active.
+    /// of that name; otherwise no set is active. A saved range outside the current profile's limits is clamped to them.
     /// </summary>
     private void ApplySavedState(ScopePrefSetStore store, string? facility, ScopePrefSet state)
     {
-        ApplyPrefSet(state);
+        ApplyPrefSet(state with { RangeNm = Math.Clamp(state.RangeNm, ProfileMinRangeNm, ProfileMaxRangeNm) });
         bool known = (state.Name is { } name) && (ScopePrefSetStore.IsSafeFacility(facility)) && (store.FindSet(facility, name) is not null);
         ActivePrefSet = known ? state.Name : null;
     }
@@ -405,14 +408,20 @@ public sealed partial class ScopeViewModel
 
     private void ApplyRange(double rangeNm)
     {
-        // The positive range check also refuses NaN, a backstop: JSON cannot carry NaN, so no saved pref set holds one.
-        if (rangeNm is >= MinRangeNm and <= MaxRangeNm)
+        // The range check also refuses NaN, a backstop: JSON cannot carry NaN, so no saved pref set holds one.
+        if ((rangeNm >= ProfileMinRangeNm) && (rangeNm <= ProfileMaxRangeNm))
         {
             RangeNm = rangeNm;
             return;
         }
 
-        Log.LogWarning("A pref set's range {Range} is outside 0.125-256; keeping {Current}", rangeNm, RangeNm);
+        Log.LogWarning(
+            "A pref set's range {Range} is outside {Min}-{Max}; keeping {Current}",
+            rangeNm,
+            ProfileMinRangeNm,
+            ProfileMaxRangeNm,
+            RangeNm
+        );
     }
 
     private void ApplyCentre(double lat, double lon)

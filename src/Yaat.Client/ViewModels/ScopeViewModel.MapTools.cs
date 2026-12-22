@@ -6,6 +6,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim;
 
@@ -75,9 +76,10 @@ public sealed partial class ScopeViewModel
     public static IReadOnlyList<int> RangeRingSizes => RangeRingSizeGrid;
 
     /// <summary>
-    /// The range ring's centre as drawn: the placed one, else the facility's home centre; null while neither exists.
+    /// The range ring's centre as drawn: the placed one, else the Scope's home centre (<see cref="HomeCenter()"/>); null
+    /// while neither exists.
     /// </summary>
-    public LatLon? RangeRingCenterShown => RangeRingCenter ?? HomeCenter(Main.ScopeMaps);
+    public LatLon? RangeRingCenterShown => RangeRingCenter ?? HomeCenter();
 
     /// <summary>
     /// The weather overlay's lines: one per METAR of the position's airports (every station when no position is set), or the
@@ -94,27 +96,24 @@ public sealed partial class ScopeViewModel
         ClockLine.Build(MainViewModel.WallClock.GetUtcNow().UtcDateTime, Main.HasScenario ? Main.ScenarioElapsedSeconds : null);
 
     /// <summary>
-    /// Whether the scope's centre is more than <see cref="OffCenterThresholdNm"/> from the facility's home centre (the map
-    /// source's centre); false while the source has no centre.
+    /// Whether the scope's centre is more than <see cref="OffCenterThresholdNm"/> from the Scope's home centre
+    /// (<see cref="HomeCenter()"/>); false while there is no home centre.
     /// </summary>
-    public bool IsOffCenter =>
-        HasHomeCenter(Main.ScopeMaps)
-        && (GeoMath.DistanceNm(CenterLat, CenterLon, Main.ScopeMaps.CenterLat, Main.ScopeMaps.CenterLon) > OffCenterThresholdNm);
+    public bool IsOffCenter => (HomeCenter() is { } home) && (GeoMath.DistanceNm(CenterLat, CenterLon, home.Lat, home.Lon) > OffCenterThresholdNm);
 
     /// <summary>
-    /// Pans the scope back to the facility's home centre, keeping the range, as OFF CNTR does; at the default range, a later
-    /// recentre of the source still moves it. Returns false, changing nothing, while the source has no centre.
+    /// Pans the scope back to its home centre (<see cref="HomeCenter()"/>), keeping the range, as OFF CNTR does; at the seeded
+    /// range a later recentre of the source still moves it. Returns false, changing nothing, while there is no home centre.
     /// </summary>
     public bool Recenter()
     {
-        ScopeMapSource source = Main.ScopeMaps;
-        if (!HasHomeCenter(source))
+        if (HomeCenter() is not { } home)
         {
             return false;
         }
 
-        CenterLat = source.CenterLat;
-        CenterLon = source.CenterLon;
+        CenterLat = home.Lat;
+        CenterLon = home.Lon;
         _seededCenter = (CenterLat, CenterLon);
         return true;
     }
@@ -137,8 +136,21 @@ public sealed partial class ScopeViewModel
         IsPlacingRangeRing = false;
     }
 
-    /// <summary>Returns the range ring to the facility's home centre, as RR CNTR does.</summary>
+    /// <summary>Returns the range ring to the Scope's home centre, as RR CNTR does.</summary>
     public void CenterRangeRing() => RangeRingCenter = null;
+
+    // The Scope's home centre: under the ERAM profile the seeded centre (the ERAM display's centre when the server sends one,
+    // else the map source's centre), else the map source's centre; null while there is none.
+    private LatLon? HomeCenter()
+    {
+        if (ProfileKind != ScopeProfileKind.Eram)
+        {
+            return HomeCenter(Main.ScopeMaps);
+        }
+
+        (double lat, double lon) = SeededCenter();
+        return ((lat != 0) || (lon != 0)) ? new LatLon(lat, lon) : null;
+    }
 
     private static bool HasHomeCenter(ScopeMapSource source) => (source.CenterLat != 0) || (source.CenterLon != 0);
 
@@ -164,7 +176,7 @@ public sealed partial class ScopeViewModel
 
     private void SyncRangeRingHome()
     {
-        LatLon? home = HomeCenter(Main.ScopeMaps);
+        LatLon? home = HomeCenter();
         if (home == _homeShown)
         {
             return;

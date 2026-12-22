@@ -4,6 +4,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope.Prefs;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim.Data;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
@@ -350,6 +351,25 @@ public class ScopeSavedStateTests : IDisposable
         Assert.Equal(25, KeyState()!.RangeNm);
     }
 
+    [AvaloniaFact]
+    public async Task SavedEramRange_RestoredUnderStars_ClampsToTheStarsLimit()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
+        Assert.Equal(300, scope.RangeNm);
+        scope.Dispose();
+
+        main.PickScopeProfileByHand(ScopeProfileKind.Stars);
+        ScopeViewModel reopened = Reopen(main);
+        try
+        {
+            Assert.Equal(256, reopened.RangeNm);
+        }
+        finally
+        {
+            reopened.Dispose();
+        }
+    }
+
     /// <summary>The Radar settings key every scope of these tests shows: the student position OAK_TWR.</summary>
     private static readonly RadarSettingsKey Key = new(true, "OAK_TWR");
 
@@ -494,7 +514,7 @@ public class ScopeSavedStateTests : IDisposable
             scope.SetSettingsKey(new RadarSettingsKey(true, "SFO_TWR"));
             main.ScopeMaps.FinishLoadForTesting(load, Facility(35.0, -95.0), null);
 
-            Assert.Equal(40, scope.RangeNm);
+            Assert.Equal(ScopeViewModel.EramDefaultRangeNm, scope.RangeNm);
             Assert.Equal((35.0, -95.0), (scope.CenterLat, scope.CenterLon));
             Assert.DoesNotContain(scope.MapToggles, t => t.IsOn);
         }
@@ -504,7 +524,7 @@ public class ScopeSavedStateTests : IDisposable
         }
     }
 
-    /// <summary>A scope keyed by OAK_TWR at ZOA with maps 31, 2 and 10, map 2 on, at 40/-100 and 40 NM.</summary>
+    /// <summary>A scope on the ERAM profile keyed by OAK_TWR at ZOA with maps 31, 2 and 10, map 2 on, at 40/-100 and 300 NM.</summary>
     private async Task<(MainViewModel Main, ScopeViewModel Scope)> SeededScopeAsync()
     {
         MainViewModel main = await MainAsync();

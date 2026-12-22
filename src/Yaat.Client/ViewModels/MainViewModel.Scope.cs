@@ -22,8 +22,8 @@ public partial class MainViewModel
     // The word that unpins one band value: .scope hist auto, .scope vector auto.
     private const string ScopeUnpinWord = "auto";
 
-    private static readonly string ScopeUsage =
-        "Usage: .scope range <0.125-256> | .scope brite <group> <value>"
+    private static string ScopeUsageFor(ScopeViewModel scope) =>
+        $"Usage: .scope range <{RangeLimitsOf(scope)}> | .scope brite <group> <value>"
         + " | .scope map <id> <on|off> | .scope db <item> <value>"
         + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope>"
         + $" | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist {ScopeHistRange}"
@@ -64,7 +64,11 @@ public partial class MainViewModel
         "Usage: .scope pref save | .scope pref saveas <name> | .scope pref load <name>"
         + " | .scope pref rename <old> <new> | .scope pref delete <name>";
 
-    private const string ScopeRangeUsage = "Usage: .scope range <0.125-256>";
+    // The profile's range limits as the usage lines show them: STARS and Mixed 0.125-256, ERAM 0.25-1300.
+    private static string RangeLimitsOf(ScopeViewModel scope) =>
+        string.Create(CultureInfo.InvariantCulture, $"{scope.ProfileMinRangeNm}-{scope.ProfileMaxRangeNm}");
+
+    private static string ScopeRangeUsageFor(ScopeViewModel scope) => $"Usage: .scope range <{RangeLimitsOf(scope)}>";
 
     private const string ScopeBriteUsage =
         "Usage: .scope brite <group> <value>: mapa, mapb, targets, fdb, alerts, hist, vector, rings, lens, lst, text 0-100;"
@@ -341,7 +345,7 @@ public partial class MainViewModel
         };
         if (handler is null)
         {
-            return RunFeatureVerb(scope, verb, parts) ?? ScopeUsage;
+            return RunFeatureVerb(scope, verb, parts) ?? ScopeUsageFor(scope);
         }
 
         return handler(scope, parts);
@@ -578,13 +582,15 @@ public partial class MainViewModel
 
     private static string SetScopeRange(ScopeViewModel scope, string[] parts)
     {
+        double minRangeNm = scope.ProfileMinRangeNm;
+        double maxRangeNm = scope.ProfileMaxRangeNm;
         if (
             (parts.Length != 3)
             || !double.TryParse(parts[2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rangeNm)
-            || (rangeNm is not (>= ScopeViewModel.MinRangeNm and <= ScopeViewModel.MaxRangeNm))
+            || !((rangeNm >= minRangeNm) && (rangeNm <= maxRangeNm))
         )
         {
-            return ScopeRangeUsage;
+            return ScopeRangeUsageFor(scope);
         }
 
         scope.RangeNm = rangeNm;

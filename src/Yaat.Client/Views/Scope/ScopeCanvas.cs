@@ -26,6 +26,9 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     // The zoom scale ZoomToRange and UpdateViewRangeNm convert ranges with.
     private const double DefaultPixelsPerDeg = 5000.0;
 
+    // The snap step of a view range under 1 NM, in NM: an eighth.
+    private const double EighthNm = 0.125;
+
     public static readonly StyledProperty<IReadOnlyList<AircraftModel>?> AircraftProperty = AvaloniaProperty.Register<
         ScopeCanvas,
         IReadOnlyList<AircraftModel>?
@@ -1019,15 +1022,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     /// <summary>
     /// The range the view of <paramref name="viewNm"/> syncs the stored <paramref name="storedNm"/> to: the view's range capped
-    /// at <see cref="ScopeViewModel.MaxRangeNm"/>, whole NM from 1 up and eighths below (never under
-    /// <see cref="ScopeViewModel.MinRangeNm"/>), when it differs from the stored one by at least the step of the smaller of the
-    /// two (1 NM from 1 up, an eighth below); else the stored range, a decimal one kept.
+    /// at <paramref name="maxRangeNm"/>, whole NM from 1 up and eighths below (never under <paramref name="minRangeNm"/>), when
+    /// it differs from the stored one by at least the step of the smaller of the two (1 NM from 1 up, an eighth below); else
+    /// the stored range, a decimal one kept.
     /// </summary>
-    internal static double SyncedRangeNm(double viewNm, double storedNm)
+    internal static double SyncedRangeNm(double viewNm, double storedNm, double minRangeNm, double maxRangeNm)
     {
-        double capped = Math.Min(viewNm, ScopeViewModel.MaxRangeNm);
-        double synced = (capped >= 1) ? Math.Round(capped) : Math.Max(ScopeViewModel.MinRangeNm, Math.Round(capped * 8) / 8);
-        double step = (Math.Min(synced, storedNm) >= 1) ? 1 : ScopeViewModel.MinRangeNm;
+        double capped = Math.Min(viewNm, maxRangeNm);
+        double synced = (capped >= 1) ? Math.Round(capped) : Math.Max(minRangeNm, Math.Round(capped * 8) / 8);
+        double step = (Math.Min(synced, storedNm) >= 1) ? 1 : EighthNm;
         return (Math.Abs(synced - storedNm) >= step) ? synced : storedNm;
     }
 
@@ -1040,7 +1043,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         }
 
         float maxPixels = Math.Max(Viewport.PixelWidth, Viewport.PixelHeight);
-        double synced = SyncedRangeNm(ClampViewRangeNm(maxPixels), RangeNm);
+        double synced = SyncedRangeNm(ClampViewRangeNm(maxPixels), RangeNm, ProfileMinRangeNm, ProfileMaxRangeNm);
         if (synced != RangeNm)
         {
             _suppressRangeFit = true;
@@ -1058,33 +1061,40 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     }
 
     /// <summary>
-    /// The zoom at which the view shows <see cref="ScopeViewModel.MaxRangeNm"/> NM, the least a wheel zoom-out reaches so the
-    /// wheel neither shows more than the range cap nor walks the centre about the wheel point; 0 before the canvas has a size.
+    /// The zoom at which the view shows the Scope's greatest range (<see cref="ProfileMaxRangeNm"/>) NM, the least a wheel
+    /// zoom-out reaches so the wheel neither shows more than the range cap nor walks the centre about the wheel point; 0 before
+    /// the canvas has a size.
     /// </summary>
     protected override double MinWheelZoom
     {
         get
         {
             float maxPixels = Math.Max(Viewport.PixelWidth, Viewport.PixelHeight);
-            return (maxPixels < 1) ? 0 : maxPixels * 60.0 / (DefaultPixelsPerDeg * ScopeViewModel.MaxRangeNm);
+            return (maxPixels < 1) ? 0 : maxPixels * 60.0 / (DefaultPixelsPerDeg * ProfileMaxRangeNm);
         }
     }
 
     /// <summary>
-    /// The view's range in NM at <paramref name="maxPixels"/>, with the viewport zoomed in to <see cref="ScopeViewModel.MaxRangeNm"/>
+    /// The view's range in NM at <paramref name="maxPixels"/>, with the viewport zoomed in to <see cref="ProfileMaxRangeNm"/>
     /// when it has zoomed out past it (a resize can), so the picture and the stored range agree.
     /// </summary>
     private double ClampViewRangeNm(float maxPixels)
     {
         double viewNm = maxPixels * 60.0 / (DefaultPixelsPerDeg * Viewport.Zoom);
-        if (viewNm <= ScopeViewModel.MaxRangeNm)
+        if (viewNm <= ProfileMaxRangeNm)
         {
             return viewNm;
         }
 
         Viewport.Zoom = MinWheelZoom;
-        return ScopeViewModel.MaxRangeNm;
+        return ProfileMaxRangeNm;
     }
+
+    /// <summary>The least range, in NM, the Scope this canvas shows takes under its profile; STARS's with no Scope.</summary>
+    private double ProfileMinRangeNm => (DataContext as ScopeViewModel)?.ProfileMinRangeNm ?? ScopeViewModel.MinRangeNm;
+
+    /// <summary>The greatest range, in NM, the Scope this canvas shows takes under its profile; STARS's with no Scope.</summary>
+    private double ProfileMaxRangeNm => (DataContext as ScopeViewModel)?.ProfileMaxRangeNm ?? ScopeViewModel.MaxRangeNm;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

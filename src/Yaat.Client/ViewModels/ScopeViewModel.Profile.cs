@@ -90,8 +90,9 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// The constructor's last step: the room's profile when it has one, else the STARS profile (its order, bands and bar)
-    /// without writing it to the room, and the room's datablock setting; either way <see cref="TemplateId"/> is announced.
+    /// Run by the constructor before its seed and whenever the room's profile changes: the room's profile when it has one,
+    /// else the STARS profile (its order, bands and bar) without writing it to the room, and the room's datablock setting;
+    /// either way <see cref="TemplateId"/> is announced.
     /// </summary>
     private void InitProfile()
     {
@@ -112,6 +113,7 @@ public sealed partial class ScopeViewModel
         OnPropertyChanged(nameof(TemplateId));
         OnPropertyChanged(nameof(SymbolTemplateId));
         OnPropertyChanged(nameof(ShowsRangeRings));
+        RangeNm = Math.Clamp(RangeNm, ProfileMinRangeNm, ProfileMaxRangeNm);
 
         // ERAM has no range rings, so an armed PLACE RR has nothing to place.
         if (newValue == ScopeProfileKind.Eram)
@@ -124,6 +126,9 @@ public sealed partial class ScopeViewModel
 
         // The ERAM profile draws the current GeoMap, the others the on toggles.
         OnMapsChanged();
+
+        // The home centre and so OFF CNTR follow the profile.
+        SyncOffCenter();
     }
 
     partial void OnDatablockKindChanged(ScopeDatablockKind value) => OnPropertyChanged(nameof(TemplateId));

@@ -471,7 +471,7 @@ public class ScopePrefCommandTests : IDisposable
 
             Assert.Equal("Pref set exists: TWO", main.StatusText);
             Assert.Equal("TWO", scope.ActivePrefSet);
-            Assert.Equal(40, Store().FindSet("ZOA", "ONE")!.RangeNm);
+            Assert.Equal(300, Store().FindSet("ZOA", "ONE")!.RangeNm);
             Assert.Equal(50, Store().FindSet("ZOA", "TWO")!.RangeNm);
         }
         finally
@@ -714,7 +714,7 @@ public class ScopePrefCommandTests : IDisposable
         (MainViewModel main, ScopeViewModel scope) = await SeededScopeAsync();
         try
         {
-            SaveBroken(main, set => set with { RangeNm = 300 });
+            SaveBroken(main, set => set with { RangeNm = 1301 });
             main.RunScopeCommand(".scope range 30");
 
             main.RunScopeCommand(".scope pref load BAD");
@@ -1130,7 +1130,7 @@ public class ScopePrefCommandTests : IDisposable
         }
     }
 
-    /// <summary>A scope at ZOA with maps 31, 2 and 10, map 2 on, at 37.62/-122.38 and 40 NM.</summary>
+    /// <summary>A scope on the ERAM profile at ZOA with maps 31, 2 and 10, map 2 on, at 37.62/-122.38 and 300 NM.</summary>
     private async Task<(MainViewModel Main, ScopeViewModel Scope)> SeededScopeAsync()
     {
         MainViewModel main = await MainAsync();

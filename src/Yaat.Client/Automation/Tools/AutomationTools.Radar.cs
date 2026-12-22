@@ -11,11 +11,6 @@ namespace Yaat.Client.Automation.Tools;
 
 public sealed partial class AutomationTools
 {
-    /// <summary>The Scope range limits (<see cref="ScopeViewModel.MinRangeNm"/>, <see cref="ScopeViewModel.MaxRangeNm"/>).</summary>
-    private const double MinRangeNm = ScopeViewModel.MinRangeNm;
-
-    private const double MaxRangeNm = ScopeViewModel.MaxRangeNm;
-
     /// <summary>The vector lengths <c>set_ptl</c> and <c>prepare_take</c> take, as the Scope's VECTOR spinner offers them.</summary>
     private const string VectorMinutesText = "0, 0.5, 1, 1.5, 2, 2.5, 3, 4 or 8";
 
@@ -24,7 +19,7 @@ public sealed partial class AutomationTools
     [AutomationTool("center_radar", "Centres the primary Radar on an aircraft at a range.", nameof(ScopeNotReady))]
     public Task<AppToolOutcome> CenterRadar(
         [Description("The aircraft's callsign, matched case-insensitively.")] string callsign,
-        [Description("The Radar range to show, in nm, from 0.125 to 256.")] double rangeNm
+        [Description("The Radar range to show, in nm, from 0.125 to 256 (0.25 to 1300 on the ERAM profile).")] double rangeNm
     )
     {
         ValidateRange(rangeNm);
@@ -48,7 +43,7 @@ public sealed partial class AutomationTools
     public Task<AppToolOutcome> CenterRadarAt(
         [Description("The centre's latitude in degrees, from -90 to 90.")] double lat,
         [Description("The centre's longitude in degrees, from -180 to 180.")] double lon,
-        [Description("The Radar range to show, in nm, from 0.125 to 256.")] double rangeNm
+        [Description("The Radar range to show, in nm, from 0.125 to 256 (0.25 to 1300 on the ERAM profile).")] double rangeNm
     )
     {
         ValidateLatitude("lat", lat);
@@ -67,7 +62,7 @@ public sealed partial class AutomationTools
     [AutomationTool("center_radar_on_fix", "Centres the primary Radar on a fix or airport at a range.", nameof(ScopeNotReady))]
     public Task<AppToolOutcome> CenterRadarOnFix(
         [Description("The fix or airport identifier, e.g. OAK or KSFO; an FRD such as OAK090010 also works.")] string fix,
-        [Description("The Radar range to show, in nm, from 0.125 to 256.")] double rangeNm
+        [Description("The Radar range to show, in nm, from 0.125 to 256 (0.25 to 1300 on the ERAM profile).")] double rangeNm
     )
     {
         ValidateRange(rangeNm);
@@ -170,13 +165,16 @@ public sealed partial class AutomationTools
         scope.VectorOwnership = all ? ScopeVectorOwnership.All : ScopeVectorOwnership.Own;
     }
 
-    private static void ValidateRange(double rangeNm)
+    /// <summary>Refuses a range outside the primary Scope's profile limits, naming those limits.</summary>
+    private void ValidateRange(double rangeNm)
     {
-        if (rangeNm is not (>= MinRangeNm and <= MaxRangeNm))
+        double minRangeNm = Scope.ProfileMinRangeNm;
+        double maxRangeNm = Scope.ProfileMaxRangeNm;
+        if (!((rangeNm >= minRangeNm) && (rangeNm <= maxRangeNm)))
         {
             throw new AppToolArgumentException(
                 "rangeNm",
-                string.Create(CultureInfo.InvariantCulture, $"'rangeNm' must be from {MinRangeNm} to {MaxRangeNm} nm, not {rangeNm}.")
+                string.Create(CultureInfo.InvariantCulture, $"'rangeNm' must be from {minRangeNm} to {maxRangeNm} nm, not {rangeNm}.")
             );
         }
     }

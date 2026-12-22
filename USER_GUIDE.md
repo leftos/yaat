@@ -314,7 +314,7 @@ These keys reach the Radar only while keyboard focus is in it when it is docked 
 | Ctrl+Click | Open the flight-plan editor for an aircraft |
 | Shift+Click | Hide or show an aircraft's datablock |
 | Alt+Drag | Measure between two points or aircraft |
-| Scroll | Zoom in / out (and step a toolbar spinner under the pointer); the Radar stops zooming out at 256 NM |
+| Scroll | Zoom in / out (and step a toolbar spinner under the pointer); the Radar stops zooming out at 256 NM (1300 NM on the ERAM profile) |
 
 Route drawing and the heading vector start from the aircraft right-click menu or a EuroScope tag field.
 
@@ -1328,7 +1328,9 @@ A profile file written before the field existed gets it from the shipped band it
 
 Middle click and the field menus on an unowned track follow the look it is drawn in, and the entry you type for it reads in that look's dialect. Until the room has a profile the Radar runs the STARS profile (the STARS bar, blocks, order and bands, with PROFILE reading STARS).
 
-The **RANGE** button shows the range in nautical miles (**RANGE 40**). Roll the mouse wheel over it to change the range by 1 NM per step, wheel up to zoom in, between 1 and 256 NM (the mouse wheel over the Radar stops zooming out there too), at the scroll sensitivity set under **Settings › Radar**; a click on it does nothing.
+The **RANGE** button shows the range in nautical miles (**RANGE 40**). Roll the mouse wheel over it to change the range by 1 NM per step, wheel up to zoom in, between 1 and 256 NM (between 1 and 1300 under ERAM; the mouse wheel over the Radar stops zooming out at the same maximum), at the scroll sensitivity set under **Settings › Radar**; a click on it does nothing.
+
+A Radar with no saved state starts at 40 NM under STARS and Mixed, centred on your primary airport, else your position's first STARS area. Under ERAM it starts at 300 NM, centred on the average of the ARTCC's visibility centres, or on the same airport or area when the ARTCC lists none. The range limits follow the profile too: 0.125 to 256 NM under STARS and Mixed, 0.25 to 1300 NM under ERAM.
 
 **OTHERS** reads **OTHERS FULL** or **OTHERS PARTIAL**: the level that tracks you do not own draw at, which the profile's band for the current range sets (ERAM Partial, STARS Limited, EuroScope tags unchanged). With no viewer position every track is Full, and your own tracks and the one under the cursor stay Full. A click flips the level and pins it, and the button is lit while pinned. **AUTO** is lit while any value is pinned; a click clears every pin, so the bands apply again. Pins survive a profile change and are saved in pref sets and the Radar's saved state.
 
@@ -1418,7 +1420,7 @@ Sets belong to a facility, the one of your active position's track or listing, a
 
 The Radar saves its own state per student position (per scenario with none), not per facility, so changing your active position's facility does not save or restore the view; the active set's name stays only if the new facility has a set of that name.
 
-The Radar remembers its view (range, centre, maps and the rest of the saved state), favourite video maps and favourite METAR stations per student position, in `%LOCALAPPDATA%/yaat/scope/current-position/<CALLSIGN>.json` (`#n` for an extra Radar window n), so every scenario with the same student position (for example `SJC_APP`) shares them. A scenario with no usable student position (none, or one the ARTCC config no longer has) keeps one set of its own under its scenario id, in `current-scenario/<id>.json`. It is saved when you unload the scenario, when another scenario or a recording replaces it, when the Radar's pop-out window closes and when YAAT exits, and it comes back when a scenario or live session with that position loads. A position you have not seen before starts from the defaults: no video maps on, 40 NM and the map source's centre. A live session with no student position keeps nothing: it starts from the defaults every load, and METAR stations cannot be starred. Older per-facility (`current/`) files are no longer read or written and stay on disk, and the old per-scenario view settings (`radarSettings`) in your preferences are ignored.
+The Radar remembers its view (range, centre, maps and the rest of the saved state), favourite video maps and favourite METAR stations per student position, in `%LOCALAPPDATA%/yaat/scope/current-position/<CALLSIGN>.json` (`#n` for an extra Radar window n), so every scenario with the same student position (for example `SJC_APP`) shares them. A scenario with no usable student position (none, or one the ARTCC config no longer has) keeps one set of its own under its scenario id, in `current-scenario/<id>.json`. It is saved when you unload the scenario, when another scenario or a recording replaces it, when the Radar's pop-out window closes and when YAAT exits, and it comes back when a scenario or live session with that position loads. A position you have not seen before starts from the defaults: no video maps on, and the profile's starting range and centre (see **RANGE** above). A live session with no student position keeps nothing: it starts from the defaults every load, and METAR stations cannot be starred. Older per-facility (`current/`) files are no longer read or written and stay on disk, and the old per-scenario view settings (`radarSettings`) in your preferences are ignored.
 
 A facility with no saved state keeps the screen as it is and clears the active set. A file that cannot be read is left alone and copied to a `.bak`; a bad entry is dropped with a warning in the client log, and before YAAT next saves a file it read with anything dropped, it copies the original to a `.bak` (keeping an existing `.bak`).
 
@@ -1450,7 +1452,7 @@ Measure lines placed on the Radar draw white over the tracks, with each readout 
 
 **Floating views**: a left press on a view card's title starts the move, a gold outline follows the pointer, a click drops the card at the nearest corner and Esc cancels. A floating card has a dock button **▸** (named "Dock") that sends it back to the dock. A card's close and dock buttons do not take keyboard focus, so what you type after clicking one still goes to the Radar's entry. A view keeps its floating place when you close it and open it again.
 
-Every toolbar action is also a command typed in the command box, and the status line echoes it: `.scope range <0.125-256>`, `.scope profile <stars|eram|mixed>` (echoes `Radar profile ERAM`; `.scope profile euroscope` is retired and answers `retired: use .scope datablock euroscope`; the old `.scope template` is retired and answers `retired: use .scope profile`), `.scope datablock <default|euroscope>` (echoes `Radar datablock EUROSCOPE`),
+Every toolbar action is also a command typed in the command box, and the status line echoes it: `.scope range <0.125-256>` (`<0.25-1300>` under ERAM), `.scope profile <stars|eram|mixed>` (echoes `Radar profile ERAM`; `.scope profile euroscope` is retired and answers `retired: use .scope datablock euroscope`; the old `.scope template` is retired and answers `retired: use .scope profile`), `.scope datablock <default|euroscope>` (echoes `Radar datablock EUROSCOPE`),
 
 `.scope brite <group> <value>` (the group is `mapa`, `mapb`, `targets`, `fdb`, `alerts`, `hist`, `vector`, `rings`, `lens`, `lst`, `text`, `line4` or `dwell`; `.scope brite fdb 80` echoes `.scope brite fdb 80`), `.scope brite bcg<1-40> <0-100>` (one ERAM GeoMap BCG's brightness; echoes `.scope brite bcg3 40`), `.scope brite default` (resets every group to its default, every BCG to 12 and the ERAM BRIGHT values to CRC's defaults; ERAM's Ctrl+Shift+B), `.scope rdb <45|90|135|180|225|270|315>` (how far round from the leader ERAM's range data blocks turn, 180 at first, saved in a pref set and the Radar's saved state, an old file reading 180; ERAM's Ctrl+Shift+O runs it with the next offset; echoes `.scope rdb 90`), `.scope declutter <0-3>` (ERAM's declutter level, see Declutter; ERAM's Ctrl+Shift+D steps it; saved in a pref set and the Radar's saved state; echoes `DECLUTTER 2`),
 
@@ -1472,7 +1474,7 @@ The pref set verbs are `.scope pref save`, `.scope pref saveas <name>`, `.scope 
 
 `.view <ssa|ca|rpoq> tear …` opens the view if it is closed and floats it at that place, and `.view <ssa|ca|rpoq> dock` opens it if closed and docks it; both echo.
 
-A bad value answers `Usage: .scope range <0.125-256>`, `Unknown Radar profile '<id>'`, `Usage: .scope profile <stars|eram|mixed>`, `Unknown Radar datablock '<id>'`, `Usage: .scope datablock <default|euroscope>`, `Unknown video map: <id>`, `Usage: .scope map <id> <on|off> | .scope map clear`, `Unknown Radar DB item: <item>` (also for an unbuilt item)
+A bad value answers `Usage: .scope range <0.125-256>` (`<0.25-1300>` under ERAM), `Unknown Radar profile '<id>'`, `Usage: .scope profile <stars|eram|mixed>`, `Unknown Radar datablock '<id>'`, `Usage: .scope datablock <default|euroscope>`, `Unknown video map: <id>`, `Usage: .scope map <id> <on|off> | .scope map clear`, `Unknown Radar DB item: <item>` (also for an unbuilt item)
 
 `Usage: .scope others <full|partial>`, `Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8> | .scope vector <own|all>`
 

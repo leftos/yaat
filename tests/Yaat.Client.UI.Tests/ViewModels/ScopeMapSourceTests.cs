@@ -2,7 +2,9 @@ using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim.Data;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -20,6 +22,10 @@ public class ScopeMapSourceTests
     // The ARTCC area's centre, far east of OAK: where the source centres when the airport position is not known yet.
     private const double AreaLat = 38.07458;
     private const double AreaLon = -121.00386;
+
+    // The ERAM display's centre, the average of the ARTCC's visibility centres: north and east of the area's centre.
+    private const double EramLat = 37.9;
+    private const double EramLon = -120.7;
 
     private static ScenarioBootstrap OakBootstrap(PositionDisplayConfigDto? config = null) =>
         new()
@@ -114,6 +120,196 @@ public class ScopeMapSourceTests
 
         Assert.Equal(AreaLat, vm.ScopeMaps.CenterLat);
         Assert.Equal(AreaLon, vm.ScopeMaps.CenterLon);
+    }
+
+    // CRC's ERAM display opens at 300 NM (EramDisplaySettings.Range) and centres on the ERAM display's centre (EramDisplayContext).
+    [AvaloniaFact]
+    public void EramProfile_WithAnEramCentre_StartsAt300Nm_CentredThere()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+        vm.ScopeMaps.SetPrimaryAirportPosition(OakLat, OakLon);
+
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto() with { EramCenterLat = EramLat, EramCenterLon = EramLon }, null, null);
+
+        ScopeViewModel scope = vm.PrimaryScope;
+        Assert.Equal(300, scope.RangeNm);
+        Assert.Equal(EramLat, scope.CenterLat);
+        Assert.Equal(EramLon, scope.CenterLon);
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_WithoutAnEramCentre_StartsAt300Nm_OnTodaysFallbackCentre()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto(), null, null);
+
+        ScopeViewModel scope = vm.PrimaryScope;
+        Assert.Equal(300, scope.RangeNm);
+        Assert.Equal(AreaLat, scope.CenterLat);
+        Assert.Equal(AreaLon, scope.CenterLon);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Stars)]
+    [InlineData(ScopeProfileKind.Mixed)]
+    public void StarsAndMixedProfiles_StartAt40Nm_OnTodaysCentre_IgnoringAnEramCentre(ScopeProfileKind kind)
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(kind);
+
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto() with { EramCenterLat = EramLat, EramCenterLon = EramLon }, null, null);
+
+        ScopeViewModel scope = vm.PrimaryScope;
+        Assert.Equal(ScopeViewModel.DefaultRangeNm, scope.RangeNm);
+        Assert.Equal(AreaLat, scope.CenterLat);
+        Assert.Equal(AreaLon, scope.CenterLon);
+    }
+
+    // CRC's ERAM range limits are 0.25 to 1300 NM (DisplayTypeExtensions.MinRange/MaxRange for DisplayType.Eram).
+    [AvaloniaFact]
+    public void EramProfile_RangeClamp_StopsAtCrcsLimits()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto(), null, null);
+        ScopeViewModel scope = vm.PrimaryScope;
+
+        scope.RangeNm = 1300;
+        scope.StepRange(1);
+        Assert.Equal(1300, scope.RangeNm);
+        scope.StepRange(-1);
+        Assert.Equal(1299, scope.RangeNm);
+
+        scope.RangeNm = 0.25;
+        scope.StepRange(-1);
+        Assert.Equal(0.25, scope.RangeNm);
+        scope.StepRange(1);
+        Assert.Equal(1.25, scope.RangeNm);
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_ScopeRange_AcceptsCrcsLimits_AndRefusesOutsideThem()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto(), null, null);
+        ScopeViewModel scope = vm.PrimaryScope;
+
+        vm.RunScopeCommand(".scope range 1300");
+        Assert.Equal(1300, scope.RangeNm);
+        Assert.Equal(".scope range 1300", vm.StatusText);
+
+        vm.RunScopeCommand(".scope range 0.25");
+        Assert.Equal(0.25, scope.RangeNm);
+        Assert.Equal(".scope range 0.25", vm.StatusText);
+
+        vm.RunScopeCommand(".scope range 1300.5");
+        Assert.Equal(0.25, scope.RangeNm);
+        Assert.Equal("Usage: .scope range <0.25-1300>", vm.StatusText);
+
+        vm.RunScopeCommand(".scope range 0.2");
+        Assert.Equal(0.25, scope.RangeNm);
+        Assert.Equal("Usage: .scope range <0.25-1300>", vm.StatusText);
+    }
+
+    [AvaloniaFact]
+    public void SwitchingFromEramToStars_ClampsTheRangeToTheStarsLimit()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto() with { EramCenterLat = EramLat, EramCenterLon = EramLon }, null, null);
+        ScopeViewModel scope = vm.PrimaryScope;
+        Assert.Equal(300, scope.RangeNm);
+
+        vm.RunScopeCommand(".scope profile stars");
+
+        Assert.Equal(256, scope.RangeNm);
+        scope.StepRange(-1);
+        Assert.Equal(255, scope.RangeNm);
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_WithAnEramCentre_IsNotOffCentre()
+    {
+        (_, ScopeViewModel scope) = EramScopeWithCentre();
+
+        Assert.False(scope.IsOffCenter);
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_ScopeCenter_AfterAPan_ReturnsToTheEramCentre()
+    {
+        (MainViewModel vm, ScopeViewModel scope) = EramScopeWithCentre();
+        scope.CenterLat = OakLat;
+        scope.CenterLon = OakLon;
+        Assert.True(scope.IsOffCenter);
+
+        vm.RunScopeCommand(".scope center");
+
+        Assert.Equal(EramLat, scope.CenterLat);
+        Assert.Equal(EramLon, scope.CenterLon);
+        Assert.False(scope.IsOffCenter);
+        Assert.Equal("Radar centred", vm.StatusText);
+    }
+
+    [AvaloniaFact]
+    public void StarsProfile_ScopeCenter_AfterAPan_ReturnsToTheMapSourceCentre_NotTheEramCentre()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Stars);
+        vm.ScopeMaps.SetPrimaryAirportPosition(OakLat, OakLon);
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto() with { EramCenterLat = EramLat, EramCenterLon = EramLon }, null, null);
+        ScopeViewModel scope = vm.PrimaryScope;
+        scope.CenterLat = AreaLat;
+        scope.CenterLon = AreaLon;
+        Assert.True(scope.IsOffCenter);
+
+        vm.RunScopeCommand(".scope center");
+
+        Assert.Equal(OakLat, scope.CenterLat);
+        Assert.Equal(OakLon, scope.CenterLon);
+        Assert.False(scope.IsOffCenter);
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_AfterAReset_FollowsALatePrimaryAirportRecentre()
+    {
+        string root = ScopeStoreFixture.NewStoreRoot();
+        try
+        {
+            using IDisposable store = ScopeStoreFixture.UseStore(root);
+            (MainViewModel vm, _) = GatedStartupLoads.Create();
+            vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto(), null, null);
+            vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+            ScopeViewModel scope = vm.PrimaryScope;
+
+            scope.SetSettingsKey(new RadarSettingsKey(true, "OAK_TWR"));
+
+            Assert.Equal(300, scope.RangeNm);
+            Assert.Equal(AreaLat, scope.CenterLat);
+            Assert.Equal(AreaLon, scope.CenterLon);
+
+            vm.ScopeMaps.RecenterOnPrimaryAirport(OakLat, OakLon);
+
+            Assert.Equal(OakLat, scope.CenterLat, 0.01);
+            Assert.Equal(OakLon, scope.CenterLon, 0.01);
+        }
+        finally
+        {
+            ScopeStoreFixture.DeleteStoreRoot(root);
+        }
+    }
+
+    private static (MainViewModel Vm, ScopeViewModel Scope) EramScopeWithCentre()
+    {
+        (MainViewModel vm, _) = GatedStartupLoads.Create();
+        vm.PickScopeProfileByHand(ScopeProfileKind.Eram);
+        vm.ScopeMaps.SetPrimaryAirportPosition(OakLat, OakLon);
+        vm.ScopeMaps.ApplyVideoMapsDtoForTesting(NctDto() with { EramCenterLat = EramLat, EramCenterLon = EramLon }, null, null);
+        return (vm, vm.PrimaryScope);
     }
 
     [AvaloniaTheory]

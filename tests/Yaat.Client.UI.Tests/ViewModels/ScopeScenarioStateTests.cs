@@ -60,11 +60,11 @@ public class ScopeScenarioStateTests
         vm.PrimaryScope.CenterLon = -121.9;
     }
 
-    private static void AssertDefaults(MainViewModel vm)
+    private static void AssertDefaults(MainViewModel vm, double rangeNm)
     {
         ScopePrefSet shown = vm.PrimaryScope.CapturePrefSet(null);
         Assert.Empty(shown.Maps);
-        Assert.Equal(ScopeViewModel.DefaultRangeNm, shown.RangeNm);
+        Assert.Equal(rangeNm, shown.RangeNm);
         Assert.Equal(vm.ScopeMaps.CenterLat, shown.CenterLat);
         Assert.Equal(vm.ScopeMaps.CenterLon, shown.CenterLon);
     }
@@ -134,7 +134,7 @@ public class ScopeScenarioStateTests
                 null
             );
 
-            Assert.Equal(ScopeViewModel.DefaultRangeNm, vm.PrimaryScope.RangeNm);
+            Assert.Equal(ScopeViewModel.EramDefaultRangeNm, vm.PrimaryScope.RangeNm);
             Assert.Equal(OakLat, vm.PrimaryScope.CenterLat, 0.01);
             Assert.Equal(OakLon, vm.PrimaryScope.CenterLon, 0.01);
         }
@@ -158,7 +158,7 @@ public class ScopeScenarioStateTests
 
             Load(vm, "S2-OAK", Nct, OakTwr, "OAK");
 
-            AssertDefaults(vm);
+            AssertDefaults(vm, ScopeViewModel.EramDefaultRangeNm);
         }
         finally
         {
@@ -182,7 +182,7 @@ public class ScopeScenarioStateTests
             Load(vm, "S2-OAK", Nct, OakTwr, "OAK");
             vm.ScopeMaps.FinishLoadForTesting(token, MapsDto(), null);
 
-            AssertDefaults(vm);
+            AssertDefaults(vm, ScopeViewModel.EramDefaultRangeNm);
             Assert.Equal(OakLat, vm.PrimaryScope.CenterLat, 0.01);
             Assert.Equal(OakLon, vm.PrimaryScope.CenterLon, 0.01);
             Assert.Equal(25, PositionState(root, SfoTwr)!.RangeNm);
@@ -244,7 +244,7 @@ public class ScopeScenarioStateTests
             LoadWithNoStudentPosition(vm, "SB");
 
             Assert.Null(vm.ActiveStudentPositionKey);
-            AssertDefaults(vm);
+            AssertDefaults(vm, ScopeViewModel.DefaultRangeNm);
             vm.PrimaryScope.RangeNm = 45;
             vm.PrimaryScope.SaveState();
             vm.ClearScenarioState();
@@ -394,7 +394,7 @@ public class ScopeScenarioStateTests
             vm.ApplyRecordingResult(new RewindResultDto(true, null, [], [], null, [], "SR", "Recorded", "OAK"));
 
             Assert.Null(vm.ActiveStudentPositionKey);
-            Assert.Equal(ScopeViewModel.DefaultRangeNm, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
+            Assert.Equal(ScopeViewModel.EramDefaultRangeNm, vm.PrimaryScope.CapturePrefSet(null).RangeNm);
             vm.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(), null, null);
             vm.PrimaryScope.RangeNm = 80;
             vm.PrimaryScope.SaveState();

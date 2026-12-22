@@ -15,20 +15,57 @@ namespace Yaat.Client.ViewModels;
 /// <summary>
 /// The YAAT Scope window's view model. It keeps its own centre, range, map toggles, brightness and datablock state; nothing
 /// is shared with another view. At every facility load of the Scope's map source (<see cref="MainViewModel.ScopeMaps"/>) it
-/// takes the facility's map toggles, brightness categories, centre and MVA-tint default, and opens at
-/// <see cref="DefaultRangeNm"/>, keeping on the maps that were on. The selection is the app-wide one: a pick here sets
-/// <see cref="MainViewModel.SelectedAircraft"/>, and a pick anywhere else shows here.
+/// takes the facility's map toggles, brightness categories, centre (the ERAM display's own under the ERAM profile when the
+/// server sends one) and MVA-tint default, and opens at its profile's default range (<see cref="DefaultRangeOf"/>), keeping on
+/// the maps that were on. The selection is the app-wide one: a pick here sets <see cref="MainViewModel.SelectedAircraft"/>, and
+/// a pick anywhere else shows here.
 /// </summary>
 public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 {
-    /// <summary>The range the scope opens at, and returns to at every facility load.</summary>
+    /// <summary>The range the scope opens at, and returns to at every facility load, on STARS and Mixed.</summary>
     public const double DefaultRangeNm = 40;
 
-    /// <summary>The scope's least range, in NM: CRC STARS's.</summary>
+    /// <summary>
+    /// The range the scope opens at, and returns to at every facility load, on ERAM: CRC's <c>EramDisplaySettings.Range</c>
+    /// (300 NM).
+    /// </summary>
+    public const double EramDefaultRangeNm = 300;
+
+    /// <summary>The scope's least range, in NM, on STARS and Mixed: CRC STARS's.</summary>
     public const double MinRangeNm = 0.125;
 
-    /// <summary>The scope's greatest range, in NM: CRC STARS's.</summary>
+    /// <summary>The scope's greatest range, in NM, on STARS and Mixed: CRC STARS's.</summary>
     public const double MaxRangeNm = 256;
+
+    /// <summary>
+    /// The scope's least range, in NM, on ERAM: CRC's <c>DisplayTypeExtensions.MinRange</c> for <c>DisplayType.Eram</c>
+    /// (Vatsim.Nas.Render.Engine/DisplayTypeExtensions.cs).
+    /// </summary>
+    public const double EramMinRangeNm = 0.25;
+
+    /// <summary>
+    /// The scope's greatest range, in NM, on ERAM: CRC's <c>DisplayTypeExtensions.MaxRange</c> for <c>DisplayType.Eram</c>
+    /// (Vatsim.Nas.Render.Engine/DisplayTypeExtensions.cs).
+    /// </summary>
+    public const double EramMaxRangeNm = 1300;
+
+    /// <summary>The range, in NM, a scope on <paramref name="kind"/> opens at and returns to at every facility load.</summary>
+    internal static double DefaultRangeOf(ScopeProfileKind kind) => (kind == ScopeProfileKind.Eram) ? EramDefaultRangeNm : DefaultRangeNm;
+
+    /// <summary>The least range, in NM, a scope on <paramref name="kind"/> takes.</summary>
+    internal static double MinRangeOf(ScopeProfileKind kind) => (kind == ScopeProfileKind.Eram) ? EramMinRangeNm : MinRangeNm;
+
+    /// <summary>The greatest range, in NM, a scope on <paramref name="kind"/> takes.</summary>
+    internal static double MaxRangeOf(ScopeProfileKind kind) => (kind == ScopeProfileKind.Eram) ? EramMaxRangeNm : MaxRangeNm;
+
+    /// <summary>The range, in NM, this scope opens at and returns to at every facility load, under its profile.</summary>
+    internal double ProfileDefaultRangeNm => DefaultRangeOf(ProfileKind);
+
+    /// <summary>The least range, in NM, this scope takes under its profile.</summary>
+    internal double ProfileMinRangeNm => MinRangeOf(ProfileKind);
+
+    /// <summary>The greatest range, in NM, this scope takes under its profile.</summary>
+    internal double ProfileMaxRangeNm => MaxRangeOf(ProfileKind);
 
     private bool _isSyncingSelection;
 
@@ -43,6 +80,9 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 
     /// <summary>The centre the latest seed put the scope at, or where a late recentre moved it since; null before the first seed.</summary>
     private (double Lat, double Lon)? _seededCenter;
+
+    /// <summary>The range the latest seed put the scope at, or null before the first seed.</summary>
+    private double? _seededRange;
 
     [ObservableProperty]
     private double _centerLat;
@@ -270,13 +310,12 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         main.ScopeMaps.Loaded += OnMapSourceLoaded;
         main.ScopeMaps.Cleared += OnMapSourceCleared;
         main.ScopeMaps.PropertyChanged += OnMapSourcePropertyChanged;
+        InitViews();
+        InitProfile();
         if ((main.ScopeMaps.IsReady) && (main.ScopeMaps.HasCatalogue))
         {
             SeedFromMapSource();
         }
-
-        InitViews();
-        InitProfile();
     }
 
     /// <summary>
@@ -396,7 +435,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Takes the map source's maps (keeping on the maps that were on, by map id), brightness categories, MVA-tint default and
-    /// centre, opens at <see cref="DefaultRangeNm"/>, then applies a pref set held while the scope waited.
+    /// centre, opens at the profile's default range (<see cref="ProfileDefaultRangeNm"/>), then applies a pref set held while
+    /// the scope waited.
     /// </summary>
     private void SeedFromMapSource()
     {
@@ -406,12 +446,22 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         ResolveEramGeoMap();
         SeedMaps(source.Maps);
         ShowMvaHints = source.ShowMvaHintsDefault;
-        RangeNm = DefaultRangeNm;
-        CenterLat = source.CenterLat;
-        CenterLon = source.CenterLon;
+        RangeNm = ProfileDefaultRangeNm;
+        _seededRange = RangeNm;
+        (CenterLat, CenterLon) = SeededCenter();
         _seededCenter = (CenterLat, CenterLon);
         CenterRangeRing();
         ApplyPendingPrefSet();
+    }
+
+    // The centre a seed or a reset puts the scope at: the ERAM display's centre under the ERAM profile when the server sends
+    // one, else the map source's own centre (the primary airport, else the first STARS area's).
+    private (double Lat, double Lon) SeededCenter()
+    {
+        ScopeMapSource source = Main.ScopeMaps;
+        return ((ProfileKind == ScopeProfileKind.Eram) && (source.EramCenter is { } eramCenter))
+            ? (eramCenter.Lat, eramCenter.Lon)
+            : (source.CenterLat, source.CenterLon);
     }
 
     private void OnMapSourceLoaded(object? sender, EventArgs e) => SeedFromMapSource();
@@ -473,13 +523,18 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     /// </summary>
     private void FollowLateRecentre()
     {
-        if ((_seededCenter is not { } seeded) || (CenterLat != seeded.Lat) || (CenterLon != seeded.Lon) || (RangeNm != DefaultRangeNm))
+        if (
+            (_seededCenter is not { } seeded)
+            || (CenterLat != seeded.Lat)
+            || (CenterLon != seeded.Lon)
+            || (_seededRange is not { } seededRange)
+            || (RangeNm != seededRange)
+        )
         {
             return;
         }
 
-        CenterLat = Main.ScopeMaps.CenterLat;
-        CenterLon = Main.ScopeMaps.CenterLon;
+        (CenterLat, CenterLon) = SeededCenter();
         _seededCenter = (CenterLat, CenterLon);
     }
 

@@ -125,7 +125,7 @@ These are YAAT's [radar markers](USER_GUIDE.md#radar-markers) (`.ff <fix> [fix .
 
 the [distance measuring tool](USER_GUIDE.md#measuring-distance-and-bearing) (`.rbl`, `.norbl`, with `*T` accepted as the CRC STARS spelling of `.rbl` — `.rbl A B` / `*T A B` draws a line on the map surface that last took focus or a press (Radar or Ground; the Radar before any) between two named points, each a fix, an FRD, or a callsign),
 
-the Radar's [toolbar commands](USER_GUIDE.md#radar-1) (`.scope range <1-256>`, `.scope profile <stars|eram|mixed>`, `.scope datablock <default|euroscope>`, `.scope brite <group> <value>`, `.scope map <id> <on|off>`, `.scope db <item> <value>`, `.view <ssa|ca|rpoq> <on|off|dock>`, `.view <ssa|ca|rpoq> tear <corner> <dx> <dy>`), and any [CRC aliases](USER_GUIDE.md#crc-aliases) read from your CRC installation.
+the Radar's [toolbar commands](USER_GUIDE.md#radar-1) (`.scope range <0.125-256>` (`<0.25-1300>` under ERAM), `.scope profile <stars|eram|mixed>`, `.scope datablock <default|euroscope>`, `.scope brite <group> <value>`, `.scope map <id> <on|off>`, `.scope db <item> <value>`, `.view <ssa|ca|rpoq> <on|off|dock>`, `.view <ssa|ca|rpoq> tear <corner> <dx> <dy>`), and any [CRC aliases](USER_GUIDE.md#crc-aliases) read from your CRC installation.
 
 ### Fix Arguments
 
@@ -688,7 +688,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Leader direction | `LDR 3` | — | — |
 | J-Ring | `JRING 3` (radius nm) / `JRING` (clear) | — | — |
 | Cone | `CONE 5` (length nm) / `CONE` (clear) | — | — |
-| Radar range | `.scope range 40` (1-256 nm; client-local) | — | — |
+| Radar range | `.scope range 40` (0.125-256 nm, 0.25-1300 under ERAM; client-local) | — | — |
 | Radar profile | `.scope profile eram` (`stars`, `eram`, `mixed`; the room's profile, which picks the bar, the target symbol, the zoom bands and the default datablock look, saved as the pick for the student position type, or for rooms without one; client-local) | — | Echoes `Radar profile ERAM`; a bad id answers `Unknown Radar profile '<id>'`, a missing one `Usage: .scope profile <stars\|eram\|mixed>`; `.scope profile euroscope` is retired and answers `retired: use .scope datablock euroscope`; the retired `.scope template` answers `retired: use .scope profile` |
 | Radar datablock | `.scope datablock euroscope` (`default`, `euroscope`; the room's datablock setting: `euroscope` draws the EuroScope block, with its field clicks, flyouts, draw route and heading vector, on every track under any profile, while the bar, target symbol, pinned markers, conflict ring and typed-entry dialect follow the profile; saved as the pick for the student position type, or for rooms without one; client-local) | — | Echoes `Radar datablock EUROSCOPE`; a bad id answers `Unknown Radar datablock '<id>'`, a missing one `Usage: .scope datablock <default\|euroscope>` |
 | Radar others' level | `.scope others full` / `.scope others partial` (the level of tracks the viewer does not own, pinned over the zoom band; client-local) | — | Echoes `Radar others FULL (pinned)`; a bad word answers `Usage: .scope others <full\|partial>` |
