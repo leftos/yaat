@@ -568,7 +568,7 @@ internal static partial class ApproachCommandParser
         };
 
     /// <summary>
-    /// Parses CVIA [altitudeHundreds].
+    /// Parses CVIA [altitude], the altitude read by <see cref="AltitudeResolver.Resolve"/>.
     /// Example: "CVIA" or "CVIA 190"
     /// </summary>
     internal static PR ParseCvia(string? arg)
@@ -578,17 +578,16 @@ internal static partial class ApproachCommandParser
             return PR.Ok(new ClimbViaCommand(null));
         }
 
-        if (!int.TryParse(arg.Trim(), out int value) || value <= 0)
+        if (AltitudeResolver.Resolve(arg.Trim()) is not { } altitude)
         {
             return PR.Fail($"invalid CVIA altitude '{arg}'");
         }
 
-        int altitude = value < 1000 ? value * 100 : value;
         return PR.Ok(new ClimbViaCommand(altitude));
     }
 
     /// <summary>
-    /// Parses DVIA [altitudeHundreds] or DVIA SPD &lt;speed&gt; &lt;fix&gt;.
+    /// Parses DVIA [altitude] or DVIA SPD &lt;speed&gt; &lt;fix&gt;.
     /// Example: "DVIA", "DVIA 040", "DVIA SPD 230 GOSHI"
     /// </summary>
     internal static PR ParseDvia(string? arg, FixResolutionContext ctx)
@@ -624,15 +623,20 @@ internal static partial class ApproachCommandParser
             return PR.Ok(new DescendViaCommand(null, speed, fixName, fixPos.Value.Lat, fixPos.Value.Lon));
         }
 
-        if (!int.TryParse(parts[0], out int value) || value <= 0)
+        // An altitude as AltitudeResolver reads it (040 = 4,000 ft)
+        if (AltitudeResolver.Resolve(parts[0]) is { } altitude)
         {
-            // Non-numeric arg: treat as STAR name (e.g., "DVIA HHOOD5" = join STAR + descend via)
-            return PR.Ok(new JoinStarCommand(parts[0].ToUpperInvariant(), parts.Length > 1 ? parts[1].ToUpperInvariant() : null, null));
+            return PR.Ok(new DescendViaCommand(altitude));
         }
 
-        // Altitude in hundreds
-        int altitude = value < 1000 ? value * 100 : value;
-        return PR.Ok(new DescendViaCommand(altitude));
+        // A token shaped like an altitude (a leading digit or +, or AIRPORT+digits) that does not resolve is a bad altitude
+        if (char.IsAsciiDigit(parts[0][0]) || (parts[0][0] == '+') || AltitudeResolver.IsAltitudeShape(parts[0]))
+        {
+            return PR.Fail($"invalid DVIA altitude '{parts[0]}'");
+        }
+
+        // Anything else is a STAR name (e.g., "DVIA HHOOD5" = join STAR + descend via)
+        return PR.Ok(new JoinStarCommand(parts[0].ToUpperInvariant(), parts.Length > 1 ? parts[1].ToUpperInvariant() : null, null));
     }
 
     /// <summary>
@@ -958,31 +962,24 @@ internal static partial class ApproachCommandParser
     /// <summary>
     /// Parses a CFIX altitude token with optional A/B prefix.
     /// A = AtOrAbove, B = AtOrBelow, no prefix = At.
-    /// The numeric part is in hundreds (e.g., "040" = 4000ft).
-    /// Returns (altitude in feet, CrossFixAltitudeType).
+    /// The altitude reads as <see cref="AltitudeResolver.Resolve"/> reads it ("040" = 4,000 ft, "4000" = 4,000 ft,
+    /// "KOAK+010" = 1,000 ft above KOAK). The whole token is tried first, so an airport whose code starts with A or B
+    /// ("BFI+010") is not read as a prefix.
+    /// Returns (altitude in feet, CrossFixAltitudeType); a null altitude when the token does not parse.
     /// </summary>
     internal static (int? Altitude, CrossFixAltitudeType AltType) ParseCfixAltitudeToken(string token)
     {
-        CrossFixAltitudeType altType = CrossFixAltitudeType.At;
-        string numericPart = token;
-
-        if (token.StartsWith('A') && token.Length > 1)
+        if (AltitudeResolver.Resolve(token) is { } at)
         {
-            altType = CrossFixAltitudeType.AtOrAbove;
-            numericPart = token[1..];
-        }
-        else if (token.StartsWith('B') && token.Length > 1)
-        {
-            altType = CrossFixAltitudeType.AtOrBelow;
-            numericPart = token[1..];
+            return (at, CrossFixAltitudeType.At);
         }
 
-        if (!int.TryParse(numericPart, out int value) || value <= 0)
+        if ((token.Length > 1) && (token[0] is 'A' or 'B'))
         {
-            return (null, altType);
+            CrossFixAltitudeType altType = (token[0] == 'A') ? CrossFixAltitudeType.AtOrAbove : CrossFixAltitudeType.AtOrBelow;
+            return (AltitudeResolver.Resolve(token[1..]), altType);
         }
 
-        int altitude = value < 1000 ? value * 100 : value;
-        return (altitude, altType);
+        return (null, CrossFixAltitudeType.At);
     }
 }

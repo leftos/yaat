@@ -85,7 +85,7 @@ public sealed class AircraftPatternDto
     public int? PendingLandingClearancePatternAltitudeFt { get; init; }
 
     /// <summary>
-    /// At-or-above altitude (ft MSL) of a pre-issued restricted low approach (<c>LA 600</c>). Additive and independently
+    /// At-or-above altitude (ft MSL) of a pre-issued restricted low approach (<c>LA 6</c>). Additive and independently
     /// nullable: absent means no restriction.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

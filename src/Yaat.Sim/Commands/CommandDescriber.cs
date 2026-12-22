@@ -661,19 +661,19 @@ public static class CommandDescriber
             RightTurnCommand cmd => $"RT {cmd.Degrees}",
             FlyPresentHeadingCommand => "FPH",
             ClimbMaintainCommand cmd => FormatClimbMaintainCanonical(cmd),
-            DescendMaintainCommand cmd => $"DM {cmd.Altitude}",
+            DescendMaintainCommand cmd => $"DM {AltitudeResolver.FormatFeetToken(cmd.Altitude)}",
             MaintainPresentAltitudeCommand => "PA",
             SpeedCommand cmd => FormatSpeedCanonical(cmd),
             ResumeNormalSpeedCommand => "RNS",
             ResumePublishedSpeedCommand => "RPS",
             ReduceToFinalApproachSpeedCommand => "RFAS",
             DeleteSpeedRestrictionsCommand => "DSR",
-            ExpediteCommand exp => exp.Altitude is not null ? $"EXP {exp.Altitude / 100}" : "EXP",
+            ExpediteCommand exp => exp.Altitude is { } expAltitude ? $"EXP {AltitudeResolver.FormatHundredsToken(expAltitude)}" : "EXP",
             NormalRateCommand => "NORM",
             MachCommand mach => $"MACH {mach.MachNumber:F2}",
             SpeedMaxCommand => "SMAX",
             ForceHeadingCommand cmd => $"FHN {cmd.MagneticHeading.Degrees:000}",
-            ForceAltitudeCommand cmd => $"CMN {cmd.Altitude}",
+            ForceAltitudeCommand cmd => $"CMN {AltitudeResolver.FormatFeetToken(cmd.Altitude)}",
             ForceSpeedCommand cmd => $"SPDN {cmd.Speed}",
             ForceFinalApproachSpeedCommand => "SPDN RFAS",
             SetTurnRateCommand cmd => $"TRATE {cmd.DegreesPerSecond}",
@@ -754,7 +754,7 @@ public static class CommandDescriber
                 sg.PatternAltitudeText
             ),
             LowApproachCommand la => FormatOptionClearanceCanonical(
-                (la.AtOrAboveAltitudeText ?? la.AtOrAboveAltitude?.ToString(CultureInfo.InvariantCulture)) is { } atOrAbove
+                (la.AtOrAboveAltitudeText ?? ((la.AtOrAboveAltitude is { } feet) ? AltitudeResolver.FormatFeetToken(feet) : null)) is { } atOrAbove
                     ? $"LA {atOrAbove}"
                     : "LA",
                 null,
@@ -827,15 +827,15 @@ public static class CommandDescriber
             ClearedOutOfMilitaryRouteCommand cmd => DescribeClearedOutOfMilitaryRoute(cmd),
             SayExitFixEstimateCommand => "SAYEXIT",
             ClearedToConductRefuelingCommand cmd => cmd.BlockFloorFt is { } floor && cmd.BlockCeilingFt is { } ceiling
-                ? $"CAR {cmd.Designator} {floor} {ceiling}"
+                ? $"CAR {cmd.Designator} {AltitudeResolver.FormatFeetToken(floor)} {AltitudeResolver.FormatFeetToken(ceiling)}"
                 : $"CAR {cmd.Designator}",
             JoinRadialOutboundCommand cmd => $"JRADO {cmd.FixName}{cmd.Radial:000}",
             JoinRadialInboundCommand cmd => $"JRADI {cmd.FixName}{cmd.Radial:000}",
             HoldingPatternCommand cmd => FormatHoldCanonical(cmd),
             PositionTurnAltitudeClearanceCommand cmd => FormatPtacCanonical(cmd),
-            ClimbViaCommand cmd => cmd.Altitude is not null ? $"CVIA {cmd.Altitude}" : "CVIA",
+            ClimbViaCommand cmd => cmd.Altitude is not null ? $"CVIA {AltitudeResolver.FormatFeetToken(cmd.Altitude.Value)}" : "CVIA",
             DescendViaCommand cmd => cmd.Speed is not null ? $"DVIA SPD {cmd.Speed} {cmd.SpeedFixName}"
-            : cmd.Altitude is not null ? $"DVIA {cmd.Altitude}"
+            : cmd.Altitude is not null ? $"DVIA {AltitudeResolver.FormatFeetToken(cmd.Altitude.Value)}"
             : "DVIA",
             DescendViaExceptSpeedCommand cmd => FormatDvxmCanonical(cmd),
             CrossFixCommand cmd => FormatCfixCanonical(cmd),
@@ -1859,9 +1859,9 @@ public static class CommandDescriber
     {
         return cmd.Modifier switch
         {
-            AltitudeAssignmentModifier.AtOrAbove => $"CM A{cmd.Altitude}",
-            AltitudeAssignmentModifier.AtOrBelow => $"CM B{cmd.Altitude}",
-            _ => $"CM {cmd.Altitude}",
+            AltitudeAssignmentModifier.AtOrAbove => $"CM A{AltitudeResolver.FormatFeetToken(cmd.Altitude)}",
+            AltitudeAssignmentModifier.AtOrBelow => $"CM B{AltitudeResolver.FormatFeetToken(cmd.Altitude)}",
+            _ => $"CM {AltitudeResolver.FormatFeetToken(cmd.Altitude)}",
         };
     }
 
@@ -2085,7 +2085,7 @@ public static class CommandDescriber
             _ => "",
         };
 
-        string alt = cto.AssignedAltitude is not null ? $" {cto.AssignedAltitude}" : "";
+        string alt = cto.AssignedAltitude is not null ? $" {AltitudeResolver.FormatFeetToken(cto.AssignedAltitude.Value)}" : "";
         string cwt = cto.CautionWakeTurbulence ? " CWT" : "";
         string imm = cto.Immediate ? " IMM" : "";
         string runway = ((cto.Runway is { } named) && (named != cto.Departure.ObstacleDepartureRunway)) ? $" {named}" : "";
@@ -2170,12 +2170,11 @@ public static class CommandDescriber
     /// A pattern altitude for a command built in code rather than parsed, so no token was typed: the
     /// hundreds shorthand written with three digits (<c>1500</c> → <c>015</c>), because one or two
     /// digits in the first modifier slot is a runway (<see cref="Arguments.RunwayArgument"/>). Anything
-    /// that is not a whole number of hundreds is written out in feet. A parsed command renders its own
+    /// that is not a whole number of hundreds is written out in feet (550 as 0550). A parsed command renders its own
     /// token instead — the only faithful rendering of the AGL form, whose resolved feet (509 ft) have
     /// no numeric spelling that reads back as the same altitude.
     /// </summary>
-    private static string FormatPatternAltitudeCanonical(int altitude) =>
-        (altitude % 100 == 0) && (altitude / 100 < 1000) ? $"{altitude / 100:D3}" : $"{altitude}";
+    private static string FormatPatternAltitudeCanonical(int altitude) => AltitudeResolver.FormatHundredsToken(altitude);
 
     private static string FormatClearedToLandCanonical(ClearedToLandCommand cmd)
     {
@@ -2270,7 +2269,7 @@ public static class CommandDescriber
             _ => "",
         };
 
-        string alt = ctopp.AssignedAltitude is not null ? $" {ctopp.AssignedAltitude}" : "";
+        string alt = ctopp.AssignedAltitude is not null ? $" {AltitudeResolver.FormatFeetToken(ctopp.AssignedAltitude.Value)}" : "";
 
         return $"CTOPP{suffix}{ctopp.OnwardFixesText}{alt}";
     }
@@ -2286,7 +2285,7 @@ public static class CommandDescriber
             return "";
         }
 
-        return (aglFt % 100 == 0) && (aglFt / 100 < 1000) ? $" +{aglFt / 100:000}" : $" +{aglFt}";
+        return " +" + AltitudeResolver.FormatHundredsToken(aglFt);
     }
 
     private static string DescribeCtoppNatural(ClearedTakeoffPresentCommand ctopp)
@@ -2330,7 +2329,7 @@ public static class CommandDescriber
         if ((ga.AssignedMagneticHeading is not null) || ga.RunwayHeading || (ga.TargetAltitude is not null))
         {
             string heading = ga.AssignedMagneticHeading?.ToDisplayString() ?? "RH";
-            return ga.TargetAltitude is { } altitude ? $"GA {heading} {altitude}" : $"GA {heading}";
+            return ga.TargetAltitude is { } altitude ? $"GA {heading} {AltitudeResolver.FormatFeetToken(altitude)}" : $"GA {heading}";
         }
         return "GA";
     }
@@ -2386,15 +2385,9 @@ public static class CommandDescriber
 
     /// <summary>
     /// The " A025" suffix of a pattern entry or CVA that carries an "at or above" altitude, as typed (the hundreds form, feet when not
-    /// a whole hundred), so a described command parses back to the same floor; empty without one.
+    /// a whole hundred, 550 as A0550), so a described command parses back to the same floor; empty without one.
     /// </summary>
-    private static string FloorToken(double? floorFt) =>
-        floorFt switch
-        {
-            null => "",
-            { } ft when ft % 100 == 0 => $" A{(ft / 100).ToString("000", CultureInfo.InvariantCulture)}",
-            { } ft => $" A{ft.ToString("0", CultureInfo.InvariantCulture)}",
-        };
+    private static string FloorToken(double? floorFt) => floorFt is { } ft ? " A" + AltitudeResolver.FormatHundredsToken((int)ft) : "";
 
     /// <summary>The ", at or above 2,500" clause of a pattern entry or CVA that carries an "at or above" altitude; empty without one.</summary>
     private static string FloorNatural(double? floorFt) =>
@@ -2439,7 +2432,7 @@ public static class CommandDescriber
                 CrossFixAltitudeType.AtOrBelow => "B",
                 _ => "",
             };
-            parts.Add($"CFIX {prefix}{cmd.CrossFixAltitude / 100:000}");
+            parts.Add($"CFIX {prefix}{AltitudeResolver.FormatHundredsToken(cmd.CrossFixAltitude.Value)}");
         }
         if (cmd.ApproachId is not null)
         {
@@ -2586,7 +2579,7 @@ public static class CommandDescriber
             CrossFixAltitudeType.AtOrBelow => "B",
             _ => "",
         };
-        string alt = $"{prefix}{cmd.Altitude / 100:000}";
+        string alt = $"{prefix}{AltitudeResolver.FormatHundredsToken(cmd.Altitude)}";
         return cmd.Speed is not null ? $"CFIX {cmd.FixName} {alt} {cmd.Speed}" : $"CFIX {cmd.FixName} {alt}";
     }
 
@@ -2620,7 +2613,7 @@ public static class CommandDescriber
                     CrossFixAltitudeType.AtOrBelow => "B",
                     _ => "",
                 };
-                fixStr += $"/{prefix}{alt.AltitudeFt / 100:000}";
+                fixStr += $"/{prefix}{AltitudeResolver.FormatHundredsToken(alt.AltitudeFt)}";
             }
             parts.Add(fixStr);
         }
@@ -2916,7 +2909,7 @@ public static class CommandDescriber
             _ => "",
         };
         string headingStr = cmd.MagneticHeading is { } h ? $"{turnPrefix}{h.ToDisplayInt():000}" : "PH";
-        string altStr = cmd.Altitude is { } a ? $"{a:000}" : "PA";
+        string altStr = cmd.Altitude is { } a ? AltitudeResolver.FormatFeetToken(a) : "PA";
         return cmd.ApproachId is not null ? $"{verb} {headingStr} {altStr} {cmd.ApproachId}" : $"{verb} {headingStr} {altStr}";
     }
 
@@ -2995,7 +2988,7 @@ public static class CommandDescriber
     private static string FormatTrafficAdvisoryCanonical(TrafficAdvisoryDetails details)
     {
         string basePart = $"RTIS {details.Clock} {details.Miles} {details.Direction} {details.AircraftType}";
-        return details.Altitude is { } altitude ? $"{basePart} {altitude / 100:000}" : basePart;
+        return details.Altitude is { } altitude ? $"{basePart} {AltitudeResolver.FormatHundredsToken(altitude)}" : basePart;
     }
 
     public static string FormatTrafficAdvisoryPhrase(TrafficAdvisoryDetails details)
@@ -3140,8 +3133,8 @@ public static class CommandDescriber
             ReportTrigger.Midfield => "REPORT MIDFIELD",
             ReportTrigger.MileFinal => $"REPORT {cmd.DistanceNm} FINAL",
             ReportTrigger.AtFix => $"REPORT {cmd.FixName}",
-            ReportTrigger.ReachingAltitude => $"REPORT REACHING {cmd.AltitudeFt}",
-            ReportTrigger.LeavingAltitude => $"REPORT LEAVING {cmd.AltitudeFt}",
+            ReportTrigger.ReachingAltitude => FormatReportAltitude("REPORT REACHING", cmd.AltitudeFt),
+            ReportTrigger.LeavingAltitude => FormatReportAltitude("REPORT LEAVING", cmd.AltitudeFt),
             ReportTrigger.Cancel => cmd.CancelTarget switch
             {
                 ReportTrigger.MileFinal => $"REPORT OFF {cmd.DistanceNm} FINAL",
@@ -3151,6 +3144,9 @@ public static class CommandDescriber
             },
             _ => "REPORT",
         };
+
+    private static string FormatReportAltitude(string verb, int? altitudeFt) =>
+        altitudeFt is { } feet ? $"{verb} {AltitudeResolver.FormatFeetToken(feet)}" : verb;
 
     private static string FormatReportNatural(ReportCommand cmd) =>
         cmd.Trigger switch
@@ -3289,10 +3285,17 @@ public static class CommandDescriber
     {
         if (cmd.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase))
         {
-            return $"VP {cmd.AircraftType} {cmd.Altitude.CruiseFeet ?? 0} {cmd.Route}";
+            return $"VP {cmd.AircraftType} {FormatVfrPlanAltitude(cmd.Altitude.CruiseFeet)} {cmd.Route}";
         }
         return $"FP {cmd.AircraftType} {FormatCreateFlightPlanAltitude(cmd.Altitude)} {cmd.Route}";
     }
+
+    /// <summary>
+    /// A VP altitude as the parser reads it back (<see cref="AltitudeResolver.Resolve"/>): feet from 1,000 up, three-digit
+    /// hundreds below for a whole hundred (005 = 500 ft), exact four-digit feet for an altitude off the hundred (550 as 0550),
+    /// and 0 for none.
+    /// </summary>
+    private static string FormatVfrPlanAltitude(int? feet) => (feet is > 0) ? AltitudeResolver.FormatFeetToken(feet.Value) : "0";
 
     private static string FormatCreateFlightPlanAltitude(PlannedAltitude altitude)
     {
@@ -3385,12 +3388,12 @@ public static class CommandDescriber
         }
 
         string prefix = cmd.AtOrBelow ? "B" : "";
-        return $"CMTR {cmd.Designator} {prefix}{altitude}";
+        return $"CMTR {cmd.Designator} {prefix}{AltitudeResolver.FormatFeetToken(altitude)}";
     }
 
     private static string DescribeClearedOutOfMilitaryRoute(ClearedOutOfMilitaryRouteCommand cmd)
     {
-        string altitude = cmd.AltitudeFt is { } feet ? $" {feet}" : "";
+        string altitude = cmd.AltitudeFt is { } feet ? $" {AltitudeResolver.FormatFeetToken(feet)}" : "";
         string via = cmd.Route is null ? "" : $" VIA {cmd.Route}";
         return $"XMTR {cmd.Destination}{altitude}{via}";
     }

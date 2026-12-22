@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Commands with an altitude below 1,000 ft, such as CM 005 or EXP 0550, now echo and replay at that altitude.
+- A go-around refused beside a climb suggests a form that keeps the go-around's own heading, pattern or missed approach.
 - With Run scenario strip moves off, the terminal says each scenario strip move it skipped.
 - In vStrips, a finger that lands while a palm from a pen stroke still rests pans, pinches and drags nothing until every finger lifts.
 - In vStrips, pressing Esc during a one-finger strip drag no longer lets a second finger drag a strip.
@@ -28,6 +30,11 @@
 - The Scenario Editor's Aircraft tab imports RPO notes from a CSV or TSV notes sheet and lists rows it could not use.
 - When a member takes control of a replaying room, every member's terminal says who took control and at which second.
 - A departure on a charted SID turns the published way onto its first direct-to fix, such as left to FESKO on KWMC FESKO1.
+
+### Changed
+
+- Every YAAT command reads an altitude the same way: one to three digits are hundreds of feet, four or more are feet, so LA 006 is 600 ft.
+- TA and CRUISE take whole hundreds (TA 50 or TA 5000), and an LA above the aircraft's ceiling is refused when issued.
 
 ## v0.22.0-beta [2026/12/20]
 

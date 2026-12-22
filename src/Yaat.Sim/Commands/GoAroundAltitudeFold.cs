@@ -1,3 +1,5 @@
+using Yaat.Sim.Phases;
+
 namespace Yaat.Sim.Commands;
 
 /// <summary>
@@ -79,22 +81,43 @@ internal static class GoAroundAltitudeFold
             return (folded, null);
         }
 
-        return (commands, RefusalBeside(commands[altitudeIndices[0]]));
+        return (commands, RefusalBeside(goAround, commands[altitudeIndices[0]]));
     }
 
     /// <summary>
     /// The refusal for a go-around with an altitude command that cannot fold. Only a plain climb-and-maintain beside it has an
-    /// altitude the example can name, since <c>GA {ft}</c> and <c>CM {ft}</c> are that form and nothing else; any other altitude
-    /// command's own altitude, a descend's or an expedite's included, may sit below the aircraft, so the refusal names none and
-    /// asks for a climb instead.
+    /// altitude the example can name, since the go-around's own form with that altitude (<see cref="HintedGoAround"/>) and
+    /// <c>CM {ft}</c> are that form and nothing else; any other altitude command's own altitude, a descend's or an expedite's
+    /// included, may sit below the aircraft, so the refusal names none and asks for a climb instead.
     /// </summary>
-    private static CommandResult RefusalBeside(ParsedCommand other)
+    private static CommandResult RefusalBeside(GoAroundCommand goAround, ParsedCommand other)
     {
         string otherText = CommandDescriber.DescribeCommand(other);
-        return other is ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.None } climb
-            ? new CommandResult(false, $"GA with {otherText}: give one altitude, as GA {climb.Altitude} or CM {climb.Altitude}, GA")
-            : new CommandResult(false, $"GA with {otherText}: give the go-around one climb altitude, as CM then GA");
+        if (other is ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.None } climb)
+        {
+            string altitude = AltitudeResolver.FormatFeetToken(climb.Altitude);
+            string forms = HintedGoAround(goAround, altitude) is { } hinted ? $"{hinted} or CM {altitude}, GA" : $"CM {altitude}, GA";
+            return new CommandResult(false, $"GA with {otherText}: give one altitude, as {forms}");
+        }
+
+        return new CommandResult(false, $"GA with {otherText}: give the go-around one climb altitude, as CM then GA");
     }
+
+    /// <summary>
+    /// The go-around as the user gave it, its heading or traffic pattern kept, carrying <paramref name="altitude"/>:
+    /// <c>GA 270 005</c>, <c>GA MRT 005</c> or <c>GA RH 005</c>. Null for a bare go-around: an altitude alone after GA reads
+    /// as a heading, and <c>GA RH</c> would replace the published missed approach a bare go-around keeps, so only the
+    /// climb-then-go-around form is offered.
+    /// </summary>
+    private static string? HintedGoAround(GoAroundCommand goAround, string altitude) =>
+        goAround switch
+        {
+            { TrafficPattern: PatternDirection.Left } => $"GA MLT {altitude}",
+            { TrafficPattern: PatternDirection.Right } => $"GA MRT {altitude}",
+            { AssignedMagneticHeading: { } heading } => $"GA {heading.ToDisplayString()} {altitude}",
+            { RunwayHeading: true } => $"GA RH {altitude}",
+            _ => null,
+        };
 
     /// <summary>
     /// Whether the command assigns an altitude in any form: <see cref="CommandDispatcher.AssignedAltitudeOf"/>'s set (a CM, a

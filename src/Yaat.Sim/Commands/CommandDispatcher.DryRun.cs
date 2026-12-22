@@ -104,7 +104,10 @@ public static partial class CommandDispatcher
             _ => null,
         };
 
-    /// <summary>The altitude a takeoff, approach or route clearance clears the aircraft to; null for none, or a bound at or below.</summary>
+    /// <summary>
+    /// The altitude a takeoff, approach, route or restricted low approach clearance clears the aircraft to; null for none, or a
+    /// bound at or below.
+    /// </summary>
     private static int? ClearanceClimbFt(ParsedCommand cmd) =>
         cmd switch
         {
@@ -114,6 +117,7 @@ public static partial class CommandDispatcher
             ClearedApproachCommand { CrossFixAltType: not CrossFixAltitudeType.AtOrBelow } capp => capp.CrossFixAltitude,
             ClearedIntoMilitaryRouteCommand { AtOrBelow: false } cmtr => cmtr.AltitudeFt,
             ClearedOutOfMilitaryRouteCommand xmtr => xmtr.AltitudeFt,
+            LowApproachCommand { AtOrAboveAltitude: { } atOrAbove } => atOrAbove,
             _ => null,
         };
 

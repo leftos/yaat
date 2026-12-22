@@ -162,7 +162,7 @@ These `AircraftProcedureDto` fields carry the via clearances and the speed memor
 
 `LowApproachPhaseDto` carries no `GoAroundAgl`, `ThresholdLat` or `ThresholdLon`: the level-off height is derived from the category and field elevation and the phase no longer measures to the threshold. Older snapshots that still hold those members load, the extra properties being ignored.
 
-`LowApproachPhaseDto.AtOrAboveFt`, `VfrFollowPhaseDto.LowApproachAtOrAboveFt` and `AircraftPatternDto.PendingLandingClearanceAtOrAboveFt` (nullable ints, written only when set, absent on older snapshots, which restore as unrestricted; no schema bump) carry a restricted low approach's at-or-above altitude (`LA 600`, feet MSL) on the live phase, through a FOLLOW join, and on a pre-issued clearance behind a queued pattern entry.
+`LowApproachPhaseDto.AtOrAboveFt`, `VfrFollowPhaseDto.LowApproachAtOrAboveFt` and `AircraftPatternDto.PendingLandingClearanceAtOrAboveFt` (nullable ints, written only when set, absent on older snapshots, which restore as unrestricted; no schema bump) carry a restricted low approach's at-or-above altitude (`LA 006`, feet MSL: 600) on the live phase, through a FOLLOW join, and on a pre-issued clearance behind a queued pattern entry.
 
 `VfrFollowPhaseDto.BreakOffBankFlown` (`bool?`, true while the turn-out flies the spacing-loss break-off bank) and `BreakOffReplacedTurnRateOverride` (`double?`, deg/s: the turn-rate override the bank replaced, restored when the turn-out ends) are written only when set and absent on older snapshots, which restore no bank; no schema bump.
 

@@ -3984,7 +3984,8 @@ internal static class PatternCommandHandler
     /// <summary>
     /// <c>LA [alt] [MLT|MRT [rwy] [alt]]</c>: <paramref name="atOrAboveFt"/> is the altitude (feet MSL) a restricted low
     /// approach is flown at or above (7110.65 3-10-10) and <paramref name="atOrAboveText"/> the token as typed, both null
-    /// for an unrestricted one.
+    /// for an unrestricted one. A restriction above the type's ceiling is refused first
+    /// (<see cref="FlightCommandHandler.RefuseAboveCeiling(AircraftState, int?)"/>), as CM's is.
     /// </summary>
     internal static CommandResult TrySetupLowApproach(
         AircraftState aircraft,
@@ -3992,7 +3993,9 @@ internal static class PatternCommandHandler
         DispatchContext ctx,
         int? atOrAboveFt,
         string? atOrAboveText
-    ) => TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedLowApproach, atOrAboveFt, atOrAboveText), null, modifier, ctx);
+    ) =>
+        FlightCommandHandler.RefuseAboveCeiling(aircraft, atOrAboveFt)
+        ?? TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedLowApproach, atOrAboveFt, atOrAboveText), null, modifier, ctx);
 
     internal static CommandResult TrySetupClearedForOption(AircraftState aircraft, OptionPatternModifier modifier, DispatchContext ctx) =>
         TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedForOption, null, null), null, modifier, ctx);

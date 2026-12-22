@@ -573,7 +573,7 @@ public static partial class CommandDispatcher
         // The controller's "at or above" altitude stands through the pursuit until it is cancelled.
         PatternAltitudeFloor.CarryOnto(previous, carried);
 
-        // A restricted low approach (LA 600) keeps its altitude through the pursuit: the join rebuilds the terminal from the
+        // A restricted low approach (LA 6) keeps its altitude through the pursuit: the join rebuilds the terminal from the
         // clearance type alone, so the restriction rides on the pursuit phase.
         int? standingLowApproachAtOrAboveFt = previous
             ?.Phases.OfType<LowApproachPhase>()

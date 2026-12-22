@@ -3,7 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Yaat.Sim.Commands;
 
-public record ParsedInput(CanonicalCommandType Type, string? Argument);
+public record ParsedInput(CanonicalCommandType Type, string? Argument)
+{
+    /// <summary>The verb as typed (upper case), when the parse matched one; null for an input built from another form.</summary>
+    public string? TypedVerb { get; init; }
+}
 
 public record CompoundParseResult(string CanonicalString);
 
@@ -78,7 +82,7 @@ public static partial class CommandSchemeParser
                 return null;
             }
 
-            return new CompoundParseResult(ToCanonical(parsed.Type, parsed.Argument));
+            return new CompoundParseResult(ToCanonical(parsed));
         }
 
         // Split by ';' for sequential blocks
@@ -669,7 +673,7 @@ public static partial class CommandSchemeParser
         )
         {
             ParsedInput? parsed = Parse(remaining.Trim(), scheme, out failure);
-            return parsed is not null ? ToCanonical(parsed.Type, parsed.Argument) : null;
+            return parsed is not null ? ToCanonical(parsed) : null;
         }
 
         // Split remaining by ',' for parallel commands
@@ -687,7 +691,7 @@ public static partial class CommandSchemeParser
             ParsedInput? parsed = Parse(cmd, scheme, out failure);
             if (parsed is not null)
             {
-                canonicalCommands.Add(ToCanonical(parsed.Type, parsed.Argument));
+                canonicalCommands.Add(ToCanonical(parsed));
                 continue;
             }
 
@@ -712,7 +716,7 @@ public static partial class CommandSchemeParser
                     return null;
                 }
 
-                canonicalCommands.Add(ToCanonical(subParsed.Type, subParsed.Argument));
+                canonicalCommands.Add(ToCanonical(subParsed));
             }
         }
 
@@ -745,6 +749,29 @@ public static partial class CommandSchemeParser
 
         return ParseSpaceSeparated(trimmed, scheme, out failure);
     }
+
+    /// <summary>
+    /// <see cref="ToCanonical(CanonicalCommandType, string?)"/>, except that ERAM's QQ and QZ, typed as such, stay the verb of
+    /// the temporary and cruise altitude: the server reads ERAM's hundreds-only field for them and the shared altitude for every
+    /// other alias, so the typed verb has to reach it.
+    /// </summary>
+    public static string ToCanonical(ParsedInput parsed)
+    {
+        if (KeptEramVerb(parsed) is not { } eramVerb)
+        {
+            return ToCanonical(parsed.Type, parsed.Argument);
+        }
+
+        return (parsed.Argument is null) ? eramVerb : $"{eramVerb} {parsed.Argument}";
+    }
+
+    private static string? KeptEramVerb(ParsedInput parsed) =>
+        (
+            ((parsed.Type == CanonicalCommandType.TemporaryAltitude) && (parsed.TypedVerb == "QQ"))
+            || ((parsed.Type == CanonicalCommandType.Cruise) && (parsed.TypedVerb == "QZ"))
+        )
+            ? parsed.TypedVerb
+            : null;
 
     public static string ToCanonical(CanonicalCommandType type, string? argument)
     {
@@ -923,7 +950,7 @@ public static partial class CommandSchemeParser
                 return normalized is not null ? new ParsedInput(type, normalized) : null;
             }
 
-            return new ParsedInput(type, arg);
+            return new ParsedInput(type, arg) { TypedVerb = verb.ToUpperInvariant() };
         }
 
         // Concatenation fallback: try prefix-matching aliases when verb+digits are
@@ -970,7 +997,7 @@ public static partial class CommandSchemeParser
                 continue;
             }
 
-            return new ParsedInput(type, remainder);
+            return new ParsedInput(type, remainder) { TypedVerb = alias.ToUpperInvariant() };
         }
 
         if (verbMatchReason is not null)

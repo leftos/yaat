@@ -1190,8 +1190,8 @@ public static class CommandParser
             AsdexEnableAllAlerts when arg is null => PR.Ok(new AsdexEnableAllAlertsCommand()),
             TemporaryAltitude when arg is null => PR.Ok(new TemporaryAltitudeCommand(0)),
             TemporaryAltitude when int.TryParse(arg, out int taVal) && taVal == 0 => PR.Ok(new TemporaryAltitudeCommand(0)),
-            TemporaryAltitude => ParseAltitudeHundreds(arg, h => new TemporaryAltitudeCommand(h)),
-            Cruise => ParseAltitudeHundreds(arg, h => new CruiseCommand(h)),
+            TemporaryAltitude => ParseDataBlockAltitude(arg, rawInput, h => new TemporaryAltitudeCommand(h)),
+            Cruise => ParseDataBlockAltitude(arg, rawInput, h => new CruiseCommand(h)),
             OnHandoff when arg is null => PR.Ok(new OnHandoffCommand()),
             // Broadcast
             Say when arg is not null => PR.Ok(new SayCommand(arg)),
@@ -1353,21 +1353,7 @@ public static class CommandParser
                 or Say;
     }
 
-    internal static bool IsAltitudeArg(string arg)
-    {
-        if (int.TryParse(arg, out _))
-        {
-            return true;
-        }
-
-        int plusIndex = arg.IndexOf('+');
-        if (plusIndex <= 0 || plusIndex == arg.Length - 1)
-        {
-            return false;
-        }
-
-        return int.TryParse(arg[(plusIndex + 1)..], out _);
-    }
+    internal static bool IsAltitudeArg(string arg) => AltitudeResolver.IsAltitudeShape(arg);
 
     /// <summary>
     /// Rewrites "RWY {runway} [TAXI] {path}" to "{path} RWY {runway}" for Taxi command.
@@ -1491,6 +1477,50 @@ public static class CommandParser
     /// <summary>A bare zero in any digit count ("0", "00", "000") is the clear form of a hundreds altitude.</summary>
     private static bool IsZeroAltitude(string? arg) => (arg is not null) && int.TryParse(arg.Trim(), out int v) && (v == 0);
 
+    /// <summary>
+    /// TA/TEMPALT/TEMP and CRUISE (YAAT names) read the altitude through <see cref="AltitudeResolver"/> and keep it in
+    /// hundreds; QQ and QZ, ERAM's names for the same commands, keep ERAM's hundreds-only field
+    /// (<see cref="ParseAltitudeHundreds"/>). The typed verb is the leading letters of <paramref name="rawInput"/>, so a
+    /// concatenated <c>QQ120</c> is read as QQ.
+    /// </summary>
+    private static PR ParseDataBlockAltitude(string? arg, string rawInput, Func<int, ParsedCommand> factory)
+    {
+        string verb = string.Concat(rawInput.TrimStart().TakeWhile(char.IsAsciiLetter));
+        bool eramName = verb.Equals("QQ", StringComparison.OrdinalIgnoreCase) || verb.Equals("QZ", StringComparison.OrdinalIgnoreCase);
+        return eramName ? ParseAltitudeHundreds(arg, factory) : ParseSharedAltitudeHundreds(arg, factory);
+    }
+
+    /// <summary>
+    /// The shared altitude (<see cref="AltitudeResolver.Resolve"/>: 50 = 5,000 ft, 5000 = 5,000 ft, KOAK+010) after ERAM's
+    /// optional P prefix, in hundreds; a result that is not a whole hundred of feet is refused, since the field holds hundreds.
+    /// </summary>
+    private static PR ParseSharedAltitudeHundreds(string? arg, Func<int, ParsedCommand> factory)
+    {
+        if (arg is null)
+        {
+            return PR.Fail("requires an altitude argument");
+        }
+
+        if (AltitudeResolver.Resolve(StripEramPPrefix(arg)) is not { } feet)
+        {
+            return PR.Fail($"invalid altitude '{arg}'");
+        }
+
+        if ((feet % 100) != 0)
+        {
+            return PR.Fail("takes whole hundreds of feet (5000 or 50)");
+        }
+
+        return PR.Ok(factory(feet / 100));
+    }
+
+    /// <summary>Strips ERAM's P prefix (P110 → 110).</summary>
+    private static string StripEramPPrefix(string arg) => ((arg.Length > 1) && (arg[0] is 'P' or 'p') && char.IsDigit(arg[1])) ? arg[1..] : arg;
+
+    /// <summary>
+    /// ERAM's hundreds-only altitude field (QQ, QZ, PRA), kept apart from <see cref="AltitudeResolver"/>: after the optional
+    /// P prefix, a value under 1000 is hundreds and a larger one is feet truncated to hundreds (5050 → 50).
+    /// </summary>
     private static PR ParseAltitudeHundreds(string? arg, Func<int, ParsedCommand> factory)
     {
         if (arg is null)
@@ -1498,22 +1528,14 @@ public static class CommandParser
             return PR.Fail("requires an altitude argument");
         }
 
-        // Strip ERAM-style P prefix (e.g., P110 → 110)
-        string cleaned = arg;
-        if (cleaned.Length > 1 && cleaned[0] is 'P' or 'p' && char.IsDigit(cleaned[1]))
-        {
-            cleaned = cleaned[1..];
-        }
-
+        string cleaned = StripEramPPrefix(arg);
         if (!int.TryParse(cleaned, out int value) || value <= 0)
         {
             return PR.Fail($"invalid altitude '{arg}'");
         }
 
-        // Accept both shorthand (50 = 50 hundreds = 5000 ft) and literal-feet (5000 = 5000 ft)
-        // input. Spoken phraseology produces "5000" after AtcNumberParser normalization, while
-        // typed STARS-style commands use the hundreds shorthand — both should round-trip to the
-        // same canonical altitude. Same convention as ParseCfixAltitudeToken / AltitudeResolver.
+        // Accepts the hundreds shorthand (50 = 5000 ft) and feet (5000 = 5000 ft), but a feet value is truncated to
+        // hundreds (5050 = 50), unlike AltitudeResolver, which TA and CRUISE use (ParseSharedAltitudeHundreds).
         int hundreds = value < 1000 ? value : value / 100;
         return PR.Ok(factory(hundreds));
     }
@@ -1710,6 +1732,16 @@ public static class CommandParser
         return PR.Ok(new AppendForceDirectToCommand(resolved, [], typedFixCount));
     }
 
+    /// <summary>
+    /// A DCTF inline altitude (FIX/alt) as a constraint (<see cref="ApproachCommandParser.ParseCfixAltitudeToken"/>); null
+    /// when it does not parse.
+    /// </summary>
+    private static ConstrainedFixAltitude? ReadInlineAltitude(string altToken)
+    {
+        (int? altitude, CrossFixAltitudeType altType) = ApproachCommandParser.ParseCfixAltitudeToken(altToken);
+        return (altitude is { } feet) ? new ConstrainedFixAltitude(feet, altType) : null;
+    }
+
     private static PR ParseForceDirectTo(string? arg, string? aircraftRoute, FixResolutionContext ctx)
     {
         if (arg is null)
@@ -1752,12 +1784,13 @@ public static class CommandParser
 
                 if (altToken is not null)
                 {
-                    (int? altitude, CrossFixAltitudeType altType) = ApproachCommandParser.ParseCfixAltitudeToken(altToken);
-                    if (altitude is not null)
+                    if (ReadInlineAltitude(altToken) is not { } constraint)
                     {
-                        altConstraints[fixIndex] = new ConstrainedFixAltitude(altitude.Value, altType);
-                        hasConstraints = true;
+                        return PR.Fail($"invalid altitude '{altToken}'");
                     }
+
+                    altConstraints[fixIndex] = constraint;
+                    hasConstraints = true;
                 }
 
                 continue;
@@ -1776,12 +1809,13 @@ public static class CommandParser
 
                 if (altToken is not null)
                 {
-                    (int? altitude, CrossFixAltitudeType altType) = ApproachCommandParser.ParseCfixAltitudeToken(altToken);
-                    if (altitude is not null)
+                    if (ReadInlineAltitude(altToken) is not { } constraint)
                     {
-                        altConstraints[fixIndex] = new ConstrainedFixAltitude(altitude.Value, altType);
-                        hasConstraints = true;
+                        return PR.Fail($"invalid altitude '{altToken}'");
                     }
+
+                    altConstraints[fixIndex] = constraint;
+                    hasConstraints = true;
                 }
 
                 continue;
@@ -1918,7 +1952,7 @@ public static class CommandParser
     /// <summary>
     /// Parses <c>LA [alt] [MLT|MRT [patternRwy] [alt]]</c>. A leading token that is not MLT/MRT is the altitude the low
     /// approach is flown at or above (7110.65 3-10-10), resolved MSL by <see cref="AltitudeResolver.Resolve"/>
-    /// (<c>LA 6</c>, <c>LA 600</c>, <c>LA KOAK+005</c>); the trailing modifier keeps its own pattern altitude.
+    /// (<c>LA 6</c>, <c>LA 1500</c>, <c>LA KOAK+005</c>); the trailing modifier keeps its own pattern altitude.
     /// </summary>
     private static PR ParseLowApproach(string? arg)
     {
@@ -1928,11 +1962,9 @@ public static class CommandParser
         int start = 0;
         if ((tokens.Length > 0) && (ParsePatternDir(tokens[0]) is null))
         {
-            // A three-digit token without a leading zero is feet as typed (LA 600 is 600 ft, not 60,000); every other form
-            // reads as AltitudeResolver reads it (LA 6 and LA 006 are 600 ft, LA KOAK+005 is 500 ft above KOAK).
-            string token = tokens[0];
-            bool literalFeet = (token.Length == 3) && (token[0] != '0') && token.All(char.IsAsciiDigit);
-            atOrAbove = literalFeet ? int.Parse(token, CultureInfo.InvariantCulture) : AltitudeResolver.Resolve(token);
+            // Read as every command reads an altitude (LA 6 and LA 006 are 600 ft, LA 15 is 1,500 ft, LA 600 is 60,000 ft,
+            // LA KOAK+005 is 500 ft above KOAK).
+            atOrAbove = AltitudeResolver.Resolve(tokens[0]);
             if (atOrAbove is null)
             {
                 return PR.Fail($"unexpected argument '{tokens[0]}' (expected an altitude, MLT or MRT)");
@@ -3605,7 +3637,8 @@ public static class CommandParser
     }
 
     /// <summary>
-    /// The altitude of a typed <c>FP</c> / <c>VP</c>. A VFR plan's altitude is a number of feet. An IFR plan's is a number
+    /// The altitude of a typed <c>FP</c> / <c>VP</c>. A VFR plan's altitude reads as every command's does
+    /// (<see cref="ParseVfrPlanAltitude"/>). An IFR plan's is a number
     /// in hundreds (above 999, feet), <c>OTP/NNN</c> the same way, or one of the other IFR forms
     /// <see cref="FlightPlanAltitude.Parse"/> accepts (<c>OTP</c>, <c>A170</c>, <c>170/SJC/110</c>). VFR-on-top files
     /// under the rules <c>OTP</c> so the notation survives to the filed altitude.
@@ -3615,7 +3648,7 @@ public static class CommandParser
     {
         if (flightRules == "VFR")
         {
-            return int.TryParse(altitudeText, out int vfrFeet) ? ("VFR", FlightPlanAltitude.FromRulesAndFeet("VFR", vfrFeet)) : null;
+            return ParseVfrPlanAltitude(altitudeText) is { } vfrFeet ? ("VFR", FlightPlanAltitude.FromRulesAndFeet("VFR", vfrFeet)) : null;
         }
 
         if (ParseHundredsAltitude(altitudeText) is { } hundreds)
@@ -3625,6 +3658,14 @@ public static class CommandParser
 
         return FlightPlanAltitude.Parse(altitudeText) is ("IFR", { } altitude) ? (altitude.IsVfrOnTop ? "OTP" : "IFR", altitude) : null;
     }
+
+    /// <summary>
+    /// A VFR plan's altitude, read by <see cref="AltitudeResolver.Resolve"/> (55 and 055 = 5,500 ft, 5500 = 5,500 ft); a
+    /// bare zero (0, 00, 000) is the plan with no altitude.
+    /// </summary>
+    /// <returns>Feet, 0 for no altitude, or null when the text is not an altitude.</returns>
+    private static int? ParseVfrPlanAltitude(string text) =>
+        ((text.Length is >= 1 and <= 3) && text.All(c => c == '0')) ? 0 : AltitudeResolver.Resolve(text);
 
     /// <summary>
     /// An IFR plan's numeric altitude, <c>NNN</c> or <c>OTP/NNN</c>: hundreds of feet up to 999, feet above that. The

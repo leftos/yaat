@@ -2,7 +2,7 @@
   "version": "1",
   "intro": [
     "Args concatenate: `FH270` `CM240` `S250` `HO3Y`",
-    "Altitudes: `050` / `5000` = 5,000 ft   `A25` = 2,500 ft AGL",
+    "Altitudes: 1-3 digits are hundreds, 4+ feet: `050` / `5000` = 5,000 ft, `0500` = 500 ft   `A25` = 2,500 ft AGL",
     "`G` = global command"
   ],
   "profiles": [
@@ -139,7 +139,7 @@
         { "verb": "CLC", "aliases": ["ctlc"], "description": "Cancel landing clearance" },
         { "verb": "TG", "aliases": [], "description": "Touch and go [rwy] [MLT/MRT [rwy] [alt]] — e.g. `TG MLT 28L`: then left traffic 28L" },
         { "verb": "SG", "aliases": [], "description": "Stop and go [MLT/MRT [rwy] [alt]]" },
-        { "verb": "LA", "aliases": [], "description": "Low approach [alt] [MLT/MRT [rwy] [alt]]; alt = at or above, >=500 ft above the airport" },
+        { "verb": "LA", "aliases": [], "description": "Low approach [alt] [MLT/MRT [rwy] [alt]]; alt = at or above, >=500 ft above the airport and under the type's ceiling (`LA 006` = 600 ft, `LA 15` = 1,500 ft)" },
         { "verb": "COPT", "aliases": [], "description": "Cleared for option [MLT/MRT [rwy] [alt]] — e.g. `COPT MLT 28L`" }
       ],
       "notes": [
@@ -319,8 +319,8 @@
         { "verb": "SP1", "aliases": ["sp"], "description": "Scratchpad 1 [text / bare=clear], max 3 chars (4 if facility allows)" },
         { "verb": "SP2", "aliases": [], "description": "Scratchpad 2 [text / bare=clear], max 3 chars (4 if facility allows)" },
         { "verb": "NOTE", "aliases": [], "description": "Instructor note [text / bare=clear], max 64 chars, datablock + ground, not on CRC" },
-        { "verb": "TEMPALT", "aliases": ["ta", "qq"], "description": "Temporary altitude" },
-        { "verb": "CRUISE", "aliases": ["qz"], "description": "Cruise altitude" },
+        { "verb": "TEMPALT", "aliases": ["ta", "qq"], "description": "Temporary altitude, whole hundreds (`TA 120` or `TA 12000`); `QQ` is ERAM's hundreds field" },
+        { "verb": "CRUISE", "aliases": ["qz"], "description": "Cruise altitude, whole hundreds (`CRUISE 240` or `CRUISE 24000`); `QZ` is ERAM's hundreds field" },
         { "verb": "PRA", "aliases": [], "description": "Pilot reported altitude (0 = clear)" }
       ],
       "notes": []

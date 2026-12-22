@@ -47,7 +47,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     /// <summary>Minimum climb, feet, from the low approach's first tick to <see cref="ClimbedByTick"/>.</summary>
     private const double MinimumClimbFt = 30.0;
 
-    /// <summary>The restriction of <c>LA 600</c>, feet MSL.</summary>
+    /// <summary>The restriction of <c>LA 6</c>, feet MSL.</summary>
     private const double RestrictionFt = 600.0;
 
     private sealed record Sample(int Tick, Phase? Phase, double Altitude, bool ClimbingOut, bool OnGround);
@@ -507,13 +507,13 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>LA 600</c> (7110.65 3-10-10) on short final at about 272 ft: "at or above" is a clearance limit, so the aircraft
+    /// <c>LA 6</c> (7110.65 3-10-10) on short final at about 272 ft: "at or above" is a clearance limit, so the aircraft
     /// climbs to 600, holds it across the threshold for the level hold and only then climbs out.
     /// </summary>
     [Fact]
     public void La600_FromBelowOnShortFinal_ClimbsToSixHundredAndHolds()
     {
-        List<Sample>? samples = RunLowApproach("LA 600");
+        List<Sample>? samples = RunLowApproach("LA 6");
         if (samples is null)
         {
             return;
@@ -549,7 +549,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>LA 600</c> on a 3 nm final above 600 ft (real KOAK 28R): the aircraft follows the glidepath down to 600, never
+    /// <c>LA 6</c> on a 3 nm final above 600 ft (real KOAK 28R): the aircraft follows the glidepath down to 600, never
     /// below it, holds it across the threshold and then climbs out.
     /// </summary>
     [Fact]
@@ -623,8 +623,8 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
         );
         Assert.True(entry.Success, entry.Message);
 
-        CommandResult la = engine.SendCommand(AboveCallsign, "LA 600");
-        Assert.True(la.Success, $"LA 600 was refused: {la.Message}");
+        CommandResult la = engine.SendCommand(AboveCallsign, "LA 6");
+        Assert.True(la.Success, $"LA 6 was refused: {la.Message}");
 
         List<Sample> samples = SampleUntilClimbed(engine, AboveCallsign, 300);
         Assert.DoesNotContain(samples, s => s.OnGround);
@@ -657,7 +657,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     /// lowest restriction exactly (509) and the altitude as typed, and the aircraft keeps its approach.
     /// </summary>
     [Theory]
-    [InlineData("500")]
+    [InlineData("005")]
     [InlineData("5")]
     public void La500_BelowTheAirportPlusFiveHundred_IsRefused(string typedAltitude)
     {
@@ -703,6 +703,35 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// <c>LA 600</c> is 60,000 ft (three digits are hundreds, as every command reads them): above the C172's ceiling, so it is
+    /// refused at issue with the same "maximum altitude" refusal CM gives, and the aircraft keeps its approach.
+    /// </summary>
+    [Fact]
+    public void La600_AboveTheTypeCeiling_IsRefused()
+    {
+        RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
+        {
+            return;
+        }
+
+        using (archive)
+        {
+            SimulationEngine? engine = BuildEngine();
+            if ((engine is null) || (RestoreAt(engine, archive, RestoreTime) is null))
+            {
+                return;
+            }
+
+            CommandResult la = engine.SendCommand(Callsign, "LA 600");
+            Assert.False(la.Success, $"LA 600 (60,000 ft) was accepted: {la.Message}");
+            Assert.StartsWith("Unable ", la.Message);
+            Assert.Contains("maximum altitude", la.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(engine.FindAircraft(Callsign)?.Phases?.Phases ?? [], p => p is LowApproachPhase);
+        }
+    }
+
+    /// <summary>
     /// <c>LA KOAK+005</c> at OAK (field 9 ft) resolves to 509, exactly the airport plus 500 ft the refusal names, so it is
     /// accepted (7110.65 3-10-10).
     /// </summary>
@@ -731,7 +760,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The landing gate holds at the restricted floor: over the threshold at 600 after <c>LA 600</c>, CLAND is refused; and an
+    /// The landing gate holds at the restricted floor: over the threshold at 600 after <c>LA 6</c>, CLAND is refused; and an
     /// aircraft on final held level at 600 a mile from the aim point is too high to land, where the default floor would not
     /// count it as held.
     /// </summary>
@@ -739,7 +768,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     public void La600_LevelOverTheThreshold_ClandIsRefused()
     {
         RunwayInfo? runway = TestVnasData.NavigationDb?.GetRunway("KOAK", "28R");
-        if ((runway is null) || (RestoreAndFlyToTheThreshold("LA 600") is not { } run))
+        if ((runway is null) || (RestoreAndFlyToTheThreshold("LA 6") is not { } run))
         {
             return;
         }
@@ -776,7 +805,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>LA 600</c> issued while a pattern entry is queued (copied from <c>QueuedLandingClearanceTests</c>) is pre-issued with
+    /// <c>LA 6</c> issued while a pattern entry is queued (copied from <c>QueuedLandingClearanceTests</c>) is pre-issued with
     /// its restriction, and the low approach the entry builds carries it.
     /// </summary>
     [Fact]
@@ -792,8 +821,8 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
         SpawnAirborneOverOak(engine, QueuedCallsign);
         Assert.True(engine.SendCommand(QueuedCallsign, "DCT VPCOL; ERD 28R").Success);
 
-        CommandResult la = engine.SendCommand(QueuedCallsign, "LA 600");
-        Assert.True(la.Success, $"LA 600 behind a queued ERD was refused: {la.Message}");
+        CommandResult la = engine.SendCommand(QueuedCallsign, "LA 6");
+        Assert.True(la.Success, $"LA 6 behind a queued ERD was refused: {la.Message}");
         Assert.Equal(600, engine.FindAircraft(QueuedCallsign)?.Pattern.PendingLandingClearance?.AtOrAboveFt);
 
         Assert.True(engine.SendCommand(QueuedCallsign, "ERD 28R").Success);
@@ -805,7 +834,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>LA 600</c> pre-issued against a queued entry whose runway the aircraft's airport does not have (destination KSQL,
+    /// <c>LA 6</c> pre-issued against a queued entry whose runway the aircraft's airport does not have (destination KSQL,
     /// which has no 28R): the restriction cannot be judged against an airport, so it is refused rather than armed unchecked.
     /// </summary>
     [Fact]
@@ -824,8 +853,8 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
         ac.FlightPlan.Destination = "KSQL";
         Assert.True(engine.SendCommand(QueuedCallsign, "DCT VPCOL; ERD 28R").Success);
 
-        CommandResult la = engine.SendCommand(QueuedCallsign, "LA 600");
-        Assert.False(la.Success, $"LA 600 behind a queued ERD for an unknown runway was accepted: {la.Message}");
+        CommandResult la = engine.SendCommand(QueuedCallsign, "LA 6");
+        Assert.False(la.Success, $"LA 6 behind a queued ERD for an unknown runway was accepted: {la.Message}");
         Assert.Equal("Runway 28R not found at KSQL", la.Message);
         Assert.Null(ac.Pattern.PendingLandingClearance);
     }

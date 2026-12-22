@@ -1581,7 +1581,7 @@ public sealed class LowApproachPhaseDto : PhaseDto
     public required double RunwayHeadingDeg { get; init; }
     public required bool ClimbingOut { get; init; }
 
-    /// <summary>The restricted low approach's at-or-above altitude, feet MSL (<c>LA 600</c>, 7110.65 3-10-10). Absent on
+    /// <summary>The restricted low approach's at-or-above altitude, feet MSL (<c>LA 6</c>, 7110.65 3-10-10). Absent on
     /// unrestricted low approaches and older snapshots (no restriction).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AtOrAboveFt { get; init; }

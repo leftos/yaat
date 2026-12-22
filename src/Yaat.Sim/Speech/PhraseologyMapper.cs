@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 
@@ -763,7 +764,7 @@ public static class PhraseologyMapper
                 }
             }
 
-            string filled = FillTemplate(rule.OutputTemplate, captures);
+            string filled = FillTemplate(rule.OutputTemplate, LowApproachAltitudeToken(rule.Type, captures));
             // Validate the filled canonical via the same compound parser the terminal input uses.
             // ParseCompound expands shorthand forms (SPD X UNTIL Y → SPD X; AT Y RNS) and handles
             // ;/, separators, so compound rule outputs validate the same way the dispatcher
@@ -929,6 +930,24 @@ public static class PhraseologyMapper
 
         consumed = tokenIdx - startTokenIdx;
         return true;
+    }
+
+    /// <summary>
+    /// A restricted low approach's spoken altitude ("at or above six hundred", captured as feet) as the token LA reads back
+    /// as those feet (<see cref="AltitudeResolver.FormatFeetToken"/>: LA 006, LA 1500); every other rule's captures unchanged.
+    /// </summary>
+    private static Dictionary<string, string> LowApproachAltitudeToken(CanonicalCommandType type, Dictionary<string, string> captures)
+    {
+        if (
+            (type != CanonicalCommandType.LowApproach)
+            || !captures.TryGetValue("alt", out string? alt)
+            || !int.TryParse(alt, NumberStyles.None, CultureInfo.InvariantCulture, out int feet)
+        )
+        {
+            return captures;
+        }
+
+        return new Dictionary<string, string>(captures) { ["alt"] = AltitudeResolver.FormatFeetToken(feet) };
     }
 
     private static string FillTemplate(string template, Dictionary<string, string> captures)

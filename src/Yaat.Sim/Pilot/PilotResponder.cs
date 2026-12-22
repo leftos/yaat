@@ -2030,7 +2030,7 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// "cleared low approach at or above six hundred, runway two eight right" (<c>LA 600</c>, 7110.65 3-10-10): the
+    /// "cleared low approach at or above six hundred, runway two eight right" (<c>LA 6</c>, 7110.65 3-10-10): the
     /// restriction ahead of the runway, spoken as every altitude readback speaks it; without a runway the clause ends at the
     /// altitude.
     /// </summary>

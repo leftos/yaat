@@ -62,9 +62,9 @@ public class OptionClearancePatternModifierTests(ITestOutputHelper output)
     [InlineData("LA MLT")]
     [InlineData("LA MRT")]
     [InlineData("LA 6")]
-    [InlineData("LA 600")]
-    [InlineData("LA 600 MRT")]
-    [InlineData("LA 600 MLT 28L 15")]
+    [InlineData("LA 006")]
+    [InlineData("LA 6 MRT")]
+    [InlineData("LA 6 MLT 28L 15")]
     [InlineData("MLT")]
     [InlineData("MRT")]
     [InlineData("MLT 28R")]
@@ -123,7 +123,7 @@ public class OptionClearancePatternModifierTests(ITestOutputHelper output)
     {
         TestVnasData.EnsureInitialized();
 
-        ParseResult<ParsedCommand> parsed = CommandParser.Parse("LA 600 MRT 28R 15");
+        ParseResult<ParsedCommand> parsed = CommandParser.Parse("LA 6 MRT 28R 15");
 
         Assert.True(parsed.IsSuccess, parsed.Reason);
         LowApproachCommand la = Assert.IsType<LowApproachCommand>(parsed.Value);

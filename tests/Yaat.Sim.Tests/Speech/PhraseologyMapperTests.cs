@@ -1637,8 +1637,10 @@ public class PhraseologyMapperTests
     [InlineData("cleared for stop and go", "SG")]
     [InlineData("cleared for low approach", "LA")]
     [InlineData("cleared low approach", "LA")]
-    [InlineData("cleared low approach at or above six hundred", "LA 600")]
-    [InlineData("cleared for low approach at or above six hundred", "LA 600")]
+    [InlineData("cleared low approach at or above six hundred", "LA 006")]
+    [InlineData("cleared for low approach at or above six hundred", "LA 006")]
+    [InlineData("cleared low approach at or above one thousand five hundred", "LA 1500")]
+    [InlineData("cleared low approach at or above six hundred fifty", "LA 0650")]
     [InlineData("cleared for the option", "COPT")]
     [InlineData("cleared for option", "COPT")]
     public void Tower_ExpandedRules(string transcript, string expected)
@@ -1646,6 +1648,22 @@ public class PhraseologyMapperTests
         MapResult? result = PhraseologyMapper.Map(transcript, NoContext);
         Assert.NotNull(result);
         Assert.Equal(expected, result!.CanonicalCommand);
+    }
+
+    /// <summary>A spoken low approach restriction parses to the feet spoken: hundreds under 1,000 ft, feet from 1,000 ft.</summary>
+    [Theory]
+    [InlineData("cleared low approach at or above six hundred", 600)]
+    [InlineData("cleared for low approach at or above one thousand five hundred", 1500)]
+    [InlineData("cleared low approach at or above six hundred fifty", 650)]
+    public void Tower_RestrictedLowApproach_ParsesToTheSpokenFeet(string transcript, int expectedFt)
+    {
+        MapResult? result = PhraseologyMapper.Map(transcript, NoContext);
+        Assert.NotNull(result);
+
+        Yaat.Sim.Commands.LowApproachCommand la = Assert.IsType<Yaat.Sim.Commands.LowApproachCommand>(
+            Yaat.Sim.Commands.CommandParser.Parse(result!.CanonicalCommand).Value
+        );
+        Assert.Equal(expectedFt, la.AtOrAboveAltitude);
     }
 
     // --- Phase 3: phonetic fix matcher integration ---

@@ -621,7 +621,7 @@ public record LowApproachCommand(PatternDirection? TrafficPattern, string? Patte
     public string? PatternAltitudeText { get; init; }
 
     /// <summary>
-    /// The altitude (feet MSL) the low approach is restricted to at or above (<c>LA 600</c>, 7110.65 3-10-10), or null for an
+    /// The altitude (feet MSL) the low approach is restricted to at or above (<c>LA 6</c>, 7110.65 3-10-10), or null for an
     /// unrestricted low approach. Separate from <see cref="PatternAltitude"/>, which belongs to the trailing pattern modifier.
     /// </summary>
     public int? AtOrAboveAltitude { get; init; }

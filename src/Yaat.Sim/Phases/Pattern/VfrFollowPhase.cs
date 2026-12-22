@@ -220,7 +220,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
     public FollowPatternReturn? PatternReturn { get; } = patternReturn;
 
     /// <summary>
-    /// The at-or-above altitude (feet MSL) of a restricted low approach (<c>LA 600</c>, 7110.65 3-10-10) standing when the
+    /// The at-or-above altitude (feet MSL) of a restricted low approach (<c>LA 6</c>, 7110.65 3-10-10) standing when the
     /// pursuit was installed (<see cref="Commands.CommandDispatcher.InstallVfrFollowPhase"/>), carried onto the low approach
     /// the join rebuilds; null when none was. A pass-through: nothing else reads it.
     /// </summary>

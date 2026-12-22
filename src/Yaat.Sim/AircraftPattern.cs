@@ -36,7 +36,7 @@ public sealed record PendingEntryModifier(PendingEntryModifierKind Kind, Pattern
 /// <see cref="AircraftPattern.TrafficDirection"/> when the clearance is armed, like every other
 /// side effect that lives outside the PhaseList.</para>
 ///
-/// <para><see cref="AtOrAboveFt"/> is a restricted low approach's altitude (<c>LA 600</c>, 7110.65 3-10-10), installed on the
+/// <para><see cref="AtOrAboveFt"/> is a restricted low approach's altitude (<c>LA 6</c>, 7110.65 3-10-10), installed on the
 /// low approach the queued entry builds; null for every other clearance and for an unrestricted low approach.</para>
 /// </summary>
 public sealed record PendingLandingClearance(
@@ -49,7 +49,7 @@ public sealed record PendingLandingClearance(
 
 /// <summary>
 /// A landing-family clearance as issued, before it is armed or installed: its type, and for a restricted low approach
-/// (<c>LA 600</c>, 7110.65 3-10-10) the at-or-above altitude (feet MSL) and the altitude token as typed, which a refusal
+/// (<c>LA 6</c>, 7110.65 3-10-10) the at-or-above altitude (feet MSL) and the altitude token as typed, which a refusal
 /// quotes. <see cref="AtOrAboveFt"/> and <see cref="AtOrAboveText"/> are null for every other clearance and for an
 /// unrestricted low approach.
 /// </summary>

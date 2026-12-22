@@ -643,23 +643,12 @@ internal static partial class DepartureCommandParser
 
     /// <summary>
     /// Parses a present-position AGL token "+0XX" into feet AGL (no airport).
-    /// Digits are interpreted like <see cref="AltitudeResolver"/>: under 1000 means hundreds
-    /// (+001 = 100 ft, +010 = 1000 ft); 1000+ is taken literally. Returns null if malformed.
+    /// The leading + marks height above present position; the digits after it read by the shared number rule
+    /// (<see cref="AltitudeResolver.ParseNumber"/>: under 1000 means hundreds, +001 = 100 ft, +010 = 1000 ft; 1000+ is feet).
+    /// Returns null if malformed.
     /// </summary>
-    private static int? ParsePresentPositionAgl(string token)
-    {
-        if (!token.StartsWith('+') || token.Length < 2)
-        {
-            return null;
-        }
-
-        if (!int.TryParse(token[1..], out int digits) || digits <= 0)
-        {
-            return null;
-        }
-
-        return digits < 1000 ? digits * 100 : digits;
-    }
+    private static int? ParsePresentPositionAgl(string token) =>
+        (token.StartsWith('+') && (token.Length >= 2)) ? AltitudeResolver.ParseNumber(token[1..]) : null;
 
     /// <summary>
     /// Disambiguates a single argument as runway or no-arg for ELC/ERC/EF, after taking out an "at or above" floor token

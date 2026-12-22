@@ -1549,7 +1549,7 @@ public class PilotResponderTests
     }
 
     /// <summary>
-    /// A restricted low approach (<c>LA 600</c>, 7110.65 3-10-10) reads back its altitude ahead of the runway, spoken the
+    /// A restricted low approach (<c>LA 6</c>, 7110.65 3-10-10) reads back its altitude ahead of the runway, spoken the
     /// way the responder speaks every altitude.
     /// </summary>
     [Fact]

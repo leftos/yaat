@@ -68,7 +68,7 @@ public sealed class LowApproachPhase : Phase
         runwayElevationFt + CategoryPerformance.LowApproachLevelOffAgl(category);
 
     /// <summary>
-    /// The altitude (feet MSL) a restricted low approach (<c>LA 600</c>, 7110.65 3-10-10) is flown at or above, or null for
+    /// The altitude (feet MSL) a restricted low approach (<c>LA 6</c>, 7110.65 3-10-10) is flown at or above, or null for
     /// an unrestricted one. "At or above" is a clearance limit: an aircraft below it climbs to it, where the category floor
     /// alone never climbs an aircraft up to it.
     /// </summary>

@@ -63,6 +63,67 @@ public class FlightPlanCommandParserTests
         Assert.Equal("KOAK DCT KJFK", cmd.Route);
     }
 
+    /// <summary>VP's altitude takes the shared reading: one to three digits are hundreds, four or more are feet.</summary>
+    [Theory]
+    [InlineData("55")]
+    [InlineData("055")]
+    [InlineData("5500")]
+    public void Vp_AltitudeTakesTheSharedReading(string altitude)
+    {
+        CreateFlightPlanCommand cmd = Assert.IsType<CreateFlightPlanCommand>(CommandParser.Parse($"VP C172 {altitude} KOAK KSFO").Value);
+
+        Assert.Equal("VFR", cmd.FlightRules);
+        Assert.Equal(PlannedAltitude.Vfr(5500), cmd.Altitude);
+    }
+
+    /// <summary>FP's plain number reads the same way: 050 and 5000 are both 5,000 ft.</summary>
+    [Theory]
+    [InlineData("050")]
+    [InlineData("5000")]
+    public void Fp_PlainNumberTakesTheSharedReading(string altitude)
+    {
+        CreateFlightPlanCommand cmd = Assert.IsType<CreateFlightPlanCommand>(CommandParser.Parse($"FP B738 {altitude} KOAK KSFO").Value);
+
+        Assert.Equal(PlannedAltitude.Ifr(5000), cmd.Altitude);
+    }
+
+    public static TheoryData<string, PlannedAltitude, string, PlannedAltitude> VpCanonicalRoundTrips =>
+        new()
+        {
+            { "0", PlannedAltitude.Vfr(null), "VP C172 0 KOAK KSFO", PlannedAltitude.Vfr(null) },
+            { "005", PlannedAltitude.Vfr(500), "VP C172 005 KOAK KSFO", PlannedAltitude.Vfr(500) },
+            { "5500", PlannedAltitude.Vfr(5500), "VP C172 5500 KOAK KSFO", PlannedAltitude.Vfr(5500) },
+        };
+
+    /// <summary>
+    /// VP's canonical text reads back as the same altitude: feet from 1,000 up, three-digit hundreds below, and a bare 0
+    /// for no altitude.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(VpCanonicalRoundTrips))]
+    public void Vp_CanonicalText_ParsesBackTheSameAltitude(string altitude, PlannedAltitude expected, string canonical, PlannedAltitude reparsed)
+    {
+        CreateFlightPlanCommand cmd = Assert.IsType<CreateFlightPlanCommand>(CommandParser.Parse($"VP C172 {altitude} KOAK KSFO").Value);
+        Assert.Equal(expected, cmd.Altitude);
+
+        Assert.Equal(canonical, CommandDescriber.DescribeCommand(cmd));
+        CreateFlightPlanCommand back = Assert.IsType<CreateFlightPlanCommand>(CommandParser.Parse(canonical).Value);
+        Assert.Equal(reparsed, back.Altitude);
+    }
+
+    /// <summary>A VFR altitude under 1,000 ft off the hundred (550) is written as four-digit feet (0550) and reads back exactly.</summary>
+    [Fact]
+    public void Vp_UnderAThousandOffTheHundred_RoundTripsInFourDigitFeet()
+    {
+        var cmd = new CreateFlightPlanCommand("VFR", "C172", PlannedAltitude.Vfr(550), "KOAK KSFO");
+
+        string canonical = CommandDescriber.DescribeCommand(cmd);
+
+        Assert.Equal("VP C172 0550 KOAK KSFO", canonical);
+        CreateFlightPlanCommand back = Assert.IsType<CreateFlightPlanCommand>(CommandParser.Parse(canonical).Value);
+        Assert.Equal(PlannedAltitude.Vfr(550), back.Altitude);
+    }
+
     public static TheoryData<string, string, PlannedAltitude> WholeAltitudeForms =>
         new()
         {
@@ -123,7 +184,7 @@ public class FlightPlanCommandParserTests
 
     [Theory]
     [InlineData("FP B738 VFR/055 KOAK KSFO")] // FP takes no VFR altitude form
-    [InlineData("VP C172 A170 KOAK KSFO")] // VP takes only a number of feet
+    [InlineData("VP C172 A170 KOAK KSFO")] // VP takes the shared altitude reading, not an IFR form
     public void CreateFlightPlan_AltitudeFormTheRulesDoNotTake_IsRefused(string text) => Assert.Null(CommandParser.Parse(text).Value);
 
     [Fact]

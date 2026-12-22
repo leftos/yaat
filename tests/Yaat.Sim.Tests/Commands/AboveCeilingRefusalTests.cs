@@ -188,6 +188,20 @@ public sealed class AboveCeilingRefusalTests
         Assert.Empty(ac.Queue.Blocks);
     }
 
+    /// <summary>A queued restricted low approach above the ceiling (LA 600 is 60,000 ft) is refused at issue, as CM is.</summary>
+    [Fact]
+    public void Queued_LaAboveCeilingAfterDirect_IsRefusedAtIssue()
+    {
+        AircraftState ac = Airborne("C172", 5000);
+
+        CommandResult result = Send(ac, "DCT VPCOL; LA 600");
+
+        Assert.False(result.Success, $"accepted: {result.Message}");
+        Assert.StartsWith("Unable ", result.Message);
+        Assert.EndsWith("maximum altitude 13000.", result.Message);
+        Assert.Empty(ac.Queue.Blocks);
+    }
+
     [Fact]
     public void Queued_CmAboveCeilingAfterHeading_IsRefusedAtIssue()
     {

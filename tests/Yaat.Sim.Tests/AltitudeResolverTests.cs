@@ -111,11 +111,11 @@ public class AltitudeResolverTests
     }
 
     [Fact]
-    public void Agl_NothingBeforePlus_ParsesAsNumeric()
+    public void Agl_NothingBeforePlus_ReturnsNull()
     {
-        // "+010" is valid for int.TryParse (sign prefix) → 10 → 1000 ft
+        // The number is digits only: a sign is not part of it, and "+010" names no airport
         using IDisposable _ = NavigationDatabase.ScopedOverride(Fixes);
-        Assert.Equal(1000, AltitudeResolver.Resolve("+010"));
+        Assert.Null(AltitudeResolver.Resolve("+010"));
     }
 
     [Fact]
@@ -123,6 +123,43 @@ public class AltitudeResolverTests
     {
         using IDisposable _ = NavigationDatabase.ScopedOverride(Fixes);
         Assert.Null(AltitudeResolver.Resolve("KOAK+0"));
+    }
+
+    // --- The tightened number rule (YAAT-3922), on the real navdata ---
+
+    [Theory]
+    [InlineData("+050")]
+    [InlineData(" 50 ")]
+    [InlineData(" 50")]
+    [InlineData("50 ")]
+    [InlineData("FL250")]
+    [InlineData("A050")]
+    [InlineData("B050")]
+    public void Number_DigitsOnly_RefusesSignsSpacesAndPrefixes(string arg) => Assert.Null(AltitudeResolver.Resolve(arg));
+
+    [Theory]
+    [InlineData("999", 99900)]
+    [InlineData("1000", 1000)]
+    [InlineData("050", 5000)]
+    [InlineData("0500", 500)]
+    [InlineData("0050", 50)]
+    [InlineData("5", 500)]
+    public void Number_ThreeDigitsAreHundredsUpTo999_FourOrMoreAreFeet(string arg, int expected) =>
+        Assert.Equal(expected, AltitudeResolver.Resolve(arg));
+
+    [Fact]
+    public void Agl_RealAirport_AddsTheRealElevation()
+    {
+        double? elevation = NavigationDatabase.Instance.GetAirportElevation("KOAK");
+        Assert.NotNull(elevation);
+        Assert.Equal((int)Math.Round(elevation.Value) + 1000, AltitudeResolver.Resolve("KOAK+010"));
+    }
+
+    [Fact]
+    public void Agl_RealAirport_SignedOrSpacedAglIsRefused()
+    {
+        Assert.Null(AltitudeResolver.Resolve("KOAK++010"));
+        Assert.Null(AltitudeResolver.Resolve("KOAK+ 010"));
     }
 
     [Fact]

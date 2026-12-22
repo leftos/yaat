@@ -1177,7 +1177,7 @@ public sealed class FinalApproachPhase : Phase
             // A pending low approach levels off at its floor before the threshold instead of following the
             // path down. Re-read every tick: a mid-final terminal swap (CLAND) lifts the clamp on the next tick.
             // An aircraft already below the category floor holds its own altitude and never climbs back up to it;
-            // a restriction (LA 600, 7110.65 3-10-10) is a clearance limit, so an aircraft below it climbs to it.
+            // a restriction (LA 6, 7110.65 3-10-10) is a clearance limit, so an aircraft below it climbs to it.
             LowApproachPhase? lowApproach = forceLanding ? null : PendingLowApproach(ctx.Aircraft.Phases);
             if (lowApproach is not null)
             {
@@ -1408,7 +1408,7 @@ public sealed class FinalApproachPhase : Phase
             return false;
         }
 
-        // Go-around if too high at the MAP to make it down safely. A restricted low approach (LA 600) is cleared to stay
+        // Go-around if too high at the MAP to make it down safely. A restricted low approach (LA 6) is cleared to stay
         // high and never comes down, so the check does not apply to it, nor to a low approach a floor still holds high.
         if (
             (distNm <= _mapDistNm)

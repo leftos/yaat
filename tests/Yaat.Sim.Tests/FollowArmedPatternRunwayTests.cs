@@ -491,7 +491,7 @@ public class FollowArmedPatternRunwayTests
     }
 
     /// <summary>
-    /// A follower cleared <c>LA 600</c> (7110.65 3-10-10) before <c>FOLLOW</c> keeps the restriction: the pursuit carries
+    /// A follower cleared <c>LA 6</c> (7110.65 3-10-10) before <c>FOLLOW</c> keeps the restriction: the pursuit carries
     /// it, and the low approach the join rebuilds is flown at or above 600 again.
     /// </summary>
     [Fact]

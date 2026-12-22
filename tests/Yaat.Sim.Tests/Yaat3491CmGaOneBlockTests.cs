@@ -87,7 +87,7 @@ public class Yaat3491CmGaOneBlockTests
         CommandResult result = engine.SendCommand(aircraft.Callsign, "GA RH 50, CM 050");
 
         Assert.False(result.Success, result.Message);
-        Assert.Equal("GA with CM 5000: give one altitude, as GA 5000 or CM 5000, GA", result.Message);
+        Assert.Equal("GA with CM 5000: give one altitude, as GA RH 5000 or CM 5000, GA", result.Message);
         Assert.IsType<FinalApproachPhase>(aircraft.Phases?.CurrentPhase);
         Assert.NotNull(aircraft.Phases?.ActiveApproach);
         Assert.DoesNotContain(aircraft.Phases?.Phases ?? [], phase => phase is GoAroundPhase);
@@ -104,7 +104,7 @@ public class Yaat3491CmGaOneBlockTests
         CommandResult result = engine.SendCommand(aircraft.Callsign, "GA MLT, CM 050");
 
         Assert.False(result.Success, result.Message);
-        Assert.Equal("GA with CM 5000: give one altitude, as GA 5000 or CM 5000, GA", result.Message);
+        Assert.Equal("GA with CM 5000: give one altitude, as GA MLT 5000 or CM 5000, GA", result.Message);
         Assert.IsType<FinalApproachPhase>(aircraft.Phases?.CurrentPhase);
         Assert.Null(aircraft.Phases?.TrafficDirection);
         Assert.DoesNotContain(aircraft.Phases?.Phases ?? [], phase => phase is GoAroundPhase);
@@ -156,7 +156,7 @@ public class Yaat3491CmGaOneBlockTests
         CommandResult result = engine.SendCommand(aircraft.Callsign, $"AT {stepdown} GA RH 50, CM 050");
 
         Assert.False(result.Success, result.Message);
-        Assert.Equal("GA with CM 5000: give one altitude, as GA 5000 or CM 5000, GA", result.Message);
+        Assert.Equal("GA with CM 5000: give one altitude, as GA RH 5000 or CM 5000, GA", result.Message);
         Assert.Equal(blocksBefore, aircraft.Queue.Blocks.Count);
     }
 
