@@ -144,7 +144,8 @@
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
 - [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
-- [ ] YAAT-4053 Split ERAM paired and unpaired target and history brightness, and wire the remaining BRIGHT controls with CRC's defaults · release vNext
+  - [ ] YAAT-4070 Send the Scope a training NEXRAD feed so ERAM NX LVL draws precipitation · release vNext
+- [/] YAAT-4053 Split ERAM paired and unpaired target and history brightness, and wire the remaining BRIGHT controls with CRC's defaults · release vNext
 - [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
 - [ ] YAAT-4055 Seed the ERAM Radar's range and centre from ERAM defaults, not the STARS area · release vNext
 - [ ] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext
@@ -153,12 +154,13 @@
 - [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
 - [ ] YAAT-4060 Rebuild the ERAM FDB lines 2 and 3 from CRC's fields A to F · release vNext
 - [ ] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext
-- [ ] YAAT-4062 Resolve ERAM Field E handoff ids for STARS receivers through neighbouring STARS configurations · release vNext
+- [/] YAAT-4062 Resolve ERAM Field E handoff ids for STARS receivers through neighbouring STARS configurations · release vNext
 - [ ] YAAT-4063 Replace the STARS VFR star on ERAM FDB line 1 with the SatComm indicator · release vNext
 - [ ] YAAT-4064 Draw the ERAM Mode C intruder target · release vNext
 - [ ] YAAT-4065 Answer client-side ERAM refusals with ERAM Response Area texts · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
+- [/] YAAT-4069 Carry the ERAM follow-ups' data: CID, airport letter and target symbol type on the training wire; visibility centres, checklists and Field E formats from the ARTCC config · release vNext
 
 ## Controller-AI coaching
 
@@ -1324,7 +1326,8 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4031 vStrips: a palm resting during a pen stroke can scroll the racks under the pen
+- [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
+- [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
 
 ## Taxi append
 
@@ -1508,7 +1511,7 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext
+  - [/] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext
   - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
   - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
   - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
@@ -1957,7 +1960,7 @@
 
 ## Gate, test-all and CI runs
 
-### 1 Defects (0/1 done)
+### 1 Defects (1/2 done)
 - [ ] YAAT-3820 Route test-all to Windows when the yaat files the Windows-only server test projects compile from change
 
 ### 2 Refinements and rulings (0/0 done)
@@ -2076,6 +2079,7 @@
 - [ ] YAAT-3931 Docs entry point for the textual obstacle departures (ODP/VCOA) in docs/README.md
 - [ ] YAAT-3983 Add the textual ODPs to the docs map and their terms (ODP, VCOA, HA, EFC, MEA/MCA) to the glossary
 - [ ] YAAT-4067 List CRC's ERAM docs in the docs index's docs/crc entry
+- [ ] YAAT-4071 Define wedge, stop ring and outline floor in the glossary
 
 ## GuideCapture, release and Discord tooling
 
