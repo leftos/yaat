@@ -377,6 +377,48 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The detector's sweep of the PUSH TE against gate 29 at <see cref="SnapshotSecond"/>, every figure pinned exactly as
+    /// <c>GroundOutlineSweep</c> worked it out before the outline judgements moved onto one query (YAAT-3937): that move
+    /// changes no arithmetic, so not one bit of these may move.
+    /// </summary>
+    [Fact]
+    public void PushTe_PastStaggeredGate29_DetectorSweepFiguresArePinned()
+    {
+        if (Build() is not var (engine, layout))
+        {
+            return;
+        }
+
+        AircraftState pusher = Spawn(engine, layout, Pusher, StandPose(layout, PushingStand));
+        AircraftState neighbour = Spawn(engine, layout, Neighbour, StandPose(layout, StaggeredStand));
+        Assert.True(engine.SendCommand(Pusher, "PUSH TE").Success);
+        for (int t = 0; t < SnapshotSecond; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        PushbackPhase tugMove = Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
+        GroundOutlineSweepResult swept = GroundConflictDetector.TugMoveSweep(pusher, tugMove, neighbour);
+        string foulText = swept.Foul is { } f
+            ? string.Create(CultureInfo.InvariantCulture, $"{f.SampleIndex} {f.AlongFt:R} {f.ClearanceFt:R} {f.CrossingAlongFt:R}")
+            : "none";
+        output.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"PIN start {swept.StartClearanceFt:R} row {swept.RowClearanceFt:R} floor {swept.FloorFt:R} samples {swept.SampleCount} "
+                    + $"closest {swept.ClosestFt:R} foul {foulText}"
+            )
+        );
+
+        Assert.Equal(45.39139374450937, swept.StartClearanceFt, 1e-9);
+        Assert.Equal(16.403617582667735, Assert.NotNull(swept.RowClearanceFt), 1e-9);
+        Assert.Equal(15.903617582667735, swept.FloorFt, 1e-9);
+        Assert.Equal(107, swept.SampleCount);
+        Assert.Equal(16.400964161405106, Assert.NotNull(swept.ClosestFt), 1e-9);
+        Assert.Null(swept.Foul);
+    }
+
+    /// <summary>
     /// The row clearance slides the mover's outline past the neighbour's abeam point, however far back it stands: OAK's
     /// RON5 stands parallel to RON6 further back than two B738s' reaches together, and the row clearance is the row's
     /// wingtip gap, not the larger clearance the slide would read if it stopped at the reaches.

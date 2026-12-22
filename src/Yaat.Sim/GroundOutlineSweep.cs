@@ -113,11 +113,63 @@ internal readonly record struct GroundOutlineSweepResult(
 );
 
 /// <summary>
-/// Sweeps a tug-moved aircraft's <see cref="GroundOutline"/> along a path against a parked or held neighbour's, and
-/// says where it first comes closer than the move is allowed to. One body, two callers: the tug planner
-/// judges a candidate with it before the move is planned, and <see cref="GroundConflictDetector"/> judges the move
-/// under way with it. A planner that measured this any other way would accept a swing the detector then dead-stops
-/// mid-manoeuvre.
+/// The floor rule an outline cross is judged by (<see cref="GroundOutlineSweep.PathCrossPoses"/>): anchored to where the
+/// move began and to the tow's row, as the tug rules judge a move; or the pair's floor alone, as the taxier rule does.
+/// </summary>
+internal readonly record struct PathCrossFloor
+{
+    private PathCrossFloor(PushbackPose? startPose, double? rowClearanceFt)
+    {
+        StartPose = startPose;
+        RowClearanceFt = rowClearanceFt;
+    }
+
+    /// <summary>The pose the floor is anchored to, its clearance worked out against each obstacle pose; null for the pair's floor alone.</summary>
+    public PushbackPose? StartPose { get; }
+
+    /// <summary>
+    /// The row clearance the floor is also anchored to (<see cref="GroundOutlineSweep.RowClearanceFt"/>), feet; null when it
+    /// does not count.
+    /// </summary>
+    public double? RowClearanceFt { get; }
+
+    /// <summary>
+    /// The pair's floor alone, unanchored: <see cref="GroundOutlineSweep.FloorFt"/> at the pair's buffer
+    /// (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>), the taxier rule's floor.
+    /// </summary>
+    public static PathCrossFloor PairBuffer => default;
+
+    /// <summary>
+    /// <see cref="GroundOutlineSweep.AnchoredFloorFt"/> from the clearance at <paramref name="startPose"/> and the row, worked
+    /// out against each obstacle pose: the tug rules' floor.
+    /// </summary>
+    /// <param name="startPose">The pose the move began at.</param>
+    /// <param name="rowClearanceFt">The row clearance, feet, or null for a floor anchored to the start alone.</param>
+    /// <returns>The floor rule.</returns>
+    public static PathCrossFloor Anchored(PushbackPose startPose, double? rowClearanceFt) => new(startPose, rowClearanceFt);
+}
+
+/// <summary>The swept side of an outline cross (<see cref="GroundOutlineSweep.PathCrossPoses"/>).</summary>
+/// <param name="Path">The poses to sweep, each with how far along the path it sits, feet.</param>
+/// <param name="Size">The mover's outline size, with the tug's lead when it is being pulled.</param>
+/// <param name="Floor">The floor rule.</param>
+/// <param name="Frame">
+/// The flat frame both outlines are built in; null for a frame centred on each obstacle pose, as
+/// <see cref="GroundOutline.ClearanceBetween"/> centres its frame on its first aircraft.
+/// </param>
+internal readonly record struct PathCrossMover(
+    IReadOnlyList<(PushbackPose Pose, double AlongFt)> Path,
+    GroundOutlineSize Size,
+    PathCrossFloor Floor,
+    GroundOutlineFrame? Frame
+);
+
+/// <summary>
+/// Sweeps an aircraft's <see cref="GroundOutline"/> along a path against another's poses, and says where it first comes
+/// closer than its floor allows (<see cref="PathCrossPoses"/>). One body for every ground outline rule: the tug planner
+/// judges a candidate with it before the move is planned, <see cref="GroundConflictDetector"/> judges the tug move under
+/// way and a push waiting on its stand with it, and the taxier rule judges a taxier's path against a tow's poses with it.
+/// A rule that measured this any other way would accept a swing another then dead-stops mid-manoeuvre.
 /// </summary>
 internal static class GroundOutlineSweep
 {
@@ -216,7 +268,7 @@ internal static class GroundOutlineSweep
 
     /// <summary>
     /// <see cref="FloorFt"/> anchored to the clearance where the move started and to the row clearance when it counts:
-    /// the one floor <see cref="Sweep"/> and <see cref="TowStartFloorFt"/> both judge by.
+    /// the one floor <see cref="PathCrossPoses"/> and <see cref="TowStartFloorFt"/> both judge by.
     /// </summary>
     /// <param name="startClearanceFt">The clearance where the move started, feet.</param>
     /// <param name="rowClearanceFt">The row clearance (<see cref="RowClearanceFt"/>), feet, or null when it does not count.</param>
@@ -226,54 +278,98 @@ internal static class GroundOutlineSweep
         FloorFt(Math.Min(startClearanceFt, rowClearanceFt ?? double.MaxValue), bufferFt);
 
     /// <summary>
-    /// Sweeps <paramref name="path"/> against one neighbour. The floor is anchored to <paramref name="startPose"/> —
-    /// where the move began, not where it has got to — because a floor read off the live pose follows the mover down
-    /// and ratchets it into contact a foot at a time; and, through <paramref name="rowClearanceFt"/>, to the row the tow
-    /// began in (<see cref="AnchoredFloorFt"/>). A sample whose reference point is far enough away that no part of
-    /// either outline can be under the floor is not measured. Between two samples clear of the floor that could straddle a
-    /// dip under it, the chord is split down to <see cref="ChordRefineMinFt"/> (<see cref="ChordDip"/>), so a narrow dip is
-    /// found wherever the samples fall.
+    /// Sweeps a mover's outline along its path against one or more obstacle poses: the one query every ground outline
+    /// rule judges a path by. Each pose is judged by the floor rule the caller gives (<see cref="PathCrossFloor"/>): anchored
+    /// to <see cref="PathCrossFloor.StartPose"/> — where the move began, not where it has got to — because a floor read off
+    /// the live pose follows the mover down and ratchets it into contact a foot at a time, and to the row the tow began in
+    /// (<see cref="AnchoredFloorFt"/>); or the pair's floor alone. A sample whose reference point is far enough away that no
+    /// part of either outline can be under the floor is not measured. Between two samples clear of the floor that could
+    /// straddle a dip under it, the chord is split down to <see cref="ChordRefineMinFt"/> (<see cref="ChordDip"/>), so a
+    /// narrow dip is found wherever the samples fall.
+    ///
+    /// <para>The result is the fouling pose's at the earliest path index any pose fouls, the earlier pose in the list on a
+    /// tie; when no pose fouls, the one that came closest, the earlier on a tie. Each pose after a foul is swept only up to
+    /// that foul's index, which finds the same first foul a whole sweep would.</para>
     /// </summary>
-    /// <param name="path">The poses to sweep, each with how far along the path it sits, feet.</param>
-    /// <param name="startPose">The pose the move began at; the floor is anchored to its clearance.</param>
-    /// <param name="rowClearanceFt">
-    /// The tow's row clearance from this neighbour (<see cref="RowClearanceFt"/>), feet, or null for a floor anchored to
-    /// the start alone.
-    /// </param>
-    /// <param name="frame">The flat frame both outlines are built in.</param>
-    /// <param name="moverSize">The mover's outline size, with the tug's lead when it is being pulled.</param>
-    /// <param name="obstaclePosition">Where the neighbour stands.</param>
-    /// <param name="obstacleNoseTrueDeg">The neighbour's nose heading, degrees true.</param>
-    /// <param name="obstacleSize">The neighbour's outline size.</param>
+    /// <param name="mover">The swept side: its path, outline size, floor rule and frame.</param>
+    /// <param name="obstaclePoses">The obstacle's poses, in order; at least one.</param>
+    /// <param name="obstacleSize">The obstacle's outline size, the same at every pose, with the tug's lead when it is towed nose first.</param>
     /// <returns>The floor, the closest approach, and where the path first falls through the floor.</returns>
-    internal static GroundOutlineSweepResult Sweep(
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
-        PushbackPose startPose,
-        double? rowClearanceFt,
-        GroundOutlineFrame frame,
-        GroundOutlineSize moverSize,
-        LatLon obstaclePosition,
-        double obstacleNoseTrueDeg,
+    /// <exception cref="ArgumentException"><paramref name="obstaclePoses"/> is empty.</exception>
+    internal static GroundOutlineSweepResult PathCrossPoses(
+        PathCrossMover mover,
+        IReadOnlyList<PushbackPose> obstaclePoses,
         GroundOutlineSize obstacleSize
     )
     {
-        OutlinePoint obstacleCentre = frame.ToLocal(obstaclePosition);
-        var obstacleOutline = GroundOutline.At(obstacleCentre, obstacleNoseTrueDeg, obstacleSize);
-        double startFt = ClearanceAt(startPose, frame, moverSize, obstacleOutline);
-        double floorFt = AnchoredFloorFt(startFt, rowClearanceFt, PairWingtipBufferFt(moverSize.DesignGroup, obstacleSize.DesignGroup));
-        var judge = new SweepJudge
+        if (obstaclePoses.Count == 0)
+        {
+            throw new ArgumentException("An outline cross needs at least one obstacle pose", nameof(obstaclePoses));
+        }
+
+        int limit = mover.Path.Count;
+        GroundOutlineSweepResult? fouled = null;
+        GroundOutlineSweepResult? closest = null;
+        foreach (PushbackPose obstaclePose in obstaclePoses)
+        {
+            GroundOutlineSweepResult swept = SweepPose(JudgeFor(mover, obstaclePose, obstacleSize), mover.Path, limit);
+            if (swept.Foul is { } foul)
+            {
+                fouled = swept;
+                limit = foul.SampleIndex;
+            }
+            else if ((fouled is null) && IsCloser(swept, closest))
+            {
+                closest = swept;
+            }
+        }
+
+        return (fouled ?? closest)!.Value;
+    }
+
+    /// <summary>Whether a sweep that kept the floor came strictly closer than the closest so far, or is the first.</summary>
+    private static bool IsCloser(GroundOutlineSweepResult swept, GroundOutlineSweepResult? closest) =>
+        (closest is not { } best) || ((swept.ClosestFt ?? double.MaxValue) < (best.ClosestFt ?? double.MaxValue));
+
+    /// <summary>
+    /// The figures one obstacle pose is judged by: the frame (the mover's, or one on the pose), the obstacle's outline in
+    /// it, the clearance the floor is anchored to and the floor.
+    /// </summary>
+    private static SweepJudge JudgeFor(PathCrossMover mover, PushbackPose obstaclePose, GroundOutlineSize obstacleSize)
+    {
+        GroundOutlineFrame frame = mover.Frame ?? new GroundOutlineFrame(obstaclePose.Position);
+        OutlinePoint obstacleCentre = frame.ToLocal(obstaclePose.Position);
+        var obstacleOutline = GroundOutline.At(obstacleCentre, obstaclePose.NoseTrueDeg, obstacleSize);
+        double startFt = mover.Floor.StartPose is { } startPose ? ClearanceAt(startPose, frame, mover.Size, obstacleOutline) : double.MaxValue;
+        double? rowFt = mover.Floor.RowClearanceFt;
+        return new SweepJudge
         {
             Frame = frame,
-            MoverSize = moverSize,
+            MoverSize = mover.Size,
             ObstacleCentre = obstacleCentre,
             ObstacleOutline = obstacleOutline,
-            ReachFt = moverSize.ReachFt + obstacleSize.ReachFt,
-            MoverReachFt = moverSize.ReachFt,
-            FloorFt = floorFt,
+            ReachFt = mover.Size.ReachFt + obstacleSize.ReachFt,
+            MoverReachFt = mover.Size.ReachFt,
+            FloorFt = AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
+            StartClearanceFt = startFt,
+            RowClearanceFt = rowFt,
         };
+    }
+
+    /// <summary>
+    /// Sweeps the first <paramref name="limit"/> samples of <paramref name="path"/> against one obstacle pose's figures:
+    /// the first sample under the floor, or the first chord between two clear samples that dips under it, ends the sweep.
+    /// </summary>
+    /// <param name="judge">The pose's figures.</param>
+    /// <param name="path">The poses to sweep, each with how far along the path it sits, feet.</param>
+    /// <param name="limit">How many samples from the path's start to sweep.</param>
+    /// <returns>What the sweep found; its sample count is the whole path's.</returns>
+    private static GroundOutlineSweepResult SweepPose(SweepJudge judge, IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int limit)
+    {
+        double floorFt = judge.FloorFt;
         double closestFt = double.MaxValue;
         double? previousFt = null;
-        for (int i = 0; i < path.Count; i++)
+        for (int i = 0; i < limit; i++)
         {
             double? measuredFt = (judge.LeastPossibleFt(path[i].Pose) < floorFt) ? judge.ClearanceAt(path[i].Pose) : null;
             closestFt = Math.Min(closestFt, measuredFt ?? double.MaxValue);
@@ -282,8 +378,8 @@ internal static class GroundOutlineSweep
             if ((measuredFt is { } clearanceFt) && !(clearanceFt >= floorFt))
             {
                 return new GroundOutlineSweepResult(
-                    startFt,
-                    rowClearanceFt,
+                    judge.StartClearanceFt,
+                    judge.RowClearanceFt,
                     floorFt,
                     path.Count,
                     closestFt,
@@ -295,19 +391,29 @@ internal static class GroundOutlineSweep
             closestFt = Math.Min(closestFt, dip?.LeastFt ?? double.MaxValue);
             if (dip?.Foul is { } between)
             {
-                return new GroundOutlineSweepResult(startFt, rowClearanceFt, floorFt, path.Count, closestFt, between with { SampleIndex = i });
+                return new GroundOutlineSweepResult(
+                    judge.StartClearanceFt,
+                    judge.RowClearanceFt,
+                    floorFt,
+                    path.Count,
+                    closestFt,
+                    between with
+                    {
+                        SampleIndex = i,
+                    }
+                );
             }
 
             previousFt = measuredFt;
         }
 
         double? measuredClosestFt = closestFt < double.MaxValue ? closestFt : null;
-        return new GroundOutlineSweepResult(startFt, rowClearanceFt, floorFt, path.Count, measuredClosestFt, null);
+        return new GroundOutlineSweepResult(judge.StartClearanceFt, judge.RowClearanceFt, floorFt, path.Count, measuredClosestFt, null);
     }
 
     /// <summary>
     /// The floor a tow's first move is held to against one neighbour, feet: <see cref="FloorFt"/> anchored to the
-    /// clearance where the tow began and to the row (<see cref="RowClearanceFt"/>), the figures <see cref="Sweep"/> works
+    /// clearance where the tow began and to the row (<see cref="RowClearanceFt"/>), the figures <see cref="PathCrossPoses"/> works
     /// out for that move from the same anchor.
     /// </summary>
     /// <param name="rowAnchor">Where the tow began and its first move's kind.</param>
@@ -393,14 +499,14 @@ internal static class GroundOutlineSweep
         GroundOutline.Clearance(GroundOutline.At(frame.ToLocal(pose.Position), pose.NoseTrueDeg, moverSize), obstacleOutline);
 
     /// <summary>
-    /// The shortest chord between two samples <see cref="Sweep"/> still splits when its ends could straddle a dip under
+    /// The shortest chord between two samples <see cref="PathCrossPoses"/> still splits when its ends could straddle a dip under
     /// the floor, feet: the sweep reads the least clearance along the chord to within about this much travel, so where it
     /// finds a narrow dip does not hang on where the samples fall (YAAT-3906). The planner and the conflict detector lay
     /// their samples on different grids, and a dip one grid steps over the other may land on.
     /// </summary>
     internal const double ChordRefineMinFt = 0.1;
 
-    /// <summary>The figures one <see cref="Sweep"/> judges every sample by.</summary>
+    /// <summary>The figures one obstacle pose's sweep (<see cref="SweepPose"/>) judges every sample by.</summary>
     private readonly record struct SweepJudge
     {
         /// <summary>The flat frame both outlines are built in.</summary>
@@ -423,6 +529,12 @@ internal static class GroundOutlineSweep
 
         /// <summary>The floor, feet.</summary>
         public required double FloorFt { get; init; }
+
+        /// <summary>The clearance at the pose the floor is anchored to, feet; <see cref="double.MaxValue"/> for the pair's floor alone.</summary>
+        public required double StartClearanceFt { get; init; }
+
+        /// <summary>The row clearance the floor is anchored to, feet; null when it does not count.</summary>
+        public required double? RowClearanceFt { get; init; }
 
         /// <summary>The mover's clearance from the neighbour at a pose, feet.</summary>
         public double ClearanceAt(PushbackPose pose) => GroundOutlineSweep.ClearanceAt(pose, Frame, MoverSize, ObstacleOutline);

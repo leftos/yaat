@@ -32,6 +32,7 @@ internal static class TugNeighbourSweep
     {
         var frame = new GroundOutlineFrame(frameOrigin);
         var neighbourSize = GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: neighbour.TowedNoseFirst);
+        IReadOnlyList<PushbackPose> neighbourPoses = [new PushbackPose(neighbour.Position, neighbour.TrueHeadingDeg)];
         double? firstFt = null;
         double runStartFt = 0.0;
         for (int i = 0; (i < traces.Count) && (runStartFt < (firstFt ?? double.MaxValue)); i++)
@@ -39,14 +40,10 @@ internal static class TugNeighbourSweep
             List<(PushbackPose Pose, double AlongFt)> path = RunPathFrom(traces, i);
             if (path.Count > 0)
             {
-                GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(
-                    path,
-                    path[0].Pose,
-                    rowClearanceFt,
-                    frame,
-                    GroundOutlineSize.Of(mover, towedNoseFirst: traces[i].Move.Kind == PushbackLegKind.Pull),
-                    neighbour.Position,
-                    neighbour.TrueHeadingDeg,
+                var moverSize = GroundOutlineSize.Of(mover, towedNoseFirst: traces[i].Move.Kind == PushbackLegKind.Pull);
+                GroundOutlineSweepResult swept = GroundOutlineSweep.PathCrossPoses(
+                    new PathCrossMover(path, moverSize, PathCrossFloor.Anchored(path[0].Pose, rowClearanceFt), frame),
+                    neighbourPoses,
                     neighbourSize
                 );
                 if (swept.Foul is { } foul)

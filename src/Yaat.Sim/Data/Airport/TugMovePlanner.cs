@@ -6194,14 +6194,17 @@ internal sealed partial class TugPlanBuilder
             var moverSize = GroundOutlineSize.Of(_request.Footprint, towedNoseFirst: traces[i].Move.Kind == PushbackLegKind.Pull);
             foreach (TugParkedNeighbour neighbour in _neighbours)
             {
-                GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(
-                    path,
-                    path[0].Pose,
-                    TugNeighbourSweep.AnchorFt(RowClearanceFt(traces, neighbour), TightPass && neighbour.AtStand),
-                    frame,
-                    moverSize,
-                    neighbour.Position,
-                    neighbour.TrueHeadingDeg,
+                GroundOutlineSweepResult swept = GroundOutlineSweep.PathCrossPoses(
+                    new PathCrossMover(
+                        path,
+                        moverSize,
+                        PathCrossFloor.Anchored(
+                            path[0].Pose,
+                            TugNeighbourSweep.AnchorFt(RowClearanceFt(traces, neighbour), TightPass && neighbour.AtStand)
+                        ),
+                        frame
+                    ),
+                    [new PushbackPose(neighbour.Position, neighbour.TrueHeadingDeg)],
                     GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: false)
                 );
                 if (swept.Foul is not { } foul)

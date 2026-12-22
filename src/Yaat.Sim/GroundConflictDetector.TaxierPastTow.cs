@@ -354,8 +354,10 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The index of the first sample of <paramref name="path"/> where the taxier's outline comes within the pair's floor
-    /// (<see cref="GroundOutlineSweep.FloorFt"/> at the full buffer, not anchored to where the taxier stands) of any of the
-    /// tow's poses; null when the whole path keeps it.
+    /// (<see cref="PathCrossFloor.PairBuffer"/>: <see cref="GroundOutlineSweep.FloorFt"/> at the full buffer, not anchored to
+    /// where the taxier stands) of any of the tow's poses, judged by <see cref="GroundOutlineSweep.PathCrossPoses"/> in a frame
+    /// on each tow pose; null when the whole path keeps it. A dip under the floor between two clear samples counts at the
+    /// clear sample that ends its chord, and a clearance that is not a number is a foul.
     /// </summary>
     private static int? FirstTaxierFoul(
         AircraftState taxier,
@@ -364,31 +366,11 @@ public static partial class GroundConflictDetector
         RemainingSweep towSweep
     )
     {
-        var taxierFootprint = AircraftFootprint.FromType(taxier.AircraftType);
-        var towFootprint = AircraftFootprint.FromType(tow.AircraftType);
-        var taxierSize = GroundOutlineSize.Of(taxierFootprint, towedNoseFirst: false);
-        var towSize = GroundOutlineSize.Of(towFootprint, towSweep.TowedNoseFirst);
-        double bufferFt = GroundOutlineSweep.PairWingtipBufferFt(taxierSize.DesignGroup, towSize.DesignGroup);
-        double floorFt = GroundOutlineSweep.FloorFt(double.MaxValue, bufferFt);
-        double reachFt = taxierSize.ReachFt + towSize.ReachFt + floorFt;
-        for (int i = 0; i < path.Count; i++)
-        {
-            foreach (PushbackPose towPose in towSweep.Poses)
-            {
-                if ((GeoMath.DistanceNm(path[i].Pose.Position, towPose.Position) * FtPerNm) >= reachFt)
-                {
-                    continue;
-                }
-
-                double clearanceFt = GroundOutline.ClearanceBetween(towPose, towFootprint, towSweep.TowedNoseFirst, path[i].Pose, taxierFootprint);
-                if (clearanceFt < floorFt)
-                {
-                    return i;
-                }
-            }
-        }
-
-        return null;
+        var taxierSize = GroundOutlineSize.Of(AircraftFootprint.FromType(taxier.AircraftType), towedNoseFirst: false);
+        var towSize = GroundOutlineSize.Of(AircraftFootprint.FromType(tow.AircraftType), towSweep.TowedNoseFirst);
+        return GroundOutlineSweep
+            .PathCrossPoses(new PathCrossMover(path, taxierSize, PathCrossFloor.PairBuffer, Frame: null), towSweep.Poses, towSize)
+            .Foul?.SampleIndex;
     }
 
     /// <summary>

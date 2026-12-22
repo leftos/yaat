@@ -218,14 +218,9 @@ public class Yaat3900D2PushStallTests(ITestOutputHelper output)
         double fromFt = denseAlongFt - (TugPathSamples.SpacingFt / 2.0);
         double toFt = denseAlongFt + (TugPathSamples.SpacingFt / 2.0);
         List<(PushbackPose Pose, double AlongFt)> path = [(start, 0.0), (PoseAlong(samples, fromFt), fromFt), (PoseAlong(samples, toFt), toFt)];
-        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(
-            path,
-            start,
-            rowClearanceFt: null,
-            frame,
-            moverSize,
-            parked.Position,
-            parked.TrueHeading.Degrees,
+        GroundOutlineSweepResult swept = GroundOutlineSweep.PathCrossPoses(
+            new PathCrossMover(path, moverSize, PathCrossFloor.Anchored(start, rowClearanceFt: null), frame),
+            [new PushbackPose(parked.Position, parked.TrueHeading.Degrees)],
             neighbourSize
         );
         output.WriteLine(

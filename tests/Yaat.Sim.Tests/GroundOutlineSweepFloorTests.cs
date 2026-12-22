@@ -141,7 +141,11 @@ public class GroundOutlineSweepFloorTests
             (new PushbackPose(Field, endNoseDeg), chordFt),
         ];
 
-        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(path, farStart, null, frame, moverSize, neighbourAt, 0.0, neighbourSize);
+        GroundOutlineSweepResult swept = GroundOutlineSweep.PathCrossPoses(
+            new PathCrossMover(path, moverSize, PathCrossFloor.Anchored(farStart, null), frame),
+            [new PushbackPose(neighbourAt, 0.0)],
+            neighbourSize
+        );
 
         Assert.Equal(floorFt, swept.FloorFt, 9);
         Assert.True(ClearanceAt(neighbourAt, nearestNoseDeg) < floorFt, "test setup: the chord's middle is not under the floor");
@@ -171,7 +175,11 @@ public class GroundOutlineSweepFloorTests
         List<(PushbackPose Pose, double AlongFt)> path = [(pose, 0.0), (pose, double.PositiveInfinity)];
 
         InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() =>
-            GroundOutlineSweep.Sweep(path, pose, null, frame, moverSize, Abeam(), 0.0, neighbourSize)
+            GroundOutlineSweep.PathCrossPoses(
+                new PathCrossMover(path, moverSize, PathCrossFloor.Anchored(pose, null), frame),
+                [new PushbackPose(Abeam(), 0.0)],
+                neighbourSize
+            )
         );
 
         Assert.Contains("sample 1", thrown.Message, StringComparison.Ordinal);
@@ -191,7 +199,11 @@ public class GroundOutlineSweepFloorTests
         var start = new PushbackPose(Field, 0.0);
         List<(PushbackPose Pose, double AlongFt)> path = [(start, 0.0), (new PushbackPose(Field, double.NaN), 10.0)];
 
-        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(path, start, null, frame, moverSize, Abeam(), 0.0, neighbourSize);
+        GroundOutlineSweepResult swept = GroundOutlineSweep.PathCrossPoses(
+            new PathCrossMover(path, moverSize, PathCrossFloor.Anchored(start, null), frame),
+            [new PushbackPose(Abeam(), 0.0)],
+            neighbourSize
+        );
 
         Assert.NotNull(swept.Foul);
         Assert.Equal(1, swept.Foul.Value.SampleIndex);
@@ -205,6 +217,10 @@ public class GroundOutlineSweepFloorTests
         var frame = new GroundOutlineFrame(Field);
         var moverSize = GroundOutlineSize.Of(AircraftFootprint.FromType(moverType), towedNoseFirst: false);
         var neighbourSize = GroundOutlineSize.Of(AircraftFootprint.FromType(neighbourType), towedNoseFirst: false);
-        return GroundOutlineSweep.Sweep([(startPose, 0.0)], startPose, null, frame, moverSize, Abeam(), 0.0, neighbourSize);
+        return GroundOutlineSweep.PathCrossPoses(
+            new PathCrossMover([(startPose, 0.0)], moverSize, PathCrossFloor.Anchored(startPose, null), frame),
+            [new PushbackPose(Abeam(), 0.0)],
+            neighbourSize
+        );
     }
 }
