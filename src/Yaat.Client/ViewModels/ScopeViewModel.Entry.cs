@@ -1490,6 +1490,8 @@ public sealed partial class ScopeViewModel
             return KeyError("MAP UNAVAILABLE", entry);
         }
 
+        // CRC clears every filter on a map request, the current GeoMap's included.
+        EramActiveFilters = 0;
         SetEramGeoMap(match.Id);
         return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["MAP REQUEST", match.Name]);
     }

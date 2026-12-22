@@ -53,6 +53,25 @@ public class ScopePrefSetTests
     }
 
     [Fact]
+    public void EramMapFilters_AreSavedAsEramMapFilters_AndNullOnesAreLeftOut()
+    {
+        string json = JsonSerializer.Serialize(FullSet() with { EramMapFilters = [2, 21] }, ScopePrefSet.JsonOptions);
+        string without = JsonSerializer.Serialize(FullSet() with { EramMapFilters = null }, ScopePrefSet.JsonOptions);
+
+        Assert.Equal([2, 21], JsonDocument.Parse(json).RootElement.GetProperty("eramMapFilters").EnumerateArray().Select(e => e.GetInt32()));
+        Assert.Equal([2, 21], RoundTrip(FullSet() with { EramMapFilters = [2, 21] }).EramMapFilters);
+        Assert.False(JsonDocument.Parse(without).RootElement.TryGetProperty("eramMapFilters", out _));
+    }
+
+    [Fact]
+    public void MissingEramMapFilters_LoadsAsNull()
+    {
+        ScopePrefSet loaded = RoundTrip(FullSet() with { EramMapFilters = null });
+
+        Assert.Null(loaded.EramMapFilters);
+    }
+
+    [Fact]
     public void MissingEramGeoMap_LoadsAsNull()
     {
         const string json = """

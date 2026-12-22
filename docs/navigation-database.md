@@ -56,8 +56,8 @@ tightly coupled: `RouteExpander` reads SID/STAR/airway data straight out of a `N
 | `src/Yaat.Sim/Data/RadialConversion.cs` | Magnetic ↔ true radial at an anchor with its declination of record (ToTrue, ToMagnetic, Declination); shared by FrdResolver and NavigationCommandHandler.RadialToTrue |
 | `src/Yaat.Sim/Data/LatLonParser.cs` | ERAM DDMM/DDDMM lat-long strings (//4220N/7110W) → lat/lon (CRR group locations) |
 | `src/Yaat.Sim/Data/VideoMapMetadata.cs` | Video map metadata model |
-| `src/Yaat.Sim/Data/VideoMapData.cs` | Video map data structures (lines, labels, filters) |
-| `src/Yaat.Sim/Data/VideoMapParser.cs` | GeoJSON → VideoMapData |
+| `src/Yaat.Sim/Data/VideoMapData.cs` | Video map data structures (lines, labels, filters); `VideoMapLine` carries its ERAM filter mask and BCG, `IsShownBy` the filter rule |
+| `src/Yaat.Sim/Data/VideoMapParser.cs` | GeoJSON → VideoMapData; each line takes its feature's `filters` and `bcg`, else the file's `isLineDefaults` features' |
 | `src/Yaat.Sim/Data/HttpFileCache.cs` | Shared vNAS download→disk cache: AlwaysRefetch (/api, no HEAD/Last-Modified) vs HeadLastModified (/Files) freshness, optional disk-TTL skip, network-failure fallback (reported as `HttpCacheResult.RefreshFailed`). Used by AirportLayoutDownloader, ArtccAirportResolver, ArtccConfigSource, ArtccConfigService (server), VideoMapService, TowerCabMapDownloader. |
 | `src/Yaat.Sim/Data/Vnas/VnasDataService.cs` | Downloads NavData protobuf + specs; serial-based cache; `VideoMapBaseUrl` is the config's tower-cab videomap base URL ("" when the config fetch failed), handed to `TowerCabMapDownloader` |
 | `src/Yaat.Sim/Data/Vnas/NavDataPathResolver.cs` | NavData.dat resolve: vNAS cache, download, bundled fallback; `PinToBundled` (tests) reads the committed file and manifest alone |

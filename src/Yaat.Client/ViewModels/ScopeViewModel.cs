@@ -76,8 +76,56 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     public EramGeoMapConfig? CurrentEramGeoMap
     {
         get => _currentEramGeoMap;
-        private set => SetProperty(ref _currentEramGeoMap, value);
+        private set
+        {
+            if (SetProperty(ref _currentEramGeoMap, value))
+            {
+                OnPropertyChanged(nameof(EramDrawFilters));
+            }
+        }
     }
+
+    /// <summary>The highest ERAM GeoMap filter number a Scope can turn on; filter 0 has no button and always draws.</summary>
+    internal const int MaxEramFilter = 40;
+
+    /// <summary>Every ERAM GeoMap filter a Scope can turn on, 1 to <see cref="MaxEramFilter"/>, one bit per filter number.</summary>
+    private const ulong AllEramFilters = ((1UL << (MaxEramFilter + 1)) - 1) & ~1UL;
+
+    private ulong _eramActiveFilters;
+
+    /// <summary>
+    /// The ERAM GeoMap filters that are on, one bit per filter number (bits 1 to 40 only), for the Scope as a whole rather
+    /// than per GeoMap: none on a fresh Scope, so only filter 0 draws. MR clears them, a pref set sets the ones it saved.
+    /// </summary>
+    public ulong EramActiveFilters
+    {
+        get => _eramActiveFilters;
+        private set
+        {
+            if (SetProperty(ref _eramActiveFilters, value & AllEramFilters))
+            {
+                OnPropertyChanged(nameof(EramDrawFilters));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The filters the drawn video maps' lines are tested against: <see cref="EramActiveFilters"/> while the Scope shows an
+    /// ERAM GeoMap (<see cref="ShowsEramGeoMap"/>), else null, and every line draws (STARS, Mixed, ERAM with no GeoMap).
+    /// </summary>
+    public ulong? EramDrawFilters => ShowsEramGeoMap ? EramActiveFilters : null;
+
+    /// <summary>Turns ERAM GeoMap filter <paramref name="filter"/> (1 to 40) on when it is off, off when it is on.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="filter"/> is outside 1 to 40.</exception>
+    internal void ToggleEramFilter(int filter)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(filter, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(filter, MaxEramFilter);
+        EramActiveFilters ^= 1UL << filter;
+    }
+
+    /// <summary>Whether ERAM GeoMap filter <paramref name="filter"/> is on; false for a number outside 1 to 40.</summary>
+    internal bool IsEramFilterOn(int filter) => (filter is >= 1 and <= MaxEramFilter) && ((EramActiveFilters & (1UL << filter)) != 0);
 
     /// <summary>
     /// Chooses the ERAM GeoMap by id (null for the first) and redraws; an id the map source's GeoMaps lack resolves to the

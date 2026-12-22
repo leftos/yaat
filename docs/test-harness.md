@@ -87,6 +87,8 @@ Files whose stem is not a plain 3–4 letter airport ID (`issue172-sfo`, `sfo-b1
 
 `TestData/TowerCabMaps/<id>.geojson` holds an airport's tower-cab videomap (`oak.geojson`, read by `TowerCabVideoMapTests`). It lives in a subfolder because several tests read every top-level `TestData/*.geojson` as a ground layout, which a videomap is not. The same script refreshes it (the ARTCC for each fixture is in its `TOWER_CAB_ARTCC`); a response that is not JSON or not a FeatureCollection prints why to stderr and keeps the fixture. `TestAirportGroundData` parses any airport that has a committed map here (OAK) on it, as the server parses it on the fetched map, so the hold-short bars sit on the painted lines (a malformed map throws rather than falling back to the unsnapped graph). `PinnedSfoGroundData` builds with `VideoMap: null`. A test that needs the raw unsnapped positions parses with a null map itself (`RunwayPaintSnapTests.ParseOak(map: null, FilletMode.Standard)`).
 
+`TestData/VideoMaps/ZOA/<id>.geojson` holds ZOA ERAM GeoMap video-map files, named by video-map id and read by `VideoMapParserFilterTests`; no script refreshes them.
+
 **NavData and CIFP are both required.** `ModuleInit` throws if the pinned copy cannot be resolved. `YAAT_SKIP_CIFP_DOWNLOAD` and `YAAT_SKIP_NAVDATA_DOWNLOAD` still govern the production resolvers, but a pinned test resolve never downloads, so they change nothing in a test run.
 
 ### The decompressed CIFP file

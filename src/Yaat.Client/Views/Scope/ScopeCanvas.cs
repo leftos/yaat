@@ -230,6 +230,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         defaultValue: new HashSet<string>(StringComparer.Ordinal)
     );
 
+    /// <summary>
+    /// The ERAM GeoMap filters the video maps' lines are drawn by (<c>ScopeViewModel.EramDrawFilters</c>); null draws every
+    /// line. Read on the UI thread into the render snapshot.
+    /// </summary>
+    public static readonly StyledProperty<ulong?> EramDrawFiltersProperty = AvaloniaProperty.Register<ScopeCanvas, ulong?>(nameof(EramDrawFilters));
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -522,6 +528,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     /// <summary>Video maps to draw.</summary>
     public IReadOnlyList<VideoMapData> VideoMaps { get; set; } = [];
 
+    /// <summary>The ERAM GeoMap filters the video maps' lines are drawn by; null draws every line.</summary>
+    public ulong? EramDrawFilters
+    {
+        get => GetValue(EramDrawFiltersProperty);
+        set => SetValue(EramDrawFiltersProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -700,6 +713,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             Overlays: CollectOverlays(frame)
         )
         {
+            MapDrawFilters = EramDrawFilters,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
             EramStrikePx = RealisticText(ScopeTemplates.EramId)?.StrikePx,
         };
@@ -869,6 +883,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         RangeBearingLinesProperty,
         MeasureAnchorProperty,
         MinSepProperty,
+        EramDrawFiltersProperty,
     ];
 
     /// <summary>The properties that move the scope's centre.</summary>

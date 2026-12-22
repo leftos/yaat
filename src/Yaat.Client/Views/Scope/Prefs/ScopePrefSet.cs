@@ -78,6 +78,13 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? EramGeoMap { get; init; }
 
+    /// <summary>
+    /// The ERAM GeoMap filters that were on (1 to 40, ascending), or null when none was; a null list is left out of the file,
+    /// and a file without one turns every filter off. Numbers outside 1 to 40 are ignored on load.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? EramMapFilters { get; init; }
+
     /// <summary>The classic bar's button names; empty when the Scope showed the STARS or ERAM bar.</summary>
     public IReadOnlyList<string> Toolbar { get; init; } = [];
 

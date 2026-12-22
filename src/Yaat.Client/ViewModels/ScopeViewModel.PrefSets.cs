@@ -120,6 +120,7 @@ public sealed partial class ScopeViewModel
             ViewPlaces = [.. _allViews.Select(CaptureViewPlace)],
             RundownOrigin = (RundownOrigin == DefaultRundownOrigin) ? null : new ScopePrefPoint(RundownOrigin.X, RundownOrigin.Y),
             EramGeoMap = CurrentEramGeoMap?.Id,
+            EramMapFilters = CaptureEramMapFilters(),
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
@@ -167,8 +168,16 @@ public sealed partial class ScopeViewModel
         ApplyRundownOrigin(set.RundownOrigin);
         ApplyMapTools(set.MapTools);
         SetEramGeoMap(set.EramGeoMap);
+        ApplyEramMapFilters(set.EramMapFilters);
         return hold ? 0 : ApplySeededParts(set);
     }
+
+    // The ERAM GeoMap filters that are on, ascending, or null when none is.
+    private List<int>? CaptureEramMapFilters() => (EramActiveFilters == 0) ? null : [.. Enumerable.Range(1, MaxEramFilter).Where(IsEramFilterOn)];
+
+    // Turns on exactly the saved filters (none for null), ignoring numbers outside 1 to 40.
+    private void ApplyEramMapFilters(IReadOnlyList<int>? filters) =>
+        EramActiveFilters = (filters ?? []).Where(n => n is >= 1 and <= MaxEramFilter).Aggregate(0UL, (mask, n) => mask | (1UL << n));
 
     /// <summary>Applies the parts of <paramref name="set"/> a seed overwrites: its range, centre and maps.</summary>
     /// <returns>The number of the set's maps this scope lacks.</returns>
@@ -290,6 +299,7 @@ public sealed partial class ScopeViewModel
         ActivePrefSet = null;
         ClearMaps();
         SetEramGeoMap(null);
+        EramActiveFilters = 0;
         RangeNm = DefaultRangeNm;
         if (IsCentre(Main.ScopeMaps.CenterLat, Main.ScopeMaps.CenterLon))
         {

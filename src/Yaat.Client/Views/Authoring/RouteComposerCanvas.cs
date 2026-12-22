@@ -477,7 +477,7 @@ public sealed class RouteComposerCanvas : MapCanvasBase, IDisposable
             }
 
             canvas.Clear(new SKColor(0x12, 0x14, 0x18));
-            _maps.Render(canvas, viewport, frame.Maps, NoBrightness);
+            _maps.Render(canvas, viewport, frame.Maps, NoBrightness, drawFilters: null);
             RouteComposerLayout layout = frame.Scene.Layout(viewport);
             DrawFixes(canvas, layout);
             DrawRoute(canvas, layout, frame.RouteColor);

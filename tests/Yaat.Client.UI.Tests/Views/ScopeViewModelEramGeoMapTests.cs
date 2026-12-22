@@ -222,4 +222,121 @@ public class ScopeViewModelEramGeoMapTests
 
         Assert.Equal(["m2", "m10"], Drawn(scope));
     }
+
+    [AvaloniaFact]
+    public void ToggleEramFilter_TwiceLeavesItOff()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+
+        scope.ToggleEramFilter(3);
+        Assert.Equal(1UL << 3, scope.EramActiveFilters);
+        Assert.True(scope.IsEramFilterOn(3));
+
+        scope.ToggleEramFilter(3);
+        Assert.Equal(0UL, scope.EramActiveFilters);
+        Assert.False(scope.IsEramFilterOn(3));
+    }
+
+    [AvaloniaFact]
+    public void ToggleEramFilter_OutsideOneToForty_Throws()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.ToggleEramFilter(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scope.ToggleEramFilter(41));
+    }
+
+    [AvaloniaFact]
+    public void EramDrawFilters_IsNullUnderStarsAndMixed_AndTheActiveFiltersUnderEramWithAGeoMap()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ToggleEramFilter(2);
+        var changed = new List<string?>();
+        scope.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Null(scope.EramDrawFilters);
+
+        scope.ProfileKind = ScopeProfileKind.Mixed;
+        Assert.Null(scope.EramDrawFilters);
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        Assert.Equal(scope.EramActiveFilters, scope.EramDrawFilters);
+        Assert.Equal(1UL << 2, scope.EramDrawFilters);
+        Assert.Contains(nameof(ScopeViewModel.EramDrawFilters), changed);
+
+        changed.Clear();
+        scope.ToggleEramFilter(5);
+        Assert.Equal((1UL << 2) | (1UL << 5), scope.EramDrawFilters);
+        Assert.Contains(nameof(ScopeViewModel.EramDrawFilters), changed);
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_WritesTheOnFiltersAscending_AndLeavesTheKeyOutWithNoneOn()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+
+        string none = JsonSerializer.Serialize(scope.CapturePrefSet("ENROUTE"), ScopePrefSet.JsonOptions);
+        scope.ToggleEramFilter(21);
+        scope.ToggleEramFilter(2);
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions));
+
+        Assert.Equal([2, 21], set.EramMapFilters);
+        Assert.Equal([2, 21], json.RootElement.GetProperty("eramMapFilters").EnumerateArray().Select(e => e.GetInt32()));
+        Assert.False(JsonDocument.Parse(none).RootElement.TryGetProperty("eramMapFilters", out _));
+    }
+
+    [AvaloniaFact]
+    public void AppliedSet_TurnsOnExactlyItsFilters_AndOneWithoutThemTurnsAllOff()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+        scope.ToggleEramFilter(7);
+
+        scope.ApplyPrefSet(set with { EramMapFilters = [2, 21] });
+        Assert.Equal((1UL << 2) | (1UL << 21), scope.EramActiveFilters);
+
+        scope.ApplyPrefSet(set with { EramMapFilters = null });
+        Assert.Equal(0UL, scope.EramActiveFilters);
+    }
+
+    [AvaloniaFact]
+    public void ResetToDefaults_ClearsTheFilters()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        scope.ToggleEramFilter(4);
+
+        scope.SetSettingsKey(null);
+
+        Assert.Equal(0UL, scope.EramActiveFilters);
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_WhileASetIsHeldForTheSeed_CarriesTheHeldSetsFilters()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        Assert.True(scope.IsWaitingForMapSource);
+
+        scope.ApplyPrefSet(scope.CapturePrefSet("ENROUTE") with { EramMapFilters = [3] });
+
+        Assert.Equal([3], scope.CapturePrefSet("ENROUTE").EramMapFilters);
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_WhileASetIsHeldForTheSeed_CarriesTheLiveFilters()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        Assert.True(scope.IsWaitingForMapSource);
+
+        scope.ApplyPrefSet(scope.CapturePrefSet("ENROUTE") with { EramMapFilters = [2] });
+        scope.ToggleEramFilter(5);
+
+        Assert.Equal([2, 5], scope.CapturePrefSet("ENROUTE").EramMapFilters);
+    }
 }

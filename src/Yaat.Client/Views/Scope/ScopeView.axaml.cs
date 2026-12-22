@@ -276,7 +276,15 @@ public partial class ScopeView : UserControl
     // The maps arrive later, at each seed from the Scope's map source.
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if ((sender is ScopeViewModel vm) && (e.PropertyName is nameof(ScopeViewModel.VideoMaps) or nameof(ScopeViewModel.BrightnessLookup)))
+        if (
+            (sender is ScopeViewModel vm)
+            && (
+                e.PropertyName
+                is nameof(ScopeViewModel.VideoMaps)
+                    or nameof(ScopeViewModel.BrightnessLookup)
+                    or nameof(ScopeViewModel.EramDrawFilters)
+            )
+        )
         {
             PushMaps(vm);
         }
@@ -286,6 +294,7 @@ public partial class ScopeView : UserControl
     {
         Canvas.VideoMaps = vm.VideoMaps;
         Canvas.BrightnessLookup = vm.BrightnessLookup;
+        Canvas.EramDrawFilters = vm.EramDrawFilters;
         Canvas.MarkDirty();
     }
 

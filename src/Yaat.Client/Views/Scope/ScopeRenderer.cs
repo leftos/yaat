@@ -1014,6 +1014,12 @@ public sealed record ScopeRenderSnapshot(
     /// <summary>The Terminus strike STARS-owned tracks' text draws at when the STARS text is realistic; null draws it compact.</summary>
     public int? StarsStrikePx { get; init; }
 
+    /// <summary>
+    /// The ERAM GeoMap filters the video maps' lines are tested against (<c>ScopeViewModel.EramDrawFilters</c>); null draws
+    /// every line.
+    /// </summary>
+    public ulong? MapDrawFilters { get; init; }
+
     /// <summary>The Terminus strike ERAM-owned tracks' text draws at when the ERAM text is realistic; null draws it compact.</summary>
     public int? EramStrikePx { get; init; }
 }
@@ -1279,7 +1285,7 @@ public sealed partial class ScopeRenderer : IDisposable
         canvas.Clear(SKColors.Black);
         _videoMapRenderer.BrightnessA = snapshot.Brightness.MapA / 100f;
         _videoMapRenderer.BrightnessB = snapshot.Brightness.MapB / 100f;
-        _videoMapRenderer.Render(canvas, vp, snapshot.VideoMaps, snapshot.BrightnessLookup);
+        _videoMapRenderer.Render(canvas, vp, snapshot.VideoMaps, snapshot.BrightnessLookup, snapshot.MapDrawFilters);
         DrawMapToolsUnder(canvas, snapshot, vp);
 
         foreach (ScopeTrack track in snapshot.Frame.Tracks)

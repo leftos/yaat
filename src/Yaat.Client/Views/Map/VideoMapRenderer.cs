@@ -39,7 +39,17 @@ public sealed class VideoMapRenderer : IDisposable
     public float BrightnessA { get; set; } = 1.0f;
     public float BrightnessB { get; set; } = 0.6f;
 
-    public void Render(SKCanvas canvas, MapViewport vp, IReadOnlyList<VideoMapData> maps, IReadOnlyDictionary<string, string> brightnessLookup)
+    /// <summary>
+    /// Draws <paramref name="maps"/>' lines, each map in its brightness category's paint. With <paramref name="drawFilters"/>
+    /// null every line draws; otherwise only the lines <see cref="VideoMapLine.IsShownBy"/> those ERAM filters.
+    /// </summary>
+    public void Render(
+        SKCanvas canvas,
+        MapViewport vp,
+        IReadOnlyList<VideoMapData> maps,
+        IReadOnlyDictionary<string, string> brightnessLookup,
+        ulong? drawFilters
+    )
     {
         MapLineStyle.Apply(_strokePaints, MapLineStyle.GetScale(canvas));
 
@@ -53,24 +63,31 @@ public sealed class VideoMapRenderer : IDisposable
 
             foreach (VideoMapLine line in map.Lines)
             {
-                if (line.Points.Count < 2)
+                if (Draws(line, drawFilters))
                 {
-                    continue;
+                    DrawLine(canvas, vp, line, paint);
                 }
-
-                using var path = new SKPath();
-                (float sx, float sy) = vp.LatLonToScreen(line.Points[0].Lat, line.Points[0].Lon);
-                path.MoveTo(sx, sy);
-
-                for (int i = 1; i < line.Points.Count; i++)
-                {
-                    (sx, sy) = vp.LatLonToScreen(line.Points[i].Lat, line.Points[i].Lon);
-                    path.LineTo(sx, sy);
-                }
-
-                canvas.DrawPath(path, paint);
             }
         }
+    }
+
+    // Whether the line has a segment to draw and, with ERAM filters given, is shown by them.
+    private static bool Draws(VideoMapLine line, ulong? drawFilters) =>
+        (line.Points.Count >= 2) && ((drawFilters is not { } active) || line.IsShownBy(active));
+
+    private static void DrawLine(SKCanvas canvas, MapViewport vp, VideoMapLine line, SKPaint paint)
+    {
+        using var path = new SKPath();
+        (float sx, float sy) = vp.LatLonToScreen(line.Points[0].Lat, line.Points[0].Lon);
+        path.MoveTo(sx, sy);
+
+        for (int i = 1; i < line.Points.Count; i++)
+        {
+            (sx, sy) = vp.LatLonToScreen(line.Points[i].Lat, line.Points[i].Lon);
+            path.LineTo(sx, sy);
+        }
+
+        canvas.DrawPath(path, paint);
     }
 
     public void Dispose()

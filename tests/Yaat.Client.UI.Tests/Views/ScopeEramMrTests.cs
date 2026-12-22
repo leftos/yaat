@@ -116,4 +116,30 @@ public class ScopeEramMrTests
         AssertAnswer(await RunAsync(scope, "MR ZOALOW"), ScopeResponseKind.Accept, "ACCEPT", "MAP REQUEST", "ZOALOW");
         Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
     }
+
+    [AvaloniaFact]
+    public async Task MrToTheCurrentGeoMap_ClearsTheFilters()
+    {
+        using ScopeViewModel scope = Open(withGeoMaps: true, ScopeProfileKind.Eram);
+        scope.ToggleEramFilter(1);
+        scope.ToggleEramFilter(5);
+
+        await RunAsync(scope, "MR ZOAHI");
+
+        Assert.Equal("ZOAHI", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(0UL, scope.EramActiveFilters);
+    }
+
+    [AvaloniaFact]
+    public async Task MrToAnotherGeoMap_ClearsTheFilters()
+    {
+        using ScopeViewModel scope = Open(withGeoMaps: true, ScopeProfileKind.Eram);
+        scope.ToggleEramFilter(1);
+        scope.ToggleEramFilter(5);
+
+        await RunAsync(scope, "MR ZOALOW");
+
+        Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(0UL, scope.EramActiveFilters);
+    }
 }

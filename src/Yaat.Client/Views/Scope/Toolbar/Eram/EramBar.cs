@@ -501,11 +501,29 @@ public sealed class EramBar : UserControl
 
     private void OnPress(object? sender, EramButtonEventArgs e)
     {
-        if ((_viewModel is { } viewModel) && (PressTarget(e.Type, e.Key, viewModel) is { } target))
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (GeoMapFilterOf(e.Type, viewModel) is { } filter)
+        {
+            viewModel.ToggleEramFilter(filter);
+            return;
+        }
+
+        if (PressTarget(e.Type, e.Key, viewModel) is { } target)
         {
             viewModel.Press(target);
         }
     }
+
+    /// <summary>
+    /// The ERAM GeoMap filter number (1 to 40) a GEOMAP filter cell of <paramref name="type"/> toggles while the Scope shows
+    /// a GeoMap; null for any other button, and for a filter cell with no GeoMap shown, which presses its STARS map toggle.
+    /// </summary>
+    private static int? GeoMapFilterOf(EramButtonType type, ScopeViewModel viewModel) =>
+        (viewModel.ShowsEramGeoMap && (type is >= EramButtonType.Filter1 and <= EramButtonType.Filter40)) ? type - EramButtonType.Filter1 + 1 : null;
 
     private void OnIncDec(object? sender, EramButtonEventArgs e)
     {
@@ -590,7 +608,11 @@ public sealed class EramBar : UserControl
 
         foreach (EramToolbarButton button in Toolbar.AllButtons)
         {
-            if (PressTarget(button.Type, button.Key, viewModel) is { } target)
+            if (GeoMapFilterOf(button.Type, viewModel) is { } filter)
+            {
+                button.IsOn = viewModel.IsEramFilterOn(filter);
+            }
+            else if (PressTarget(button.Type, button.Key, viewModel) is { } target)
             {
                 button.IsOn = viewModel.IsActive(target);
             }

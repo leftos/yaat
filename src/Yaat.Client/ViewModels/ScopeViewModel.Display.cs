@@ -260,6 +260,9 @@ public sealed partial class ScopeViewModel
                 ? CachedMaps(geoMap.VideoMapIds)
                 : CachedMaps(MapToggles.Where(t => t.IsOn).OrderBy(t => t.StarsId).Select(t => t.MapId));
         OnPropertyChanged(nameof(MapToggles));
+
+        // A profile switch changes whether the GeoMap's filters apply.
+        OnPropertyChanged(nameof(EramDrawFilters));
     }
 
     // The cached maps of mapIds in their order, skipping any the cache lacks.

@@ -1273,11 +1273,15 @@ When the Radar is narrower than the toolbar (about 1064 DIP), the toolbar scroll
 
 ![The Radar under the ERAM profile with the Master Toolbar's YAAT menu open](docs/user-guide/img/radar-bar-eram.png)
 
-**ERAM GeoMaps.** On a centre position whose ERAM facility has GeoMaps, the ERAM profile draws one GeoMap at a time instead of the STARS video maps, the first in the facility's order until you pick another. GEOMAP shows the current GeoMap's two label lines (`ZOAHI` / `MAP` at ZOA), and its menu holds that GeoMap's filter buttons; pressing one does nothing yet. With no GeoMaps the button reads GEOMAP and its menu toggles the STARS maps.
+**ERAM GeoMaps.** On a centre position whose ERAM facility has GeoMaps, the ERAM profile draws one GeoMap at a time instead of the STARS video maps, the first in the facility's order until you pick another. GEOMAP shows the current GeoMap's two label lines (`ZOAHI` / `MAP` at ZOA), and its menu holds that GeoMap's filter buttons. With no GeoMaps the button reads GEOMAP and its menu toggles the STARS maps.
 
-Type `MR` on the Radar to list the GeoMaps (`AVAILABLE GEOMAPS: …`) and `MR <name>` (any letter case) to switch, answered `ACCEPT`, `MAP REQUEST` and the name. A name the facility lacks answers `MAP UNAVAILABLE` (as does `MR <name>` with no GeoMaps), bare `MR` with none `NO MAPS DEFINED`, and more than one word after `MR` `MESSAGE TOO LONG`. The Radar answers `MR` itself, sending nothing to the server. On Mixed it picks the GeoMap, which only the ERAM profile draws.
+**GeoMap filters.** A press on one of the GeoMap menu's filter cells (1 to 40, blank ones included) turns that filter on or off, and the cell shows which it is. The GeoMap draws only the lines in filter 0 and in the filters that are on; a line in no filter is never drawn. Every filter is off on a Radar with no saved state.
 
-While the ERAM profile shows a GeoMap, `.scope map` changes nothing and answers `ERAM shows GeoMaps: use MR`. The STARS and Mixed profiles draw the STARS maps as before. The GeoMap choice is kept in pref sets and the Radar's saved state.
+Type `MR` on the Radar to list the GeoMaps (`AVAILABLE GEOMAPS: …`) and `MR <name>` (any letter case) to switch, answered `ACCEPT`, `MAP REQUEST` and the name; it turns every filter off, even when `<name>` is the GeoMap already shown.
+
+A name the facility lacks answers `MAP UNAVAILABLE` (as does `MR <name>` with no GeoMaps), bare `MR` with none `NO MAPS DEFINED`, and more than one word after `MR` `MESSAGE TOO LONG`. The Radar answers `MR` itself, sending nothing to the server. On Mixed it picks the GeoMap, which only the ERAM profile draws.
+
+While the ERAM profile shows a GeoMap, `.scope map` changes nothing and answers `ERAM shows GeoMaps: use MR`. The STARS and Mixed profiles draw every line of the STARS maps, unfiltered. The GeoMap choice and the filters that are on are kept in pref sets and the Radar's saved state; loading a set turns on exactly its filters, none when it saved none.
 
 **Hiding the bar.** HIDE DCB, HIDE TOOLBAR, the classic bar's **HIDE** tile or `.scope bar hide` hides the bar, and the Radar grows up into its row. A SHOW tile in the bar's own style takes its place at the Radar's top-left: **SHOW DCB** under STARS, **SHOW TOOLBAR** under ERAM and **SHOW BAR** under Mixed. A press on it, or `.scope bar show`, brings the bar back. Pref sets keep whether the bar is hidden, so loading a set saved with the bar hidden hides it.
 
@@ -1386,7 +1390,7 @@ Brightness belongs to the Radar and is never sent to the server. It is kept in t
 
 **SAVE** saves the active set again from the Radar's current state. **SAVE AS** types `.scope pref saveas ` into the command box and focuses it, for you to add a name. **RENAME** types `.scope pref rename <ACTIVE> ` the same way, with the active set's name. **DELETE** deletes the active set. With no active set, RENAME and DELETE say `No pref set is active: use .scope pref saveas <name>`.
 
-A pref set is a named snapshot of the Radar: range, centre, profile, brightness (every BRITE group), whose tracks VECTOR draws on (OWN or ALL), TDM, the pilot lens's ON, PATH, QUEUE and CHECKIN switches, your pinned vector and history values, the DB settings (4TH LINE, DWELL, ATPA DIST, ALERT CONES, MONITOR CONES, CA RING, CHAR), the maps that are on, which views are open and and where each one sits.
+A pref set is a named snapshot of the Radar: range, centre, profile, brightness (every BRITE group), whose tracks VECTOR draws on (OWN or ALL), TDM, the pilot lens's ON, PATH, QUEUE and CHECKIN switches, your pinned vector and history values, the DB settings (4TH LINE, DWELL, ATPA DIST, ALERT CONES, MONITOR CONES, CA RING, CHAR), the maps that are on, the ERAM GeoMap and its filters that are on, which views are open and and where each one sits.
 
 It does not hold your dwell locks, the MVA tint, the selection or an open menu. A name is 1 to 16 characters of A-Z, 0-9, `-` and `_`; any letter case, shown in capitals. Windows device names such as CON, NUL and COM1 are refused. A set keeps the datablock setting too (a set saved before it existed loads with the default datablock), and loading it switches the room's datablock setting. A set an older version saved with the EuroScope profile or template loads as the STARS profile with the EuroScope datablock.
 

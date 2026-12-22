@@ -262,7 +262,7 @@ public class ScopeMapToolsRendererTests
         using (var renderer = new ScopeMapToolsRenderer())
         {
             canvas.Clear(SKColors.Black);
-            videoMaps.Render(canvas, vp, maps, maps.ToDictionary(m => m.MapId, _ => "A"));
+            videoMaps.Render(canvas, vp, maps, maps.ToDictionary(m => m.MapId, _ => "A"), drawFilters: null);
             renderer.DrawUnder(canvas, new ScopeOverlays { Markers = markers }, vp, ScopeBrightness.Default, eramLook: false);
             canvas.Flush();
         }

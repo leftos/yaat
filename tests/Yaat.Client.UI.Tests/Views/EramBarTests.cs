@@ -293,7 +293,7 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Geomap_WithAGeoMap_PressingAFilter_TogglesNoMap()
+    public async Task Geomap_WithAGeoMap_PressingAFilter_TurnsItsFilterOn()
     {
         await using Opened scope = await OpenWithGeoMapsAsync();
         bool[] on = [.. scope.Scope.MapToggles.Select(t => t.IsOn)];
@@ -304,6 +304,34 @@ public class EramBarTests : IDisposable
 
         Assert.Equal(on, scope.Scope.MapToggles.Select(t => t.IsOn));
         Assert.Same(drawn, scope.Scope.VideoMaps);
+        Assert.True(scope.Toolbar.Find(EramButtonType.Filter1)!.IsOn);
+        Assert.True(scope.Scope.IsEramFilterOn(1));
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAGeoMap_PressingFilter21_TurnsItOn()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.GeomapMenu);
+
+        scope.Click(EramButtonType.Filter21);
+
+        Assert.True(scope.Scope.IsEramFilterOn(21));
+        Assert.Equal(1UL << 21, scope.Scope.EramActiveFilters);
+        Assert.True(scope.Toolbar.Find(EramButtonType.Filter21)!.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAGeoMap_PressingAFilterTwice_TurnsItOff()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.GeomapMenu);
+
+        scope.Click(EramButtonType.Filter1);
+        scope.Click(EramButtonType.Filter1);
+
+        Assert.False(scope.Scope.IsEramFilterOn(1));
+        Assert.Equal(0UL, scope.Scope.EramActiveFilters);
         Assert.False(scope.Toolbar.Find(EramButtonType.Filter1)!.IsOn);
     }
 
