@@ -29,6 +29,15 @@ public class EramMenusTests
         (EramButtonType.WeatherMenu, 0, 2),
     ];
 
+    private static readonly (EramButtonType Type, int Row, int Column)[] Weather =
+    [
+        (EramButtonType.NexradStrata, 0, 0),
+        (EramButtonType.NexradIntensity, 0, 1),
+        (EramButtonType.LowIntensityWeather, 1, 0),
+        (EramButtonType.MediumIntensityWeather, 1, 1),
+        (EramButtonType.HighIntensityWeather, 1, 2),
+    ];
+
     private static readonly (EramButtonType Type, int Row, int Column)[] Brightness =
     [
         (EramButtonType.MapBrightnessMenu, 0, 0),
@@ -136,6 +145,7 @@ public class EramMenusTests
         EramButtonType.AsView,
         EramButtonType.CodeView,
         EramButtonType.WeatherMenu,
+        EramButtonType.NexradIntensity,
         EramButtonType.PairedTargetBrightness,
         EramButtonType.UnpairedTargetBrightness,
         EramButtonType.PairedTargetHistoryBrightness,
@@ -205,6 +215,13 @@ public class EramMenusTests
     public void AtcTools_IsCrcsTable() => Assert.Equal(AtcTools, Cells(EramMenus.AtcTools));
 
     [Fact]
+    public void Weather_IsCrcsTableAndLabels()
+    {
+        Assert.Equal(Weather, Cells(EramMenus.Weather));
+        Assert.Equal([("NX 000", "600"), ("NX LVL", ""), ("WX1", ""), ("WX2", ""), ("WX3", "")], EramMenus.Weather.Select(b => b.Lines));
+    }
+
+    [Fact]
     public void Brightness_IsCrcsTable() => Assert.Equal(Brightness, Cells(EramMenus.Brightness));
 
     [Fact]
@@ -225,6 +242,7 @@ public class EramMenusTests
 
     [Theory]
     [InlineData(EramButtonType.AtcToolsMenu)]
+    [InlineData(EramButtonType.WeatherMenu)]
     [InlineData(EramButtonType.BrightnessMenu)]
     [InlineData(EramButtonType.FontSizeMenu)]
     [InlineData(EramButtonType.DbFieldsMenu)]
@@ -357,7 +375,9 @@ public class EramMenusTests
     [Theory]
     [InlineData(EramButtonType.MapBrightnessMenu, EramButtonKind.Menu)]
     [InlineData(EramButtonType.CpdlcBrightnessMenu, EramButtonKind.Menu)]
-    [InlineData(EramButtonType.WeatherMenu, EramButtonKind.Toggle)]
+    [InlineData(EramButtonType.WeatherMenu, EramButtonKind.Menu)]
+    [InlineData(EramButtonType.NexradStrata, EramButtonKind.IncDec)]
+    [InlineData(EramButtonType.NexradIntensity, EramButtonKind.IncDec)]
     [InlineData(EramButtonType.FdbBrightness, EramButtonKind.IncDec)]
     [InlineData(EramButtonType.DwellBrightness, EramButtonKind.IncDec)]
     [InlineData(EramButtonType.MapBcg1, EramButtonKind.IncDec)]

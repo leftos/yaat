@@ -20,11 +20,11 @@ public enum EramButtonKind
 public static class EramButtonKindExtensions
 {
     /// <summary>
-    /// <paramref name="type"/>'s kind, as CRC's <c>ButtonFactory</c> builds it: its menu buttons open a menu, its brightness,
-    /// font-size, HISTORY, FDB LDR and VECTOR buttons go up and down, YAAT's HIDE TOOLBAR and SHOW TOOLBAR commands, and every type it names
-    /// nowhere falls through to its toggle button (RANGE, ALT LIM, a view, a radar filter or a DB field among them). Two
-    /// departures: ATC TOOLS' WX toggles, as YAAT has one weather display and no Weather menu, and CRC's press-and-hold
-    /// overrides (VRI, CODE, SPEED, DELAY FORMAT) command, as YAAT has no press-and-hold kind; the PREFSET items command. The
+    /// <paramref name="type"/>'s kind, as CRC's <c>ButtonFactory</c> builds it: its menu buttons open a menu (ATC TOOLS' WX its
+    /// Weather menu), its brightness, font-size, HISTORY, FDB LDR, VECTOR, NX 000/600 and NX LVL buttons go up and down, YAAT's
+    /// HIDE TOOLBAR and SHOW TOOLBAR commands, and every type it names nowhere falls through to its toggle button (RANGE, ALT
+    /// LIM, a view, a radar filter or a DB field among them). One departure: CRC's press-and-hold overrides (VRI, CODE, SPEED,
+    /// DELAY FORMAT) command, as YAAT has no press-and-hold kind; the PREFSET items command. The
     /// YAAT menu's own buttons take their classic counterpart's kind: its menus open a menu, OTHERS, AUTO, the profile and
     /// template picks, DCNF and OFF CNTR command, SIZE and the BRITE items go up and down, and the rest toggle.
     /// </summary>
@@ -46,7 +46,8 @@ public static class EramButtonKindExtensions
             or EramButtonType.SdSettingMenu
             or EramButtonType.ViewsMenu
             or EramButtonType.MapBrightnessMenu
-            or EramButtonType.CpdlcBrightnessMenu => EramButtonKind.Menu,
+            or EramButtonType.CpdlcBrightnessMenu
+            or EramButtonType.WeatherMenu => EramButtonKind.Menu,
             EramButtonType.HideToolbar
             or EramButtonType.ShowToolbar
             or EramButtonType.VriOverride
@@ -62,6 +63,7 @@ public static class EramButtonKindExtensions
             (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) or EramButtonType.NonAdsbBrightness => EramButtonKind.IncDec,
             >= EramButtonType.FdbFontSize and <= EramButtonType.FdbPortalFontSize => EramButtonKind.IncDec,
             EramButtonType.VectorLength or EramButtonType.HistoryFilter or EramButtonType.FdbLeaderLength => EramButtonKind.IncDec,
+            EramButtonType.NexradStrata or EramButtonType.NexradIntensity => EramButtonKind.IncDec,
             _ => EramButtonKind.Toggle,
         };
 }

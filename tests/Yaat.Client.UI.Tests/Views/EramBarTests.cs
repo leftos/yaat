@@ -714,7 +714,7 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task AtcToolsWx_TogglesWeather()
+    public async Task AtcToolsWx_OpensTheWeatherMenu_AndLeavesTheWeatherOverlay()
     {
         await using Opened scope = await OpenAsync();
         bool before = scope.Scope.ShowWeather;
@@ -722,8 +722,65 @@ public class EramBarTests : IDisposable
 
         scope.Click(EramButtonType.WeatherMenu);
 
-        Assert.Equal(!before, scope.Scope.ShowWeather);
-        Assert.Equal(!before, scope.Toolbar.Find(EramButtonType.WeatherMenu)!.IsOn);
+        Assert.Equal(EramButtonType.AtcToolsMenu, scope.Toolbar.OpenMenu);
+        Assert.Equal(EramButtonType.WeatherMenu, scope.Toolbar.OpenSubmenu);
+        Assert.Equal(before, scope.Scope.ShowWeather);
+    }
+
+    [AvaloniaFact]
+    public async Task NxLvl_Reads123_LeftStepsDownToOff_MiddleStepsBackTo123_StoppingAtEachLimit()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.AtcToolsMenu);
+        scope.Click(EramButtonType.WeatherMenu);
+        Assert.Equal(NexradPicture.DefaultLevels, scope.Scope.NexradLevels);
+        Assert.Equal(("NX LVL", "123"), LinesOf(scope, EramButtonType.NexradIntensity));
+
+        foreach (string label in new[] { "23", "3", "OFF", "OFF" })
+        {
+            scope.Click(EramButtonType.NexradIntensity, MouseButton.Left);
+            Assert.Equal(("NX LVL", label), LinesOf(scope, EramButtonType.NexradIntensity));
+        }
+
+        Assert.Equal(0, scope.Scope.NexradLevels);
+
+        foreach (string label in new[] { "3", "23", "123", "123" })
+        {
+            scope.Click(EramButtonType.NexradIntensity, MouseButton.Middle);
+            Assert.Equal(("NX LVL", label), LinesOf(scope, EramButtonType.NexradIntensity));
+        }
+
+        Assert.Equal(NexradPicture.MaxLevels, scope.Scope.NexradLevels);
+    }
+
+    [AvaloniaFact]
+    public async Task Weather_StrataAndWx1To3_AreDimmed_AndAPressChangesNothing()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.AtcToolsMenu);
+        scope.Click(EramButtonType.WeatherMenu);
+        int levels = scope.Scope.NexradLevels;
+        bool weather = scope.Scope.ShowWeather;
+
+        foreach (
+            EramButtonType type in new[]
+            {
+                EramButtonType.NexradStrata,
+                EramButtonType.LowIntensityWeather,
+                EramButtonType.MediumIntensityWeather,
+                EramButtonType.HighIntensityWeather,
+            }
+        )
+        {
+            EramToolbarButton button = scope.Toolbar.Find(type)!;
+            Assert.False(button.IsBuilt);
+            Assert.False(button.IsHitTestVisible);
+            scope.Click(type, MouseButton.Middle);
+        }
+
+        Assert.Equal(levels, scope.Scope.NexradLevels);
+        Assert.Equal(weather, scope.Scope.ShowWeather);
+        Assert.Equal(EramButtonType.WeatherMenu, scope.Toolbar.OpenSubmenu);
     }
 
     [AvaloniaFact]

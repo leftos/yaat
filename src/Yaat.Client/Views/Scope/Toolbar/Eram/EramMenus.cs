@@ -32,6 +32,16 @@ public static class EramMenus
     public static IReadOnlyList<EramMenuButton> AtcTools { get; } =
     [new(0, 0, EramButtonType.CrrFix), new(1, 1, EramButtonType.SpeedAdvisory), new(0, 2, EramButtonType.WeatherMenu)];
 
+    /// <summary>CRC's <c>WeatherMenu</c>.</summary>
+    public static IReadOnlyList<EramMenuButton> Weather { get; } =
+    [
+        new(0, 0, EramButtonType.NexradStrata),
+        new(0, 1, EramButtonType.NexradIntensity),
+        new(1, 0, EramButtonType.LowIntensityWeather),
+        new(1, 1, EramButtonType.MediumIntensityWeather),
+        new(1, 2, EramButtonType.HighIntensityWeather),
+    ];
+
     /// <summary>CRC's <c>BrightnessMenu</c>.</summary>
     public static IReadOnlyList<EramMenuButton> Brightness { get; } =
     [
@@ -183,7 +193,8 @@ public static class EramMenus
         );
 
     /// <summary>
-    /// The YAAT menu's DISPLAY: the classic DISPLAY tray but WX, which ATC TOOLS holds; two rows column by column.
+    /// The YAAT menu's DISPLAY: the classic DISPLAY tray but WX, as CRC's ERAM shows METARs only through WX REPORT (the METAR
+    /// overlay stays on ".scope wx"); two rows column by column.
     /// </summary>
     public static IReadOnlyList<EramMenuButton> YaatDisplay { get; } =
         TwoRows(EramButtonType.YaatDisplayFix, EramButtonType.YaatDisplayLock, EramButtonType.YaatDisplayDcnf, EramButtonType.YaatDisplayOffCntr);
@@ -224,6 +235,7 @@ public static class EramMenus
         menu switch
         {
             EramButtonType.AtcToolsMenu => AtcTools,
+            EramButtonType.WeatherMenu => Weather,
             EramButtonType.BrightnessMenu => Brightness,
             EramButtonType.FontSizeMenu => FontSize,
             EramButtonType.DbFieldsMenu => DbFields,

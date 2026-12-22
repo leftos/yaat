@@ -2482,7 +2482,7 @@ The reported observation reflects the conditions at the moment it was issued and
 
 **CRC's NEXRAD precipitation is real-world radar.** It shows when the room has no weather or live weather (including saved live weather, or any profile shaped like it: METARs and a surface wind layer at 0 ft). Loading any other weather profile or timeline clears it at once, and clearing the weather brings it back.
 
-The **Radar** draws the same precipitation under the ERAM profile, above the background and under the video maps: extreme cells solid cyan, heavy cells a cyan and black checker, moderate cells solid blue; light precipitation is not drawn. All three levels are always shown (there is no NX LVL button yet), and BRIGHT's **NEXRAD** cell sets their brightness. The STARS and Mixed profiles and the Ground View draw none.
+The **Radar** draws the same precipitation under the ERAM profile, above the background and under the video maps: extreme cells solid cyan, heavy cells a cyan and black checker, moderate cells solid blue; light precipitation is not drawn. **ATC TOOLS > WX** opens CRC's Weather menu, whose **NX LVL** picks the levels drawn: **123** (all three, the default), **23**, **3** or **OFF**; a middle click steps up, a left click steps down, stopping at each end. NX 000/600 and WX1 to WX3 are drawn dimmed: YAAT does not simulate them. BRIGHT's **NEXRAD** cell sets the brightness. Under ERAM the METAR weather lines have no bar button; `.scope wx` still toggles them. The STARS and Mixed profiles and the Ground View draw none.
 
 ### Loading Live Weather
 

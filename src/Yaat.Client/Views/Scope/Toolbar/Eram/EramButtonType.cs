@@ -128,8 +128,26 @@ public enum EramButtonType
     /// <summary>CRC's ATC TOOLS item SPEED ADVSRY; YAAT has no feature behind it yet.</summary>
     SpeedAdvisory,
 
-    /// <summary>CRC's ATC TOOLS item WX, which in YAAT toggles the Scope's one weather display rather than opening CRC's Weather menu.</summary>
+    /// <summary>CRC's ATC TOOLS item WX, which opens CRC's Weather menu.</summary>
     WeatherMenu,
+
+    /// <summary>CRC's Weather item NX 000/600, the NEXRAD strata; YAAT has no feature behind it yet.</summary>
+    NexradStrata,
+
+    /// <summary>
+    /// CRC's Weather item NX LVL, which steps the NEXRAD levels the Radar draws (<c>ScopeViewModel.NexradLevels</c>), shown as
+    /// OFF, 3, 23 or 123.
+    /// </summary>
+    NexradIntensity,
+
+    /// <summary>CRC's Weather item WX1, the low-intensity weather; YAAT has no feature behind it yet.</summary>
+    LowIntensityWeather,
+
+    /// <summary>CRC's Weather item WX2, the medium-intensity weather; YAAT has no feature behind it yet.</summary>
+    MediumIntensityWeather,
+
+    /// <summary>CRC's Weather item WX3, the high-intensity weather; YAAT has no feature behind it yet.</summary>
+    HighIntensityWeather,
 
     /// <summary>CRC's GeoMap filter 1 toggle, which YAAT gives the Scope's 1st map toggle.</summary>
     Filter1,
@@ -757,6 +775,11 @@ public static class EramButtonTypeExtensions
             EramButtonType.CrrFix => ("CRR", "FIX"),
             EramButtonType.SpeedAdvisory => ("SPEED", "ADVSRY"),
             EramButtonType.WeatherMenu => ("WX", ""),
+            EramButtonType.NexradStrata => ("NX 000", "600"),
+            EramButtonType.NexradIntensity => ("NX LVL", ""),
+            EramButtonType.LowIntensityWeather => ("WX1", ""),
+            EramButtonType.MediumIntensityWeather => ("WX2", ""),
+            EramButtonType.HighIntensityWeather => ("WX3", ""),
             EramButtonType.BackgroundBrightness => ("BCKGRD", ""),
             EramButtonType.CursorBrightness => ("CURSOR", ""),
             EramButtonType.TextBrightness => ("TEXT", ""),
@@ -889,7 +912,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.PrefsetMenu
             or EramButtonType.HideToolbar
             or EramButtonType.ShowToolbar => true,
-            EramButtonType.CrrView or EramButtonType.CaView or EramButtonType.WeatherMenu => true,
+            EramButtonType.CrrView or EramButtonType.CaView or EramButtonType.WeatherMenu or EramButtonType.NexradIntensity => true,
             EramButtonType.WxView or EramButtonType.AsView or EramButtonType.CodeView => true,
             EramButtonType.PairedTargetBrightness
             or EramButtonType.UnpairedTargetBrightness

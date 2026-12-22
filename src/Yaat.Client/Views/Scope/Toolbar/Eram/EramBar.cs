@@ -83,6 +83,7 @@ public sealed class EramBar : UserControl
         || (SpinnerOf(type) is not null)
         || (EramDisplayBcgOf(type) is not null)
         || (EramFontKindOf(type) is not null)
+        || (type == EramButtonType.NexradIntensity)
         || (PressIdOf(type) is not null);
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -271,7 +272,6 @@ public sealed class EramBar : UserControl
             EramButtonType.WxView => ScopeButtonId.ViewWxReport,
             EramButtonType.AsView => ScopeButtonId.ViewAltimSet,
             EramButtonType.CodeView => ScopeButtonId.ViewCode,
-            EramButtonType.WeatherMenu => ScopeButtonId.DisplayWx,
             EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => ScopeButtonId.Db4thLine,
             EramButtonType.SatCommDisplay => ScopeButtonId.DbSatComm,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ScopeButtonId.MapToggle,
@@ -396,14 +396,9 @@ public sealed class EramBar : UserControl
             return viewModel.EramBcgBrightnessOf(bcg).ToString(CultureInfo.InvariantCulture);
         }
 
-        if (EramDisplayBcgOf(type) is { } displayBcg)
+        if (EramDisplayValueOf(type, viewModel) is { } displayValue)
         {
-            return viewModel.EramBrightness[displayBcg].ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (EramFontKindOf(type) is { } kind)
-        {
-            return viewModel.EramFontSizes[kind].ToString(CultureInfo.InvariantCulture);
+            return displayValue;
         }
 
         // MAP A and MAP B keep their labels: the letter is their second line.
@@ -414,6 +409,38 @@ public sealed class EramBar : UserControl
 
         return viewModel.SpinnerValue(Classic(id));
     }
+
+    /// <summary>
+    /// The value an ERAM display button the bar steps on its own shows: a BRIGHT cell's brightness, a FONT size, NX LVL's
+    /// levels; null for any other button.
+    /// </summary>
+    private static string? EramDisplayValueOf(EramButtonType type, ScopeViewModel viewModel)
+    {
+        if (EramDisplayBcgOf(type) is { } displayBcg)
+        {
+            return viewModel.EramBrightness[displayBcg].ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (EramFontKindOf(type) is { } kind)
+        {
+            return viewModel.EramFontSizes[kind].ToString(CultureInfo.InvariantCulture);
+        }
+
+        return (type == EramButtonType.NexradIntensity) ? NexradLevelsLabel(viewModel.NexradLevels) : null;
+    }
+
+    /// <summary>
+    /// NX LVL's label for <paramref name="levels"/>, as CRC's <c>GetNexradLevelsLabel</c>: the NEXRAD levels drawn, OFF for
+    /// none, 3 for the extreme cells alone, 23 with the heavy, 123 with the moderate.
+    /// </summary>
+    private static string NexradLevelsLabel(int levels) =>
+        levels switch
+        {
+            <= 0 => "OFF",
+            1 => "3",
+            2 => "23",
+            _ => "123",
+        };
 
     /// <summary>The buttons <paramref name="menu"/> holds: GeoMap's, MAP BRIGHT's and PREFSET's from the Scope, the rest from their tables.</summary>
     /// <remarks>Notes the map list or the set names it builds from, so a rebuild happens only when they change.</remarks>
@@ -716,6 +743,11 @@ public sealed class EramBar : UserControl
         else if (SpinnerOf(e.Type) is { } id)
         {
             viewModel.StepSpinner(id, e.Delta);
+        }
+        else if (e.Type == EramButtonType.NexradIntensity)
+        {
+            // CRC's NX LVL steps 0 to 3 and does nothing past either end.
+            viewModel.NexradLevels = Math.Clamp(viewModel.NexradLevels + e.Delta, 0, NexradPicture.MaxLevels);
         }
     }
 

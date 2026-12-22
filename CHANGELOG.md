@@ -21,6 +21,7 @@
 - CRC's NEXRAD precipitation now shows in rooms with live weather, and clears at once when an authored weather preset is loaded.
 - The ERAM Radar's WR, AR and codes-only QB entries fill the WX REPORT, ALTIM SET and CODE views, as in CRC.
 - The ERAM Radar's FONT menu sets the FDB, LDB and RDB text sizes on their own, as CRC does, instead of stepping the STARS character size.
+- The ERAM Radar's WX button opens CRC's Weather menu, whose NX LVL picks the NEXRAD levels drawn, instead of toggling the STARS weather lines.
 
 ## v0.22.1-beta [2026/12/21]
 
