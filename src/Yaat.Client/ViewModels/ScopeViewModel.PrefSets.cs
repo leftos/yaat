@@ -170,7 +170,7 @@ public sealed partial class ScopeViewModel
         ApplyMapTools(set.MapTools);
         SetEramGeoMap(set.EramGeoMap);
         ApplyEramMapFilters(set.EramMapFilters);
-        ApplyEramBcgBrightness(set.EramBcgBrightness);
+        ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
         return hold ? 0 : ApplySeededParts(set);
     }
 
@@ -186,14 +186,38 @@ public sealed partial class ScopeViewModel
         EramBcgBrightness.All(value => value == DefaultEramBcgBrightness) ? null : [.. EramBcgBrightness];
 
     // Sets the BCGs to the saved values (all default for null), each clamped to 0 to 100; BCGs past the list's end take the
-    // default and entries past the 40th are ignored.
-    private void ApplyEramBcgBrightness(IReadOnlyList<int>? values) =>
-        EramBcgBrightness = Array.AsReadOnly(
-            Enumerable
-                .Range(0, MaxEramBcg)
-                .Select(i => ((values is not null) && (i < values.Count)) ? Math.Clamp(values[i], 0, MaxEramBcgBrightness) : DefaultEramBcgBrightness)
-                .ToArray()
-        );
+    // default and entries past the 40th are ignored, with a warning for any value clamped or ignored.
+    private void ApplyEramBcgBrightness(string? setName, IReadOnlyList<int>? values)
+    {
+        WarnOffEramBcgBrightness(setName, values);
+        int[] next = new int[MaxEramBcg];
+        for (int i = 0; i < MaxEramBcg; i++)
+        {
+            next[i] = ((values is not null) && (i < values.Count)) ? Math.Clamp(values[i], 0, MaxEramBcgBrightness) : DefaultEramBcgBrightness;
+        }
+
+        EramBcgBrightness = Array.AsReadOnly(next);
+    }
+
+    // Logs one warning naming the saved BCG values apply cannot take as they are: outside 0 to 100, or past BCG 40.
+    private static void WarnOffEramBcgBrightness(string? setName, IReadOnlyList<int>? values)
+    {
+        List<string> off =
+        [
+            .. (values ?? [])
+                .Select((value, index) => (Bcg: index + 1, Value: value))
+                .Where(entry => (entry.Bcg > MaxEramBcg) || (entry.Value is < 0 or > MaxEramBcgBrightness))
+                .Select(entry => string.Create(CultureInfo.InvariantCulture, $"BCG {entry.Bcg} = {entry.Value}")),
+        ];
+        if (off.Count > 0)
+        {
+            Log.LogWarning(
+                "Pref set '{Name}' holds ERAM BCG brightness outside 0-100 or past BCG 40 ({Values}); clamping to 0-100 and ignoring BCGs past 40",
+                setName,
+                string.Join(", ", off)
+            );
+        }
+    }
 
     /// <summary>Applies the parts of <paramref name="set"/> a seed overwrites: its range, centre and maps.</summary>
     /// <returns>The number of the set's maps this scope lacks.</returns>

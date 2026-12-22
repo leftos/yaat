@@ -385,6 +385,16 @@ public class ScopeViewModelEramGeoMapTests
     }
 
     [AvaloniaFact]
+    public void AppliedSet_WithBcgValuesOutsideZeroToHundred_ClampsThem()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        scope.ApplyPrefSet(scope.CapturePrefSet("ENROUTE") with { EramBcgBrightness = [500, -7] });
+
+        Assert.Equal([100, 0, .. Enumerable.Repeat(12, 38)], scope.EramBcgBrightness);
+    }
+
+    [AvaloniaFact]
     public void ResetToDefaults_ClearsTheFilters()
     {
         using ScopeViewModel scope = OpenScope(withGeoMaps: true);

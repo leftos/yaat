@@ -23,10 +23,10 @@ public sealed record EramMenuButton(int Row, int Column, EramButtonType Type)
 public static class EramMenus
 {
     /// <summary>The most GeoMap filters CRC's GeoMap menu holds.</summary>
-    public const int MaxGeomapFilters = 40;
+    public const int MaxPagedEntries = 40;
 
-    private const int GeomapFiltersPerRow = 10;
-    private const int GeomapFiltersPerPage = 20;
+    private const int PagedEntriesPerRow = 10;
+    private const int PagedEntriesPerPage = 20;
 
     /// <summary>CRC's <c>AtcToolsMenu</c>.</summary>
     public static IReadOnlyList<EramMenuButton> AtcTools { get; } =
@@ -243,7 +243,7 @@ public static class EramMenus
 
     /// <summary>
     /// The GeoMap menu with no current GeoMap: one STARS map toggle per entry of <paramref name="maps"/> on the page shown, the
-    /// i-th (up to <see cref="MaxGeomapFilters"/>) at CRC's <c>GeomapMenu</c> cell (row <c>i / 10 % 2</c>, column <c>i % 10</c>):
+    /// i-th (up to <see cref="MaxPagedEntries"/>) at CRC's <c>GeomapMenu</c> cell (row <c>i / 10 % 2</c>, column <c>i % 10</c>):
     /// entries 1 to 20 while Alt is up, 21 to 40 in the same cells while it is held. Each filter is labelled with its map's
     /// STARS id over its short name and keyed by the STARS id.
     /// </summary>
@@ -253,7 +253,7 @@ public static class EramMenus
         [
             .. PageOf(maps.Count, altPage)
                 .Select(i =>
-                    GeomapCell(i, EramButtonType.Filter1) with
+                    PagedCell(i, EramButtonType.Filter1) with
                     {
                         Lines = (maps[i].StarsId.ToString(CultureInfo.InvariantCulture), maps[i].ShortName),
                         Key = maps[i].StarsId.ToString(CultureInfo.InvariantCulture),
@@ -269,7 +269,7 @@ public static class EramMenus
     /// <param name="filters">The GeoMap's filter labels, in its filter menu's order.</param>
     /// <param name="altPage">Whether Alt is held: true shows filters 21 to 40, false filters 1 to 20.</param>
     public static IReadOnlyList<EramMenuButton> GeomapFilters(IReadOnlyList<(string Line1, string Line2)> filters, bool altPage) =>
-        [.. PageOf(filters.Count, altPage).Select(i => GeomapCell(i, EramButtonType.Filter1) with { Lines = filters[i] })];
+        [.. PageOf(filters.Count, altPage).Select(i => PagedCell(i, EramButtonType.Filter1) with { Lines = filters[i] })];
 
     /// <summary>
     /// CRC's <c>MapBrightnessMenu</c> of an ERAM GeoMap: one BCG per entry of <paramref name="bcgLabels"/> on the page shown,
@@ -279,18 +279,18 @@ public static class EramMenus
     /// <param name="bcgLabels">The GeoMap's BCG menu labels, in order.</param>
     /// <param name="altPage">Whether Alt is held: true shows BCGs 21 to 40, false BCGs 1 to 20.</param>
     public static IReadOnlyList<EramMenuButton> MapBrightnessBcgs(IReadOnlyList<string> bcgLabels, bool altPage) =>
-        [.. PageOf(bcgLabels.Count, altPage).Select(i => GeomapCell(i, EramButtonType.MapBcg1) with { Lines = (bcgLabels[i], "") })];
+        [.. PageOf(bcgLabels.Count, altPage).Select(i => PagedCell(i, EramButtonType.MapBcg1) with { Lines = (bcgLabels[i], "") })];
 
     // The indices of a 40-entry menu's page: 0 to 19, or 20 to 39 while Alt is held, cut at the list's length.
     private static IEnumerable<int> PageOf(int count, bool altPage)
     {
-        int first = altPage ? GeomapFiltersPerPage : 0;
-        int end = Math.Min(Math.Min(count, MaxGeomapFilters), first + GeomapFiltersPerPage);
+        int first = altPage ? PagedEntriesPerPage : 0;
+        int end = Math.Min(Math.Min(count, MaxPagedEntries), first + PagedEntriesPerPage);
         return Enumerable.Range(first, Math.Max(0, end - first));
     }
 
     // The i-th entry's cell (0 to 39) of a paged menu: row i / 10 % 2, column i % 10, the type first + i.
-    private static EramMenuButton GeomapCell(int i, EramButtonType first) => new((i / GeomapFiltersPerRow) % 2, i % GeomapFiltersPerRow, first + i);
+    private static EramMenuButton PagedCell(int i, EramButtonType first) => new((i / PagedEntriesPerRow) % 2, i % PagedEntriesPerRow, first + i);
 
     /// <summary>
     /// The PREFSET menu: one button per pref set of <paramref name="setNames"/> in their order, each labelled with its name

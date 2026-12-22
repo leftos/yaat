@@ -74,8 +74,8 @@ public partial class MainViewModel
     private const string ScopeBriteBcgPrefix = "bcg";
 
     /// <summary>
-    /// <c>.scope brite default</c>: resets every BRITE group to <see cref="ScopeBrightness.Default"/> and echoes itself; ERAM's
-    /// Ctrl+Shift+B runs it.
+    /// <c>.scope brite default</c>: resets every BRITE group to <see cref="ScopeBrightness.Default"/> and the 40 ERAM GeoMap
+    /// BCGs to 12, and echoes itself; ERAM's Ctrl+Shift+B runs it.
     /// </summary>
     internal const string ScopeBriteDefaultCommand = ".scope brite default";
 
@@ -562,15 +562,17 @@ public partial class MainViewModel
             || !parts[2].StartsWith(ScopeBriteBcgPrefix, StringComparison.OrdinalIgnoreCase)
             || !int.TryParse(parts[2].AsSpan(ScopeBriteBcgPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int bcg)
             || !int.TryParse(parts[3], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
-            || (bcg is < 1 or > ScopeViewModel.MaxEramBcg)
-            || (value is < 0 or > ScopeViewModel.MaxEramBcgBrightness)
         )
         {
             return null;
         }
 
-        return (bcg, value);
+        return IsBriteBcg(bcg, value) ? (bcg, value) : null;
     }
+
+    // Whether bcg is an ERAM GeoMap BCG (1 to 40) and value a brightness it takes (0 to 100).
+    private static bool IsBriteBcg(int bcg, int value) =>
+        (bcg is >= 1 and <= ScopeViewModel.MaxEramBcg) && (value is >= 0 and <= ScopeViewModel.MaxEramBcgBrightness);
 
     private static string SetScopeRange(ScopeViewModel scope, string[] parts)
     {

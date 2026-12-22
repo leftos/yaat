@@ -147,7 +147,7 @@ public class EramMenusTests
         EramButtonType.DestinationDisplay,
         EramButtonType.AircraftDataDisplay,
         EramButtonType.HistoryFilter,
-        .. Enumerable.Range(0, EramMenus.MaxGeomapFilters).Select(i => EramButtonType.Filter1 + i),
+        .. Enumerable.Range(0, EramMenus.MaxPagedEntries).Select(i => EramButtonType.Filter1 + i),
         EramButtonType.PrefsetSet,
         EramButtonType.PrefsetSave,
         EramButtonType.PrefsetSaveAs,

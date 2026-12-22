@@ -19,8 +19,9 @@ namespace Yaat.Client.Views.Scope.Toolbar.Eram;
 /// The Scope's bar under the ERAM profile: CRC's Master Toolbar over the <see cref="ScopeViewModel"/> in its DataContext,
 /// its menus opening and closing on their buttons, and each live button acting through the classic bar's own path
 /// (<see cref="ScopeViewModel.Press"/>, <see cref="ScopeViewModel.StepSpinner"/>), so it does exactly what its classic
-/// counterpart does. Toggles and labels follow the view model on every change. A Radar narrower than the bar scrolls it
-/// sideways under the wheel, its open menus with it (<see cref="Scroller"/>).
+/// counterpart does; a GeoMap's MAP BRIGHT cells step their BCGs through <see cref="ScopeViewModel.StepEramBcg"/>. Toggles
+/// and labels follow the view model on every change. A Radar narrower than the bar scrolls it sideways under the wheel, its
+/// open menus with it (<see cref="Scroller"/>).
 /// </summary>
 public sealed class EramBar : UserControl
 {
@@ -434,8 +435,8 @@ public sealed class EramBar : UserControl
     private string PrefsetList() => string.Join('\n', PrefSetNames());
 
     /// <summary>
-    /// Checks the open GeoMap or PREFSET menu against its list once the current changes are over: a map list can change
-    /// one toggle at a time, so the check waits for the dispatcher and runs once.
+    /// Checks the open GeoMap, MAP BRIGHT or PREFSET menu against its list once the current changes are over: a map list can
+    /// change one toggle at a time, so the check waits for the dispatcher and runs once.
     /// </summary>
     private void ScheduleMenuCheck()
     {

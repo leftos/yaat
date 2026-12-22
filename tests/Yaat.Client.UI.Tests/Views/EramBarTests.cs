@@ -505,6 +505,56 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task MapBright_WithAGeoMap_ASwitchRebuildsItsCellsWithTheNewLabels_AndKeepsTheValues()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Scope.RunCommand(ScopeToolbarButtons.BriteCommand("bcg18", 20));
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+        Assert.Equal(("3 NM", "20"), LinesOf(scope, EramButtonType.MapBcg18));
+
+        scope.Scope.SetEramGeoMap(ScopeViewModelEramGeoMapTests.GeoMap("ZOALOW").Id);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("HELO", "20"), LinesOf(scope, EramButtonType.MapBcg18));
+        Assert.Equal(("SECTOR", "12"), LinesOf(scope, EramButtonType.MapBcg1));
+    }
+
+    [AvaloniaFact]
+    public async Task MapBright_WithAltHeld_TheWindowDeactivatingShowsBcgs1To20Again()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.BrightnessMenu);
+        scope.Click(EramButtonType.MapBrightnessMenu);
+        scope.Bar.SetAltHeld(true);
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg1));
+
+        // Headless raises Deactivated only on Hide.
+        scope.Window.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("SECTOR", "12"), LinesOf(scope, EramButtonType.MapBcg1));
+        Assert.Null(scope.Toolbar.Find(EramButtonType.MapBcg23));
+    }
+
+    [AvaloniaFact]
+    public async Task Bar_RemovedFromTheWindow_StopsFollowingAlt_SoGeomapOpensOnFilters1To20WhenItIsBack()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        scope.Window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftAlt });
+        Dispatcher.UIThread.RunJobs();
+        scope.Window.Content = scope.Host;
+        Dispatcher.UIThread.RunJobs();
+        scope.Click(EramButtonType.GeomapMenu);
+
+        Assert.NotNull(scope.Toolbar.Find(EramButtonType.Filter1));
+        Assert.Null(scope.Toolbar.Find(EramButtonType.Filter21));
+    }
+
+    [AvaloniaFact]
     public async Task Range_WheelUp_StepsTheRangeOneNmIn()
     {
         await using Opened scope = await OpenAsync();

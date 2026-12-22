@@ -1,4 +1,5 @@
 using SkiaSharp;
+using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Sim.Data;
 
@@ -14,10 +15,6 @@ public sealed class VideoMapRenderer : IDisposable
 
     // The white CRC draws ERAM GeoMap lines in, before their BCG's brightness scales it.
     private static readonly SKColor BcgBaseColor = new(243, 243, 243);
-
-    // The ERAM BCG numbers run 1 to MaxBcg; a BCG the brightness list does not reach draws at DefaultBcgBrightness.
-    private const int MaxBcg = 40;
-    private const int DefaultBcgBrightness = 12;
 
     private readonly SKPaint _mapPaintA = new()
     {
@@ -42,6 +39,15 @@ public sealed class VideoMapRenderer : IDisposable
         Style = SKPaintStyle.Stroke,
         IsAntialias = true,
     };
+
+    // The drawable lines of each BCG this frame, index 0 holding BCG 1; refilled every frame.
+    private readonly List<VideoMapLine>[] _bcgBuckets = [.. Enumerable.Range(0, ScopeViewModel.MaxEramBcg).Select(_ => new List<VideoMapLine>())];
+
+    // Each BCG's brightness this frame, index 0 holding BCG 1.
+    private readonly int[] _bcgValues = new int[ScopeViewModel.MaxEramBcg];
+
+    // The BCG indices this frame in draw order: by brightness ascending, ties by BCG number.
+    private readonly int[] _bcgOrder = new int[ScopeViewModel.MaxEramBcg];
 
     // Rendered CRC-style (no AA, device-pixel width) by MapLineStyle.Apply each frame; the tuple
     // carries each paint's base width in DIPs.
@@ -86,7 +92,6 @@ public sealed class VideoMapRenderer : IDisposable
         VideoMapDrawState state
     )
     {
-        ArgumentNullException.ThrowIfNull(state);
         MapLineStyle.Apply(_strokePaints, MapLineStyle.GetScale(canvas));
         ulong? drawFilters = state.Filters;
         if (state.BcgBrightness is { } bcgBrightness)
@@ -116,27 +121,64 @@ public sealed class VideoMapRenderer : IDisposable
     // Draws every drawable line of the maps in its BCG's grey, the groups ordered by (brightness, BCG) so brighter lie on top.
     private void RenderByBcg(SKCanvas canvas, MapViewport vp, IReadOnlyList<VideoMapData> maps, ulong? drawFilters, IReadOnlyList<int> bcgBrightness)
     {
-        IEnumerable<(int Bcg, int Value, IGrouping<int, VideoMapLine> Lines)> groups = maps.SelectMany(map => map.Lines)
-            .Where(line => Draws(line, drawFilters))
-            .GroupBy(line => Math.Clamp(line.Bcg, 1, MaxBcg))
-            .Select(group => (Bcg: group.Key, Value: BcgValue(bcgBrightness, group.Key), Lines: group))
-            .Where(group => group.Value > 0)
-            .OrderBy(group => group.Value)
-            .ThenBy(group => group.Bcg);
+        FillBcgBuckets(maps, drawFilters);
+        OrderBcgs(bcgBrightness);
 
-        foreach ((_, int value, IGrouping<int, VideoMapLine> lines) in groups)
+        foreach (int index in _bcgOrder)
         {
-            _bcgPaint.Color = ScopeBrightness.Apply(BcgBaseColor, value);
-            foreach (VideoMapLine line in lines)
+            List<VideoMapLine> bucket = _bcgBuckets[index];
+            int value = _bcgValues[index];
+            if ((value > 0) && (bucket.Count > 0))
             {
-                DrawLine(canvas, vp, line, _bcgPaint);
+                _bcgPaint.Color = ScopeBrightness.Apply(BcgBaseColor, value);
+                foreach (VideoMapLine line in bucket)
+                {
+                    DrawLine(canvas, vp, line, _bcgPaint);
+                }
+            }
+
+            bucket.Clear();
+        }
+    }
+
+    // Puts every drawable line of the maps into its BCG's bucket, a BCG outside 1 to 40 clamped into it.
+    private void FillBcgBuckets(IReadOnlyList<VideoMapData> maps, ulong? drawFilters)
+    {
+        foreach (List<VideoMapLine> bucket in _bcgBuckets)
+        {
+            bucket.Clear();
+        }
+
+        foreach (VideoMapData map in maps)
+        {
+            foreach (VideoMapLine line in map.Lines)
+            {
+                if (Draws(line, drawFilters))
+                {
+                    _bcgBuckets[Math.Clamp(line.Bcg, 1, ScopeViewModel.MaxEramBcg) - 1].Add(line);
+                }
             }
         }
     }
 
-    // BCG bcg's brightness from the list, the default when the list does not reach it.
-    private static int BcgValue(IReadOnlyList<int> bcgBrightness, int bcg) =>
-        (bcg <= bcgBrightness.Count) ? bcgBrightness[bcg - 1] : DefaultBcgBrightness;
+    // Reads each BCG's brightness (the default where the list does not reach it) and insertion-sorts the BCG indices by
+    // brightness ascending; inserting in BCG order keeps ties by BCG number.
+    private void OrderBcgs(IReadOnlyList<int> bcgBrightness)
+    {
+        for (int i = 0; i < ScopeViewModel.MaxEramBcg; i++)
+        {
+            int value = (i < bcgBrightness.Count) ? bcgBrightness[i] : ScopeViewModel.DefaultEramBcgBrightness;
+            _bcgValues[i] = value;
+            int j = i;
+            while ((j > 0) && (_bcgValues[_bcgOrder[j - 1]] > value))
+            {
+                _bcgOrder[j] = _bcgOrder[j - 1];
+                j--;
+            }
+
+            _bcgOrder[j] = i;
+        }
+    }
 
     // Whether the line has a segment to draw and, with ERAM filters given, is shown by them.
     private static bool Draws(VideoMapLine line, ulong? drawFilters) =>
@@ -170,4 +212,4 @@ public sealed class VideoMapRenderer : IDisposable
 /// <param name="BcgBrightness">
 /// The ERAM BCG brightness, index 0 holding BCG 1, that colours each line by its BCG; null draws by MAP A and MAP B.
 /// </param>
-public sealed record VideoMapDrawState(ulong? Filters, IReadOnlyList<int>? BcgBrightness);
+public readonly record struct VideoMapDrawState(ulong? Filters, IReadOnlyList<int>? BcgBrightness);
