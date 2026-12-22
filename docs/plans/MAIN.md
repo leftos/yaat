@@ -141,7 +141,6 @@
 
 ### No milestone
 - [ ] YAAT-4044 ERAM profile doesn't load ERAM GeoMaps (GEOMAP menu lists the FAT video maps instead) · release vNext
-  - [ ] YAAT-4047 Filter ERAM GeoMap features by the GeoMap's filter buttons and BCG groups · release vNext
   - [ ] YAAT-4048 Add the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
@@ -161,6 +160,7 @@
 - [ ] YAAT-4064 Draw the ERAM Mode C intruder target · release vNext+1
 - [ ] YAAT-4065 Answer client-side ERAM refusals with ERAM Response Area texts · release vNext+1
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext+1
+- [ ] YAAT-4068 Parse GeometryCollection features in video maps
 
 ## Controller-AI coaching
 
