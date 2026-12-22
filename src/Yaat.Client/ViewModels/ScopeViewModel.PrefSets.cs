@@ -81,7 +81,7 @@ public sealed partial class ScopeViewModel
     /// <param name="name">The set's uppercase name, or null for the scope's unnamed current state.</param>
     /// <remarks>
     /// While a set's maps, range and centre are held for the next seed, those are what the scope is about to show, so they
-    /// are captured in place of the live ones.
+    /// are captured in place of the live ones, with the held set's ERAM GeoMap, which the seed resolves.
     /// </remarks>
     internal ScopePrefSet CapturePrefSet(string? name)
     {
@@ -93,6 +93,7 @@ public sealed partial class ScopeViewModel
                 CenterLat = held.CenterLat,
                 CenterLon = held.CenterLon,
                 Maps = [.. held.Maps],
+                EramGeoMap = held.EramGeoMap,
             }
             : shown;
     }
@@ -118,6 +119,7 @@ public sealed partial class ScopeViewModel
             OpenViews = [.. OpenViews],
             ViewPlaces = [.. _allViews.Select(CaptureViewPlace)],
             RundownOrigin = (RundownOrigin == DefaultRundownOrigin) ? null : new ScopePrefPoint(RundownOrigin.X, RundownOrigin.Y),
+            EramGeoMap = CurrentEramGeoMap?.Id,
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
@@ -164,6 +166,7 @@ public sealed partial class ScopeViewModel
         ApplyViewPlaces(set.ViewPlaces);
         ApplyRundownOrigin(set.RundownOrigin);
         ApplyMapTools(set.MapTools);
+        SetEramGeoMap(set.EramGeoMap);
         return hold ? 0 : ApplySeededParts(set);
     }
 
@@ -286,6 +289,7 @@ public sealed partial class ScopeViewModel
         _pendingPrefSet = null;
         ActivePrefSet = null;
         ClearMaps();
+        SetEramGeoMap(null);
         RangeNm = DefaultRangeNm;
         if (IsCentre(Main.ScopeMaps.CenterLat, Main.ScopeMaps.CenterLon))
         {

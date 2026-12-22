@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Yaat.Client.Services;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 
 namespace Yaat.Client.ViewModels;
@@ -37,6 +38,15 @@ public sealed partial class ScopeViewModel
     [ObservableProperty]
     private string _mapSearchCount = "";
 
+    /// <summary>The answer of a STARS map command while the Scope shows an ERAM GeoMap (<see cref="ShowsEramGeoMap"/>).</summary>
+    internal const string EramGeoMapRefusal = "ERAM shows GeoMaps: use MR";
+
+    /// <summary>
+    /// Whether the Scope draws an ERAM GeoMap rather than its STARS maps: the ERAM profile with a current GeoMap. The STARS
+    /// map commands (<c>.scope map</c>, the map search's Enter, the MAPS entry) then refuse with <see cref="EramGeoMapRefusal"/>.
+    /// </summary>
+    internal bool ShowsEramGeoMap => (ProfileKind == ScopeProfileKind.Eram) && (CurrentEramGeoMap is not null);
+
     /// <summary>Whether the Scope has any map to search: with no catalogue loaded the popup does not open.</summary>
     public bool HasMapCatalogue => MapToggles.Count > 0;
 
@@ -63,10 +73,17 @@ public sealed partial class ScopeViewModel
 
     /// <summary>
     /// Acts on Enter in the search box: a whole number toggles that map (<see cref="ToggleMapByStarsId"/>) and clears the box,
-    /// or, when no map has that id, leaves the box and sets <see cref="MapSearchError"/>; any other text does nothing.
+    /// or, when no map has that id, leaves the box and sets <see cref="MapSearchError"/>; any other text does nothing. While
+    /// the Scope shows an ERAM GeoMap, every Enter sets <see cref="MapSearchError"/> to <see cref="EramGeoMapRefusal"/> instead.
     /// </summary>
     public void SubmitMapSearch()
     {
+        if (ShowsEramGeoMap)
+        {
+            MapSearchError = EramGeoMapRefusal;
+            return;
+        }
+
         string text = MapSearchText.Trim();
         if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int starsId))
         {

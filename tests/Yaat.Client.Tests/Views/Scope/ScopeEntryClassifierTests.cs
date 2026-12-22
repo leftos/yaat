@@ -305,6 +305,15 @@ public class ScopeEntryClassifierTests
     public void AVerbTheServerDoesNotDispatch_IsNoEramVerb(string verb) =>
         Assert.DoesNotContain(verb, (IReadOnlySet<string>)Yaat.Sim.Commands.EramEntryVerbs.All);
 
+    // MR, which the Scope answers itself, reads as an ERAM entry bare and with a GeoMap name.
+    [Theory]
+    [InlineData("MR", ScopeProfileKind.Eram)]
+    [InlineData("MR ZOAHI", ScopeProfileKind.Eram)]
+    [InlineData("MR", ScopeProfileKind.Mixed)]
+    [InlineData("MR ZOAHI", ScopeProfileKind.Mixed)]
+    public void Mr_ReadsAsAnEramEntry(string entry, ScopeProfileKind profile) =>
+        AssertReads(ReadTyped(entry, profile), ScopeEntryKind.Eram, "ERAM MR");
+
     // The bare-FLID entries: a lone FLID, or a sector then a FLID (an implied handoff), reads as ERAM; a FLID then other words does not.
 
     [Fact]

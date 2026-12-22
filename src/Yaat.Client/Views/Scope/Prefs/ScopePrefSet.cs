@@ -71,6 +71,13 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ScopePrefPoint? RundownOrigin { get; init; }
 
+    /// <summary>
+    /// The id of the ERAM GeoMap the Scope drew, or null when the loaded maps had none; a null id is left out of the file,
+    /// and a file without one, or naming a GeoMap the loaded maps lack, draws the first GeoMap.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EramGeoMap { get; init; }
+
     /// <summary>The classic bar's button names; empty when the Scope showed the STARS or ERAM bar.</summary>
     public IReadOnlyList<string> Toolbar { get; init; } = [];
 

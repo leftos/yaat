@@ -280,7 +280,7 @@ public sealed class EramBar : UserControl
         {
             case EramButtonType.GeomapMenu:
                 _builtGeomap = GeomapList();
-                return EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))]);
+                return GeomapMenu();
             case EramButtonType.PrefsetMenu:
                 _builtPrefsets = PrefsetList();
                 return EramMenus.Prefset([.. PrefSetNames()]);
@@ -306,8 +306,27 @@ public sealed class EramBar : UserControl
         }
     }
 
-    /// <summary>The Scope's map list as the GeoMap menu is built from it: its STARS ids in order.</summary>
-    private string GeomapList() => string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+    /// <summary>
+    /// The GeoMap menu's buttons: the current ERAM GeoMap's filters by their labels while the Scope has one, else a filter per
+    /// map toggle in catalogue order.
+    /// </summary>
+    private IReadOnlyList<EramMenuButton> GeomapMenu() =>
+        (_viewModel?.CurrentEramGeoMap is { } geoMap)
+            ? EramMenus.GeomapFilters([.. geoMap.FilterMenu.Select(f => (f.LabelLine1, f.LabelLine2))])
+            : EramMenus.Geomap([.. CatalogueMaps().Select(t => (t.StarsId, t.ShortName))]);
+
+    /// <summary>
+    /// The list the GeoMap menu is built from: the current ERAM GeoMap's id while the Scope has one, else the map toggles'
+    /// STARS ids in order.
+    /// </summary>
+    private string GeomapList() =>
+        (_viewModel?.CurrentEramGeoMap is { } geoMap)
+            ? $"geomap:{geoMap.Id}"
+            : string.Join(',', CatalogueMaps().Select(t => t.StarsId.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>The GEOMAP button's two lines: the current ERAM GeoMap's label while the Scope has one, else its own.</summary>
+    private static (string Line1, string Line2) GeomapLines(ScopeViewModel viewModel) =>
+        (viewModel.CurrentEramGeoMap is { } geoMap) ? (geoMap.LabelLine1, geoMap.LabelLine2) : EramButtonType.GeomapMenu.Lines();
 
     /// <summary>The Scope's map toggles in STARS id order, the catalogue order ERAM lists, whatever STARS map group leads the toggles.</summary>
     private IEnumerable<ScopeMapToggle> CatalogueMaps() => (_viewModel?.MapToggles ?? []).OrderBy(t => t.StarsId);
@@ -527,7 +546,7 @@ public sealed class EramBar : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ScopeViewModel.MapToggles) or nameof(ScopeViewModel.PrefSetNames))
+        if (e.PropertyName is nameof(ScopeViewModel.MapToggles) or nameof(ScopeViewModel.PrefSetNames) or nameof(ScopeViewModel.CurrentEramGeoMap))
         {
             ScheduleMenuCheck();
         }
@@ -579,6 +598,11 @@ public sealed class EramBar : UserControl
             if (ValueOf(button.Type, viewModel) is { } value)
             {
                 button.SetLines(button.Line1, value);
+            }
+            else if (button.Type == EramButtonType.GeomapMenu)
+            {
+                (string line1, string line2) = GeomapLines(viewModel);
+                button.SetLines(line1, line2);
             }
         }
     }

@@ -18,6 +18,8 @@ using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
 using Yaat.Client.Views.Scope.Toolbar.Eram;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -247,6 +249,62 @@ public class EramBarTests : IDisposable
         scope.Click(EramButtonType.HistoryFilter, MouseButton.Left);
 
         Assert.Equal(2, scope.Scope.EffectiveBand.History);
+    }
+
+    [AvaloniaFact]
+    public async Task GeomapButton_WithGeoMaps_ShowsTheCurrentGeoMapsLabel_AndFollowsASwitch()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        Assert.Equal(("ZOAHI", "MAP"), LinesOf(scope, EramButtonType.GeomapMenu));
+
+        scope.Scope.SetEramGeoMap(ScopeViewModelEramGeoMapTests.GeoMap("ZOALOW").Id);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("ZOALOW", "MAP"), LinesOf(scope, EramButtonType.GeomapMenu));
+    }
+
+    [AvaloniaFact]
+    public async Task GeomapButton_WithNoGeoMaps_ReadsGeomap()
+    {
+        await using Opened scope = await OpenAsync(2, 10);
+
+        Assert.Equal(("GEOMAP", ""), LinesOf(scope, EramButtonType.GeomapMenu));
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAGeoMap_ListsItsFilters_AndASwitchRebuildsThem()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        scope.Click(EramButtonType.GeomapMenu);
+
+        Assert.Equal(("LO-", "SECTOR"), LinesOf(scope, EramButtonType.Filter1));
+        Assert.Equal(("VICTOR", ""), LinesOf(scope, EramButtonType.Filter2));
+        Assert.Equal(("JET", ""), LinesOf(scope, EramButtonType.Filter3));
+
+        List<EramGeoMapFilterConfig> hi = ScopeViewModelEramGeoMapTests.GeoMap("ZOAHI").FilterMenu;
+        List<EramGeoMapFilterConfig> low = ScopeViewModelEramGeoMapTests.GeoMap("ZOALOW").FilterMenu;
+        int differs = Enumerable
+            .Range(0, Math.Min(hi.Count, low.Count))
+            .First(i => (hi[i].LabelLine1, hi[i].LabelLine2) != (low[i].LabelLine1, low[i].LabelLine2));
+        scope.Scope.SetEramGeoMap(ScopeViewModelEramGeoMapTests.GeoMap("ZOALOW").Id);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((low[differs].LabelLine1, low[differs].LabelLine2), LinesOf(scope, EramButtonType.Filter1 + differs));
+    }
+
+    [AvaloniaFact]
+    public async Task Geomap_WithAGeoMap_PressingAFilter_TogglesNoMap()
+    {
+        await using Opened scope = await OpenWithGeoMapsAsync();
+        bool[] on = [.. scope.Scope.MapToggles.Select(t => t.IsOn)];
+        IReadOnlyList<VideoMapData> drawn = scope.Scope.VideoMaps;
+        scope.Click(EramButtonType.GeomapMenu);
+
+        scope.Click(EramButtonType.Filter1);
+
+        Assert.Equal(on, scope.Scope.MapToggles.Select(t => t.IsOn));
+        Assert.Same(drawn, scope.Scope.VideoMaps);
+        Assert.False(scope.Toolbar.Find(EramButtonType.Filter1)!.IsOn);
     }
 
     [AvaloniaFact]
@@ -1021,6 +1079,14 @@ public class EramBarTests : IDisposable
         return Show(main, prefStore: null);
     }
 
+    /// <summary>A Scope with STARS maps 2 and 10 and ZOA's real ERAM GeoMaps, under the ERAM profile, ZOAHI current.</summary>
+    private static async Task<Opened> OpenWithGeoMapsAsync()
+    {
+        MainViewModel main = await ScopeTestFixture.MainAsync();
+        LoadGeoMaps(main, 2, 10);
+        return Show(main, prefStore: null);
+    }
+
     /// <summary>A Scope on ZOA's sector 44 (the ERAM profile) saving its pref sets in <paramref name="prefStore"/>.</summary>
     private static async Task<Opened> OpenOnSector44Async(ScopePrefSetStore prefStore)
     {
@@ -1054,17 +1120,24 @@ public class EramBarTests : IDisposable
 
     /// <summary>Loads the Scope's map source with one map per STARS id, in the order given, and the map group <paramref name="group"/>.</summary>
     private static void LoadMaps(MainViewModel main, List<int?>? group, params int[] starsIds) =>
-        main.ScopeMaps.ApplyVideoMapsDtoForTesting(
-            new FacilityVideoMapsDto(
-                "ZOA",
-                "NCT",
-                [new StarsAreaDto("A", "Area A", 37.62, -122.38, 60, [])],
-                [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
-                (group is null) ? [] : [new MapGroupDto(group, [])]
-            ),
-            null,
-            null
+        main.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(group, starsIds), null, null);
+
+    /// <summary>Loads the Scope's map source with one map per STARS id, in the order given, and ZOA's real ERAM GeoMaps.</summary>
+    private static void LoadGeoMaps(MainViewModel main, params int[] starsIds) =>
+        main.ScopeMaps.ApplyVideoMapsDtoForTesting(MapsDto(null, starsIds) with { EramGeoMaps = ScopeViewModelEramGeoMapTests.GeoMaps }, null, null);
+
+    /// <summary>A facility with one map per STARS id, in the order given, and the map group <paramref name="group"/>.</summary>
+    private static FacilityVideoMapsDto MapsDto(List<int?>? group, int[] starsIds) =>
+        new(
+            "ZOA",
+            "NCT",
+            [new StarsAreaDto("A", "Area A", 37.62, -122.38, 60, [])],
+            [.. starsIds.Select(id => new VideoMapInfoDto($"m{id}", $"Map {id}", $"MAP{id}", [], "A", id, false, false))],
+            (group is null) ? [] : [new MapGroupDto(group, [])]
         );
+
+    private static (string, string) LinesOf(Opened scope, EramButtonType type) =>
+        scope.Toolbar.Find(type) is { } button ? (button.Line1, button.Line2) : throw new InvalidOperationException($"No {type} button");
 
     /// <summary>A Scope under the ERAM profile in a host <paramref name="width"/> wide.</summary>
     private static async Task<Opened> OpenAtAsync(double width)

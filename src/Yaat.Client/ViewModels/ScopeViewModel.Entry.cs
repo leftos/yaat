@@ -16,6 +16,7 @@ using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.ViewModels;
 
@@ -1465,12 +1466,46 @@ public sealed partial class ScopeViewModel
         return run;
     }
 
+    // MR, CRC's GeoMap request (InputManager.ProcessMR), answered here with nothing sent: bare, the GeoMaps' names or NO MAPS
+    // DEFINED; with one GeoMap name (any case), a switch to that GeoMap; an unknown name, or none loaded, MAP UNAVAILABLE; more
+    // than one parameter, MESSAGE TOO LONG.
+    private ScopeEntryResponse RunMr(string entry)
+    {
+        string[] parameters = entry.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[1..];
+        if (parameters.Length > 1)
+        {
+            return KeyError("MESSAGE TOO LONG", entry);
+        }
+
+        IReadOnlyList<EramGeoMapConfig> geoMaps = Main.ScopeMaps.EramGeoMaps;
+        if (parameters.Length == 0)
+        {
+            return (geoMaps.Count == 0)
+                ? KeyError("NO MAPS DEFINED", entry)
+                : new ScopeEntryResponse(ScopeResponseKind.Text, "AVAILABLE GEOMAPS: " + string.Join(' ', geoMaps.Select(g => g.Name)), entry, []);
+        }
+
+        if (geoMaps.FirstOrDefault(g => string.Equals(g.Name, parameters[0], StringComparison.OrdinalIgnoreCase)) is not { } match)
+        {
+            return KeyError("MAP UNAVAILABLE", entry);
+        }
+
+        SetEramGeoMap(match.Id);
+        return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["MAP REQUEST", match.Name]);
+    }
+
     // An ERAM entry, the run numbered seq: in the history as typed, then to the server's ERAM dispatch with ERAM's own
     // characters where its keys typed them, its answer the response. Only this path maps: a $ command typed on an ERAM Scope
     // sends as typed. The clicked track's callsign, when still in the entry, goes as a pick of that aircraft.
     private async Task RunEramEntryAsync(string entry, string? pickedCallsign, int seq)
     {
         Main.AddHistory("", entry);
+        if (ScopeEntryClassifier.IsLocalEramEntry(entry))
+        {
+            Answer(seq, RunMr(entry));
+            return;
+        }
+
         if (ScopeEntryClassifier.IsUnsupportedEramEntry(entry))
         {
             Answer(seq, KeyError(NotSupportedMessage, entry));

@@ -1,0 +1,225 @@
+using System.Text.Json;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Xunit;
+using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope.Prefs;
+using Yaat.Client.Views.Scope.Profiles;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Vnas;
+
+namespace Yaat.Client.UI.Tests.Views;
+
+/// <summary>
+/// The scope's current ERAM GeoMap: the first of the map source's GeoMaps until one is chosen by id (an unknown id falls
+/// back to the first), drawn in its video-map order while the profile is ERAM; the STARS and Mixed profiles, and an ERAM
+/// profile with no GeoMaps, draw the on toggles as before.
+/// </summary>
+public class ScopeViewModelEramGeoMapTests
+{
+    // ZOA's "TDM MAP" (TDM-only), the first map of ZOAHI.
+    private const string TdmMapId = "01HA7QZJ0G6TG3Y03JYAQ6RSF9";
+
+    internal static readonly ArtccConfigRoot Zoa = JsonSerializer.Deserialize<ArtccConfigRoot>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "zoa.json")),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+    )!;
+
+    internal static List<EramGeoMapConfig> GeoMaps => Zoa.Facility.EramConfiguration!.GeoMaps;
+
+    internal static EramGeoMapConfig GeoMap(string name) => GeoMaps.Single(g => g.Name == name);
+
+    // ZOAHI's and ZOALOW's maps, each once.
+    private static IEnumerable<string> GeoMapMapIds => GeoMap("ZOAHI").VideoMapIds.Union(GeoMap("ZOALOW").VideoMapIds);
+
+    private static VideoMapInfoDto MapInfo(int starsId) => new($"m{starsId}", $"Map {starsId}", $"MAP{starsId}", [], "A", starsId, false, false);
+
+    internal static VideoMapInfoDto ZoaInfo(string id)
+    {
+        VideoMapConfig map = Zoa.VideoMaps.Single(m => m.Id == id);
+        return new(map.Id, map.Name, map.ShortName, [], map.StarsBrightnessCategory, map.StarsId, false, map.TdmOnly);
+    }
+
+    /// <summary>A FAT-like facility with STARS maps 2 and 10, carrying ZOA's GeoMaps when <paramref name="withGeoMaps"/> is set.</summary>
+    private static FacilityVideoMapsDto Facility(bool withGeoMaps) =>
+        new FacilityVideoMapsDto("ZOA", "FAT", [new StarsAreaDto("A", "Area A", 36.776, -119.718, 60, [])], [MapInfo(2), MapInfo(10)], []) with
+        {
+            EramGeoMaps = withGeoMaps ? GeoMaps : [],
+            EramGeoMapVideoMaps = withGeoMaps ? [.. GeoMapMapIds.Select(ZoaInfo)] : [],
+        };
+
+    /// <summary>A scope over the facility with every map cached and STARS maps 2 and 10 on.</summary>
+    internal static ScopeViewModel OpenScope(bool withGeoMaps)
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        foreach (string id in GeoMapMapIds.Append("m2").Append("m10"))
+        {
+            main.CacheVideoMapForTesting(new VideoMapData { MapId = id, Lines = [] });
+        }
+
+        main.ScopeMaps.ApplyVideoMapsDtoForTesting(Facility(withGeoMaps), null, null);
+        var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        scope.SetMapOn(2, true);
+        scope.SetMapOn(10, true);
+        return scope;
+    }
+
+    private static List<string> Drawn(ScopeViewModel scope) => [.. scope.VideoMaps.Select(m => m.MapId)];
+
+    [AvaloniaFact]
+    public void EramProfile_DrawsTheFirstGeoMap_InItsVideoMapOrder()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+
+        Assert.Equal("ZOAHI", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOAHI").VideoMapIds, Drawn(scope));
+        Assert.Contains(TdmMapId, scope.TdmOnlyMapIds);
+    }
+
+    [AvaloniaFact]
+    public void SetEramGeoMap_DrawsThatGeoMap_AndAnUnknownIdFallsBackToTheFirst()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        var changed = new List<string?>();
+        scope.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        scope.SetEramGeoMap(GeoMap("ZOALOW").Id);
+
+        Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOALOW").VideoMapIds, Drawn(scope));
+        Assert.Contains(nameof(ScopeViewModel.CurrentEramGeoMap), changed);
+
+        scope.SetEramGeoMap("nope");
+
+        Assert.Equal("ZOAHI", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOAHI").VideoMapIds, Drawn(scope));
+    }
+
+    [AvaloniaFact]
+    public void StarsProfile_DrawsTheOnToggles_AsWithoutGeoMaps_AndEramRedrawsTheGeoMap()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        using ScopeViewModel plain = OpenScope(withGeoMaps: false);
+
+        Assert.Equal(ScopeProfileKind.Stars, scope.ProfileKind);
+        Assert.Equal(["m2", "m10"], Drawn(plain));
+        Assert.Equal(Drawn(plain), Drawn(scope));
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        Assert.Equal(GeoMap("ZOAHI").VideoMapIds, Drawn(scope));
+
+        scope.ProfileKind = ScopeProfileKind.Stars;
+        Assert.Equal(Drawn(plain), Drawn(scope));
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        Assert.Equal(GeoMap("ZOAHI").VideoMapIds, Drawn(scope));
+    }
+
+    [AvaloniaFact]
+    public void EramProfile_WithNoGeoMaps_DrawsTheOnToggles()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: false);
+
+        scope.ProfileKind = ScopeProfileKind.Eram;
+
+        Assert.Null(scope.CurrentEramGeoMap);
+        Assert.Equal(["m2", "m10"], Drawn(scope));
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_CarriesTheChosenGeoMapId_AndRoundTripsThroughTheStoreJson()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.SetEramGeoMap(GeoMap("ZOALOW").Id);
+
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(
+            JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions),
+            ScopePrefSet.JsonOptions
+        )!;
+
+        Assert.Equal(GeoMap("ZOALOW").Id, set.EramGeoMap);
+        Assert.Equal(GeoMap("ZOALOW").Id, loaded.EramGeoMap);
+    }
+
+    [AvaloniaFact]
+    public void AppliedSet_ChoosesItsGeoMap_AndOneWithoutAGeoMapReturnsToTheFirst()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        ScopePrefSet set = scope.CapturePrefSet("ENROUTE");
+
+        scope.ApplyPrefSet(set with { EramGeoMap = GeoMap("ZOALOW").Id });
+        Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOALOW").VideoMapIds, Drawn(scope));
+
+        scope.ApplyPrefSet(set with { EramGeoMap = null });
+        Assert.Equal("ZOAHI", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOAHI").VideoMapIds, Drawn(scope));
+    }
+
+    [AvaloniaFact]
+    public void CapturedSet_WhileASetIsHeldForTheSeed_CarriesTheHeldSetsGeoMap()
+    {
+        var main = new MainViewModel(new FakeFilePickerService());
+        using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        Assert.True(scope.IsWaitingForMapSource);
+
+        scope.ApplyPrefSet(scope.CapturePrefSet("ENROUTE") with { EramGeoMap = GeoMap("ZOALOW").Id });
+
+        Assert.Equal(GeoMap("ZOALOW").Id, scope.CapturePrefSet("ENROUTE").EramGeoMap);
+    }
+
+    [AvaloniaFact]
+    public void ClearedMapSource_DropsTheCurrentGeoMap_AndItsDrawnMaps()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        var changed = new List<string?>();
+        scope.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        scope.Main.ScopeMaps.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(scope.CurrentEramGeoMap);
+        Assert.Contains(nameof(ScopeViewModel.CurrentEramGeoMap), changed);
+        Assert.Empty(scope.VideoMaps);
+    }
+
+    [AvaloniaFact]
+    public void ReloadAfterAClear_ResolvesTheChosenGeoMapAgain()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        scope.SetEramGeoMap(GeoMap("ZOALOW").Id);
+        scope.Main.ScopeMaps.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        // Clear empties the video-map cache; a real reload downloads the maps into it again.
+        foreach (string id in GeoMapMapIds)
+        {
+            scope.Main.CacheVideoMapForTesting(new VideoMapData { MapId = id, Lines = [] });
+        }
+
+        scope.Main.ScopeMaps.ApplyVideoMapsDtoForTesting(Facility(withGeoMaps: true), null, null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("ZOALOW", scope.CurrentEramGeoMap?.Name);
+        Assert.Equal(GeoMap("ZOALOW").VideoMapIds, Drawn(scope));
+    }
+
+    [AvaloniaFact]
+    public void MixedProfile_WithGeoMaps_DrawsTheOnToggles()
+    {
+        using ScopeViewModel scope = OpenScope(withGeoMaps: true);
+
+        scope.ProfileKind = ScopeProfileKind.Mixed;
+
+        Assert.Equal(["m2", "m10"], Drawn(scope));
+    }
+}

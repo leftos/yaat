@@ -8,6 +8,7 @@ using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.ViewModels;
 
@@ -55,12 +56,46 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private AircraftModel? _selectedAircraft;
 
+    /// <summary>The GeoMap id last chosen (<see cref="SetEramGeoMap"/>), which may name no loaded GeoMap; null for the first.</summary>
+    private string? _eramGeoMapId;
+
+    private EramGeoMapConfig? _currentEramGeoMap;
+
     /// <summary>
-    /// The video maps the scope draws: the maps of the scope's own on toggles (<see cref="MapToggles"/>), in STARS id
-    /// order, each from the video-map cache.
+    /// The video maps the scope draws, each from the video-map cache: the current ERAM GeoMap's (<see cref="CurrentEramGeoMap"/>)
+    /// in its order while the profile is ERAM and there is one, else the maps of the scope's own on toggles
+    /// (<see cref="MapToggles"/>) in STARS id order.
     /// </summary>
     [ObservableProperty]
     private IReadOnlyList<VideoMapData> _videoMaps = [];
+
+    /// <summary>
+    /// The ERAM GeoMap the scope draws under the ERAM profile: of the map source's GeoMaps, the one the chosen id names,
+    /// else the first in the config's order; null when the source has none.
+    /// </summary>
+    public EramGeoMapConfig? CurrentEramGeoMap
+    {
+        get => _currentEramGeoMap;
+        private set => SetProperty(ref _currentEramGeoMap, value);
+    }
+
+    /// <summary>
+    /// Chooses the ERAM GeoMap by id (null for the first) and redraws; an id the map source's GeoMaps lack resolves to the
+    /// first, and a later load resolves the same id against its own GeoMaps.
+    /// </summary>
+    internal void SetEramGeoMap(string? id)
+    {
+        _eramGeoMapId = id;
+        ResolveEramGeoMap();
+        OnMapsChanged();
+    }
+
+    // CurrentEramGeoMap from the map source's GeoMaps and the chosen id: null with none, else the id's GeoMap or the first.
+    private void ResolveEramGeoMap()
+    {
+        IReadOnlyList<EramGeoMapConfig> geoMaps = Main.ScopeMaps.EramGeoMaps;
+        CurrentEramGeoMap = (geoMaps.Count == 0) ? null : (geoMaps.FirstOrDefault(g => g.Id == _eramGeoMapId) ?? geoMaps[0]);
+    }
 
     /// <summary>Brightness category ("A" or "B") by video map id, copied with the maps.</summary>
     [ObservableProperty]
@@ -252,6 +287,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         ScopeMapSource source = Main.ScopeMaps;
         _isSeeded = true;
         BrightnessLookup = new Dictionary<string, string>(source.BrightnessLookup);
+        ResolveEramGeoMap();
         SeedMaps(source.Maps);
         ShowMvaHints = source.ShowMvaHintsDefault;
         RangeNm = DefaultRangeNm;

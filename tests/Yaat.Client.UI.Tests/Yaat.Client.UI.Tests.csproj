@@ -44,5 +44,7 @@
     <None Include="..\Yaat.Sim.Tests\TestData\FaaAcd.json" Link="TestData\FaaAcd.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Yaat.Sim.Tests\TestData\oak.geojson" Link="TestData\oak.geojson" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Yaat.Sim.Tests\TestData\sfo.geojson" Link="TestData\sfo.geojson" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The real ZOA ARTCC config, whose ERAM GeoMaps the GeoMap tests load, linked as Yaat.Client.Tests links it. -->
+    <None Include="..\..\docs\vnas-artcc-config-examples\zoa.json" Link="TestData\zoa.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

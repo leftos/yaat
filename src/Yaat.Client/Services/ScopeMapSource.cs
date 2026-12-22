@@ -4,6 +4,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.ViewModels;
 using Yaat.Sim;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Services;
 
@@ -129,8 +130,20 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     /// <summary>The facility's video maps in the server's order.</summary>
     public IReadOnlyList<ScopeMapInfo> Maps => _maps;
 
-    /// <summary>Brightness category ("A" or "B") by map id.</summary>
+    /// <summary>Brightness category ("A" or "B") by map id: the STARS maps' and the ERAM GeoMaps' maps alike.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup => _brightnessLookup;
+
+    /// <summary>
+    /// The student centre's ERAM GeoMaps in the config's order; empty for a non-ERAM student, from an older server that
+    /// sends none, before a load and after <see cref="Clear"/>.
+    /// </summary>
+    public IReadOnlyList<EramGeoMapConfig> EramGeoMaps { get; private set; } = [];
+
+    /// <summary>
+    /// The video maps the <see cref="EramGeoMaps"/> draw, by map id; kept apart from <see cref="Maps"/>, the STARS
+    /// facility's maps, and empty whenever <see cref="EramGeoMaps"/> is.
+    /// </summary>
+    public IReadOnlyList<VideoMapInfoDto> EramGeoMapVideoMaps { get; private set; } = [];
 
     /// <summary>The map group's STARS ids: the position's group when one was applied, else the facility's first group, else empty.</summary>
     public IReadOnlyList<int?> MapGroupMapIds => _positionMapGroupMapIds ?? _dtoMapGroupMapIds ?? [];
@@ -250,6 +263,8 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
         Generation++;
         _maps.Clear();
         _brightnessLookup.Clear();
+        EramGeoMaps = [];
+        EramGeoMapVideoMaps = [];
         MvaFacilityId = null;
         _positionMapGroupMapIds = null;
         _dtoMapGroupMapIds = null;
@@ -419,7 +434,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
             SetFavoriteKeys(keys);
             ApplyVideoMapsDto(dto);
             applied = true;
-            List<VideoMapData> data = await download(dto.VideoMaps);
+            List<VideoMapData> data = await download(MapsToDownload(dto));
             if (_log.IsEnabled(LogLevel.Information))
             {
                 _log.LogInformation("Scope video maps loaded: {Count} maps for {Facility}", data.Count, dto.FacilityId);
@@ -483,9 +498,29 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
             );
         }
 
+        ApplyEramGeoMaps(dto);
         _dtoMapGroupMapIds = dto.MapGroups.Count > 0 ? dto.MapGroups[0].MapIds : null;
         ApplyLoadCenter(dto);
         HasCatalogue = true;
+    }
+
+    // The GeoMaps and their maps, whose brightness categories join the STARS maps' in the one lookup. A map can be in both lists;
+    // the server builds both from the same infos, so its category is the same either way, and MapsToDownload fetches it once.
+    private void ApplyEramGeoMaps(FacilityVideoMapsDto dto)
+    {
+        EramGeoMaps = dto.EramGeoMaps ?? [];
+        EramGeoMapVideoMaps = dto.EramGeoMapVideoMaps ?? [];
+        foreach (VideoMapInfoDto map in EramGeoMapVideoMaps)
+        {
+            _brightnessLookup[map.Id] = map.BrightnessCategory;
+        }
+    }
+
+    // The STARS maps, then the GeoMaps' maps the STARS list lacks, so one download fetches both into the cache.
+    private static List<VideoMapInfoDto> MapsToDownload(FacilityVideoMapsDto dto)
+    {
+        var ids = dto.VideoMaps.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. dto.VideoMaps, .. (dto.EramGeoMapVideoMaps ?? []).Where(m => ids.Add(m.Id))];
     }
 
     private bool IsFavorite(FavoriteMapScope scope, string? key, string mapId) =>

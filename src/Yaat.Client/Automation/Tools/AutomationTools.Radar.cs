@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
@@ -123,20 +124,28 @@ public sealed partial class AutomationTools
             scope.CenterLat,
             scope.CenterLon,
             scope.RangeNm,
-            [
-                .. scope
-                    .MapToggles.Where(toggle => toggle.IsOn)
-                    .OrderBy(toggle => toggle.StarsId)
-                    .Select(toggle => new FramingMap(toggle.StarsId, toggle.Name)),
-            ],
+            scope.ShowsEramGeoMap ? [] : OnStarsMaps(scope),
             new FramingPtl(scope.EffectiveBand.VectorMin, all, !all),
             [.. PrimaryScopeRbls().Select(line => line.Slot).Order()],
             simRate,
             paused,
             _state.ScenarioElapsedSeconds
-        );
+        )
+        {
+            EramGeoMap = scope.ShowsEramGeoMap ? scope.CurrentEramGeoMap?.Name : null,
+            EramGeoMapMaps = scope.ShowsEramGeoMap ? [.. scope.VideoMaps.Select(map => map.MapId)] : null,
+        };
         return JsonSerializer.Serialize(framing, FramingJsonOptions);
     }
+
+    /// <summary>The Scope's on STARS map toggles in STARS id order, the maps it draws unless it shows an ERAM GeoMap.</summary>
+    private static List<FramingMap> OnStarsMaps(ScopeViewModel scope) =>
+        [
+            .. scope
+                .MapToggles.Where(toggle => toggle.IsOn)
+                .OrderBy(toggle => toggle.StarsId)
+                .Select(toggle => new FramingMap(toggle.StarsId, toggle.Name)),
+        ];
 
     /// <summary>
     /// The primary Scope's range-bearing lines, which <c>place_rbl</c> places: the shared store also holds the
@@ -206,7 +215,11 @@ public sealed partial class AutomationTools
         }
     }
 
-    /// <summary>The <c>get_framing</c> object; its property names are the JSON keys, camel-cased, in this order.</summary>
+    /// <summary>
+    /// The <c>get_framing</c> object; its property names are the JSON keys, camel-cased, in this order. While the Scope shows an
+    /// ERAM GeoMap (<see cref="ScopeViewModel.ShowsEramGeoMap"/>), <c>videoMaps</c> is empty and <c>eramGeoMap</c> and
+    /// <c>eramGeoMapMaps</c> name the GeoMap and the map ids it draws; otherwise those two keys are left out.
+    /// </summary>
     private sealed record Framing(
         double CenterLat,
         double CenterLon,
@@ -217,19 +230,35 @@ public sealed partial class AutomationTools
         int SimRate,
         bool Paused,
         double SimSeconds
-    );
+    )
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EramGeoMap { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? EramGeoMapMaps { get; init; }
+    }
 
     private sealed record FramingMap(int StarsId, string Name);
 
     /// <summary>The Scope's vector: its length in minutes, and whether it draws on all tracks or the viewer's own.</summary>
     private sealed record FramingPtl(double LengthMinutes, bool All, bool Own);
 
-    [AutomationTool("set_video_map", "Turns one video map on the primary Radar on or off.", nameof(MapsNotLoaded))]
+    [AutomationTool(
+        "set_video_map",
+        "Turns one video map on the primary Radar on or off; refused while the Radar's ERAM profile shows a GeoMap (MR switches those).",
+        nameof(MapsNotLoaded)
+    )]
     public Task<AppToolOutcome> SetVideoMap(
         [Description("The map's STARS id, the number its MAPS button shows.")] int starsId,
         [Description("True to show the map, false to hide it.")] bool enabled
     )
     {
+        if (Scope.ShowsEramGeoMap)
+        {
+            return Task.FromResult(AppToolOutcome.Unavailable(ScopeViewModel.EramGeoMapRefusal));
+        }
+
         if (Scope.MapToggles.FirstOrDefault(toggle => toggle.StarsId == starsId) is not { } toggle)
         {
             return Task.FromResult(AppToolOutcome.Unavailable($"No video map with STARS id {starsId} in this scenario."));

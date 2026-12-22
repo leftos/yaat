@@ -161,6 +161,7 @@ internal static class ScopeEntryClassifier
         bool eram =
             EramEntryVerbs.All.Contains(upperVerb)
             || UnsupportedEramVerbs.Contains(upperVerb)
+            || LocalEramVerbs.Contains(upperVerb)
             || IsImpliedEramShape(trimmed, verb)
             || IsImpliedFlidEntry(trimmed);
         return eram ? ReadEram(trimmed, verb) : Nothing;
@@ -174,6 +175,16 @@ internal static class ScopeEntryClassifier
     /// Shift+F7's WR): it reads as an ERAM entry, which Enter answers NOT SUPPORTED without sending.
     /// </summary>
     internal static bool IsUnsupportedEramEntry(string entry) => UnsupportedEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
+
+    // The ERAM verbs the Scope answers itself, sending nothing (IsLocalEramEntry); kept out of EramEntryVerbs.All, which the
+    // server dispatches.
+    private static readonly string[] LocalEramVerbs = ["MR"];
+
+    /// <summary>
+    /// Whether <paramref name="entry"/> is led by an ERAM verb the Scope answers itself without sending (MR, CRC's GeoMap
+    /// request): it reads as an ERAM entry, which Enter runs on the Scope.
+    /// </summary>
+    internal static bool IsLocalEramEntry(string entry) => LocalEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
 
     private static ScopeEntryReading ReadEram(string trimmed, string verb) =>
         new(ScopeEntryKind.Eram, $"ERAM {verb.ToUpperInvariant()}", trimmed, true);

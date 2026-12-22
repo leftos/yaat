@@ -39,6 +39,36 @@ public class ScopePrefSetTests
         Assert.True(loaded.Tdm);
         Assert.True(loaded.BarHidden);
         Assert.Equal(270, loaded.RdbOffset);
+        Assert.Equal(set.EramGeoMap, loaded.EramGeoMap);
+    }
+
+    [Fact]
+    public void EramGeoMap_IsSavedAsEramGeoMap_AndANullOneIsLeftOut()
+    {
+        string json = JsonSerializer.Serialize(FullSet(), ScopePrefSet.JsonOptions);
+        string withoutGeoMap = JsonSerializer.Serialize(FullSet() with { EramGeoMap = null }, ScopePrefSet.JsonOptions);
+
+        Assert.Equal("01HH63W9QQ85T1XZ3V4NH7N6NQ", JsonDocument.Parse(json).RootElement.GetProperty("eramGeoMap").GetString());
+        Assert.False(JsonDocument.Parse(withoutGeoMap).RootElement.TryGetProperty("eramGeoMap", out _));
+    }
+
+    [Fact]
+    public void MissingEramGeoMap_LoadsAsNull()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "eram",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+
+        ScopePrefSet loaded = JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions)!;
+
+        Assert.Null(loaded.EramGeoMap);
     }
 
     [Fact]
@@ -95,6 +125,7 @@ public class ScopePrefSetTests
                 "maps",
                 "openViews",
                 "viewPlaces",
+                "eramGeoMap",
                 "toolbar",
                 "views",
                 "kind",
@@ -491,6 +522,7 @@ public class ScopePrefSetTests
             RdbOffset = 270,
             Tdm = true,
             BarHidden = true,
+            EramGeoMap = "01HH63W9QQ85T1XZ3V4NH7N6NQ",
         };
 
     /// <summary>

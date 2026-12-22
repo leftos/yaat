@@ -243,7 +243,7 @@ public static class EramMenus
         };
 
     /// <summary>
-    /// The GeoMap menu: one filter toggle per entry of <paramref name="filters"/>, up to <see cref="MaxGeomapFilters"/>, the
+    /// The GeoMap menu with no current GeoMap: one STARS map toggle per entry of <paramref name="maps"/>, up to <see cref="MaxGeomapFilters"/>, the
     /// i-th at CRC's <c>GeomapMenu</c> cell (row <c>i / 10 % 2</c>, column <c>i % 10</c>); CRC shows filters 21 to 40 in place
     /// of the first twenty while Alt is held, so YAAT, with no Alt page, sets them in the ten columns after the first twenty's.
     /// Each filter is labelled with its map's STARS id over its short name and keyed by the STARS id.
@@ -254,17 +254,26 @@ public static class EramMenus
             .. maps.Take(MaxGeomapFilters)
                 .Select(
                     (map, i) =>
-                        new EramMenuButton(
-                            (i / GeomapFiltersPerRow) % 2,
-                            (i % GeomapFiltersPerRow) + (i / GeomapFiltersPerPage * GeomapFiltersPerRow),
-                            EramButtonType.Filter1 + i
-                        )
+                        GeomapCell(i) with
                         {
                             Lines = (map.StarsId.ToString(CultureInfo.InvariantCulture), map.ShortName),
                             Key = map.StarsId.ToString(CultureInfo.InvariantCulture),
                         }
                 ),
         ];
+
+    /// <summary>
+    /// The GeoMap menu of an ERAM GeoMap: one filter per entry of <paramref name="filters"/>, entry n - 1 as Filter n, in the
+    /// cells and up to the cap of <see cref="Geomap"/>, each labelled with its two lines (a blank label a blank cell) and keyed
+    /// by nothing, so a press toggles no map.
+    /// </summary>
+    /// <param name="filters">The GeoMap's filter labels, in its filter menu's order.</param>
+    public static IReadOnlyList<EramMenuButton> GeomapFilters(IReadOnlyList<(string Line1, string Line2)> filters) =>
+        [.. filters.Take(MaxGeomapFilters).Select((lines, i) => GeomapCell(i) with { Lines = lines })];
+
+    // The i-th GeoMap filter's cell: row i / 10 % 2, column i % 10, the second twenty in the ten columns after the first's.
+    private static EramMenuButton GeomapCell(int i) =>
+        new((i / GeomapFiltersPerRow) % 2, (i % GeomapFiltersPerRow) + (i / GeomapFiltersPerPage * GeomapFiltersPerRow), EramButtonType.Filter1 + i);
 
     /// <summary>
     /// The PREFSET menu: one button per pref set of <paramref name="setNames"/> in their order, each labelled with its name

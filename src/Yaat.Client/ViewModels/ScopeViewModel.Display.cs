@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Yaat.Client.Services;
 using Yaat.Client.Views.Scope;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim.Data;
 
@@ -165,7 +166,11 @@ public sealed partial class ScopeViewModel
         }
 
         MapGroupSlots = GroupSlots(byStarsId, group);
-        TdmOnlyMapIds = MapToggles.Where(t => t.TdmOnly).Select(t => t.MapId).ToHashSet(StringComparer.Ordinal);
+        TdmOnlyMapIds = MapToggles
+            .Where(t => t.TdmOnly)
+            .Select(t => t.MapId)
+            .Concat(Main.ScopeMaps.EramGeoMapVideoMaps.Where(m => m.TdmOnly).Select(m => m.Id))
+            .ToHashSet(StringComparer.Ordinal);
         OnMapsChanged();
     }
 
@@ -211,10 +216,14 @@ public sealed partial class ScopeViewModel
         return [.. group.Select(id => ((id is { } starsId) && byId.TryGetValue(starsId, out ScopeMapToggle? toggle)) ? toggle : null)];
     }
 
-    /// <summary>Drops every map toggle and the maps they draw, as a cleared map source leaves the scope.</summary>
+    /// <summary>
+    /// Drops every map toggle and the maps they draw, as a cleared map source leaves the scope, and the current GeoMap with
+    /// the source's GeoMaps (the chosen id stays for the next load).
+    /// </summary>
     private void ClearSeededMaps()
     {
         RemoveMapToggles();
+        ResolveEramGeoMap();
         MapGroupSlots = [];
         TdmOnlyMapIds = new HashSet<string>(StringComparer.Ordinal);
         VideoMaps = [];
@@ -240,22 +249,32 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Redraws the on toggles' maps in STARS id order (a higher id paints over a lower one, whatever the toggle order), each
-    /// from the video-map cache; a map the cache lacks is skipped. Then tells the toolbar.
+    /// Redraws: under the ERAM profile with a current GeoMap, its maps in its video-map order; otherwise the on toggles'
+    /// maps in STARS id order (a higher id paints over a lower one, whatever the toggle order). Each comes from the
+    /// video-map cache, and a map the cache lacks is skipped. Then tells the toolbar.
     /// </summary>
     private void OnMapsChanged()
     {
+        VideoMaps =
+            ((ProfileKind == ScopeProfileKind.Eram) && (CurrentEramGeoMap is { } geoMap))
+                ? CachedMaps(geoMap.VideoMapIds)
+                : CachedMaps(MapToggles.Where(t => t.IsOn).OrderBy(t => t.StarsId).Select(t => t.MapId));
+        OnPropertyChanged(nameof(MapToggles));
+    }
+
+    // The cached maps of mapIds in their order, skipping any the cache lacks.
+    private List<VideoMapData> CachedMaps(IEnumerable<string> mapIds)
+    {
         var maps = new List<VideoMapData>();
-        foreach (ScopeMapToggle toggle in MapToggles.Where(t => t.IsOn).OrderBy(t => t.StarsId))
+        foreach (string mapId in mapIds)
         {
-            if (Main.GetCachedVideoMap(toggle.MapId) is { } map)
+            if (Main.GetCachedVideoMap(mapId) is { } map)
             {
                 maps.Add(map);
             }
         }
 
-        VideoMaps = maps;
-        OnPropertyChanged(nameof(MapToggles));
+        return maps;
     }
 }
 

@@ -216,11 +216,17 @@ public sealed partial class AutomationTools
 
     /// <summary>
     /// Turns on exactly the primary Scope's maps in <paramref name="starsIds"/>, as CLR ALL and then a MAPS click for each do;
-    /// returns null, or the ids the scenario lacks, before changing any map.
+    /// returns null, or the ids the scenario lacks, before changing any map; while the Scope shows an ERAM GeoMap, changes no
+    /// map and returns <see cref="ScopeViewModel.EramGeoMapRefusal"/>.
     /// </summary>
     private string? ApplyTakeMaps(IReadOnlySet<int> starsIds)
     {
         ScopeViewModel scope = Scope;
+        if (scope.ShowsEramGeoMap)
+        {
+            return ScopeViewModel.EramGeoMapRefusal;
+        }
+
         int[] missing = [.. starsIds.Where(starsId => scope.MapToggles.All(toggle => toggle.StarsId != starsId)).Order()];
         if (missing.Length > 0)
         {

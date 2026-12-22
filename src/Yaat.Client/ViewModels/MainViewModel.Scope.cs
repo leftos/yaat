@@ -267,6 +267,7 @@ public partial class MainViewModel
         "Pref sets are not available",
         "No facility: pref sets need an active position",
         ScopeViewModel.NoActivePrefSetMessage,
+        ScopeViewModel.EramGeoMapRefusal,
     };
 
     /// <summary>
@@ -342,8 +343,15 @@ public partial class MainViewModel
         return handler(scope, parts);
     }
 
-    /// <summary><c>.scope map &lt;starsId&gt; on|off</c> or <c>.scope map clear</c>.</summary>
-    private static string SetScopeMap(ScopeViewModel scope, string[] parts)
+    /// <summary>
+    /// <c>.scope map &lt;starsId&gt; on|off</c> or <c>.scope map clear</c>; refused, changing nothing, while the Scope shows an
+    /// ERAM GeoMap (<see cref="ScopeViewModel.ShowsEramGeoMap"/>).
+    /// </summary>
+    private static string SetScopeMap(ScopeViewModel scope, string[] parts) =>
+        scope.ShowsEramGeoMap ? ScopeViewModel.EramGeoMapRefusal : SetStarsMap(scope, parts);
+
+    // .scope map's STARS map toggles, by STARS id, or all off.
+    private static string SetStarsMap(ScopeViewModel scope, string[] parts)
     {
         if ((parts.Length == 3) && string.Equals(parts[2], "clear", StringComparison.OrdinalIgnoreCase))
         {

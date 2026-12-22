@@ -13,6 +13,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
+using Yaat.Client.UI.Tests.Views;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Map;
@@ -71,18 +72,34 @@ public sealed class AppToolsTests : AutomationHostFixture
     }
 
     /// <summary>Runs one load of the Scope's map source to its end, with the maps <see cref="ScopeReady"/> names.</summary>
-    private static void LoadScopeMaps(MainViewModel viewModel) =>
-        viewModel.ScopeMaps.ApplyVideoMapsDtoForTesting(
-            new FacilityVideoMapsDto(
-                "ZOA",
-                "NCT",
-                [new StarsAreaDto("A", "Area A", AreaLat, AreaLon, 60, [])],
-                [MapInfo(2, "Oakland", "OAK"), MapInfo(5, "Center map", "CENTER"), MapInfo(9, "San Francisco", "SFO")],
-                []
-            ),
-            null,
-            null
+    private static void LoadScopeMaps(MainViewModel viewModel) => viewModel.ScopeMaps.ApplyVideoMapsDtoForTesting(ScopeMapsDto(), null, null);
+
+    // The facility ScopeReady loads: maps 2, 5 and 9.
+    private static FacilityVideoMapsDto ScopeMapsDto() =>
+        new(
+            "ZOA",
+            "NCT",
+            [new StarsAreaDto("A", "Area A", AreaLat, AreaLon, 60, [])],
+            [MapInfo(2, "Oakland", "OAK"), MapInfo(5, "Center map", "CENTER"), MapInfo(9, "San Francisco", "SFO")],
+            []
         );
+
+    /// <summary>
+    /// <see cref="ScopeReady"/>'s maps loaded with ZOA's real ERAM GeoMaps too, ZOAHI's maps cached, and the primary Scope on
+    /// the ERAM profile, drawing ZOAHI.
+    /// </summary>
+    private static MainViewModel GeoMapReady()
+    {
+        MainViewModel viewModel = InScenario();
+        foreach (string mapId in ScopeViewModelEramGeoMapTests.GeoMap("ZOAHI").VideoMapIds)
+        {
+            viewModel.CacheVideoMapForTesting(new VideoMapData { MapId = mapId, Lines = [] });
+        }
+
+        viewModel.ScopeMaps.ApplyVideoMapsDtoForTesting(ScopeMapsDto() with { EramGeoMaps = ScopeViewModelEramGeoMapTests.GeoMaps }, null, null);
+        viewModel.PrimaryScope.ProfileKind = ScopeProfileKind.Eram;
+        return viewModel;
+    }
 
     private static VideoMapInfoDto MapInfo(int starsId, string name, string shortName) =>
         new($"map-{starsId}", name, shortName, [], "A", starsId, AlwaysVisible: false, TdmOnly: false);
@@ -889,6 +906,18 @@ public sealed class AppToolsTests : AutomationHostFixture
     }
 
     [AvaloniaFact]
+    public async Task SetVideoMap_OnEramWithAGeoMap_RefusesWithAPointerToMr_AndChangesNoMap()
+    {
+        MainViewModel viewModel = GeoMapReady();
+
+        JsonElement result = Result(await CallTool(ToolsOf(viewModel), "set_video_map", new { starsId = 5, enabled = true }));
+
+        Assert.False(result.GetProperty("available").GetBoolean());
+        Assert.Equal("ERAM shows GeoMaps: use MR", result.GetProperty("reason").GetString());
+        Assert.Empty(ScopeMapsOn(viewModel));
+    }
+
+    [AvaloniaFact]
     public async Task SetVideoMap_BeforeMapsLoad_Unavailable()
     {
         JsonElement result = Result(await CallTool(ToolsOf(InScenario()), "set_video_map", new { starsId = 5, enabled = true }));
@@ -1630,6 +1659,24 @@ public sealed class AppToolsTests : AutomationHostFixture
         Assert.Equal(4, root.GetProperty("simRate").GetInt32());
         Assert.True(root.GetProperty("paused").GetBoolean());
         Assert.Equal(123.5, root.GetProperty("simSeconds").GetDouble(), 6);
+    }
+
+    // Under the ERAM profile with a GeoMap the Radar draws the GeoMap, not the on STARS maps: get_framing names the GeoMap and
+    // lists the maps it draws.
+    [AvaloniaFact]
+    public async Task GetFraming_OnEramWithAGeoMap_ReportsTheGeoMapAndTheMapsDrawn()
+    {
+        MainViewModel viewModel = GeoMapReady();
+        viewModel.PrimaryScope.SetMapOn(5, true);
+
+        JsonElement root = await FramingOf(viewModel);
+
+        Assert.Empty(root.GetProperty("videoMaps").EnumerateArray());
+        Assert.Equal("ZOAHI", root.GetProperty("eramGeoMap").GetString());
+        Assert.Equal(
+            ScopeViewModelEramGeoMapTests.GeoMap("ZOAHI").VideoMapIds,
+            root.GetProperty("eramGeoMapMaps").EnumerateArray().Select(map => map.GetString())
+        );
     }
 
     // A load reseeds the Scope at the area's centre and 40 NM, keeping on the maps that were on; get_framing reads the Scope

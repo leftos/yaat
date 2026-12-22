@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A center position's ERAM Radar now draws the center's GeoMaps, one at a time, switched and listed with MR, instead of STARS video maps.
 - The Radar's ERAM profile no longer draws range rings or offers range-ring controls, and its BRITE RINGS item now reads TOOLS.
 - In CRC's ERAM controller list, another sector of your own center shows by its sector number, such as 14 instead of C14.
 - Commands with an altitude below 1,000 ft, such as CM 005 or EXP 0550, now echo and replay at that altitude.

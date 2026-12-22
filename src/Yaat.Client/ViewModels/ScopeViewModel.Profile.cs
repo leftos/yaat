@@ -121,6 +121,9 @@ public sealed partial class ScopeViewModel
 
         // The declutter level hides the CRR view on the ERAM layout only.
         SyncViewCollections();
+
+        // The ERAM profile draws the current GeoMap, the others the on toggles.
+        OnMapsChanged();
     }
 
     partial void OnDatablockKindChanged(ScopeDatablockKind value) => OnPropertyChanged(nameof(TemplateId));
