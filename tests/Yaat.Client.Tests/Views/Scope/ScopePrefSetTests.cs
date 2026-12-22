@@ -563,6 +563,21 @@ public class ScopePrefSetTests
         Assert.Null(loaded.MapTools.Deconflict);
     }
 
+    [Fact]
+    public void TheEramLists_RoundTrip_AndEmptyOnesAreLeftOut()
+    {
+        ScopePrefSet set = FullSet() with { EramWeatherReports = ["KOAK"], EramAltimeters = ["KSFO", "PHNL"], EramBeaconCodes = ["1234"] };
+        ScopePrefSet loaded = RoundTrip(set);
+        using var without = JsonDocument.Parse(JsonSerializer.Serialize(FullSet(), ScopePrefSet.JsonOptions));
+
+        Assert.Equal(set.EramWeatherReports, loaded.EramWeatherReports);
+        Assert.Equal(set.EramAltimeters, loaded.EramAltimeters);
+        Assert.Equal(set.EramBeaconCodes, loaded.EramBeaconCodes);
+        Assert.False(without.RootElement.TryGetProperty("eramWeatherReports", out _));
+        Assert.False(without.RootElement.TryGetProperty("eramAltimeters", out _));
+        Assert.False(without.RootElement.TryGetProperty("eramBeaconCodes", out _));
+    }
+
     private static ScopePrefSet FullSet() =>
         new()
         {

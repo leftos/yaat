@@ -100,6 +100,15 @@ public enum ScopeButtonId
     /// <summary>The Views menu's CRR toggle.</summary>
     ViewCrr,
 
+    /// <summary>The Views menu's WX REPORT toggle: ERAM's Weather Station Report view.</summary>
+    ViewWxReport,
+
+    /// <summary>The Views menu's ALTIM SET toggle: ERAM's Altimeter Settings view.</summary>
+    ViewAltimSet,
+
+    /// <summary>The Views menu's CODE toggle: ERAM's Beacon Code view.</summary>
+    ViewCode,
+
     /// <summary>The TOOLS menu; its tray holds the Rings tool.</summary>
     Tools,
 
@@ -390,6 +399,9 @@ public static class ScopeToolbarButtons
                 ViewToggle(ScopeButtonId.ViewCa, "LA/CA/MCI", ViewCaName),
                 ViewToggle(ScopeButtonId.ViewRpoQueue, "RPO QUEUE", ViewRpoQueueName),
                 ViewToggle(ScopeButtonId.ViewCrr, "CRR", ViewCrrName),
+                ViewToggle(ScopeButtonId.ViewWxReport, "WX REPORT", ViewWxReportName),
+                ViewToggle(ScopeButtonId.ViewAltimSet, "ALTIM SET", ViewAltimSetName),
+                ViewToggle(ScopeButtonId.ViewCode, "CODE", ViewCodeName),
             ],
             null,
             null
@@ -445,6 +457,15 @@ public static class ScopeToolbarButtons
 
     /// <summary>The ERAM Continuous Range Readout view's name, as <c>.view</c> takes it.</summary>
     public const string ViewCrrName = "crr";
+
+    /// <summary>The ERAM Weather Station Report view's name, as <c>.view</c> takes it.</summary>
+    public const string ViewWxReportName = "wxr";
+
+    /// <summary>The ERAM Altimeter Settings view's name, as <c>.view</c> takes it.</summary>
+    public const string ViewAltimSetName = "altim";
+
+    /// <summary>The ERAM Beacon Code view's name, as <c>.view</c> takes it.</summary>
+    public const string ViewCodeName = "code";
 
     /// <summary>The DB 4TH LINE item, as <c>.scope db</c> takes it.</summary>
     public const string DbLine4Item = "4thline";

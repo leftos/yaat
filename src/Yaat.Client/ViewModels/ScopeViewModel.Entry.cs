@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -8,6 +9,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
+using Yaat.Client.Views.Scope.Dock;
 using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.FieldMenus;
 using Yaat.Client.Views.Scope.Prefs;
@@ -1504,6 +1506,98 @@ public sealed partial class ScopeViewModel
         return run;
     }
 
+    // An ERAM entry the Scope answers itself (ScopeEntryClassifier.IsLocalEramEntry): MR, WR, AR, or a QB of codes only.
+    private ScopeEntryResponse RunLocalEramEntry(string entry)
+    {
+        string[] words = entry.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words[0] switch
+        {
+            "WR" => RunWr(entry, words[1..]),
+            "AR" => RunAr(entry, words[1..]),
+            ScopeEntryClassifier.BeaconCodeVerb => RunQb(entry, words[1..]),
+            "MR" => RunMr(entry),
+            _ => throw new UnreachableException($"No local ERAM entry for the verb '{words[0]}'."),
+        };
+    }
+
+    // WR, CRC's weather request (InputManager.ProcessWR), answered here with nothing sent: WR <station> adds the station to the
+    // WX REPORT list or removes it, ACCEPT WEATHER STAT REQ; WR R <station> prints the room's METAR for it, or NOT ADAPTED when
+    // the room has none. CRC's own refusals: MESSAGE TOO SHORT or TOO LONG, <station> FORMAT.
+    private ScopeEntryResponse RunWr(string entry, string[] parameters)
+    {
+        bool print = (parameters.Length > 0) && (parameters[0] == "R");
+        int count = print ? 2 : 1;
+        if ((ParameterCountError(parameters, count, count) ?? StationFormatError(parameters[^1])) is { } error)
+        {
+            return KeyError(error, entry);
+        }
+
+        string station = MetarParser.ToIcao(parameters[^1]);
+        if (!print)
+        {
+            EramWeatherReports = Toggled(EramWeatherReports, station);
+            return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["WEATHER STAT REQ"]);
+        }
+
+        return (EramListRows.MetarOf(Main.Metars, station) is { } metar)
+            ? new ScopeEntryResponse(ScopeResponseKind.Text, metar, entry, [])
+            : KeyError(EramResponseTexts.NotAdapted, entry);
+    }
+
+    // AR, CRC's altimeter request (InputManager.ProcessAR), answered here with nothing sent: AR <station> adds the station to the
+    // ALTIM SET list or removes it, ACCEPT ALTIMETER REQ; MESSAGE TOO SHORT or TOO LONG, <station> FORMAT.
+    private ScopeEntryResponse RunAr(string entry, string[] parameters)
+    {
+        if ((ParameterCountError(parameters, 1, 1) ?? StationFormatError(parameters[0])) is { } error)
+        {
+            return KeyError(error, entry);
+        }
+
+        EramAltimeters = Toggled(EramAltimeters, MetarParser.ToIcao(parameters[0]));
+        return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["ALTIMETER REQ"]);
+    }
+
+    // QB of four-digit codes only, CRC's beacon code list update (InputManager.ProcessBeaconCodeSelectionListUpdate): the entry's
+    // codes, each once (a repeat dropped, order kept), are each added to the CODE list or removed, ACCEPT BC LIST UPDATE. A code
+    // that is not octal answers BCN CODE FORMAT; more than nine distinct codes in the entry, or a list that would hold more than
+    // nine, MESSAGE TOO LONG; either way the list is unchanged.
+    private ScopeEntryResponse RunQb(string entry, string[] codes)
+    {
+        if (!codes.All(IsOctalCode))
+        {
+            return KeyError(EramResponseTexts.BcnCodeFormat, entry);
+        }
+
+        string[] distinct = [.. codes.Distinct(StringComparer.Ordinal)];
+        List<string> next = [.. EramBeaconCodes];
+        foreach (string code in distinct)
+        {
+            next = Toggled(next, code);
+        }
+
+        if ((distinct.Length > MaxEramBeaconCodes) || (next.Count > MaxEramBeaconCodes))
+        {
+            return KeyError(EramResponseTexts.MessageTooLong, entry);
+        }
+
+        EramBeaconCodes = next;
+        return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["BC LIST UPDATE"]);
+    }
+
+    // CRC's RequireParameterCount: MESSAGE TOO SHORT below min, MESSAGE TOO LONG above max, else null.
+    private static string? ParameterCountError(string[] parameters, int min, int max) =>
+        (parameters.Length < min) ? EramResponseTexts.MessageTooShort
+        : (parameters.Length > max) ? EramResponseTexts.MessageTooLong
+        : null;
+
+    // CRC's AirportIdRegex: three or four letters or digits, else "<station> FORMAT".
+    private static string? StationFormatError(string station) =>
+        ((station.Length is 3 or 4) && station.All(char.IsAsciiLetterOrDigit)) ? null : $"{station} FORMAT";
+
+    // The list with the item removed when it holds it, else added at the end: how CRC's WR, AR and QB toggle an entry.
+    private static List<string> Toggled(IReadOnlyList<string> list, string item) =>
+        list.Contains(item, StringComparer.Ordinal) ? [.. list.Where(i => i != item)] : [.. list, item];
+
     // MR, CRC's GeoMap request (InputManager.ProcessMR), answered here with nothing sent: bare, the GeoMaps' names or NO MAPS
     // DEFINED; with one GeoMap name (any case), a switch to that GeoMap; an unknown name, or none loaded, MAP UNAVAILABLE; more
     // than one parameter, MESSAGE TOO LONG.
@@ -1512,7 +1606,7 @@ public sealed partial class ScopeViewModel
         string[] parameters = entry.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[1..];
         if (parameters.Length > 1)
         {
-            return KeyError("MESSAGE TOO LONG", entry);
+            return KeyError(EramResponseTexts.MessageTooLong, entry);
         }
 
         IReadOnlyList<EramGeoMapConfig> geoMaps = Main.ScopeMaps.EramGeoMaps;
@@ -1542,7 +1636,7 @@ public sealed partial class ScopeViewModel
         Main.AddHistory("", entry);
         if (ScopeEntryClassifier.IsLocalEramEntry(entry))
         {
-            Answer(seq, RunMr(entry));
+            Answer(seq, RunLocalEramEntry(entry));
             return;
         }
 

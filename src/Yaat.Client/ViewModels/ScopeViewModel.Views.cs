@@ -2,19 +2,52 @@ using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Sim;
 
 namespace Yaat.Client.ViewModels;
 
 /// <summary>
-/// The Scope's views: the SSA, the LA/CA/MCI list, the RPO queue and the CRR view. An open view sits in the views dock, in a
-/// fixed order (SSA, LA/CA/MCI, RPO QUEUE, CRR), or floats on the scope at its place (<see cref="ScopeDockViewModel.Place"/>);
+/// The Scope's views: the SSA, the LA/CA/MCI list, the RPO queue, the CRR view and ERAM's WX REPORT, ALTIM SET and CODE lists.
+/// An open view sits in the views dock, in a fixed order (SSA, LA/CA/MCI, RPO QUEUE, CRR, WX REPORT, ALTIM SET, CODE), or floats
+/// on the scope at its place (<see cref="ScopeDockViewModel.Place"/>);
 /// the SSA opens floating at the scope's top-left. Every writer of a view's state (<c>.view</c>, the toolbar's VIEWS toggles, a card's close and dock
 /// buttons, a card's move, a pref-set load) goes through <see cref="SetViewOpen"/>, <see cref="SetViewPlace"/>,
-/// <see cref="ApplyOpenViews"/> or <see cref="RestoreViewPlace"/>.
+/// <see cref="ApplyOpenViews"/> or <see cref="RestoreViewPlace"/>. The stations and codes ERAM's lists show are the Scope's own
+/// (<see cref="EramWeatherReports"/>, <see cref="EramAltimeters"/>, <see cref="EramBeaconCodes"/>), kept per pref set.
 /// </summary>
 public sealed partial class ScopeViewModel
 {
+    /// <summary>The most beacon codes the CODE view's selected list holds, as CRC's QB takes in one entry.</summary>
+    internal const int MaxEramBeaconCodes = 9;
+
+    private IReadOnlyList<string> _eramWeatherReports = [];
+    private IReadOnlyList<string> _eramAltimeters = [];
+    private IReadOnlyList<string> _eramBeaconCodes = [];
+
+    /// <summary>The stations' ICAO ids <c>WR</c> requested for the WX REPORT view, oldest first.</summary>
+    public IReadOnlyList<string> EramWeatherReports
+    {
+        get => _eramWeatherReports;
+        private set => SetProperty(ref _eramWeatherReports, value);
+    }
+
+    /// <summary>The stations' ICAO ids <c>AR</c> requested for the ALTIM SET view, oldest first.</summary>
+    public IReadOnlyList<string> EramAltimeters
+    {
+        get => _eramAltimeters;
+        private set => SetProperty(ref _eramAltimeters, value);
+    }
+
+    /// <summary>The four-digit beacon codes <c>QB</c> selected for the CODE view, in the order they were added; at most nine.</summary>
+    public IReadOnlyList<string> EramBeaconCodes
+    {
+        get => _eramBeaconCodes;
+        private set => SetProperty(ref _eramBeaconCodes, value);
+    }
+
     private SsaViewModel _ssa;
 
     /// <summary>Every view, in dock order.</summary>
@@ -44,13 +77,19 @@ public sealed partial class ScopeViewModel
     /// <summary>Whether the SSA's 1 s clock is running. Test seam.</summary>
     internal bool IsClockRunning => _ssa.IsClockRunning;
 
-    /// <summary>Whether <paramref name="name"/> names a view (<c>ssa</c>, <c>ca</c>, <c>rpoq</c> or <c>crr</c>; lowercase).</summary>
+    /// <summary>
+    /// Whether <paramref name="name"/> names a view (<c>ssa</c>, <c>ca</c>, <c>rpoq</c>, <c>crr</c>, <c>wxr</c>, <c>altim</c> or
+    /// <c>code</c>; lowercase).
+    /// </summary>
     public static bool IsViewName(string name) =>
         name
             is ScopeToolbarButtons.ViewSsaName
                 or ScopeToolbarButtons.ViewCaName
                 or ScopeToolbarButtons.ViewRpoQueueName
-                or ScopeToolbarButtons.ViewCrrName;
+                or ScopeToolbarButtons.ViewCrrName
+                or ScopeToolbarButtons.ViewWxReportName
+                or ScopeToolbarButtons.ViewAltimSetName
+                or ScopeToolbarButtons.ViewCodeName;
 
     /// <summary>Whether the view named <paramref name="name"/> is open.</summary>
     public bool IsViewOpen(string name) => _openViews.Any(v => v.Name == name);
@@ -122,7 +161,16 @@ public sealed partial class ScopeViewModel
     private void InitViews()
     {
         _ssa = new SsaViewModel(this) { Place = new ScopePlacement(ScopeCorner.TopLeft, 8, 8) };
-        _allViews = [_ssa, new ConflictListViewModel(this), new RpoQueueViewModel(this), new CrrViewModel(this)];
+        _allViews =
+        [
+            _ssa,
+            new ConflictListViewModel(this),
+            new RpoQueueViewModel(this),
+            new CrrViewModel(this),
+            new WxReportViewModel(this),
+            new AltimSetViewModel(this),
+            new BeaconCodeViewModel(this),
+        ];
         SetViewOpen(ScopeToolbarButtons.ViewSsaName, true);
     }
 
@@ -163,6 +211,73 @@ public sealed partial class ScopeViewModel
             target.Add(view);
         }
     }
+
+    /// <summary>
+    /// Replaces ERAM's three lists with <paramref name="set"/>'s: its stations as WR and AR take them (three or four letters or
+    /// digits, as their ICAO id), its codes four octal digits, nine at most, each once. Anything else is dropped, with one
+    /// warning naming the set and what was dropped.
+    /// </summary>
+    private void ApplyEramLists(ScopePrefSet set)
+    {
+        List<string> dropped = [];
+        EramWeatherReports = ValidStations(set.EramWeatherReports, dropped);
+        EramAltimeters = ValidStations(set.EramAltimeters, dropped);
+        EramBeaconCodes = ValidCodes(set.EramBeaconCodes, dropped);
+        if (dropped.Count > 0)
+        {
+            Log.LogWarning(
+                "Pref set '{Name}' holds ERAM list entries that are no station or beacon code, or codes past nine ({Values}); ignoring them",
+                set.Name,
+                string.Join(", ", dropped)
+            );
+        }
+    }
+
+    // The saved stations WR and AR would take, as their ICAO ids, each once; the others go to dropped.
+    private static List<string> ValidStations(IReadOnlyList<string>? stations, List<string> dropped)
+    {
+        List<string> valid = [];
+        foreach (string station in stations ?? [])
+        {
+            string upper = station.ToUpperInvariant();
+            if (StationFormatError(upper) is not null)
+            {
+                dropped.Add(station);
+            }
+            else
+            {
+                string icao = MetarParser.ToIcao(upper);
+                if (!valid.Contains(icao))
+                {
+                    valid.Add(icao);
+                }
+            }
+        }
+
+        return valid;
+    }
+
+    // The saved codes that are four octal digits, each once, nine at most; the others go to dropped.
+    private static List<string> ValidCodes(IReadOnlyList<string>? codes, List<string> dropped)
+    {
+        List<string> valid = [];
+        foreach (string code in codes ?? [])
+        {
+            if (!IsOctalCode(code) || (valid.Count == MaxEramBeaconCodes))
+            {
+                dropped.Add(code);
+            }
+            else if (!valid.Contains(code))
+            {
+                valid.Add(code);
+            }
+        }
+
+        return valid;
+    }
+
+    /// <summary>Whether <paramref name="code"/> is a beacon code: four octal digits.</summary>
+    internal static bool IsOctalCode(string code) => (code.Length == 4) && code.All(c => c is >= '0' and <= '7');
 
     /// <summary>Stops every view's clock and subscriptions, as the Scope closes.</summary>
     private void StopViews()

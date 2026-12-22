@@ -124,6 +124,9 @@ public sealed partial class ScopeViewModel
             EramMapFilters = CaptureEramMapFilters(),
             EramBcgBrightness = CaptureEramBcgBrightness(),
             EramDisplayBrightness = EramBrightness.ToSaved(),
+            EramWeatherReports = NullIfEmpty(EramWeatherReports),
+            EramAltimeters = NullIfEmpty(EramAltimeters),
+            EramBeaconCodes = NullIfEmpty(EramBeaconCodes),
             Toolbar = (BarKind == ScopeBarKind.Classic) ? [.. ToolbarButtons.Select(ScopeToolbarButtons.NameOf)] : [],
             Views = [.. _allViews.Select(view => view.Name)],
             Kind = ScopeProfilePicker.NameOf(ProfileKind),
@@ -174,8 +177,12 @@ public sealed partial class ScopeViewModel
         ApplyEramMapFilters(set.EramMapFilters);
         ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
         EramBrightness = EramBrightness.FromSaved(set.EramDisplayBrightness, set.Name);
+        ApplyEramLists(set);
         return hold ? 0 : ApplySeededParts(set);
     }
+
+    // One of ERAM's lists as a pref set saves it: null while empty, so the file leaves it out.
+    private static List<string>? NullIfEmpty(IReadOnlyList<string> list) => (list.Count == 0) ? null : [.. list];
 
     // The ERAM GeoMap filters that are on, ascending, or null when none is.
     private List<int>? CaptureEramMapFilters() => (EramActiveFilters == 0) ? null : [.. Enumerable.Range(1, MaxEramFilter).Where(IsEramFilterOn)];

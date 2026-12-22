@@ -5301,4 +5301,274 @@ public class ScopeEntryTests
             window.Close();
         }
     }
+
+    // YAAT-4056: WR, AR and a QB of beacon codes only are answered on the Scope, as CRC's InputManager does, and feed the WX
+    // REPORT, ALTIM SET and CODE views.
+
+    private const string OakMetar = "KOAK 221853Z 29010KT 10SM FEW020 18/12 A3002";
+
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, List<ScopeEramEntryDto> Sent)> OpenEramListScopeAsync()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        scope.ProfileKind = ScopeProfileKind.Eram;
+        List<ScopeEramEntryDto> sent = [];
+        scope.EramEntrySender = dto =>
+        {
+            sent.Add(dto);
+            return Task.FromResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
+        };
+        return (main, scope, sent);
+    }
+
+    private static async Task<ScopeEntryResponse> RunListEntryAsync(ScopeViewModel scope, string entry)
+    {
+        await RunEntryAsync(scope, entry);
+        return Assert.IsType<ScopeEntryResponse>(scope.EntryResponse);
+    }
+
+    private static void AssertAnswer(ScopeEntryResponse response, ScopeResponseKind kind, string message, string echo, params string[] detail)
+    {
+        Assert.Equal(kind, response.Kind);
+        Assert.Equal(message, response.Message);
+        Assert.Equal(echo, response.Echo);
+        Assert.Equal(detail, response.Detail);
+    }
+
+    private static IReadOnlyList<string> RowsOf(ScopeViewModel scope, string viewName)
+    {
+        scope.SetViewOpen(viewName, true);
+        return Assert.IsAssignableFrom<ScopeTextListViewModel>(scope.DockViews.Single(v => v.Name == viewName)).Rows;
+    }
+
+    [AvaloniaFact]
+    public async Task Wr_TogglesTheStationInTheWeatherReportList_AndASecondWrRemovesIt()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "WR OAK"), ScopeResponseKind.Accept, "ACCEPT", "WR OAK", "WEATHER STAT REQ");
+            Assert.Equal(["KOAK"], scope.EramWeatherReports);
+
+            await RunListEntryAsync(scope, "WR KOAK");
+
+            Assert.Empty(scope.EramWeatherReports);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WrR_WithARoomMetar_PrintsIt_AndLeavesTheList()
+    {
+        (MainViewModel main, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            main.PopulateMetars([OakMetar]);
+
+            AssertAnswer(await RunListEntryAsync(scope, "WR R OAK"), ScopeResponseKind.Text, OakMetar, "WR R OAK");
+            Assert.Empty(scope.EramWeatherReports);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task WrR_WithNoRoomMetar_AnswersNotAdapted()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "WR R SFO"), ScopeResponseKind.Error, "NOT ADAPTED", "WR R SFO");
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Ar_TogglesTheStationInTheAltimeterList()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "AR OAK"), ScopeResponseKind.Accept, "ACCEPT", "AR OAK", "ALTIMETER REQ");
+            Assert.Equal(["KOAK"], scope.EramAltimeters);
+
+            await RunListEntryAsync(scope, "AR OAK");
+
+            Assert.Empty(scope.EramAltimeters);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QbCodes_UpdateTheBeaconCodeList_AndAnswerBcListUpdate()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "QB 1234 5671"), ScopeResponseKind.Accept, "ACCEPT", "QB 1234 5671", "BC LIST UPDATE");
+            Assert.Equal(["1234", "5671"], scope.EramBeaconCodes);
+
+            await RunListEntryAsync(scope, "QB 1234");
+
+            Assert.Equal(["5671"], scope.EramBeaconCodes);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Qb_ATenthCode_IsRefusedMessageTooLong_AndTheListKeepsItsNine()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            const string Ten = "QB 0001 0002 0003 0004 0005 0006 0007 0010 0011 0012";
+            AssertAnswer(await RunListEntryAsync(scope, Ten), ScopeResponseKind.Error, "MESSAGE TOO LONG", Ten);
+            Assert.Empty(scope.EramBeaconCodes);
+
+            await RunListEntryAsync(scope, "QB 0001 0002 0003 0004 0005 0006 0007 0010 0011");
+            Assert.Equal(9, scope.EramBeaconCodes.Count);
+
+            Assert.Equal(ScopeResponseKind.Error, (await RunListEntryAsync(scope, "QB 0012")).Kind);
+            Assert.Equal("MESSAGE TOO LONG", scope.EntryResponse!.Message);
+            Assert.Equal(9, scope.EramBeaconCodes.Count);
+        }
+    }
+
+    // A code repeated in one QB is toggled once: added when the list lacks it, removed when it holds it.
+    [AvaloniaFact]
+    public async Task Qb_ARepeatedCode_IsToggledOnce()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(
+                await RunListEntryAsync(scope, "QB 1234 1234 5671"),
+                ScopeResponseKind.Accept,
+                "ACCEPT",
+                "QB 1234 1234 5671",
+                "BC LIST UPDATE"
+            );
+            Assert.Equal(["1234", "5671"], scope.EramBeaconCodes);
+
+            await RunListEntryAsync(scope, "QB 1234 1234");
+
+            Assert.Equal(["5671"], scope.EramBeaconCodes);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheEramLists_AreSavedWithThePrefSet_AndEmptyOnesAreLeftOut()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            ScopePrefSet empty = scope.CapturePrefSet(null);
+            Assert.Null(empty.EramWeatherReports);
+            Assert.Null(empty.EramAltimeters);
+            Assert.Null(empty.EramBeaconCodes);
+
+            await RunListEntryAsync(scope, "WR OAK");
+            await RunListEntryAsync(scope, "AR SFO");
+            await RunListEntryAsync(scope, "QB 1234");
+            ScopePrefSet saved = scope.CapturePrefSet(null);
+
+            Assert.Equal(["KOAK"], saved.EramWeatherReports);
+            Assert.Equal(["KSFO"], saved.EramAltimeters);
+            Assert.Equal(["1234"], saved.EramBeaconCodes);
+        }
+    }
+
+    // A pref set's lists are checked on load: stations as WR and AR take them (OAK as KOAK), codes four octal digits, nine at most.
+    [AvaloniaFact]
+    public async Task APrefSetsEramLists_AreNormalizedAndFilteredOnLoad()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            ScopePrefSet set = scope.CapturePrefSet(null) with
+            {
+                EramWeatherReports = ["oak", "TOOLONG"],
+                EramAltimeters = ["KSFO", "K!X"],
+                EramBeaconCodes = ["1234", "1238", "12", "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0010", "0011"],
+            };
+
+            scope.ApplyPrefSet(set);
+
+            Assert.Equal(["KOAK"], scope.EramWeatherReports);
+            Assert.Equal(["KSFO"], scope.EramAltimeters);
+            Assert.Equal(["1234", "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0010"], scope.EramBeaconCodes);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Qb_ANonOctalCode_IsRefusedBcnCodeFormat()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "QB 1238"), ScopeResponseKind.Error, "BCN CODE FORMAT", "QB 1238");
+            Assert.Empty(scope.EramBeaconCodes);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task QbWithAFlid_StillGoesToTheServer()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            await RunListEntryAsync(scope, "QB 1234 UAL238");
+
+            Assert.Single(sent);
+            Assert.Empty(scope.EramBeaconCodes);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheWxReportView_ListsEachStationsMetar_NewestFirst_AndMForOneWithout()
+    {
+        (MainViewModel main, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            main.PopulateMetars([OakMetar]);
+            await RunListEntryAsync(scope, "WR OAK");
+            await RunListEntryAsync(scope, "WR SFO");
+
+            Assert.Equal(["SFO    -M-", "OAK   1853 29010KT 10SM FEW020 18/12 A3002"], RowsOf(scope, ScopeToolbarButtons.ViewWxReportName));
+
+            main.PopulateMetars([]);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(["SFO    -M-", "OAK    -M-"], RowsOf(scope, ScopeToolbarButtons.ViewWxReportName));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheAltimSetView_ListsEachStationsAltimeter_AndMForOneWithout()
+    {
+        (MainViewModel main, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            await RunListEntryAsync(scope, "AR OAK");
+            await RunListEntryAsync(scope, "AR SFO");
+            Assert.Equal(["SFO    -M-", "OAK    -M-"], RowsOf(scope, ScopeToolbarButtons.ViewAltimSetName));
+
+            main.PopulateMetars([OakMetar]);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(["SFO    -M-", "OAK   1853 002"], RowsOf(scope, ScopeToolbarButtons.ViewAltimSetName));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheCodeView_ListsTheSelectedCodes_EachWithItsPeriod()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            Assert.Empty(RowsOf(scope, ScopeToolbarButtons.ViewCodeName));
+
+            await RunListEntryAsync(scope, "QB 1234 0123");
+
+            Assert.Equal(["1234.", "0123."], RowsOf(scope, ScopeToolbarButtons.ViewCodeName));
+        }
+    }
 }

@@ -314,6 +314,42 @@ public class ScopeEntryClassifierTests
     public void Mr_ReadsAsAnEramEntry(string entry, ScopeProfileKind profile) =>
         AssertReads(ReadTyped(entry, profile), ScopeEntryKind.Eram, "ERAM MR");
 
+    // WR and AR, CRC's weather and altimeter requests, and a QB of beacon codes only (CRC's beacon code list) are answered on the
+    // Scope (InputManager.ProcessWR, ProcessAR, ProcessQB): they read as ERAM entries that Enter runs locally.
+    [Theory]
+    [InlineData("WR KOAK", "ERAM WR")]
+    [InlineData("WR R KOAK", "ERAM WR")]
+    [InlineData("AR OAK", "ERAM AR")]
+    [InlineData("QB 1234 5671", "ERAM QB")]
+    [InlineData("QB 0123", "ERAM QB")]
+    public void ALocalListEntry_ReadsAsEram_AndRunsOnTheScope(string entry, string label)
+    {
+        AssertReads(Read(entry, ScopeProfileKind.Eram), ScopeEntryKind.Eram, label);
+        Assert.True(ScopeEntryClassifier.IsLocalEramEntry(entry));
+        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry(entry));
+    }
+
+    // Any other QB, bare or with a FLID, an equipment suffix or a voice type, stays the server's assign.
+    [Theory]
+    [InlineData("QB UAL238")]
+    [InlineData("QB 1234 UAL238")]
+    [InlineData("QB /V UAL238")]
+    [InlineData("QB")]
+    public void AQbWithAnythingButCodes_ReadsAsEram_AndGoesToTheServer(string entry)
+    {
+        AssertReads(Read(entry, ScopeProfileKind.Eram), ScopeEntryKind.Eram, "ERAM QB");
+        Assert.False(ScopeEntryClassifier.IsLocalEramEntry(entry));
+        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry(entry));
+    }
+
+    // QD stays unsupported (YAAT-4058); WR no longer is.
+    [Fact]
+    public void Qd_IsStillUnsupported_AndWrIsNot()
+    {
+        Assert.True(ScopeEntryClassifier.IsUnsupportedEramEntry("QD KOAK"));
+        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry("WR KOAK"));
+    }
+
     // The bare-FLID entries: a lone FLID, or a sector then a FLID (an implied handoff), reads as ERAM; a FLID then other words does not.
 
     [Fact]

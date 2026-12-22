@@ -168,23 +168,41 @@ internal static class ScopeEntryClassifier
     }
 
     // The ERAM verbs CRC's keys type that YAAT has no function for (IsUnsupportedEramEntry).
-    private static readonly string[] UnsupportedEramVerbs = ["QD", "WR"];
+    private static readonly string[] UnsupportedEramVerbs = ["QD"];
 
     /// <summary>
-    /// Whether <paramref name="entry"/> is led by an ERAM verb CRC's keys type that YAAT has no function for (Shift+F2's QD,
-    /// Shift+F7's WR): it reads as an ERAM entry, which Enter answers NOT SUPPORTED without sending.
+    /// Whether <paramref name="entry"/> is led by an ERAM verb CRC's keys type that YAAT has no function for (Shift+F2's QD): it
+    /// reads as an ERAM entry, which Enter answers NOT ADAPTED without sending.
     /// </summary>
     internal static bool IsUnsupportedEramEntry(string entry) => UnsupportedEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
 
     // The ERAM verbs the Scope answers itself, sending nothing (IsLocalEramEntry); kept out of EramEntryVerbs.All, which the
     // server dispatches.
-    private static readonly string[] LocalEramVerbs = ["MR"];
+    private static readonly string[] LocalEramVerbs = ["MR", "WR", "AR"];
+
+    /// <summary>The ERAM verb that assigns a beacon code on the server, or updates the beacon code list when every argument is a code.</summary>
+    internal const string BeaconCodeVerb = "QB";
 
     /// <summary>
     /// Whether <paramref name="entry"/> is led by an ERAM verb the Scope answers itself without sending (MR, CRC's GeoMap
-    /// request): it reads as an ERAM entry, which Enter runs on the Scope.
+    /// request; WR and AR, its weather and altimeter requests), or is a QB whose every argument is four digits (CRC's beacon
+    /// code list update, InputManager.ProcessQB): it reads as an ERAM entry, which Enter runs on the Scope. Any other QB is
+    /// the server's assign.
     /// </summary>
-    internal static bool IsLocalEramEntry(string entry) => LocalEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
+    internal static bool IsLocalEramEntry(string entry)
+    {
+        string[] words = entry.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return false;
+        }
+
+        string verb = words[0].ToUpperInvariant();
+        return LocalEramVerbs.Contains(verb) || ((verb == BeaconCodeVerb) && (words.Length > 1) && words[1..].All(IsFourDigits));
+    }
+
+    // CRC's beacon-code-shaped argument (BeaconCodeTypeRegex): four digits, octal or not; a non-octal one is then refused.
+    private static bool IsFourDigits(string word) => (word.Length == 4) && word.All(char.IsAsciiDigit);
 
     private static ScopeEntryReading ReadEram(string trimmed, string verb) =>
         new(ScopeEntryKind.Eram, $"ERAM {verb.ToUpperInvariant()}", trimmed, true);

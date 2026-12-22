@@ -101,6 +101,27 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, int>? EramDisplayBrightness { get; init; }
 
+    /// <summary>
+    /// The stations ERAM's WX REPORT view lists (<c>WR</c>), oldest first, or null while it lists none; a null list is left out of
+    /// the file, and a file without one lists none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? EramWeatherReports { get; init; }
+
+    /// <summary>
+    /// The stations ERAM's ALTIM SET view lists (<c>AR</c>), oldest first, or null while it lists none; a null list is left out of
+    /// the file, and a file without one lists none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? EramAltimeters { get; init; }
+
+    /// <summary>
+    /// The beacon codes ERAM's CODE view selects (<c>QB</c>), four octal digits each, at most nine, or null while it selects none;
+    /// a null list is left out of the file, and a file without one selects none. Other entries are ignored on load.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? EramBeaconCodes { get; init; }
+
     /// <summary>The classic bar's button names; empty when the Scope showed the STARS or ERAM bar.</summary>
     public IReadOnlyList<string> Toolbar { get; init; } = [];
 

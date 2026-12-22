@@ -3,6 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:dock="using:Yaat.Client.Views.Scope.Dock"
   xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:sys="using:System"
   x:Class="Yaat.Client.Views.Scope.Dock.ScopeViewCard"
   x:DataType="vm:ScopeDockViewModel"
   FontFamily="{StaticResource MonoFont}"
@@ -52,6 +53,16 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="dock:CrrRow">
             <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:ScopeTextListViewModel">
+      <!-- ERAM's WX REPORT, ALTIM SET and CODE: read-only, one line per entry. -->
+      <ItemsControl Margin="8,6" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="sys:String">
+            <TextBlock Text="{Binding}" Foreground="{x:Static dock:ScopeViewCard.ViewTextBrush}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

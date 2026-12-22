@@ -300,7 +300,7 @@
         { "verb": ".scope map", "aliases": [], "args": "<starsId> <on|off> | clear", "description": "Turn one of the Radar's own video maps on or off by STARS id, or clear them all (client-local)" },
         { "verb": ".scope db", "aliases": [], "args": "<4thline|dwell|atpa|alertcones|monitorcones|caring|satcomm> <on|off> | char <8-24>", "description": "Radar datablock settings: ERAM 4th line, hover dwell, ATPA distance text, ATPA alert and monitor cones, ERAM conflict ring, ERAM SatComm star, datablock point size (client-local)" },
         { "verb": ".scope pref", "aliases": [], "args": "save | saveas <name> | load <name> | rename <old> <new> | delete <name>", "description": "Save, load, rename or delete a named Radar pref set, kept per facility (client-local)" },
-        { "verb": ".view", "aliases": [], "args": "<ssa|ca|rpoq|crr> <on|off|dock> | <ssa|ca|rpoq|crr> tear <tl|tr|bl|br> <dx> <dy>", "description": "Open, close or dock a Radar view (the SSA, the LA/CA/MCI list, the RPO queue, `rpoq`, or the ERAM CRR view, `crr`), or float it at a corner (client-local)" }
+        { "verb": ".view", "aliases": [], "args": "<ssa|ca|rpoq|crr|wxr|altim|code> <on|off|dock> | <ssa|ca|rpoq|crr|wxr|altim|code> tear <tl|tr|bl|br> <dx> <dy>", "description": "Open, close or dock a Radar view (the SSA, the LA/CA/MCI list, the RPO queue, `rpoq`, the ERAM CRR view, `crr`, or ERAM's weather report, altimeter setting and beacon code lists, `wxr`, `altim`, `code`), or float it at a corner (client-local)" }
       ],
       "notes": ["JRING/CONE are instructor-only TPA tools drawn on your radar (emulating STARS *J/*P); never shown on the student's CRC."]
     },

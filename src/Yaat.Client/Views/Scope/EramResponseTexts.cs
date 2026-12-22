@@ -18,6 +18,15 @@ internal static class EramResponseTexts
     /// <summary>CRC's answer to a failed message send (<c>MsgMessageTypeMessageFailed</c>).</summary>
     internal const string MessageFailed = "MESSAGE FAILED";
 
+    /// <summary>CRC's answer to an entry with fewer fields than it takes (InputManager's <c>MESSAGE TOO SHORT</c>).</summary>
+    internal const string MessageTooShort = "MESSAGE TOO SHORT";
+
+    /// <summary>CRC's answer to an entry with more fields than it takes (InputManager's <c>MESSAGE TOO LONG</c>).</summary>
+    internal const string MessageTooLong = "MESSAGE TOO LONG";
+
+    /// <summary>CRC's answer to a beacon code that is not four octal digits (InputManager's <c>BCN CODE FORMAT</c>).</summary>
+    internal const string BcnCodeFormat = "BCN CODE FORMAT";
+
     /// <summary>
     /// CRC's format refusal naming <paramref name="entry"/>'s first word (a leading <c>$</c> is the YAAT command marker, not
     /// part of the word): CRC's <c>&lt;field&gt; FORMAT</c> (<c>MsgCofieFormat</c>).

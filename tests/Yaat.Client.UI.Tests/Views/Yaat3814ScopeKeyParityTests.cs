@@ -18,8 +18,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// make CRC's command pending with its prompt: RR sets the range ring spacing (2, 5, 10 or 20), WX A and C turn the weather on
 /// and off, PREF loads a pref set by name, and what YAAT has no function for answers NOT SUPPORTED. Home and Ctrl+F6 type
 /// <c>.CONTACTME </c> and <c>.FP </c> on STARS and ERAM: .CONTACTME answers NOT SUPPORTED, .FP opens the flight plan editor.
-/// ERAM's Shift+F2 and Shift+F7 type QD and WR, which answer NOT SUPPORTED, and Ctrl+PgUp and Ctrl+PgDn move the caret to the
-/// previous and next field.
+/// ERAM's Shift+F2 and Shift+F7 type QD and WR: QD answers NOT ADAPTED, WR runs CRC's weather request (YAAT-4056), and Ctrl+PgUp
+/// and Ctrl+PgDn move the caret to the previous and next field.
 /// </summary>
 public class Yaat3814ScopeKeyParityTests : IDisposable
 {
@@ -354,11 +354,10 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
         }
     }
 
-    /// <summary>ERAM's Shift+F2 and Shift+F7 type QD and WR; YAAT has neither, so Enter answers CRC's NOT ADAPTED and sends nothing.</summary>
+    /// <summary>ERAM's Shift+F2 types QD; YAAT has no QD, so Enter answers CRC's NOT ADAPTED and sends nothing.</summary>
     [AvaloniaTheory]
     [InlineData(Key.F2, "QD ")]
-    [InlineData(Key.F7, "WR ")]
-    public async Task OnEram_ShiftF2AndShiftF7_TypeTheirWord_AndEnterAnswersNotAdapted(Key key, string word)
+    public async Task OnEram_ShiftF2_TypesItsWord_AndEnterAnswersNotAdapted(Key key, string word)
     {
         (_, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Eram);
         using (scope)
@@ -370,6 +369,25 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
             await EnterAsync(scope);
 
             AssertError(scope, "NOT ADAPTED", word + "UAL1");
+        }
+    }
+
+    /// <summary>ERAM's Shift+F7 types WR, which Enter runs as CRC's weather request on the Scope (YAAT-4056), sending nothing.</summary>
+    [AvaloniaFact]
+    public async Task OnEram_ShiftF7_TypesWr_AndEnterRequestsTheStation()
+    {
+        (_, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Eram);
+        using (scope)
+        {
+            Assert.True(scope.StartKeyEntry(Key.F7, KeyModifiers.Shift));
+            Assert.Equal("WR ", scope.EntryText);
+            Assert.True(scope.TypeEntryText("OAK"));
+
+            await EnterAsync(scope);
+
+            Assert.Equal(ScopeResponseKind.Accept, scope.EntryResponse?.Kind);
+            Assert.Equal(["WEATHER STAT REQ"], scope.EntryResponse!.Detail);
+            Assert.Equal(["KOAK"], scope.EramWeatherReports);
         }
     }
 

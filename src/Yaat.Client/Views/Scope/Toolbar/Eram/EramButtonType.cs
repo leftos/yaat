@@ -890,6 +890,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.HideToolbar
             or EramButtonType.ShowToolbar => true,
             EramButtonType.CrrView or EramButtonType.CaView or EramButtonType.WeatherMenu => true,
+            EramButtonType.WxView or EramButtonType.AsView or EramButtonType.CodeView => true,
             EramButtonType.PairedTargetBrightness
             or EramButtonType.UnpairedTargetBrightness
             or EramButtonType.PairedTargetHistoryBrightness
