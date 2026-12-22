@@ -244,11 +244,14 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
         }
     }
 
-    /// <summary>Home types .CONTACTME as text, on STARS and ERAM alike; YAAT has no contact-me message, so Enter answers NOT SUPPORTED.</summary>
+    /// <summary>
+    /// Home types .CONTACTME as text, on STARS and ERAM alike; YAAT has no contact-me message, so Enter answers NOT SUPPORTED
+    /// on STARS and CRC's NOT ADAPTED on ERAM.
+    /// </summary>
     [AvaloniaTheory]
-    [InlineData(ScopeProfileKind.Stars)]
-    [InlineData(ScopeProfileKind.Eram)]
-    public async Task Home_TypesContactMe_AndEnterAnswersNotSupported(ScopeProfileKind profile)
+    [InlineData(ScopeProfileKind.Stars, StarsErrorText.NotSupported)]
+    [InlineData(ScopeProfileKind.Eram, "NOT ADAPTED")]
+    public async Task Home_TypesContactMe_AndEnterAnswersEachLayoutsRefusal(ScopeProfileKind profile, string answer)
     {
         (_, ScopeViewModel scope) = await ScopeAsync(profile);
         using (scope)
@@ -260,7 +263,7 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
 
             await EnterAsync(scope);
 
-            AssertError(scope, StarsErrorText.NotSupported, ".CONTACTME");
+            AssertError(scope, answer, ".CONTACTME");
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -351,11 +354,11 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
         }
     }
 
-    /// <summary>ERAM's Shift+F2 and Shift+F7 type QD and WR; YAAT has neither, so Enter answers NOT SUPPORTED and sends nothing.</summary>
+    /// <summary>ERAM's Shift+F2 and Shift+F7 type QD and WR; YAAT has neither, so Enter answers CRC's NOT ADAPTED and sends nothing.</summary>
     [AvaloniaTheory]
     [InlineData(Key.F2, "QD ")]
     [InlineData(Key.F7, "WR ")]
-    public async Task OnEram_ShiftF2AndShiftF7_TypeTheirWord_AndEnterAnswersNotSupported(Key key, string word)
+    public async Task OnEram_ShiftF2AndShiftF7_TypeTheirWord_AndEnterAnswersNotAdapted(Key key, string word)
     {
         (_, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Eram);
         using (scope)
@@ -366,7 +369,45 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
 
             await EnterAsync(scope);
 
-            AssertError(scope, StarsErrorText.NotSupported, word + "UAL1");
+            AssertError(scope, "NOT ADAPTED", word + "UAL1");
+        }
+    }
+
+    /// <summary>On STARS, QD and WR read no STARS entry: Enter keeps the Scope's FormatMessage and sends nothing.</summary>
+    [AvaloniaTheory]
+    [InlineData("QD UAL1")]
+    [InlineData("WR UAL1")]
+    public async Task OnStars_QdAndWr_ReadNoEntry_AndKeepFormatMessage(string typed)
+    {
+        (_, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            Assert.True(scope.TypeEntryText(typed));
+
+            await EnterAsync(scope);
+
+            AssertError(scope, ScopeViewModel.FormatMessage, typed);
+            Assert.Null(scope.LastSentEntryText);
+        }
+    }
+
+    /// <summary>.FP with the wrong word count keeps STARS's FORMAT and answers CRC's ".FP FORMAT" on the ERAM path.</summary>
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Stars, ".FP UAL1 EXTRA", "FORMAT")]
+    [InlineData(ScopeProfileKind.Stars, ".FP", "FORMAT")]
+    [InlineData(ScopeProfileKind.Eram, ".FP UAL1 EXTRA", ".FP FORMAT")]
+    [InlineData(ScopeProfileKind.Eram, ".FP", ".FP FORMAT")]
+    public async Task Fp_WithTheWrongWordCount_AnswersEachPathsFormat(ScopeProfileKind profile, string typed, string answer)
+    {
+        (_, ScopeViewModel scope) = await ScopeAsync(profile);
+        using (scope)
+        {
+            Assert.True(scope.TypeEntryText(typed));
+
+            await EnterAsync(scope);
+
+            AssertError(scope, answer, typed);
+            Assert.Null(scope.LastSentEntryText);
         }
     }
 

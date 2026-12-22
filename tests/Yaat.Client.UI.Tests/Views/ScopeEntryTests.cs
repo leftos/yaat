@@ -331,6 +331,42 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>
+    /// On the ERAM path an entry that reads as nothing answers CRC's "&lt;word&gt; FORMAT"; the STARS path keeps YAAT's
+    /// FormatMessage.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task APilotCommandWithoutDollar_OnEram_AnswersTheWordWithFormat()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Eram;
+            AddAircraft(main, "UAL238", 5000);
+
+            await RunEntryAsync(scope, "FH 270");
+
+            Assert.Null(scope.LastSentEntryText);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, "FH FORMAT", "FH 270", []), scope.EntryResponse);
+        }
+    }
+
+    /// <summary>On Mixed without a STARS-owned track the ERAM side reads the entry, so it answers CRC's "&lt;word&gt; FORMAT".</summary>
+    [AvaloniaFact]
+    public async Task APilotCommandWithoutDollar_OnMixedWithoutAStarsOwnedTrack_AnswersTheWordWithFormat()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Mixed;
+
+            await RunEntryAsync(scope, "FH 270");
+
+            Assert.Null(scope.LastSentEntryText);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, "FH FORMAT", "FH 270", []), scope.EntryResponse);
+        }
+    }
+
     /// <summary>A slow entry's answer, landing after a later entry was answered, leaves the later answer shown.</summary>
     [AvaloniaFact]
     public async Task ASlowEntrysLateAnswer_DoesNotOverwriteALaterEntrysAnswer()
@@ -1354,6 +1390,24 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>On the ERAM path a $ command naming no aircraft answers CRC's FLID NOT STORED; the STARS path keeps NO TRACK.</summary>
+    [AvaloniaFact]
+    public async Task DollarEntry_WithNoTarget_OnEram_AnswersFlidNotStored()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Eram;
+            AddAircraft(main, "UAL1", 5000);
+            main.SelectedAircraft = null;
+
+            await RunEntryAsync(scope, "$FH 270");
+
+            Assert.Equal("FH 270", scope.LastSentEntryText);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, "FLID NOT STORED", "$FH 270", []), scope.EntryResponse);
+        }
+    }
+
     /// <summary>Where the pilot path says an RPO verb needs a selected aircraft, the STARS layout answers CRC's FORMAT.</summary>
     [AvaloniaFact]
     public async Task DollarRpoVerb_WithNoAircraftSelected_AnswersFormat()
@@ -1369,6 +1423,27 @@ public class ScopeEntryTests
 
             Assert.Equal("TAKE", scope.LastSentEntryText);
             Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "$TAKE", []), scope.EntryResponse);
+        }
+    }
+
+    /// <summary>
+    /// On the ERAM path a $ RPO verb with no selected aircraft answers CRC's "&lt;command&gt; FORMAT"; the STARS path keeps
+    /// FORMAT.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task DollarRpoVerb_WithNoAircraftSelected_OnEram_AnswersTakeFormat()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Eram;
+            AddAircraft(main, "UAL238", 5000);
+            main.SelectedAircraft = null;
+
+            await RunEntryAsync(scope, "$TAKE");
+
+            Assert.Equal("TAKE", scope.LastSentEntryText);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, "TAKE FORMAT", "$TAKE", []), scope.EntryResponse);
         }
     }
 
@@ -1814,6 +1889,48 @@ public class ScopeEntryTests
         finally
         {
             window.Close();
+        }
+    }
+
+    /// <summary>
+    /// On Mixed with a STARS-owned track selected, the STARS path keeps the base wording for entries it reads as nothing and for
+    /// the Scope's dot commands.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("FH 270", "FORMAT - $ FOR A YAAT COMMAND")]
+    [InlineData(".FP ZZZ999", "FLID NOT STORED")]
+    [InlineData(".CONTACTME", "NOT SUPPORTED")]
+    public async Task OnMixed_WithAStarsOwnedTrack_TheStarsPathKeepsTheBaseRefusal(string entry, string answer)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Mixed;
+            SelectStarsOwnedTrack(main);
+
+            await RunEntryAsync(scope, entry);
+
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, entry, []), scope.EntryResponse);
+        }
+    }
+
+    /// <summary>On Mixed with a STARS-owned track selected, a STARS DCB key still answers NOT SUPPORTED: the Scope has no STARS DCB.</summary>
+    [AvaloniaTheory]
+    [InlineData(Key.F3, KeyModifiers.Control, "BRITE")]
+    [InlineData(Key.Insert, KeyModifiers.None, "PREF SET")]
+    public async Task OnMixed_WithAStarsOwnedTrack_AStarsDcbKey_KeepsNotSupported(Key key, KeyModifiers modifiers, string label)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        using (scope)
+        {
+            scope.ProfileKind = ScopeProfileKind.Mixed;
+            SelectStarsOwnedTrack(main);
+
+            Assert.True(scope.RunKeyAction(key, modifiers));
+
+            Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
+            Assert.Equal(StarsErrorText.NotSupported, scope.EntryResponse?.Message);
+            Assert.Equal(label, scope.EntryResponse?.Echo);
         }
     }
 
@@ -2724,8 +2841,9 @@ public class ScopeEntryTests
         }
     }
 
+    /// <summary>An ERAM entry sent while disconnected answers CRC's NOT CONNECTED, and the history keeps the entry.</summary>
     [AvaloniaFact]
-    public async Task AnEramSendFailure_ShowsTheException_AndKeepsTheHistory()
+    public async Task AnEramSendFailure_WhileDisconnected_AnswersNotConnected_AndKeepsTheHistory()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
         try
@@ -2736,7 +2854,30 @@ public class ScopeEntryTests
 
             await EnterAsync(window, scope);
 
-            Assert.Equal(["Not connected.", "QT UAL238"], Lines(view.EntryLayer.EramFeedback));
+            Assert.Equal(["NOT CONNECTED", "QT UAL238"], Lines(view.EntryLayer.EramFeedback));
+            Assert.Equal("QT UAL238", main.CommandHistory[^1].Command);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>Any other ERAM send exception, while connected, answers CRC's MESSAGE FAILED and keeps the history.</summary>
+    [AvaloniaFact]
+    public async Task AnEramSendFailure_WhileConnected_AnswersMessageFailed_AndKeepsTheHistory()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        main.IsConnected = true;
+        try
+        {
+            scope.EramEntrySender = _ => throw new InvalidOperationException("Hub failed.");
+            FocusCanvas(window, view);
+            Type(window, "QT UAL238");
+
+            await EnterAsync(window, scope);
+
+            Assert.Equal(["MESSAGE FAILED", "QT UAL238"], Lines(view.EntryLayer.EramFeedback));
             Assert.Equal("QT UAL238", main.CommandHistory[^1].Command);
         }
         finally

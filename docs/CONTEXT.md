@@ -948,7 +948,7 @@ The DB menu's ALERT CONES toggle (`.scope db alertcones`): whether an ATPA pair 
 The `≠` cell after the altitude on an ERAM block's line 2 in Radar while the ERAM plan altitude and the filed altitude are both set and differ (never on a VFR or OTP plan); YAAT-only, CRC has no such marker. The dwelled block names the other side's altitude on an extra line (`TrackPresenter.EramAltitudeDiffers`).
 
 **`$` prefix (Radar)**:
-The marker that starts a YAAT command on the Scope's entry line (`$DM 110`, `$ UAL1 DM 110`, `$ ** UAL1 FH 270`): what follows goes to the YAAT command pipeline, and a click's callsign goes right after it. An entry that is neither a dialect entry nor a `$` one sends nothing and answers `FORMAT - $ FOR A YAAT COMMAND`. The old `PILOT` word is no longer a prefix.
+The marker that starts a YAAT command on the Scope's entry line (`$DM 110`, `$ UAL1 DM 110`, `$ ** UAL1 FH 270`): what follows goes to the YAAT command pipeline, and a click's callsign goes right after it. An entry that is neither a dialect entry nor a `$` one sends nothing and answers `FORMAT - $ FOR A YAAT COMMAND`, or `<first word> FORMAT` where the ERAM side answers. The old `PILOT` word is no longer a prefix.
 
 **BCG**:
 Brightness control group: an ERAM GeoMap's brightness setting that a map feature is assigned to.

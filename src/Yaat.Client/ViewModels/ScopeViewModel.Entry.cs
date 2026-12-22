@@ -79,7 +79,7 @@ public sealed partial class ScopeViewModel
     internal const string NotSupportedMessage = StarsErrorText.NotSupported;
 
     /// <summary>ERAM's answer to <c>.FP</c> with a callsign no aircraft has (the server's ERAM FLID NOT STORED).</summary>
-    internal const string FlidNotStoredMessage = "FLID NOT STORED";
+    internal const string FlidNotStoredMessage = EramResponseTexts.FlidNotStored;
 
     /// <summary>The answer to an entry that reads as neither a STARS or ERAM entry nor a <c>$</c> YAAT command.</summary>
     internal const string FormatMessage = "FORMAT - $ FOR A YAAT COMMAND";
@@ -287,6 +287,14 @@ public sealed partial class ScopeViewModel
 
     /// <summary>Whether the Scope draws ERAM's boxes (an ERAM, Mixed or EuroScope profile) rather than STARS's one area.</summary>
     public bool IsEramEntryLayout => ProfileKind != ScopeProfileKind.Stars;
+
+    // Whether the ERAM side answers the entry: the ERAM layout, or on Mixed an entry read in the ERAM dialect (not a STARS-owned
+    // track, nor a pending STARS key). When the STARS side answers, the STARS wording stays.
+    private bool IsEramAnswerPath(string? ownerTemplateId, ScopeKeyBinding? key) =>
+        ScopeEntryClassifier.DialectOf(ProfileKind, ownerTemplateId, key?.Dialect) != ScopeProfileKind.Stars;
+
+    // CRC's NOT ADAPTED for a key answer on the pure ERAM layout; a STARS DCB key on Mixed keeps the STARS NOT SUPPORTED.
+    private string KeyNotSupportedText => (ProfileKind == ScopeProfileKind.Eram) ? EramResponseTexts.NotAdapted : NotSupportedMessage;
 
     /// <summary>How the entry being typed reads: in the selected track's dialect, an open RP in its own (<see cref="EntryOwnerFor"/>).</summary>
     internal ScopeEntryReading EntryReading =>
@@ -629,7 +637,7 @@ public sealed partial class ScopeViewModel
                 StartDcbPrompt(action, label);
                 break;
             default:
-                AnswerKey(KeyError(NotSupportedMessage, label));
+                AnswerKey(KeyError(KeyNotSupportedText, label));
                 break;
         }
     }
@@ -668,7 +676,7 @@ public sealed partial class ScopeViewModel
         }
         else
         {
-            AnswerKey(KeyError(NotSupportedMessage, label));
+            AnswerKey(KeyError(KeyNotSupportedText, label));
         }
     }
 
@@ -678,7 +686,7 @@ public sealed partial class ScopeViewModel
     {
         if (!HasStarsDcb)
         {
-            AnswerKey(KeyError(NotSupportedMessage, label));
+            AnswerKey(KeyError(KeyNotSupportedText, label));
             return;
         }
 
@@ -1100,6 +1108,7 @@ public sealed partial class ScopeViewModel
     {
         string entry = run.Text;
         ScopeEntryReading reading = ScopeEntryClassifier.Classify(entry, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme, run.Key);
+        bool eramPath = IsEramAnswerPath(ownerTemplateId, run.Key);
         IReadOnlyList<string> clicks = [.. _clickSlews];
         ScopeSlew? clicked = ClickedSlew(run, clicks);
         string? pickedCallsign = TakeEntry(run);
@@ -1117,7 +1126,7 @@ public sealed partial class ScopeViewModel
         }
 
         // MIN, MAPS and a map number, RR, WX, PREF, .FP and .CONTACTME run on the Scope and send nothing (TryRunOnScope).
-        if (TryRunOnScope(run, reading, clicks))
+        if (TryRunOnScope(run, reading, clicks, eramPath))
         {
             return;
         }
@@ -1129,7 +1138,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        (string? sendText, string? refusal) = ResolveEntry(run, reading, clicked, ownerTemplateId);
+        (string? sendText, string? refusal) = ResolveEntry(run, reading, clicked, ownerTemplateId, eramPath);
         if (sendText is null)
         {
             Main.AddHistory("", run.Echo);
@@ -1137,16 +1146,16 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        await SendEntryAsync(run.Echo, sendText, SendSchemeFor(reading.Kind), seq);
+        await SendEntryAsync(run.Echo, sendText, SendSchemeFor(reading.Kind), seq, eramPath);
     }
 
     // An entry the Scope runs itself, sending nothing: a supported STARS MIN (ScopeViewModel.MinSep.cs), MAPS and a map number,
     // RR, WX and PREF (TryRunScopeKeyCommand); and the dot commands CRC's Home and Ctrl+F6 type (TryRunScopeDot).
-    private bool TryRunOnScope(EntryRun run, ScopeEntryReading reading, IReadOnlyList<string> clicks) =>
+    private bool TryRunOnScope(EntryRun run, ScopeEntryReading reading, IReadOnlyList<string> clicks, bool eramPath) =>
         reading.Kind switch
         {
             ScopeEntryKind.Stars when reading.Supported => TryRunMinSep(run, clicks) || TryRunMapToggle(run) || TryRunScopeKeyCommand(run),
-            ScopeEntryKind.Dot => TryRunScopeDot(run),
+            ScopeEntryKind.Dot => TryRunScopeDot(run, eramPath),
             _ => false,
         };
 
@@ -1220,7 +1229,7 @@ public sealed partial class ScopeViewModel
     /// (YAAT has no contact-me message), and <c>.FP</c> opens the flight plan editor (<see cref="OpenFlightPlan"/>).
     /// </summary>
     /// <returns>False for any other dot command, which is sent as typed.</returns>
-    private bool TryRunScopeDot(EntryRun run)
+    private bool TryRunScopeDot(EntryRun run, bool eramPath)
     {
         string[] words = run.Text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words is not [".CONTACTME" or ".FP", ..])
@@ -1229,14 +1238,15 @@ public sealed partial class ScopeViewModel
         }
 
         Main.AddHistory("", run.Echo);
-        ShowResponse(OnScopeAnswer((words[0] == ".FP") ? OpenFlightPlan(words) : NotSupportedMessage, run.Echo));
+        string? refusal = (words[0] == ".FP") ? OpenFlightPlan(words, eramPath) : ((eramPath) ? EramResponseTexts.NotAdapted : NotSupportedMessage);
+        ShowResponse(OnScopeAnswer(refusal, run.Echo));
         return true;
     }
 
     // .FP [callsign]: the flight plan editor opens for the callsign's aircraft, else the selected one's, as Ctrl+click on its
-    // track opens it; a callsign no aircraft has answers NO FLIGHT on the STARS layout and ERAM's FLID NOT STORED on the
-    // others; no callsign with nothing selected, or more than one word, answers FORMAT.
-    private string? OpenFlightPlan(string[] words)
+    // track opens it; a callsign no aircraft has answers NO FLIGHT on STARS and ERAM's FLID NOT STORED on the ERAM, Mixed and
+    // EuroScope layouts; no callsign with nothing selected, or more than one word, answers FORMAT (ERAM's ".FP FORMAT" on the ERAM path).
+    private string? OpenFlightPlan(string[] words, bool eramPath)
     {
         AircraftModel? aircraft = words switch
         {
@@ -1250,9 +1260,12 @@ public sealed partial class ScopeViewModel
             return null;
         }
 
-        return (words.Length != 2) ? StarsErrorText.Format
-            : IsEramEntryLayout ? FlidNotStoredMessage
-            : StarsErrorText.NoFlight;
+        if (words.Length != 2)
+        {
+            return (eramPath) ? EramResponseTexts.FormatOf(words[0]) : StarsErrorText.Format;
+        }
+
+        return (IsEramEntryLayout) ? FlidNotStoredMessage : StarsErrorText.NoFlight;
     }
 
     /// <summary>
@@ -1287,15 +1300,22 @@ public sealed partial class ScopeViewModel
 
     // A STARS entry ending in the callsign a click filled runs without it, on that track (CRC's slew); any other on the
     // selected aircraft.
-    private (string? Text, string? Refusal) ResolveEntry(EntryRun run, ScopeEntryReading reading, ScopeSlew? clicked, string? ownerTemplateId) =>
+    private (string? Text, string? Refusal) ResolveEntry(
+        EntryRun run,
+        ScopeEntryReading reading,
+        ScopeSlew? clicked,
+        string? ownerTemplateId,
+        bool eramPath
+    ) =>
         (clicked is { } slew)
             ? ResolveSendText(
                 slew.Text,
                 ScopeEntryClassifier.Classify(slew.Text, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme, run.Key),
                 slew,
-                run.Key
+                run.Key,
+                eramPath
             )
-            : ResolveSendText(run.Text, reading, new ScopeSlew(Main.SelectedAircraft, run.Text, false), run.Key);
+            : ResolveSendText(run.Text, reading, new ScopeSlew(Main.SelectedAircraft, run.Text, false), run.Key, eramPath);
 
     /// <summary>
     /// The slew a click gave <paramref name="entry"/>: when its last word is the callsign the last click filled, and the entry
@@ -1377,10 +1397,16 @@ public sealed partial class ScopeViewModel
     // with no YAAT command CRC's category where CRC refuses it (StarsRefusal), else NOT SUPPORTED. A $ command sends as it reads:
     // a clicked track is in its text already (the click fill wrote it), and one naming no callsign is for the selected aircraft,
     // which SendTextAsync supplies.
-    private (string? Text, string? Refusal) ResolveSendText(string entry, ScopeEntryReading reading, ScopeSlew slew, ScopeKeyBinding? key) =>
+    private (string? Text, string? Refusal) ResolveSendText(
+        string entry,
+        ScopeEntryReading reading,
+        ScopeSlew slew,
+        ScopeKeyBinding? key,
+        bool eramPath
+    ) =>
         reading.Kind switch
         {
-            ScopeEntryKind.None => (null, FormatMessage),
+            ScopeEntryKind.None => (null, (eramPath) ? EramResponseTexts.FormatOf(entry) : FormatMessage),
             _ when !reading.Supported => (null, StarsRefusal(entry, slew.Aircraft, key)),
             ScopeEntryKind.Stars => ResolveStarsEntry(entry, reading.SendText, slew, key),
             _ => (reading.SendText, null),
@@ -1398,9 +1424,9 @@ public sealed partial class ScopeViewModel
 
     // Sends sendText, the entry's YAAT command written in scheme, through the pilot path with the Scope's own sink; its answer
     // the response.
-    private async Task SendEntryAsync(string entry, string sendText, CommandScheme scheme, int seq)
+    private async Task SendEntryAsync(string entry, string sendText, CommandScheme scheme, int seq, bool eramPath)
     {
-        var sink = new ScopeEntrySink(Main, StarsRefusalCode);
+        var sink = new ScopeEntrySink(Main, (error, echo) => PilotRefusalText(error, echo, eramPath));
         try
         {
             LastSentEntryText = sendText;
@@ -1420,17 +1446,29 @@ public sealed partial class ScopeViewModel
         Answer(seq, CaInhibitAnswer(sendText, sink.ResponseTo(entry)));
     }
 
-    // CRC's short code for a refusal the pilot path words long, on the STARS layout; any other text as it came. ERAM and Mixed
-    // keep the pilot path's own wording.
-    private string StarsRefusalCode(string error) =>
-        IsEramEntryLayout
-            ? error
-            : error switch
-            {
-                MainViewModel.NoAircraftMatchedMessage => StarsErrorText.NoTrack,
-                MainViewModel.SelectAircraftFirstMessage => StarsErrorText.Format,
-                _ => error,
-            };
+    // CRC's wording for a refusal the pilot path words long: the STARS short code on the STARS layout, CRC's ERAM text on the ERAM
+    // path; on Mixed's STARS path (a STARS-owned track or pending STARS key) the pilot path's
+    // own wording stays, and any other text as it came.
+    private string PilotRefusalText(string error, string entry, bool eramPath) =>
+        (!IsEramEntryLayout) ? StarsPilotRefusalText(error)
+        : (eramPath) ? EramPilotRefusalText(error, entry)
+        : error;
+
+    private static string StarsPilotRefusalText(string error) =>
+        error switch
+        {
+            MainViewModel.NoAircraftMatchedMessage => StarsErrorText.NoTrack,
+            MainViewModel.SelectAircraftFirstMessage => StarsErrorText.Format,
+            _ => error,
+        };
+
+    private static string EramPilotRefusalText(string error, string entry) =>
+        error switch
+        {
+            MainViewModel.NoAircraftMatchedMessage => EramResponseTexts.FlidNotStored,
+            MainViewModel.SelectAircraftFirstMessage => EramResponseTexts.FormatOf(entry),
+            _ => error,
+        };
 
     /// <summary>
     /// <paramref name="response"/>, unless <paramref name="sendText"/> is a CA inhibit (<c>CAINH</c>, which STARS <c>CA K</c>
@@ -1510,7 +1548,7 @@ public sealed partial class ScopeViewModel
 
         if (ScopeEntryClassifier.IsUnsupportedEramEntry(entry))
         {
-            Answer(seq, KeyError(NotSupportedMessage, entry));
+            Answer(seq, KeyError(EramResponseTexts.NotAdapted, entry));
             return;
         }
 
@@ -1523,7 +1561,8 @@ public sealed partial class ScopeViewModel
         catch (Exception ex)
         {
             Log.LogError(ex, "Scope ERAM entry failed");
-            Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, ex.Message, entry, []));
+            string failure = (Main.IsConnected) ? EramResponseTexts.MessageFailed : EramResponseTexts.NotConnected;
+            Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, failure, entry, []));
         }
     }
 
@@ -1857,7 +1896,7 @@ public sealed partial class ScopeViewModel
     /// Where a Scope entry reports: its last error or status becomes the Scope's response, its history and warnings go to the
     /// terminal as the command line's do, and its clear does nothing, as the Scope empties its preview on every Enter.
     /// </summary>
-    private sealed class ScopeEntrySink(MainViewModel main, Func<string, string> refusalCode) : ICommandTextSink
+    private sealed class ScopeEntrySink(MainViewModel main, Func<string, string, string> refusalCode) : ICommandTextSink
     {
         private string? _error;
         private string _status = "";
@@ -1879,7 +1918,7 @@ public sealed partial class ScopeViewModel
         public void AddWarning(string message) => main.AddWarningEntry(message);
 
         public ScopeEntryResponse ResponseTo(string entry) =>
-            _error is { } error ? new ScopeEntryResponse(ScopeResponseKind.Error, refusalCode(error), entry, [])
+            _error is { } error ? new ScopeEntryResponse(ScopeResponseKind.Error, refusalCode(error, entry), entry, [])
             : string.IsNullOrWhiteSpace(_status) ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
             : new ScopeEntryResponse(ScopeResponseKind.Text, _status, entry, []);
     }
