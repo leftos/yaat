@@ -38,7 +38,9 @@ public partial class MainViewModel
         Task<LoadScenarioResultDto>
     > SendLoadScenario { get; set; } =
         static (connection, payload, rates) =>
-            connection.LoadScenarioAsync(payload.Json, rates.Parking, rates.Arrival, rates.GoAround, payload.CarriedSidecarJson);
+            connection.LoadScenarioAsync(
+                new LoadScenarioRequestDto(payload.Json, rates.Parking, rates.Arrival, rates.GoAround, [], payload.CarriedSidecarJson)
+            );
 
     // When the active scenario started, as Discord counts it: a joiner's is back-dated by the room's
     // elapsed time so the timer on their profile matches everyone else's rather than restarting at zero.

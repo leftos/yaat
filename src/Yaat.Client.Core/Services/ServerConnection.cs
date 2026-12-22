@@ -426,31 +426,21 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     // --- Scenario lifecycle ---
 
     /// <summary>
-    /// Loads a scenario into the room. <paramref name="scenarioSidecarJson"/> is the scenario sidecar file's text a Test in
-    /// Room load carries, which the server uses in place of its bundled sidecar ("{}" for none); null for every other load.
+    /// Loads a scenario into the room. The request's <see cref="LoadScenarioRequestDto.ScenarioSidecarJson"/> is the scenario
+    /// sidecar file's text a Test in Room load carries, which the server uses in place of its bundled sidecar ("{}" for none);
+    /// null for every other load. Its <see cref="LoadScenarioRequestDto.LayoutOverrideIds"/> names the layout overrides this
+    /// connection uploaded for this load (<see cref="UploadLayoutOverrideAsync"/>); empty for none, which also drops any this
+    /// connection uploaded.
     /// </summary>
-    public async Task<LoadScenarioResultDto> LoadScenarioAsync(
-        string scenarioJson,
-        int soloParkingInitialCallupRatePercent,
-        int soloArrivalGeneratorRatePercent,
-        int soloGoAroundProbabilityPercent,
-        string? scenarioSidecarJson = null
-    )
+    public async Task<LoadScenarioResultDto> LoadScenarioAsync(LoadScenarioRequestDto request)
     {
         EnsureConnected();
-        int byteSize = System.Text.Encoding.UTF8.GetByteCount(scenarioJson);
+        int byteSize = System.Text.Encoding.UTF8.GetByteCount(request.ScenarioJson);
         if (_log.IsEnabled(LogLevel.Information))
         {
             _log.LogInformation("Sending scenario JSON to server ({ByteSize} bytes)", byteSize);
         }
-        return await _connection!.InvokeAsync<LoadScenarioResultDto>(
-            "LoadScenario",
-            scenarioJson,
-            soloParkingInitialCallupRatePercent,
-            soloArrivalGeneratorRatePercent,
-            soloGoAroundProbabilityPercent,
-            scenarioSidecarJson
-        );
+        return await _connection!.InvokeAsync<LoadScenarioResultDto>("LoadScenario", request);
     }
 
     /// <summary>
@@ -567,6 +557,25 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     {
         EnsureConnected();
         return await _connection!.InvokeAsync<string>("UploadWindGrid", grib2);
+    }
+
+    /// <summary>
+    /// Uploads a local airport layout override (one airport's ground-map GeoJSON) to the room under a new id. Only a
+    /// <see cref="LoadScenarioAsync"/> of this connection that names the id applies it, pinning it in place of the airport's
+    /// vNAS map; that load drops every other override this connection uploaded. The server refuses a map whose JSON-escaped
+    /// UTF-8 size (<see cref="Yaat.Sim.Data.Airport.Precompute.LocalLayoutOverrides.EncodedByteCount"/>) is over
+    /// <see cref="Yaat.Sim.Data.Airport.Precompute.LocalLayoutOverrides.MaxUploadEncodedBytes"/>, so check it first.
+    /// </summary>
+    /// <param name="airportId">The airport the map is of.</param>
+    /// <param name="geoJson">The map's GeoJSON.</param>
+    /// <param name="fileName">The name of the file the map came from, which the server's load step and terminal line name.</param>
+    /// <returns>The override's id, which the load names it by, and the map's validation warnings.</returns>
+    /// <exception cref="InvalidOperationException">Not connected.</exception>
+    /// <exception cref="Microsoft.AspNetCore.SignalR.HubException">The server refused the map; the message carries its reason.</exception>
+    public async Task<LayoutOverrideUploadResultDto> UploadLayoutOverrideAsync(string airportId, string geoJson, string fileName)
+    {
+        EnsureConnected();
+        return await _connection!.InvokeAsync<LayoutOverrideUploadResultDto>("UploadLayoutOverride", airportId, geoJson, fileName);
     }
 
     /// <summary>Fetches the raw GRIB2 bytes of a GFS wind grid the room pins, by the hash its weather JSON names.</summary>
@@ -2167,6 +2176,21 @@ public record LiveTrafficWindowDto(
 /// </summary>
 public record LiveSessionRequestDto(string PositionId, string PrimaryAirportId, int CeilingFt, DateTimeOffset? StartUtc, string? Filter);
 
+/// <summary>
+/// What <see cref="ServerConnection.LoadScenarioAsync"/> sends: the scenario JSON, the solo rates, the ids of the layout
+/// overrides this connection uploaded for this load (empty for none) and the scenario sidecar text a Test in Room load
+/// carries ("{}" for none; null for every other load). The ids are an array, which the WASM client's source-generated
+/// context serializes.
+/// </summary>
+public record LoadScenarioRequestDto(
+    string ScenarioJson,
+    int SoloParkingInitialCallupRatePercent,
+    int SoloArrivalGeneratorRatePercent,
+    int SoloGoAroundProbabilityPercent,
+    string[] LayoutOverrideIds,
+    string? ScenarioSidecarJson
+);
+
 /// <summary>Which live-traffic shadows a bulk assume takes. Serialized as its number; keep the order the server's copy has.</summary>
 public enum AssumeLiveTrafficMode
 {
@@ -2597,7 +2621,20 @@ public record GroundLayoutDto(
     List<GroundRunwayDto>? Runways,
     List<GroundAdwMarkDto>? AdwMarks,
     bool IsRunwaysOnly
-);
+)
+{
+    /// <summary>
+    /// Gets a value indicating whether the layout is a local layout override the room's load pinned in place of the airport's
+    /// vNAS map, whose stands have no shipped push seed; false for a vNAS or runways-only layout.
+    /// </summary>
+    public bool IsLocalOverride { get; init; }
+}
+
+/// <summary>
+/// The server's answer to an uploaded layout override (<see cref="ServerConnection.UploadLayoutOverrideAsync"/>): the id a
+/// scenario load names it by, and the map's validation warnings.
+/// </summary>
+public record LayoutOverrideUploadResultDto(string Id, List<string> Warnings);
 
 public record GroundNodeDto(int Id, double Latitude, double Longitude, string Type, string? Name, double? Heading, string? RunwayId);
 

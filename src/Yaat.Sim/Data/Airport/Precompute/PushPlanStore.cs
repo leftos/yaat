@@ -226,7 +226,8 @@ public sealed class PushPlanStore
     private static AirportSidecarCatalog CurrentSidecars() => NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
 
     /// <summary>
-    /// The shipped planner: the stand's entry in the shipped seed where it is current, else
+    /// The shipped planner: the stand's entry in the shipped seed where it is current and the layout is not a local layout
+    /// override (<see cref="LocalLayoutOverrides"/>, whose map the seed, keyed by airport id, was not planned on), else
     /// <see cref="PushTargetPlanner.ComputeStand"/> with the shipped envelopes.
     /// </summary>
     /// <param name="layout">The layout the stand is on.</param>
@@ -239,7 +240,9 @@ public sealed class PushPlanStore
         string stand,
         AirplaneDesignGroup group,
         AirportSidecarCatalog sidecars
-    ) => SeededPlan(layout.AirportId, stand, group) ?? PushTargetPlanner.ComputeStand(layout, ShippedEnvelopes.Value, sidecars, stand, group);
+    ) =>
+        (LocalLayoutOverrides.IsLocalOverride(layout) ? null : SeededPlan(layout.AirportId, stand, group))
+        ?? PushTargetPlanner.ComputeStand(layout, ShippedEnvelopes.Value, sidecars, stand, group);
 
     /// <summary>The stand's plan, made with the store's planner.</summary>
     private PushTargetEntry? Plan(StandKey key, AirportSidecarCatalog sidecars)
