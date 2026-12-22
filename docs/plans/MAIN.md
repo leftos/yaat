@@ -140,8 +140,6 @@
 - [ ] YAAT-2632 Scope STARS: MF D: flight-plan digest, slewed coordinates, consolidation display
 
 ### No milestone
-- [ ] YAAT-4044 ERAM profile doesn't load ERAM GeoMaps (GEOMAP menu lists the FAT video maps instead) · release vNext
-  - [ ] YAAT-4048 Add the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
