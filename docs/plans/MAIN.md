@@ -141,12 +141,27 @@
 
 ### No milestone
 - [ ] YAAT-4044 ERAM profile doesn't load ERAM GeoMaps (GEOMAP menu lists the FAT video maps instead) · release vNext
-  - [/] YAAT-4045 Read ERAM GeoMaps from the ARTCC config and send a centre position its GeoMaps · release vNext
-  - [ ] YAAT-4046 Show a centre position's ERAM GeoMaps in the Radar's GEOMAP menu, one at a time · release vNext
+  - [/] YAAT-4046 Draw a centre position's current ERAM GeoMap on the Radar and switch it with MR · release vNext
   - [ ] YAAT-4047 Filter ERAM GeoMap features by the GeoMap's filter buttons and BCG groups · release vNext
-  - [ ] YAAT-4048 Add MR, the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
+  - [ ] YAAT-4048 Add the 40-BCG brightness menu and the alternative BCG and filter menus to the ERAM Radar · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
+- [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
+- [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext+1
+- [ ] YAAT-4053 Split ERAM paired and unpaired target and history brightness, and wire the remaining BRIGHT controls with CRC's defaults · release vNext+1
+- [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext+1
+- [ ] YAAT-4055 Seed the ERAM Radar's range and centre from ERAM defaults, not the STARS area · release vNext+1
+- [ ] YAAT-4056 Add the ERAM WX REPORT, ALTIM SET and CODE views fed by WR, AR and QB · release vNext+1
+- [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext+1
+- [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext+1
+- [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext+1
+- [ ] YAAT-4060 Rebuild the ERAM FDB lines 2 and 3 from CRC's fields A to F · release vNext+1
+- [ ] YAAT-4061 Show ERAM point outs as P and A on FDB line 0 · release vNext+1
+- [ ] YAAT-4062 Resolve ERAM Field E handoff ids for STARS receivers through neighbouring STARS configurations · release vNext+1
+- [ ] YAAT-4063 Replace the STARS VFR star on ERAM FDB line 1 with the SatComm indicator · release vNext+1
+- [ ] YAAT-4064 Draw the ERAM Mode C intruder target · release vNext+1
+- [ ] YAAT-4065 Answer client-side ERAM refusals with ERAM Response Area texts · release vNext+1
+- [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext+1
 
 ## Controller-AI coaching
 
@@ -2063,6 +2078,7 @@
 - [ ] YAAT-3825 Quote ParseCva's real refusal text in COMMANDS.md
 - [ ] YAAT-3931 Docs entry point for the textual obstacle departures (ODP/VCOA) in docs/README.md
 - [ ] YAAT-3983 Add the textual ODPs to the docs map and their terms (ODP, VCOA, HA, EFC, MEA/MCA) to the glossary
+- [ ] YAAT-4067 List CRC's ERAM docs in the docs index's docs/crc entry
 
 ## GuideCapture, release and Discord tooling
 
