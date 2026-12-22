@@ -154,6 +154,8 @@ namespace Yaat.Client.Services;
 [JsonSerializable(typeof(VideoMapInfoDto))]
 [JsonSerializable(typeof(StarsAreaDto))]
 [JsonSerializable(typeof(MapGroupDto))]
+[JsonSerializable(typeof(Yaat.Sim.Data.Vnas.EramGeoMapConfig))]
+[JsonSerializable(typeof(Yaat.Sim.Data.Vnas.EramGeoMapFilterConfig))]
 [JsonSerializable(typeof(AssignableMemberDto))]
 [JsonSerializable(typeof(ApproachScoreDto))]
 [JsonSerializable(typeof(RunwayStatsDto))]

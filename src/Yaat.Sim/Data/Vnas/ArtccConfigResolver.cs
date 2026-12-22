@@ -218,6 +218,17 @@ public static partial class ArtccConfigResolver
         config.Facility.FindEramPositionBySectorId(sectorId);
 
     /// <summary>
+    /// The ERAM facility that owns sector &lt;paramref name="sectorId"/&gt;: the facility of the position
+    /// &lt;see cref="FindEramPositionBySectorId(ArtccConfigRoot, string)"/&gt; finds, when it has an ERAM configuration; null otherwise.
+    /// </summary>
+    public static FacilityConfig? FindEramFacilityForSector(this ArtccConfigRoot config, string sectorId)
+    {
+        (string? facilityId, PositionConfig? _) = config.FindEramPositionBySectorId(sectorId);
+        FacilityConfig? facility = (facilityId is null) ? null : config.FindFacility(facilityId);
+        return (facility?.EramConfiguration is null) ? null : facility;
+    }
+
+    /// <summary>
     /// The same search as the <see cref="ArtccConfigRoot"/> overload, confined to <paramref name="facility"/> and
     /// its child facilities.
     /// </summary>

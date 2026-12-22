@@ -2634,12 +2634,20 @@ public record StarsAreaDto(string Id, string Name, double CenterLat, double Cent
 
 public record MapGroupDto(List<int?> MapIds, List<string> TcpCodes);
 
+/// <summary>
+/// The video maps the server sends for an ARTCC. &lt;see cref="FacilityId"/&gt;, &lt;see cref="Areas"/&gt;, &lt;see cref="VideoMaps"/&gt; and
+/// &lt;see cref="MapGroups"/&gt; are the STARS facility's for every student. &lt;see cref="EramGeoMaps"/&gt; holds the GeoMaps of the ERAM
+/// facility that owns the student's sector when the student works one, and &lt;see cref="EramGeoMapVideoMaps"/&gt; their video maps;
+/// both are empty for any other student, and null from a server that predates the fields.
+/// </summary>
 public record FacilityVideoMapsDto(
     string ArtccId,
     string FacilityId,
     List<StarsAreaDto> Areas,
     List<VideoMapInfoDto> VideoMaps,
-    List<MapGroupDto> MapGroups
+    List<MapGroupDto> MapGroups,
+    List<Yaat.Sim.Data.Vnas.EramGeoMapConfig>? EramGeoMaps = null,
+    List<VideoMapInfoDto>? EramGeoMapVideoMaps = null
 );
 
 /// <summary>

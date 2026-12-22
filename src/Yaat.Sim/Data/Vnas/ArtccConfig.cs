@@ -135,6 +135,57 @@ public class EramFacilityConfig
     /// </summary>
     [JsonPropertyName("asrSites")]
     public List<EramAsrSite> AsrSites { get; set; } = [];
+
+    /// <summary>
+    /// The facility's ERAM GeoMaps (vNAS &lt;c&gt;eramConfiguration.geoMaps&lt;/c&gt;): each a named set of video maps with the menus
+    /// a centre display shows for it. Empty for a facility that defines none.
+    /// </summary>
+    [JsonPropertyName("geoMaps")]
+    public List<EramGeoMapConfig> GeoMaps { get; set; } = [];
+}
+
+/// <summary>
+/// One ERAM GeoMap (vNAS &lt;c&gt;GeoMap&lt;/c&gt;): the video maps an ERAM display draws together, the two label lines of its GEOMAP
+/// button, its filter-button menu and the labels of its brightness control groups (BCGs), both menus in button order.
+/// </summary>
+public sealed record EramGeoMapConfig
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("labelLine1")]
+    public string LabelLine1 { get; set; } = "";
+
+    [JsonPropertyName("labelLine2")]
+    public string LabelLine2 { get; set; } = "";
+
+    /// <summary>The filter buttons in menu order; filter n is entry n - 1, and a blank label is an unused button.</summary>
+    [JsonPropertyName("filterMenu")]
+    public List<EramGeoMapFilterConfig> FilterMenu { get; set; } = [];
+
+    /// <summary>The BCG labels in menu order; BCG n is entry n - 1, and a blank label is an unused group.</summary>
+    [JsonPropertyName("bcgMenu")]
+    public List<string> BcgMenu { get; set; } = [];
+
+    /// <summary>The ids of the ARTCC's video maps (&lt;see cref="ArtccConfigRoot.VideoMaps"/&gt;) this GeoMap draws.</summary>
+    [JsonPropertyName("videoMapIds")]
+    public List<string> VideoMapIds { get; set; } = [];
+}
+
+/// <summary>One filter button of an &lt;see cref="EramGeoMapConfig"/&gt;: its id and its two label lines.</summary>
+public sealed record EramGeoMapFilterConfig
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("labelLine1")]
+    public string LabelLine1 { get; set; } = "";
+
+    [JsonPropertyName("labelLine2")]
+    public string LabelLine2 { get; set; } = "";
 }
 
 /// <summary>

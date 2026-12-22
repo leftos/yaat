@@ -950,6 +950,9 @@ The `≠` cell after the altitude on an ERAM block's line 2 in Radar while the E
 **`$` prefix (Radar)**:
 The marker that starts a YAAT command on the Scope's entry line (`$DM 110`, `$ UAL1 DM 110`, `$ ** UAL1 FH 270`): what follows goes to the YAAT command pipeline, and a click's callsign goes right after it. An entry that is neither a dialect entry nor a `$` one sends nothing and answers `FORMAT - $ FOR A YAAT COMMAND`. The old `PILOT` word is no longer a prefix.
 
+**BCG**:
+Brightness control group: an ERAM GeoMap's brightness setting that a map feature is assigned to.
+
 **Brightness group (Radar)**:
 One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB, ALERTS (0 to 100 percent) or the modifiers LINE 4 (-20 to 0) and DWELL (0 to 20), each scaling the colours of the layer it names; per Radar window, never saved or sent.
 
@@ -999,6 +1002,12 @@ How much of a Radar datablock shows: Limited, Partial, Full, or Dwell (Full with
 
 **FieldRect**:
 One laid-out datablock field in Radar: its slot, screen rect, text, color token and field style; `DatablockTemplate` returns one list of them per block, and drawing and hit-testing both read it.
+
+**GeoMap**:
+An ERAM display's named set of video maps whose features are grouped into filters; one is shown at a time.
+
+**GeoMap filter**:
+A toggle that shows or hides the GeoMap features assigned to its number.
 
 **Ground-target block**:
 The two-line block the Radar draws for an on-ground aircraft in top-down mode on the STARS and ERAM templates: the aircraft ID, then the destination (else the beacon code) and the pilot's aircraft type; the same at every zoom level and on dwell (`ScopeBlockLevel.Ground`).
