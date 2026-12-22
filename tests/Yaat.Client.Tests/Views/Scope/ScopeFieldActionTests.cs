@@ -33,7 +33,7 @@ public class ScopeFieldActionTests
     // ERAM
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.EramAltitude, ScopeFieldAction.OpenEramAltitudeMenu)]
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.GroundSpeed, ScopeFieldAction.OpenEramSpeedMenu)]
-    [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.Ident, ScopeFieldAction.OpenSquawkMenu)]
+    [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.EramCid, ScopeFieldAction.OpenEramHeadingMenu)]
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.StatusLine3, ScopeFieldAction.OpenHandoffMenu)]
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.Callsign, ScopeFieldAction.None)]
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.Line4Notes, ScopeFieldAction.OpenEramHsfMenu)]
@@ -80,7 +80,6 @@ public class ScopeFieldActionTests
     [InlineData(ScopeTemplates.StarsId, ScopeFieldSlot.InstructorNote, ScopeFieldAction.OpenNoteBox)]
     [InlineData(ScopeTemplates.StarsId, ScopeFieldSlot.Callsign, ScopeFieldAction.None)]
     [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.EramAltitude, ScopeFieldAction.OpenEramAltitudeMenu)]
-    [InlineData(ScopeTemplates.EramId, ScopeFieldSlot.Ident, ScopeFieldAction.OpenSquawkMenu)]
     [InlineData(ScopeTemplates.EuroScopeId, ScopeFieldSlot.Altitude, ScopeFieldAction.OpenAltitudeMenu)]
     public void ActionFor_StarsFieldMenusOff(string templateId, ScopeFieldSlot slot, ScopeFieldAction expected) =>
         Assert.Equal(expected, TrackPresenter.ActionFor(templateId, slot, starsFieldMenus: false));

@@ -42,7 +42,10 @@ public enum ScopeFieldSlot
     /// </summary>
     OtherAltitude,
 
-    /// <summary>Ground speed in tens of knots.</summary>
+    /// <summary>
+    /// Ground speed: in tens of knots on STARS; on ERAM, the default Field E of line 3, the destination's airport letter (or a
+    /// space) then the ground speed in three digits.
+    /// </summary>
     GroundSpeed,
 
     /// <summary>The STARS <c>cwt/type</c> token.</summary>
@@ -57,9 +60,13 @@ public enum ScopeFieldSlot
     /// <summary>ATPA in-trail distance to the aircraft ahead.</summary>
     Atpa,
 
+    /// <summary>ERAM FDB line 3's Field D: the aircraft's CID.</summary>
+    EramCid,
+
     /// <summary>
-    /// The line-3 status slot: STARS shows owner, handoff, point-out and scratchpads; ERAM one Field E text by priority
-    /// (special-purpose code, handoff, recently accepted, beacon mismatch or <c>NONE</c>, <c>FRZN</c>, <c>CST</c>).
+    /// The line-3 status slot: STARS shows owner, handoff, point-out and scratchpads; ERAM a special Field E text by priority
+    /// (special-purpose code, handoff, recently accepted, beacon mismatch or <c>NONE</c>, <c>FRZN</c>, <c>CST</c>), empty
+    /// while the default Field E shows in the ground-speed slot.
     /// </summary>
     StatusLine3,
 

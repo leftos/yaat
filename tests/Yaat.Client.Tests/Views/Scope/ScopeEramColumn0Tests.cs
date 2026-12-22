@@ -50,8 +50,8 @@ public class ScopeEramColumn0Tests
         return ac;
     }
 
-    /// <summary>As <see cref="OtherSectorOnFrequency"/>, with no line 3 or line 4: the block has two rows.</summary>
-    private static AircraftModel TwoRowsOnly()
+    /// <summary>As <see cref="OtherSectorOnFrequency"/>, with no line-3 status and no line 4: line 3 is the default Field E alone.</summary>
+    private static AircraftModel NoStatusOrLine4()
     {
         AircraftModel ac = OtherSectorOnFrequency();
         ac.AircraftType = "";
@@ -190,7 +190,7 @@ public class ScopeEramColumn0Tests
     {
         using var font = new SKFont { Size = 12f };
         using var paint = new SKPaint();
-        ScopeBlockLayout layout = LayOut(line3 ? WithLine3() : TwoRowsOnly(), EramViewer, Metrics(font, paint));
+        ScopeBlockLayout layout = LayOut(line3 ? WithLine3() : NoStatusOrLine4(), EramViewer, Metrics(font, paint));
 
         Assert.Contains(layout.Fields, f => f.Slot == ScopeFieldSlot.NotYourControl);
         Assert.All(
@@ -206,16 +206,18 @@ public class ScopeEramColumn0Tests
         );
     }
 
+    // Line 3 always draws Field E (CRC FdbRenderObject), so the R sits beside it and widens no bounds downward.
     [Fact]
-    public void R_WithoutLine3_WidensTheBoundsBottom()
+    public void R_WithNoStatus_SitsOnTheFieldELine()
     {
         using var font = new SKFont { Size = 12f };
         using var paint = new SKPaint();
-        ScopeBlockLayout layout = LayOut(TwoRowsOnly(), EramViewer, Metrics(font, paint));
+        ScopeBlockLayout layout = LayOut(NoStatusOrLine4(), EramViewer, Metrics(font, paint));
 
         FieldRect r = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.NotYourControl);
-        Assert.Equal(r.Rect.Bottom + ScopeTemplates.Eram.Padding, layout.Bounds.Bottom, 3);
-        Assert.True(layout.Bounds.Bottom > layout.TextBounds.Bottom);
+        FieldRect fieldE = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed);
+        Assert.Equal(fieldE.Rect.Top, r.Rect.Top, 3);
+        Assert.Equal(layout.TextBounds.Bottom, layout.Bounds.Bottom, 3);
     }
 
     [Fact]

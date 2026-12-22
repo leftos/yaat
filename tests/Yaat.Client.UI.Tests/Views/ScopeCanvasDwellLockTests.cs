@@ -227,11 +227,11 @@ public class ScopeCanvasDwellLockTests
             var toggled = new List<string>();
             view.Canvas.AircraftDwellLockToggleRequested += toggled.Add;
 
-            // A drawn field other than Field A whose click opens no menu, so the click only selects.
-            FieldRect inert = Assert
-                .Single(view.Canvas.CurrentFrame.Tracks)
-                .Block.Fields.First(f => (f.Action == ScopeFieldAction.None) && (f.Slot != ScopeFieldSlot.Callsign));
-            Click(window, view.Canvas, new Point(inert.Rect.MidX, inert.Rect.MidY));
+            // Every drawn ERAM field but Field A opens a menu, so the click lands in the block's bottom-left padding, on no field.
+            ScopeBlockLayout block = Assert.Single(view.Canvas.CurrentFrame.Tracks).Block;
+            (float x, float y) = (block.Bounds.Left + 1f, block.Bounds.Bottom - 1f);
+            Assert.DoesNotContain(block.Fields, f => f.Rect.Contains(x, y));
+            Click(window, view.Canvas, new Point(x, y));
 
             Assert.Empty(toggled);
             Assert.Same(ac, main.SelectedAircraft);

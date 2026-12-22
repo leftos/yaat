@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Sim;
@@ -7,18 +8,30 @@ namespace Yaat.Client.Views.Scope;
 /// <summary>
 /// The ERAM FDB line-3 status text (CRC's Field E, <c>FdbRenderObject.GetFieldE</c>) as one text by strict priority, never
 /// time-shared: special-purpose code, handoff <c>H</c>, recently accepted <c>O</c>/<c>K</c>, beacon mismatch, <c>NONE</c>,
-/// <c>FRZN</c>, then <c>CST</c>. Pure: it reads only the aircraft and the viewer.
+/// <c>FRZN</c>, then <c>CST</c>; else the default, the destination's airport letter and the ground speed. Pure: it reads only
+/// the aircraft and the viewer.
 /// </summary>
 internal static class EramStatusLine
 {
     private const string UnknownPeer = "UNK";
 
     /// <summary>
-    /// The status text and whether it blinks (<c>H</c>, <c>CST</c>, and a special-purpose code on a correlated track inside
-    /// its blink window); empty when no link applies.
+    /// The special status text and whether it blinks (<c>H</c>, <c>CST</c>, and a special-purpose code on a correlated track
+    /// inside its blink window); null when no link applies.
     /// </summary>
-    internal static (string Text, bool Blinks) Build(AircraftModel ac, ScopeViewer viewer) =>
-        Spc(ac) ?? Handoff(ac) ?? RecentlyAccepted(ac, viewer) ?? Beacon(ac) ?? FrozenOrCoasting(ac) ?? ("", false);
+    internal static (string Text, bool Blinks)? Special(AircraftModel ac, ScopeViewer viewer) =>
+        Spc(ac) ?? Handoff(ac) ?? RecentlyAccepted(ac, viewer) ?? Beacon(ac) ?? FrozenOrCoasting(ac);
+
+    /// <summary>
+    /// CRC <c>GetGroundSpeedFieldE</c>: the destination's ERAM airport letter, or a space when it has none, then the ground
+    /// speed rounded to whole knots in three digits, at most 999.
+    /// </summary>
+    internal static string DefaultFieldE(AircraftModel ac)
+    {
+        string letter = string.IsNullOrEmpty(ac.EramAirportLetter) ? " " : ac.EramAirportLetter[..1];
+        int knots = (int)Math.Clamp(Math.Round(ac.GroundSpeed, MidpointRounding.AwayFromZero), 0, 999);
+        return letter + knots.ToString("D3", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     /// The viewer's ERAM sector id and facility: the server's, else the digits of a <c>C</c>-prefixed acting TCP (a dropdown

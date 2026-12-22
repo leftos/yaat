@@ -171,23 +171,31 @@ public class EramLine4Tests
     }
 
     [Theory]
-    [InlineData(null, "    ")]
     [InlineData("4", "H-4 ")]
     [InlineData("L250", "HL250")]
-    public void HsfIndicator_Present_PadsTheStatusToFourWithoutTruncating(string? peer, string expected)
+    public void HsfIndicator_Present_PadsTheStatusToFourWithoutTruncating(string peer, string expected)
     {
         AircraftModel ac = Plain();
         ac.EramAssignedHeading = "270";
-        if (peer is not null)
-        {
-            ac.HandoffPeerSectorCode = "C40";
-            ac.EramHandoffPeerFieldE = peer;
-        }
+        ac.HandoffPeerSectorCode = "C40";
+        ac.EramHandoffPeerFieldE = peer;
 
         ScopeField status = Assert.Single(TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EramId)).Fields, IsStatus);
 
         Assert.Equal(expected, status.Text);
         Assert.Equal(expected, status.StableText);
+    }
+
+    [Fact]
+    public void HsfIndicator_Present_NoStatus_LeavesTheStatusEmpty_AndTheDefaultFieldEFillsTheFourColumns()
+    {
+        AircraftModel ac = Plain();
+        ac.EramAssignedHeading = "270";
+
+        TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EramId));
+
+        Assert.Equal("", Assert.Single(p.Fields, IsStatus).StableText);
+        Assert.Equal(" 250", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed).StableText);
     }
 
     [Fact]

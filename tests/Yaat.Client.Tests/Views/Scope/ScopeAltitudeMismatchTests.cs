@@ -45,7 +45,7 @@ public class ScopeAltitudeMismatchTests
     private static bool HasMark(ScopeBlockLayout layout) => layout.Fields.Any(f => f.Slot == ScopeFieldSlot.AltitudeMismatch);
 
     [Fact]
-    public void Mismatch_PutsTheCellFlushAfterTheAltitude_AndShiftsTheRestOneCell()
+    public void Mismatch_PutsTheCellFlushAfterTheAltitude_AndLeavesFieldEInPlace()
     {
         ScopeBlockLayout marked = Layout(Aircraft(), ScopeTemplates.EramId);
         ScopeBlockLayout equal = Layout(Aircraft(cruise: 24000), ScopeTemplates.EramId);
@@ -61,8 +61,7 @@ public class ScopeAltitudeMismatchTests
         Assert.Equal(altitude.Rect.Right, mark.Rect.Left, 3);
         Assert.Equal(cell, mark.Rect.Width, 3);
         Assert.Equal(Rect(equal, ScopeFieldSlot.EramAltitude).Rect, altitude.Rect);
-        Assert.Equal(Rect(equal, ScopeFieldSlot.GroundSpeed).Rect.Left + cell, Rect(marked, ScopeFieldSlot.GroundSpeed).Rect.Left, 3);
-        Assert.Equal(Rect(equal, ScopeFieldSlot.CwtType).Rect.Left + cell, Rect(marked, ScopeFieldSlot.CwtType).Rect.Left, 3);
+        Assert.Equal(Rect(equal, ScopeFieldSlot.GroundSpeed).Rect, Rect(marked, ScopeFieldSlot.GroundSpeed).Rect);
     }
 
     [Fact]

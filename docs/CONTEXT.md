@@ -990,7 +990,9 @@ The part of the Scope's entry area that shows the outcome of a sent entry (ACCEP
 **Field menu (Radar)**:
 The pick menu a left click on a datablock field opens (`ScopeFieldMenus`): the one entry for that field from the shared menu catalog, with its submenu or flyout already open; a row sends for the clicked aircraft, or stages it when picked with Shift held. A middle click on an ERAM block with an empty preview opens it too.
 
-An ERAM altitude, ground speed (Field E) and each line-4 token open a popup (Scope data column beside PILOT column) instead; an ERAM altitude, heading and speed follow the Field-menu style. A STARS block's fields open one only with the "STARS field menus" setting on (`scopeStarsFieldMenus`, default off, as in CRC's STARS); off, a click on them only selects the track, and the note field still opens its box. With it on, a STARS altitude and ground speed follow the Field-menu style too.
+An ERAM altitude, default Field E (airport letter and ground speed) and each line-4 token open a popup (Scope data column beside PILOT column) instead; an ERAM altitude, heading and speed follow the Field-menu style.
+
+A STARS block's fields open one only with the "STARS field menus" setting on (`scopeStarsFieldMenus`, default off, as in CRC's STARS); off, a click on them only selects the track, and the note field still opens its box. With it on, a STARS altitude and ground speed follow the Field-menu style too.
 
 **Field style**:
 A per-field draw flag in Radar (`ScopeFieldStyle`: dim tail, strikethrough) that the presenter sets and the renderer reads; it never changes a field's rect.
@@ -1016,7 +1018,7 @@ A toggle that shows or hides the GeoMap features assigned to its number.
 The two-line block the Radar draws for an on-ground aircraft in top-down mode on the STARS and ERAM templates: the aircraft ID, then the destination (else the beacon code) and the pilot's aircraft type; the same at every zoom level and on dwell (`ScopeBlockLevel.Ground`).
 
 **HSF (ERAM)**:
-The heading, speed and free-text notes of an ERAM track, entered with `QS`; while any is set the datablock shows the ↴ HSF indicator after the line-3 status and line 4 shows the notes.
+The heading, speed and free-text notes of an ERAM track, entered with `QS`; while any is set the datablock shows the ↴ HSF indicator after line 3's Field E and line 4 shows the notes.
 
 **Kind label (Radar)**:
 The words the Preview area shows before the entry to say how it will be read (`$ FH fly heading`, `DOT .scope`, `STARS +100 temporary altitude`); `ScopeEntryClassifier` picks it. A STARS entry's label is `STARS <first word> <gloss>`, an ERAM entry's `ERAM <first word>`; the Scope's STARS entries are read by shape and by the pending key (a hotkey-started entry), not by verb; a typed word that spells a key command is plain text.
@@ -1072,7 +1074,7 @@ Each row shows its entry; a row click runs it at once, Shift+click stages the ba
 The status area, a view of the Scope, open by default and floating at the scope's top-left: two lines in CRC's format, the UTC time with the primary airport's altimeter and id, then `OK/OK/NA FUSED {range}NM` (or `NA/NA/NA` in red when not in a room with an active position) (`SsaLines`).
 
 **Status slot (Radar)**:
-ERAM line 3's single status text: the first applicable of special-purpose code, handoff, recently accepted, beacon mismatch or `NONE`, `FRZN`, `CST`, never time-shared.
+ERAM line 3's Field E, after the CID: the first applicable of special-purpose code, handoff, recently accepted, beacon mismatch or `NONE`, `FRZN`, `CST`, else the destination's airport letter and the ground speed; never time-shared.
 
 **Target symbol (Radar)**:
 The glyph an ERAM-template track draws at its target for the return's state: `\` correlated beacon, `/` uncorrelated beacon, V for 1200, X or + for a primary, three bars for ident, none while coasting (`EramTargetGlyph`, `EramSymbolState.TargetOf`). Distinct from the *Track symbol*.

@@ -6,7 +6,7 @@ using Yaat.Sim;
 namespace Yaat.Client.Tests.Views.Scope;
 
 /// <summary>
-/// Pins <see cref="EramStatusLine.Build"/>, the ERAM line-3 status text: one text, the first link of SPC, handoff
+/// Pins <see cref="EramStatusLine.Special"/>, the ERAM line-3 special Field E (null when none applies): one text, the first link of SPC, handoff
 /// <c>H</c>, recently accepted <c>O</c>/<c>K</c>, beacon mismatch, <c>NONE</c>, <c>FRZN</c> and <c>CST</c> that applies,
 /// with CRC's <c>FdbRenderObject.GetFieldE</c> texts and blink rule; and the viewer's ERAM sector it compares against.
 /// </summary>
@@ -16,7 +16,7 @@ public class EramStatusLineTests
 
     private static AircraftModel Plain() => ScopeTestAircraft.CreateModel();
 
-    private static (string Text, bool Blinks) Build(AircraftModel ac) => EramStatusLine.Build(ac, Viewer);
+    private static (string Text, bool Blinks)? Special(AircraftModel ac) => EramStatusLine.Special(ac, Viewer);
 
     private static void Handoff(AircraftModel ac, string? token)
     {
@@ -61,7 +61,7 @@ public class EramStatusLineTests
         ac.EramIsCorrelated = true;
         ac.EramSpcBlinking = true;
 
-        Assert.Equal((label, true), Build(ac));
+        Assert.Equal((label, true), Special(ac));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class EramStatusLineTests
         ac.BeaconCode = 7700;
         ac.EramIsCorrelated = true;
 
-        Assert.Equal(("EMRG", false), Build(ac));
+        Assert.Equal(("EMRG", false), Special(ac));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class EramStatusLineTests
         ac.BeaconCode = 7700;
         ac.TransponderMode = "Standby";
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         Handoff(ac, "40");
 
-        Assert.Equal(("H-40", true), Build(ac));
+        Assert.Equal(("H-40", true), Special(ac));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         Handoff(ac, "L25");
 
-        Assert.Equal(("HL25", true), Build(ac));
+        Assert.Equal(("HL25", true), Special(ac));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         Handoff(ac, null);
 
-        Assert.Equal(("HUNK", true), Build(ac));
+        Assert.Equal(("HUNK", true), Special(ac));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "zoa", "44", forced: false);
 
-        Assert.Equal(("O-40", false), Build(ac));
+        Assert.Equal(("O-40", false), Special(ac));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZOA", "44", forced: true);
 
-        Assert.Equal(("K-40", false), Build(ac));
+        Assert.Equal(("K-40", false), Special(ac));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZLA", "44", forced: false);
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZOA", "45", forced: false);
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         Mismatch(ac);
 
-        Assert.Equal(("1234", false), Build(ac));
+        Assert.Equal(("1234", false), Special(ac));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class EramStatusLineTests
         Mismatch(ac);
         ac.CommandedSquawkVfr = true;
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Theory]
@@ -175,7 +175,7 @@ public class EramStatusLineTests
         NoBeacon(ac);
         ac.TransponderMode = mode;
 
-        Assert.Equal(("NONE", false), Build(ac));
+        Assert.Equal(("NONE", false), Special(ac));
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         ac.EramIsFrozen = true;
 
-        Assert.Equal(("FRZN", false), Build(ac));
+        Assert.Equal(("FRZN", false), Special(ac));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         ac.EramIsCoastTrack = true;
 
-        Assert.Equal((" CST", true), Build(ac));
+        Assert.Equal((" CST", true), Special(ac));
     }
 
     [Fact]
@@ -202,11 +202,26 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         ac.EramIsCoverageCoasting = true;
 
-        Assert.Equal((" CST", true), Build(ac));
+        Assert.Equal((" CST", true), Special(ac));
     }
 
     [Fact]
-    public void Nothing_IsEmpty() => Assert.Equal(("", false), Build(Plain()));
+    public void Nothing_IsNoSpecial() => Assert.Null(Special(Plain()));
+
+    // CRC FdbRenderObject.GetGroundSpeedFieldE: the destination's airport letter, or a space, then the ground speed in three digits.
+    [Theory]
+    [InlineData("A", 5.0, "A005")]
+    [InlineData(null, 250.0, " 250")]
+    [InlineData("", 99.6, " 100")]
+    [InlineData(null, 1200.0, " 999")]
+    public void DefaultFieldE_IsTheAirportLetterThenTheGroundSpeed(string? letter, double groundSpeed, string expected)
+    {
+        AircraftModel ac = Plain();
+        ac.EramAirportLetter = letter;
+        ac.GroundSpeed = groundSpeed;
+
+        Assert.Equal(expected, EramStatusLine.DefaultFieldE(ac));
+    }
 
     [Fact]
     public void Spc_BeatsHandoff()
@@ -215,7 +230,7 @@ public class EramStatusLineTests
         ac.BeaconCode = 7700;
         Handoff(ac, "40");
 
-        Assert.Equal(("EMRG", false), Build(ac));
+        Assert.Equal(("EMRG", false), Special(ac));
     }
 
     [Fact]
@@ -225,7 +240,7 @@ public class EramStatusLineTests
         Handoff(ac, "L25");
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
 
-        Assert.Equal(("HL25", true), Build(ac));
+        Assert.Equal(("HL25", true), Special(ac));
     }
 
     [Fact]
@@ -235,7 +250,7 @@ public class EramStatusLineTests
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
         Mismatch(ac);
 
-        Assert.Equal(("O-40", false), Build(ac));
+        Assert.Equal(("O-40", false), Special(ac));
     }
 
     [Fact]
@@ -245,7 +260,7 @@ public class EramStatusLineTests
         Mismatch(ac);
         ac.EramIsFrozen = true;
 
-        Assert.Equal(("1234", false), Build(ac));
+        Assert.Equal(("1234", false), Special(ac));
     }
 
     [Fact]
@@ -255,7 +270,7 @@ public class EramStatusLineTests
         NoBeacon(ac);
         ac.EramIsFrozen = true;
 
-        Assert.Equal(("NONE", false), Build(ac));
+        Assert.Equal(("NONE", false), Special(ac));
     }
 
     [Fact]
@@ -265,7 +280,7 @@ public class EramStatusLineTests
         ac.EramIsFrozen = true;
         ac.EramIsCoastTrack = true;
 
-        Assert.Equal(("FRZN", false), Build(ac));
+        Assert.Equal(("FRZN", false), Special(ac));
     }
 
     [Fact]
@@ -275,7 +290,7 @@ public class EramStatusLineTests
         Mismatch(ac);
         ac.EramIsCorrelated = false;
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Fact]
@@ -285,7 +300,7 @@ public class EramStatusLineTests
         NoBeacon(ac);
         ac.EramIsCorrelated = false;
 
-        Assert.Equal(("", false), Build(ac));
+        Assert.Null(Special(ac));
     }
 
     [Fact]
@@ -295,7 +310,7 @@ public class EramStatusLineTests
         ac.BeaconCode = 7500;
         ac.EramSpcBlinking = true;
 
-        Assert.Equal(("HIJK", false), Build(ac));
+        Assert.Equal(("HIJK", false), Special(ac));
     }
 
     [Fact]
@@ -340,7 +355,7 @@ public class EramStatusLineTests
         ac.EramRecentHandoffFromFacilityId = null;
         var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", null, "C44"), null, null, null);
 
-        Assert.Equal(("O-40", false), EramStatusLine.Build(ac, viewer));
+        Assert.Equal(("O-40", false), EramStatusLine.Special(ac, viewer));
     }
 
     [Fact]
@@ -349,7 +364,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
 
-        Assert.Equal(("", false), EramStatusLine.Build(ac, ScopeViewer.None));
+        Assert.Null(EramStatusLine.Special(ac, ScopeViewer.None));
     }
 
     [Fact]
@@ -359,6 +374,6 @@ public class EramStatusLineTests
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
         var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), null, null, null);
 
-        Assert.Equal(("O-40", false), EramStatusLine.Build(ac, viewer));
+        Assert.Equal(("O-40", false), EramStatusLine.Special(ac, viewer));
     }
 }

@@ -533,7 +533,7 @@ public partial class ScopeFieldMenuTests
     [AvaloniaFact]
     public async Task OpeningTheEramAltitudePopup_ClosesAnOpenContextMenu()
     {
-        (_, _, ScopeView view, Window window, _) = await ClickFieldAsync(ScopeTemplates.EramId, ScopeFieldSlot.Ident, Identing, _ => { });
+        (_, ScopeView view, Window window, _) = await ClickEramLine3Async(Acting, null);
         try
         {
             ContextMenu menu = Assert.IsType<ContextMenu>(view.ActiveContextMenu);
@@ -721,7 +721,7 @@ public partial class ScopeFieldMenuTests
 
     private static void WithFreeText(AircraftModel ac) => ac.EramFreeText = "LOWALT";
 
-    // An identing jet, so the ERAM ident field draws and its click opens the squawk menu.
+    // An identing jet, so the ident field draws and its click opens the squawk menu.
     private static void Identing(AircraftModel ac)
     {
         Speedy(ac);
@@ -747,6 +747,28 @@ public partial class ScopeFieldMenuTests
         {
             CloseWindow(window, view);
         }
+    }
+
+    // CRC opens its Heading Menu from Field D (ViewDataBlocks GetFdbByFieldD).
+    [AvaloniaFact]
+    public async Task EramCidClick_OpensTheHeadingPopup()
+    {
+        (_, _, ScopeView view, Window window, _) = await ClickFieldAsync(ScopeTemplates.EramId, ScopeFieldSlot.EramCid, WithCid, _ => { });
+        try
+        {
+            Assert.Equal(HsfPopupKind.Heading, OpenHsf(view).Kind);
+            Assert.Null(view.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    private static void WithCid(AircraftModel ac)
+    {
+        WithHsf(ac);
+        ac.Cid = "123";
     }
 
     [AvaloniaFact]

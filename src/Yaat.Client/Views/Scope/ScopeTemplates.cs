@@ -143,16 +143,15 @@ public static class ScopeTemplates
 
     /// <summary>
     /// The ERAM datablock: line 1 as STARS but the pending point-out's <c>PO</c>; line 2 the ERAM altitude (Field B, its
-    /// character 4 and Field C) and the altitude-mismatch cell flush after it, followed by the STARS right side (ground speed,
-    /// cwt/type, the ATPA in-trail
-    /// distance, then the ident); line 3 the status text and the HSF indicator; line 4 one of the HSF free text, the HSF
-    /// heading and speed tokens (a blank pad before a speed shown alone), or the type/destination fallback; then the ModeC,
-    /// warning, conflict and note lines. Column 0 holds the VCI mark on row 2 and the not-your-control <c>R</c> on row 3.
-    /// Limited draws CRC's paired LDB (the aircraft id, the padded CERA or Mode C altitude,
-    /// the special-purpose code) and Partial its enhanced paired LDB (the aircraft id, the ERAM altitude and its mismatch cell,
-    /// the special-purpose code); every placement is reserved, since the whole LDB blinks while a special code shows. Dwell
-    /// adds the STARS altitude's line under line 2 while the two sides differ. Ground draws the ground target's block in
-    /// top-down mode.
+    /// character 4 and Field C) and the altitude-mismatch cell flush after it, and nothing else; line 3 the CID, then Field E
+    /// flush after it (a special status text, or else the airport letter and ground speed in the ground-speed slot), then the
+    /// HSF indicator; line 4 one of the HSF free text, the HSF heading and speed tokens (a blank pad before a speed shown
+    /// alone), or the type/destination fallback; then the ModeC, warning, conflict and note lines. Column 0 holds the VCI mark
+    /// on row 2 and the not-your-control <c>R</c> on row 3. Limited draws CRC's paired LDB (the aircraft id, the padded CERA or
+    /// Mode C altitude, the special-purpose code) and Partial its enhanced paired LDB (the aircraft id, the ERAM altitude and its
+    /// mismatch cell, the special-purpose code); every placement is reserved, since the whole LDB blinks while a special code
+    /// shows. Dwell adds the STARS altitude's line under line 2 while the two sides differ. Ground draws the ground target's
+    /// block in top-down mode.
     /// </summary>
     public static readonly ScopeTemplate Eram = WithDwellLine(
         new(
@@ -167,16 +166,14 @@ public static class ScopeTemplates
                     new ScopeSlotPlacement(ScopeFieldSlot.VfrMark, "", false),
                     new ScopeSlotPlacement(ScopeFieldSlot.StudentLevelMark, "", false)
                 ),
+                Line(true, Steady(ScopeFieldSlot.EramAltitude), new ScopeSlotPlacement(ScopeFieldSlot.AltitudeMismatch, "", false)),
                 Line(
-                    true,
-                    Steady(ScopeFieldSlot.EramAltitude),
-                    new ScopeSlotPlacement(ScopeFieldSlot.AltitudeMismatch, "", false),
-                    Steady(ScopeFieldSlot.GroundSpeed),
-                    Steady(ScopeFieldSlot.CwtType),
-                    Steady(ScopeFieldSlot.Atpa),
-                    Flashing(ScopeFieldSlot.Ident)
+                    false,
+                    Steady(ScopeFieldSlot.EramCid),
+                    new ScopeSlotPlacement(ScopeFieldSlot.StatusLine3, "", true),
+                    new ScopeSlotPlacement(ScopeFieldSlot.GroundSpeed, "", false),
+                    new ScopeSlotPlacement(ScopeFieldSlot.HsfIndicator, "", false)
                 ),
-                Line(false, Flashing(ScopeFieldSlot.StatusLine3), new ScopeSlotPlacement(ScopeFieldSlot.HsfIndicator, "", false)),
                 Line(
                     false,
                     Steady(ScopeFieldSlot.Line4FreeText),

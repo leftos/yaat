@@ -467,18 +467,17 @@ public static class TrackPresenter
         };
 
     // Field A keeps the canvas's dwell-lock click; the altitude opens the two-column popup (scope data beside the pilot's
-    // Maintain altitude). Each line-4 token opens its own popup, the fallback the heading and speed one, and Field E the speed
-    // one, as CRC opens its Speed Menu from either; the pad before a speed shown alone is inert. The HSF indicator and the VCI
-    // cell run their ERAM toggles directly, as CRC's datablock does.
+    // Maintain altitude). Each line-4 token opens its own popup, the fallback the heading and speed one, Field D (the CID) the
+    // heading one and Field E the speed one, as CRC opens its Heading and Speed Menus from them; the pad before a speed shown
+    // alone is inert. The HSF indicator and the VCI cell run their ERAM toggles directly, as CRC's datablock does.
     private static ScopeFieldAction EramActionFor(ScopeFieldSlot slot) =>
         slot switch
         {
             ScopeFieldSlot.EramAltitude => ScopeFieldAction.OpenEramAltitudeMenu,
             ScopeFieldSlot.GroundSpeed or ScopeFieldSlot.Line4Speed => ScopeFieldAction.OpenEramSpeedMenu,
-            ScopeFieldSlot.Line4Heading => ScopeFieldAction.OpenEramHeadingMenu,
+            ScopeFieldSlot.EramCid or ScopeFieldSlot.Line4Heading => ScopeFieldAction.OpenEramHeadingMenu,
             ScopeFieldSlot.Line4FreeText => ScopeFieldAction.OpenEramFreeTextMenu,
             ScopeFieldSlot.Line4Notes => ScopeFieldAction.OpenEramHsfMenu,
-            ScopeFieldSlot.Ident => ScopeFieldAction.OpenSquawkMenu,
             ScopeFieldSlot.StatusLine3 => ScopeFieldAction.OpenHandoffMenu,
             ScopeFieldSlot.HsfIndicator => ScopeFieldAction.ToggleHsf,
             ScopeFieldSlot.Vci => ScopeFieldAction.ToggleVci,
@@ -549,8 +548,8 @@ public static class TrackPresenter
 
     /// <summary>
     /// The STARS full block's <paramref name="fields"/>, with the CA-inhibited triangle in a cell after the callsign while
-    /// <paramref name="ac"/>'s conflict alerts are inhibited (docs/crc/stars.md, "Conflict alerts inhibited"). ERAM, which
-    /// builds on the STARS fields, and EuroScope draw no mark.
+    /// <paramref name="ac"/>'s conflict alerts are inhibited (docs/crc/stars.md, "Conflict alerts inhibited"). ERAM and
+    /// EuroScope draw no mark.
     /// </summary>
     private static List<ScopeField> WithCaInhibitMark(List<ScopeField> fields, AircraftModel ac)
     {
@@ -799,16 +798,12 @@ public static class TrackPresenter
     private static List<ScopeField> StarsFields(TrackPresenterInput input)
     {
         AircraftModel ac = input.Aircraft;
-        bool isVfr = ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase);
         string cwt = string.IsNullOrEmpty(ac.CwtCode) ? "" : ac.CwtCode;
-        string levelMark = input.Display.MarkStudentLevel ? DatablockText.StudentLevelMarker(ac.StudentDatablockLevel) : "";
         bool typeMismatch = input.Display.ShowTypeMismatchHints && ac.HasFiledTypeMismatch;
         ScopeColorToken typeToken = typeMismatch ? ScopeColorToken.TypeMismatch : ScopeColorToken.Default;
         return
         [
-            Steady(ScopeFieldSlot.Callsign, StarsCallsignText(input), ScopeColorToken.Default),
-            Steady(ScopeFieldSlot.VfrMark, isVfr ? "*" : "", ScopeColorToken.Default),
-            Steady(ScopeFieldSlot.StudentLevelMark, levelMark, ScopeColorToken.Default),
+            .. CallsignFields(input),
             Steady(ScopeFieldSlot.PointoutMark, PendingPointoutMark(ac), ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Altitude, AltitudeHundreds(ac), MvaToken(input.Mva)),
             Steady(ScopeFieldSlot.GroundSpeed, GroundSpeedTens(ac), ScopeColorToken.Default),
@@ -826,20 +821,31 @@ public static class TrackPresenter
         ];
     }
 
+    // Line 1's callsign, its VFR mark and the student-level marker, as the STARS and ERAM full blocks draw them.
+    private static ScopeField[] CallsignFields(TrackPresenterInput input)
+    {
+        AircraftModel ac = input.Aircraft;
+        bool isVfr = ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase);
+        string levelMark = input.Display.MarkStudentLevel ? DatablockText.StudentLevelMarker(ac.StudentDatablockLevel) : "";
+        return
+        [
+            Steady(ScopeFieldSlot.Callsign, StarsCallsignText(input), ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.VfrMark, isVfr ? "*" : "", ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.StudentLevelMark, levelMark, ScopeColorToken.Default),
+        ];
+    }
+
     /// <summary>
-    /// The ERAM template's fields: the STARS fields with the ERAM altitude line in place of the STARS altitude, and the ERAM
-    /// status, HSF indicator and line 4 in place of the STARS status. The MVA tint does not apply: it colours a whole field,
-    /// and only Field C is the reported altitude.
+    /// The ERAM template's fields, as CRC's <c>FdbRenderObject</c> draws them: line 1 the callsign; line 2 Field B and
+    /// Field C (the ERAM altitude and its mismatch cell) only; line 3 the CID and Field E; line 4; and column 0. The MVA tint
+    /// does not apply: it colours a whole field, and only Field C is the reported altitude.
     /// </summary>
     private static List<ScopeField> EramFields(TrackPresenterInput input)
     {
-        List<ScopeField> fields = StarsFields(input);
-        int altitude = fields.FindIndex(f => f.Slot == ScopeFieldSlot.Altitude);
         var eramAltitude = EramAltitudeInput.From(input.Aircraft);
-        fields[altitude] = EramAltitudeField(eramAltitude);
-        fields.Insert(altitude + 1, MismatchField(eramAltitude));
-        fields.RemoveAll(f => f.Slot is ScopeFieldSlot.StatusLine3 or ScopeFieldSlot.PointoutMark);
-        fields.AddRange(EramLineFields(input));
+        List<ScopeField> fields = [.. CallsignFields(input), EramAltitudeField(eramAltitude), MismatchField(eramAltitude)];
+        fields.AddRange(EramLine3Fields(input));
+        fields.AddRange(EramLine4Fields(input));
         fields.AddRange(EramColumn0Fields(input));
         return fields;
     }
@@ -868,24 +874,49 @@ public static class TrackPresenter
     }
 
     /// <summary>
-    /// ERAM line 3 (the status text, padded to four columns when the HSF indicator follows it) and line 4. A blinking status
-    /// is spaces of its length on the off phase, unless the track is in conflict (CRC <c>GetFieldE</c>).
+    /// ERAM line 3 (CRC <c>GetFieldD</c> and <c>GetFieldE</c>): the CID, then Field E: a special status text
+    /// (<see cref="EramStatusLine.Special"/>), padded to four columns when the HSF indicator follows it, or else the default,
+    /// the destination's airport letter and the ground speed (<see cref="EramStatusLine.DefaultFieldE"/>) in the ground-speed
+    /// slot, whose click opens the speed menu. A blinking status is spaces of its length on the off phase, unless the track
+    /// is in conflict.
     /// </summary>
-    private static IEnumerable<ScopeField> EramLineFields(TrackPresenterInput input)
+    private static IEnumerable<ScopeField> EramLine3Fields(TrackPresenterInput input)
     {
         AircraftModel ac = input.Aircraft;
-        (string status, bool blinks) = EramStatusLine.Build(ac, input.Display.Viewer);
         bool hsf = EramLine4.HasHsf(ac);
-        string stable = hsf ? status.PadRight(4) : status;
-        bool blank = blinks && !input.FlashOn && !ConflictActive(input);
-        string text = blank ? new string(' ', stable.Length) : stable;
+        (string text, string stable) = EramSpecialText(input, hsf);
+        string fieldE = (stable.Length == 0) ? EramStatusLine.DefaultFieldE(ac) : "";
+        return
+        [
+            Steady(ScopeFieldSlot.EramCid, ac.Cid, ScopeColorToken.Default),
+            new(ScopeFieldSlot.StatusLine3, text, stable, ScopeColorToken.Default, ScopeFieldAction.None, ScopeFieldStyle.None),
+            Steady(ScopeFieldSlot.GroundSpeed, fieldE, ScopeColorToken.Default),
+            Styled(ScopeFieldSlot.HsfIndicator, hsf ? EramArrowCell : "", hsf ? ScopeFieldStyle.HsfIndicator : ScopeFieldStyle.None),
+        ];
+    }
+
+    // The special Field E (text, stable text), padded to four columns when the HSF indicator follows it; a blinking one is spaces
+    // of its length on the off phase, unless the track is in conflict (CRC GetFieldE). Both empty when no special state applies.
+    private static (string Text, string Stable) EramSpecialText(TrackPresenterInput input, bool hsf)
+    {
+        if (EramStatusLine.Special(input.Aircraft, input.Display.Viewer) is not { } special)
+        {
+            return ("", "");
+        }
+        string stable = hsf ? special.Text.PadRight(4) : special.Text;
+        bool blank = special.Blinks && !input.FlashOn && !ConflictActive(input);
+        return (blank ? new string(' ', stable.Length) : stable, stable);
+    }
+
+    // ERAM line 4: one of the HSF free text, the heading and speed tokens, or the type/destination fallback.
+    private static IEnumerable<ScopeField> EramLine4Fields(TrackPresenterInput input)
+    {
+        AircraftModel ac = input.Aircraft;
         // A bare QS from the viewer's sector suppresses only the HSF data; the indicator above stays, as in CRC.
         bool suppressed = EramDwellLock.IsFourthLineSuppressed(ac, input.Display.Viewer);
         Line4Parts line4 = EramLine4.Parts(ac, input.Display.EramLine4Type, input.Display.EramLine4Destination, suppressed);
         return
         [
-            new(ScopeFieldSlot.StatusLine3, text, stable, ScopeColorToken.Default, ScopeFieldAction.None, ScopeFieldStyle.None),
-            Styled(ScopeFieldSlot.HsfIndicator, hsf ? EramArrowCell : "", hsf ? ScopeFieldStyle.HsfIndicator : ScopeFieldStyle.None),
             Steady(ScopeFieldSlot.Line4FreeText, line4.FreeText, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Line4Heading, line4.Heading, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Line4Pad, line4.Pad, ScopeColorToken.Default),

@@ -16,21 +16,11 @@ namespace Yaat.Client.Tests.Views.Scope;
 public class ScopeEramTemplateTests
 {
     [Fact]
-    public void EramTemplate_Line2_IsEramAltitudeThenTheStarsRightSide()
+    public void EramTemplate_Line2_IsFieldsBAndCOnly()
     {
         ScopeTemplateLine line2 = ScopeTemplates.Eram.Lines[1];
 
-        Assert.Equal(
-            [
-                ScopeFieldSlot.EramAltitude,
-                ScopeFieldSlot.AltitudeMismatch,
-                ScopeFieldSlot.GroundSpeed,
-                ScopeFieldSlot.CwtType,
-                ScopeFieldSlot.Atpa,
-                ScopeFieldSlot.Ident,
-            ],
-            line2.Slots.Select(s => s.Slot)
-        );
+        Assert.Equal([ScopeFieldSlot.EramAltitude, ScopeFieldSlot.AltitudeMismatch], line2.Slots.Select(s => s.Slot));
         Assert.Equal(ScopeGapMode.TextSeparator, ScopeTemplates.Eram.GapMode);
         Assert.Same(ScopeTemplates.Eram, ScopeTemplates.Get(ScopeTemplates.EramId));
         Assert.Equal(
@@ -58,7 +48,52 @@ public class ScopeEramTemplateTests
         Assert.Equal(altitude.Text, altitude.StableText);
         Assert.Equal(ScopeColorToken.Default, altitude.Token);
         Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.Altitude);
-        Assert.Equal("25", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed).Text);
+        Assert.Equal(" 250", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed).Text);
+    }
+
+    [Fact]
+    public void EramPresentation_EmitsNoCwtTypeAtpaOrIdent()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateAtpaTrailer();
+        ac.IsIdenting = true;
+        TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.EramId, atpaLead: ScopeTestAircraft.CreateAtpaLead());
+
+        TrackPresentation p = TrackPresenter.Present(input);
+
+        Assert.DoesNotContain(p.Fields, f => f.Slot is ScopeFieldSlot.CwtType or ScopeFieldSlot.Atpa or ScopeFieldSlot.Ident);
+    }
+
+    // CRC FdbRenderObject.GetFieldE: the destination's airport letter, or a space, then the ground speed in three digits, at most 999.
+    [Theory]
+    [InlineData("A", 5.0, "A005")]
+    [InlineData(null, 250.0, " 250")]
+    [InlineData(null, 1200.0, " 999")]
+    public void EramPresentation_Line3_IsTheCidThenTheDefaultFieldE(string? letter, double groundSpeed, string fieldE)
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.Cid = "123";
+        ac.EramAirportLetter = letter;
+        ac.GroundSpeed = groundSpeed;
+
+        TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EramId));
+
+        Assert.Equal("123", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.EramCid).Text);
+        Assert.Equal(fieldE, Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed).Text);
+        Assert.Equal("", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.StatusLine3).StableText);
+    }
+
+    [Fact]
+    public void EramPresentation_ASpecialFieldE_ReplacesTheDefault()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.Cid = "123";
+        Handoff(ac);
+
+        TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EramId, flashOn: true));
+
+        Assert.Equal("HUNK", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.StatusLine3).Text);
+        Assert.Equal("", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed).StableText);
+        Assert.Equal("123", Assert.Single(p.Fields, f => f.Slot == ScopeFieldSlot.EramCid).Text);
     }
 
     [Fact]
@@ -75,11 +110,12 @@ public class ScopeEramTemplateTests
     }
 
     [Fact]
-    public void EramLayout_Line2_StartsWithTheAltitudeAndKeepsTheArrowStyle()
+    public void EramLayout_Line2_StartsWithTheAltitudeAndKeepsTheArrowStyle_Line3_IsTheCidThenFieldE()
     {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         ac.EramPlanAltitudeFeet = 23000;
         ac.Altitude = 25300;
+        ac.Cid = "123";
         using var font = new SKFont { Size = 12f };
         using var paint = new SKPaint();
         var metrics = ScopeTextMetrics.FromStyle(new TextStyle(font, paint));
@@ -88,22 +124,30 @@ public class ScopeEramTemplateTests
 
         FieldRect altitude = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.EramAltitude);
         FieldRect speed = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed);
+        FieldRect cid = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.EramCid);
         Assert.Equal(ScopeFieldStyle.ArrowDown, altitude.Style);
         Assert.Equal(0f, altitude.Rect.Left);
-        Assert.Equal(altitude.Rect.Top, speed.Rect.Top);
-        Assert.True(speed.Rect.Left > altitude.Rect.Right);
+        Assert.True(cid.Rect.Top > altitude.Rect.Top);
+        Assert.Equal(cid.Rect.Top, speed.Rect.Top);
+        Assert.Equal(0f, cid.Rect.Left);
+        Assert.Equal(metrics.Measure("123"), speed.Rect.Left, 3);
+        Assert.Equal(metrics.Measure("123 250"), speed.Rect.Right, 3);
+        Assert.Equal(ScopeFieldAction.OpenEramSpeedMenu, speed.Action);
         Assert.True(layout.Bounds.Contains(altitude.Rect.MidX, altitude.Rect.MidY));
     }
 
     [Fact]
-    public void EramTemplate_Line3_IsTheStatusThenTheHsfIndicator_Line4_IsTheNotes()
+    public void EramTemplate_Line3_IsTheCidThenFieldEThenTheHsfIndicator_Line4_IsTheNotes()
     {
         ScopeTemplateLine line3 = ScopeTemplates.Eram.Lines[2];
         ScopeTemplateLine line4 = ScopeTemplates.Eram.Lines[3];
 
-        Assert.Equal([ScopeFieldSlot.StatusLine3, ScopeFieldSlot.HsfIndicator], line3.Slots.Select(s => s.Slot));
-        Assert.True(line3.Slots[0].Reserved);
-        Assert.Equal("", line3.Slots[1].Separator);
+        Assert.Equal(
+            [ScopeFieldSlot.EramCid, ScopeFieldSlot.StatusLine3, ScopeFieldSlot.GroundSpeed, ScopeFieldSlot.HsfIndicator],
+            line3.Slots.Select(s => s.Slot)
+        );
+        Assert.True(line3.Slots[1].Reserved);
+        Assert.All(line3.Slots.Skip(1), s => Assert.Equal("", s.Separator));
         Assert.False(line3.AlwaysShown);
         Assert.Equal(
             [
@@ -244,7 +288,7 @@ public class ScopeEramTemplateTests
     }
 
     [Fact]
-    public void EramLayout_NoStatusAndNoIndicator_HasNoLine3Rect()
+    public void EramLayout_NoStatusAndNoIndicator_HasNoStatusLine3Rect()
     {
         ScopeBlockLayout layout = LayOut(ScopeTestAircraft.CreateModel());
 
@@ -252,7 +296,7 @@ public class ScopeEramTemplateTests
     }
 
     [Fact]
-    public void EramLayout_IndicatorAlone_LaysLine3WithThePaddedStatusBeforeIt()
+    public void EramLayout_IndicatorAlone_LaysLine3WithTheDefaultFieldEBeforeIt()
     {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         ac.EramFreeText = "WX";
@@ -262,13 +306,15 @@ public class ScopeEramTemplateTests
 
         ScopeBlockLayout layout = LayOut(ac, metrics);
 
-        FieldRect status = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.StatusLine3);
+        FieldRect fieldE = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.GroundSpeed);
         FieldRect indicator = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.HsfIndicator);
         FieldRect altitude = Assert.Single(layout.Fields, f => f.Slot == ScopeFieldSlot.EramAltitude);
-        Assert.Equal(status.Rect.Top, indicator.Rect.Top);
-        Assert.True(status.Rect.Top > altitude.Rect.Top);
-        Assert.Equal(status.Rect.Right, indicator.Rect.Left, 3);
-        Assert.Equal(metrics.Measure("    "), indicator.Rect.Left - status.Rect.Left, 3);
+        Assert.DoesNotContain(layout.Fields, f => f.Slot == ScopeFieldSlot.StatusLine3);
+        Assert.Equal(" 250", fieldE.Text);
+        Assert.Equal(fieldE.Rect.Top, indicator.Rect.Top);
+        Assert.True(fieldE.Rect.Top > altitude.Rect.Top);
+        Assert.Equal(fieldE.Rect.Right, indicator.Rect.Left, 3);
+        Assert.Equal(metrics.Measure(" 250"), indicator.Rect.Left - fieldE.Rect.Left, 3);
         Assert.Equal(ScopeFieldStyle.HsfIndicator, indicator.Style);
     }
 
