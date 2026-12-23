@@ -11,7 +11,7 @@ namespace Yaat.Sim;
 public static partial class GroundConflictDetector
 {
     /// <summary>How far apart a route's centreline is sampled when the route is swept against a push's path, feet.</summary>
-    private const double RouteSampleSpacingFt = 10.0;
+    private const double RouteSampleSpacingFt = 5.0;
 
     /// <summary>The path each waiting push was simulated along, rebuilt when its pose or its moves change; never in a snapshot.</summary>
     private static readonly ConditionalWeakTable<PushbackPhase, PushStandWaitPath> PushStandWaitPaths = [];

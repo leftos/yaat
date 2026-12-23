@@ -606,7 +606,7 @@ To every other aircraft it is a parked one at its stand (`PhaseNameSeenByOthers`
 
 `GroundConflictDetector.PushStandWait.cs` (`JudgePushStandWaits`, `PushStandWaitsFor`) runs right after the taxi wait in `HoldAircraftWaitingOnStands`; both waits judge the state at the start of the pass.
 
-The wait is a stored list set at acceptance (`AircraftGroundOps.TowWaitsFor`, seeded from the planner's `TugPassesNeighbourWarning` callsigns) plus a live test of the whole push path: the path is simulated at `TugMovePlanner.StepFt` and cached per phase by pose and move list (never snapshotted), a listed aircraft's remaining route is swept as chords every 10 ft at the floor alone, and its live pose is judged with the tow's row clearance.
+The wait is a stored list set at acceptance (`AircraftGroundOps.TowWaitsFor`, seeded from the planner's `TugPassesNeighbourWarning` callsigns) plus a live test of the whole push path: the path is simulated at `TugMovePlanner.StepFt` and cached per phase by pose and move list (never snapshotted), a listed aircraft's remaining route is sampled as point poses every 5 ft at the floor alone, and its live pose is judged with the tow's row clearance.
 
 A listed aircraft stays listed while what is left of its path (its remaining move, each judged with its own kind) comes into the push path. The push holds at 0 while the list is not empty and goes by itself once the aircraft have taxied clear of the whole path. A forced tow (`PUSHF`) is never judged.
 
