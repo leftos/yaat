@@ -61,8 +61,7 @@ public sealed class CifpDataService : IDisposable
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "CIFP data ready for cycle {Cycle}{Supplementary}",
+                Log.CIFPDataReadyForCycle(
                     CifpPathResolver.ResolvedCycleId ?? AiracCycle.GetCurrentCycleId(),
                     SupplementaryCifpFilePaths.Count > 0
                         ? $" (with {SupplementaryCifpFilePaths.Count} supplementary CIFP cycle(s) for retired procedures)"
@@ -82,4 +81,10 @@ public sealed class CifpDataService : IDisposable
     public static CifpResolveOptions CreateDefaultOptions() => new(AllowDownload: true) { PinToBundled = false };
 
     public void Dispose() { }
+}
+
+internal static partial class CifpDataServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP data ready for cycle {Cycle}{Supplementary}")]
+    internal static partial void CIFPDataReadyForCycle(this ILogger logger, string cycle, string supplementary);
 }

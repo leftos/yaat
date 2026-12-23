@@ -74,7 +74,7 @@ public static class AirportAirlines
         string? path = FindFixturePath();
         if (path is null)
         {
-            Log.LogWarning("{Fixture} not found; airport-airline map will be empty", FixtureFileName);
+            Log.NotFoundAirportAirlineMapWill(FixtureFileName);
             return Data.Empty;
         }
 
@@ -84,7 +84,7 @@ public static class AirportAirlines
             JsonRoot? root = JsonSerializer.Deserialize<JsonRoot>(stream, JsonOptions);
             if (root is null)
             {
-                Log.LogWarning("{Fixture} at {Path} deserialized to null; airport-airline map will be empty", FixtureFileName, path);
+                Log.AtDeserializedToNullAirportAirline(FixtureFileName, path);
                 return Data.Empty;
             }
 
@@ -119,16 +119,13 @@ public static class AirportAirlines
             }
 
             JsonMetadata? metadata = root.Metadata;
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Loaded airport-airline map for {AirportCount} airports from {Source}", byAirport.Count, metadata?.Source ?? path);
-            }
+            Log.LoadedAirportAirlineMapForAirports(byAirport.Count, metadata?.Source ?? path);
 
             return new Data(metadata?.Source ?? "", metadata?.PeriodStart ?? "", metadata?.PeriodEnd ?? "", byAirport);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to load airport-airline map from {Path}; map will be empty", path);
+            Log.FailedToLoadAirportAirlineMap(ex, path);
             return Data.Empty;
         }
     }
@@ -228,3 +225,18 @@ public static class AirportAirlines
 }
 
 public sealed record AirportAirlineEntry(string Icao, int Arrivals, int Months, string Confidence);
+
+internal static partial class AirportAirlinesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Fixture} not found; airport-airline map will be empty")]
+    internal static partial void NotFoundAirportAirlineMapWill(this ILogger logger, string fixture);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Fixture} at {Path} deserialized to null; airport-airline map will be empty")]
+    internal static partial void AtDeserializedToNullAirportAirline(this ILogger logger, string fixture, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded airport-airline map for {AirportCount} airports from {Source}")]
+    internal static partial void LoadedAirportAirlineMapForAirports(this ILogger logger, int airportCount, string source);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load airport-airline map from {Path}; map will be empty")]
+    internal static partial void FailedToLoadAirportAirlineMap(this ILogger logger, Exception ex, string path);
+}

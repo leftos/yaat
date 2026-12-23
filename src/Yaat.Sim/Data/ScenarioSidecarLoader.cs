@@ -431,10 +431,7 @@ internal static class ScenarioSidecarPartsReader
     private static void Skip(List<string> warnings, string message)
     {
         warnings.Add(message);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Scenario sidecar: {Warning}", message);
-        }
+        Log.ScenarioSidecar(message);
     }
 
     private static JsonElement? Present(JsonElement? element) => element is { ValueKind: not JsonValueKind.Null } value ? value : null;
@@ -642,4 +639,10 @@ internal sealed record ScenarioSidecarParts
     public Dictionary<string, bool>? AircraftGeneratorsEnabled { get; init; }
 
     public Dictionary<string, ScenarioSidecarAircraft>? Aircraft { get; init; }
+}
+
+internal static partial class ScenarioSidecarLoaderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario sidecar: {Warning}")]
+    internal static partial void ScenarioSidecar(this ILogger logger, string warning);
 }

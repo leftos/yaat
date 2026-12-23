@@ -33,10 +33,7 @@ public static class AircraftTypeCatalog
     {
         var built = Snapshot.Build(specs);
         Volatile.Write(ref _snapshot, built);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Aircraft type catalog initialized: {Count} types", built.Entries.Length);
-        }
+        Log.AircraftTypeCatalogInitializedTypes(built.Entries.Length);
     }
 
     /// <summary>
@@ -132,4 +129,10 @@ public static class AircraftTypeCatalog
             return new Snapshot([.. entries.OrderBy(e => e.Designator, StringComparer.Ordinal)], Array.AsReadOnly(rows));
         }
     }
+}
+
+internal static partial class AircraftTypeCatalogLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aircraft type catalog initialized: {Count} types")]
+    internal static partial void AircraftTypeCatalogInitializedTypes(this ILogger logger, int count);
 }

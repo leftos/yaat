@@ -76,10 +76,7 @@ public static class NavaidCapabilities
         string label = Label(type, capability);
         string subject = $"{ident.ToUpperInvariant()} is {Article(label)} {label}";
         string refusal = $"{subject} {Shortfall(needsRadial, needsDistance, lacksRadial)}";
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Navaid capability refusal: {Refusal} (capability {Capability})", refusal, capability);
-        }
+        Log.NavaidCapabilityRefusalCapability(refusal, capability);
 
         return refusal;
     }
@@ -137,4 +134,10 @@ public static class NavaidCapabilities
     /// <summary>"an" before a vowel sound (an NDB, an ILS/DME), "a" otherwise (a VOR, a DME, a TACAN).</summary>
     private static string Article(string label) =>
         (label.StartsWith("NDB", StringComparison.Ordinal) || "AEIOU".Contains(label[0], StringComparison.Ordinal)) ? "an" : "a";
+}
+
+internal static partial class NavaidCapabilitiesLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Navaid capability refusal: {Refusal} (capability {Capability})")]
+    internal static partial void NavaidCapabilityRefusalCapability(this ILogger logger, string refusal, NavaidCapability capability);
 }

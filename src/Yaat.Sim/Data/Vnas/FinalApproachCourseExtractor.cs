@@ -49,10 +49,7 @@ public static class FinalApproachCourseExtractor
         (CifpLeg? mapLeg, int mapIndex) = FindMapLeg(procedure.CommonLegs);
         if (mapLeg is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[FacExtract] {ApproachId}: no MAP leg found in CommonLegs, falling back to runway heading", procedure.ApproachId);
-            }
+            Log.FacExtractNoMAPLegFoundIn(procedure.ApproachId);
             return new FinalApproachCourseResult(runway.TrueHeading, AnchorLat: null, AnchorLon: null);
         }
 
@@ -76,15 +73,7 @@ public static class FinalApproachCourseExtractor
 
         if (course is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FacExtract] {ApproachId}: could not extract course from MAP leg ({Pt} {Fix}), falling back to runway heading",
-                    procedure.ApproachId,
-                    mapLeg.PathTerminator,
-                    mapLeg.FixIdentifier
-                );
-            }
+            Log.FacExtractCouldNotExtractCourseFrom(procedure.ApproachId, mapLeg.PathTerminator, mapLeg.FixIdentifier);
             course = runway.TrueHeading;
         }
 
@@ -92,8 +81,7 @@ public static class FinalApproachCourseExtractor
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[FacExtract] {ApproachId}: course={Course:F1} (rwy {RwyHdg:F1}, declination {Dec:F1}), anchor={Anchor}",
+            Log.FacExtractCourseRwyDeclinationAnchor(
                 procedure.ApproachId,
                 course.Value.Degrees,
                 runway.TrueHeading.Degrees,
@@ -233,4 +221,29 @@ public sealed record FinalApproachCourseResult(TrueHeading Course, double? Ancho
 
     /// <summary>The lateral anchor, else <paramref name="threshold"/>: the point the final approach course runs through.</summary>
     public LatLon AnchorOr(LatLon threshold) => Anchor ?? threshold;
+}
+
+internal static partial class FinalApproachCourseExtractorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FacExtract] {ApproachId}: no MAP leg found in CommonLegs, falling back to runway heading")]
+    internal static partial void FacExtractNoMAPLegFoundIn(this ILogger logger, string approachId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FacExtract] {ApproachId}: could not extract course from MAP leg ({Pt} {Fix}), falling back to runway heading"
+    )]
+    internal static partial void FacExtractCouldNotExtractCourseFrom(this ILogger logger, string approachId, CifpPathTerminator pt, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FacExtract] {ApproachId}: course={Course:F1} (rwy {RwyHdg:F1}, declination {Dec:F1}), anchor={Anchor}"
+    )]
+    internal static partial void FacExtractCourseRwyDeclinationAnchor(
+        this ILogger logger,
+        string approachId,
+        double course,
+        double rwyHdg,
+        double dec,
+        string anchor
+    );
 }

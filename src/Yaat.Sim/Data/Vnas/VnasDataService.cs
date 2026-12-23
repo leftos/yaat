@@ -45,17 +45,11 @@ public sealed class VnasDataService : IDisposable
 
         string airac = AiracCycle.GetCurrentCycleId();
         CurrentAiracCycle = airac;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Current AIRAC cycle: {Cycle}", airac);
-        }
+        Log.CurrentAIRACCycle(airac);
 
         DateOnly nextDate = AiracCycle.GetNextCycleDate(DateOnly.FromDateTime(DateTime.UtcNow));
         int daysUntilNext = nextDate.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Next AIRAC cycle effective in {Days} days ({Date:yyyy-MM-dd})", daysUntilNext, nextDate);
-        }
+        Log.NextAIRACCycleEffectiveInDays(daysUntilNext, nextDate);
 
         CacheManifest? manifest = LoadManifest();
         VnasConfig? config = null;
@@ -66,7 +60,7 @@ public sealed class VnasDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch VNAS config; " + "using cached data if available");
+            Log.FailedToFetchVNASConfigUsing(ex);
         }
 
         VideoMapBaseUrl = config?.VideoMapBaseUrl ?? "";
@@ -95,7 +89,7 @@ public sealed class VnasDataService : IDisposable
         }
         catch (InvalidOperationException ex)
         {
-            Log.LogError(ex, "AircraftGenerator type validation failed — generated arrivals may use jet defaults");
+            Log.AircraftGeneratorTypeValidationFailedGeneratedArrivals(ex);
         }
 
         SaveManifest(config, manifest);
@@ -107,10 +101,7 @@ public sealed class VnasDataService : IDisposable
 
     private async Task<VnasConfig?> FetchConfigAsync()
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Fetching VNAS config from {Url}", VnasConfig.Url);
-        }
+        Log.FetchingVNASConfigFrom(VnasConfig.Url);
 
         string json = await _http.GetStringAsync(VnasConfig.Url);
         return JsonSerializer.Deserialize<VnasConfig>(json, JsonOptions);
@@ -126,22 +117,16 @@ public sealed class VnasDataService : IDisposable
         {
             try
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Downloading NavData.dat (serial {Serial})", config.NavDataSerial);
-                }
+                Log.DownloadingNavDataDatSerial(config.NavDataSerial);
 
                 byte[] bytes = await _http.GetByteArrayAsync(config.NavDataUrl);
                 await File.WriteAllBytesAsync(cachePath, bytes);
 
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("NavData.dat cached ({Size:N0} bytes)", bytes.Length);
-                }
+                Log.NavDataDatCachedSize(bytes.Length);
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to download NavData.dat");
+                Log.FailedToDownloadNavDataDat(ex);
             }
         }
 
@@ -152,26 +137,22 @@ public sealed class VnasDataService : IDisposable
                 byte[] bytes = await File.ReadAllBytesAsync(cachePath);
                 NavData = NavDataSet.Parser.ParseFrom(bytes);
 
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(
-                        "NavData loaded: {Airports} airports, {Fixes} fixes, {Airways} airways, {Sids} SIDs, {Stars} STARs",
-                        NavData.Airports.Count,
-                        NavData.Fixes.Count,
-                        NavData.Airways.Count,
-                        NavData.Sids.Count,
-                        NavData.Stars.Count
-                    );
-                }
+                Log.NavDataLoadedAirportsFixesAirwaysSIDs(
+                    NavData.Airports.Count,
+                    NavData.Fixes.Count,
+                    NavData.Airways.Count,
+                    NavData.Sids.Count,
+                    NavData.Stars.Count
+                );
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Failed to parse NavData.dat");
+                Log.FailedToParseNavDataDat(ex);
             }
         }
         else
         {
-            Log.LogWarning("No NavData available (no cache, no download)");
+            Log.NoNavDataAvailableNoCacheNo();
         }
     }
 
@@ -186,17 +167,14 @@ public sealed class VnasDataService : IDisposable
         {
             try
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Downloading AircraftSpecs.json (serial {Serial})", config.AircraftSpecsSerial);
-                }
+                Log.DownloadingAircraftSpecsJsonSerial(config.AircraftSpecsSerial);
 
                 string json = await _http.GetStringAsync(config.AircraftSpecsUrl);
                 await File.WriteAllTextAsync(cachePath, json);
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to download AircraftSpecs.json");
+                Log.FailedToDownloadAircraftSpecsJson(ex);
             }
         }
 
@@ -208,14 +186,11 @@ public sealed class VnasDataService : IDisposable
                 List<AircraftSpecEntry>? specs = JsonSerializer.Deserialize<List<AircraftSpecEntry>>(json, JsonOptions);
                 AircraftSpecs = specs ?? [];
 
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("AircraftSpecs loaded: {Count} aircraft types", AircraftSpecs.Count);
-                }
+                Log.AircraftSpecsLoadedAircraftTypes(AircraftSpecs.Count);
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Failed to parse AircraftSpecs.json");
+                Log.FailedToParseAircraftSpecsJson(ex);
             }
         }
     }
@@ -231,17 +206,14 @@ public sealed class VnasDataService : IDisposable
         {
             try
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Downloading AircraftCwt.json (serial {Serial})", config.AircraftCwtSerial);
-                }
+                Log.DownloadingAircraftCwtJsonSerial(config.AircraftCwtSerial);
 
                 string json = await _http.GetStringAsync(config.AircraftCwtUrl);
                 await File.WriteAllTextAsync(cachePath, json);
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to download AircraftCwt.json");
+                Log.FailedToDownloadAircraftCwtJson(ex);
             }
         }
 
@@ -253,14 +225,11 @@ public sealed class VnasDataService : IDisposable
                 List<AircraftCwtEntry>? cwt = JsonSerializer.Deserialize<List<AircraftCwtEntry>>(json, JsonOptions);
                 AircraftCwt = cwt ?? [];
 
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("AircraftCwt loaded: {Count} entries", AircraftCwt.Count);
-                }
+                Log.AircraftCwtLoadedEntries(AircraftCwt.Count);
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Failed to parse AircraftCwt.json");
+                Log.FailedToParseAircraftCwtJson(ex);
             }
         }
     }
@@ -305,7 +274,7 @@ public sealed class VnasDataService : IDisposable
     {
         if (AircraftSpecs.Count == 0)
         {
-            Log.LogWarning("No AircraftSpecs data — " + "categorization will default to Jet");
+            Log.NoAircraftSpecsDataCategorizationWillDefault();
             return;
         }
 
@@ -340,10 +309,7 @@ public sealed class VnasDataService : IDisposable
         AircraftCategorization.Initialize(lookup);
         AircraftTypeCatalog.Initialize(AircraftSpecs);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Aircraft categorization initialized: {Count} type mappings", lookup.Count);
-        }
+        Log.AircraftCategorizationInitializedTypeMappings(lookup.Count);
 
         InitializeCwtData();
     }
@@ -366,10 +332,7 @@ public sealed class VnasDataService : IDisposable
 
         WakeTurbulenceData.Initialize(cwtLookup);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CWT/wake turbulence data initialized: {Count} CWT mappings", cwtLookup.Count);
-        }
+        Log.CWTWakeTurbulenceDataInitializedCWT(cwtLookup.Count);
     }
 
     private static async Task InitializeFaaAcdAsync()
@@ -381,7 +344,7 @@ public sealed class VnasDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "FAA ACD initialization failed; category defaults will be used for approach speeds");
+            Log.FAAACDInitializationFailedCategoryDefaults(ex);
         }
     }
 
@@ -401,7 +364,7 @@ public sealed class VnasDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to load aircraft sibling map; missing-profile types will fall through to category defaults");
+            Log.FailedToLoadAircraftSiblingMap(ex);
         }
 
         try
@@ -413,15 +376,12 @@ public sealed class VnasDataService : IDisposable
             }
             else
             {
-                Log.LogWarning(
-                    "AircraftSpeedEnvelopeClasses.json not found at {Path}; only override Vmo/Mmo figures will limit speeds",
-                    envelopeClassPath
-                );
+                Log.AircraftSpeedEnvelopeClassesJsonNotFoundAtOnly(envelopeClassPath);
             }
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to load aircraft speed envelope classes; only override Vmo/Mmo figures will limit speeds");
+            Log.FailedToLoadAircraftSpeedEnvelope(ex);
         }
 
         try
@@ -429,7 +389,7 @@ public sealed class VnasDataService : IDisposable
             string path = Path.Combine(AppContext.BaseDirectory, "Data", "AircraftProfiles.json");
             if (!File.Exists(path))
             {
-                Log.LogWarning("AircraftProfiles.json not found at {Path}; category defaults will be used", path);
+                Log.AircraftProfilesJsonNotFoundAtCategory(path);
                 return;
             }
 
@@ -440,7 +400,7 @@ public sealed class VnasDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to load aircraft profiles; category defaults will be used");
+            Log.FailedToLoadAircraftProfilesCategory(ex);
         }
     }
 
@@ -452,14 +412,123 @@ public sealed class VnasDataService : IDisposable
 
         if (hasNav && hasSpecs && hasCwt)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("VNAS data fully loaded (AIRAC {Cycle})", CurrentAiracCycle);
-            }
+            Log.VNASDataFullyLoadedAIRAC(CurrentAiracCycle);
         }
         else
         {
-            Log.LogWarning("VNAS data partially loaded — " + "NavData:{Nav}, Specs:{Specs}, CWT:{Cwt}", hasNav, hasSpecs, hasCwt);
+            Log.VNASDataPartiallyLoadedNavDataSpecs(hasNav, hasSpecs, hasCwt);
         }
     }
+}
+
+internal static partial class VnasDataServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Current AIRAC cycle: {Cycle}")]
+    internal static partial void CurrentAIRACCycle(this ILogger logger, string cycle);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Next AIRAC cycle effective in {Days} days ({Date:yyyy-MM-dd})")]
+    internal static partial void NextAIRACCycleEffectiveInDays(this ILogger logger, int days, DateOnly date);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch VNAS config; " + "using cached data if available")]
+    internal static partial void FailedToFetchVNASConfigUsing(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "AircraftGenerator type validation failed — generated arrivals may use jet defaults")]
+    internal static partial void AircraftGeneratorTypeValidationFailedGeneratedArrivals(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fetching VNAS config from {Url}")]
+    internal static partial void FetchingVNASConfigFrom(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading NavData.dat (serial {Serial})")]
+    internal static partial void DownloadingNavDataDatSerial(this ILogger logger, long serial);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "NavData.dat cached ({Size:N0} bytes)")]
+    internal static partial void NavDataDatCachedSize(this ILogger logger, int size);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download NavData.dat")]
+    internal static partial void FailedToDownloadNavDataDat(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "NavData loaded: {Airports} airports, {Fixes} fixes, {Airways} airways, {Sids} SIDs, {Stars} STARs"
+    )]
+    internal static partial void NavDataLoadedAirportsFixesAirwaysSIDs(
+        this ILogger logger,
+        int airports,
+        int fixes,
+        int airways,
+        int sids,
+        int stars
+    );
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse NavData.dat")]
+    internal static partial void FailedToParseNavDataDat(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No NavData available (no cache, no download)")]
+    internal static partial void NoNavDataAvailableNoCacheNo(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading AircraftSpecs.json (serial {Serial})")]
+    internal static partial void DownloadingAircraftSpecsJsonSerial(this ILogger logger, long serial);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download AircraftSpecs.json")]
+    internal static partial void FailedToDownloadAircraftSpecsJson(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AircraftSpecs loaded: {Count} aircraft types")]
+    internal static partial void AircraftSpecsLoadedAircraftTypes(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse AircraftSpecs.json")]
+    internal static partial void FailedToParseAircraftSpecsJson(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading AircraftCwt.json (serial {Serial})")]
+    internal static partial void DownloadingAircraftCwtJsonSerial(this ILogger logger, long serial);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download AircraftCwt.json")]
+    internal static partial void FailedToDownloadAircraftCwtJson(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AircraftCwt loaded: {Count} entries")]
+    internal static partial void AircraftCwtLoadedEntries(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse AircraftCwt.json")]
+    internal static partial void FailedToParseAircraftCwtJson(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No AircraftSpecs data — " + "categorization will default to Jet")]
+    internal static partial void NoAircraftSpecsDataCategorizationWillDefault(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aircraft categorization initialized: {Count} type mappings")]
+    internal static partial void AircraftCategorizationInitializedTypeMappings(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CWT/wake turbulence data initialized: {Count} CWT mappings")]
+    internal static partial void CWTWakeTurbulenceDataInitializedCWT(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FAA ACD initialization failed; category defaults will be used for approach speeds")]
+    internal static partial void FAAACDInitializationFailedCategoryDefaults(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Failed to load aircraft sibling map; missing-profile types will fall through to category defaults"
+    )]
+    internal static partial void FailedToLoadAircraftSiblingMap(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "AircraftSpeedEnvelopeClasses.json not found at {Path}; only override Vmo/Mmo figures will limit speeds"
+    )]
+    internal static partial void AircraftSpeedEnvelopeClassesJsonNotFoundAtOnly(this ILogger logger, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Failed to load aircraft speed envelope classes; only override Vmo/Mmo figures will limit speeds"
+    )]
+    internal static partial void FailedToLoadAircraftSpeedEnvelope(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "AircraftProfiles.json not found at {Path}; category defaults will be used")]
+    internal static partial void AircraftProfilesJsonNotFoundAtCategory(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load aircraft profiles; category defaults will be used")]
+    internal static partial void FailedToLoadAircraftProfilesCategory(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "VNAS data fully loaded (AIRAC {Cycle})")]
+    internal static partial void VNASDataFullyLoadedAIRAC(this ILogger logger, string cycle);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VNAS data partially loaded — " + "NavData:{Nav}, Specs:{Specs}, CWT:{Cwt}")]
+    internal static partial void VNASDataPartiallyLoadedNavDataSpecs(this ILogger logger, bool nav, bool specs, bool cwt);
 }

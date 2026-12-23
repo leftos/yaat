@@ -105,7 +105,7 @@ public sealed class MilitaryRouteDatabase
 
         if (files.Length == 0)
         {
-            Log.LogWarning("No AP/1B military route fixtures found under {Path}", dataDir);
+            Log.NoAP1BMilitaryRouteFixtures(dataDir);
             return new MilitaryRouteDatabase([]);
         }
 
@@ -151,14 +151,11 @@ public sealed class MilitaryRouteDatabase
             }
             catch (Exception ex) when (ex is JsonException or IOException or InvalidDataException)
             {
-                Log.LogError(ex, "Failed to load military route fixture {Path}", path);
+                Log.FailedToLoadMilitaryRouteFixture(ex, path);
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Loaded {RouteCount} military routes from {FileCount} fixture(s)", routes.Count, ordered.Count);
-        }
+        Log.LoadedMilitaryRoutesFromFixtureS(routes.Count, ordered.Count);
         return new MilitaryRouteDatabase(routes);
     }
 
@@ -202,7 +199,7 @@ public sealed class MilitaryRouteDatabase
         string? typeText = element.GetPropertyOrNull("type")?.GetString();
         if (string.IsNullOrEmpty(designator) || !TryParseType(typeText, out MilitaryRouteType type))
         {
-            Log.LogWarning("Skipping military route with missing designator or unknown type '{Type}'", typeText);
+            Log.SkippingMilitaryRouteWithMissingDesignator(typeText);
             return null;
         }
 
@@ -212,7 +209,7 @@ public sealed class MilitaryRouteDatabase
         IReadOnlyList<MilitaryRoutePoint> points = variants.Count > 0 ? variants[0].Points : ParsePoints(element, "points", designator);
         if (points.Count == 0)
         {
-            Log.LogWarning("Skipping military route {Designator}: no usable points", designator);
+            Log.SkippingMilitaryRouteNoUsablePoints(designator);
             return null;
         }
 
@@ -452,4 +449,22 @@ internal static class JsonElementExtensions
     /// <summary>The named property, or null when absent or JSON null.</summary>
     internal static JsonElement? GetPropertyOrNull(this JsonElement element, string name) =>
         element.TryGetProperty(name, out JsonElement value) && value.ValueKind != JsonValueKind.Null ? value : null;
+}
+
+internal static partial class MilitaryRouteDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No AP/1B military route fixtures found under {Path}")]
+    internal static partial void NoAP1BMilitaryRouteFixtures(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load military route fixture {Path}")]
+    internal static partial void FailedToLoadMilitaryRouteFixture(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {RouteCount} military routes from {FileCount} fixture(s)")]
+    internal static partial void LoadedMilitaryRoutesFromFixtureS(this ILogger logger, int routeCount, int fileCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping military route with missing designator or unknown type '{Type}'")]
+    internal static partial void SkippingMilitaryRouteWithMissingDesignator(this ILogger logger, string? type);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping military route {Designator}: no usable points")]
+    internal static partial void SkippingMilitaryRouteNoUsablePoints(this ILogger logger, string designator);
 }

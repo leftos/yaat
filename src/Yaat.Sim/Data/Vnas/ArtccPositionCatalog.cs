@@ -193,7 +193,7 @@ public static class ArtccNeighbourLoader
         List<string> unread = [.. loads.Where(l => l.Config is null).Select(l => l.ArtccId)];
         if ((unread.Count > 0) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Neighbouring centers of {Id} not read: {Unread}", own.Id, string.Join(", ", unread));
+            Log.NeighbouringCentersOfNotRead(own.Id, string.Join(", ", unread));
         }
 
         return ArtccPositionCatalog.Build(own, loads.Select(l => l.Config).OfType<ArtccConfigRoot>(), unread);
@@ -211,4 +211,10 @@ public static class ArtccNeighbourLoader
             gate.Release();
         }
     }
+}
+
+internal static partial class ArtccPositionCatalogLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Neighbouring centers of {Id} not read: {Unread}")]
+    internal static partial void NeighbouringCentersOfNotRead(this ILogger logger, string id, string unread);
 }

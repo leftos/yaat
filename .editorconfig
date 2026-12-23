@@ -175,7 +175,7 @@ dotnet_diagnostic.CA1848.severity = warning
 [src/Yaat.Sim/Phases/**.cs]
 dotnet_diagnostic.CA1848.severity = warning
 
-[src/Yaat.Sim/Data/Airport/**.cs]
+[src/Yaat.Sim/Data/**.cs]
 dotnet_diagnostic.CA1848.severity = warning
 
 # Test method names use underscores (Method_Condition_Result).

@@ -53,7 +53,7 @@ public static class AircraftProfileDatabase
         {
             if (string.IsNullOrWhiteSpace(ov.TypeCode))
             {
-                Log.LogWarning("Skipping aircraft profile override with empty typeCode");
+                Log.SkippingAircraftProfileOverrideWithEmpty();
                 continue;
             }
 
@@ -101,10 +101,7 @@ public static class AircraftProfileDatabase
         AircraftPerformance.ClearSpeedEnvelopeCache();
         FaaAircraftDatabase.ApplyOverrides(overrides);
         ClearSiblingFallbackWarnings();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Loaded {Count} aircraft profiles ({OverrideCount} with overrides)", _lookup.Count, overriddenFields.Count);
-        }
+        Log.LoadedAircraftProfilesWithOverrides(_lookup.Count, overriddenFields.Count);
     }
 
     /// <summary>
@@ -319,11 +316,7 @@ public static class AircraftProfileDatabase
 
             if (shouldWarn)
             {
-                Log.LogWarning(
-                    "No profile for type {Type}; using sibling {Sibling}'s profile. Consider adding a real entry to AircraftProfiles.json.",
-                    baseType,
-                    sibling
-                );
+                Log.NoProfileForTypeUsingSibling(baseType, sibling);
             }
             return sibProfile;
         }
@@ -366,4 +359,19 @@ public static class AircraftProfileDatabase
         return JsonSerializer.Deserialize<List<AircraftProfileOverride>>(json)
             ?? throw new InvalidOperationException($"Failed to deserialize aircraft profile overrides from {path}");
     }
+}
+
+internal static partial class AircraftProfileDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping aircraft profile override with empty typeCode")]
+    internal static partial void SkippingAircraftProfileOverrideWithEmpty(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {Count} aircraft profiles ({OverrideCount} with overrides)")]
+    internal static partial void LoadedAircraftProfilesWithOverrides(this ILogger logger, int count, int overrideCount);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "No profile for type {Type}; using sibling {Sibling}'s profile. Consider adding a real entry to AircraftProfiles.json."
+    )]
+    internal static partial void NoProfileForTypeUsingSibling(this ILogger logger, string type, string sibling);
 }

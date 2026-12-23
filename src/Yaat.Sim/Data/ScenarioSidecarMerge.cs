@@ -190,9 +190,12 @@ public static class ScenarioSidecarMerge
     private static void Warn(ICollection<string> warnings, string message)
     {
         warnings.Add(message);
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Scenario sidecar merge: {Warning}", message);
-        }
+        Log.ScenarioSidecarMerge(message);
     }
+}
+
+internal static partial class ScenarioSidecarMergeLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario sidecar merge: {Warning}")]
+    internal static partial void ScenarioSidecarMerge(this ILogger logger, string warning);
 }

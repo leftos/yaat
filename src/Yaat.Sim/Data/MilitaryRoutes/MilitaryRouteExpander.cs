@@ -54,12 +54,7 @@ public static class MilitaryRouteExpander
         {
             // Far more likely a bad snap than a genuinely reversed filing: AP/1B routes are one-way
             // and course reversals are prohibited. Fly forward from the entry rather than reverse.
-            Log.LogWarning(
-                "{Route}: exit point {Exit} precedes entry point {Entry}; flying forward to the end of the route",
-                route.Designator,
-                points[exitIndex].Id,
-                points[entryIndex].Id
-            );
+            Log.ExitPointPrecedesEntryPointFlying(route.Designator, points[exitIndex].Id, points[entryIndex].Id);
             exitIndex = points.Count - 1;
         }
 
@@ -100,10 +95,7 @@ public static class MilitaryRouteExpander
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Route}: filed anchors select the {Direction} direction (score {Score:F1})", route.Designator, best?.Direction, bestScore);
-        }
+        Log.FiledAnchorsSelectTheDirectionScore(route.Designator, best?.Direction, bestScore);
         return best ?? route.Variants[0];
     }
 
@@ -190,28 +182,10 @@ public static class MilitaryRouteExpander
         return (bestIndex, best);
     }
 
-    private static void LogAnchorUnknown(string designator, string? anchor, double best)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Route}: anchor {Anchor} is {Distance:F1} NM from the nearest point; treating as unknown", designator, anchor, best);
-        }
-    }
+    private static void LogAnchorUnknown(string designator, string? anchor, double best) => Log.AnchorIsNMFromTheNearest(designator, anchor, best);
 
-    private static void LogAnchorSnapped(string designator, string? anchor, string point, double best, double secondBest)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Route}: anchor {Anchor} snapped to {Point} at {Best:F1} NM (next nearest {Second:F1} NM)",
-                designator,
-                anchor,
-                point,
-                best,
-                secondBest
-            );
-        }
-    }
+    private static void LogAnchorSnapped(string designator, string? anchor, string point, double best, double secondBest) =>
+        Log.AnchorSnappedToAtNMNext(designator, anchor, point, best, secondBest);
 
     private static int DefaultIndex(IReadOnlyList<MilitaryRoutePoint> points, IReadOnlyList<string> published, int fallback)
     {
@@ -230,4 +204,22 @@ public static class MilitaryRouteExpander
 
         return fallback;
     }
+}
+
+internal static partial class MilitaryRouteExpanderLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Route}: exit point {Exit} precedes entry point {Entry}; flying forward to the end of the route"
+    )]
+    internal static partial void ExitPointPrecedesEntryPointFlying(this ILogger logger, string route, string exit, string entry);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Route}: filed anchors select the {Direction} direction (score {Score:F1})")]
+    internal static partial void FiledAnchorsSelectTheDirectionScore(this ILogger logger, string route, string? direction, double score);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Route}: anchor {Anchor} is {Distance:F1} NM from the nearest point; treating as unknown")]
+    internal static partial void AnchorIsNMFromTheNearest(this ILogger logger, string route, string? anchor, double distance);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Route}: anchor {Anchor} snapped to {Point} at {Best:F1} NM (next nearest {Second:F1} NM)")]
+    internal static partial void AnchorSnappedToAtNMNext(this ILogger logger, string route, string? anchor, string point, double best, double second);
 }

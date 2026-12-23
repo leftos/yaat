@@ -179,10 +179,7 @@ public static class ScenarioSidecarFiles
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Looking for the bundled scenario sidecar of {ArtccId} {ScenarioId} failed", artccId, scenarioId);
-            }
+            Log.LookingForTheBundledScenarioSidecar(ex, artccId, scenarioId);
 
             return null;
         }
@@ -323,4 +320,10 @@ public static class ScenarioSidecarFiles
             : null;
 
     private sealed record CopyShape(HashSet<string> AircraftIds, HashSet<string> GeneratorIds);
+}
+
+internal static partial class ScenarioSidecarFilesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Looking for the bundled scenario sidecar of {ArtccId} {ScenarioId} failed")]
+    internal static partial void LookingForTheBundledScenarioSidecar(this ILogger logger, Exception ex, string artccId, string scenarioId);
 }

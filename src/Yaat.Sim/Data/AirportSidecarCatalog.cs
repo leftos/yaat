@@ -143,13 +143,7 @@ public sealed class AirportSidecarCatalog
 
     /// <summary>Logs one file's empty <c>asdexLandingTaxiways</c> losing to another file's list for the same airport.</summary>
     private static void LogEmptyDeclarationOverridden(string airportId, string? emptyFile, string? listedFile) =>
-        Log.LogWarning(
-            "{AirportId}: {EmptyFile} declares an empty asdexLandingTaxiways list while {ListedFile} lists taxiways for the same "
-                + "airport; the list stands and the empty declaration is ignored",
-            airportId,
-            emptyFile ?? "(unknown file)",
-            listedFile ?? "(unknown file)"
-        );
+        Log.DeclaresAnEmptyAsdexLandingTaxiwaysListWhile(airportId, emptyFile ?? "(unknown file)", listedFile ?? "(unknown file)");
 
     /// <summary>
     /// Taxiway names the airport's sidecar limits the ASDE-X taxiway-landing alert to, as the layout spells them, matched
@@ -786,4 +780,19 @@ public sealed class AirportSidecarCatalog
 
         return byRunway.TryGetValue(RunwayIdentifier.NormalizeDesignator(runwayDesignator), out ExitSide side) ? side : null;
     }
+}
+
+internal static partial class AirportSidecarCatalogLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{AirportId}: {EmptyFile} declares an empty asdexLandingTaxiways list while {ListedFile} lists taxiways for the same "
+            + "airport; the list stands and the empty declaration is ignored"
+    )]
+    internal static partial void DeclaresAnEmptyAsdexLandingTaxiwaysListWhile(
+        this ILogger logger,
+        string airportId,
+        string emptyFile,
+        string listedFile
+    );
 }

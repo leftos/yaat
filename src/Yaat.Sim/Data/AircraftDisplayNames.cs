@@ -41,7 +41,7 @@ public static class AircraftDisplayNames
         string path = Path.Combine(AppContext.BaseDirectory, "Data", "aircraft-display-names.json");
         if (!File.Exists(path))
         {
-            Log.LogWarning("aircraft-display-names.json not found at {Path}; display-name map will be empty", path);
+            Log.AircraftDisplayNamesJsonNotFound(path);
             return [];
         }
 
@@ -51,7 +51,7 @@ public static class AircraftDisplayNames
             Dictionary<string, string>? raw = JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
             if (raw is null || raw.Count == 0)
             {
-                Log.LogWarning("aircraft-display-names.json at {Path} parsed empty", path);
+                Log.AircraftDisplayNamesJsonParsedEmpty(path);
                 return [];
             }
 
@@ -63,16 +63,28 @@ public static class AircraftDisplayNames
                     dict[k.Trim().ToUpperInvariant()] = v.Trim();
                 }
             }
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Loaded {Count} aircraft display names", dict.Count);
-            }
+            Log.LoadedAircraftDisplayNames(dict.Count);
             return dict;
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to load aircraft-display-names.json at {Path}", path);
+            Log.FailedToLoadAircraftDisplayNames(ex, path);
             return [];
         }
     }
+}
+
+internal static partial class AircraftDisplayNamesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "aircraft-display-names.json not found at {Path}; display-name map will be empty")]
+    internal static partial void AircraftDisplayNamesJsonNotFound(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "aircraft-display-names.json at {Path} parsed empty")]
+    internal static partial void AircraftDisplayNamesJsonParsedEmpty(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {Count} aircraft display names")]
+    internal static partial void LoadedAircraftDisplayNames(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load aircraft-display-names.json at {Path}")]
+    internal static partial void FailedToLoadAircraftDisplayNames(this ILogger logger, Exception ex, string path);
 }

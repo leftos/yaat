@@ -78,16 +78,7 @@ internal static class LahsoGroupMinima
             return new LahsoEligibility(true, null);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Type} declines LAHSO (ALD {Ald:F0} ft, field elevation {Elevation:F0} ft): {Reason}",
-                aircraftType,
-                availableLandingDistanceFt,
-                fieldElevationFt,
-                reason
-            );
-        }
+        Log.DeclinesLAHSOALDFtFieldElevation(aircraftType, availableLandingDistanceFt, fieldElevationFt, reason);
         return new LahsoEligibility(false, reason);
     }
 
@@ -101,10 +92,7 @@ internal static class LahsoGroupMinima
         FaaAircraftRecord? record = FaaAircraftDatabase.Get(aircraftType);
         if (record is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Type} has no FAA ACD record, so no LAHSO group", aircraftType);
-            }
+            Log.HasNoFAAACDRecordSo(aircraftType);
             return $"{aircraftType} is not in the FAA aircraft data";
         }
 
@@ -122,11 +110,7 @@ internal static class LahsoGroupMinima
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Type} has an FAA ACD record with no LAHSO group ({Group})",
-                    aircraftType,
-                    group?.ToString(CultureInfo.InvariantCulture) ?? "null"
-                );
+                Log.HasFaaAcdRecordWithoutLahsoGroup(aircraftType, group?.ToString(CultureInfo.InvariantCulture) ?? "null");
             }
             return $"{aircraftType} has no LAHSO group";
         }
@@ -143,4 +127,16 @@ internal static class LahsoGroupMinima
     }
 
     private static string Feet(double feet) => feet.ToString("N0", CultureInfo.InvariantCulture);
+}
+
+internal static partial class LahsoGroupMinimaLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Type} declines LAHSO (ALD {Ald:F0} ft, field elevation {Elevation:F0} ft): {Reason}")]
+    internal static partial void DeclinesLAHSOALDFtFieldElevation(this ILogger logger, string type, double ald, double elevation, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Type} has no FAA ACD record, so no LAHSO group")]
+    internal static partial void HasNoFAAACDRecordSo(this ILogger logger, string type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Type} has an FAA ACD record with no LAHSO group ({Group})")]
+    internal static partial void HasFaaAcdRecordWithoutLahsoGroup(this ILogger logger, string type, string group);
 }

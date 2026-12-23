@@ -386,10 +386,7 @@ public static class AirportSidecarWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading {Airport}'s corner fillet overrides from {Checkout} failed", airportId, checkoutFolder);
-            }
+            Log.ReadingSCornerFilletOverridesFrom(ex, airportId, checkoutFolder);
 
             return null;
         }
@@ -432,10 +429,7 @@ public static class AirportSidecarWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading {Airport}'s sidecar marks from {Checkout} failed", airportId, checkoutFolder);
-            }
+            Log.ReadingSSidecarMarksFromFailed(ex, airportId, checkoutFolder);
 
             return null;
         }
@@ -479,10 +473,7 @@ public static class AirportSidecarWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading {Airport}'s parking areas from {Checkout} failed; using the loaded sidecars", airportId, checkoutFolder);
-            }
+            Log.ReadingSParkingAreasFromFailed(ex, airportId, checkoutFolder);
 
             return CatalogAreas(catalog, airportId);
         }
@@ -574,10 +565,7 @@ public static class AirportSidecarWriter
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
             // A file that does not parse cannot be shown to hold the airport; the loader skips it too.
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Sidecar {File} does not parse; not considered for {Airport}", file, faaId);
-            }
+            Log.SidecarDoesNotParseNotConsidered(ex, file, faaId);
 
             return false;
         }
@@ -831,11 +819,7 @@ public static class AirportSidecarWriter
         {
             if (Log.IsEnabled(LogLevel.Warning))
             {
-                Log.LogWarning(
-                    "{File}: the loader rejected the file, so its parkingAreas entries could not be paired: {Warnings}",
-                    path,
-                    string.Join(" ", load.Warnings)
-                );
+                Log.TheLoaderRejectedTheFileSo(path, string.Join(" ", load.Warnings));
             }
 
             return (new ParkingAreaAlias?[entries.Count], false);
@@ -846,12 +830,7 @@ public static class AirportSidecarWriter
         if ((!matched) && Log.IsEnabled(LogLevel.Warning))
         {
             int paired = aliases.Count(a => a is not null);
-            Log.LogWarning(
-                "{File}: only {Paired} of the {Loaded} parking areas the loader reads matched its parkingAreas entries",
-                path,
-                paired,
-                loaded.Count
-            );
+            Log.OnlyOfTheParkingAreasThe(path, paired, loaded.Count);
         }
 
         return (aliases, matched);
@@ -1026,10 +1005,7 @@ public static class AirportSidecarWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading {Airport}'s other sidecars in {Checkout} failed", airportId, checkoutFolder);
-            }
+            Log.ReadingSOtherSidecarsInFailed(ex, airportId, checkoutFolder);
         }
 
         return listings.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.OrdinalIgnoreCase);
@@ -1100,10 +1076,7 @@ public static class AirportSidecarWriter
 
     private static AirportSidecarWriteResult Failure(string? path, Exception ex)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Writing the sidecar {Path} failed", path);
-        }
+        Log.WritingTheSidecarFailed(ex, path);
 
         return new AirportSidecarWriteResult(SidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}");
     }
@@ -1634,4 +1607,37 @@ public static class AirportSidecarWriter
 
         private static bool IsMisspelledName(string key) => key.Equals(NameKey, StringComparison.OrdinalIgnoreCase) && (key != NameKey);
     }
+}
+
+internal static partial class AirportSidecarWriterLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s corner fillet overrides from {Checkout} failed")]
+    internal static partial void ReadingSCornerFilletOverridesFrom(this ILogger logger, Exception ex, string? airport, string? checkout);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s sidecar marks from {Checkout} failed")]
+    internal static partial void ReadingSSidecarMarksFromFailed(this ILogger logger, Exception ex, string? airport, string? checkout);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s parking areas from {Checkout} failed; using the loaded sidecars")]
+    internal static partial void ReadingSParkingAreasFromFailed(this ILogger logger, Exception ex, string? airport, string? checkout);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sidecar {File} does not parse; not considered for {Airport}")]
+    internal static partial void SidecarDoesNotParseNotConsidered(this ILogger logger, Exception ex, string file, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{File}: the loader rejected the file, so its parkingAreas entries could not be paired: {Warnings}"
+    )]
+    internal static partial void TheLoaderRejectedTheFileSo(this ILogger logger, string file, string warnings);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{File}: only {Paired} of the {Loaded} parking areas the loader reads matched its parkingAreas entries"
+    )]
+    internal static partial void OnlyOfTheParkingAreasThe(this ILogger logger, string file, int paired, int loaded);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s other sidecars in {Checkout} failed")]
+    internal static partial void ReadingSOtherSidecarsInFailed(this ILogger logger, Exception ex, string? airport, string? checkout);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the sidecar {Path} failed")]
+    internal static partial void WritingTheSidecarFailed(this ILogger logger, Exception ex, string? path);
 }

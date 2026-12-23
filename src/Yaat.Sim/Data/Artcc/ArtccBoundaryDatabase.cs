@@ -51,7 +51,7 @@ public sealed class ArtccBoundaryDatabase
 
         if (files.Length == 0)
         {
-            Log.LogWarning("No ARTCC boundary fixtures found under {Path}", dataDir);
+            Log.NoARTCCBoundaryFixturesFoundUnder(dataDir);
             return new ArtccBoundaryDatabase([]);
         }
 
@@ -189,4 +189,10 @@ public sealed class ArtccBoundaryDatabase
             }
         }
     }
+}
+
+internal static partial class ArtccBoundaryDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No ARTCC boundary fixtures found under {Path}")]
+    internal static partial void NoARTCCBoundaryFixturesFoundUnder(this ILogger logger, string path);
 }

@@ -116,7 +116,7 @@ public sealed class MvaDatabase(IReadOnlyList<MvaSector> sectors)
             }
             else
             {
-                Log.LogWarning("No FAA MVA fixtures found under {Path}", dataDir);
+                Log.NoFAAMVAFixturesFoundUnder(dataDir);
                 return new MvaDatabase([]);
             }
         }
@@ -267,4 +267,10 @@ public sealed class MvaDatabase(IReadOnlyList<MvaSector> sectors)
 
     private static string? GetString(JsonElement props, string name) =>
         props.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+}
+
+internal static partial class MvaDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No FAA MVA fixtures found under {Path}")]
+    internal static partial void NoFAAMVAFixturesFoundUnder(this ILogger logger, string path);
 }

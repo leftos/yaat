@@ -43,7 +43,7 @@ public static class FaaAircraftDatabase
         {
             if (string.IsNullOrWhiteSpace(ov.TypeCode))
             {
-                Log.LogWarning("Skipping FAA-data override with empty typeCode");
+                Log.SkippingFAADataOverrideWithEmpty();
                 continue;
             }
 
@@ -54,7 +54,7 @@ public static class FaaAircraftDatabase
 
             if (gearWidthFt <= 0)
             {
-                Log.LogWarning("{Type}: mainGearWidthFt override {Value} is not a positive width; correction not applied", ov.TypeCode, gearWidthFt);
+                Log.MainGearWidthFtOverrideIsNotAPositive(ov.TypeCode, gearWidthFt);
                 continue;
             }
 
@@ -85,11 +85,7 @@ public static class FaaAircraftDatabase
                 continue;
             }
 
-            Log.LogWarning(
-                "Override for {Type} sets mainGearWidthFt but the FAA aircraft characteristics database has no {Type} record; correction not applied",
-                type,
-                type
-            );
+            Log.OverrideForSetsMainGearWidthFtButThe(type, type);
         }
 
         _lookup = corrected;
@@ -119,4 +115,20 @@ public static class FaaAircraftDatabase
 
         return null;
     }
+}
+
+internal static partial class FaaAircraftDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping FAA-data override with empty typeCode")]
+    internal static partial void SkippingFAADataOverrideWithEmpty(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Type}: mainGearWidthFt override {Value} is not a positive width; correction not applied")]
+    internal static partial void MainGearWidthFtOverrideIsNotAPositive(this ILogger logger, string type, double value);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Override for {Type} sets mainGearWidthFt but the FAA aircraft characteristics database has no {DatabaseType} record; "
+            + "correction not applied"
+    )]
+    internal static partial void OverrideForSetsMainGearWidthFtButThe(this ILogger logger, string type, string databaseType);
 }

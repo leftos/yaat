@@ -57,9 +57,15 @@ public static class NavaidServiceVolumes
             default:
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("NAVAID class field with an unreadable coverage character {Coverage}: {Class}", coverage, navClass.ToString());
+                    Log.NAVAIDClassFieldWithAnUnreadable(coverage, navClass.ToString());
                 }
                 return NavaidServiceVolume.Undefined;
         }
     }
+}
+
+internal static partial class NavaidServiceVolumeLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "NAVAID class field with an unreadable coverage character {Coverage}: {Class}")]
+    internal static partial void NAVAIDClassFieldWithAnUnreadable(this ILogger logger, char coverage, string @class);
 }

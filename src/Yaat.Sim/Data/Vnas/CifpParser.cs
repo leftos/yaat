@@ -73,16 +73,7 @@ public static class CifpParser
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "CIFP parsed: {Approaches} approach records, {Waypoints} waypoint records, {FafCount} FAF fixes, {WpCount} terminal waypoints",
-                approachRecords,
-                waypointRecords,
-                fafFixes.Count,
-                terminalWaypoints.Count
-            );
-        }
+        Log.CIFPParsedApproachRecordsWaypointRecords(approachRecords, waypointRecords, fafFixes.Count, terminalWaypoints.Count);
 
         return new CifpParseResult(fafFixes, terminalWaypoints);
     }
@@ -198,10 +189,7 @@ public static class CifpParser
             ProcessTerminalWaypoint(line, waypoints);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CIFP terminal waypoints for {Airport}: {Count} parsed", airportIcao, waypoints.Count);
-        }
+        Log.CIFPTerminalWaypointsForParsed(airportIcao, waypoints.Count);
 
         return waypoints;
     }
@@ -273,10 +261,7 @@ public static class CifpParser
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CIFP approaches for {Airport}: {Count} procedures parsed", faaAirport, results.Count);
-        }
+        Log.CIFPApproachesForProceduresParsed(faaAirport, results.Count);
 
         return results;
     }
@@ -360,10 +345,7 @@ public static class CifpParser
         }
 
         string kind = subsection == 'D' ? "SIDs" : "STARs";
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CIFP {Kind} for {Airport}: {Count} procedures parsed", kind, faaAirport, results.Count);
-        }
+        Log.CIFPForProceduresParsed(kind, faaAirport, results.Count);
 
         return results;
     }
@@ -1303,13 +1285,7 @@ public static class CifpParser
 
         if ((!declinations.TryAdd((airport, localizer), declination)) && (Log.IsEnabled(LogLevel.Debug)))
         {
-            Log.LogDebug(
-                "CIFP localizer {Airport} {Localizer}: a later record's declination {Later} ignored, keeping {First}",
-                airport,
-                localizer,
-                declination,
-                declinations[(airport, localizer)]
-            );
+            Log.CIFPLocalizerALaterRecordS(airport, localizer, declination, declinations[(airport, localizer)]);
         }
     }
 
@@ -1396,10 +1372,7 @@ public static class CifpParser
 
         AddMissing(navaids, otherAreaNavaids);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CIFP navaids parsed: {Count} by identifier, {Records} by region", navaids.Count, byRegion.Count);
-        }
+        Log.CIFPNavaidsParsedByIdentifierBy(navaids.Count, byRegion.Count);
 
         return new CifpNavaidSet(navaids, byRegion);
     }
@@ -1432,10 +1405,7 @@ public static class CifpParser
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CIFP enroute waypoint types parsed: {Count}", types.Count);
-        }
+        Log.CIFPEnrouteWaypointTypesParsed(types.Count);
 
         return types;
     }
@@ -1487,10 +1457,7 @@ public static class CifpParser
         int latStart = NavaidPositionStart(line);
         if (latStart < 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("CIFP navaid record without a VOR or DME position skipped: {Line}", line);
-            }
+            Log.CIFPNavaidRecordWithoutAVOR(line);
             return null;
         }
 
@@ -1507,10 +1474,7 @@ public static class CifpParser
         ReadOnlySpan<char> navClass = line.Length >= 32 ? line.AsSpan(27, 5) : default;
         if (ClassifyNavaid(isNdb, navClass) is not { } type)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("CIFP navaid record with no VOR and an unknown ranging class skipped: {Line}", line);
-            }
+            Log.CIFPNavaidRecordWithNoVOR(line);
             return null;
         }
 
@@ -1716,4 +1680,46 @@ public sealed class CifpParseResult(
     /// Fix identifier → (lat, lon) for terminal waypoints.
     /// </summary>
     public Dictionary<string, (double Lat, double Lon)> TerminalWaypoints { get; } = terminalWaypoints;
+}
+
+internal static partial class CifpParserLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "CIFP parsed: {Approaches} approach records, {Waypoints} waypoint records, {FafCount} FAF fixes, {WpCount} terminal waypoints"
+    )]
+    internal static partial void CIFPParsedApproachRecordsWaypointRecords(
+        this ILogger logger,
+        int approaches,
+        int waypoints,
+        int fafCount,
+        int wpCount
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP terminal waypoints for {Airport}: {Count} parsed")]
+    internal static partial void CIFPTerminalWaypointsForParsed(this ILogger logger, string airport, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP approaches for {Airport}: {Count} procedures parsed")]
+    internal static partial void CIFPApproachesForProceduresParsed(this ILogger logger, string airport, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP {Kind} for {Airport}: {Count} procedures parsed")]
+    internal static partial void CIFPForProceduresParsed(this ILogger logger, string kind, string airport, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "CIFP localizer {Airport} {Localizer}: a later record's declination {Later} ignored, keeping {First}"
+    )]
+    internal static partial void CIFPLocalizerALaterRecordS(this ILogger logger, string airport, string localizer, double later, double first);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP navaids parsed: {Count} by identifier, {Records} by region")]
+    internal static partial void CIFPNavaidsParsedByIdentifierBy(this ILogger logger, int count, int records);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP enroute waypoint types parsed: {Count}")]
+    internal static partial void CIFPEnrouteWaypointTypesParsed(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "CIFP navaid record without a VOR or DME position skipped: {Line}")]
+    internal static partial void CIFPNavaidRecordWithoutAVOR(this ILogger logger, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "CIFP navaid record with no VOR and an unknown ranging class skipped: {Line}")]
+    internal static partial void CIFPNavaidRecordWithNoVOR(this ILogger logger, string line);
 }

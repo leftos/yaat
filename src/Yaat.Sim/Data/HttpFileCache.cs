@@ -98,12 +98,12 @@ public static class HttpFileCache
         }
         catch (HttpRequestException ex)
         {
-            log.LogWarning(ex, "Failed to refresh cached file from {Url}; using cached copy if present", url);
+            log.FailedToRefreshCachedFileFrom(ex, url);
             refreshFailed = true;
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            log.LogWarning(ex, "Timed out refreshing cached file from {Url}; using cached copy if present", url);
+            log.TimedOutRefreshingCachedFileFrom(ex, url);
             refreshFailed = true;
         }
 
@@ -129,10 +129,7 @@ public static class HttpFileCache
         using HttpResponseMessage resp = await http.GetAsync(url, cancellationToken);
         if (resp.StatusCode == HttpStatusCode.NotFound)
         {
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.LogInformation("No resource available at {Url} (HTTP 404); leaving cache untouched", url);
-            }
+            log.NoResourceAvailableAtHTTP404(url);
             return true;
         }
 
@@ -150,10 +147,7 @@ public static class HttpFileCache
         }
 
         await WriteAtomicallyAsync(cachePath, body, log, cancellationToken);
-        if (log.IsEnabled(LogLevel.Debug))
-        {
-            log.LogDebug("Refreshed cached file from {Url}", url);
-        }
+        log.RefreshedCachedFileFrom(url);
         return false;
     }
 
@@ -171,7 +165,7 @@ public static class HttpFileCache
             using HttpResponseMessage headResp = await http.SendAsync(headReq, cancellationToken);
             if (!headResp.IsSuccessStatusCode)
             {
-                log.LogWarning("HEAD {Url} returned {Status}; using cached copy", url, headResp.StatusCode);
+                log.HEADReturnedUsingCachedCopy(url, headResp.StatusCode);
                 return;
             }
 
@@ -192,10 +186,7 @@ public static class HttpFileCache
             File.SetLastWriteTimeUtc(cachePath, stamp);
         }
 
-        if (log.IsEnabled(LogLevel.Debug))
-        {
-            log.LogDebug("Downloaded cached file from {Url}", url);
-        }
+        log.DownloadedCachedFileFrom(url);
     }
 
     /// <summary>
@@ -220,10 +211,7 @@ public static class HttpFileCache
                 }
                 catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
                 {
-                    if (log.IsEnabled(LogLevel.Debug))
-                    {
-                        log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", cachePath, attempt);
-                    }
+                    log.ReplacingFailedOnAttemptRetrying(ex, cachePath, attempt);
                     await Task.Delay(MoveRetryStepMs * attempt, cancellationToken);
                 }
             }
@@ -236,4 +224,28 @@ public static class HttpFileCache
             }
         }
     }
+}
+
+internal static partial class HttpFileCacheLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh cached file from {Url}; using cached copy if present")]
+    internal static partial void FailedToRefreshCachedFileFrom(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Timed out refreshing cached file from {Url}; using cached copy if present")]
+    internal static partial void TimedOutRefreshingCachedFileFrom(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No resource available at {Url} (HTTP 404); leaving cache untouched")]
+    internal static partial void NoResourceAvailableAtHTTP404(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Refreshed cached file from {Url}")]
+    internal static partial void RefreshedCachedFileFrom(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "HEAD {Url} returned {Status}; using cached copy")]
+    internal static partial void HEADReturnedUsingCachedCopy(this ILogger logger, string url, HttpStatusCode status);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Downloaded cached file from {Url}")]
+    internal static partial void DownloadedCachedFileFrom(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
 }

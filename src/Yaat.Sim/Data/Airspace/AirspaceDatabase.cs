@@ -338,7 +338,7 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
             }
             else
             {
-                Log.LogWarning("No FAA airspace fixtures found under {Path}", dataDir);
+                Log.NoFAAAirspaceFixturesFoundUnder(dataDir);
                 return new AirspaceDatabase([]);
             }
         }
@@ -422,7 +422,7 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
 
     private static InvalidDataException ReadFailure(string path, Exception inner)
     {
-        Log.LogError(inner, "Failed to read airspace fixture {Path}", path);
+        Log.FailedToReadAirspaceFixture(inner, path);
         return new InvalidDataException($"Failed to read airspace fixture {path}", inner);
     }
 
@@ -589,4 +589,13 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
 
         return null;
     }
+}
+
+internal static partial class AirspaceDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No FAA airspace fixtures found under {Path}")]
+    internal static partial void NoFAAAirspaceFixturesFoundUnder(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to read airspace fixture {Path}")]
+    internal static partial void FailedToReadAirspaceFixture(this ILogger logger, Exception ex, string path);
 }

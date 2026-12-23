@@ -307,9 +307,12 @@ public static class ScenarioSidecarSplit
     private static void Warn(ICollection<string> warnings, string message)
     {
         warnings.Add(message);
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Scenario sidecar split: {Warning}", message);
-        }
+        Log.ScenarioSidecarSplit(message);
     }
+}
+
+internal static partial class ScenarioSidecarSplitLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario sidecar split: {Warning}")]
+    internal static partial void ScenarioSidecarSplit(this ILogger logger, string warning);
 }

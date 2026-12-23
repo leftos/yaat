@@ -231,11 +231,7 @@ public static class CifpLegExtensions
         (double Lat, double Lon)? pos = navDb.GetFixPosition(leg.FixIdentifier);
         if (pos is null && !string.IsNullOrEmpty(leg.FixIdentifier))
         {
-            Log.LogWarning(
-                "Procedure leg fix '{Fix}' ({PathTerminator}) not found in CIFP terminal waypoints or the fix database; leg will be skipped",
-                leg.FixIdentifier,
-                leg.PathTerminator
-            );
+            Log.ProcedureLegFixNotFoundIn(leg.FixIdentifier, leg.PathTerminator);
         }
 
         return pos;
@@ -303,3 +299,12 @@ public sealed record CifpApproachProcedure(
     CifpLeg? HoldInLieuLeg,
     CifpLeg? ProcedureTurnLeg = null
 );
+
+internal static partial class CifpModelsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Procedure leg fix '{Fix}' ({PathTerminator}) not found in CIFP terminal waypoints or the fix database; leg will be skipped"
+    )]
+    internal static partial void ProcedureLegFixNotFoundIn(this ILogger logger, string fix, CifpPathTerminator pathTerminator);
+}

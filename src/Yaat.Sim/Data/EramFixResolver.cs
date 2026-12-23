@@ -41,10 +41,7 @@ public static class EramFixResolver
 
         if (position is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("ERAM fix {Fix} does not resolve to a position", fix);
-            }
+            Log.ERAMFixDoesNotResolveTo(fix);
         }
         return position;
     }
@@ -193,4 +190,10 @@ public static class EramFixResolver
         }
         return degrees + (minutes / 60.0);
     }
+}
+
+internal static partial class EramFixResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ERAM fix {Fix} does not resolve to a position")]
+    internal static partial void ERAMFixDoesNotResolveTo(this ILogger logger, string fix);
 }

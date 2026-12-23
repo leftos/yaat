@@ -76,7 +76,7 @@ public sealed class TerminalSpeedCylinders
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Built {Count} 91.117(b) cylinders ({Charlie} Class C primaries)", cylinders.Count, cylinders.Count(c => c.IsClassC));
+            Log.Built91117BCylindersClass(cylinders.Count, cylinders.Count(c => c.IsClassC));
         }
         return new TerminalSpeedCylinders(cylinders, airspace);
     }
@@ -160,10 +160,7 @@ public sealed class TerminalSpeedCylinders
     {
         if ((navigation.GetAirportPosition(airportId) is not { } arp) || (navigation.GetAirportElevation(airportId) is not { } elevation))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("No 91.117(b) cylinder for {Airport}: not an airport the navigation data places", airportId);
-            }
+            Log.No91117BCylinderFor(airportId);
             return null;
         }
 
@@ -195,4 +192,13 @@ public sealed record TerminalSpeedCylinder(string AirportId, LatLon Centre, doub
     /// <summary>The cheap prefilter: the point is within a lat/lon box <paramref name="reachNm"/> from the centre.</summary>
     internal bool InBox(LatLon position, double reachNm) =>
         (Math.Abs(position.Lat - Centre.Lat) * 60.0 <= reachNm) && (Math.Abs(position.Lon - Centre.Lon) * _nmPerDegLon <= reachNm);
+}
+
+internal static partial class TerminalSpeedCylindersLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Built {Count} 91.117(b) cylinders ({Charlie} Class C primaries)")]
+    internal static partial void Built91117BCylindersClass(this ILogger logger, int count, int charlie);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No 91.117(b) cylinder for {Airport}: not an airport the navigation data places")]
+    internal static partial void No91117BCylinderFor(this ILogger logger, string airport);
 }

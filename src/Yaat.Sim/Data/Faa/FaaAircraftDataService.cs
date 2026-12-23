@@ -47,10 +47,7 @@ public sealed class FaaAircraftDataService : IDisposable
 
         try
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Downloading FAA ACD data from {Url}", AcdUrl);
-            }
+            Log.DownloadingFAAACDDataFrom(AcdUrl);
 
             byte[] bytes = await _http.GetByteArrayAsync(AcdUrl);
             Dictionary<string, FaaAircraftRecord> records = ParseXlsx(bytes);
@@ -61,18 +58,15 @@ public sealed class FaaAircraftDataService : IDisposable
                 await File.WriteAllTextAsync(cachePath, json);
 
                 ApplyRecords(records);
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("FAA ACD data cached for cycle {Cycle}: {Count} aircraft types", cycleId, records.Count);
-                }
+                Log.FAAACDDataCachedForCycle(cycleId, records.Count);
                 return;
             }
 
-            Log.LogWarning("FAA ACD xlsx contained no valid entries");
+            Log.FAAACDXlsxContainedNoValid();
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to download FAA ACD data; trying previous cache");
+            Log.FailedToDownloadFAAACDData(ex);
         }
 
         // Fallback: try any previous cycle's JSON
@@ -81,16 +75,10 @@ public sealed class FaaAircraftDataService : IDisposable
             return;
         }
 
-        Log.LogWarning("No FAA ACD data available; category defaults will be used");
+        Log.NoFAAACDDataAvailableCategory();
     }
 
-    private static void LogAcdCached(string cycle)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("FAA ACD data cached for cycle {Cycle}", cycle);
-        }
-    }
+    private static void LogAcdCached(string cycle) => Log.FAAACDDataCachedForCycle2(cycle);
 
     public void Dispose() => _http.Dispose();
 
@@ -110,15 +98,12 @@ public sealed class FaaAircraftDataService : IDisposable
         }
         catch (JsonException)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Deleting legacy-format FAA ACD cache at {Path}", path);
-            }
+            Log.DeletingLegacyFormatFAAACDCache(path);
             File.Delete(path);
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to parse FAA ACD cache at {Path}", path);
+            Log.FailedToParseFAAACDCache(ex, path);
         }
 
         return false;
@@ -139,7 +124,7 @@ public sealed class FaaAircraftDataService : IDisposable
                 {
                     if (Log.IsEnabled(LogLevel.Information))
                     {
-                        Log.LogInformation("Loaded FAA ACD fallback from {File}", Path.GetFileName(file));
+                        Log.LoadedFAAACDFallbackFrom(Path.GetFileName(file));
                     }
                     return true;
                 }
@@ -147,7 +132,7 @@ public sealed class FaaAircraftDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to scan FAA ACD cache directory");
+            Log.FailedToScanFAAACDCache(ex);
         }
 
         return false;
@@ -167,7 +152,7 @@ public sealed class FaaAircraftDataService : IDisposable
             ZipArchiveEntry? sheetEntry = archive.GetEntry("xl/worksheets/sheet1.xml");
             if (sheetEntry is null)
             {
-                Log.LogWarning("FAA ACD xlsx missing sheet1.xml");
+                Log.FAAACDXlsxMissingSheet1Xml();
                 return result;
             }
 
@@ -206,7 +191,7 @@ public sealed class FaaAircraftDataService : IDisposable
 
             if (!colMap.ContainsKey("ICAO_Code"))
             {
-                Log.LogWarning("FAA ACD xlsx missing ICAO_Code column");
+                Log.FAAACDXlsxMissingICAOCode();
                 return result;
             }
 
@@ -273,7 +258,7 @@ public sealed class FaaAircraftDataService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to parse FAA ACD xlsx");
+            Log.FailedToParseFAAACDXlsx(ex);
         }
 
         return result;
@@ -368,4 +353,46 @@ public sealed class FaaAircraftDataService : IDisposable
 
         return raw;
     }
+}
+
+internal static partial class FaaAircraftDataServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading FAA ACD data from {Url}")]
+    internal static partial void DownloadingFAAACDDataFrom(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "FAA ACD data cached for cycle {Cycle}: {Count} aircraft types")]
+    internal static partial void FAAACDDataCachedForCycle(this ILogger logger, string cycle, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FAA ACD xlsx contained no valid entries")]
+    internal static partial void FAAACDXlsxContainedNoValid(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download FAA ACD data; trying previous cache")]
+    internal static partial void FailedToDownloadFAAACDData(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No FAA ACD data available; category defaults will be used")]
+    internal static partial void NoFAAACDDataAvailableCategory(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "FAA ACD data cached for cycle {Cycle}")]
+    internal static partial void FAAACDDataCachedForCycle2(this ILogger logger, string cycle);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleting legacy-format FAA ACD cache at {Path}")]
+    internal static partial void DeletingLegacyFormatFAAACDCache(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to parse FAA ACD cache at {Path}")]
+    internal static partial void FailedToParseFAAACDCache(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded FAA ACD fallback from {File}")]
+    internal static partial void LoadedFAAACDFallbackFrom(this ILogger logger, string file);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to scan FAA ACD cache directory")]
+    internal static partial void FailedToScanFAAACDCache(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FAA ACD xlsx missing sheet1.xml")]
+    internal static partial void FAAACDXlsxMissingSheet1Xml(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FAA ACD xlsx missing ICAO_Code column")]
+    internal static partial void FAAACDXlsxMissingICAOCode(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to parse FAA ACD xlsx")]
+    internal static partial void FailedToParseFAAACDXlsx(this ILogger logger, Exception ex);
 }

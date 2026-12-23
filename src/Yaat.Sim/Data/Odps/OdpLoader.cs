@@ -277,6 +277,12 @@ public static class OdpLoader
     private static void Warn(List<string> warnings, string warning)
     {
         warnings.Add(warning);
-        Log.LogWarning("Obstacle departure: {Warning}", warning);
+        Log.ObstacleDeparture(warning);
     }
+}
+
+internal static partial class OdpLoaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Obstacle departure: {Warning}")]
+    internal static partial void ObstacleDeparture(this ILogger logger, string warning);
 }

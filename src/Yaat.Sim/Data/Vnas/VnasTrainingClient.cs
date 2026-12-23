@@ -56,10 +56,7 @@ public sealed class VnasTrainingClient(HttpClient? http) : IDisposable
         }
         catch (JsonException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario summaries for {ArtccId} are not readable JSON", artccId);
-            }
+            Log.ScenarioSummariesForAreNotReadable(ex, artccId);
 
             return Fail<IReadOnlyList<TrainingScenarioSummary>>("data-api sent unreadable scenario summaries: " + ex.Message);
         }
@@ -119,9 +116,9 @@ public sealed class VnasTrainingClient(HttpClient? http) : IDisposable
             {
                 kept.Add(summary);
             }
-            else if (Log.IsEnabled(LogLevel.Warning))
+            else
             {
-                Log.LogWarning("vNAS listed a null scenario summary for {Artcc}; skipped", artccId);
+                Log.VNASListedANullScenarioSummary(artccId);
             }
         }
 
@@ -132,10 +129,7 @@ public sealed class VnasTrainingClient(HttpClient? http) : IDisposable
 
     private static VnasFetchResult<string> Failed(string url, string reason, Exception? ex)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "GET {Url} failed: {Reason}", url, reason);
-        }
+        Log.GETFailed(ex, url, reason);
 
         return Fail<string>(reason);
     }
@@ -177,3 +171,15 @@ public sealed record VnasFetchResult<T>(T? Value, string? Failure)
 /// <param name="PrimaryAirportId">The scenario's primary airport, when it names one.</param>
 /// <param name="MinimumRating">The lowest VATSIM rating the scenario is meant for, when it names one.</param>
 public sealed record TrainingScenarioSummary(string Id, string Name, string ArtccId, string? PrimaryAirportId, string? MinimumRating);
+
+internal static partial class VnasTrainingClientLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario summaries for {ArtccId} are not readable JSON")]
+    internal static partial void ScenarioSummariesForAreNotReadable(this ILogger logger, Exception ex, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "vNAS listed a null scenario summary for {Artcc}; skipped")]
+    internal static partial void VNASListedANullScenarioSummary(this ILogger logger, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GET {Url} failed: {Reason}")]
+    internal static partial void GETFailed(this ILogger logger, Exception? ex, string url, string reason);
+}

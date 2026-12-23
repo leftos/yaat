@@ -1581,7 +1581,7 @@ public sealed class NavigationDatabase
     {
         if (fromIdx > toIdx && IsMilitaryRoute(airwayId))
         {
-            Log.LogWarning("Refusing to reverse along military route {Route}: routes are one-way", airwayId);
+            Log.RefusingToReverseAlongMilitaryRoute(airwayId);
             return true;
         }
 
@@ -1682,16 +1682,7 @@ public sealed class NavigationDatabase
     private static ProcedureSource CustomProcedureSource(CustomAirportProcedures custom, string kind, string resolvedId, string airportCode)
     {
         string artcc = custom.ArtccByProcedureId.TryGetValue(resolvedId, out string? owner) ? owner : "ARTCC";
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "{Kind} {ProcedureId} at {Airport} resolved from {Artcc} ARTCC-supplied procedure data (absent from current FAA cycle)",
-                kind,
-                resolvedId,
-                airportCode,
-                artcc
-            );
-        }
+        Log.AtResolvedFromARTCCSuppliedProcedure(kind, resolvedId, airportCode, artcc);
         return new ProcedureSource(ProcedureSourceKind.ArtccCustom, artcc);
     }
 
@@ -1712,10 +1703,7 @@ public sealed class NavigationDatabase
 
         if (_supplementaryCifpFilePaths.Count > 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Airport} has no {Kind}s in the current CIFP cycle; skipping the supplementary-cycle chain", airportCode, kind);
-            }
+            Log.HasNoSInTheCurrent(airportCode, kind);
         }
 
         return true;
@@ -1798,12 +1786,7 @@ public sealed class NavigationDatabase
     {
         if (source is { Kind: ProcedureSourceKind.PriorCycle })
         {
-            Log.LogWarning(
-                "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                sidId,
-                airportCode,
-                source.Label
-            );
+            Log.SIDAtResolvedFromSupplementaryCIFP(sidId, airportCode, source.Label);
         }
     }
 
@@ -1923,12 +1906,7 @@ public sealed class NavigationDatabase
             if (match is not null)
             {
                 source = new ProcedureSource(ProcedureSourceKind.PriorCycle, SupplementarySourceLabel(path));
-                Log.LogWarning(
-                    "STAR {StarId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                    starId,
-                    airportCode,
-                    source.Label
-                );
+                Log.STARAtResolvedFromSupplementaryCIFP(starId, airportCode, source.Label);
                 return match;
             }
         }
@@ -2105,12 +2083,7 @@ public sealed class NavigationDatabase
                 source = new ProcedureSource(ProcedureSourceKind.PriorCycle, SupplementarySourceLabel(path));
                 if (_supplementaryApproachWarned.TryAdd($"{AirportKey(airportCode)}/{match.ApproachId}", true))
                 {
-                    Log.LogWarning(
-                        "Approach {ApproachId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                        approachId,
-                        airportCode,
-                        source.Label
-                    );
+                    Log.ApproachAtResolvedFromSupplementaryCIFP(approachId, airportCode, source.Label);
                 }
 
                 return match;
@@ -2527,17 +2500,7 @@ public sealed class NavigationDatabase
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Navigation database built: {Count} entries ({Airports} airports + {Fixes} fixes + {Runways} runways + {Airways} airways)",
-                _navDb.Count,
-                navData.Airports.Count,
-                navData.Fixes.Count,
-                runwayCount,
-                _airways.Count
-            );
-        }
+        Log.NavigationDatabaseBuiltEntriesAirportsFixes(_navDb.Count, navData.Airports.Count, navData.Fixes.Count, runwayCount, _airways.Count);
     }
 
     private void BuildProcedureIndex(NavDataSet navData)
@@ -2614,10 +2577,7 @@ public sealed class NavigationDatabase
             _starAllFixes.TryAdd(star.Id, allFixes);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Procedure index: {Sids} SIDs, {Stars} STARs", _sidBodies.Count, _starBodies.Count);
-        }
+        Log.ProcedureIndexSIDsSTARs(_sidBodies.Count, _starBodies.Count);
     }
 
     /// <summary>
@@ -2644,7 +2604,7 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Custom procedure: {Warning}", warning);
+            Log.CustomProcedure(warning);
         }
 
         foreach (CustomProcedureFragment fragment in loadResult.Fragments)
@@ -2659,14 +2619,7 @@ public sealed class NavigationDatabase
 
         if (_customProcedures.Count > 0)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "Custom procedures: {Airports} airport(s) from {Files} ARTCC fragment(s)",
-                    _customProcedures.Count,
-                    loadResult.Fragments.Count
-                );
-            }
+            Log.CustomProceduresAirportSFromARTCC(_customProcedures.Count, loadResult.Fragments.Count);
         }
     }
 
@@ -2722,28 +2675,13 @@ public sealed class NavigationDatabase
     {
         if (bucket.ArtccByProcedureId.TryGetValue(procedureId, out string? owner))
         {
-            Log.LogWarning(
-                "Custom {Kind} {ProcedureId} at {Airport} in {File} duplicates one already loaded from {Owner}; ignoring the later one",
-                kind,
-                procedureId,
-                normalizedAirport,
-                fragment.FilePath,
-                owner
-            );
+            Log.CustomAtInDuplicatesOneAlready(kind, procedureId, normalizedAirport, fragment.FilePath, owner);
             return false;
         }
 
         if (CurrentCycleHasProcedure(normalizedAirport, procedureId, kind))
         {
-            Log.LogWarning(
-                "Custom {Kind} {ProcedureId} at {Airport} ({Artcc}) is shadowed by the current FAA CIFP cycle, which publishes it "
-                    + "— the fragment {File} is no longer needed",
-                kind,
-                procedureId,
-                normalizedAirport,
-                fragment.ArtccId,
-                fragment.FilePath
-            );
+            Log.CustomAtIsShadowedByThe(kind, procedureId, normalizedAirport, fragment.ArtccId, fragment.FilePath);
         }
 
         bucket.ArtccByProcedureId[procedureId] = fragment.ArtccId;
@@ -2857,7 +2795,7 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Custom fix: {Warning}", warning);
+            Log.CustomFix(warning);
         }
 
         int added = 0;
@@ -2874,7 +2812,7 @@ public sealed class NavigationDatabase
                 LatLon? resolved = FrdResolver.Resolve(def.Frd, this);
                 if (resolved is null)
                 {
-                    Log.LogWarning("Custom fix {Alias}: failed to resolve FRD '{Frd}'", def.Aliases[0], def.Frd);
+                    Log.CustomFixFailedToResolveFRD(def.Aliases[0], def.Frd);
                     continue;
                 }
 
@@ -2894,7 +2832,7 @@ public sealed class NavigationDatabase
                 }
                 else
                 {
-                    Log.LogWarning("Custom fix alias '{Alias}' conflicts with " + "existing entry", alias);
+                    Log.CustomFixAliasConflictsWithExisting(alias);
                 }
 
                 if (!string.IsNullOrWhiteSpace(def.Name))
@@ -2936,15 +2874,7 @@ public sealed class NavigationDatabase
         // "runway 30 numbers" when both would match).
         _customFixSpeechPatterns.Sort((a, b) => b.Tokens.Count.CompareTo(a.Tokens.Count));
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Custom fixes: {Added} aliases added from {Total} definitions, {Patterns} speech patterns",
-                added,
-                loadResult.Fixes.Count,
-                _customFixSpeechPatterns.Count
-            );
-        }
+        Log.CustomFixesAliasesAddedFromDefinitions(added, loadResult.Fixes.Count, _customFixSpeechPatterns.Count);
     }
 
     /// <summary>Records a definition from an airport's landmark file whose spoken patterns are not all blank.</summary>
@@ -2968,7 +2898,7 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Fix pronunciation: {Warning}", warning);
+            Log.FixPronunciation(warning);
         }
 
         foreach (FixPronunciationDefinition def in loadResult.Definitions)
@@ -3016,15 +2946,7 @@ public sealed class NavigationDatabase
         // collapse step's longest-match scan picks the most specific phrase first.
         _customFixSpeechPatterns.Sort((a, b) => b.Tokens.Count.CompareTo(a.Tokens.Count));
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Fix pronunciations: {Count} fixes loaded from {Files} definitions ({DisplayNames} display names)",
-                _fixPronunciations.Count,
-                loadResult.Definitions.Count,
-                _fixDisplayNames.Count
-            );
-        }
+        Log.FixPronunciationsFixesLoadedFromDefinitions(_fixPronunciations.Count, loadResult.Definitions.Count, _fixDisplayNames.Count);
     }
 
     /// <summary>
@@ -3037,7 +2959,7 @@ public sealed class NavigationDatabase
         GatePronunciationLoadResult loadResult = GatePronunciationLoader.LoadAll(baseDir);
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Gate pronunciation: {Warning}", warning);
+            Log.GatePronunciation(warning);
         }
 
         foreach (GatePronunciationFile file in loadResult.Files)
@@ -3057,14 +2979,7 @@ public sealed class NavigationDatabase
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Gate pronunciations: {Airports} airports loaded from {Files} files",
-                _groundPronunciations.Count,
-                loadResult.Files.Count
-            );
-        }
+        Log.GatePronunciationsAirportsLoadedFromFiles(_groundPronunciations.Count, loadResult.Files.Count);
     }
 
     private static void MergeNamePronunciations(Dictionary<string, List<string>> target, IEnumerable<NamePronunciation> entries)
@@ -3114,7 +3029,7 @@ public sealed class NavigationDatabase
         ProcedurePronunciationLoadResult loadResult = ProcedurePronunciationLoader.LoadAll(baseDir);
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Procedure pronunciation: {Warning}", warning);
+            Log.ProcedurePronunciation(warning);
         }
 
         foreach (ProcedurePronunciationDefinition def in loadResult.Definitions)
@@ -3128,14 +3043,7 @@ public sealed class NavigationDatabase
             AppendDistinct(list, def.Pronunciations);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Procedure pronunciations: {Count} procedures loaded from {Definitions} definitions",
-                _procedurePronunciations.Count,
-                loadResult.Definitions.Count
-            );
-        }
+        Log.ProcedurePronunciationsProceduresLoadedFromDefinitions(_procedurePronunciations.Count, loadResult.Definitions.Count);
     }
 
     private static AirportSidecarCatalog LoadAirportSidecars(string baseDir, Func<string, string> airportKey)
@@ -3144,13 +3052,10 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Airport sidecar: {Warning}", warning);
+            Log.AirportSidecar(warning);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Airport sidecars: {Count} airport(s) loaded from {BaseDir}", loadResult.Airports.Count, baseDir);
-        }
+        Log.AirportSidecarsAirportSLoadedFrom(loadResult.Airports.Count, baseDir);
 
         return new AirportSidecarCatalog(loadResult.Airports, airportKey);
     }
@@ -3160,7 +3065,7 @@ public sealed class NavigationDatabase
         OdpCatalog catalog = OdpLoader.LoadAll(baseDir, airportKey);
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Obstacle departures: {Count} airport file(s) indexed from {BaseDir}", catalog.AirportIds.Count, baseDir);
+            Log.ObstacleDeparturesAirportFileSIndexed(catalog.AirportIds.Count, baseDir);
         }
 
         return catalog;
@@ -3172,13 +3077,10 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Initial contact transfer: {Warning}", warning);
+            Log.InitialContactTransfer(warning);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Initial contact transfers: {Count} rule(s) loaded from {BaseDir}", loadResult.Rules.Count, baseDir);
-        }
+        Log.InitialContactTransfersRuleSLoaded(loadResult.Rules.Count, baseDir);
 
         return new InitialContactTransferCatalog(loadResult.Rules);
     }
@@ -3189,13 +3091,10 @@ public sealed class NavigationDatabase
 
         foreach (string warning in catalog.Warnings)
         {
-            Log.LogWarning("Sector slices: {Warning}", warning);
+            Log.SectorSlices(warning);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Sector slices: {Count} area(s) loaded from {BaseDir}", catalog.Areas.Count, baseDir);
-        }
+        Log.SectorSlicesAreaSLoadedFrom(catalog.Areas.Count, baseDir);
 
         return catalog;
     }
@@ -3206,13 +3105,10 @@ public sealed class NavigationDatabase
 
         foreach (string warning in loadResult.Warnings)
         {
-            Log.LogWarning("Wake directive: {Warning}", warning);
+            Log.WakeDirective(warning);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Wake directives: {Count} rule(s) loaded from {BaseDir}", loadResult.Rules.Count, baseDir);
-        }
+        Log.WakeDirectivesRuleSLoadedFrom(loadResult.Rules.Count, baseDir);
 
         return new WakeDirectiveCatalog(loadResult.Rules);
     }
@@ -3267,11 +3163,7 @@ public sealed class NavigationDatabase
                 if (_navDb.ContainsKey(point.Name))
                 {
                     clashes++;
-                    Log.LogWarning(
-                        "Military route point {Point} on {Route} clashes with an existing fix; the real fix wins",
-                        point.Name,
-                        route.Designator
-                    );
+                    Log.MilitaryRoutePointOnClashesWith(point.Name, route.Designator);
                     continue;
                 }
 
@@ -3280,7 +3172,7 @@ public sealed class NavigationDatabase
 
             if (_airways.ContainsKey(route.Designator))
             {
-                Log.LogWarning("Military route {Route} clashes with a published airway; skipping shadow registration", route.Designator);
+                Log.MilitaryRouteClashesWithAPublished(route.Designator);
                 continue;
             }
 
@@ -3290,15 +3182,7 @@ public sealed class NavigationDatabase
             ];
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Military routes: {RouteCount} route(s), {PointCount} point(s), {Clashes} name clash(es)",
-                routes.Count,
-                _militaryRoutePoints.Count,
-                clashes
-            );
-        }
+        Log.MilitaryRoutesRouteSPointS(routes.Count, _militaryRoutePoints.Count, clashes);
     }
 
     // ──────────────────────────────────────────────
@@ -3439,7 +3323,7 @@ public sealed class NavigationDatabase
     {
         if (!File.Exists(cifpFilePath))
         {
-            Log.LogWarning("CIFP file not found, runway ends fall back to airport elevation and none has an ILS category: {Path}", cifpFilePath);
+            Log.CIFPFileNotFoundRunwayEnds(cifpFilePath);
             return new CifpParser.CifpRunwayEnds(
                 new Dictionary<(string, string), double>(),
                 new Dictionary<(string, string), int>(),
@@ -3448,14 +3332,7 @@ public sealed class NavigationDatabase
         }
 
         CifpParser.CifpRunwayEnds runwayEnds = CifpParser.ParseRunwayEnds(cifpFilePath);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "CIFP runway ends: {Elevations} threshold elevations, {Categories} localizer categories",
-                runwayEnds.ThresholdElevationsFt.Count,
-                runwayEnds.LocalizerCategories.Count
-            );
-        }
+        Log.CIFPRunwayEndsThresholdElevationsLocalizer(runwayEnds.ThresholdElevationsFt.Count, runwayEnds.LocalizerCategories.Count);
         return runwayEnds;
     }
 
@@ -3611,7 +3488,7 @@ public sealed class NavigationDatabase
     {
         if (!File.Exists(cifpFilePath))
         {
-            Log.LogWarning("CIFP file not found: {Path}", cifpFilePath);
+            Log.CIFPFileNotFound(cifpFilePath);
             return;
         }
 
@@ -4116,4 +3993,176 @@ public sealed class NavigationDatabase
             'D' => ['V', 'S'],
             _ => [],
         };
+}
+
+internal static partial class NavigationDatabaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refusing to reverse along military route {Route}: routes are one-way")]
+    internal static partial void RefusingToReverseAlongMilitaryRoute(this ILogger logger, string route);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "{Kind} {ProcedureId} at {Airport} resolved from {Artcc} ARTCC-supplied procedure data (absent from current FAA cycle)"
+    )]
+    internal static partial void AtResolvedFromARTCCSuppliedProcedure(
+        this ILogger logger,
+        string kind,
+        string procedureId,
+        string airport,
+        string artcc
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport} has no {Kind}s in the current CIFP cycle; skipping the supplementary-cycle chain")]
+    internal static partial void HasNoSInTheCurrent(this ILogger logger, string airport, string kind);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)"
+    )]
+    internal static partial void SIDAtResolvedFromSupplementaryCIFP(this ILogger logger, string sidId, string airport, string cycle);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "STAR {StarId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)"
+    )]
+    internal static partial void STARAtResolvedFromSupplementaryCIFP(this ILogger logger, string starId, string airport, string cycle);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Approach {ApproachId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)"
+    )]
+    internal static partial void ApproachAtResolvedFromSupplementaryCIFP(this ILogger logger, string approachId, string airport, string cycle);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Navigation database built: {Count} entries ({Airports} airports + {Fixes} fixes + {Runways} runways + {Airways} airways)"
+    )]
+    internal static partial void NavigationDatabaseBuiltEntriesAirportsFixes(
+        this ILogger logger,
+        int count,
+        int airports,
+        int fixes,
+        int runways,
+        int airways
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Procedure index: {Sids} SIDs, {Stars} STARs")]
+    internal static partial void ProcedureIndexSIDsSTARs(this ILogger logger, int sids, int stars);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Custom procedure: {Warning}")]
+    internal static partial void CustomProcedure(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Custom procedures: {Airports} airport(s) from {Files} ARTCC fragment(s)")]
+    internal static partial void CustomProceduresAirportSFromARTCC(this ILogger logger, int airports, int files);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Custom {Kind} {ProcedureId} at {Airport} in {File} duplicates one already loaded from {Owner}; ignoring the later one"
+    )]
+    internal static partial void CustomAtInDuplicatesOneAlready(
+        this ILogger logger,
+        string kind,
+        string procedureId,
+        string airport,
+        string file,
+        string owner
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Custom {Kind} {ProcedureId} at {Airport} ({Artcc}) is shadowed by the current FAA CIFP cycle, which publishes it "
+            + "— the fragment {File} is no longer needed"
+    )]
+    internal static partial void CustomAtIsShadowedByThe(
+        this ILogger logger,
+        string kind,
+        string procedureId,
+        string airport,
+        string artcc,
+        string file
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Custom fix: {Warning}")]
+    internal static partial void CustomFix(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Custom fix {Alias}: failed to resolve FRD '{Frd}'")]
+    internal static partial void CustomFixFailedToResolveFRD(this ILogger logger, string alias, string frd);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Custom fix alias '{Alias}' conflicts with " + "existing entry")]
+    internal static partial void CustomFixAliasConflictsWithExisting(this ILogger logger, string alias);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Custom fixes: {Added} aliases added from {Total} definitions, {Patterns} speech patterns"
+    )]
+    internal static partial void CustomFixesAliasesAddedFromDefinitions(this ILogger logger, int added, int total, int patterns);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Fix pronunciation: {Warning}")]
+    internal static partial void FixPronunciation(this ILogger logger, string warning);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Fix pronunciations: {Count} fixes loaded from {Files} definitions ({DisplayNames} display names)"
+    )]
+    internal static partial void FixPronunciationsFixesLoadedFromDefinitions(this ILogger logger, int count, int files, int displayNames);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Gate pronunciation: {Warning}")]
+    internal static partial void GatePronunciation(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Gate pronunciations: {Airports} airports loaded from {Files} files")]
+    internal static partial void GatePronunciationsAirportsLoadedFromFiles(this ILogger logger, int airports, int files);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Procedure pronunciation: {Warning}")]
+    internal static partial void ProcedurePronunciation(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Procedure pronunciations: {Count} procedures loaded from {Definitions} definitions")]
+    internal static partial void ProcedurePronunciationsProceduresLoadedFromDefinitions(this ILogger logger, int count, int definitions);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Airport sidecar: {Warning}")]
+    internal static partial void AirportSidecar(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Airport sidecars: {Count} airport(s) loaded from {BaseDir}")]
+    internal static partial void AirportSidecarsAirportSLoadedFrom(this ILogger logger, int count, string baseDir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Obstacle departures: {Count} airport file(s) indexed from {BaseDir}")]
+    internal static partial void ObstacleDeparturesAirportFileSIndexed(this ILogger logger, int count, string baseDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Initial contact transfer: {Warning}")]
+    internal static partial void InitialContactTransfer(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Initial contact transfers: {Count} rule(s) loaded from {BaseDir}")]
+    internal static partial void InitialContactTransfersRuleSLoaded(this ILogger logger, int count, string baseDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sector slices: {Warning}")]
+    internal static partial void SectorSlices(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sector slices: {Count} area(s) loaded from {BaseDir}")]
+    internal static partial void SectorSlicesAreaSLoadedFrom(this ILogger logger, int count, string baseDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Wake directive: {Warning}")]
+    internal static partial void WakeDirective(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Wake directives: {Count} rule(s) loaded from {BaseDir}")]
+    internal static partial void WakeDirectivesRuleSLoadedFrom(this ILogger logger, int count, string baseDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Military route point {Point} on {Route} clashes with an existing fix; the real fix wins")]
+    internal static partial void MilitaryRoutePointOnClashesWith(this ILogger logger, string point, string route);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Military route {Route} clashes with a published airway; skipping shadow registration")]
+    internal static partial void MilitaryRouteClashesWithAPublished(this ILogger logger, string route);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Military routes: {RouteCount} route(s), {PointCount} point(s), {Clashes} name clash(es)")]
+    internal static partial void MilitaryRoutesRouteSPointS(this ILogger logger, int routeCount, int pointCount, int clashes);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "CIFP file not found, runway ends fall back to airport elevation and none has an ILS category: {Path}"
+    )]
+    internal static partial void CIFPFileNotFoundRunwayEnds(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP runway ends: {Elevations} threshold elevations, {Categories} localizer categories")]
+    internal static partial void CIFPRunwayEndsThresholdElevationsLocalizer(this ILogger logger, int elevations, int categories);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CIFP file not found: {Path}")]
+    internal static partial void CIFPFileNotFound(this ILogger logger, string path);
 }

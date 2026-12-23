@@ -85,7 +85,7 @@ public static class NavDataPathResolver
         {
             if (!File.Exists(explicitPath))
             {
-                Log.LogWarning("Explicit NavData path does not exist: {Path}", explicitPath);
+                Log.ExplicitNavDataPathDoesNotExist(explicitPath);
                 return (null, null);
             }
 
@@ -108,7 +108,7 @@ public static class NavDataPathResolver
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to fetch VNAS config for NavData resolve");
+                Log.FailedToFetchVNASConfigFor(ex);
                 config = null;
             }
         }
@@ -156,18 +156,11 @@ public static class NavDataPathResolver
         {
             if (config is not null && cachedSerial != config.NavDataSerial)
             {
-                Log.LogWarning(
-                    "Using cached NavData.dat serial {CachedSerial} but vNAS publishes {LiveSerial} — run tools/refresh-navdata.py to update TestData",
-                    cachedSerial,
-                    config.NavDataSerial
-                );
+                Log.UsingCachedNavDataDatSerialBut(cachedSerial, config.NavDataSerial);
             }
             else
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Using cached NavData.dat (serial {Serial})", cachedSerial);
-                }
+                Log.UsingCachedNavDataDatSerial(cachedSerial);
             }
 
             return cachePath;
@@ -175,7 +168,7 @@ public static class NavDataPathResolver
 
         if (File.Exists(cachePath))
         {
-            Log.LogDebug("Using cached NavData.dat (serial unknown)");
+            Log.UsingCachedNavDataDatSerialUnknown();
             return cachePath;
         }
 
@@ -186,7 +179,7 @@ public static class NavDataPathResolver
     {
         if (options.BundledPath is not { } bundledPath || !File.Exists(bundledPath))
         {
-            Log.LogWarning("No NavData.dat in cache or bundled TestData");
+            Log.NoNavDataDatInCacheOr();
             return null;
         }
 
@@ -196,20 +189,12 @@ public static class NavDataPathResolver
 
         if (bundledCycle is not null && bundledCycle != currentCycle)
         {
-            Log.LogWarning(
-                "Using bundled NavData cycle {BundledCycle} (current AIRAC {CurrentCycle}); procedure ids may differ from live vNAS",
-                bundledCycle,
-                currentCycle
-            );
+            Log.UsingBundledNavDataCycleCurrentAIRAC(bundledCycle, currentCycle);
         }
 
         if (config is not null && bundledSerial is not null && bundledSerial != config.NavDataSerial)
         {
-            Log.LogWarning(
-                "Using bundled NavData.dat serial {BundledSerial} (vNAS publishes {LiveSerial}); run tools/refresh-navdata.py",
-                bundledSerial,
-                config.NavDataSerial
-            );
+            Log.UsingBundledNavDataDatSerialVNAS(bundledSerial, config.NavDataSerial);
             Console.Error.WriteLine(
                 $"[NavDataPathResolver] Warning: bundled NavData is serial {bundledSerial}, vNAS publishes {config.NavDataSerial}."
             );
@@ -305,26 +290,20 @@ public static class NavDataPathResolver
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Downloading NavData.dat (serial {Serial}) from vNAS", config.NavDataSerial);
-            }
+            Log.DownloadingNavDataDatSerialFromVNAS(config.NavDataSerial);
             Console.Error.WriteLine($"[NavDataPathResolver] Downloading NavData.dat (serial {config.NavDataSerial})...");
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
             byte[] bytes = await http.GetByteArrayAsync(config.NavDataUrl, cancellationToken).ConfigureAwait(false);
             await File.WriteAllBytesAsync(cachePath, bytes, cancellationToken).ConfigureAwait(false);
 
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("NavData.dat cached ({Size:N0} bytes)", bytes.Length);
-            }
+            Log.NavDataDatCachedBytes(bytes.Length);
             Console.Error.WriteLine($"[NavDataPathResolver] NavData.dat cached ({bytes.Length:N0} bytes).");
             return true;
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to download NavData.dat for serial {Serial}", config.NavDataSerial);
+            Log.FailedToDownloadNavDataDatFor(ex, config.NavDataSerial);
             return false;
         }
     }
@@ -379,10 +358,7 @@ public static class NavDataPathResolver
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Could not read cache manifest {Path}", path);
-            }
+            Log.CouldNotReadCacheManifest(ex, path);
             return null;
         }
     }
@@ -414,10 +390,7 @@ public static class NavDataPathResolver
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Could not read NavData manifest {Path}", manifestPath);
-            }
+            Log.CouldNotReadNavDataManifest(ex, manifestPath);
             parseError = ex;
             return null;
         }
@@ -428,4 +401,55 @@ public static class NavDataPathResolver
         public long NavDataSerial { get; init; }
         public string? AiracCycle { get; init; }
     }
+}
+
+internal static partial class NavDataPathResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Explicit NavData path does not exist: {Path}")]
+    internal static partial void ExplicitNavDataPathDoesNotExist(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch VNAS config for NavData resolve")]
+    internal static partial void FailedToFetchVNASConfigFor(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Using cached NavData.dat serial {CachedSerial} but vNAS publishes {LiveSerial} — run tools/refresh-navdata.py to update TestData"
+    )]
+    internal static partial void UsingCachedNavDataDatSerialBut(this ILogger logger, long? cachedSerial, long liveSerial);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Using cached NavData.dat (serial {Serial})")]
+    internal static partial void UsingCachedNavDataDatSerial(this ILogger logger, long? serial);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Using cached NavData.dat (serial unknown)")]
+    internal static partial void UsingCachedNavDataDatSerialUnknown(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No NavData.dat in cache or bundled TestData")]
+    internal static partial void NoNavDataDatInCacheOr(this ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Using bundled NavData cycle {BundledCycle} (current AIRAC {CurrentCycle}); procedure ids may differ from live vNAS"
+    )]
+    internal static partial void UsingBundledNavDataCycleCurrentAIRAC(this ILogger logger, string bundledCycle, string currentCycle);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Using bundled NavData.dat serial {BundledSerial} (vNAS publishes {LiveSerial}); run tools/refresh-navdata.py"
+    )]
+    internal static partial void UsingBundledNavDataDatSerialVNAS(this ILogger logger, long? bundledSerial, long liveSerial);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading NavData.dat (serial {Serial}) from vNAS")]
+    internal static partial void DownloadingNavDataDatSerialFromVNAS(this ILogger logger, long serial);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "NavData.dat cached ({Size:N0} bytes)")]
+    internal static partial void NavDataDatCachedBytes(this ILogger logger, int size);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download NavData.dat for serial {Serial}")]
+    internal static partial void FailedToDownloadNavDataDatFor(this ILogger logger, Exception ex, long serial);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read cache manifest {Path}")]
+    internal static partial void CouldNotReadCacheManifest(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read NavData manifest {Path}")]
+    internal static partial void CouldNotReadNavDataManifest(this ILogger logger, Exception ex, string path);
 }

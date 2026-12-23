@@ -153,7 +153,7 @@ public static class CifpPathResolver
         {
             if (!File.Exists(explicitPath))
             {
-                Log.LogWarning("Explicit CIFP path does not exist: {Path}", explicitPath);
+                Log.ExplicitCIFPPathDoesNotExist(explicitPath);
                 return (null, null);
             }
 
@@ -180,13 +180,7 @@ public static class CifpPathResolver
         return TryBundledOrStaleCache(options, cacheRoot, cycleId);
     }
 
-    private static void LogUsingCachedCifp(string cycleId, string cachePath)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Using cached CIFP for AIRAC cycle {Cycle}: {Path}", cycleId, cachePath);
-        }
-    }
+    private static void LogUsingCachedCifp(string cycleId, string cachePath) => Log.UsingCachedCIFPForAIRACCycle(cycleId, cachePath);
 
     /// <summary>
     /// Decompresses the committed bundle to a content-keyed file under the temp folder, never the user cache. A
@@ -283,10 +277,7 @@ public static class CifpPathResolver
 
         try
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Downloading CIFP for AIRAC cycle {Cycle} from {Url}", cycleId, url);
-            }
+            Log.DownloadingCIFPForAIRACCycleFrom(cycleId, url);
             Console.Error.WriteLine($"[CifpPathResolver] Downloading CIFP for AIRAC {cycleId}...");
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
@@ -298,7 +289,7 @@ public static class CifpPathResolver
             ZipArchiveEntry? cifpEntry = archive.Entries.FirstOrDefault(e => e.Name.StartsWith("FAACIFP", StringComparison.Ordinal));
             if (cifpEntry is null)
             {
-                Log.LogWarning("FAACIFP file not found in zip archive from {Url}", url);
+                Log.FAACIFPFileNotFoundInZip(url);
                 return null;
             }
 
@@ -308,14 +299,14 @@ public static class CifpPathResolver
 
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("CIFP cached for cycle {Cycle} ({Size:N0} bytes)", cycleId, new FileInfo(cachePath).Length);
+                Log.CIFPCachedForCycleBytes(cycleId, new FileInfo(cachePath).Length);
             }
             Console.Error.WriteLine($"[CifpPathResolver] CIFP cached for AIRAC {cycleId}.");
             return cachePath;
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to download CIFP for cycle {Cycle}", cycleId);
+            Log.FailedToDownloadCIFPForCycle(ex, cycleId);
             return null;
         }
     }
@@ -327,11 +318,7 @@ public static class CifpPathResolver
             string? bundledCycle = ReadBundledCycle(options, out _);
             if (bundledCycle is not null && bundledCycle != currentCycleId)
             {
-                Log.LogWarning(
-                    "Using bundled CIFP cycle {BundledCycle} (current AIRAC {CurrentCycle}); procedure ids may differ from charts",
-                    bundledCycle,
-                    currentCycleId
-                );
+                Log.UsingBundledCIFPCycleCurrentAIRAC(bundledCycle, currentCycleId);
                 Console.Error.WriteLine($"[CifpPathResolver] Warning: bundled CIFP is cycle {bundledCycle}, current AIRAC is {currentCycleId}.");
             }
 
@@ -344,7 +331,7 @@ public static class CifpPathResolver
             string? newest = Directory.EnumerateFiles(cacheDir, "FAACIFP18-*").OrderDescending(StringComparer.Ordinal).FirstOrDefault();
             if (newest is not null)
             {
-                Log.LogWarning("Using stale CIFP cache file {Path} (current cycle {Cycle} not cached)", newest, currentCycleId);
+                Log.UsingStaleCIFPCacheFileCurrent(newest, currentCycleId);
                 return (newest, CycleFromCacheFile(newest));
             }
         }
@@ -381,10 +368,7 @@ public static class CifpPathResolver
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Could not read CIFP manifest {Path}", manifestPath);
-            }
+            Log.CouldNotReadCIFPManifest(ex, manifestPath);
             parseError = ex;
             return null;
         }
@@ -455,12 +439,7 @@ public static class CifpPathResolver
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "Supplementary CIFP chain resolved from {Count} cached prior cycle(s) [{Cycles}] (current {Current})",
-                cycles.Count,
-                string.Join(", ", cycles),
-                currentCycleId
-            );
+            Log.SupplementaryCIFPChainResolvedFromCached(cycles.Count, string.Join(", ", cycles), currentCycleId);
         }
     }
 
@@ -504,15 +483,7 @@ public static class CifpPathResolver
 
             if ((newerThanBundle) && (expectedLength is { } size))
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(
-                        "Replacing cached bundled CIFP {Path}: it holds {Actual} bytes, but the bundle decompresses to {Expected}",
-                        outPath,
-                        cached.Length,
-                        size
-                    );
-                }
+                Log.ReplacingCachedBundledCIFPItHolds(outPath, cached.Length, size);
             }
         }
 
@@ -558,10 +529,7 @@ public static class CifpPathResolver
             bool replaced = ReplaceWithRetry(tmpPath, outPath, expectedLength);
             if (!replaced)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Path} was completed by another process; kept its {Expected} bytes", outPath, expectedLength);
-                }
+                Log.WasCompletedByAnotherProcessKept(outPath, expectedLength);
             }
         }
         finally
@@ -587,10 +555,7 @@ public static class CifpPathResolver
             {
                 if (AnotherWriterCompleted(outPath, expectedLength))
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(ex, "Replacing {Path} was denied, but it now holds the expected {Expected} bytes", outPath, expectedLength);
-                    }
+                    Log.ReplacingWasDeniedButItNow(ex, outPath, expectedLength);
                     return false;
                 }
 
@@ -599,10 +564,7 @@ public static class CifpPathResolver
                     throw;
                 }
 
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", outPath, attempt);
-                }
+                Log.ReplacingFailedOnAttemptRetrying(ex, outPath, attempt);
                 Thread.Sleep(RetryStepMs * attempt);
             }
         }
@@ -625,7 +587,7 @@ public static class CifpPathResolver
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Cleanup of a temp file: rethrowing here would mask the outcome of the move that already happened.
-            Log.LogWarning(ex, "Could not delete temporary file {Path}", tmpPath);
+            Log.CouldNotDeleteTemporaryFile(ex, tmpPath);
         }
     }
 
@@ -635,4 +597,61 @@ public static class CifpPathResolver
     {
         public string? AiracCycle { get; init; }
     }
+}
+
+internal static partial class CifpPathResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Explicit CIFP path does not exist: {Path}")]
+    internal static partial void ExplicitCIFPPathDoesNotExist(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Using cached CIFP for AIRAC cycle {Cycle}: {Path}")]
+    internal static partial void UsingCachedCIFPForAIRACCycle(this ILogger logger, string cycle, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading CIFP for AIRAC cycle {Cycle} from {Url}")]
+    internal static partial void DownloadingCIFPForAIRACCycleFrom(this ILogger logger, string cycle, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FAACIFP file not found in zip archive from {Url}")]
+    internal static partial void FAACIFPFileNotFoundInZip(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CIFP cached for cycle {Cycle} ({Size:N0} bytes)")]
+    internal static partial void CIFPCachedForCycleBytes(this ILogger logger, string cycle, long size);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download CIFP for cycle {Cycle}")]
+    internal static partial void FailedToDownloadCIFPForCycle(this ILogger logger, Exception ex, string cycle);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Using bundled CIFP cycle {BundledCycle} (current AIRAC {CurrentCycle}); procedure ids may differ from charts"
+    )]
+    internal static partial void UsingBundledCIFPCycleCurrentAIRAC(this ILogger logger, string bundledCycle, string currentCycle);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Using stale CIFP cache file {Path} (current cycle {Cycle} not cached)")]
+    internal static partial void UsingStaleCIFPCacheFileCurrent(this ILogger logger, string path, string cycle);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read CIFP manifest {Path}")]
+    internal static partial void CouldNotReadCIFPManifest(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Supplementary CIFP chain resolved from {Count} cached prior cycle(s) [{Cycles}] (current {Current})"
+    )]
+    internal static partial void SupplementaryCIFPChainResolvedFromCached(this ILogger logger, int count, string cycles, string current);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Replacing cached bundled CIFP {Path}: it holds {Actual} bytes, but the bundle decompresses to {Expected}"
+    )]
+    internal static partial void ReplacingCachedBundledCIFPItHolds(this ILogger logger, string path, long actual, long expected);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Path} was completed by another process; kept its {Expected} bytes")]
+    internal static partial void WasCompletedByAnotherProcessKept(this ILogger logger, string path, long? expected);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} was denied, but it now holds the expected {Expected} bytes")]
+    internal static partial void ReplacingWasDeniedButItNow(this ILogger logger, Exception ex, string path, long? expected);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete temporary file {Path}")]
+    internal static partial void CouldNotDeleteTemporaryFile(this ILogger logger, Exception ex, string path);
 }

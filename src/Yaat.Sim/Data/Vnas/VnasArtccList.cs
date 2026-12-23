@@ -81,10 +81,7 @@ public sealed class VnasArtccList(string? cachePath)
             return new ArtccListLoad(cached, true, null);
         }
 
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("ARTCC list cache {Path} is not usable ({Problem}); using the committed list", CachePath, problem);
-        }
+        Log.ARTCCListCacheIsNotUsable(CachePath, problem);
 
         return new ArtccListLoad(Committed, false, $"{Path.GetFileName(CachePath)}: {problem}; the committed list is used");
     }
@@ -140,9 +137,9 @@ public sealed class VnasArtccList(string? cachePath)
             {
                 kept.Add(artcc);
             }
-            else if (Log.IsEnabled(LogLevel.Warning))
+            else
             {
-                Log.LogWarning("data-api listed ARTCC id '{Id}', which is not a valid id or repeats an earlier one; skipped", artcc.Id);
+                Log.DataApiListedARTCCIdWhich(artcc.Id);
             }
         }
 
@@ -176,10 +173,7 @@ public sealed class VnasArtccList(string? cachePath)
 
     private VnasFetchResult<IReadOnlyList<VnasArtcc>> Failed(string reason, Exception? ex)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Refreshing the ARTCC list from {Url} failed: {Reason}; {Path} is kept", Url, reason, CachePath);
-        }
+        Log.RefreshingTheARTCCListFromFailed(ex, Url, reason, CachePath);
 
         return new VnasFetchResult<IReadOnlyList<VnasArtcc>>(null, reason);
     }
@@ -332,3 +326,15 @@ public sealed record VnasArtcc(string Id, string Name);
 /// <param name="FromCache">Whether the list came from the cache a refresh wrote.</param>
 /// <param name="Problem">Why the cache was present but not used; null otherwise.</param>
 public sealed record ArtccListLoad(IReadOnlyList<VnasArtcc> Artccs, bool FromCache, string? Problem);
+
+internal static partial class VnasArtccListLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ARTCC list cache {Path} is not usable ({Problem}); using the committed list")]
+    internal static partial void ARTCCListCacheIsNotUsable(this ILogger logger, string path, string? problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "data-api listed ARTCC id '{Id}', which is not a valid id or repeats an earlier one; skipped")]
+    internal static partial void DataApiListedARTCCIdWhich(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing the ARTCC list from {Url} failed: {Reason}; {Path} is kept")]
+    internal static partial void RefreshingTheARTCCListFromFailed(this ILogger logger, Exception? ex, string url, string reason, string path);
+}

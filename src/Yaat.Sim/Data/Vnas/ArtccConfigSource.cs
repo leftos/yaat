@@ -142,10 +142,7 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Refreshing the ARTCC config for {Id} in {Path} failed on disk", id, path);
-            }
+            Log.RefreshingTheARTCCConfigForIn(ex, id, path);
 
             string problem = $"the saved ARTCC config for {id} could not be refreshed: {ex.Message}";
             return good is not null
@@ -180,10 +177,7 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
         }
 
         string problem = $"the ARTCC config for {id} is not readable: {parseProblem}";
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("The ARTCC config for {Id} is not readable: {Problem}", id, parseProblem);
-        }
+        Log.TheARTCCConfigForIsNot(id, parseProblem);
 
         return good is null
             ? new ArtccConfigLoad(id, null, ArtccConfigStatus.Unparseable, problem, null)
@@ -212,10 +206,7 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Putting the saved ARTCC config back in {Path} failed", path);
-            }
+            Log.PuttingTheSavedARTCCConfigBack(ex, path);
         }
 
         return good.WrittenUtc;
@@ -237,10 +228,7 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "The saved ARTCC config {Path} could not be read", path);
-            }
+            Log.TheSavedARTCCConfigCouldNot(ex, path);
 
             return null;
         }
@@ -270,4 +258,19 @@ public sealed class ArtccConfigSource(HttpClient http, string cacheRoot, Func<Da
     }
 
     private sealed record DiskCopy(ArtccConfigRoot Config, string Text, DateTime WrittenUtc);
+}
+
+internal static partial class ArtccConfigSourceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing the ARTCC config for {Id} in {Path} failed on disk")]
+    internal static partial void RefreshingTheARTCCConfigForIn(this ILogger logger, Exception ex, string id, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The ARTCC config for {Id} is not readable: {Problem}")]
+    internal static partial void TheARTCCConfigForIsNot(this ILogger logger, string id, string? problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Putting the saved ARTCC config back in {Path} failed")]
+    internal static partial void PuttingTheSavedARTCCConfigBack(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The saved ARTCC config {Path} could not be read")]
+    internal static partial void TheSavedARTCCConfigCouldNot(this ILogger logger, Exception ex, string path);
 }

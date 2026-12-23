@@ -30,10 +30,7 @@ public static class AircraftSiblingMap
         _lookup = new Dictionary<string, string>(lookup, StringComparer.OrdinalIgnoreCase);
         AircraftProfileDatabase.ClearSiblingFallbackWarnings();
         AircraftPerformance.ClearSpeedEnvelopeCache();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Aircraft sibling map loaded: {Count} entries", _lookup.Count);
-        }
+        Log.AircraftSiblingMapLoadedEntries(_lookup.Count);
     }
 
     /// <summary>
@@ -88,4 +85,10 @@ public static class AircraftSiblingMap
         [JsonPropertyName("source")]
         public string Source { get; set; } = string.Empty;
     }
+}
+
+internal static partial class AircraftSiblingMapLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aircraft sibling map loaded: {Count} entries")]
+    internal static partial void AircraftSiblingMapLoadedEntries(this ILogger logger, int count);
 }

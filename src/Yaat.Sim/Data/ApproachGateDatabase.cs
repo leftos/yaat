@@ -129,10 +129,7 @@ public static class ApproachGateDatabase
             computed++;
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Approach gate database: {Computed} runways computed, " + "{Skipped} skipped (missing data)", computed, skipped);
-        }
+        Log.ApproachGateDatabaseRunwaysComputedSkipped(computed, skipped);
         return result;
     }
 
@@ -194,4 +191,13 @@ public static class ApproachGateDatabase
     private static RunwayInfo? PairedRunway(NavigationDatabase navDb, string airport, string runway) =>
         (navDb.TryResolveAirport(airport, out string canonical) ? navDb.GetRunway(canonical, runway) : null)
         ?? navDb.GetRunway($"K{airport}", runway);
+}
+
+internal static partial class ApproachGateDatabaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Approach gate database: {Computed} runways computed, " + "{Skipped} skipped (missing data)"
+    )]
+    internal static partial void ApproachGateDatabaseRunwaysComputedSkipped(this ILogger logger, int computed, int skipped);
 }

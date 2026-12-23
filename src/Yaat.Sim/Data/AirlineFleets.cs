@@ -93,7 +93,7 @@ public static class AirlineFleets
         string path = Path.Combine(AppContext.BaseDirectory, "Data", "airline-fleets.json");
         if (!File.Exists(path))
         {
-            Log.LogWarning("airline-fleets.json not found at {Path}; airline-fleet map will be empty", path);
+            Log.AirlineFleetsJsonNotFoundAt(path);
             return Data.Empty;
         }
 
@@ -103,7 +103,7 @@ public static class AirlineFleets
             JsonRoot? root = JsonSerializer.Deserialize<JsonRoot>(stream, JsonOptions);
             if (root is null)
             {
-                Log.LogWarning("airline-fleets.json at {Path} deserialized to null; map will be empty", path);
+                Log.AirlineFleetsJsonDeserializedToNull(path);
                 return Data.Empty;
             }
 
@@ -138,22 +138,13 @@ public static class AirlineFleets
             string source = root.Metadata?.Source ?? "";
             string sourceDate = root.Metadata?.SourceDate ?? "";
 
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "Loaded {AirlineCount} airlines / {TypeCount} aircraft types from {Source} ({Date})",
-                    byAirline.Count,
-                    byType.Count,
-                    source,
-                    sourceDate
-                );
-            }
+            Log.LoadedAirlinesAircraftTypesFrom(byAirline.Count, byType.Count, source, sourceDate);
 
             return new Data(source, sourceDate, byAirline, byType);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to load airline-fleets.json from {Path}; map will be empty", path);
+            Log.FailedToLoadAirlineFleetsJson(ex, path);
             return Data.Empty;
         }
     }
@@ -206,3 +197,18 @@ public static class AirlineFleets
 /// ICAO Doc 8643 aircraft type.
 /// </summary>
 public sealed record AirlineFleetInfo(string Icao, string Name, string Country, IReadOnlyDictionary<string, int> Types);
+
+internal static partial class AirlineFleetsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "airline-fleets.json not found at {Path}; airline-fleet map will be empty")]
+    internal static partial void AirlineFleetsJsonNotFoundAt(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "airline-fleets.json at {Path} deserialized to null; map will be empty")]
+    internal static partial void AirlineFleetsJsonDeserializedToNull(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {AirlineCount} airlines / {TypeCount} aircraft types from {Source} ({Date})")]
+    internal static partial void LoadedAirlinesAircraftTypesFrom(this ILogger logger, int airlineCount, int typeCount, string source, string date);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load airline-fleets.json from {Path}; map will be empty")]
+    internal static partial void FailedToLoadAirlineFleetsJson(this ILogger logger, Exception ex, string path);
+}

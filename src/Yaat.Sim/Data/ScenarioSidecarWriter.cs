@@ -272,10 +272,7 @@ public static class ScenarioSidecarWriter
 
     private static ScenarioSidecarWriteResult Failure(string path, Exception ex)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Writing the scenario sidecar {Path} failed", path);
-        }
+        Log.WritingTheScenarioSidecarFailed(ex, path);
 
         return new ScenarioSidecarWriteResult(ScenarioSidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}", StampOrAbsent(path));
     }
@@ -289,12 +286,18 @@ public static class ScenarioSidecarWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading the scenario sidecar {Path} for its stamp failed", path);
-            }
+            Log.ReadingTheScenarioSidecarForIts(ex, path);
 
             return ScenarioFileStamp.Absent;
         }
     }
+}
+
+internal static partial class ScenarioSidecarWriterLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the scenario sidecar {Path} failed")]
+    internal static partial void WritingTheScenarioSidecarFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the scenario sidecar {Path} for its stamp failed")]
+    internal static partial void ReadingTheScenarioSidecarForIts(this ILogger logger, Exception ex, string path);
 }
