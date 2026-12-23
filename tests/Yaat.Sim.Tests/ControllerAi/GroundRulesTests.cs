@@ -702,6 +702,583 @@ public class GroundRulesTests
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A taxier on U whose remaining route enters RON10's lead-out lane within the horizon holds the push (STBY naming it),
+    /// and is no longer held as inbound traffic once parked on RON9.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TaxierInboundToTheAlleyWithinTheHorizon_StandsByThenParkedOnRon9_NoLongerHeldAsInbound()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        Assert.NotNull(taxier.ActiveOrStoredTaxiRoute);
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+        // Lift the asker from the world for the taxi-in: the taxier would otherwise yield to the parked RON10 jet,
+        // which the rule excludes by design.
+        engine.World.RemoveAircraft(AiTestFixture.Callsign);
+        AiTestFixture.TickUntil(engine, SecondCallsign, ac => ac.ActiveOrStoredTaxiRoute is null or { IsComplete: true }, 240);
+        engine.World.AddAircraft(aircraft);
+        AiCommandRequest parked = FirstAnswer(engine, ground, [aircraft, taxier]);
+        Assert.Equal("STBY", parked.Canonical);
+        Assert.Contains("no push target clear", parked.Intent.Rationale, StringComparison.Ordinal);
+        Assert.Contains(SecondCallsign, parked.Intent.Rationale, StringComparison.Ordinal);
+        Assert.DoesNotContain("taxiing into the same alley", parked.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier whose remaining route enters U only beyond the horizon does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierEnteringTheAlleyBeyondTheHorizon_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground;
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection");
+        (SimulationEngine engine, ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier whose route stays on another taxiway, never entering U, does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierTaxiingToAnotherAlley_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection");
+        GroundNode spot = GroundNodeOf(layout.FindSpotNodeByName("4"), "spot 4");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            spot.Position,
+            "TAXIAUTO $4"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier bound for the asking jet's own stand (RON10) does not hold its push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierBoundForTheAskingStand_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON10"),
+            "TAXIAUTO @RON10"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier under a hold does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierUnderAHold_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.Ground.Hold = HoldDirective.HoldPosition;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier stopped on its route with no hold still holds the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_StoppedTaxierWithARouteAndNoHold_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.IndicatedAirspeed = 0;
+        taxier.Ground.SpeedLimit = 0;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier stopped for the asking jet (auto-yield target) does not hold its push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierYieldingToTheAskingJet_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.Ground.AutoYieldTarget = AiTestFixture.Callsign;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier already on the RAMP lead-in toward RON9 holds the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierAlreadyOnTheRampLeadIn_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode junction, GroundNode mouth) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            Midpoint(mouth, junction),
+            junction.Position,
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>Through-traffic on main taxiway U bound for a runway, never entering the RON ramp, does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_ThroughTrafficOnUBoundForARunway_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (GroundNode junction, GroundNode _) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            junction.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A main taxiway passing the alley mouth within 1,000 ft does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_MainTaxiwayPassingTheAlleyMouth_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode _) = LongWEdge(layout);
+        GroundNode wJunction = GroundNodeOf(layout.FindIntersectionNode("U", "W"), "U/W junction");
+        GroundNode tangent = wJunction
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .Select(edge => edge.OtherNode(wJunction))
+            .First(node => node.Id != near.Id);
+        GroundEdge southW = tangent
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .OrderByDescending(edge => edge.DistanceNm)
+            .First();
+        GroundNode south = southW.OtherNode(tangent);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            AlongEdge(tangent, south, 150.0),
+            tangent.Position,
+            "TAXIAUTO $4"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A route reaching the alley just inside the horizon holds the push; one reaching it just past the horizon does not.
+    /// </summary>
+    [Theory]
+    [InlineData(120.0, true)]
+    [InlineData(250.0, false)]
+    public void PushOffStand_TaxierApproachingTheAlleyNearTheHorizon_AnswersAccordingly(double alongWEdgeFt, bool standsBy)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode far) = LongWEdge(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            AlongEdge(near, far, alongWEdgeFt),
+            near.Position,
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        if (standsBy)
+        {
+            Assert.Equal("STBY", issued.Canonical);
+            Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A taxier from the adjacent stand taxiing out past the alley does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_AdjacentStandTaxiingOut_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode junction, GroundNode mouth) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            Midpoint(junction, mouth),
+            mouth.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A moving taxier inbound to the alley holds the push.</summary>
+    [Fact]
+    public void PushOffStand_MovingTaxierInbound_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        AircraftState moving = AiTestFixture.TickUntil(engine, SecondCallsign, ac => ac.GroundSpeed > 1.0, 30);
+        Assert.Null(moving.Ground.AutoYieldTarget);
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, moving]);
+
+        Assert.Equal("STBY", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier on a sibling ramp taxilane holds the push of a stand whose lead-out lane is a ramp taxilane.</summary>
+    [Fact]
+    public void PushOffStand_SiblingRampTaxilaneTaxier_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        Assert.True(RampLaneReposition.IsRampTaxilane(layout, "TE"));
+        Assert.True(RampLaneReposition.IsRampTaxilane(layout, "TC"));
+        Assert.True(RampLaneReposition.AreSiblingLanes("TC", "TE"));
+        GroundNode tcStand = ParkingOnLeadOut(layout, "TC");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            tcStand.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier going north on U from spot 1 past 136, never entering the ramp, does not hold a TE stand's push.</summary>
+    [Fact]
+    public void PushOffStand_ThroughTrafficOnUPast136_DoesNotHoldTheRampTaxilanePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (GroundNode rampJunction, GroundNode _) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            spawn.Position,
+            rampJunction.Position,
+            "TAXI U HS T"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier along T past 726, never entering the ramp, does not hold a TE stand's push.</summary>
+    [Fact]
+    public void PushOffStand_TrafficOnTPast726_DoesNotHoldTheRampTaxilanePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode junction = TUJunction(layout);
+        GroundNode tangent = junction.Edges.OfType<GroundEdge>().First(edge => edge.MatchesTaxiway("T")).OtherNode(junction);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            AlongEdge(junction, tangent, 10.0),
+            tangent.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// With no lead-out lane, a remaining route node within 600 ft of the stand holds only when reached within 1,000 ft along
+    /// the route.
+    /// </summary>
+    [Theory]
+    [InlineData(760.0, true)]
+    [InlineData(900.0, false)]
+    public void PushOffStand_NoLeadOutLaneFallback_ChecksRampAreaWithinTheRouteHorizon(double alongWEdgeFt, bool holds)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode far) = LongWEdge(layout);
+        GroundNode standNode = GroundNodeOf(layout.FindParkingByName(AskingStand), AskingStand);
+        (_, _, _, AircraftState taxier) = TaxierTaxiing(_zoa, AskingStand, AlongEdge(near, far, alongWEdgeFt), near.Position, "TAXIAUTO @RON9");
+        TaxiRoute route = taxier.ActiveOrStoredTaxiRoute ?? throw new InvalidOperationException("taxier has no route");
+
+        Assert.Equal(holds, PushOffStandRule.RouteReachesAlley(standNode, route, taxier, alley: null));
+    }
+
+    private const string AskingStand = "RON10";
+
+    private static AirportGroundLayout OakLayout() =>
+        new TestAirportGroundData().GetLayout("OAK") ?? throw new InvalidOperationException("OAK layout missing");
+
+    private static GroundNode GroundNodeOf(GroundNode? node, string what) => node ?? throw new InvalidOperationException($"OAK has no {what}");
+
+    /// <summary>
+    /// Loads the jet on <paramref name="askerStand"/> with a second B738 at a ground-coordinate spawn, asks for the push,
+    /// and gives the taxier <paramref name="taxi"/>.
+    /// </summary>
+    private static (SimulationEngine Engine, AiPositionConfig Ground, AircraftState Asker, AircraftState Taxier) TaxierTaxiing(
+        ArtccConfigRoot zoa,
+        string askerStand,
+        LatLon spawn,
+        LatLon toward,
+        string taxi
+    )
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        double headingTrue = GeoMath.BearingTo(spawn, toward);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsWithTaxierAt(askerStand, spawn, headingTrue), zoa, 7, [ground]);
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState taxier = engine.FindAircraft(SecondCallsign) ?? throw new InvalidOperationException($"{SecondCallsign} did not load");
+        Assert.True(engine.SendCommand(SecondCallsign, taxi).Success, $"{taxi} was rejected");
+        return (engine, ground, asker, taxier);
+    }
+
+    /// <summary>The jet on <paramref name="askerStand"/> plus a second B738 at a ground-coordinate spawn.</summary>
+    private static string TwoJetsWithTaxierAt(string askerStand, LatLon spawn, double headingTrueDeg) =>
+        AddSecondJet(JetAt(askerStand), entry => TaxierEntry(entry, askerStand, spawn, headingTrueDeg));
+
+    private static string TaxierEntry(string entry, string askerStand, LatLon spawn, double headingTrueDeg)
+    {
+        string parkingStart = $$"""{ "type": "Parking", "parking": "{{askerStand}}" }""";
+        double headingMag = MagneticDeclination.TrueToMagnetic(headingTrueDeg, spawn, MagneticDeclination.EvaluationDateUtc);
+        string startingConditions = $$"""
+            {
+              "type": "Coordinates",
+              "coordinates": { "lat": {{spawn.Lat:R}}, "lon": {{spawn.Lon:R}} },
+              "heading": {{headingMag:R}}
+            }
+            """;
+        Assert.Contains(parkingStart, entry, StringComparison.Ordinal);
+        string second = entry
+            .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+            .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+            .Replace(parkingStart, startingConditions, StringComparison.Ordinal);
+        Assert.Contains(startingConditions, second, StringComparison.Ordinal);
+        Assert.DoesNotContain(parkingStart, second, StringComparison.Ordinal);
+        return second;
+    }
+
+    private static string AddSecondJet(string scenario, Func<string, string> rewriteEntry)
+    {
+        int start = scenario.IndexOf("    {", scenario.IndexOf("\"aircraft\"", StringComparison.Ordinal), StringComparison.Ordinal);
+        int end = scenario.IndexOf("\n  ]", start, StringComparison.Ordinal);
+        string entry = scenario[start..end].TrimEnd();
+        return scenario.Insert(end, ",\n" + rewriteEntry(entry));
+    }
+
+    private static (GroundNode RampJunction, GroundNode Mouth) RonRampMouth(AirportGroundLayout layout)
+    {
+        GroundNode ron9 = GroundNodeOf(layout.FindParkingByName("RON9"), "RON9");
+        GroundNode junction = ron9.Edges[0].OtherNode(ron9);
+        GroundEdge ramp = junction
+            .Edges.OfType<GroundEdge>()
+            .First(edge => edge.MatchesTaxiway("RAMP") && !ReferenceEquals(edge.OtherNode(junction), ron9));
+        return (junction, ramp.OtherNode(junction));
+    }
+
+    private static LatLon Midpoint(GroundNode a, GroundNode b) =>
+        GeoMath.ProjectPoint(
+            a.Position,
+            new TrueHeading(GeoMath.BearingTo(a.Position, b.Position)),
+            GeoMath.DistanceNm(a.Position, b.Position) / 2.0
+        );
+
+    private static LatLon AlongEdge(GroundNode from, GroundNode to, double feet) =>
+        GeoMath.ProjectPoint(from.Position, new TrueHeading(GeoMath.BearingTo(from.Position, to.Position)), feet / GeoMath.FeetPerNm);
+
+    private static GroundNode ParkingOnLeadOut(AirportGroundLayout layout, string lane) =>
+        layout.Nodes.Values.FirstOrDefault(node =>
+            (node.Type == GroundNodeType.Parking) && string.Equals(RampLaneReposition.LeadOutLane(node), lane, StringComparison.OrdinalIgnoreCase)
+        ) ?? throw new InvalidOperationException($"OAK has no stand with lead-out lane {lane}");
+
+    private static string TeStandName(AirportGroundLayout layout) =>
+        ParkingOnLeadOut(layout, "TE").Name ?? throw new InvalidOperationException("TE stand has no name");
+
+    private static GroundNode TUJunction(AirportGroundLayout layout) =>
+        GroundNodeOf(
+            layout
+                .GetNodesOnTaxiway("T")
+                .FirstOrDefault(node =>
+                    (node.Edges.OfType<GroundEdge>().Any(edge => edge.MatchesTaxiway("U")))
+                    && (node.Edges.OfType<GroundEdge>().Any(edge => edge.MatchesTaxiway("T")))
+                ),
+            "T/U junction"
+        );
+
+    private static (GroundNode Near, GroundNode Far) LongWEdge(AirportGroundLayout layout)
+    {
+        GroundEdge edge = layout
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .OrderByDescending(edge => edge.DistanceNm)
+            .First();
+        LatLon stand = StandPosition(layout, AskingStand);
+        GroundNode a = edge.Nodes[0];
+        GroundNode b = edge.Nodes[1];
+        return GeoMath.DistanceNm(a.Position, stand) <= GeoMath.DistanceNm(b.Position, stand) ? (a, b) : (b, a);
+    }
+
     /// <summary>A tow off RON9 stopped for a third aircraft still holds the RON10 jet's push: standby for the same ramp area.</summary>
     [Fact]
     public void PushOffStand_PusherStoppedForAThirdAircraft_StandsByForTheRampArea()
@@ -873,18 +1450,15 @@ public class GroundRulesTests
     /// Two B738s, <see cref="AiTestFixture.Callsign"/> on <paramref name="firstStand"/> and <see cref="SecondCallsign"/> on
     /// <paramref name="secondStand"/>.
     /// </summary>
-    private static string TwoJetsAt(string firstStand, string secondStand)
-    {
-        string scenario = JetAt(firstStand);
-        int start = scenario.IndexOf("    {", scenario.IndexOf("\"aircraft\"", StringComparison.Ordinal), StringComparison.Ordinal);
-        int end = scenario.IndexOf("\n  ]", start, StringComparison.Ordinal);
-        string entry = scenario[start..end].TrimEnd();
-        string second = entry
-            .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
-            .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
-            .Replace($"\"parking\": \"{firstStand}\"", $"\"parking\": \"{secondStand}\"", StringComparison.Ordinal);
-        return scenario.Insert(end, ",\n" + second);
-    }
+    private static string TwoJetsAt(string firstStand, string secondStand) =>
+        AddSecondJet(
+            JetAt(firstStand),
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace($"\"parking\": \"{firstStand}\"", $"\"parking\": \"{secondStand}\"", StringComparison.Ordinal)
+        );
 
     /// <summary>A parked neighbour sitting where <paramref name="subject"/> stands, so every one of its push targets grades blocked.</summary>
     private static AircraftState ParkedOnTopOf(AircraftState subject)

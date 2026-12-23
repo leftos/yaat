@@ -52,7 +52,7 @@ file, the generic rules above stand alone.
 
 ## Non-goals v1 (explicit)
 
-- Pushback conflict management beyond the existing `PUSH` behavior.
+- Pushback conflict management beyond the existing `PUSH` behavior and the push-off-stand rule's standby holds.
 - Intersection-departure taxi optimization.
 - Deicing/gate conflicts, metering or flow sequencing, multi-airport ground splits, vehicle ops.
 - Mid-session runway-in-use changes (§3-5-1.a supervisor function).
@@ -75,6 +75,13 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
+- **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`.
+
+  It also answers `STBY` ("{callsigns} taxiing into the same alley") while a ground taxier's remaining route, active or stored for the end of a rollout, reaches the stand's alley within `PushOffStandRule.InboundHorizonFt` = 1,000 ft along the route from its position.
+
+  The alley is the RAMP pavement the stand reaches, minus the junctions at its mouth, plus, when the lead-out lane is a ramp taxilane, the edges of the stand's ramp-taxilane family minus their mouth junctions. A stand with no lead-out lane uses `RampAreaRadiusFt` = 600 ft around the stand within the same horizon.
+
+  A taxier under a hold, yielding to the asking aircraft, or bound for the asking aircraft's own stand never holds the push.
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ `TAXIAUTO <runway>`. The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else

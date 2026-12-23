@@ -26,6 +26,15 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// <see cref="AircraftGroundOps.AutoYieldTarget"/>) waits on it, so it does not hold the push for the ramp area; it still
 /// counts as traffic when the targets are graded.</para>
 ///
+/// <para>Ground also holds the push while another ground aircraft at the same airport has a remaining route (active, or
+/// stored for the end of a rollout, <see cref="AircraftState.ActiveOrStoredTaxiRoute"/>) that reaches a node of the stand's
+/// alley (<see cref="AlleyNodes"/>) within <see cref="InboundHorizonFt"/> feet along the route from its current position; a
+/// stand with no lead-out lane compares remaining route nodes with <see cref="RampAreaRadiusFt"/> instead. The alley is the
+/// RAMP pavement the stand's lead-out walks, without the named-taxiway mouth junctions, plus the nodes of the stand's
+/// ramp-taxilane family when the lead-out lane is a ramp taxilane. Ground answers "standby" naming the taxiers. A stopped
+/// taxier still counts; one under a hold, one yielding to the asking aircraft (<see cref="AircraftGroundOps.AutoYieldTarget"/>),
+/// and one bound for the asking aircraft's own stand do not.</para>
+///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on this
 /// one — and any wait does at the <see cref="StandbysBeforeAnomaly"/>th standby for the same request.</para>
@@ -34,6 +43,9 @@ public sealed class PushOffStandRule : IDecisionRule
 {
     /// <summary>The ramp area around a stand with no lead-out lane, feet from the stand node to the other pusher.</summary>
     public const double RampAreaRadiusFt = 600.0;
+
+    /// <summary>How far ahead along a taxier's remaining route, feet, reaching a node of the stand's alley holds the push.</summary>
+    public const double InboundHorizonFt = 1000.0;
 
     /// <summary>The standby for one request at which a push still held opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly.</summary>
     public const int StandbysBeforeAnomaly = 3;
@@ -142,6 +154,14 @@ public sealed class PushOffStandRule : IDecisionRule
             return;
         }
 
+        HashSet<int>? alley = AlleyNodes(ask.Layout, standNode);
+        List<string> inbound = InboundHolders(ask, standNode, stand, alley);
+        if (inbound.Count > 0)
+        {
+            Standby(ask, stand, $"{string.Join(", ", inbound)} taxiing into the same alley", hopeless: false);
+            return;
+        }
+
         TargetPass pass = ClearTargetFor(ask, stand, pushers);
         if (pass.Target is not { } target)
         {
@@ -177,6 +197,213 @@ public sealed class PushOffStandRule : IDecisionRule
 
         return holders;
     }
+
+    /// <summary>
+    /// The callsigns of the ground taxiers at this airport whose remaining route reaches a node of the stand's alley within
+    /// <see cref="InboundHorizonFt"/> feet along the route (with no lead-out lane, a remaining route node within
+    /// <see cref="RampAreaRadiusFt"/> of the stand), excluding one under a hold, one yielding to the asking aircraft, and one
+    /// bound for the asking aircraft's own stand.
+    /// </summary>
+    private static List<string> InboundHolders(Ask ask, GroundNode standNode, string stand, HashSet<int>? alley)
+    {
+        var holders = new List<string>();
+        foreach (AircraftState other in ask.Scope.Tick.Snapshot)
+        {
+            if (IsInboundHolder(ask, standNode, stand, other, alley))
+            {
+                holders.Add(other.Callsign);
+            }
+        }
+
+        return holders;
+    }
+
+    private static bool IsInboundHolder(Ask ask, GroundNode standNode, string stand, AircraftState other, HashSet<int>? alley)
+    {
+        if (!IsTaxierHere(ask, other) || (other.ActiveOrStoredTaxiRoute is not { } route))
+        {
+            return false;
+        }
+
+        return (route.CurrentSegmentIndex < route.Segments.Count)
+            && (other.Ground.Hold is null)
+            && !YieldsToAsker(ask, other)
+            && !BoundForStand(route, stand)
+            && RouteReachesAlley(standNode, route, other, alley);
+    }
+
+    private static bool IsTaxierHere(Ask ask, AircraftState other) =>
+        !ReferenceEquals(other, ask.Aircraft) && other.IsOnGround && ReferenceEquals(ask.Scope.Tick.LayoutFor(other), ask.Layout);
+
+    private static bool YieldsToAsker(Ask ask, AircraftState other) =>
+        string.Equals(other.Ground.AutoYieldTarget, ask.Aircraft.Callsign, StringComparison.OrdinalIgnoreCase);
+
+    private static bool BoundForStand(TaxiRoute route, string stand) =>
+        (route.DestinationParking is { Length: > 0 } destination) && string.Equals(destination, stand, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The stand's alley node set, or null when the stand has no lead-out lane: the RAMP pavement reachable from the stand
+    /// across edges that carry no named taxiway, without the mouth junctions that also join a named taxiway, plus — when the
+    /// lead-out lane is a ramp taxilane — every node of an edge whose names are in the stand's ramp-taxilane family.
+    /// </summary>
+    private static HashSet<int>? AlleyNodes(AirportGroundLayout layout, GroundNode standNode)
+    {
+        string? lane = RampLaneReposition.LeadOutLane(standNode);
+        if (lane is null)
+        {
+            return null;
+        }
+
+        HashSet<int> nodes = RampPavementNodes(standNode);
+        if (!RampLaneReposition.IsRampTaxilane(layout, lane))
+        {
+            return nodes;
+        }
+
+        foreach (IGroundEdge edge in layout.AllEdges)
+        {
+            if (EdgeInLaneFamily(layout, lane, edge))
+            {
+                foreach (GroundNode node in edge.Nodes)
+                {
+                    if (!IsFamilyMouth(layout, lane, node))
+                    {
+                        nodes.Add(node.Id);
+                    }
+                }
+            }
+        }
+
+        return nodes;
+    }
+
+    private static bool EdgeInLaneFamily(AirportGroundLayout layout, string lane, IGroundEdge edge)
+    {
+        foreach (string name in RampLaneReposition.EdgeNames(edge))
+        {
+            if (InLaneFamily(layout, lane, name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static HashSet<int> RampPavementNodes(GroundNode standNode)
+    {
+        var walked = new Dictionary<int, GroundNode> { [standNode.Id] = standNode };
+        var queue = new Queue<GroundNode>();
+        queue.Enqueue(standNode);
+        while (queue.Count > 0)
+        {
+            GroundNode node = queue.Dequeue();
+            foreach (IGroundEdge edge in node.Edges)
+            {
+                if (RampLaneReposition.FirstNamedTaxiway(edge) is not null)
+                {
+                    continue;
+                }
+
+                GroundNode next = edge.OtherNode(node);
+                if (walked.TryAdd(next.Id, next))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        var nodes = new HashSet<int>();
+        foreach (GroundNode node in walked.Values)
+        {
+            if (!IsAlleyMouth(node))
+            {
+                nodes.Add(node.Id);
+            }
+        }
+
+        return nodes;
+    }
+
+    private static bool IsAlleyMouth(GroundNode node)
+    {
+        if (node.Type is not (GroundNodeType.TaxiwayIntersection or GroundNodeType.RunwayHoldShort))
+        {
+            return false;
+        }
+
+        foreach (IGroundEdge edge in node.Edges)
+        {
+            if (IsPureNamedTaxiway(edge))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsPureNamedTaxiway(IGroundEdge edge)
+    {
+        bool namedOther = false;
+        foreach (string name in RampLaneReposition.EdgeNames(edge))
+        {
+            if (string.Equals(name, "RAMP", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            namedOther |= !string.IsNullOrWhiteSpace(name);
+        }
+
+        return namedOther;
+    }
+
+    private static bool IsFamilyMouth(AirportGroundLayout layout, string lane, GroundNode node)
+    {
+        if (node.Type is not (GroundNodeType.TaxiwayIntersection or GroundNodeType.RunwayHoldShort))
+        {
+            return false;
+        }
+
+        foreach (IGroundEdge edge in node.Edges)
+        {
+            if ((edge is not GroundArc) && IsOutsideFamily(layout, lane, edge.TaxiwayName))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsOutsideFamily(AirportGroundLayout layout, string lane, string name) =>
+        !string.IsNullOrWhiteSpace(name) && !string.Equals(name, "RAMP", StringComparison.OrdinalIgnoreCase) && !InLaneFamily(layout, lane, name);
+
+    internal static bool RouteReachesAlley(GroundNode standNode, TaxiRoute route, AircraftState other, HashSet<int>? alley)
+    {
+        int start = Math.Max(0, route.CurrentSegmentIndex);
+        double distanceNm = 0;
+        for (int i = start; i < route.Segments.Count; i++)
+        {
+            TaxiRouteSegment segment = route.Segments[i];
+            distanceNm += (i == start) ? GeoMath.DistanceNm(other.Position, segment.Edge.ToNode.Position) : segment.Edge.DistanceNm;
+            if (distanceNm * GeoMath.FeetPerNm > InboundHorizonFt)
+            {
+                return false;
+            }
+
+            if (ReachesAlleyNode(standNode, segment.Edge.ToNode, alley))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ReachesAlleyNode(GroundNode standNode, GroundNode node, HashSet<int>? alley) =>
+        (alley is null) ? (GeoMath.DistanceNm(standNode.Position, node.Position) * GeoMath.FeetPerNm <= RampAreaRadiusFt) : alley.Contains(node.Id);
 
     /// <summary>
     /// Whether <paramref name="pusher"/> is under tow and the ground conflict detector holds it for
@@ -258,13 +485,23 @@ public sealed class PushOffStandRule : IDecisionRule
             return GeoMath.DistanceNm(standNode.Position, pusher.Position) * GeoMath.FeetPerNm <= RampAreaRadiusFt;
         }
 
-        return string.Equals(standLane, pusherLane, StringComparison.OrdinalIgnoreCase)
-            || (
-                RampLaneReposition.AreSiblingLanes(standLane, pusherLane)
-                && RampLaneReposition.IsRampTaxilane(layout, standLane)
-                && RampLaneReposition.IsRampTaxilane(layout, pusherLane)
-            );
+        return InLaneFamily(layout, standLane, pusherLane);
     }
+
+    /// <summary>
+    /// Whether <paramref name="otherLane"/> is the stand's lead-out lane <paramref name="standLane"/>, or a sibling ramp
+    /// taxilane of it when both are ramp taxilanes.
+    /// </summary>
+    private static bool InLaneFamily(AirportGroundLayout layout, string standLane, string? otherLane) =>
+        (otherLane is not null)
+        && (
+            string.Equals(standLane, otherLane, StringComparison.OrdinalIgnoreCase)
+            || (
+                RampLaneReposition.AreSiblingLanes(standLane, otherLane)
+                && RampLaneReposition.IsRampTaxilane(layout, standLane)
+                && RampLaneReposition.IsRampTaxilane(layout, otherLane)
+            )
+        );
 
     /// <summary>
     /// The lane a pusher is in: the lead-out lane of the stand it pushed from (or is still parked on, its push issued but
