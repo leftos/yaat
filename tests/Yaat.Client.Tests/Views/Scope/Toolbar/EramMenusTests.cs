@@ -179,6 +179,7 @@ public class EramMenusTests
         EramButtonType.FdbFontSize,
         EramButtonType.RdbFontSize,
         EramButtonType.LdbFontSize,
+        EramButtonType.Fdb4thLineFontSize,
         EramButtonType.DestinationDisplay,
         EramButtonType.AircraftDataDisplay,
         EramButtonType.SatCommDisplay,

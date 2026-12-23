@@ -20,7 +20,7 @@
 - The ERAM Radar draws Mode C intruder and reduced-separation targets with their own symbols, as CRC does.
 - CRC's NEXRAD precipitation now shows in rooms with live weather, and clears at once when an authored weather preset is loaded.
 - The ERAM Radar's WR, AR and codes-only QB entries fill the WX REPORT, ALTIM SET and CODE views, as in CRC.
-- The ERAM Radar's FONT menu sets the FDB, LDB and RDB text sizes on their own, as CRC does, instead of stepping the STARS character size.
+- The ERAM Radar's FONT menu sizes FDB, LDB, RDB and LINE 4 text on their own, as CRC does, not by the STARS character size.
 - The ERAM Radar's CHECK LISTS menu opens the ARTCC's position relief and emergency check lists in a Check List view, as CRC does.
 - The ERAM Radar's ALT LIM menu and the QD entry set target and LDB altitude limits that hide targets and limited data blocks outside them, as CRC does.
 - The ERAM Radar's RADAR FILTER items and CURSOR SIZE work as in CRC; targets with no Mode C stay hidden until ALL PRIM or SELECT BEACON brings them back.

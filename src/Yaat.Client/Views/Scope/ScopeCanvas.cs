@@ -868,8 +868,11 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             Nexrad = Nexrad,
             NexradLevels = NexradLevels,
             StarsStrikePx = RealisticText(ScopeTemplates.StarsId)?.StrikePx,
-            EramStrikePx = EramKindFontOf(EramFontKind.Fdb).StrikePx,
-            EramFonts = new EramKindFonts(EramKindFontOf(EramFontKind.Fdb), EramKindFontOf(EramFontKind.Ldb), EramKindFontOf(EramFontKind.Rdb)),
+            EramStrikePx = EramKindFontOf(EramFontSizes.Fdb).StrikePx,
+            EramFonts = new EramKindFonts(EramKindFontOf(EramFontSizes.Fdb), EramKindFontOf(EramFontSizes.Ldb), EramKindFontOf(EramFontSizes.Rdb))
+            {
+                Line4 = EramKindFontOf(EramFontSizes.Line4Size),
+            },
         };
     }
 
@@ -1464,7 +1467,9 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     /// <summary>
     /// The vertical middle of line <paramref name="line"/> (1 at the top) of the callsign's drawn block: the text's top plus
-    /// whole line pitches, so a blank line still counts, plus half a pitch; null when no block is drawn for it.
+    /// whole line pitches, so a blank line still counts, plus half a pitch; null when no block is drawn for it. Line 4 of an
+    /// ERAM-look block drawn at a FONT LINE 4 other than 0 is the middle of its drawn line 4 (CRC <c>BaseFdbMenu</c>: half the
+    /// line 4 character height).
     /// </summary>
     internal double? FdbLineMiddleY(string callsign, int line)
     {
@@ -1473,10 +1478,33 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             return null;
         }
 
+        if ((line == 4) && (EramFontSizes.Line4 != 0) && (Line4RectOf(track) is { } line4))
+        {
+            return line4.MidY;
+        }
+
         // An ERAM-look block carries the row pitch it was laid out with; any other block takes the STARS kind's.
         float pitch = track.EramLook ? track.EramRowPitch : TextMetricsFor(ScopeTemplates.StarsId).LineHeight;
         float textTop = track.Block.TextBounds.Top + ScopeTemplates.Get(TemplateId).Padding;
         return textTop + ((line - 1) * pitch) + (pitch / 2);
+    }
+
+    // The rect of an ERAM-look block's first line 4 field, or null when the block is not ERAM-look or draws no line 4.
+    private static SKRect? Line4RectOf(ScopeTrack track)
+    {
+        if (!track.EramLook)
+        {
+            return null;
+        }
+
+        foreach (FieldRect field in track.Block.Fields)
+        {
+            if (field.Slot.IsLine4())
+            {
+                return field.Rect;
+            }
+        }
+        return null;
     }
 
     // The aircraft whose block, else whose target, is under the point.
@@ -1599,7 +1627,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         ScopeAlertOptions alerts = BuildAlertOptions();
         ScopeDisplayOptions display = BuildDisplayOptions(palette);
         ScopeTextMetrics metrics = TextMetricsFor(ScopeTemplates.StarsId);
-        ScopeTextMetrics eramMetrics = EramTextMetrics(EramFontKind.Fdb);
+        ScopeTextMetrics eramMetrics = EramFdbMetrics();
         IReadOnlyDictionary<string, SKPoint> offsets = DataBlockState?.ManualOffsets ?? NoOffsets;
         IReadOnlySet<string> highlighted = DataBlockState?.HighlightedCallsigns ?? NoCallsigns;
         return OrderBubbledLast(
@@ -1644,8 +1672,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     RundownOrigin: ToSkPoint(ClampRundownOrigin(RundownOrigin)),
                     RdbOffset: RdbOffset,
                     SymbolTemplateId: SymbolTemplateId ?? TemplateId,
-                    EramLdbMetrics: EramTextMetrics(EramFontKind.Ldb),
-                    EramRdbMetrics: EramTextMetrics(EramFontKind.Rdb)
+                    EramLdbMetrics: EramTextMetrics(EramFontSizes.Ldb),
+                    EramRdbMetrics: EramTextMetrics(EramFontSizes.Rdb)
                 )
                 {
                     EramTargetAltitudeLimits = EramTargetAltitudeLimits,
@@ -1794,32 +1822,40 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         if (templateId == ScopeTemplates.EramId)
         {
-            return EramTextMetrics(EramFontKind.Fdb);
+            return EramTextMetrics(EramFontSizes.Fdb);
         }
 
         return (RealisticText(templateId) is { } text) ? ScopeTextFonts.StarsMetrics(text.Size) : CompactMetrics(DatablockFontSize());
     }
 
     /// <summary>
-    /// The text metrics ERAM-template text of FONT kind <paramref name="kind"/> lays out with (<see cref="EramKindFontOf"/>):
+    /// The text metrics an FDB lays out with: the FDB size's (<see cref="EramTextMetrics"/>), carrying line 4's at
+    /// <see cref="EramFontSizes.Line4Size"/> when FONT LINE 4 is not 0 (<see cref="ScopeTextMetrics.Line4"/>).
+    /// </summary>
+    private ScopeTextMetrics EramFdbMetrics()
+    {
+        ScopeTextMetrics fdb = EramTextMetrics(EramFontSizes.Fdb);
+        return (EramFontSizes.Line4 == 0) ? fdb : fdb with { Line4 = EramTextMetrics(EramFontSizes.Line4Size) };
+    }
+
+    /// <summary>
+    /// The text metrics ERAM-template text of FONT size <paramref name="size"/> lays out with (<see cref="EramKindFontOf"/>):
     /// CRC's ERAM ladder row at its stepped size when the ERAM text is realistic, else the compact font at its stepped points.
     /// </summary>
-    private ScopeTextMetrics EramTextMetrics(EramFontKind kind)
+    private ScopeTextMetrics EramTextMetrics(int size)
     {
-        int size = EramFontSizes[kind];
         return (RealisticText(ScopeTemplates.EramId) is { } realistic)
             ? ScopeTextFonts.EramMetrics(EramFontSizes.RealisticSize(realistic.Size, size))
             : CompactMetrics(EramFontSizes.CompactPoints(DatablockFontSize(), size));
     }
 
     /// <summary>
-    /// ERAM FONT kind <paramref name="kind"/>'s text: the ladder strike its size steps to from the ERAM text size preference
+    /// ERAM FONT size <paramref name="size"/>'s text: the ladder strike it steps to from the ERAM text size preference
     /// (<see cref="EramFontSizes.RealisticSize"/>) when the ERAM text is realistic, else the points its size steps to from
     /// <see cref="DatablockFontSize"/> (<see cref="EramFontSizes.CompactPoints"/>).
     /// </summary>
-    private EramKindFont EramKindFontOf(EramFontKind kind)
+    private EramKindFont EramKindFontOf(int size)
     {
-        int size = EramFontSizes[kind];
         return (RealisticText(ScopeTemplates.EramId) is { } realistic)
             ? new EramKindFont(ScopeTextFonts.EramStrikePx[EramFontSizes.RealisticSize(realistic.Size, size)], 0f)
             : new EramKindFont(null, EramFontSizes.CompactPoints(DatablockFontSize(), size));

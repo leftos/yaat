@@ -1029,7 +1029,7 @@ How much of a Radar datablock shows: Limited, Partial, Full, or Dwell (Full with
 One laid-out datablock field in Radar: its slot, screen rect, text, color token and field style; `DatablockTemplate` returns one list of them per block, and drawing and hit-testing both read it.
 
 **Font size (ERAM)**:
-The per-kind size CRC's FONT menu steps for ERAM-template blocks (`EramFontSizes`: FDB, LDB, RDB), stepped from the ERAM text size preference under Realistic text and from CHAR under Compact text; size 1 leaves that base.
+The per-kind size CRC's FONT menu steps for ERAM-template blocks (`EramFontSizes`: FDB, LDB, RDB), stepped from the ERAM text size preference under Realistic text and from CHAR under Compact text; size 1 leaves that base. LINE4 (-2 to 0) sizes an FDB's line 4 relative to the FDB size.
 
 **GeoMap**:
 An ERAM display's named set of video maps whose features are grouped into filters; one is shown at a time.

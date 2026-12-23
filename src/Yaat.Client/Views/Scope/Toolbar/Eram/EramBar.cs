@@ -84,7 +84,13 @@ public sealed class EramBar : UserControl
         || (SpinnerOf(type) is not null)
         || (EramDisplayBcgOf(type) is not null)
         || (EramFontKindOf(type) is not null)
-        || (type is EramButtonType.NexradIntensity or EramButtonType.AltitudeLimitsMenu or EramButtonType.CursorSize)
+        || (
+            type
+            is EramButtonType.NexradIntensity
+                or EramButtonType.AltitudeLimitsMenu
+                or EramButtonType.CursorSize
+                or EramButtonType.Fdb4thLineFontSize
+        )
         || (EramRadarFilterOf(type) is not null)
         || (PressIdOf(type) is not null);
 
@@ -234,7 +240,7 @@ public sealed class EramBar : UserControl
 
     /// <summary>
     /// The ERAM FONT kind a FONT button sizes on its own (<see cref="ScopeViewModel.StepEramFontSize"/>), or null for any other
-    /// button; LINE 4 stays unbuilt.
+    /// button; LINE 4 steps on its own (<see cref="ScopeViewModel.StepEramLine4FontSize"/>).
     /// </summary>
     private static EramFontKind? EramFontKindOf(EramButtonType type) =>
         type switch
@@ -450,13 +456,14 @@ public sealed class EramBar : UserControl
         return SettingValueOf(type, viewModel);
     }
 
-    /// <summary>The value ALT LIM, NX LVL and CURSOR's SIZE show; null for any other button.</summary>
+    /// <summary>The value ALT LIM, NX LVL, CURSOR's SIZE and FONT's LINE4 show; null for any other button.</summary>
     private static string? SettingValueOf(EramButtonType type, ScopeViewModel viewModel) =>
         type switch
         {
             EramButtonType.AltitudeLimitsMenu => AltitudeLimitsLabel(viewModel),
             EramButtonType.NexradIntensity => NexradLevelsLabel(viewModel.NexradLevels),
             EramButtonType.CursorSize => viewModel.EramCursorSize.ToString(CultureInfo.InvariantCulture),
+            EramButtonType.Fdb4thLineFontSize => EramFontSizes.Line4Label(viewModel.EramFontSizes.Line4),
             _ => null,
         };
 
@@ -814,14 +821,27 @@ public sealed class EramBar : UserControl
         {
             viewModel.StepSpinner(id, e.Delta);
         }
-        else if (e.Type == EramButtonType.NexradIntensity)
+        else
         {
-            // CRC's NX LVL steps 0 to 3 and does nothing past either end.
-            viewModel.NexradLevels = Math.Clamp(viewModel.NexradLevels + e.Delta, 0, NexradPicture.MaxLevels);
+            StepEramSetting(e.Type, e.Delta, viewModel);
         }
-        else if (e.Type == EramButtonType.CursorSize)
+    }
+
+    // NX LVL, CURSOR's SIZE and FONT's LINE4, each stepped within its own range; any other button does nothing.
+    private static void StepEramSetting(EramButtonType type, int delta, ScopeViewModel viewModel)
+    {
+        switch (type)
         {
-            viewModel.StepEramCursorSize(e.Delta);
+            case EramButtonType.NexradIntensity:
+                // CRC's NX LVL steps 0 to 3 and does nothing past either end.
+                viewModel.NexradLevels = Math.Clamp(viewModel.NexradLevels + delta, 0, NexradPicture.MaxLevels);
+                break;
+            case EramButtonType.CursorSize:
+                viewModel.StepEramCursorSize(delta);
+                break;
+            case EramButtonType.Fdb4thLineFontSize:
+                viewModel.StepEramLine4FontSize(delta);
+                break;
         }
     }
 

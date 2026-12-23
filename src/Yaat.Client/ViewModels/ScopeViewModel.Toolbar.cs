@@ -350,6 +350,20 @@ public sealed partial class ScopeViewModel
         }
     }
 
+    /// <summary>
+    /// Steps CRC's FONT LINE 4 (<see cref="Views.Scope.EramFontSizes.Line4"/>) by <paramref name="steps"/>, held to -2 to 0.
+    /// </summary>
+    /// <param name="steps">How many steps to move it: positive larger, negative smaller.</param>
+    internal void StepEramLine4FontSize(int steps)
+    {
+        int current = EramFontSizes.Line4;
+        int next = Math.Clamp(current + steps, Views.Scope.EramFontSizes.Line4Min, Views.Scope.EramFontSizes.Line4Max);
+        if (next != current)
+        {
+            EramFontSizes = EramFontSizes with { Line4 = next };
+        }
+    }
+
     /// <summary>Moves ERAM's CURSOR SIZE by <paramref name="steps"/>, within 1 and 5; a step past either end stops there, as CRC's.</summary>
     /// <param name="steps">How many sizes to move it: positive larger, negative smaller.</param>
     internal void StepEramCursorSize(int steps) => EramCursorSize = Math.Clamp(EramCursorSize + steps, EramCursor.MinSize, EramCursor.MaxSize);

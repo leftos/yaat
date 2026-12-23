@@ -522,7 +522,7 @@ public enum EramButtonType
     /// <summary>CRC's FONT item OUTAGE; YAAT has no feature behind it yet.</summary>
     OutageFontSize,
 
-    /// <summary>CRC's FONT item LINE4; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's FONT item LINE4: an FDB's line 4 size against the FDB's, -2 to 0 (<see cref="Views.Scope.EramFontSizes.Line4"/>).</summary>
     Fdb4thLineFontSize,
 
     /// <summary>CRC's FONT item PORTAL; YAAT has no feature behind it yet.</summary>
@@ -968,7 +968,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.SelectLdbBrightness
             or EramButtonType.FdbPortalBrightness => true,
             EramButtonType.MapBrightnessMenu or (>= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40) => true,
-            EramButtonType.FdbFontSize or EramButtonType.LdbFontSize or EramButtonType.RdbFontSize => true,
+            EramButtonType.FdbFontSize or EramButtonType.LdbFontSize or EramButtonType.RdbFontSize or EramButtonType.Fdb4thLineFontSize => true,
             EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.SatCommDisplay => true,
             EramButtonType.HistoryFilter => true,

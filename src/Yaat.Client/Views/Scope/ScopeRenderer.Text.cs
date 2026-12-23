@@ -26,13 +26,30 @@ public sealed partial class ScopeRenderer
     {
         if (track.EramLook && (snapshot.EramFonts is { } fonts))
         {
-            EramKindFont text = fonts[kind];
-            return (text.StrikePx is { } px) ? RealisticFont(px) : FontFor(text.Points);
+            return FontOf(fonts[kind]);
         }
 
         return ((track.EramLook ? snapshot.EramStrikePx : snapshot.StarsStrikePx) is { } strikePx)
             ? RealisticFont(strikePx)
             : FontFor(snapshot.FontSize);
+    }
+
+    /// <summary>
+    /// The fonts <paramref name="track"/>'s block draws in: its own FONT kind's (<see cref="FontOf(ScopeTrack, ScopeRenderSnapshot)"/>),
+    /// and for an ERAM-look track's line 4 the line 4 text (<see cref="EramKindFonts.Line4"/>) when the frame carries it.
+    /// </summary>
+    private TrackFonts TrackFontsOf(ScopeTrack track, ScopeRenderSnapshot snapshot)
+    {
+        SKFont text = FontOf(track, snapshot);
+        return (track.EramLook && (snapshot.EramFonts?.Line4 is { } line4)) ? new TrackFonts(text, FontOf(line4)) : new TrackFonts(text, text);
+    }
+
+    private SKFont FontOf(EramKindFont text) => (text.StrikePx is { } px) ? RealisticFont(px) : FontFor(text.Points);
+
+    /// <summary>A block's fonts: <paramref name="Text"/> for every field but line 4's, which draw in <paramref name="Line4"/>.</summary>
+    private readonly record struct TrackFonts(SKFont Text, SKFont Line4)
+    {
+        public SKFont Of(FieldRect field) => field.Slot.IsLine4() ? Line4 : Text;
     }
 
     private SKFont RealisticFont(int strikePx)

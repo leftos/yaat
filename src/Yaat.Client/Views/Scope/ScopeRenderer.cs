@@ -1473,8 +1473,7 @@ public sealed partial class ScopeRenderer : IDisposable
         // Each track's text, its CRR readout and its lens text draw in its owner kind's font (FontOf).
         foreach (ScopeTrack track in snapshot.Frame.Tracks)
         {
-            SKFont font = FontOf(track, snapshot);
-            DrawTrack(canvas, track, font, snapshot.Palette, snapshot.Brightness);
+            DrawTrack(canvas, track, TrackFontsOf(track, snapshot), snapshot.Palette, snapshot.Brightness);
             DrawCrrReadout(canvas, track, FontOf(track, EramFontKind.Rdb, snapshot), snapshot.Brightness);
         }
 
@@ -2020,9 +2019,10 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// Draws <paramref name="track"/>: its symbol at TARGETS, its leader, dwell box and fields at their groups (see
-    /// <see cref="FieldPercent"/>), each lifted by DWELL when the track is dwelled; the selection border never dims.
+    /// <see cref="FieldPercent"/>), each lifted by DWELL when the track is dwelled, line 4 in its own font (<see cref="TrackFonts"/>);
+    /// the selection border never dims.
     /// </summary>
-    private void DrawTrack(SKCanvas canvas, ScopeTrack track, SKFont font, ScopePalette palette, ScopeBrightness brightness)
+    private void DrawTrack(SKCanvas canvas, ScopeTrack track, TrackFonts fonts, ScopePalette palette, ScopeBrightness brightness)
     {
         if (!track.TargetHidden)
         {
@@ -2056,7 +2056,12 @@ public sealed partial class ScopeRenderer : IDisposable
             if (field.Text.Length > 0)
             {
                 int percent = Lifted(track, FieldPercent(field, blockBrightness), brightness.Dwell);
-                DrawField(canvas, field, font, EramOnFreqScaled(track, field, ScopeBrightness.Apply(ColorFor(field.Token, rawBlockColor), percent)));
+                DrawField(
+                    canvas,
+                    field,
+                    fonts.Of(field),
+                    EramOnFreqScaled(track, field, ScopeBrightness.Apply(ColorFor(field.Token, rawBlockColor), percent))
+                );
             }
         }
     }

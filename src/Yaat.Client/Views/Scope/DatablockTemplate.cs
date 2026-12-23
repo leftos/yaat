@@ -9,6 +9,12 @@ namespace Yaat.Client.Views.Scope;
 /// <param name="LineHeight">Baseline-to-baseline spacing.</param>
 public sealed record ScopeTextMetrics(Func<string, float> Measure, float Size, float LineHeight)
 {
+    /// <summary>
+    /// The metrics an ERAM FDB's line 4 (the template line holding a <see cref="ScopeFieldSlotExtensions.IsLine4"/> slot) is
+    /// measured with, at CRC's FONT LINE 4 size; null measures it with these. Its row still advances by <see cref="LineHeight"/>.
+    /// </summary>
+    public ScopeTextMetrics? Line4 { get; init; }
+
     /// <summary>Measures with <paramref name="style"/>.</summary>
     public static ScopeTextMetrics FromStyle(TextStyle style) => new(style.Measure, style.Size, style.LineHeight);
 }
@@ -66,6 +72,9 @@ public static class DatablockTemplate
 
     private readonly record struct LaidLine(IReadOnlyList<FieldRect> Rects, float Right);
 
+    // The text rows of a block: their rects, the rows column 0 skips (a Dwell-only row), the widest right, and the last row's bottom.
+    private readonly record struct LaidRows(List<FieldRect> Rects, List<int> InsertedRows, float Right, float Bottom);
+
     // The block's fields by slot, and whether it is blanked whole (TrackPresentation.BlankedWhole), as the column-0 marks read them.
     private readonly record struct Column0Fields(Dictionary<ScopeFieldSlot, ScopeField> BySlot, bool BlankedWhole);
 
@@ -77,34 +86,12 @@ public static class DatablockTemplate
     public static ScopeBlockLayout Layout(TrackPresentation presentation, ScopeTemplate template, ScopeTextMetrics metrics)
     {
         var bySlot = presentation.Fields.ToDictionary(f => f.Slot);
-        var rects = new List<FieldRect>();
-        var insertedRows = new List<int>();
-        int rows = 0;
-        float top = -metrics.Size;
-        float maxRight = 0f;
-
-        foreach (ScopeTemplateLine line in template.LinesAt(presentation.Level))
-        {
-            List<PlacedField> present = PresentFields(line, bySlot, presentation.BlankedWhole);
-            if ((present.Count == 0) && !line.AlwaysShown)
-            {
-                continue;
-            }
-            if (IsDwellOnly(template, presentation.Level, line))
-            {
-                insertedRows.Add(rows + 1);
-            }
-
-            LaidLine laid = LayLine(template, metrics, present, top);
-            rects.AddRange(laid.Rects);
-            float trailing = ((present.Count > 0) && line.TrailingGapInBounds) ? template.FieldGap : 0f;
-            maxRight = MathF.Max(maxRight, laid.Right + trailing);
-            rows++;
-            top += metrics.LineHeight;
-        }
+        LaidRows laid = LayRows(presentation, template, metrics, bySlot);
+        List<FieldRect> rects = laid.Rects;
+        List<int> insertedRows = laid.InsertedRows;
 
         float pad = template.Padding;
-        var bounds = new SKRect(-pad, -metrics.Size - pad, maxRight + pad, ((rows - 1) * metrics.LineHeight) + pad);
+        var bounds = new SKRect(-pad, -metrics.Size - pad, laid.Right + pad, laid.Bottom + pad);
         if (template.Column0 is not { } marks)
         {
             return new ScopeBlockLayout(bounds, rects, bounds);
@@ -228,6 +215,69 @@ public static class DatablockTemplate
             }
         }
         return present;
+    }
+
+    /// <summary>
+    /// Lays the template's lines for the presentation's level, each row on the <paramref name="metrics"/> row pitch, an ERAM FDB's
+    /// line 4 measured with its own metrics (<see cref="ScopeTextMetrics.Line4"/>, top-aligned in its row, as CRC's
+    /// <c>FdbRenderObject.RenderLine4</c>); the rows end at the last row's top plus that row's own size (CRC <c>GetFieldsSize</c>).
+    /// </summary>
+    private static LaidRows LayRows(
+        TrackPresentation presentation,
+        ScopeTemplate template,
+        ScopeTextMetrics metrics,
+        Dictionary<ScopeFieldSlot, ScopeField> bySlot
+    )
+    {
+        var rects = new List<FieldRect>();
+        var insertedRows = new List<int>();
+        int rows = 0;
+        float top = -metrics.Size;
+        float maxRight = 0f;
+        float lastSize = metrics.Size;
+
+        foreach (ScopeTemplateLine line in template.LinesAt(presentation.Level))
+        {
+            List<PlacedField> present = PresentFields(line, bySlot, presentation.BlankedWhole);
+            if ((present.Count == 0) && !line.AlwaysShown)
+            {
+                continue;
+            }
+            if (IsDwellOnly(template, presentation.Level, line))
+            {
+                insertedRows.Add(rows + 1);
+            }
+
+            ScopeTextMetrics lineMetrics = LineMetricsOf(line, metrics);
+            LaidLine laid = LayLine(template, lineMetrics, present, top);
+            rects.AddRange(laid.Rects);
+            float trailing = ((present.Count > 0) && line.TrailingGapInBounds) ? template.FieldGap : 0f;
+            maxRight = MathF.Max(maxRight, laid.Right + trailing);
+            rows++;
+            top += metrics.LineHeight;
+            lastSize = lineMetrics.Size;
+        }
+
+        // The last row's bottom: (rows - 1) pitches below the first baseline, less what a smaller last row (line 4) gives back.
+        float bottom = ((rows - 1) * metrics.LineHeight) + (lastSize - metrics.Size);
+        return new LaidRows(rects, insertedRows, maxRight, bottom);
+    }
+
+    // The metrics a line measures with: its own line-4 metrics for the line holding the line-4 slots, else the block's.
+    private static ScopeTextMetrics LineMetricsOf(ScopeTemplateLine line, ScopeTextMetrics metrics) =>
+        ((metrics.Line4 is { } line4) && HoldsLine4(line)) ? line4 : metrics;
+
+    // Whether the line holds a line-4 slot; an index loop, so the per-frame layout allocates no enumerator or closure.
+    private static bool HoldsLine4(ScopeTemplateLine line)
+    {
+        for (int i = 0; i < line.Slots.Count; i++)
+        {
+            if (line.Slots[i].Slot.IsLine4())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static LaidLine LayLine(ScopeTemplate template, ScopeTextMetrics metrics, List<PlacedField> fields, float top)

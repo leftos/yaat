@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.ViewModels;
 
@@ -27,6 +29,11 @@ public readonly record struct EramKindFont(int? StrikePx, float Points);
 /// <param name="Rdb">The range data blocks' text.</param>
 public sealed record EramKindFonts(EramKindFont Fdb, EramKindFont Ldb, EramKindFont Rdb)
 {
+    /// <summary>
+    /// An FDB's line 4 text, at <see cref="EramFontSizes.Line4Size"/>; null draws line 4 in <see cref="Fdb"/>'s text.
+    /// </summary>
+    public EramKindFont? Line4 { get; init; }
+
     /// <summary>The text of <paramref name="kind"/>.</summary>
     public EramKindFont this[EramFontKind kind] =>
         kind switch
@@ -41,7 +48,8 @@ public sealed record EramKindFonts(EramKindFont Fdb, EramKindFont Ldb, EramKindF
 /// CRC's ERAM FONT sizes (CRC <c>EramDisplaySettings</c> and <c>FontSizeExtensions</c>): FDB 1 to 5, LDB 1 to 5 and RDB 1 to 3,
 /// each 1 by default. Each size steps from the Scope's ERAM text base: realistic text one ladder index a step from the ERAM text
 /// size preference (<see cref="RealisticSize"/>), compact text 2 pt a step from CHAR (<see cref="CompactPoints"/>), so the
-/// defaults draw the text the base alone draws. One set per Scope, kept in pref sets.
+/// defaults draw the text the base alone draws. CRC's FONT LINE 4 (<see cref="Line4"/>) sizes an FDB's line 4 relative to the
+/// FDB size. One set per Scope, kept in pref sets.
 /// </summary>
 /// <param name="Fdb">The FDB size, 1 to 5.</param>
 /// <param name="Ldb">The LDB size, 1 to 5.</param>
@@ -54,6 +62,12 @@ public sealed record EramFontSizes(int Fdb, int Ldb, int Rdb)
     /// <summary>Every kind's size by default.</summary>
     public const int DefaultSize = 1;
 
+    /// <summary>The smallest FONT LINE 4 (<see cref="Line4"/>).</summary>
+    public const int Line4Min = -2;
+
+    /// <summary>The largest FONT LINE 4 (<see cref="Line4"/>), and its default.</summary>
+    public const int Line4Max = 0;
+
     /// <summary>The points one size adds to compact text.</summary>
     public const float CompactStepPoints = 2f;
 
@@ -62,6 +76,19 @@ public sealed record EramFontSizes(int Fdb, int Ldb, int Rdb)
 
     /// <summary>The largest size of <paramref name="kind"/>: 3 for RDB, 5 for FDB and LDB.</summary>
     public static int MaxOf(EramFontKind kind) => (kind == EramFontKind.Rdb) ? 3 : 5;
+
+    /// <summary>
+    /// CRC's FONT LINE 4: an FDB's line 4 size relative to <see cref="Fdb"/>, -2 to 0, 0 by default (CRC <c>Style</c>: line 4
+    /// draws at FDB + LINE 4). A set saved without it reads 0.
+    /// </summary>
+    public int Line4 { get; init; }
+
+    /// <summary>The size an FDB's line 4 draws at: <see cref="Fdb"/> + <see cref="Line4"/>, held at 0 as CRC holds it.</summary>
+    [JsonIgnore]
+    public int Line4Size => Math.Max(0, Fdb + Line4);
+
+    /// <summary>FONT LINE 4's value as CRC's button shows it: <c>=</c> at 0, else the signed step (<c>-1</c>, <c>-2</c>).</summary>
+    public static string Line4Label(int line4) => (line4 == 0) ? "=" : line4.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The size of <paramref name="kind"/>.</summary>
     public int this[EramFontKind kind] =>
@@ -102,7 +129,8 @@ public sealed record EramFontSizes(int Fdb, int Ldb, int Rdb)
         Math.Clamp(charSize + (CompactStepPoints * (size - 1)), ScopeDbSettings.MinCharSize, ScopeDbSettings.MaxCharSize);
 
     /// <summary>Whether every size is within its kind's range.</summary>
-    public bool IsInRange() => InRange(Fdb, EramFontKind.Fdb) && InRange(Ldb, EramFontKind.Ldb) && InRange(Rdb, EramFontKind.Rdb);
+    public bool IsInRange() =>
+        InRange(Fdb, EramFontKind.Fdb) && InRange(Ldb, EramFontKind.Ldb) && InRange(Rdb, EramFontKind.Rdb) && (Line4 is >= Line4Min and <= Line4Max);
 
     /// <summary>The sizes as a pref set saves them: null at the defaults, so the file leaves them out.</summary>
     public EramFontSizes? ToSaved() => Equals(Default) ? null : this;
@@ -129,11 +157,13 @@ public sealed record EramFontSizes(int Fdb, int Ldb, int Rdb)
         }
 
         log.LogWarning(
-            "Pref set {Set}: ERAM font sizes FDB {Fdb}, LDB {Ldb}, RDB {Rdb} are out of range (FDB, LDB 1-5; RDB 1-3); keeping {Current}",
+            "Pref set {Set}: ERAM font sizes FDB {Fdb}, LDB {Ldb}, RDB {Rdb}, LINE4 {Line4} are out of range "
+                + "(FDB, LDB 1-5; RDB 1-3; LINE4 -2-0); keeping {Current}",
             setName ?? "(saved state)",
             saved.Fdb,
             saved.Ldb,
             saved.Rdb,
+            saved.Line4,
             current
         );
         return current;

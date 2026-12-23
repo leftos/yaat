@@ -750,6 +750,34 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task FontLine4_ReadsEquals_LeftStepsItDownToMinusTwo_MiddleBackToEquals_StoppingAtItsLimits()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.FontSizeMenu);
+        Assert.True(EramButtonType.Fdb4thLineFontSize.IsBuilt());
+        Assert.Equal(("LINE4", "="), LinesOf(scope, EramButtonType.Fdb4thLineFontSize));
+
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Middle);
+        Assert.Equal(0, scope.Scope.EramFontSizes.Line4);
+
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Left);
+        Assert.Equal(-1, scope.Scope.EramFontSizes.Line4);
+        Assert.Equal(("LINE4", "-1"), LinesOf(scope, EramButtonType.Fdb4thLineFontSize));
+
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Left);
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Left);
+        Assert.Equal(-2, scope.Scope.EramFontSizes.Line4);
+        Assert.Equal(("LINE4", "-2"), LinesOf(scope, EramButtonType.Fdb4thLineFontSize));
+        Assert.Equal(EramFontSizes.Default with { Line4 = -2 }, scope.Scope.EramFontSizes);
+
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Middle);
+        scope.Click(EramButtonType.Fdb4thLineFontSize, MouseButton.Middle);
+
+        Assert.Equal(EramFontSizes.Default, scope.Scope.EramFontSizes);
+        Assert.Equal(("LINE4", "="), LinesOf(scope, EramButtonType.Fdb4thLineFontSize));
+    }
+
+    [AvaloniaFact]
     public async Task ViewsConflictAlert_OpensTheCaView()
     {
         await using Opened scope = await OpenAsync();
