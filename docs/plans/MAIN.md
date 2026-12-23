@@ -158,8 +158,8 @@
 
 ## Controller-AI coaching
 
-- [ ] YAAT-1246 Explore codifying coaching session 1's ground lessons into GroundBrain decisions
-- [ ] YAAT-2675 AI Ground: re-check an issued push before it starts, and let a new PUSH replace a pending one
+- [ ] YAAT-1246 Explore codifying coaching session 1's ground lessons into GroundBrain decisions · ships when ready
+- [ ] YAAT-2675 AI Ground: re-check an issued push before it starts, and let a new PUSH replace a pending one · ships when ready
 - [ ] YAAT-3022 Work the open rows of the SFO local-technique study
   - [ ] YAAT-3023 Fly or refuse an EXIT given on the runway-exit hand-off tick, never acknowledge and drop it
   - [ ] YAAT-3024 Say unable to an EXIT naming nothing ahead instead of acknowledging and dropping it (SFO EXIT 1R on final)
@@ -195,15 +195,15 @@
   - [ ] YAAT-3060 Coach a ready departure kept waiting behind a lower-priority transmission (launch, load, cross, clear)
   - [ ] YAAT-3061 Score departure transfers before the runway end or before 1 NM under tower-applied visual
   - [ ] YAAT-3062 Score simultaneous departures from parallels under 2,500 ft apart (7110.65 5-8-3)
-  - [ ] YAAT-3063 Give the Tower brain a per-tick action priority and a transmission scheduler
-  - [ ] YAAT-3064 Add SFO's departure cut-offs, stagger and release points to KSFO.json and the Tower brain CTO gates
-  - [ ] YAAT-3065 Model time of day and SFO's night line-up-and-wait intersection rules (SOP 4-4.j)
-  - [ ] YAAT-3066 Add SFO's go-around table and the no-S-turns-on-final rule to KSFO.json
-  - [ ] YAAT-3067 Add SFO's SOP 4-8 runway/taxiway restrictions and crossing limits to KSFO.json with advisories
-  - [ ] YAAT-3068 Add SFO's runway 28 departure corridor and Bayshore transition holds to KSFO.json
-  - [ ] YAAT-3069 Add the Tower brain runway rules from the SFO Local study (exits, clear of runway, stacking, bailouts)
-  - [ ] YAAT-3070 Add the Tower brain departure rules from the SFO Local study (intersecting traffic, LUAW, intersections, SIDs)
-  - [ ] YAAT-3071 Add the Tower brain VFR and helicopter rules from the SFO Local study
+  - [ ] YAAT-3063 Give the Tower brain a per-tick action priority and a transmission scheduler · ships when ready
+  - [ ] YAAT-3064 Add SFO's departure cut-offs, stagger and release points to KSFO.json and the Tower brain CTO gates · ships when ready
+  - [ ] YAAT-3065 Model time of day and SFO's night line-up-and-wait intersection rules (SOP 4-4.j) · ships when ready
+  - [ ] YAAT-3066 Add SFO's go-around table and the no-S-turns-on-final rule to KSFO.json · ships when ready
+  - [ ] YAAT-3067 Add SFO's SOP 4-8 runway/taxiway restrictions and crossing limits to KSFO.json with advisories · ships when ready
+  - [ ] YAAT-3068 Add SFO's runway 28 departure corridor and Bayshore transition holds to KSFO.json · ships when ready
+  - [ ] YAAT-3069 Add the Tower brain runway rules from the SFO Local study (exits, clear of runway, stacking, bailouts) · ships when ready
+  - [ ] YAAT-3070 Add the Tower brain departure rules from the SFO Local study (intersecting traffic, LUAW, intersections, SIDs) · ships when ready
+  - [ ] YAAT-3071 Add the Tower brain VFR and helicopter rules from the SFO Local study · ships when ready
   - [ ] YAAT-3072 Add the remaining SFO Local facts to KSFO.json (quick look, SHAKE/PLAZA, Local Assist)
   - [ ] YAAT-3073 Add Fullers Point (Point San Bruno) to the ZOA SFO landmark fixes
   - [ ] YAAT-3074 Add highway geometry (US-101 first) from a freely licensed source
@@ -213,14 +213,9 @@
   - [ ] YAAT-3078 Correct the doc drift the SFO Local study found
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
-- [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop
-- [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible
-- [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands
-- [ ] YAAT-1449 Report SMAX in the coaching tools as maximum forward speed, not a plain assigned speed
-- [ ] YAAT-3725 Make the altitude-only go-around reachable from a typed GA command
-- [ ] YAAT-3726 A ceiling below the missed-approach trigger completes the go-around before the MAP
-- [ ] YAAT-3727 Fly S-turns given while intercepting the final course outside the FAF and rejoin the intercept
-- [ ] YAAT-3728 Sequence the fixes an approach resume skips so AT-fix blocks fire and held altitudes release
+- [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
+- [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
+- [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
 
 ## Runway exits and landing rollout
 
@@ -245,7 +240,7 @@
 - [ ] YAAT-3577 A rollout TAXI V on a LAHSO-held forced rollout is dropped after CROSS: no 28R exit joins its stored route
 - [ ] YAAT-1949 CANCLAND during a LAHSO rollout clears the target but the landing still stops at the point
 - [ ] YAAT-2194 Clear an arrival's landing clearance once it has landed
-- [ ] YAAT-666 Let controller-AI rules and PilotResponder see a TAXI stored on the landing rollout
+- [ ] YAAT-666 Let controller-AI rules and PilotResponder see a TAXI stored on the landing rollout · ships when ready
 - [ ] YAAT-694 Clear a finished departure taxi route so rollout HS, CROSS and GIVEWAY don't act on it
 - [ ] YAAT-870 Keep a rollout exit expedite only when its EXP came from the exit
 
@@ -368,7 +363,7 @@
 ## Solo training: simulated controllers and call-ups
 
 ### 1 Defects (10/24 done)
-- [ ] YAAT-3376 Time HandoffUnacceptedRule's deadline for a non-student pair from the 5 s auto-accept, not the room delay
+- [ ] YAAT-3376 Time HandoffUnacceptedRule's deadline for a non-student pair from the 5 s auto-accept, not the room delay · ships when ready
 - [ ] YAAT-3020 Solo voices a preset timer's message as a pilot called TIMER
 - [ ] YAAT-337 Solo release auto-takeoff depends on the release request object surviving the jitter window
 - [ ] YAAT-1179 Spawn-on-final arrivals check in with tower at 20 nm; hold the call until 15-10 nm
@@ -385,10 +380,10 @@
 
 ### 2 Refinements and rulings (9/38 done)
 - [ ] YAAT-26 Pilot AI solo training Wave 2: M11.2 pilot-initiated requests
-- [ ] YAAT-1182 Simulate ground and local control below a solo radar student
+- [ ] YAAT-1182 Simulate ground and local control below a solo radar student · ships when ready
 - [ ] YAAT-1241 Solo: some pilots push off a non-movement ramp on their own and call for taxi
-- [ ] YAAT-691 Hold an AI push for traffic taxiing into the same alley
-- [ ] YAAT-695 Let AI Ground push sibling-lane stands together and resolve a pusher/taxiing standoff
+- [ ] YAAT-691 Hold an AI push for traffic taxiing into the same alley · ships when ready
+- [ ] YAAT-695 Let AI Ground push sibling-lane stands together and resolve a pusher/taxiing standoff · ships when ready
 - [ ] YAAT-1222 Solo refuses TAXIAUTO: the student issues the taxi route
 - [ ] YAAT-2238 Decide what a taxiway spawn asking for parking does at a layout with no parking
 - [ ] YAAT-2287 Solo: an IFR arrival told to expect an approach but never cleared queries the clearance near final or the IAF
@@ -540,7 +535,7 @@
 ### 2 Refinements and rulings (10/30 done)
 - [ ] YAAT-1977 Read back TAXI E, CROSS 1L at the LAHSO hold as one clearance, not a hold-short then a crossing
 - [ ] YAAT-692 Crew on a push-back stand answers a TAXI with 'unable, need a push first'
-- [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground
+- [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
 - [ ] YAAT-751 Name the intersection in the ready call at an intersection departure bar
 - [ ] YAAT-1285 Name the intersection in TAXIAUTO's response when the route ends at a non-full-length bar
 - [ ] YAAT-1855 Answer an arrival's request for lower with expect-lower, request-from-facility and unable
@@ -676,7 +671,7 @@
 
 ### No milestone
 - [ ] YAAT-648 Withhold a STARS-to-STARS auto-accept only on what the STARS display shows, not ERAM coverage
-- [ ] YAAT-654 Count a CRC-staffed ERAM center as attended for auto-accept and the unaccepted-handoff anomaly
+- [ ] YAAT-654 Count a CRC-staffed ERAM center as attended for auto-accept and the unaccepted-handoff anomaly · ships when ready
 - [ ] YAAT-959 Let Point out resolve the same position codes as handoff
 - [ ] YAAT-3258 Check whether parking a ghost datablock lets the airport auto-track re-acquire a departure
 - [ ] YAAT-3200 Decide whether a handoff ends a pending pointout
@@ -755,7 +750,10 @@
 - [ ] YAAT-2846 A JRADI or JAWY whose intercept never comes holds its chain forever with no notice to the RPO
 - [ ] YAAT-3706 Model charted and exception holding speeds (210 icon, charted maxima, 310 climb-in-hold)
 - [ ] YAAT-3759 Fold GA with an altitude on the leading-WAIT and transparent-head routes
+- [ ] YAAT-3726 A ceiling below the missed-approach trigger completes the go-around before the MAP
 - [ ] YAAT-3778 Scale InterceptCoursePhase's capture lead with the intercept angle
+- [ ] YAAT-3727 Fly S-turns given while intercepting the final course outside the FAF and rejoin the intercept
+- [ ] YAAT-3728 Sequence the fixes an approach resume skips so AT-fix blocks fire and held altitudes release
 - [ ] YAAT-3782 Name the runway landed on after a sidestep past the FAF sample in the landing report
 - [ ] YAAT-3784 Sample the approach grade at the cleared procedure's FAF, not the runway table's
 - [ ] YAAT-3979 DF leg after a missed-approach CA sequences its fix abeam 0.8 NM early while still turning (KGRI ILS 35, GRI)
@@ -870,6 +868,7 @@
 - [ ] YAAT-2962 A chained global squawk after a phase-starting block never fires
 - [ ] YAAT-3707 PA beside EF or CLAND in the pattern is dropped but still read back
 - [ ] YAAT-3777 Check that CTO, DCT SUNOL folds when the filed route continues past SUNOL
+- [ ] YAAT-3725 Make the altitude-only go-around reachable from a typed GA command
 
 ## Taxi routing and airport layouts
 
@@ -1277,7 +1276,7 @@
 - [ ] YAAT-1197 Simulated tower: remaining separation rules and crossing approvals
 - [ ] YAAT-1426 Score an intersection departure whose CTO did not state the intersection (7110.65 3-9-10.b)
 - [ ] YAAT-1427 Refuse an intersection departure when the type's takeoff distance exceeds the length remaining
-- [ ] YAAT-1370 Release the controller-AI runway crossing gate once airborne traffic has passed the crossing point
+- [ ] YAAT-1370 Release the controller-AI runway crossing gate once airborne traffic has passed the crossing point · ships when ready
 - [ ] YAAT-1482 Score LUAW/landing conflicts against the safety-logic state at clearance time
 - [ ] YAAT-3140 Grade a direct-to-the-IF approach clearance against 4-8-1.h.2
 - [ ] YAAT-3436 ASDE-X TAXIWAY LANDING alert: mark it go-around as 7110.65 3-6-4.b requires, if CRC does
@@ -1329,9 +1328,16 @@
 
 ## Programmes
 
-- [ ] YAAT-25 Controller AI v1 (radio model first)
-  - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences
-  - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure
+- [ ] YAAT-25 Controller AI v1 (radio model first) · ships when ready
+  - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
+  - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
+  - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
+  - [ ] YAAT-4109 Controller AI: build the coordination bus between AI positions (party line, hand-offs, point-outs) · ships when ready
+  - [ ] YAAT-4110 Controller AI CA2: build the Tower/Local brain (CTO, CLAND, LUAW core) headless · ships when ready
+  - [ ] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
+  - [ ] YAAT-4112 Controller AI CA3: attach the AI to a live room behind the Yaat:ControllerAi:Enabled gate (internal-only) · ships when ready
+  - [ ] YAAT-4113 Controller AI CA5: build the Approach/Terminal brain headless · ships when ready
+  - [ ] YAAT-4114 Controller AI CA6: build the Center/Enroute brain headless · ships when ready
 
 ## Taxi navigator: speed, braking and turns
 
@@ -1583,7 +1589,7 @@
 
 ### 1 Defects (11/38 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
-- [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
+- [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's · ships when ready
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
 - [ ] YAAT-474 Read a recording's bundled layout by airport id ignoring case
 - [ ] YAAT-653 Reconstruction from a mid-lineup restore never starts the cleared aircraft's takeoff roll (S2-OAK-4, N152SP)
@@ -1870,6 +1876,7 @@
 - [ ] YAAT-3636 Attach errors an async void UI handler throws after a tool answered
 - [ ] YAAT-3637 Refuse a real-mode click_point whose point is over another app's window
 - [ ] YAAT-3639 Keep an app stop_process could not kill in the session record
+- [ ] YAAT-1449 Report SMAX in the coaching tools as maximum forward speed, not a plain assigned speed
 - [ ] YAAT-3641 Prune old client-driver keeper logs
 - [ ] YAAT-3661 Client-driver lock: a claim whose driver died mid-takeover still reads as closing
 - [ ] YAAT-3666 Client-driver keeper: check and delete an ended session's record in one guard run
@@ -1958,17 +1965,17 @@
 
 ### 2 Refinements and rulings (0/0 done)
 
-### 3 Hygiene and tests (2/17 done)
+### 3 Hygiene and tests (3/17 done)
 - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
 - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-2177 Fix the dotnet format style findings in untouched test files (IDE0008, IDE0044, IDE0060)
-- [ ] YAAT-2262 Reject NaN and Infinity in SoakRunner's --sim-hours and --sim-rate-limit
+- [ ] YAAT-2262 Reject NaN and Infinity in SoakRunner's --sim-hours and --sim-rate-limit · ships when ready
 - [ ] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky)
 - [ ] YAAT-985 Run the desktop-gated UI tests the routed builder skips before a landing counts as green
-- [ ] YAAT-1478 Count soak completions per episode instead of reading the debrief's 500-record removal list
+- [ ] YAAT-1478 Count soak completions per episode instead of reading the debrief's 500-record removal list · ships when ready
 - [ ] YAAT-1967 Keep LM-Kit from raising the client and its UI test host to High priority
 - [ ] YAAT-2038 Tag the four all-layout sweeps Nightly (trim T1, owner's call)
 - [ ] YAAT-290 Run the tools/tests Python suite in CI
@@ -1986,7 +1993,6 @@
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
 - [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
   - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-    - [ ] YAAT-4095 Sim Phases/Ground: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
     - [ ] YAAT-4096 Sim Phases (rest): convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
     - [ ] YAAT-4097 Sim Data/Airport: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
     - [ ] YAAT-4098 Sim Data (rest): convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
@@ -2087,6 +2093,7 @@
 - [ ] YAAT-3983 Add the textual ODPs to the docs map and their terms (ODP, VCOA, HA, EFC, MEA/MCA) to the glossary
 - [ ] YAAT-4067 List CRC's ERAM docs in the docs index's docs/crc entry
 - [ ] YAAT-4071 Define wedge, stop ring and outline floor in the glossary
+- [ ] YAAT-4115 Call refresh_odps.py and SoakRunner the routed way in docs, skills and briefs
 
 ## GuideCapture, release and Discord tooling
 
@@ -2164,8 +2171,10 @@
 - [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
+- [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
-- [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704
+- [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
+- [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4108, YAAT-4109, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246
 - [controller-ai/coaching/sessions/001-2026-10-25-s1-oak-2-3-4.md](controller-ai/coaching/sessions/001-2026-10-25-s1-oak-2-3-4.md) — YAAT-1240, YAAT-1242, YAAT-1243, YAAT-1246
