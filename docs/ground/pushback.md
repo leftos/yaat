@@ -153,9 +153,9 @@ SFO C9 `PUSHM $5A $5B` takes the fallback, since `PUSH $5B` comes no closer than
 
 **Plan-time sweep (faced goals only).**
 
-`TugRequest.ParkedNeighbours` is every `IsParkedOrHeld` aircraft within 400 ft of the start pose, excluding the subject and any neighbour already inside the 0.5 ft slack at the start (that one is `OverlapRefusal`'s own message).
+`TugRequest.ParkedNeighbours` is every `Rests` aircraft within 400 ft of the start pose, excluding the subject and any neighbour already inside the 0.5 ft slack at the start (that one is `OverlapRefusal`'s own message).
 
-It is built by `TugParkedNeighbours.Build` over `NeighbourCandidate`s — the server maps its `AircraftState`s, the client's preview its `AircraftModel`s, both through `GroundConflictDetector.IsParkedOrHeld`'s plain-input overload; `TugParkedNeighbours.RangeFt` = 400 ft is a search radius covering the 2,000 ft goal reach's neighbouring stands, not an aviation figure.
+It is built by `TugParkedNeighbours.Build` over `NeighbourCandidate`s — the server maps its `AircraftState`s, the client's preview its `AircraftModel`s, both through `GroundConflictDetector.Rests`'s plain-input overload; `TugParkedNeighbours.RangeFt` = 400 ft is a search radius covering the 2,000 ft goal reach's neighbouring stands, not an aviation figure.
 
 `TugRequest.DistantNeighbours` is the rest of them, `TugParkedNeighbours.BuildDistant`: the parked or held aircraft beyond that radius. They have no say in the first choice between a goal's templates; the path kept is judged against those within reach of it (`TugParkedNeighbours.IsWithinReachOfPath`), and a goal planned again past an aircraft in its way is planned around them too.
 
@@ -581,11 +581,11 @@ A `TAXI`, `TAXIAUTO` or `RTAXI` off a `PushBack` stand whose first turn an aircr
 
 The aircraft then waits (`TaxiingPhase.WaitsOnStand`, `StandWaitFor`, both snapshotted on `TaxiingPhaseDto` and omitted at their defaults): it stays nose-in at 0 kt, keeps `Ground.ParkingSpot`, and `TaxiingPhase.OnTick` only keeps its navigator set up.
 
-`GroundConflictDetector.HoldAircraftWaitingOnStand` (`GroundConflictDetector.StandWait.cs`) runs at the top of `ApplySpeedLimits`, after the per-pass reset. It judges the turn again each pass against every aircraft that can keep the wait (`KeepsStandWait`): one still on its stand, parked or held, holding after its push, under a tug, and the aircraft waited for, whatever it is doing; one taxiing past does not count.
+`GroundConflictDetector.JudgeStandWaits` (`GroundConflictDetector.StandWait.cs`, called by `HoldAircraftWaitingOnStands`) runs at the top of `ApplySpeedLimits`, after the per-pass reset. It judges the turn again each pass against every aircraft that can keep the wait (`KeepsStandWait`): one still on its stand, parked or held, holding after its push, under a tug, and the aircraft waited for, whatever it is doing; one taxiing past does not count.
 
 While one would stop the turn, the aircraft is held at 0 with the reason "waits on the stand" and that aircraft as its yield target. The wait outlasts the blocker's own push and ends on the first pass when none would stop the turn, or on a `BREAK` given with no hold on it; `EndStandWait` clears the parking spot and the aircraft taxis under the ordinary rules. Under a `HOLD` or `GIVEWAY` it keeps the wait, on its gate and pushable, until released, also after the blocker has left; it then taxis on `RES`. A `BREAK` under the hold is spent on it: it is refused (`GroundCommandHandler.BreakRefusedWhileHeldOnStand`, with the `RES` refusal's text, or "Unable, holding; RES to taxi" once nothing blocks the turn) and arms no conflict break; a `HOLD` or `GIVEWAY` given to a waiting aircraft also spends a `BREAK` given before it (`SpendBreakOnStandHold`, at dispatch), so a later `RES` releases only the hold, whatever the order and timing. To make it go now: `RES`, then `BREAK`.
 
-`StandPresence.IsStillOnStand` (`AtParkingPhase`, or a `TaxiingPhase` with `WaitsOnStand`) is the one predicate by which a waiting aircraft is parked to everyone else: `GroundConflictDetector.Classify` reads it Stationary with no direction, `IsParkedOrHeld`, the forced-tow exemption and `NeighbourCandidate.From` (the phase name others see is At Parking) treat it as parked, `ArrivalParkingPicker` does not offer its gate, and `ParkedStandDeparture.Of` still reads its stand.
+`StandPresence.IsStillOnStand` (`AtParkingPhase`, or a `TaxiingPhase` with `WaitsOnStand`) is the one predicate by which a waiting aircraft is parked to everyone else: `GroundConflictDetector.Classify` reads it Stationary with no direction, `Rests`, the forced-tow exemption and `NeighbourCandidate.From` (the phase name others see is At Parking) treat it as parked, `ArrivalParkingPicker` does not offer its gate, and `ParkedStandDeparture.Of` still reads its stand.
 
 Two aircraft waiting for each other is possible only when each blocks the other's turn; a push of either ends it.
 
@@ -602,7 +602,7 @@ The pilot's clause for a blocked turn is `CommandResult.PilotRemark` (`GroundCom
 
 A push that must wait for an aircraft in its alley waits on the stand instead of starting and stopping part-way. The phase stays `PushbackPhase` (the client's menu gates key on the name); `StandPresence.PushWaitsOnStand` is true while the stand push-off has not moved the aircraft and it is at rest, and `StandPresence.PushWaitsOnStandForAircraft` while it also has a wait list.
 
-To every other aircraft it is a parked one at its stand (`PhaseNameSeenByOthers`, `TargetSpeedSeenByOthers`, `IsParkedOrHeld`, `Classify`, `IsParkedAtStandOrAfterPush`), and its stand stays its own until it moves. `StandPresence.IsStillOnStand` is unchanged: the command-side readers that count a waiting push as on its stand add `PushWaitsOnStand` explicitly.
+To every other aircraft it is a parked one at its stand (`PhaseNameSeenByOthers`, `TargetSpeedSeenByOthers`, `Rests`, `Classify`, `IsParkedAtStandOrAfterPush`), and its stand stays its own until it moves. `StandPresence.IsStillOnStand` is unchanged: the command-side readers that count a waiting push as on its stand add `PushWaitsOnStand` explicitly.
 
 `GroundConflictDetector.PushStandWait.cs` (`JudgePushStandWaits`, `PushStandWaitsFor`) runs right after the taxi wait in `HoldAircraftWaitingOnStands`; both waits judge the state at the start of the pass.
 
@@ -654,7 +654,7 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
 
   Against it, while it is still at its stand, `TugNeighbourSweep.AnchorFt` lowers the row-clearance term of the floor to `TugMovePlanner.TightPassBufferFt` (10 ft) when that is the smaller, so the floor is 9.5 ft; against every other aircraft the floor is the usual one. The planner and the detector build the term in that one place, so a push accepted past an aircraft is not stopped by it.
 
-  The outline rule is for a neighbour that is parked or held (`IsParkedOrHeld`): once the neighbour is given a `TAXI` it is a mover, the outline rule and the tight floor end for it, and the moving-pair rules (`RequiredLateralClearanceFt`, 25 ft) judge the tow against it.
+  The outline rule is for a neighbour that is parked or held (`Rests`): once the neighbour is given a `TAXI` it is a mover, the outline rule and the tight floor end for it, and the moving-pair rules (`RequiredLateralClearanceFt`, 25 ft) judge the tow against it.
 - **Stop.** The sweep covers the whole **continuing run** of the tow — the rest of this move plus every queued move up to the first reversal (`GroundConflictDetector.TugRunContinuation`; a reversal is a full stop and a change of kind, so nothing past it needs braking for yet) — so a neighbour that a *later* move of a continuous tow would foul is seen one braking distance out, not at the move boundary with 5 kt on.
 
   The point where the swept clearance crosses the floor is interpolated between the last clear and first fouled samples.

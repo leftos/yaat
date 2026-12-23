@@ -763,42 +763,9 @@ public static partial class GroundConflictDetector
             return (MovementState.Stationary, null);
         }
 
-        string? phaseName = ac.Phases?.CurrentPhase?.Name;
+        bool underTug = IsUnderTug(ac);
 
-        // An aircraft on a tug (push or pull) is never Stationary, at whatever speed: the move is running and only
-        // a limit is holding it. Physics nulls Targets.TargetSpeed the moment IAS reaches a zero limit, so the
-        // rest-based gates below would call a tug move stopped by the outline rule Stationary on the very next
-        // pass; the pair then drops out of resolution, no limit is issued, the tug accelerates for one sub-tick,
-        // and the aircraft inches into whatever it was stopped for at about 0.2 ft/s. A push never hit this —
-        // Ground.PushbackTrueHeading classifies it Pushing below whatever its speed — but a pull clears that
-        // heading and so fell through to the rest gates. Same shape as #407 and #409 below: a phase that is
-        // actively driving the aircraft is a mover, not an obstacle. A controller hold (IsImmobile) is different
-        // and still counts: PushbackPhase.OnTick brakes the tow to a stop at the towbar rate and returns while it
-        // is in force, so a held tug move is a mover until it is at rest and a passable obstacle after that.
-        bool underTug = ac.Phases?.CurrentPhase is PushbackPhase { Status: Phases.PhaseStatus.Active };
-
-        // A stationary-named phase only counts as Stationary while the aircraft is
-        // actually at rest. LineUpPhase ("LiningUp") in particular actively drives the
-        // aircraft from the hold-short onto the runway centerline — classifying it as
-        // parked put a lining-up/LUAW pair into the no-op Stationary bucket, and the
-        // lining-up aircraft drove straight through the one holding in position
-        // (issue #409). Same shape as the held-but-moving gate below (#407).
-        if (!underTug && IsStationaryPhase(phaseName) && IsAtRest(ac))
-        {
-            return (MovementState.Stationary, null);
-        }
-
-        // Controller-held aircraft (HOLDPOSITION or GIVEWAY) are functionally parked
-        // until released — they won't move until the resume condition fires
-        // (FlightPhysics.UpdateGiveWayResume for GIVEWAY geometry, or operator RES
-        // for either). Treat them as Stationary so other aircraft can pass laterally
-        // beside them when wingspan clearance allows. Without this, a held aircraft
-        // on a taxiway would block every passing aircraft via closing-proximity.
-        // Only while actually near-stationary, though: during the deceleration window
-        // (or any state that leaves a held aircraft rolling) it must keep participating
-        // as a mover, or a held head-on pair drops out of resolution entirely and the
-        // aircraft drive through each other (issue #407).
-        if ((ac.Ground.IsImmobile) && IsAtRest(ac))
+        if (RestsForClassify(ac, underTug))
         {
             return (MovementState.Stationary, null);
         }
@@ -813,16 +780,62 @@ public static partial class GroundConflictDetector
             return (MovementState.Taxiing, ac.TrueHeading.Degrees);
         }
 
-        // A stopped aircraft with no route is an obstacle — unless it is commanding forward speed, or is on a
-        // tug, in which case it is a mover that a conflict pin is holding at zero this instant, and it keeps its
-        // heading-based closing direction so the pin survives the next sub-tick.
-        if (!underTug && (ac.GroundSpeed <= 0) && !(ac.Targets.TargetSpeed > 0))
+        if (RestsWithNoRoute(ac, underTug))
         {
             return (MovementState.Stationary, null);
         }
 
         return (MovementState.Untracked, ac.TrueHeading.Degrees);
     }
+
+    /// <summary>
+    /// An aircraft on a tug (push or pull) is never Stationary, at whatever speed: the move is running and only
+    /// a limit is holding it. Physics nulls Targets.TargetSpeed the moment IAS reaches a zero limit, so
+    /// Classify's rest gates (RestsForClassify, RestsWithNoRoute) would call a tug move stopped by the outline rule Stationary on the very next
+    /// pass; the pair then drops out of resolution, no limit is issued, the tug accelerates for one sub-tick,
+    /// and the aircraft inches into whatever it was stopped for at about 0.2 ft/s. A push never hit this —
+    /// Classify's Ground.PushbackTrueHeading check calls it Pushing whatever its speed — but a pull clears that
+    /// heading and so fell through to the rest gates. Same shape as #407 and #409 in RestsForClassify: a phase that is
+    /// actively driving the aircraft is a mover, not an obstacle. A controller hold (IsImmobile) is different
+    /// and still counts: PushbackPhase.OnTick brakes the tow to a stop at the towbar rate and returns while it
+    /// is in force, so a held tug move is a mover until it is at rest and a passable obstacle after that.
+    /// </summary>
+    private static bool IsUnderTug(AircraftState ac) => ac.Phases?.CurrentPhase is PushbackPhase { Status: Phases.PhaseStatus.Active };
+
+    /// <summary>
+    /// The first two rest gates of <see cref="Classify"/>, in its order: a resting-named phase at rest, then a controller hold
+    /// at rest. The no-route stopped gate (<see cref="RestsWithNoRoute"/>) stays after the Pushing and Taxiing checks.
+    /// </summary>
+    private static bool RestsForClassify(AircraftState ac, bool underTug)
+    {
+        // A stationary-named phase only counts as Stationary while the aircraft is
+        // actually at rest. LineUpPhase ("LiningUp") in particular actively drives the
+        // aircraft from the hold-short onto the runway centerline — classifying it as
+        // parked put a lining-up/LUAW pair into the no-op Stationary bucket, and the
+        // lining-up aircraft drove straight through the one holding in position
+        // (issue #409). Same shape as the held-but-moving gate below (#407).
+        if (!underTug && IsRestingPhaseName(ac.Phases?.CurrentPhase?.Name) && IsAtRest(ac))
+        {
+            return true;
+        }
+
+        // Controller-held aircraft (HOLDPOSITION or GIVEWAY) are functionally parked
+        // until released — they won't move until the resume condition fires
+        // (FlightPhysics.UpdateGiveWayResume for GIVEWAY geometry, or operator RES
+        // for either). Treat them as Stationary so other aircraft can pass laterally
+        // beside them when wingspan clearance allows. Without this, a held aircraft
+        // on a taxiway would block every passing aircraft via closing-proximity.
+        // Only while actually near-stationary, though: during the deceleration window
+        // (or any state that leaves a held aircraft rolling) it must keep participating
+        // as a mover, or a held head-on pair drops out of resolution entirely and the
+        // aircraft drive through each other (issue #407).
+        return (ac.Ground.IsImmobile) && IsAtRest(ac);
+    }
+
+    // A stopped aircraft with no route is an obstacle — unless it is commanding forward speed, or is on a
+    // tug, in which case it is a mover that a conflict pin is holding at zero this instant, and it keeps its
+    // heading-based closing direction so the pin survives the next sub-tick.
+    private static bool RestsWithNoRoute(AircraftState ac, bool underTug) => !underTug && (ac.GroundSpeed <= 0) && !(ac.Targets.TargetSpeed > 0);
 
     /// <summary>
     /// Whether <paramref name="other"/> is in <paramref name="follower"/>'s <c>FOLLOWG</c> lead chain: its lead (the aircraft its
@@ -1666,8 +1679,8 @@ public static partial class GroundConflictDetector
         && (b.State == MovementState.Pushing)
         && (a.Direction is { } dirA)
         && (b.Direction is { } dirB)
-        && !IsParkedOrHeld(a.Aircraft)
-        && !IsParkedOrHeld(b.Aircraft)
+        && !Rests(a.Aircraft)
+        && !Rests(b.Aircraft)
         && !HasWingspanLateralClearance(a.Aircraft, dirA, b.Aircraft)
         && !HasWingspanLateralClearance(b.Aircraft, dirB, a.Aircraft);
 
@@ -1845,7 +1858,7 @@ public static partial class GroundConflictDetector
         if (
             (mover.Direction is not { } moveDir)
             || (mover.State is MovementState.Pushing or MovementState.Stationary or MovementState.External)
-            || IsParkedOrHeld(mover.Aircraft)
+            || Rests(mover.Aircraft)
         )
         {
             return false;
@@ -2038,7 +2051,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        if (IsParkedOrHeld(other.Aircraft) || TaxierHeldInsideTowFloor(other.Aircraft, pusher))
+        if (Rests(other.Aircraft) || TaxierHeldInsideTowFloor(other.Aircraft, pusher))
         {
             if (ComputeClosingLimit(pusher, pushDir, other.Aircraft, other.State, distFt, diagnosticLog) is { } closing)
             {
@@ -2299,7 +2312,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static bool PassesAlongRoute(ClosingPair pair, double requiredLateralFt, Action<string>? diagnosticLog)
     {
-        bool staysPut = IsParkedOrHeld(pair.Obstacle) || (pair.Obstacle.IsShadow && (pair.ObstacleState == MovementState.Stationary));
+        bool staysPut = Rests(pair.Obstacle) || (pair.Obstacle.IsShadow && (pair.ObstacleState == MovementState.Stationary));
         if (!staysPut || (RouteLateralClearanceFt(pair) is not { } routeLateralFt) || (routeLateralFt <= requiredLateralFt))
         {
             return false;
@@ -2491,14 +2504,12 @@ public static partial class GroundConflictDetector
     /// rule (<see cref="TugMoveFoulsParkedAt"/>) judges it against; null otherwise.
     /// </summary>
     private static PushbackPhase? TugMoveAgainstParked(AircraftState mover, AircraftState obstacle) =>
-        (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && (IsParkedOrHeld(obstacle) || TaxierHeldInsideTowFloor(obstacle, mover))
-            ? tugMove
-            : null;
+        (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && (Rests(obstacle) || TaxierHeldInsideTowFloor(obstacle, mover)) ? tugMove : null;
 
     /// <summary>
     /// An aircraft a forced tow does not stop for: on its stand (<see cref="StandPresence.IsStillOnStand"/>), pushed but not yet moved
     /// off it (<see cref="StandPresence.PushWaitsOnStand"/>), or resting after a push
-    /// (<see cref="HoldingAfterPushbackPhase"/>). The parked cases of <see cref="IsParkedOrHeld(AircraftState)"/> without the
+    /// (<see cref="HoldingAfterPushbackPhase"/>). The parked cases of <see cref="Rests(AircraftState)"/> without the
     /// held ones: an aircraft stopped on the pavement under a controller hold, or holding in position, is not parked.
     /// </summary>
     private static bool IsParkedAtStandOrAfterPush(AircraftState aircraft) =>
@@ -2828,7 +2839,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        if (mover.IsShadow || !IsParkedOrHeld(obstacle) || !HoldsUnderRequest(mover, limitKts) || !BindsAheadOfEarlierPairs(mover, limitKts))
+        if (mover.IsShadow || !Rests(obstacle) || !HoldsUnderRequest(mover, limitKts) || !BindsAheadOfEarlierPairs(mover, limitKts))
         {
             return;
         }
@@ -3241,25 +3252,25 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// True when the aircraft is intentionally stationary — parked, holding, or
-    /// lining up — by phase. These aircraft are passable obstacles, not active
-    /// movers, so they contribute no closing direction in crossing resolution.
+    /// True when the aircraft rests by phase — parked, holding, or lining up.
+    /// These aircraft are passable obstacles, not active movers, so they
+    /// contribute no closing direction in crossing resolution.
     /// </summary>
-    private static bool IsStationaryPhase(string? phaseName) =>
+    private static bool IsRestingPhaseName(string? phaseName) =>
         phaseName is "At Parking" or "Holding After Pushback" or "Holding After Exit" or "Holding In Position" or "LinedUpAndWaiting" or "LiningUp"
         || (phaseName is not null && phaseName.StartsWith("Holding Short", StringComparison.Ordinal));
 
     /// <summary>
-    /// True when the aircraft is parked, holding, lining up, or under any controller
-    /// hold — and genuinely at rest (a passable obstacle). A taxiing or runway-exiting
+    /// True when the aircraft rests: on its stand to others (parked, or cleared but not yet off it), or in a resting-named
+    /// phase (parked, holding, lining up) or under any controller hold, and genuinely at rest — a passable obstacle. A taxiing or runway-exiting
     /// aircraft momentarily stopped for a conflict is NOT — it is yielding and keeps
     /// its closing direction. Conversely, a stationary-named phase that
     /// is actually rolling (a lining-up aircraft, a held aircraft still decelerating)
     /// is a mover, not an obstacle (#407, #409).
     /// </summary>
-    internal static bool IsParkedOrHeld(AircraftState ac) =>
+    internal static bool Rests(AircraftState ac) =>
         StandPresence.IsParkedOnStandForOthers(ac)
-        || IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
+        || Rests(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
 
     /// <summary>
     /// The same classification from the plain facts it reads, for a caller that holds no <see cref="AircraftState"/> —
@@ -3270,8 +3281,8 @@ public static partial class GroundConflictDetector
     /// <param name="groundSpeedKts">Its ground speed, knots.</param>
     /// <param name="targetSpeedKts">The speed it is commanding, knots, or null when it commands none.</param>
     /// <returns>True when the aircraft is a passable obstacle at rest.</returns>
-    public static bool IsParkedOrHeld(bool isImmobile, string? phaseName, double groundSpeedKts, double? targetSpeedKts) =>
-        (isImmobile || IsStationaryPhase(phaseName)) && IsAtRest(groundSpeedKts, targetSpeedKts);
+    public static bool Rests(bool isImmobile, string? phaseName, double groundSpeedKts, double? targetSpeedKts) =>
+        (isImmobile || IsRestingPhaseName(phaseName)) && IsAtRest(groundSpeedKts, targetSpeedKts);
 
     private static (double StopFt, double TrailFt) GetSeparation(AircraftState leader, AircraftState trailer)
     {
@@ -3664,7 +3675,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     internal static double? ClosingDirectionDeg(AircraftState ac)
     {
-        if (IsParkedOrHeld(ac))
+        if (Rests(ac))
         {
             return null;
         }

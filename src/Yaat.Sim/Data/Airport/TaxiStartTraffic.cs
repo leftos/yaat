@@ -17,7 +17,7 @@ public sealed record TaxiStartTraffic
     public required IReadOnlyList<NeighbourCandidate> OtherGroundAircraft { get; init; }
 
     /// <summary>
-    /// The other aircraft parked or held (<see cref="GroundConflictDetector.IsParkedOrHeld(bool, string?, double, double?)"/>),
+    /// The other aircraft parked or held (<see cref="GroundConflictDetector.Rests(bool, string?, double, double?)"/>),
     /// on a stand or off one: each is an obstacle to a free-space start leg where it stands. Whether one still occupies the
     /// stand it names is the layout's call (<see cref="AirportGroundLayout.FindTaxiStartNode"/>): only while it stands at
     /// that stand's parking node.
@@ -26,7 +26,7 @@ public sealed record TaxiStartTraffic
     internal IEnumerable<NeighbourCandidate> ParkedOrHeldOthers() =>
         OtherGroundAircraft.Where(other =>
             !string.Equals(other.Callsign, Callsign, StringComparison.OrdinalIgnoreCase)
-            && GroundConflictDetector.IsParkedOrHeld(other.IsImmobile, other.PhaseName, other.GroundSpeedKts, other.TargetSpeedKts)
+            && GroundConflictDetector.Rests(other.IsImmobile, other.PhaseName, other.GroundSpeedKts, other.TargetSpeedKts)
         );
 
     /// <summary>The traffic a simulated aircraft's taxi start is picked against.</summary>

@@ -177,7 +177,7 @@ public class GroundConflictClosingDirectionTests
 
     /// <summary>Row 5: a parked or held aircraft is an obstacle and has no closing direction.</summary>
     [Fact]
-    public void ParkedOrHeld_HasNoDirection()
+    public void Rests_HasNoDirection()
     {
         if (FollowCornerGeometry.NewEngine(_output, AutoCrossRunwayMode.All) is not { } setup)
         {
@@ -185,7 +185,7 @@ public class GroundConflictClosingDirectionTests
         }
 
         AircraftState parked = FollowCornerGeometry.SpawnAtStand(setup.Layout, "N5DIR");
-        Assert.True(GroundConflictDetector.IsParkedOrHeld(parked), "the aircraft is not parked-or-held, so this row proves nothing");
+        Assert.True(GroundConflictDetector.Rests(parked), "the aircraft is not parked-or-held, so this row proves nothing");
 
         Assert.Null(GroundConflictDetector.ClosingDirectionDeg(parked));
     }

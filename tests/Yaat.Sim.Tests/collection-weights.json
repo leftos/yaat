@@ -604,7 +604,7 @@
     "Yaat.Sim.Tests.GroundCommandParserTaxiSpotTests": 0,
     "Yaat.Sim.Tests.GroundCommandParserTaxiToParkingTests": 0,
     "Yaat.Sim.Tests.GroundCommandParserTurnHintTests": 0,
-    "Yaat.Sim.Tests.GroundConflictDetectorParkedOrHeldTests": 0,
+    "Yaat.Sim.Tests.GroundConflictDetectorRestsTests": 0,
     "Yaat.Sim.Tests.GroundNavigatorArcSpeedProfileTests": 0,
     "Yaat.Sim.Tests.GroundNavigatorStraightHandoffTests": 0,
     "Yaat.Sim.Tests.GroundNavigatorStraightPursuitTests": 0,

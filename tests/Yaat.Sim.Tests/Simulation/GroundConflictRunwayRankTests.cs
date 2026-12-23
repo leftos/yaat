@@ -770,15 +770,15 @@ public class GroundConflictRunwayRankTests
         return 0;
     }
 
-    /// <summary>Ticks until <paramref name="ac"/> is held at rest (<see cref="GroundConflictDetector.IsParkedOrHeld(AircraftState)"/>).</summary>
+    /// <summary>Ticks until <paramref name="ac"/> is held at rest (<see cref="GroundConflictDetector.Rests(AircraftState)"/>).</summary>
     private static void TickToRest(SimulationEngine engine, AircraftState ac)
     {
-        for (int t = 1; (t <= 30) && !GroundConflictDetector.IsParkedOrHeld(ac); t++)
+        for (int t = 1; (t <= 30) && !GroundConflictDetector.Rests(ac); t++)
         {
             engine.TickOneSecond();
         }
 
-        Assert.True(GroundConflictDetector.IsParkedOrHeld(ac), $"N70CS not held at rest 30 s after HOLD ({ac.GroundSpeed:F1} kt)");
+        Assert.True(GroundConflictDetector.Rests(ac), $"N70CS not held at rest 30 s after HOLD ({ac.GroundSpeed:F1} kt)");
     }
 
     /// <summary>Whether the crosser's main gear is across the centreline from its approach bar, the near bar it held at.</summary>

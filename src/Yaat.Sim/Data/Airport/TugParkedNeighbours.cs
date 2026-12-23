@@ -53,7 +53,7 @@ public static class TugParkedNeighbours
         var near = new List<TugParkedNeighbour>();
         foreach (NeighbourCandidate other in others)
         {
-            if (!IsParkedOrHeldOther(aircraft, other))
+            if (!RestsOther(aircraft, other))
             {
                 continue;
             }
@@ -88,7 +88,7 @@ public static class TugParkedNeighbours
     public static IReadOnlyList<TugParkedNeighbour> BuildDistant(NeighbourCandidate aircraft, IEnumerable<NeighbourCandidate> others) =>
         [
             .. others
-                .Where(other => IsParkedOrHeldOther(aircraft, other) && !IsInRange(aircraft, other))
+                .Where(other => RestsOther(aircraft, other) && !IsInRange(aircraft, other))
                 .Select(other => NeighbourOf(other, AircraftFootprint.FromType(other.AircraftType))),
         ];
 
@@ -117,7 +117,7 @@ public static class TugParkedNeighbours
         var near = new List<TugParkedNeighbour>();
         foreach (NeighbourCandidate other in others)
         {
-            if (!IsParkedOrHeldOther(aircraft, other))
+            if (!RestsOther(aircraft, other))
             {
                 continue;
             }
@@ -226,7 +226,7 @@ public static class TugParkedNeighbours
     {
         foreach (NeighbourCandidate other in others)
         {
-            if (!IsParkedOrHeldOther(aircraft, other))
+            if (!RestsOther(aircraft, other))
             {
                 continue;
             }
@@ -246,9 +246,9 @@ public static class TugParkedNeighbours
     /// dispatch plans against a clone standing exactly where the original does, so the callsign — not the reference —
     /// is what tells the aircraft apart from itself.
     /// </summary>
-    private static bool IsParkedOrHeldOther(NeighbourCandidate aircraft, NeighbourCandidate other) =>
+    private static bool RestsOther(NeighbourCandidate aircraft, NeighbourCandidate other) =>
         !string.Equals(other.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase)
-        && GroundConflictDetector.IsParkedOrHeld(other.IsImmobile, other.PhaseName, other.GroundSpeedKts, other.TargetSpeedKts);
+        && GroundConflictDetector.Rests(other.IsImmobile, other.PhaseName, other.GroundSpeedKts, other.TargetSpeedKts);
 
     private static TugParkedNeighbour NeighbourOf(NeighbourCandidate other, AircraftFootprint footprint) =>
         new()

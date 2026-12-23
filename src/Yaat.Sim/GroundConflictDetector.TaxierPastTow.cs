@@ -302,7 +302,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static bool IsTurnAboutPastParked(AircraftState taxier, AircraftState parked)
     {
-        if (!IsParkedOrHeld(parked) || (TowSweep(parked) is not null) || (ClosingDirectionDeg(taxier) is not { } routeDeg))
+        if (!Rests(parked) || (TowSweep(parked) is not null) || (ClosingDirectionDeg(taxier) is not { } routeDeg))
         {
             return false;
         }

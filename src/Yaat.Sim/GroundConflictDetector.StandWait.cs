@@ -123,7 +123,7 @@ public static partial class GroundConflictDetector
     private static bool KeepsStandWait(AircraftState other, string? waitedFor) =>
         IsStandWaitFor(other, waitedFor)
         || StandPresence.IsStillOnStand(other)
-        || IsParkedOrHeld(other)
+        || Rests(other)
         || other.Ground.IsImmobile
         || (other.Phases?.CurrentPhase is HoldingAfterPushbackPhase or PushbackPhase or TugReleasePhase);
 
