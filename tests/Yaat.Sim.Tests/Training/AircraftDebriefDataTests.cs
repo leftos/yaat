@@ -263,4 +263,89 @@ public class AircraftDebriefDataTests
         Assert.Equal("AC0050", records[0].Callsign);
         Assert.Equal($"AC{SimulationWorld.CompletedAircraftCapacity + 49:D4}", records[^1].Callsign);
     }
+
+    private static AircraftState LandedAircraft(string callsign) =>
+        new()
+        {
+            Callsign = callsign,
+            AircraftType = "C172",
+            CompletedAtSeconds = 100,
+            CompletionReason = CompletionReason.Landed,
+            CompletionDetail = "28R",
+        };
+
+    [Fact]
+    public void CompletedExitCount_BeyondCapacity_CountsEveryRemoval()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        int total = SimulationWorld.CompletedAircraftCapacity + 50;
+        for (int i = 0; i < total; i++)
+        {
+            string callsign = $"AC{i:D4}";
+            world.AddAircraft(LandedAircraft(callsign));
+            world.RemoveAircraft(callsign);
+        }
+
+        Assert.Equal(SimulationWorld.CompletedAircraftCapacity, world.GetCompletedAircraft().Count);
+        Assert.Equal(total, world.CompletedExitCount);
+    }
+
+    [Fact]
+    public void CompletedExitCount_ReusedCallsign_CountsEachExit()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        world.AddAircraft(LandedAircraft("N123AB"));
+        world.RemoveAircraft("N123AB");
+        world.AddAircraft(LandedAircraft("N123AB"));
+        world.RemoveAircraft("N123AB");
+
+        Assert.Single(world.GetCompletedAircraft());
+        Assert.Equal(2, world.CompletedExitCount);
+    }
+
+    [Fact]
+    public void CompletedExitCount_DroppedAndActiveRemovals_CountNothing()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        world.AddAircraft(new AircraftState { Callsign = "N1", AircraftType = "C172" });
+        world.AddAircraft(
+            new AircraftState
+            {
+                Callsign = "N2",
+                AircraftType = "C172",
+                CompletedAtSeconds = 50,
+                CompletionReason = CompletionReason.Dropped,
+            }
+        );
+
+        world.RemoveAircraft("N1");
+        world.RemoveAircraft("N2");
+
+        Assert.Equal(0, world.CompletedExitCount);
+    }
+
+    [Fact]
+    public void CompletedExitCount_Clear_ResetsToZero()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        world.AddAircraft(LandedAircraft("N123AB"));
+        world.RemoveAircraft("N123AB");
+        Assert.Equal(1, world.CompletedExitCount);
+
+        world.Clear();
+
+        Assert.Equal(0, world.CompletedExitCount);
+    }
+
+    [Fact]
+    public void CompletedExitCount_LandedAircraftReplacedBySameCallsign_CountsIt()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        world.AddAircraft(LandedAircraft("N123AB"));
+
+        world.AddAircraft(new AircraftState { Callsign = "N123AB", AircraftType = "C172" });
+
+        Assert.Single(world.GetSnapshot());
+        Assert.Equal(1, world.CompletedExitCount);
+    }
 }

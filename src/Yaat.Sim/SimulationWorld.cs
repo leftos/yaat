@@ -29,6 +29,8 @@ public sealed class SimulationWorld
     /// </summary>
     internal const int CompletedAircraftCapacity = 500;
 
+    private int _completedExits;
+
     public SerializableRandom Rng { get; set; } = new SerializableRandom(0);
 
     /// <summary>
@@ -124,6 +126,14 @@ public sealed class SimulationWorld
             // and the client AircraftList flickers between them. Replace policy: spawning
             // aircraft wins, ghost (and any user-typed FP/scratchpads/track ownership) is
             // discarded. Warn so unintentional collisions surface in logs.
+            foreach (AircraftState existing in _aircraft)
+            {
+                if (string.Equals(existing.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase))
+                {
+                    CountCompletedExit(existing);
+                }
+            }
+
             int removed = _aircraft.RemoveAll(a => string.Equals(a.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase));
             if (removed > 0)
             {
@@ -156,6 +166,7 @@ public sealed class SimulationWorld
                 }
 
                 AircraftState ac = _aircraft[i];
+                CountCompletedExit(ac);
                 // Canonical "is this completed?" check matches the rest of the codebase
                 // (StampHandoffCompletion, TickTouchdown). CompletedAtSeconds is set
                 // alongside CompletionReason today; keying off the reason guards against
@@ -185,6 +196,31 @@ public sealed class SimulationWorld
                 // Its awaited read-backs can never arrive now; drop them instead of holding the frequency for them.
                 ActiveFrequency.ForgetAircraft(ac.Callsign);
             }
+        }
+    }
+
+    /// <summary>Aircraft that left the world with a completion other than Dropped, since the last Clear.</summary>
+    /// <remarks>
+    /// Counted as each aircraft leaves (a removal, or a same-callsign replacement in <see cref="AddAircraft"/>), so,
+    /// unlike <see cref="GetCompletedAircraft"/>, it has no cap and no same-callsign purge. Not snapshotted.
+    /// </remarks>
+    public int CompletedExitCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _completedExits;
+            }
+        }
+    }
+
+    /// <summary>Must be called under _lock.</summary>
+    private void CountCompletedExit(AircraftState ac)
+    {
+        if (ac.CompletionReason is not (CompletionReason.Active or CompletionReason.Dropped))
+        {
+            _completedExits++;
         }
     }
 
@@ -637,6 +673,7 @@ public sealed class SimulationWorld
             int count = _aircraft.Count;
             _aircraft.Clear();
             _completedAircraft.Clear();
+            _completedExits = 0;
             GroundLayout = null;
             return count;
         }
