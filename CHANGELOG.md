@@ -27,6 +27,7 @@
 - The ERAM Radar's RADAR FILTER items and CURSOR SIZE work as in CRC; targets with no Mode C stay hidden until ALL PRIM or SELECT BEACON brings them back.
 - The ERAM Radar's WX button opens CRC's Weather menu, whose NX LVL picks the NEXRAD levels drawn, instead of toggling the STARS weather lines.
 - A pushback tug turns through smooth arcs and stops exactly where its planned push ends, so a planned push no longer stalls short of a neighbour.
+- A stand given to an arrival during its landing rollout is no longer picked for a second arrival, by AI Ground or by that arrival's pilot.
 
 ## v0.22.1-beta [2026/12/21]
 

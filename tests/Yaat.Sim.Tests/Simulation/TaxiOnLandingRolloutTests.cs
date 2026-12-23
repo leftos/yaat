@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -77,5 +78,40 @@ public sealed class TaxiOnLandingRolloutTests
             $"after TAXIAUTO $1 at {dispatchKts:F1} kt on the rollout the aircraft rounded a fillet at {fastestOnFilletKts:F1} kt, "
                 + $"over the jet taxi speed plus {FilletMarginKts:F0} kt ({ceilingKts:F0} kt)"
         );
+    }
+
+    /// <summary>
+    /// A TAXI given on the landing rollout stores its route on the stored taxi route behind the exit, not on the active
+    /// ground route, and its stand is still held from the other aircraft's point of view.
+    /// </summary>
+    [Fact]
+    public void TakenSpots_CountsTheStandOfATaxiStoredOnTheRollout()
+    {
+        SimLogBuilder.CreateForTest(_output).InitializeSimLog();
+        if (ShortFinalArrival.SpawnClearedToLand("SFO", "19L", "A320", Arrival, 1.0) is not { } spawned)
+        {
+            return;
+        }
+
+        AircraftState aircraft = spawned.Aircraft;
+        int touchdown = SfoGroundHarness.TickUntil(
+            spawned.Engine,
+            () => aircraft.IsOnGround && (aircraft.Phases?.CurrentPhase is LandingPhase),
+            300,
+            null
+        );
+        Assert.True(touchdown > 0, $"never touched down: {aircraft.Phases?.CurrentPhase?.Name}");
+        for (int second = 0; second < 4; second++)
+        {
+            spawned.Engine.TickOneSecond();
+        }
+
+        Assert.IsType<LandingPhase>(aircraft.Phases?.CurrentPhase);
+        CommandResult taxi = spawned.Engine.SendCommand(Arrival, "TAXIAUTO @B2");
+        Assert.True(taxi.Success, $"TAXIAUTO @B2 was refused: {taxi.Message}");
+
+        Assert.Null(aircraft.Ground.AssignedTaxiRoute);
+        Assert.Equal("B2", aircraft.Phases?.TaxiRoute?.DestinationParking, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("B2", ArrivalParkingPicker.TakenSpots([aircraft], "N9OTHR"));
     }
 }

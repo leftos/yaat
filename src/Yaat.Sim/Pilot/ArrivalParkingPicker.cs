@@ -272,8 +272,8 @@ public static class ArrivalParkingPicker
 
     /// <summary>
     /// Spots other aircraft occupy or are heading for: parked on, the stand a tow off a stand is bound for while it has not
-    /// moved (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>), the destination of a taxi route, or asked for in an open
-    /// taxi-in request.
+    /// moved (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>), the destination of an assigned taxi route or of one stored on
+    /// the landing rollout, or asked for in an open taxi-in request.
     /// </summary>
     public static HashSet<string> TakenSpots(IReadOnlyList<AircraftState> others, string selfCallsign)
     {
@@ -305,7 +305,7 @@ public static class ArrivalParkingPicker
             yield return towedTo;
         }
 
-        if (other.Ground.AssignedTaxiRoute?.DestinationParking is { Length: > 0 } destination)
+        if (other.ActiveOrStoredTaxiRoute?.DestinationParking is { Length: > 0 } destination)
         {
             yield return destination;
         }
