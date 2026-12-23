@@ -144,20 +144,17 @@
 - [ ] YAAT-2632 Scope STARS: MF D: flight-plan digest, slewed coordinates, consolidation display
 
 ### No milestone
+- [ ] YAAT-4084 Draw ERAM FDB line 4 at its own FONT LINE 4 size · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
-- [ ] YAAT-4052 Give the ERAM WX button CRC's Weather menu (NX LVL) instead of the STARS weather lines · release vNext
-- [ ] YAAT-4054 Give ERAM FONT its own FDB, LDB, RDB and line-4 sizes instead of the STARS character size · release vNext
-- [ ] YAAT-4057 Add the ERAM CHECK LISTS menu and Check List view from the ARTCC config · release vNext
-- [ ] YAAT-4058 Add ERAM altitude limits: the ALT LIM menu and the QD command · release vNext
-- [ ] YAAT-4059 Add the ERAM RADAR FILTER LDB, primary, non-Mode-C and select-beacon filters, and CURSOR SIZE · release vNext
 - [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 - [ ] YAAT-4076 ERAM Field E click opens the handoff menu for a special state; CRC always opens the Speed Menu
 - [ ] YAAT-4080 CRC NEXRAD may draw west of true: server sizes the image by mid latitude, CRC reads it by the south latitude
 - [ ] YAAT-4081 Clear an ERAM point out's A from the Scope's P/A menu, as CRC does
 - [ ] YAAT-4082 The .view usage text omits the ERAM wxr, altim and code views
+- [ ] YAAT-4085 Add the ERAM Check List view's M menu (O/T, BORDER, LINES, FONT, HIGHLIGHT, TEXT)
 
 ## Controller-AI coaching
 
@@ -1325,7 +1322,6 @@
 
 - [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
 - [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
-- [/] YAAT-4077 Load Local Scenario: run a scenario against local airport-layout GeoJSON overrides instead of the cached vNAS layout · release vNext
 
 ## Taxi append
 
@@ -1531,8 +1527,8 @@
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
 - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
-- [ ] YAAT-3924 Planner and runtime push turns end at different positions (step-size drift ~1.5 ft), so a thin-margin plan can still stall
-  - [/] YAAT-4083 Fix the suite regressions the step-free tug turn geometry causes, and list its remaining verdict flips
+- [ ] YAAT-4086 Decide whether the ground outline sweep splits a taxier's turn in place by swing
+- [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 
 ## Ground commands: grammar and readbacks
 
