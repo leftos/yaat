@@ -140,17 +140,17 @@
 - [ ] YAAT-2632 Scope STARS: MF D: flight-plan digest, slewed coordinates, consolidation display
 
 ### No milestone
-- [ ] YAAT-4084 Draw ERAM FDB line 4 at its own FONT LINE 4 size · release vNext
+- [/] YAAT-4084 Draw ERAM FDB line 4 at its own FONT LINE 4 size · release vNext
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 - [ ] YAAT-4051 Video-map loads race on the result list when cached and downloaded maps mix
-- [ ] YAAT-4066 Give an ERAM student an ERAM-shaped position display config · release vNext
 - [ ] YAAT-4068 Parse GeometryCollection features in video maps
 - [ ] YAAT-4076 ERAM Field E click opens the handoff menu for a special state; CRC always opens the Speed Menu
 - [ ] YAAT-4080 CRC NEXRAD may draw west of true: server sizes the image by mid latitude, CRC reads it by the south latitude
 - [ ] YAAT-4081 Clear an ERAM point out's A from the Scope's P/A menu, as CRC does
 - [ ] YAAT-4082 The .view usage text omits the ERAM wxr, altim and code views
 - [ ] YAAT-4085 Add the ERAM Check List view's M menu (O/T, BORDER, LINES, FONT, HIGHLIGHT, TEXT)
+- [ ] YAAT-4088 Hide the STARS Scratchpad entry from an ERAM-look track's aircraft menu
 
 ## Controller-AI coaching
 
@@ -1476,7 +1476,7 @@
 - [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
-### 2 Refinements and rulings (10/41 done)
+### 2 Refinements and rulings (11/41 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1501,7 +1501,6 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [/] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext
   - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext
   - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext
   - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext
@@ -1882,7 +1881,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (43/57 done)
+### 1 Defects (43/58 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -1896,6 +1895,7 @@
 - [ ] YAAT-2773 Make LayoutCloner.DeepClone copy every serialized runway member
 - [ ] YAAT-3102 AutomationWaitForTests asserts wall-clock times (WaitFor_Exists elapsed < 1 s, timeout lower bounds)
 - [ ] YAAT-2158 Declare brotli and ruff so the Python tool tests run on a fresh venv
+- [ ] YAAT-4089 Find why the tick allocation budget fails when TickPerformanceRegressionTests runs on its own
 
 ### 2 Refinements and rulings (3/5 done)
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
