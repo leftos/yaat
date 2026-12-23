@@ -56,7 +56,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     [Fact]
     public void Push_HeldWithinTwentyFeetOfItsEnd_ByAFinishedPush_WithItsTaxiOutClear_FinishesShort_WithTheNoticeOnce()
     {
-        if (StageHeld(withStandNeighbour: false) is not { } run)
+        if (StageHeld(withStandNeighbour: false, new HoldingAfterPushbackPhase()) is not { } run)
         {
             return;
         }
@@ -92,7 +92,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     [Fact]
     public void Push_HeldWithinTwentyFeet_WithItsTaxiOutBlocked_HoldsWithOneLinePerHold_AndCompletesOnceTheBlockerLeaves()
     {
-        if (StageHeld(withStandNeighbour: true) is not { } run)
+        if (StageHeld(withStandNeighbour: true, new HoldingAfterPushbackPhase()) is not { } run)
         {
             return;
         }
@@ -175,7 +175,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     [Fact]
     public void Push_HeldWithinTwentyFeet_WithItsTaxiOutBlocked_FinishesShortOnceTheStandAircraftLeaves()
     {
-        if (StageHeld(withStandNeighbour: true) is not { } run)
+        if (StageHeld(withStandNeighbour: true, new HoldingAfterPushbackPhase()) is not { } run)
         {
             return;
         }
@@ -213,6 +213,127 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// YAAT-4120 (Q5): held within 20 ft of its planned end by an aircraft resting off a stand that is holding in position rather
+    /// than after its own push, with its taxi out clear: the push finishes short where it rests, as beside a finished push.
+    /// </summary>
+    [Fact]
+    public void Push_HeldWithinTwentyFeetOfItsEnd_ByAnAircraftHoldingInPositionOffAStand_WithItsTaxiOutClear_FinishesShort()
+    {
+        if (StageHeld(withStandNeighbour: false, new HoldingInPositionPhase()) is not { } run)
+        {
+            return;
+        }
+
+        Assert.IsType<HoldingInPositionPhase>(run.Blocker.Phases?.CurrentPhase);
+        Assert.True(GroundConflictDetector.Rests(run.Blocker), $"test setup: {Blocker} does not rest; {Describe(run.Blocker)}");
+        Assert.False(StandPresence.IsStillOnStand(run.Blocker), $"test setup: {Blocker} is on a stand");
+        Assert.False(StandPresence.IsParkedOnStandForOthers(run.Blocker), $"test setup: {Blocker} is parked on a stand to others");
+
+        int done = SfoGroundHarness.TickUntil(
+            run.Ground.Engine,
+            () => run.Pusher.Phases?.CurrentPhase is not PushbackPhase,
+            PushBudgetSeconds,
+            eachSecond: null
+        );
+        double shortFt = FeetBetween(run.Pusher.Position, run.End);
+        double clearanceFt = GroundOutline.ClearanceBetween(run.Pusher, false, run.Blocker);
+        output.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"done at {done}: {Pusher} {run.Pusher.Phases?.CurrentPhase?.Name} {shortFt:F2} ft short of its end, "
+                    + $"{clearanceFt:F2} ft from {Blocker} (floor {run.FloorFt:F2} ft); warnings [{string.Join("; ", run.Warnings)}]"
+            )
+        );
+
+        Assert.True(done > 0, $"{Pusher} was still in its push after {PushBudgetSeconds} s; {Describe(run.Pusher)}");
+        Assert.True(run.Pusher.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        Assert.InRange(shortFt, 2.0, GroundConflictDetector.FinishShortWithinFt);
+        Assert.True(clearanceFt >= run.FloorFt - GroundOutlineSweep.OutlineClearanceSlackFt);
+        Assert.Equal([$"{Pusher} finished its push short, clear of {Blocker}"], run.Warnings);
+    }
+
+    /// <summary>
+    /// YAAT-4120 (Q5) guard: the same push held within 20 ft of its planned end by an aircraft at parking does not finish short:
+    /// a stop for an aircraft on its stand (<see cref="StandPresence.IsStillOnStand"/>) vetoes the finish short, so the push keeps
+    /// holding with no hold for it and no holding line.
+    /// </summary>
+    [Fact]
+    public void Push_HeldWithinTwentyFeetOfItsEnd_ByAnAircraftAtParking_DoesNotFinishShort()
+    {
+        if (StageHeld(withStandNeighbour: false, new AtParkingPhase()) is not { } run)
+        {
+            return;
+        }
+
+        Assert.IsType<AtParkingPhase>(run.Blocker.Phases?.CurrentPhase);
+        Assert.True(GroundConflictDetector.Rests(run.Blocker), $"test setup: {Blocker} does not rest; {Describe(run.Blocker)}");
+        Assert.True(StandPresence.IsStillOnStand(run.Blocker), $"test setup: {Blocker} is not on a stand");
+        AssertHoldsWithoutFinishingShort(run);
+    }
+
+    /// <summary>
+    /// YAAT-4120 (Q5) guard: the same push held within 20 ft of its planned end by an aircraft whose own push off its stand has not
+    /// moved it yet (<see cref="StandPresence.PushWaitsOnStand"/>, kept still under a controller hold) does not finish short: it is
+    /// parked on its stand to others (<see cref="StandPresence.IsParkedOnStandForOthers"/>) though not in
+    /// <see cref="StandPresence.IsStillOnStand"/>, and that alone vetoes the finish short.
+    /// </summary>
+    [Fact]
+    public void Push_HeldWithinTwentyFeetOfItsEnd_ByAPushNotYetOffItsStand_DoesNotFinishShort()
+    {
+        if (StageHeld(withStandNeighbour: false, new AtParkingPhase()) is not { } staged)
+        {
+            return;
+        }
+
+        staged.Ground.Engine.World.RemoveAircraft(Blocker);
+        AircraftState pushOff = SpawnResting(staged.Ground, Blocker, staged.BlockerPose, StandPushOff(staged.BlockerPose));
+        pushOff.Ground.Hold = HoldDirective.HoldPosition;
+        StagedRun run = staged with { Blocker = pushOff };
+        Assert.IsType<PushbackPhase>(run.Blocker.Phases?.CurrentPhase);
+        Assert.True(
+            StandPresence.PushWaitsOnStand(run.Blocker),
+            $"test setup: {Blocker}'s push is not waiting on its stand; {Describe(run.Blocker)}"
+        );
+        Assert.True(GroundConflictDetector.Rests(run.Blocker), $"test setup: {Blocker} does not rest; {Describe(run.Blocker)}");
+        Assert.False(StandPresence.IsStillOnStand(run.Blocker), $"test setup: {Blocker} is still on its stand by IsStillOnStand");
+        Assert.True(StandPresence.IsParkedOnStandForOthers(run.Blocker), $"test setup: {Blocker} is not parked on its stand to others");
+        AssertHoldsWithoutFinishingShort(run);
+        Assert.True(StandPresence.PushWaitsOnStand(run.Blocker), $"{Blocker}'s push moved it; {Describe(run.Blocker)}");
+    }
+
+    /// <summary>
+    /// Runs a staged push to rest held for <see cref="Blocker"/> and watches it: the push holds with no hold for the blocker, no
+    /// holding line and no finish short.
+    /// </summary>
+    private void AssertHoldsWithoutFinishingShort(StagedRun run)
+    {
+        AircraftState pusher = run.Pusher;
+        SimulationEngine engine = run.Ground.Engine;
+        int atRest = SfoGroundHarness.TickUntil(engine, () => HeldAtRestFor(pusher, Blocker), PushBudgetSeconds, eachSecond: null);
+        Assert.True(atRest > 0, $"{Pusher} never came to rest held for {Blocker}; {Describe(pusher)}");
+        Assert.Null(pusher.Ground.TowPushHold);
+        Assert.DoesNotContain(run.Warnings, w => w.Contains("holding its push for", StringComparison.Ordinal));
+        int left = SfoGroundHarness.TickUntil(engine, () => pusher.Phases?.CurrentPhase is not PushbackPhase, HeldSeconds, eachSecond: null);
+        output.WriteLine($"at rest at {atRest}, left at {left}: {Describe(pusher)}; warnings [{string.Join("; ", run.Warnings)}]");
+        Assert.True(left == -1, $"{Pusher} left its push at t={left}s while {Blocker} is on its stand");
+        Assert.True(pusher.Phases?.CurrentPhase is PushbackPhase);
+        Assert.Null(pusher.Ground.TowPushHold);
+        Assert.DoesNotContain(run.Warnings, w => w.Contains("holding its push for", StringComparison.Ordinal));
+        Assert.DoesNotContain(run.Warnings, w => w.Contains("finished its push short", StringComparison.Ordinal));
+    }
+
+    /// <summary>A push off a stand at <paramref name="pose"/> that has not moved yet: 100 ft straight back, starting at the stand.</summary>
+    private static PushbackPhase StandPushOff(PushbackPose pose) =>
+        new()
+        {
+            Move = TugMove.Straight(PushbackLegKind.Push, 100.0),
+            PlannedEnd = GeoMath.ProjectPoint(pose.Position, new TrueHeading(pose.NoseTrueDeg + 180.0), 100.0 / GeoMath.FeetPerNm),
+            StartsAtStand = true,
+            ContinuesIntoNextMove = false,
+            ContinuesStandPushOff = false,
+        };
+
+    /// <summary>
     /// A stop at 0 for moving traffic vetoes the pass's offer: a push stopped both by an aircraft that finished its own push and
     /// by traffic free to keep moving (the lateral pushback yield) is not holding for that one aircraft, so the pass
     /// offers it nothing, whichever stop is noted first.
@@ -220,7 +341,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     [Fact]
     public void TrafficStop_VetoesTheOfferOfAFinishedPushStop()
     {
-        if (StageHeld(withStandNeighbour: false) is not { } run)
+        if (StageHeld(withStandNeighbour: false, new HoldingAfterPushbackPhase()) is not { } run)
         {
             return;
         }
@@ -503,7 +624,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     /// <see cref="Blocker"/> once the push is off its stand: tail to tail with the end pose, its outline
     /// <see cref="InsideTheFloorFt"/> inside the pair's floor of it. Null when the layout is missing.
     /// </summary>
-    private StagedRun? StageHeld(bool withStandNeighbour)
+    private StagedRun? StageHeld(bool withStandNeighbour, Phase blockerPhase)
     {
         if (PushedEnd(withStandNeighbour) is not (LatLon end, double noseDeg, LatLon firstPlannedEnd))
         {
@@ -567,7 +688,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
         );
         Assert.True(Math.Abs(stagedFt - (floorFt - InsideTheFloorFt)) < 0.1, "test setup: the blocker did not settle inside the floor");
 
-        AircraftState blocker = SpawnFinishedPush(ground, Blocker, BlockerAt(d));
+        AircraftState blocker = SpawnResting(ground, Blocker, BlockerAt(d), blockerPhase);
         return new StagedRun(ground, pusher, blocker, warnings, end, BlockerAt(d), floorFt);
     }
 
@@ -668,7 +789,11 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
     }
 
     /// <summary>Spawns <paramref name="callsign"/> resting in <see cref="HoldingAfterPushbackPhase"/> at <paramref name="pose"/>.</summary>
-    private static AircraftState SpawnFinishedPush(SfoGround ground, string callsign, PushbackPose pose)
+    private static AircraftState SpawnFinishedPush(SfoGround ground, string callsign, PushbackPose pose) =>
+        SpawnResting(ground, callsign, pose, new HoldingAfterPushbackPhase());
+
+    /// <summary>Spawns <paramref name="callsign"/> at rest in <paramref name="phase"/> at <paramref name="pose"/>.</summary>
+    private static AircraftState SpawnResting(SfoGround ground, string callsign, PushbackPose pose, Phase phase)
     {
         var aircraft = new AircraftState
         {
@@ -688,7 +813,7 @@ public class Yaat3914PushFinishShortTests(ITestOutputHelper output)
             },
             Phases = new PhaseList(),
         };
-        aircraft.Phases.Add(new HoldingAfterPushbackPhase());
+        aircraft.Phases.Add(phase);
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, ground.Layout));
         aircraft.Ground.Layout = ground.Layout;
         ground.Engine.World.AddAircraft(aircraft);

@@ -5047,7 +5047,7 @@ public sealed class AirportGroundLayout
     /// </para>
     /// <para>
     /// A start reached by a free-space leg (the aligned node or the nearest node) never runs through a parked or held
-    /// aircraft (<see cref="TaxiStartTraffic.ParkedOrHeldOthers"/>): when that start is an occupied stand's parking node,
+    /// aircraft (<see cref="TaxiStartTraffic.RestingOthers"/>): when that start is an occupied stand's parking node,
     /// or its leg passes a parked aircraft or the stand it occupies (<see cref="RampLaneReposition.FindLegObstacle"/>), the
     /// taxi nodes within <see cref="OccupiedStandStartSearchFt"/> are tried instead — never a parking, helipad or runway
     /// node; ahead of the nose before behind it, a heading-aligned one first (<see cref="FallbackStartRank"/>); then nearest
@@ -5193,7 +5193,7 @@ public sealed class AirportGroundLayout
         double ownHalfSpanFt = AircraftFootprint.ResolveWingspanFt(traffic.AircraftType) / 2.0;
         var aircraft = new List<NeighbourCandidate>();
         var occupiedStands = new Dictionary<int, NeighbourCandidate>();
-        foreach (NeighbourCandidate other in traffic.ParkedOrHeldOthers())
+        foreach (NeighbourCandidate other in traffic.RestingOthers())
         {
             double reachFt =
                 OccupiedStandStartSearchFt

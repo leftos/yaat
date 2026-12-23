@@ -23,7 +23,7 @@ public sealed record TaxiStartTraffic
     /// that stand's parking node.
     /// </summary>
     /// <returns>The parked or held aircraft, in the order the caller listed them.</returns>
-    internal IEnumerable<NeighbourCandidate> ParkedOrHeldOthers() =>
+    internal IEnumerable<NeighbourCandidate> RestingOthers() =>
         OtherGroundAircraft.Where(other =>
             !string.Equals(other.Callsign, Callsign, StringComparison.OrdinalIgnoreCase)
             && GroundConflictDetector.Rests(other.IsImmobile, other.PhaseName, other.GroundSpeedKts, other.TargetSpeedKts)

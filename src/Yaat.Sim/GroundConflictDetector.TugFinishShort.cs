@@ -6,7 +6,7 @@ using Yaat.Sim.Phases.Ground;
 namespace Yaat.Sim;
 
 /// <summary>
-/// Judges a push held at a stop for an aircraft that finished its own push alongside: the pass notes each tug move it stops
+/// Judges a push held at a stop for an aircraft resting off a stand alongside: the pass notes each tug move it stops
 /// for a parked or held aircraft and, at its end, judges a push at rest stopped only by such aircraft. It finishes short where
 /// it rests (<see cref="AircraftGroundOps.TowFinishesShortFor"/>) when it may, within <see cref="FinishShortWithinFt"/> of its
 /// planned end, with its taxi out clear; otherwise it keeps holding (<see cref="AircraftGroundOps.TowPushHold"/>) and the RPO
@@ -15,28 +15,29 @@ namespace Yaat.Sim;
 public static partial class GroundConflictDetector
 {
     /// <summary>
-    /// How near its planned end a push held at rest for an aircraft that finished its own push alongside must be to finish
+    /// How near its planned end a push held at rest for an aircraft resting off a stand alongside must be to finish
     /// short there, feet, measured along the tow's remaining path to the end of its last tug move; further out it keeps holding.
     /// </summary>
     internal const double FinishShortWithinFt = 20.0;
 
     /// <summary>
-    /// The tug moves the <see cref="ApplySpeedLimits"/> pass in flight stopped, keyed by mover: the aircraft that finished its own
-    /// push it was last stopped beside, and whether any other stop vetoed the finish short for the pass. Thread-static, created by
+    /// The tug moves the <see cref="ApplySpeedLimits"/> pass in flight stopped, keyed by mover: the aircraft resting off a stand
+    /// it was last stopped beside, and whether any other stop vetoed the finish short for the pass. Thread-static, created by
     /// the first such stop and dropped when the pass ends, so a pass with none allocates nothing.
     /// </summary>
     [ThreadStatic]
     private static Dictionary<AircraftState, TugStopNote>? _tugFinishShortNotes;
 
     /// <summary>What the pass noted for one tug move's stops (<see cref="_tugFinishShortNotes"/>).</summary>
-    /// <param name="Beside">The aircraft that finished its own push the move was stopped beside, or null for none.</param>
-    /// <param name="Vetoed">A stop for anything else (a parked or held aircraft, or traffic free to keep moving) was noted.</param>
+    /// <param name="Beside">The aircraft resting off a stand the move was stopped beside, or null for none.</param>
+    /// <param name="Vetoed">A stop for anything else (an aircraft on a stand, or traffic free to keep moving) was noted.</param>
     private readonly record struct TugStopNote(string? Beside, bool Vetoed);
 
     /// <summary>
-    /// Notes a tug-move limit the pass committed for <paramref name="mover"/> against <paramref name="obstacle"/>: a stop against
-    /// an aircraft that finished its own push alongside offers the finish short, unless an earlier stop this pass vetoed it; any
-    /// other stop for a parked or held aircraft vetoes it for the pass. A limit above 0 is not a stop and notes nothing.
+    /// Notes a tug-move limit the pass committed for <paramref name="mover"/> against <paramref name="obstacle"/>: a stop against an
+    /// aircraft resting off a stand alongside (holding after its push, in position, after a runway exit, or any other rest) offers the
+    /// finish short, unless an earlier stop this pass vetoed it; any other stop for a parked or held aircraft (one on its stand) vetoes it
+    /// for the pass. A limit above 0 is not a stop and notes nothing.
     /// </summary>
     internal static void NoteTugOutlineStop(AircraftState mover, AircraftState obstacle, double limitKts)
     {
@@ -47,7 +48,7 @@ public static partial class GroundConflictDetector
 
         _tugFinishShortNotes ??= new Dictionary<AircraftState, TugStopNote>(ReferenceEqualityComparer.Instance);
         _tugFinishShortNotes.TryGetValue(mover, out TugStopNote note);
-        _tugFinishShortNotes[mover] = HoldsBesideFinishedPush(mover, tugMove, obstacle)
+        _tugFinishShortNotes[mover] = HoldsBesideRestingAircraft(mover, tugMove, obstacle)
             ? note with
             {
                 Beside = obstacle.Callsign,
@@ -59,22 +60,30 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// Whether <paramref name="mover"/>'s move holds beside <paramref name="obstacle"/> as an aircraft that finished its own push
-    /// alongside: the move is a push (not a pull), not waiting on its stand, the obstacle holds after its own push, and the tow
-    /// was not planned to wait for it (<see cref="AircraftGroundOps.TowWaitsFor"/>). Whether it may finish short is judged at
-    /// rest (<see cref="FinishShortVerdict"/>).
+    /// Whether <paramref name="mover"/>'s move holds beside <paramref name="obstacle"/> as an aircraft resting off a stand alongside
+    /// (holding after its push, in position, after a runway exit, or any other rest): the move is a push (not a pull), not waiting on its
+    /// stand, the obstacle rests off a stand (<see cref="IsRestingOffAStand"/>), and the tow was not planned to wait for it
+    /// (<see cref="AircraftGroundOps.TowWaitsFor"/>). Whether it may finish short is judged at rest (<see cref="FinishShortVerdict"/>).
     /// </summary>
-    private static bool HoldsBesideFinishedPush(AircraftState mover, PushbackPhase tugMove, AircraftState obstacle) =>
+    private static bool HoldsBesideRestingAircraft(AircraftState mover, PushbackPhase tugMove, AircraftState obstacle) =>
         (tugMove.Kind == PushbackLegKind.Push)
         && !StandPresence.PushWaitsOnStand(mover)
-        && (obstacle.Phases?.CurrentPhase is HoldingAfterPushbackPhase)
+        && IsRestingOffAStand(obstacle)
         && !mover.Ground.TowWaitsFor.Contains(obstacle.Callsign);
 
     /// <summary>
-    /// Ends the pass's notes. An aircraft whose final limit is a stop and whose stops this pass were all against aircraft that
-    /// finished their own push alongside is judged (<see cref="JudgeHold"/>). One whose stops were vetoed, but still include a stop
-    /// against the aircraft its hold is for, keeps that hold as it is and does not finish short. Every other aircraft's hold ends
-    /// and it gets no finish short.
+    /// Whether <paramref name="obstacle"/> rests (<see cref="Rests(AircraftState)"/>) off a stand: not on its stand
+    /// (<see cref="StandPresence.IsStillOnStand"/>) and not parked on it to others (<see cref="StandPresence.IsParkedOnStandForOthers"/>),
+    /// so an aircraft parked at its stand, a taxi waiting on its stand, and a push not yet off its stand are not.
+    /// </summary>
+    private static bool IsRestingOffAStand(AircraftState obstacle) =>
+        Rests(obstacle) && !StandPresence.IsStillOnStand(obstacle) && !StandPresence.IsParkedOnStandForOthers(obstacle);
+
+    /// <summary>
+    /// Ends the pass's notes. An aircraft whose final limit is a stop and whose stops this pass were all against aircraft resting off a
+    /// stand alongside (holding after a push, in position, after a runway exit, or any other rest) is judged (<see cref="JudgeHold"/>). One
+    /// whose stops were vetoed, but still include a stop against the aircraft its hold is for, keeps that hold as it is and does not finish
+    /// short. Every other aircraft's hold ends and it gets no finish short.
     /// </summary>
     private static void CloseTugFinishShortPass(List<AircraftState> aircraft, AirportGroundLayout? layout)
     {
@@ -99,7 +108,7 @@ public static partial class GroundConflictDetector
         && ReferenceEquals(hold.Move, ac.Phases?.CurrentPhase)
         && string.Equals(hold.Blocker, blocker, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Ends any hold <paramref name="ac"/>'s push was in: the pass found it not held for a finished push.</summary>
+    /// <summary>Ends any hold <paramref name="ac"/>'s push was in: the pass found it not held beside an aircraft resting off a stand.</summary>
     /// <returns>Null: no finish short.</returns>
     private static string? EndHold(AircraftState ac)
     {
@@ -108,7 +117,7 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// Judges a push held at a stop for <paramref name="blocker"/>, which finished its own push alongside: nothing while it is
+    /// Judges a push held at a stop for <paramref name="blocker"/>, which rests off a stand alongside: nothing while it is
     /// still braking; at rest, the hold for <paramref name="blocker"/> starts or goes on, and the push finishes short beside it
     /// when the verdict allows (<see cref="FinishShortVerdict"/>); otherwise the RPO gets the holding line once per hold.
     /// </summary>
@@ -146,7 +155,7 @@ public static partial class GroundConflictDetector
     private static void LogHolding(AircraftState ac, string blocker) => Log.OutlineAtRestHeldForWhich2(ac.Callsign, blocker);
 
     /// <summary>
-    /// Whether a push at rest held for an aircraft that finished its own push alongside finishes short where it rests: the move
+    /// Whether a push at rest held for an aircraft resting off a stand alongside finishes short where it rests: the move
     /// may finish short (<see cref="PushbackPhase.CanFinishShort"/>), it rests within <see cref="FinishShortWithinFt"/> of the
     /// tow's planned end along the tow's remaining path (<see cref="RemainingFt"/>), and its taxi out from there is clear
     /// (<see cref="TaxiOutClear"/>). The cheap tests come first.
@@ -244,7 +253,7 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// Notes a stop the pass committed for <paramref name="mover"/> against traffic free to keep moving: the lateral pushback
     /// yield (<see cref="PushbackYieldForTraffic"/>). A stop vetoes any finish short for the pass, though a hold the push is still
-    /// in for an aircraft that finished its own push goes on; a limit above 0 is not a stop and notes nothing.
+    /// in for an aircraft resting off a stand goes on; a limit above 0 is not a stop and notes nothing.
     /// </summary>
     internal static void NoteTugTrafficStop(AircraftState mover, double limitKts)
     {
@@ -267,14 +276,14 @@ internal static partial class GroundConflictDetectorTugFinishShortLog
 {
     [LoggerMessage(
         Level = LogLevel.Debug,
-        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside, within {WithinFt} ft of its end "
+        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which rests off a stand alongside, within {WithinFt} ft of its end "
             + "with its taxi out clear: finishes short"
     )]
     internal static partial void OutlineAtRestHeldForWhich(this ILogger logger, string callsign, string blocker, double withinFt);
 
     [LoggerMessage(
         Level = LogLevel.Debug,
-        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside; may not finish short: holds"
+        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which rests off a stand alongside; may not finish short: holds"
     )]
     internal static partial void OutlineAtRestHeldForWhich2(this ILogger logger, string callsign, string blocker);
 }
