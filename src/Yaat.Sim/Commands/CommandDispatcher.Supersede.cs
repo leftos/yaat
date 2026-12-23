@@ -658,7 +658,7 @@ public static partial class CommandDispatcher
             }
             else if (DescribesExpectedApproach(block))
             {
-                Log.LogWarning("Dropping unsplittable queued block '{Block}' whole: it holds an expected approach", block.Description);
+                Log.DroppingUnsplittableQueuedBlockWholeIt(block.Description);
                 dropped.Add(block);
                 blocks.RemoveAt(i);
             }
@@ -975,4 +975,10 @@ public static partial class CommandDispatcher
         EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
         aircraft.Queue.Blocks.AddRange(preserved);
     }
+}
+
+internal static partial class CommandDispatcherSupersedeLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dropping unsplittable queued block '{Block}' whole: it holds an expected approach")]
+    internal static partial void DroppingUnsplittableQueuedBlockWholeIt(this ILogger logger, string block);
 }

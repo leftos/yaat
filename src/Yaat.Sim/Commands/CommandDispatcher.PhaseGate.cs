@@ -359,11 +359,7 @@ public static partial class CommandDispatcher
         if (outcome.FailedSibling is { } diverged)
         {
             // The copy applied every sibling, so the aircraft and its copy diverged; the failure still refuses the transmission.
-            Log.LogWarning(
-                "{Callsign}: {Command} passed the dry run of its block but failed on the aircraft",
-                aircraft.Callsign,
-                CommandDescriber.DescribeNatural(diverged)
-            );
+            Log.PassedTheDryRunOfIts(aircraft.Callsign, CommandDescriber.DescribeNatural(diverged));
         }
 
         return outcome.Result;
@@ -879,4 +875,10 @@ public static partial class CommandDispatcher
     /// </summary>
     private static bool ResultReachesController(DispatchContext ctx, bool firedFromQueue) =>
         !ctx.IsScenarioScripted && !ctx.PreserveConditionals && !firedFromQueue;
+}
+
+internal static partial class CommandDispatcherPhaseGateLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: {Command} passed the dry run of its block but failed on the aircraft")]
+    internal static partial void PassedTheDryRunOfIts(this ILogger logger, string callsign, string command);
 }

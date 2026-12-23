@@ -122,11 +122,17 @@ public static class RouteChainer
             (double Lat, double Lon)? pos = navDb.ResolveFixOrFrd(fixName);
             if (pos is null)
             {
-                Log.LogWarning("Could not resolve nav fix '{Fix}' while chaining the filed route; skipping", fixName);
+                Log.CouldNotResolveNavFixWhile(fixName);
                 continue;
             }
 
             resolved.Add(new ResolvedFix(fixName, pos.Value.Lat, pos.Value.Lon));
         }
     }
+}
+
+internal static partial class RouteChainerLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not resolve nav fix '{Fix}' while chaining the filed route; skipping")]
+    internal static partial void CouldNotResolveNavFixWhile(this ILogger logger, string fix);
 }

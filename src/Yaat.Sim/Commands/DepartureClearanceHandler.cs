@@ -190,13 +190,7 @@ internal static class DepartureClearanceHandler
             return true;
         }
 
-        Log.LogWarning(
-            "{Callsign}: {Source} climb via for {Route} at {Departure}, but no filed SID activates; not stored",
-            aircraft.Callsign,
-            source,
-            aircraft.FlightPlan.Route,
-            aircraft.FlightPlan.Departure
-        );
+        Log.ClimbViaForAtButNo(aircraft.Callsign, source, aircraft.FlightPlan.Route, aircraft.FlightPlan.Departure);
         return false;
     }
 
@@ -870,14 +864,7 @@ internal static class DepartureClearanceHandler
             string blockedTaxiway = blocked.Taxiway ?? taxiway;
             if (logger.IsEnabled(LogLevel.Debug))
             {
-                logger.LogDebug(
-                    "{Callsign}: unable at the hold short of {Taxiway} — {Traffic} stands on {BlockedTaxiway} on the way to the {Runway} hold short",
-                    aircraft.Callsign,
-                    taxiway,
-                    blocked.Traffic.Callsign,
-                    blockedTaxiway,
-                    runway.Designator
-                );
+                logger.UnableAtTheHoldShortOf(aircraft.Callsign, taxiway, blocked.Traffic.Callsign, blockedTaxiway, runway.Designator);
             }
             PilotSpeechText unable = PilotResponder.BuildUnableTrafficOnTaxiway(aircraft, blockedTaxiway);
             return new CommandResult(false, unable.Terminal) { PilotUnable = unable };
@@ -892,14 +879,7 @@ internal static class DepartureClearanceHandler
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug(
-                "{Callsign}: {Clearance} at the hold short of {Taxiway} keeps the hold — taxi to {Runway} failed: {Reason}",
-                aircraft.Callsign,
-                request.ClearanceType,
-                taxiway,
-                runway.Designator,
-                taxiResult.Message
-            );
+            logger.AtTheHoldShortOfKeeps(aircraft.Callsign, request.ClearanceType, taxiway, runway.Designator, taxiResult.Message);
         }
 
         return null;
@@ -1056,14 +1036,13 @@ internal static class DepartureClearanceHandler
         NamedRunwayReach reach = ClassifyNamedRunwayReach(aircraft, taxiway, runway, request.CrossingsCleared, request.ClearanceType, taxiDispatch);
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug(
-                "{Callsign}: {Clearance} naming {Runway} at the hold short of {Taxiway} (assigned {Assigned}) — {Reach}",
+            logger.NamingAtTheHoldShortOf(
                 aircraft.Callsign,
                 request.ClearanceType,
                 runway.Designator,
                 taxiway,
                 assigned?.Designator ?? "none",
-                reach.Kind
+                reach.Kind.ToString()
             );
         }
         if ((reach.Kind == NamedRunwayReachKind.NeedsCrossing) && (reach.CrossingTarget is { } crossingTarget))
@@ -1302,14 +1281,7 @@ internal static class DepartureClearanceHandler
         string runwayDisplay = RunwayIdentifier.ToDisplayDesignator(aircraft.Phases?.AssignedRunway?.Designator ?? "");
         if (!departing.Success)
         {
-            logger.LogWarning(
-                "{Callsign}: {Clearance} at the hold short of {Taxiway} taxied it toward {Runway} but the clearance was not stored: {Reason}",
-                aircraft.Callsign,
-                request.ClearanceType,
-                taxiway,
-                runwayDisplay,
-                departing.Message
-            );
+            logger.AtTheHoldShortOfTaxied(aircraft.Callsign, request.ClearanceType, taxiway, runwayDisplay, departing.Message);
             return new CommandResult(
                 false,
                 $"{aircraft.Callsign} is taxiing to the {runwayDisplay} hold short on {taxiway} without a departure clearance: {departing.Message}"
@@ -1594,13 +1566,7 @@ internal static class DepartureClearanceHandler
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug(
-                "[Departure] {Callsign}: tower phases inserted ({Clearance}, rolling={Rolling}), runway {Rwy}",
-                aircraft.Callsign,
-                clearanceType,
-                rolling,
-                runway.Designator
-            );
+            logger.DepartureTowerPhasesInsertedRollingRunway(aircraft.Callsign, clearanceType, rolling, runway.Designator);
         }
 
         return routeResult;
@@ -1708,10 +1674,7 @@ internal static class DepartureClearanceHandler
             }
         }
 
-        if (logger.IsEnabled(LogLevel.Debug))
-        {
-            logger.LogDebug("[Departure] {Callsign}: CTO satisfied on upcoming LUAW phase", aircraft.Callsign);
-        }
+        logger.DepartureCTOSatisfiedOnUpcomingLUAW(aircraft.Callsign);
 
         SyncControllerAssignedAltitude(aircraft, ClearanceType.ClearedForTakeoff, assignedAltitude);
 
@@ -2099,7 +2062,7 @@ internal static class DepartureClearanceHandler
         OdpResolution resolution = OdpRouteResolver.ResolveCleared(aircraft, odp, assignedAltitude);
         if (resolution.Refusal is { } refusal)
         {
-            Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
+            Log.ObstacleDepartureNotResolved(aircraft.Callsign, refusal);
         }
 
         return resolution.Route;
@@ -2334,13 +2297,7 @@ internal static class DepartureClearanceHandler
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign} SID {Sid}: route ends at manual termination {Fix}, {Dropped} later target(s) dropped",
-                    aircraft.Callsign,
-                    assembly.Sid.ProcedureId,
-                    targets[^1].Name,
-                    droppedAfterTermination
-                );
+                Log.SIDRouteEndsAtManualTermination(aircraft.Callsign, assembly.Sid.ProcedureId, targets[^1].Name, droppedAfterTermination);
             }
         }
         else
@@ -2906,8 +2863,7 @@ internal static class DepartureClearanceHandler
 
         if (!alreadyWarned)
         {
-            Log.LogWarning(
-                "{Warning}",
+            Log.KeptObstacleDepartureRouteWarning(
                 $"{aircraft.Callsign}: the amended route leaves the {procedure} unresolved ({odpRefusal}); the departure keeps its earlier route"
             );
         }
@@ -3056,12 +3012,7 @@ internal static class DepartureClearanceHandler
         );
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[CTOC] {Callsign}: hold short of {Target} re-armed inside the firm stopping distance at {Gs:F1} kt — unable",
-                aircraft.Callsign,
-                bar.TargetName,
-                aircraft.GroundSpeed
-            );
+            Log.CTOCHoldShortOfReArmed(aircraft.Callsign, bar.TargetName, aircraft.GroundSpeed);
         }
         return new CommandResult(true, speech.Terminal) { PilotReadback = new HandlerReadback(CanonicalCommandType.CancelTakeoffClearance, speech) };
     }
@@ -3391,4 +3342,96 @@ internal static class DepartureClearanceHandler
         }
         return CommandDispatcher.Ok(msg) with { Advisory = ProcedureSourceSidAdvisory(ClearanceType.ClearedForTakeoff, routeResult, aircraft) };
     }
+}
+
+internal static partial class DepartureClearanceHandlerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: {Source} climb via for {Route} at {Departure}, but no filed SID activates; not stored"
+    )]
+    internal static partial void ClimbViaForAtButNo(this ILogger logger, string callsign, string source, string route, string departure);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: unable at the hold short of {Taxiway} — {Traffic} stands on {BlockedTaxiway} on the way to the {Runway} hold short"
+    )]
+    internal static partial void UnableAtTheHoldShortOf(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        string traffic,
+        string blockedTaxiway,
+        string runway
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: {Clearance} at the hold short of {Taxiway} keeps the hold — taxi to {Runway} failed: {Reason}"
+    )]
+    internal static partial void AtTheHoldShortOfKeeps(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string taxiway,
+        string runway,
+        string? reason
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: {Clearance} at the hold short of {Taxiway} taxied it toward {Runway} but the clearance was not stored: {Reason}"
+    )]
+    internal static partial void AtTheHoldShortOfTaxied(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string taxiway,
+        string runway,
+        string? reason
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Departure] {Callsign}: tower phases inserted ({Clearance}, rolling={Rolling}), runway {Rwy}")]
+    internal static partial void DepartureTowerPhasesInsertedRollingRunway(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        bool rolling,
+        string rwy
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Departure] {Callsign}: CTO satisfied on upcoming LUAW phase")]
+    internal static partial void DepartureCTOSatisfiedOnUpcomingLUAW(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: obstacle departure not resolved: {Refusal}")]
+    internal static partial void ObstacleDepartureNotResolved(this ILogger logger, string callsign, string refusal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign} SID {Sid}: route ends at manual termination {Fix}, {Dropped} later target(s) dropped"
+    )]
+    internal static partial void SIDRouteEndsAtManualTermination(this ILogger logger, string callsign, string sid, string fix, int dropped);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void KeptObstacleDepartureRouteWarning(this ILogger logger, string warning);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[CTOC] {Callsign}: hold short of {Target} re-armed inside the firm stopping distance at {Gs:F1} kt — unable"
+    )]
+    internal static partial void CTOCHoldShortOfReArmed(this ILogger logger, string callsign, string? target, double gs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: {Clearance} naming {Runway} at the hold short of {Taxiway} (assigned {Assigned}) — {Reach}"
+    )]
+    internal static partial void NamingAtTheHoldShortOf(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string runway,
+        string taxiway,
+        string assigned,
+        string reach
+    );
 }

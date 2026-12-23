@@ -164,15 +164,7 @@ internal static partial class OdpAirwayIntercepts
         int? earlier = r.Path.Altitudes.Take(index).Max();
         if ((r.Path.Altitudes[index] is { } own) && (earlier >= own))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign} ODP: the {Airway} leg is left out: an earlier leg already climbs to {Altitude}",
-                    r.Request.Callsign,
-                    text,
-                    earlier
-                );
-            }
+            Log.ODPTheLegIsLeftOut(r.Request.Callsign, text, earlier);
 
             return true;
         }
@@ -209,8 +201,7 @@ internal static partial class OdpAirwayIntercepts
         OdpAirwayLine line = LineToward(met.Airway, met.Fixes, forward ? met.To : met.From, forward ? met.From : met.To, r.Start.DeclinationDeg);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign} ODP: {Airway} met on heading {Heading:000} between {From} and {To}; flown toward {Anchor} on {Course:F1} true ({Why})",
+            Log.ODPMetOnHeadingBetweenAnd(
                 r.Request.Callsign,
                 met.Airway,
                 headingMagnetic,
@@ -375,14 +366,7 @@ internal static partial class OdpAirwayIntercepts
             OdpAirwayLine line = LineToward(id, fixes, IndexOf(fixes, fix), neighbour, r.Start.DeclinationDeg);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign} ODP: {Airway} into {Anchor} from {From} on {Course:F1} true",
-                    r.Request.Callsign,
-                    id,
-                    line.AnchorFix,
-                    fixes[neighbour],
-                    line.CourseTrue.Degrees
-                );
+                Log.ODPIntoFromOnTrue(r.Request.Callsign, id, line.AnchorFix, fixes[neighbour], line.CourseTrue.Degrees);
             }
 
             return line;
@@ -440,11 +424,33 @@ internal static partial class OdpAirwayIntercepts
 
     private static double Normalized(double degrees) => ((degrees % 360) + 360) % 360;
 
-    private static void NotResolved(OdpRequest request, string airway, string reason)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign} ODP: {Airway} not resolved: {Reason}", request.Callsign, airway, reason);
-        }
-    }
+    private static void NotResolved(OdpRequest request, string airway, string reason) => Log.ODPNotResolved(request.Callsign, airway, reason);
+}
+
+internal static partial class OdpAirwayInterceptsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: the {Airway} leg is left out: an earlier leg already climbs to {Altitude}")]
+    internal static partial void ODPTheLegIsLeftOut(this ILogger logger, string callsign, string airway, int? altitude);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign} ODP: {Airway} met on heading {Heading:000} between {From} and {To}; flown toward {Anchor} on {Course:F1} true ({Why})"
+    )]
+    internal static partial void ODPMetOnHeadingBetweenAnd(
+        this ILogger logger,
+        string callsign,
+        string airway,
+        double heading,
+        string from,
+        string to,
+        string anchor,
+        double course,
+        string why
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: {Airway} into {Anchor} from {From} on {Course:F1} true")]
+    internal static partial void ODPIntoFromOnTrue(this ILogger logger, string callsign, string airway, string anchor, string from, double course);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: {Airway} not resolved: {Reason}")]
+    internal static partial void ODPNotResolved(this ILogger logger, string callsign, string airway, string reason);
 }

@@ -1219,10 +1219,7 @@ internal static class NavigationCommandHandler
             fix.CrossingTransmissionId = null;
             fix.RevertAltitude = null;
             fix.RevertAssignedAltitude = null;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: the maintain cancels the crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
-            }
+            Log.TheMaintainCancelsTheCrossingAltitude(aircraft.Callsign, fix.Name);
         }
 
         CancelEarlierMissedApproachCrossingAltitudes(aircraft, transmissionId);
@@ -1247,10 +1244,7 @@ internal static class NavigationCommandHandler
             if ((fix.Altitude?.Source == CifpAltitudeRestrictionSource.Atc) && MissedCrossingStampedBefore(fix, transmissionId))
             {
                 nav.RestorePublishedAltitude(i, PublishedMissedAltitude(nav.Fixes, clearance.MissedApproachFixes, i));
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: the maintain cancels the missed-approach crossing altitude at {Fix}", aircraft.Callsign, fix.Name);
-                }
+                Log.TheMaintainCancelsTheMissedApproach(aircraft.Callsign, fix.Name);
             }
         }
     }
@@ -1743,13 +1737,7 @@ internal static class NavigationCommandHandler
             List<CifpLeg> tail = fixLegs.GetRange(joinIndex + 1, fixLegs.Count - joinIndex - 1);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Star} runway transition joins the route at {Fix} (transition leg {Index}); appending {Appended}",
-                    star.ProcedureId,
-                    fixLegs[joinIndex].FixIdentifier,
-                    joinIndex,
-                    DescribeLegFixes(tail)
-                );
+                Log.RunwayTransitionJoinsTheRouteAt(star.ProcedureId, fixLegs[joinIndex].FixIdentifier, joinIndex, DescribeLegFixes(tail));
             }
             return tail;
         }
@@ -1761,8 +1749,7 @@ internal static class NavigationCommandHandler
         bool endsBeforeTransition = routeNames.Count == 0 || IsOnStarCommonRoute(star, routeNames[^1]);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Star} runway transition has no fix on the route, which ends at {LastFix} (before the transition: {Before}); appending {Appended}",
+            Log.RunwayTransitionHasNoFixOn(
                 star.ProcedureId,
                 routeNames.Count > 0 ? routeNames[^1] : "<no route>",
                 endsBeforeTransition,
@@ -2569,13 +2556,7 @@ internal static class NavigationCommandHandler
                     return (Math.Max(published, floor), null);
                 }
 
-                Log.LogWarning(
-                    "[ClimbVia] {Callsign}: SID {Sid} not found for {Departure}; holding {Floor}",
-                    aircraft.Callsign,
-                    aircraft.Procedure.ActiveSidId,
-                    aircraft.FlightPlan.Departure,
-                    floor
-                );
+                Log.ClimbViaSIDNotFoundForHolding(aircraft.Callsign, aircraft.Procedure.ActiveSidId, aircraft.FlightPlan.Departure, floor);
                 return (floor, null);
             }
         );
@@ -2654,13 +2635,7 @@ internal static class NavigationCommandHandler
             return (Math.Max(published, floor), null);
         }
 
-        Log.LogWarning(
-            "[ClimbVia] {Callsign}: SID {Sid} not found for {Departure}; holding {Floor}",
-            aircraft.Callsign,
-            aircraft.Procedure.ActiveSidId,
-            departure,
-            floor
-        );
+        Log.ClimbViaSIDNotFoundForHolding(aircraft.Callsign, aircraft.Procedure.ActiveSidId, departure, floor);
         return (floor, null);
     }
 
@@ -3151,12 +3126,7 @@ internal static class NavigationCommandHandler
     {
         if (ResolveActiveStar(aircraft) is not { } star)
         {
-            Log.LogWarning(
-                "{Callsign}: DVIA could not resolve active STAR {Star} at {Dest}; published altitudes not overlaid",
-                aircraft.Callsign,
-                aircraft.Procedure.ActiveStarId,
-                aircraft.FlightPlan.Destination
-            );
+            Log.DVIACouldNotResolveActiveSTAR(aircraft.Callsign, aircraft.Procedure.ActiveStarId, aircraft.FlightPlan.Destination);
             return;
         }
 
@@ -3728,12 +3698,7 @@ internal static class NavigationCommandHandler
         CifpStarProcedure? star = NavigationDatabase.Instance.GetStar(aircraft.FlightPlan.Destination, starId);
         if (star is null)
         {
-            Log.LogWarning(
-                "{Callsign}: could not resolve STAR {Star} at {Dest}; cancelled earlier crossing speeds are cleared with no published speed",
-                aircraft.Callsign,
-                starId,
-                aircraft.FlightPlan.Destination
-            );
+            Log.CouldNotResolveSTARAtCancelled(aircraft.Callsign, starId, aircraft.FlightPlan.Destination);
             return new Dictionary<string, NavigationTarget>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -3791,13 +3756,7 @@ internal static class NavigationCommandHandler
 
         if (ViaProcedureRestrictions(aircraft) is not { } published)
         {
-            Log.LogWarning(
-                "{Callsign}: could not resolve the via clearance's procedure (STAR {Star}, SID {Sid}); no published speed read at {Fix}",
-                aircraft.Callsign,
-                aircraft.Procedure.ActiveStarId,
-                aircraft.Procedure.ActiveSidId,
-                fixName
-            );
+            Log.CouldNotResolveTheViaClearance(aircraft.Callsign, aircraft.Procedure.ActiveStarId, aircraft.Procedure.ActiveSidId, fixName);
             return null;
         }
 
@@ -3829,8 +3788,7 @@ internal static class NavigationCommandHandler
         {
             if ((aircraft.Procedure.ActiveStarId is not null) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign}: STAR {Star} at {Dest} unresolved; superseded crossing restrictions are cleared, not restored",
+                Log.STARAtUnresolvedSupersededCrossingRestrictions(
                     aircraft.Callsign,
                     aircraft.Procedure.ActiveStarId,
                     aircraft.FlightPlan.Destination
@@ -3926,12 +3884,7 @@ internal static class NavigationCommandHandler
     {
         if (ResolveActiveSid(aircraft) is not { } sid)
         {
-            Log.LogWarning(
-                "{Callsign}: could not resolve SID {Sid} at {Dep}; superseded crossing restrictions are cleared, not restored",
-                aircraft.Callsign,
-                aircraft.Procedure.ActiveSidId,
-                aircraft.FlightPlan.Departure
-            );
+            Log.CouldNotResolveSIDAtSuperseded(aircraft.Callsign, aircraft.Procedure.ActiveSidId, aircraft.FlightPlan.Departure);
             return new Dictionary<string, NavigationTarget>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -4750,4 +4703,58 @@ internal static class NavigationCommandHandler
             ReportTrigger.Midfield => "midfield downwind",
             _ => "final",
         };
+}
+
+internal static partial class NavigationCommandHandlerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: the maintain cancels the crossing altitude at {Fix}")]
+    internal static partial void TheMaintainCancelsTheCrossingAltitude(this ILogger logger, string callsign, string fix);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: the maintain cancels the missed-approach crossing altitude at {Fix}")]
+    internal static partial void TheMaintainCancelsTheMissedApproach(this ILogger logger, string callsign, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Star} runway transition joins the route at {Fix} (transition leg {Index}); appending {Appended}"
+    )]
+    internal static partial void RunwayTransitionJoinsTheRouteAt(this ILogger logger, string star, string fix, int index, string appended);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Star} runway transition has no fix on the route, which ends at {LastFix} (before the transition: {Before}); appending {Appended}"
+    )]
+    internal static partial void RunwayTransitionHasNoFixOn(this ILogger logger, string star, string lastFix, bool before, string appended);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[ClimbVia] {Callsign}: SID {Sid} not found for {Departure}; holding {Floor}")]
+    internal static partial void ClimbViaSIDNotFoundForHolding(this ILogger logger, string callsign, string? sid, string departure, int floor);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: DVIA could not resolve active STAR {Star} at {Dest}; published altitudes not overlaid"
+    )]
+    internal static partial void DVIACouldNotResolveActiveSTAR(this ILogger logger, string callsign, string? star, string dest);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: could not resolve STAR {Star} at {Dest}; cancelled earlier crossing speeds are cleared with no published speed"
+    )]
+    internal static partial void CouldNotResolveSTARAtCancelled(this ILogger logger, string callsign, string star, string dest);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: could not resolve the via clearance's procedure (STAR {Star}, SID {Sid}); no published speed read at {Fix}"
+    )]
+    internal static partial void CouldNotResolveTheViaClearance(this ILogger logger, string callsign, string? star, string? sid, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: STAR {Star} at {Dest} unresolved; superseded crossing restrictions are cleared, not restored"
+    )]
+    internal static partial void STARAtUnresolvedSupersededCrossingRestrictions(this ILogger logger, string callsign, string star, string dest);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: could not resolve SID {Sid} at {Dep}; superseded crossing restrictions are cleared, not restored"
+    )]
+    internal static partial void CouldNotResolveSIDAtSuperseded(this ILogger logger, string callsign, string? sid, string dep);
 }

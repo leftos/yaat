@@ -485,13 +485,7 @@ public static class PhraseologyVerbalizer
         string tts = clause.Canonical.Tts;
         if (!tts.EndsWith(final, StringComparison.Ordinal))
         {
-            Log.LogError(
-                "Candidates of {Command}: canonical does not end with \"{Final}\" of variant set \"{Set}\": \"{Tts}\"; offering canonical",
-                cmd,
-                final,
-                clause.Variants.Name,
-                tts
-            );
+            Log.CandidatesOfCanonicalDoesNotEnd(cmd, final, clause.Variants.Name, tts);
             return [tts];
         }
 
@@ -2830,4 +2824,13 @@ public static class PhraseologyVerbalizer
 
         public override string TaxiSeparator => " ";
     }
+}
+
+internal static partial class PhraseologyVerbalizerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Candidates of {Command}: canonical does not end with \"{Final}\" of variant set \"{Set}\": \"{Tts}\"; offering canonical"
+    )]
+    internal static partial void CandidatesOfCanonicalDoesNotEnd(this ILogger logger, ParsedCommand command, string final, string set, string tts);
 }

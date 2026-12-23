@@ -92,13 +92,7 @@ public static class PilotRepeat
     }
 
     /// <summary>Logs at Debug which aircraft an unaddressed say again goes to, or nobody.</summary>
-    private static void LogUnaddressedTarget(AircraftState? target)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Unaddressed say again goes to {Callsign}", target?.Callsign ?? "nobody");
-        }
-    }
+    private static void LogUnaddressedTarget(AircraftState? target) => Log.UnaddressedSayAgainGoesTo(target?.Callsign ?? "nobody");
 
     /// <summary>Whether <paramref name="compound"/> carries nothing but say-again requests.</summary>
     public static bool IsSayAgainOnly(CompoundCommand compound)
@@ -131,10 +125,7 @@ public static class PilotRepeat
     {
         if (aircraft.LastPilotTransmission is not { } last)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign} asked to say again with nothing said; answering that it said nothing", aircraft.Callsign);
-            }
+            Log.AskedToSayAgainWithNothing(aircraft.Callsign);
             return ReplyLine(aircraft, PilotResponder.BuildNothingToRepeat(aircraft));
         }
 
@@ -162,4 +153,13 @@ public static class PilotRepeat
         {
             IsRepeat = true,
         };
+}
+
+internal static partial class PilotRepeatLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Unaddressed say again goes to {Callsign}")]
+    internal static partial void UnaddressedSayAgainGoesTo(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} asked to say again with nothing said; answering that it said nothing")]
+    internal static partial void AskedToSayAgainWithNothing(this ILogger logger, string callsign);
 }

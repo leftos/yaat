@@ -604,9 +604,7 @@ internal static class PatternCommandHandler
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[EF-LoopCheck] {Callsign}: vfr={IsVfr}, hdg={Hdg:F0}, brg→entry={Brg:F0}, turnToEntry={T1:F0}°, turnAtEntry={T2:F0}°, "
-                        + "spd={Spd:F0}kt, rate={Rate:F0}°/s, r={R:F2}nm, dist={Dist:F1}nm, arc={Arc:F1}nm",
+                Log.EFLoopCheckVfrHdgBrgEntry(
                     aircraft.Callsign,
                     aircraft.FlightPlan.IsVfr,
                     aircraft.TrueHeading.Degrees,
@@ -683,23 +681,17 @@ internal static class PatternCommandHandler
 
             if (onShortFinalInsideEntry || crossingFinalInsideFloor || cannotCompleteTurns)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[EF-Reject] {Callsign}: shortFinal={ShortFinal} crossingInsideFloor={Crossing} cannotCompleteTurns={CannotTurn} — "
-                            + "acAlong={AcAlong:F2}nm entryAlong={EntryAlong:F2}nm crossTrack={Cross:F2}nm angleOffFinal={AngleF:F0}° "
-                            + "trackingOutbound={Tracking}",
-                        aircraft.Callsign,
-                        onShortFinalInsideEntry,
-                        crossingFinalInsideFloor,
-                        cannotCompleteTurns,
-                        acAlongOutbound,
-                        entryAlongOutbound,
-                        crossTrackAbsNm,
-                        angleOffFinal,
-                        trackingOutbound
-                    );
-                }
+                Log.EFRejectShortFinalCrossingInsideFloorCannotCompleteTurnsAcAlong(
+                    aircraft.Callsign,
+                    onShortFinalInsideEntry,
+                    crossingFinalInsideFloor,
+                    cannotCompleteTurns,
+                    acAlongOutbound,
+                    entryAlongOutbound,
+                    crossTrackAbsNm,
+                    angleOffFinal,
+                    trackingOutbound
+                );
                 return new CommandResult(false, ShortFinalRefusal);
             }
         }
@@ -1447,12 +1439,7 @@ internal static class PatternCommandHandler
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[ChangePatternDirection] {Callsign}: retargeted active go-around as {Dir} pattern climb-out for {Rwy}",
-                    aircraft.Callsign,
-                    newDirection,
-                    runway.Designator
-                );
+                Log.ChangePatternDirectionRetargetedActiveGoAroundAs(aircraft.Callsign, newDirection, runway.Designator);
             }
 
             string dirStrGoAround = DirectionWord(newDirection);
@@ -1507,20 +1494,15 @@ internal static class PatternCommandHandler
             aircraft.Pattern.NoteRunwayCrossing(rebuiltChain);
             ApplyRebuiltPatternChain(aircraft, runway, newDirection, rebuiltChain);
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[ChangePatternDirection] {Callsign}: rebuilt chain from {Leg} for {Dir} {Rwy} (flown {Flown}), "
-                        + "runwaySwitch={Switch}, wrongSide={WrongSide}",
-                    aircraft.Callsign,
-                    activeLeg,
-                    newDirection,
-                    runway.Designator,
-                    previousRunway?.Designator ?? "?",
-                    legSwitch.RunwaySwitch,
-                    legSwitch.WrongSide
-                );
-            }
+            Log.ChangePatternDirectionRebuiltChainFromForFlown(
+                aircraft.Callsign,
+                activeLeg,
+                newDirection,
+                runway.Designator,
+                previousRunway?.Designator ?? "?",
+                legSwitch.RunwaySwitch,
+                legSwitch.WrongSide
+            );
 
             string dirStrRebuild = DirectionWord(newDirection);
             string rebuildRunway = RunwayClause(aircraft.Phases?.AssignedRunway, runwayId is not null);
@@ -2207,10 +2189,7 @@ internal static class PatternCommandHandler
         )
         {
             pendingUpwind.TurnCrosswindArmed = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[PatternTurn] {Callsign}: armed early crosswind turn on pending Upwind (TC during takeoff)", aircraft.Callsign);
-            }
+            Log.PatternTurnArmedEarlyCrosswindTurnOn(aircraft.Callsign);
             return CommandDispatcher.Ok($"Turn {legName}");
         }
 
@@ -2349,20 +2328,14 @@ internal static class PatternCommandHandler
         if (TryFindNextPendingPhase<UpwindPhase>(aircraft) is { } pendingUpwind)
         {
             pendingUpwind.IsExtended = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExtendPattern] {Callsign}: armed IsExtended on pending UpwindPhase already in queue", aircraft.Callsign);
-            }
+            Log.ExtendPatternArmedIsExtendedOnPendingUpwindPhase(aircraft.Callsign);
             return CommandDispatcher.Ok("Extend upwind");
         }
 
         if (WillAppendNextCircuit(aircraft))
         {
             aircraft.Pattern.ExtendNextUpwind = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExtendPattern] {Callsign}: set ExtendNextUpwind flag — next circuit not yet queued", aircraft.Callsign);
-            }
+            Log.ExtendPatternSetExtendNextUpwindFlagNextCircuit(aircraft.Callsign);
             return CommandDispatcher.Ok("Extend upwind (queued for next circuit)");
         }
 
@@ -2398,24 +2371,15 @@ internal static class PatternCommandHandler
             {
                 case UpwindPhase up:
                     up.IsExtended = true;
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug("[ExtendPattern] {Callsign}: armed IsExtended on pending entry UpwindPhase", aircraft.Callsign);
-                    }
+                    Log.ExtendPatternArmedIsExtendedOnPendingEntry(aircraft.Callsign);
                     return CommandDispatcher.Ok("Extend upwind");
                 case CrosswindPhase cw:
                     cw.IsExtended = true;
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug("[ExtendPattern] {Callsign}: armed IsExtended on pending entry CrosswindPhase", aircraft.Callsign);
-                    }
+                    Log.ExtendPatternArmedIsExtendedOnPendingEntry2(aircraft.Callsign);
                     return CommandDispatcher.Ok("Extend crosswind");
                 case DownwindPhase dw:
                     dw.IsExtended = true;
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug("[ExtendPattern] {Callsign}: armed IsExtended on pending entry DownwindPhase", aircraft.Callsign);
-                    }
+                    Log.ExtendPatternArmedIsExtendedOnPendingEntry3(aircraft.Callsign);
                     return CommandDispatcher.Ok("Extend downwind");
                 case BasePhase or FinalApproachPhase:
                     return null; // entry leads onto base/final — nothing extendable
@@ -2441,17 +2405,11 @@ internal static class PatternCommandHandler
         {
             case PatternEntryLeg.Crosswind when TryFindNextPendingPhase<CrosswindPhase>(aircraft) is { } pendingCrosswind:
                 pendingCrosswind.IsExtended = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[ExtendPattern] {Callsign}: pre-armed IsExtended on pending CrosswindPhase", aircraft.Callsign);
-                }
+                Log.ExtendPatternPreArmedIsExtendedOnPending(aircraft.Callsign);
                 return CommandDispatcher.Ok("Extend crosswind");
             case PatternEntryLeg.Downwind when TryFindNextPendingPhase<DownwindPhase>(aircraft) is { } pendingDownwind:
                 pendingDownwind.IsExtended = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[ExtendPattern] {Callsign}: pre-armed IsExtended on pending DownwindPhase", aircraft.Callsign);
-                }
+                Log.ExtendPatternPreArmedIsExtendedOnPending2(aircraft.Callsign);
                 return CommandDispatcher.Ok("Extend downwind");
         }
 
@@ -2673,10 +2631,7 @@ internal static class PatternCommandHandler
 
         ApplyRebuiltPatternChain(aircraft, runway, direction, circuitPhases);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ExtendPattern] {Callsign}: rolled back to {Leg}, IsExtended=true on first phase", aircraft.Callsign, leg);
-        }
+        Log.ExtendPatternRolledBackToIsExtendedTrue(aircraft.Callsign, leg);
         return CommandDispatcher.Ok($"Extend {leg.ToString().ToLowerInvariant()}");
     }
 
@@ -2870,13 +2825,7 @@ internal static class PatternCommandHandler
                     aircraft.Pattern.PendingEntryModifier = modifier;
                     if (Log.IsEnabled(LogLevel.Debug))
                     {
-                        Log.LogDebug(
-                            "[PatternModifier] {Callsign}: pre-armed {Kind} {Leg} against queued {Entry}",
-                            aircraft.Callsign,
-                            modifier.Kind,
-                            modifier.TargetLeg,
-                            parsed.GetType().Name
-                        );
+                        Log.PatternModifierPreArmedAgainstQueued(aircraft.Callsign, modifier.Kind, modifier.TargetLeg, parsed.GetType().Name);
                     }
                     return CommandDispatcher.Ok(PendingModifierMessage(modifier));
                 }
@@ -3092,13 +3041,7 @@ internal static class PatternCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[PatternClearance] {Callsign}: pre-issued {Clearance} rwy {Runway} against queued {Entry}",
-                aircraft.Callsign,
-                clearance,
-                resolvedRunwayId,
-                entry.GetType().Name
-            );
+            Log.PatternClearancePreIssuedRwyAgainstQueued(aircraft.Callsign, clearance, resolvedRunwayId, entry.GetType().Name);
         }
 
         RunwaySafetyAdvisor.WarnIfRunwayOccupied(aircraft, resolvedRunwayId, ctx);
@@ -3252,16 +3195,7 @@ internal static class PatternCommandHandler
             aircraft.Phases?.TransitionPatternAltitude = null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternClearance] {Callsign}: consumed pre-issued {Clearance} onto the new {Runway} circuit (pattern runway {PatternRunway})",
-                aircraft.Callsign,
-                pending.Clearance,
-                runway.Designator,
-                pending.PatternRunwayId ?? "same"
-            );
-        }
+        Log.PatternClearanceConsumedPreIssuedOntoThe(aircraft.Callsign, pending.Clearance, runway.Designator, pending.PatternRunwayId ?? "same");
     }
 
     /// <summary>A pre-issued clearance applies only to the runway it names (7110.65 §3-10-5).</summary>
@@ -3321,15 +3255,7 @@ internal static class PatternCommandHandler
             aircraft.Pattern.ExtendNextUpwind = false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternModifier] {Callsign}: queued {Kind} {Leg} for the next circuit",
-                aircraft.Callsign,
-                nextCircuit.Kind,
-                nextCircuit.TargetLeg
-            );
-        }
+        Log.PatternModifierQueuedForTheNextCircuit(aircraft.Callsign, nextCircuit.Kind, nextCircuit.TargetLeg);
         return CommandDispatcher.Ok($"{PendingModifierMessage(nextCircuit)} (queued for next circuit)");
     }
 
@@ -3367,15 +3293,7 @@ internal static class PatternCommandHandler
                 break;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternModifier] {Callsign}: consumed pending {Kind} {Leg} onto new circuit",
-                aircraft.Callsign,
-                modifier.Kind,
-                modifier.TargetLeg
-            );
-        }
+        Log.PatternModifierConsumedPendingOntoNewCircuit(aircraft.Callsign, modifier.Kind, modifier.TargetLeg);
     }
 
     private static void ArmShortApproach(IReadOnlyList<Phase> circuit, AircraftCategory category)
@@ -4277,16 +4195,7 @@ internal static class PatternCommandHandler
             UTurnPenaltyThresholdDeg
         );
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternEntry.LeadIn] {Callsign}: 45° score={Score45:F1} XDW score={ScoreXDW:F1} → {Chosen}",
-                aircraft.Callsign,
-                score45,
-                scoreXtdDownwind,
-                score45 <= scoreXtdDownwind ? "45°" : "XDW"
-            );
-        }
+        Log.PatternEntryLeadIn45ScoreXDWScore(aircraft.Callsign, score45, scoreXtdDownwind, score45 <= scoreXtdDownwind ? "45°" : "XDW");
 
         return score45 <= scoreXtdDownwind ? (lead45.Lat, lead45.Lon) : (leadXtdDownwind.Lat, leadXtdDownwind.Lon);
     }
@@ -4688,19 +4597,7 @@ internal static class PatternCommandHandler
             }
         );
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[EF-Retarget] {Callsign}: alongTrack={Along:F2}nm rightOffset={Cross:F2}nm angleOffFinal={AngleFinal:F0}° "
-                    + "angleOffOutbound={AngleOut:F0}° side={Side}",
-                aircraft.Callsign,
-                alongTrackNm,
-                rightOffsetNm,
-                angleOffFinal,
-                angleOffOutbound,
-                side
-            );
-        }
+        Log.EFRetargetAlongTrackNmRightOffsetNm(aircraft.Callsign, alongTrackNm, rightOffsetNm, angleOffFinal, angleOffOutbound, side);
 
         return new PatternRetargetGate(true, alongTrackNm, side, retargetWaypoints);
     }
@@ -4885,32 +4782,19 @@ internal static class PatternCommandHandler
             .LastOrDefault(w => w is not null);
         if (circuit is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[PatternAltitude] {Callsign}: no queued pattern leg to refresh", aircraft.Callsign);
-            }
+            Log.PatternAltitudeNoQueuedPatternLegTo(aircraft.Callsign);
             return;
         }
 
         if ((phases.AssignedRunway?.AirportId ?? phases.PatternRunway?.AirportId) is not { } airportId)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[PatternAltitude] {Callsign}: no airport to resolve the queued pattern legs' runway, not refreshed", aircraft.Callsign);
-            }
+            Log.PatternAltitudeNoAirportToResolveThe(aircraft.Callsign);
             return;
         }
 
         if (ResolveFlownRunway(circuit, NavigationDatabase.Instance.GetRunways(airportId)) is not { } runway)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[PatternAltitude] {Callsign}: queued pattern legs match no runway at {Airport}, not refreshed",
-                    aircraft.Callsign,
-                    airportId
-                );
-            }
+            Log.PatternAltitudeQueuedPatternLegsMatchNo(aircraft.Callsign, airportId);
             return;
         }
 
@@ -5757,17 +5641,7 @@ internal static class PatternCommandHandler
         double angleDeg = (alongNm > 0) ? Math.Atan2(heightFt, alongNm * GeoMath.FeetPerNm) * (180.0 / Math.PI) : double.NaN;
         bool tooHigh = (alongNm <= 0) || (angleDeg > MaxLandingFromLowApproachPathDeg);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LowApproachLanding] {Callsign}: {Along:F3}nm to the aim point, {Height:F0}ft above the runway, path {Angle:F2}°, tooHigh={TooHigh}",
-                aircraft.Callsign,
-                alongNm,
-                heightFt,
-                angleDeg,
-                tooHigh
-            );
-        }
+        Log.LowApproachLandingNmToTheAimPoint(aircraft.Callsign, alongNm, heightFt, angleDeg, tooHigh);
         return tooHigh;
     }
 
@@ -6318,4 +6192,196 @@ internal static class PatternCommandHandler
             ),
         };
     }
+}
+
+internal static partial class PatternCommandHandlerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[EF-LoopCheck] {Callsign}: vfr={IsVfr}, hdg={Hdg:F0}, brg→entry={Brg:F0}, turnToEntry={T1:F0}°, turnAtEntry={T2:F0}°, "
+            + "spd={Spd:F0}kt, rate={Rate:F0}°/s, r={R:F2}nm, dist={Dist:F1}nm, arc={Arc:F1}nm"
+    )]
+    internal static partial void EFLoopCheckVfrHdgBrgEntry(
+        this ILogger logger,
+        string callsign,
+        bool isVfr,
+        double hdg,
+        double brg,
+        double t1,
+        double t2,
+        double spd,
+        double rate,
+        double r,
+        double dist,
+        double arc
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[EF-Reject] {Callsign}: shortFinal={ShortFinal} crossingInsideFloor={Crossing} cannotCompleteTurns={CannotTurn} — "
+            + "acAlong={AcAlong:F2}nm entryAlong={EntryAlong:F2}nm crossTrack={Cross:F2}nm angleOffFinal={AngleF:F0}° "
+            + "trackingOutbound={Tracking}"
+    )]
+    internal static partial void EFRejectShortFinalCrossingInsideFloorCannotCompleteTurnsAcAlong(
+        this ILogger logger,
+        string callsign,
+        bool shortFinal,
+        bool crossing,
+        bool cannotTurn,
+        double acAlong,
+        double entryAlong,
+        double cross,
+        double angleF,
+        bool tracking
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ChangePatternDirection] {Callsign}: retargeted active go-around as {Dir} pattern climb-out for {Rwy}"
+    )]
+    internal static partial void ChangePatternDirectionRetargetedActiveGoAroundAs(
+        this ILogger logger,
+        string callsign,
+        PatternDirection dir,
+        string rwy
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ChangePatternDirection] {Callsign}: rebuilt chain from {Leg} for {Dir} {Rwy} (flown {Flown}), "
+            + "runwaySwitch={Switch}, wrongSide={WrongSide}"
+    )]
+    internal static partial void ChangePatternDirectionRebuiltChainFromForFlown(
+        this ILogger logger,
+        string callsign,
+        PatternEntryLeg leg,
+        PatternDirection dir,
+        string rwy,
+        string flown,
+        bool @switch,
+        bool wrongSide
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternTurn] {Callsign}: armed early crosswind turn on pending Upwind (TC during takeoff)")]
+    internal static partial void PatternTurnArmedEarlyCrosswindTurnOn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: armed IsExtended on pending UpwindPhase already in queue")]
+    internal static partial void ExtendPatternArmedIsExtendedOnPendingUpwindPhase(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: set ExtendNextUpwind flag — next circuit not yet queued")]
+    internal static partial void ExtendPatternSetExtendNextUpwindFlagNextCircuit(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: armed IsExtended on pending entry UpwindPhase")]
+    internal static partial void ExtendPatternArmedIsExtendedOnPendingEntry(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: armed IsExtended on pending entry CrosswindPhase")]
+    internal static partial void ExtendPatternArmedIsExtendedOnPendingEntry2(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: armed IsExtended on pending entry DownwindPhase")]
+    internal static partial void ExtendPatternArmedIsExtendedOnPendingEntry3(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: pre-armed IsExtended on pending CrosswindPhase")]
+    internal static partial void ExtendPatternPreArmedIsExtendedOnPending(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: pre-armed IsExtended on pending DownwindPhase")]
+    internal static partial void ExtendPatternPreArmedIsExtendedOnPending2(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExtendPattern] {Callsign}: rolled back to {Leg}, IsExtended=true on first phase")]
+    internal static partial void ExtendPatternRolledBackToIsExtendedTrue(this ILogger logger, string callsign, PatternEntryLeg leg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternModifier] {Callsign}: pre-armed {Kind} {Leg} against queued {Entry}")]
+    internal static partial void PatternModifierPreArmedAgainstQueued(
+        this ILogger logger,
+        string callsign,
+        PendingEntryModifierKind kind,
+        PatternEntryLeg leg,
+        string entry
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternClearance] {Callsign}: pre-issued {Clearance} rwy {Runway} against queued {Entry}")]
+    internal static partial void PatternClearancePreIssuedRwyAgainstQueued(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string runway,
+        string entry
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PatternClearance] {Callsign}: consumed pre-issued {Clearance} onto the new {Runway} circuit (pattern runway {PatternRunway})"
+    )]
+    internal static partial void PatternClearanceConsumedPreIssuedOntoThe(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string runway,
+        string patternRunway
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternModifier] {Callsign}: queued {Kind} {Leg} for the next circuit")]
+    internal static partial void PatternModifierQueuedForTheNextCircuit(
+        this ILogger logger,
+        string callsign,
+        PendingEntryModifierKind kind,
+        PatternEntryLeg leg
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternModifier] {Callsign}: consumed pending {Kind} {Leg} onto new circuit")]
+    internal static partial void PatternModifierConsumedPendingOntoNewCircuit(
+        this ILogger logger,
+        string callsign,
+        PendingEntryModifierKind kind,
+        PatternEntryLeg leg
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternEntry.LeadIn] {Callsign}: 45° score={Score45:F1} XDW score={ScoreXDW:F1} → {Chosen}")]
+    internal static partial void PatternEntryLeadIn45ScoreXDWScore(
+        this ILogger logger,
+        string callsign,
+        double score45,
+        double scoreXDW,
+        string chosen
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[EF-Retarget] {Callsign}: alongTrack={Along:F2}nm rightOffset={Cross:F2}nm angleOffFinal={AngleFinal:F0}° "
+            + "angleOffOutbound={AngleOut:F0}° side={Side}"
+    )]
+    internal static partial void EFRetargetAlongTrackNmRightOffsetNm(
+        this ILogger logger,
+        string callsign,
+        double along,
+        double cross,
+        double angleFinal,
+        double angleOut,
+        PatternDirection side
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternAltitude] {Callsign}: no queued pattern leg to refresh")]
+    internal static partial void PatternAltitudeNoQueuedPatternLegTo(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PatternAltitude] {Callsign}: no airport to resolve the queued pattern legs' runway, not refreshed"
+    )]
+    internal static partial void PatternAltitudeNoAirportToResolveThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternAltitude] {Callsign}: queued pattern legs match no runway at {Airport}, not refreshed")]
+    internal static partial void PatternAltitudeQueuedPatternLegsMatchNo(this ILogger logger, string callsign, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LowApproachLanding] {Callsign}: {Along:F3}nm to the aim point, {Height:F0}ft above the runway, path {Angle:F2}°, "
+            + "tooHigh={TooHigh}"
+    )]
+    internal static partial void LowApproachLandingNmToTheAimPoint(
+        this ILogger logger,
+        string callsign,
+        double along,
+        double height,
+        double angle,
+        bool tooHigh
+    );
 }

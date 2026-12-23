@@ -50,14 +50,7 @@ public static partial class GroundCommandHandler
         ClearCrossingAt(route, nearBar.Id);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign}: crossing {Rwy} from bar #{Bar} along {Twy}: [{Path}]",
-                aircraft.Callsign,
-                runwayId,
-                nearBar.Id,
-                taxiway,
-                string.Join("→", path.Select(n => n.Id))
-            );
+            Log.CrossingFromBarAlong(aircraft.Callsign, runwayId, nearBar.Id, taxiway, string.Join("→", path.Select(n => n.Id)));
         }
 
         return route;
@@ -180,19 +173,13 @@ public static partial class GroundCommandHandler
         RunwayIdentifier? ahead = exit.ParallelRunwayAhead();
         if ((ahead is null) || !ahead.Value.Contains(target))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: CROSS {Rwy} refused in the exit: {Twy} leads to {Ahead}", aircraft.Callsign, display, taxiway, ahead);
-            }
+            Log.CROSSRefusedInTheExitLeads(aircraft.Callsign, display, taxiway, ahead);
 
             return new CommandResult(false, $"CROSS {display}: exit {taxiway} does not lead to runway {display}");
         }
 
         aircraft.Phases!.PreClearedCrossing = target;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: CROSS {Rwy} stored in the exit onto {Twy}", aircraft.Callsign, display, taxiway);
-        }
+        Log.CROSSStoredInTheExitOnto(aircraft.Callsign, display, taxiway);
 
         return CommandDispatcher.Ok($"Cross {target}") with
         {
@@ -222,10 +209,7 @@ public static partial class GroundCommandHandler
         }
 
         phases.PreClearedCrossing = target;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: CROSS {Rwy} stored on the rollout, exit side {Side}", aircraft.Callsign, target, phases.RequestedExit?.Side);
-        }
+        Log.CROSSStoredOnTheRolloutExit(aircraft.Callsign, target, phases.RequestedExit?.Side);
 
         HandlerReadback? readback =
             (PhraseologyVerbalizer.VerbalizeTerminal(cross) is { } terminal) && (PhraseologyVerbalizer.Verbalize(cross) is { } spoken)
@@ -421,4 +405,19 @@ public static partial class GroundCommandHandler
 
     private static CommandResult TaxiwayDoesNotCross(string display, string taxiway) =>
         new(false, $"CROSS {display}: taxiway {taxiway} does not cross runway {display}");
+}
+
+internal static partial class GroundCommandHandlerCrossRoutelessLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: crossing {Rwy} from bar #{Bar} along {Twy}: [{Path}]")]
+    internal static partial void CrossingFromBarAlong(this ILogger logger, string callsign, RunwayIdentifier rwy, int bar, string twy, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Rwy} refused in the exit: {Twy} leads to {Ahead}")]
+    internal static partial void CROSSRefusedInTheExitLeads(this ILogger logger, string callsign, string rwy, string twy, RunwayIdentifier? ahead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Rwy} stored in the exit onto {Twy}")]
+    internal static partial void CROSSStoredInTheExitOnto(this ILogger logger, string callsign, string rwy, string twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Rwy} stored on the rollout, exit side {Side}")]
+    internal static partial void CROSSStoredOnTheRolloutExit(this ILogger logger, string callsign, string rwy, ExitSide? side);
 }

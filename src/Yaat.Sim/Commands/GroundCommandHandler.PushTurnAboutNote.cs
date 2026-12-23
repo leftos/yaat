@@ -152,8 +152,7 @@ public static partial class GroundCommandHandler
             : GeoMath.AbsBearingDifference(aircraft.TrueHeading.Degrees, firstLegBearing);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: held after a push, nose {Heading:F1} is {OffRouteDeg:F1}° off {Toward}",
+            Log.TryTaxiHeldAfterAPushNose(
                 aircraft.Callsign,
                 aircraft.TrueHeading.Degrees,
                 offRouteDeg,
@@ -239,4 +238,10 @@ public static partial class GroundCommandHandler
             ? GeometricAdmissibility.GetDepartureBearing(first.Edge, first.FromNode, first.ToNode)
             : GeoMath.BearingTo(position, first.ToNode.Position);
     }
+}
+
+internal static partial class GroundCommandHandlerPushTurnAboutNoteLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: held after a push, nose {Heading:F1} is {OffRouteDeg:F1}° off {Toward}")]
+    internal static partial void TryTaxiHeldAfterAPushNose(this ILogger logger, string callsign, double heading, double offRouteDeg, string toward);
 }

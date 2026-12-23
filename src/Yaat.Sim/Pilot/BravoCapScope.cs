@@ -79,16 +79,7 @@ public static class BravoCapScope
 
         if (aircraft.Altitude >= crossing.Volume.LowerFtMsl)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: projected Class B entry into {Volume} from {Altitude:F0} ft, at or above its floor {Floor}: no cap",
-                    aircraft.Callsign,
-                    crossing.Volume.Id,
-                    aircraft.Altitude,
-                    crossing.Volume.LowerFtMsl
-                );
-            }
+            Log.ProjectedClassBEntryIntoFrom(aircraft.Callsign, crossing.Volume.Id, aircraft.Altitude, crossing.Volume.LowerFtMsl);
 
             return null;
         }
@@ -192,4 +183,13 @@ public static class BravoCapScope
 
     private static bool IsInArea(AirspaceVolume volume, string area) =>
         string.Equals(AirspaceDatabase.ClassBAreaName(volume), area, StringComparison.OrdinalIgnoreCase);
+}
+
+internal static partial class BravoCapScopeLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: projected Class B entry into {Volume} from {Altitude:F0} ft, at or above its floor {Floor}: no cap"
+    )]
+    internal static partial void ProjectedClassBEntryIntoFrom(this ILogger logger, string callsign, string volume, double altitude, int floor);
 }

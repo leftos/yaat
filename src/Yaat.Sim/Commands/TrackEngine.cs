@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
@@ -920,27 +921,30 @@ public static partial class TrackEngine
         ac.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
         if (plan.IsPlain)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[Handoff] {Callsign}: Owner={OwnerCallsign} (type={OwnerType}, fac={OwnerFac}, {OwnerSubset}{OwnerSector}) → "
-                        + "Peer={PeerCallsign} (type={PeerType}, fac={PeerFac}, {PeerSubset}{PeerSector})",
-                    ac.Callsign,
-                    owner.Callsign,
-                    owner.OwnerType,
-                    owner.FacilityId,
-                    owner.Subset,
-                    owner.SectorId,
-                    plan.Peer.Callsign,
-                    plan.Peer.OwnerType,
-                    plan.Peer.FacilityId,
-                    plan.Peer.Subset,
-                    plan.Peer.SectorId
-                );
-            }
+            LogPlainHandoff(ac.Callsign, owner, plan.Peer);
         }
 
         return new CommandResult(true, plan.Message);
+    }
+
+    private static void LogPlainHandoff(string callsign, TrackOwner owner, TrackOwner peer)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.HandoffOwnerTypeFacPeerType(
+                callsign,
+                owner.Callsign,
+                owner.OwnerType,
+                owner.FacilityId ?? "(null)",
+                owner.Subset?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                owner.SectorId ?? "(null)",
+                peer.Callsign,
+                peer.OwnerType,
+                peer.FacilityId ?? "(null)",
+                peer.Subset?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                peer.SectorId ?? "(null)"
+            );
+        }
     }
 
     /// <summary>
@@ -1441,4 +1445,27 @@ public enum SaidVerb
     Terminate,
     Suspend,
     Unsuspend,
+}
+
+internal static partial class TrackEngineLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Handoff] {Callsign}: Owner={OwnerCallsign} (type={OwnerType}, fac={OwnerFac}, {OwnerSubset}{OwnerSector}) → "
+            + "Peer={PeerCallsign} (type={PeerType}, fac={PeerFac}, {PeerSubset}{PeerSector})"
+    )]
+    internal static partial void HandoffOwnerTypeFacPeerType(
+        this ILogger logger,
+        string callsign,
+        string ownerCallsign,
+        TrackOwnerType ownerType,
+        string ownerFac,
+        string ownerSubset,
+        string ownerSector,
+        string peerCallsign,
+        TrackOwnerType peerType,
+        string peerFac,
+        string peerSubset,
+        string peerSector
+    );
 }

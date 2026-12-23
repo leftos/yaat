@@ -195,10 +195,7 @@ internal static partial class OdpGroupSelector
 
         if (NoteCourse(request, note, name, course) is not { } noteCourse)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign} ODP: no course from {Fix}: no route fix after it, no destination", request.Callsign, note.Fix);
-            }
+            Log.ODPNoCourseFromNoRoute(request.Callsign, note.Fix);
 
             return null;
         }
@@ -220,10 +217,7 @@ internal static partial class OdpGroupSelector
         }
 
         int chosen = Choose(from, clause.Groups);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign} ODP: course of flight {Course}, group {Group}", from.Request.Callsign, from.Course, chosen);
-        }
+        Log.ODPCourseOfFlightGroup(from.Request.Callsign, from.Course, chosen);
 
         if (chosen >= 0)
         {
@@ -261,10 +255,7 @@ internal static partial class OdpGroupSelector
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign} ODP: course of flight {Course} matches no group: {Outcome}", from.Request.Callsign, from.Course, outcome);
-        }
+        Log.ODPCourseOfFlightMatchesNo(from.Request.Callsign, from.Course, outcome);
 
         return path;
     }
@@ -311,13 +302,7 @@ internal static partial class OdpGroupSelector
         };
     }
 
-    private static void LogGap(string airport, string runway, double course, string fix)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("ODP {Airport} runway {Runway}: course {Course} from {Fix} is in no sector altitude", airport, runway, course, fix);
-        }
-    }
+    private static void LogGap(string airport, string runway, double course, string fix) => Log.ODPRunwayCourseFromIsIn(airport, runway, course, fix);
 
     private static bool IsHoldAt(OdpLegEntry leg, string fix) =>
         string.Equals(leg.Type, "HA", StringComparison.OrdinalIgnoreCase) && string.Equals(leg.Fix?.Ident, fix, StringComparison.OrdinalIgnoreCase);
@@ -549,14 +534,13 @@ internal static partial class OdpGroupSelector
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign} ODP: route leaves {Anchor} by {Filed} toward {Toward}; group needs {Airways} \"{When}\": {Verdict}",
+            Log.ODPRouteLeavesByTowardGroup(
                 from.Request.Callsign,
                 from.AnchorName ?? from.Request.Airport,
-                leaves.Filed,
-                leaves.Toward,
+                leaves.Filed ?? "(null)",
+                leaves.Toward ?? "(null)",
                 string.Join('/', airways),
-                when,
+                when ?? "(null)",
                 matches ? "matches" : "no match"
             );
         }
@@ -581,4 +565,34 @@ internal static partial class OdpGroupSelector
         OdpLegEntry[] legs = [.. clause.Legs.Take(shared), .. clause.Legs.Skip(start).Take(end - start)];
         return OdpPath.Of(legs, group.OnCourse ?? clause.OnCourse, group.TurnOnCourse ?? clause.OnCourseTurn);
     }
+}
+
+internal static partial class OdpGroupSelectorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: no course from {Fix}: no route fix after it, no destination")]
+    internal static partial void ODPNoCourseFromNoRoute(this ILogger logger, string callsign, string fix);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: course of flight {Course}, group {Group}")]
+    internal static partial void ODPCourseOfFlightGroup(this ILogger logger, string callsign, double? course, int group);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: course of flight {Course} matches no group: {Outcome}")]
+    internal static partial void ODPCourseOfFlightMatchesNo(this ILogger logger, string callsign, double? course, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ODP {Airport} runway {Runway}: course {Course} from {Fix} is in no sector altitude")]
+    internal static partial void ODPRunwayCourseFromIsIn(this ILogger logger, string airport, string runway, double course, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign} ODP: route leaves {Anchor} by {Filed} toward {Toward}; group needs {Airways} \"{When}\": {Verdict}"
+    )]
+    internal static partial void ODPRouteLeavesByTowardGroup(
+        this ILogger logger,
+        string callsign,
+        string anchor,
+        string filed,
+        string toward,
+        string airways,
+        string when,
+        string verdict
+    );
 }

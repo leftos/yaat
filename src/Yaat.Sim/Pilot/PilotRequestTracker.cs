@@ -342,10 +342,7 @@ public static class PilotRequestTracker
         }
 
         PilotSpeechText line = PilotResponder.BuildInitialContactRecall(aircraft, pending.FacilityCallName ?? "");
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: check-in unanswered, re-calls: {Line}", aircraft.Callsign, line.Terminal);
-        }
+        Log.CheckInUnansweredReCalls(aircraft.Callsign, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -435,10 +432,7 @@ public static class PilotRequestTracker
         }
 
         PilotSpeechText line = PilotResponder.BuildHoldingFurtherClearanceRequest(aircraft, pending.FacilityCallName ?? "", hold.FixName);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: re-asks for further clearance holding over {Airport}: {Line}", aircraft.Callsign, hold.FixName, line.Terminal);
-        }
+        Log.ReAsksForFurtherClearanceHolding(aircraft.Callsign, hold.FixName, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -484,10 +478,7 @@ public static class PilotRequestTracker
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: re-asks for the Class B clearance: {Line}", aircraft.Callsign, line.Terminal);
-        }
+        Log.ReAsksForTheClassB(aircraft.Callsign, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -718,4 +709,16 @@ public static class PilotRequestTracker
             PilotPendingRequestKind.InitialContact => PilotPendingRequestResponseState.Satisfied,
             _ => PilotPendingRequestResponseState.None,
         };
+}
+
+internal static partial class PilotRequestTrackerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: check-in unanswered, re-calls: {Line}")]
+    internal static partial void CheckInUnansweredReCalls(this ILogger logger, string callsign, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: re-asks for further clearance holding over {Airport}: {Line}")]
+    internal static partial void ReAsksForFurtherClearanceHolding(this ILogger logger, string callsign, string airport, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: re-asks for the Class B clearance: {Line}")]
+    internal static partial void ReAsksForTheClassB(this ILogger logger, string callsign, string line);
 }

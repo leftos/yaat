@@ -561,12 +561,7 @@ public static class CompoundPolicy
             string? alias = AliasWordFor(normalized[ni]);
             if ((alias is null) || (!original.AsSpan(oi).StartsWith(alias, StringComparison.OrdinalIgnoreCase)))
             {
-                Log.LogWarning(
-                    "Could not map the alias-normalized command \"{Normalized}\" back onto \"{Command}\" at index {Index} — routing it as a single command",
-                    normalized,
-                    original,
-                    ni
-                );
+                Log.CouldNotMapTheAliasNormalized(normalized, original, ni);
                 return null;
             }
 
@@ -697,3 +692,13 @@ public static class CompoundPolicy
 
 /// <summary>One dispatch unit of a split scoped-special compound: the <c>;</c> block it came from and its text.</summary>
 public readonly record struct CompoundUnit(int BlockIndex, string Text);
+
+internal static partial class CompoundPolicyLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Could not map the alias-normalized command \"{Normalized}\" back onto \"{Command}\" at index {Index} — routing it as a single "
+            + "command"
+    )]
+    internal static partial void CouldNotMapTheAliasNormalized(this ILogger logger, string normalized, string command, int index);
+}

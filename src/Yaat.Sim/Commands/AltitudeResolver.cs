@@ -112,13 +112,16 @@ public static class AltitudeResolver
         double? elevation = NavigationDatabase.Instance.GetAirportElevation(airport);
         if (elevation is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Unknown airport '{Airport}' in AGL altitude token '{Token}'", airport, arg);
-            }
+            Log.UnknownAirportInAGLAltitudeToken(airport, arg);
             return null;
         }
 
         return (int)Math.Round(elevation.Value) + aglAltitude;
     }
+}
+
+internal static partial class AltitudeResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Unknown airport '{Airport}' in AGL altitude token '{Token}'")]
+    internal static partial void UnknownAirportInAGLAltitudeToken(this ILogger logger, string airport, string token);
 }

@@ -88,10 +88,7 @@ internal static class OdpClimbPredictor
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Type}: no crossing reached within {Seconds} s", type, MaxSteps);
-        }
+        Log.NoCrossingReachedWithinS(type, MaxSteps);
         return null;
     }
 
@@ -364,4 +361,10 @@ internal static class OdpClimbPredictor
 
         private static double Normalized(double degrees) => ((degrees % 360) + 360) % 360;
     }
+}
+
+internal static partial class OdpClimbPredictorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Type}: no crossing reached within {Seconds} s")]
+    internal static partial void NoCrossingReachedWithinS(this ILogger logger, string type, int seconds);
 }

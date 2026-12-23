@@ -306,7 +306,7 @@ public static partial class CommandDispatcher
         int at = message.IndexOf(vcoaSuffix, StringComparison.Ordinal);
         if (at < 0)
         {
-            Log.LogWarning("The takeoff clearance \"{Message}\" does not name the VCOA; its limit is appended at the end", message);
+            Log.TheTakeoffClearanceDoesNotName(message);
             return result with { Message = message + limit };
         }
 
@@ -858,4 +858,13 @@ public static partial class CommandDispatcher
                 return null;
         }
     }
+}
+
+internal static partial class CommandDispatcherTowerCommandsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The takeoff clearance \"{Message}\" does not name the VCOA; its limit is appended at the end"
+    )]
+    internal static partial void TheTakeoffClearanceDoesNotName(this ILogger logger, string message);
 }

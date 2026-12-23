@@ -206,7 +206,7 @@ public static class ImplicitBravoClearance
         {
             if (aircraft.IsRemainOutsideBravo(ident) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("{Callsign}: CLBRV into {Ident} ends its RMOB", aircraft.Callsign, ident);
+                Log.CLBRVIntoEndsItsRMOB(aircraft.Callsign, ident);
             }
 
             aircraft.GrantBravoClearance(ident);
@@ -265,16 +265,7 @@ public static class ImplicitBravoClearance
         bool waiting = string.Equals(CaptureWait(aircraft)?.Ident, ident, StringComparison.OrdinalIgnoreCase);
         double askAfter = minutes is { } expect ? (expect * 60.0) + RemainOutsideAskAfterExpectSeconds : RemainOutsideAskSeconds;
         aircraft.StartRemainOutsideBravo(ident, minutes, waiting ? nowSeconds + askAfter : null);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: RMOB for {Ident}, minutes {Minutes}, ask due {AskDue}",
-                aircraft.Callsign,
-                ident,
-                minutes,
-                aircraft.RemainOutsideBravo?.AskDueSeconds
-            );
-        }
+        Log.RMOBForMinutesAskDue(aircraft.Callsign, ident, minutes, aircraft.RemainOutsideBravo?.AskDueSeconds);
 
         string expectClause = minutes is { } expectMinutes ? $", expect clearance in {expectMinutes} {PilotResponder.MinuteNoun(expectMinutes)}" : "";
         return $"Remain outside the Bravo{expectClause} ({ident})";
@@ -313,7 +304,7 @@ public static class ImplicitBravoClearance
             );
         if ((conflict is not null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Callsign}: {Command} takes it into {Ident} under RMOB: the advisory", aircraft.Callsign, conflict, remain.Ident);
+            Log.TakesItIntoUnderRMOBThe(aircraft.Callsign, conflict, remain.Ident);
         }
 
         return conflict;
@@ -575,4 +566,16 @@ public static class ImplicitBravoClearance
         ResolvedFix first = fixes[0];
         return new TrueHeading(GeoMath.BearingTo(aircraft.Position, new LatLon(first.Lat, first.Lon)));
     }
+}
+
+internal static partial class ImplicitBravoClearanceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CLBRV into {Ident} ends its RMOB")]
+    internal static partial void CLBRVIntoEndsItsRMOB(this ILogger logger, string callsign, string ident);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: RMOB for {Ident}, minutes {Minutes}, ask due {AskDue}")]
+    internal static partial void RMOBForMinutesAskDue(this ILogger logger, string callsign, string ident, int? minutes, double? askDue);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Command} takes it into {Ident} under RMOB: the advisory")]
+    internal static partial void TakesItIntoUnderRMOBThe(this ILogger logger, string callsign, ParsedCommand command, string ident);
 }

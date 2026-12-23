@@ -91,27 +91,13 @@ internal static class RampZeroSegmentRoll
             : RampLaneReposition.TryPlanRampConfinedRoute(layout, request.Confined with { StartNodeId = neighbour.Id });
         if (confined is not { Segments.Count: > 0 })
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[RampRoll] {Callsign} to {Dest}: refuse, no route inside the ramp from neighbour #{Neighbour}",
-                    aircraft.Callsign,
-                    destination.Name,
-                    neighbour?.Id
-                );
-            }
+            Log.RampRollToRefuseNoRouteInside(aircraft.Callsign, destination.Name, neighbour?.Id);
             return new Outcome(null, IsRoll: false);
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[RampRoll] {Callsign} to {Dest}: confined neighbour route from #{Neighbour} ({Summary})",
-                aircraft.Callsign,
-                destination.Name,
-                neighbour!.Id,
-                confined.ToSummary()
-            );
+            Log.RampRollToConfinedNeighbourRouteFrom(aircraft.Callsign, destination.Name, neighbour!.Id, confined.ToSummary());
         }
         TaxiRoute withLeg = TaxiApproachLeg.Prepend(
             layout,
@@ -136,10 +122,7 @@ internal static class RampZeroSegmentRoll
         LatLon position = aircraft.Position;
         if (NearestLane(destination, position) is not { } lane)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RampRoll] {Callsign} to {Dest}: no roll, on no lane into it", aircraft.Callsign, destination.Name);
-            }
+            Log.RampRollToNoRollOnNo(aircraft.Callsign, destination.Name);
             return null;
         }
 
@@ -150,11 +133,9 @@ internal static class RampZeroSegmentRoll
         bool admitted = Faces(lane, offLaneDeg, offBearingDeg) && withTheFlow;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[RampRoll] {Callsign} to {Dest}: {Verdict} on {Lane} {Kind} #{Other}-#{DestId}: {Cross:F1} ft off it, {OffLane:F1}° off its "
-                    + "bearing in, {OffBearing:F1}° off the bearing to it, with the flow {WithFlow}",
+            Log.RampRollToOnFtOffIt(
                 aircraft.Callsign,
-                destination.Name,
+                destination.Name ?? "(null)",
                 admitted ? (lane.Edge is GroundArc ? "arc roll" : "roll") : "no roll",
                 lane.Edge.TaxiwayName,
                 lane.Edge is GroundArc ? "arc" : "edge",
@@ -241,4 +222,42 @@ internal static class RampZeroSegmentRoll
         destination.Edges.Select(e => e.OtherNode(destination)).MinBy(n => GeoMath.DistanceNm(position, n.Position));
 
     private static double DistanceFt(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
+}
+
+internal static partial class RampZeroSegmentRollLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampRoll] {Callsign} to {Dest}: refuse, no route inside the ramp from neighbour #{Neighbour}")]
+    internal static partial void RampRollToRefuseNoRouteInside(this ILogger logger, string callsign, string? dest, int? neighbour);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampRoll] {Callsign} to {Dest}: confined neighbour route from #{Neighbour} ({Summary})")]
+    internal static partial void RampRollToConfinedNeighbourRouteFrom(
+        this ILogger logger,
+        string callsign,
+        string? dest,
+        int neighbour,
+        string summary
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampRoll] {Callsign} to {Dest}: no roll, on no lane into it")]
+    internal static partial void RampRollToNoRollOnNo(this ILogger logger, string callsign, string? dest);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[RampRoll] {Callsign} to {Dest}: {Verdict} on {Lane} {Kind} #{Other}-#{DestId}: {Cross:F1} ft off it, {OffLane:F1}° off its "
+            + "bearing in, {OffBearing:F1}° off the bearing to it, with the flow {WithFlow}"
+    )]
+    internal static partial void RampRollToOnFtOffIt(
+        this ILogger logger,
+        string callsign,
+        string dest,
+        string verdict,
+        string lane,
+        string kind,
+        int other,
+        int destId,
+        double cross,
+        double offLane,
+        double offBearing,
+        bool withFlow
+    );
 }

@@ -596,8 +596,7 @@ internal static class ApproachDirectTo
 
         if (plan.Rebuild is { } rebuild)
         {
-            Log.LogDebug(
-                "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach from {Phase}, rebuilt from {Transition}",
+            Log.ApproachDirectToDirectLeadInKeepsThe(
                 aircraft.Callsign,
                 plan.FixName,
                 plan.LeadIns.Count,
@@ -607,8 +606,7 @@ internal static class ApproachDirectTo
             return;
         }
 
-        Log.LogDebug(
-            "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach, phase {Phase} fix {FixIndex}, re-fly from {Refly}",
+        Log.ApproachDirectToDirectLeadInKeepsThe2(
             aircraft.Callsign,
             plan.FixName,
             plan.LeadIns.Count,
@@ -719,7 +717,7 @@ internal static class ApproachDirectTo
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[ApproachDirectTo] direct {Fixes} cancels the missed approach", string.Join(" ", typed.Select(f => f.Name)));
+                Log.ApproachDirectToDirectCancelsTheMissedApproach(string.Join(" ", typed.Select(f => f.Name)));
             }
 
             return null;
@@ -877,12 +875,7 @@ internal static class ApproachDirectTo
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[ApproachDirectTo] {Callsign}: direct {Fixes} cancels the approach: {Reason}",
-                    aircraft.Callsign,
-                    string.Join(" ", typed.Select(f => f.Name)),
-                    refusal
-                );
+                Log.ApproachDirectToDirectCancelsTheApproach(aircraft.Callsign, string.Join(" ", typed.Select(f => f.Name)), refusal);
             }
 
             return null;
@@ -1502,4 +1495,41 @@ internal static class ApproachDirectTo
 
         return skipped;
     }
+}
+
+internal static partial class ApproachDirectToLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach from {Phase}, rebuilt from {Transition}"
+    )]
+    internal static partial void ApproachDirectToDirectLeadInKeepsThe(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        int leadIns,
+        string? phase,
+        string transition
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachDirectTo] {Callsign}: direct {Fix} (+{LeadIns} lead-in) keeps the approach, phase {Phase} fix {FixIndex}, re-fly from "
+            + "{Refly}"
+    )]
+    internal static partial void ApproachDirectToDirectLeadInKeepsThe2(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        int leadIns,
+        int phase,
+        int fixIndex,
+        int? refly
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachDirectTo] direct {Fixes} cancels the missed approach")]
+    internal static partial void ApproachDirectToDirectCancelsTheMissedApproach(this ILogger logger, string fixes);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachDirectTo] {Callsign}: direct {Fixes} cancels the approach: {Reason}")]
+    internal static partial void ApproachDirectToDirectCancelsTheApproach(this ILogger logger, string callsign, string fixes, string reason);
 }

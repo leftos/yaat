@@ -307,19 +307,13 @@ public static partial class GroundCommandHandler
         if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks, groundLayout.HasStand) is not { } remark)
         {
             string noGate = $"No gate in {aircraft.Callsign}'s flight plan remarks; name the stand with @";
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("[TryTaxi] {Callsign}: refused — {Reason}", aircraft.Callsign, noGate);
-            }
+            Log.TryTaxiRefused(aircraft.Callsign, noGate);
             return (taxi, CommandDispatcher.OperatorGuidanceRefusal(noGate));
         }
 
         if (remark.Stand is { Length: > 0 } stand)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[TryTaxi] {Callsign}: @GATE is the remark stand {Stand}", aircraft.Callsign, stand);
-            }
+            Log.TryTaxiGATEIsTheRemarkStand(aircraft.Callsign, stand);
             return (taxi with { DestinationParking = stand }, null);
         }
 
@@ -358,10 +352,7 @@ public static partial class GroundCommandHandler
         if (ArrivalParkingPicker.AreaPool(aircraft.AircraftType, layout, area) is not { } pool)
         {
             string noMatch = $"{callsign}'s remarks name parking area {area}, which matches no stand at this airport; name the stand with @";
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("[TryTaxi] {Callsign}: refused — {Reason}", callsign, noMatch);
-            }
+            Log.TryTaxiRefused(callsign, noMatch);
             return (taxi, CommandDispatcher.OperatorGuidanceRefusal(noMatch));
         }
 
@@ -369,24 +360,13 @@ public static partial class GroundCommandHandler
         {
             // The routing stand: the pick over the pool as if nothing were taken. The route toward it is cut at the area's ramp edge.
             string routing = ArrivalParkingPicker.Choose(callsign, pool.Names, salt: 0);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[TryTaxi] {Callsign}: @GATE in parking area {Area}: all {Pool} pool stand(s) taken; routing toward {Stand}, cut at the ramp "
-                        + "edge",
-                    callsign,
-                    area,
-                    pool.Names.Count,
-                    routing
-                );
-            }
+            Log.TryTaxiGATEInParkingAreaAll(callsign, area, pool.Names.Count, routing);
             return (taxi with { DestinationParking = routing, DestinationArea = area, HoldAtAreaRampEdge = true }, null);
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: @GATE in parking area {Area}: pool {Pool} of {AreaCount} stand(s){Fallback}, picked {Stand}",
+            Log.TryTaxiGATEInParkingAreaPool(
                 callsign,
                 area,
                 pool.Names.Count,
@@ -448,10 +428,7 @@ public static partial class GroundCommandHandler
     {
         string noFree = $"No free stand matching {prefix}* at this airport";
         int poolCount = pool?.Names.Count ?? 0;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("[TryTaxi] {Callsign}: refused — {Reason} (pool {Pool})", callsign, noFree, poolCount);
-        }
+        Log.TryTaxiRefusedPool(callsign, noFree, poolCount);
         return CommandDispatcher.OperatorGuidanceRefusal(noFree);
     }
 
@@ -460,8 +437,7 @@ public static partial class GroundCommandHandler
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: @{Prefix}*: pool {Pool} of {Matching} stand(s){Fallback}, picked {Stand}",
+            Log.TryTaxiPoolOfStandSPicked(
                 callsign,
                 prefix,
                 pool.Names.Count,
@@ -481,12 +457,7 @@ public static partial class GroundCommandHandler
 
         if (groundLayout is null)
         {
-            Log.LogWarning(
-                "[TryTaxi] {Callsign}: no ground layout (departure={Dep}, destination={Dest})",
-                aircraft.Callsign,
-                aircraft.FlightPlan.Departure,
-                aircraft.FlightPlan.Destination
-            );
+            Log.TryTaxiNoGroundLayoutDepartureDestination(aircraft.Callsign, aircraft.FlightPlan.Departure, aircraft.FlightPlan.Destination);
             return new CommandResult(false, "No airport ground layout available");
         }
 
@@ -613,15 +584,7 @@ public static partial class GroundCommandHandler
         if (EndsAtTheNoDestinationTerminusHold(aircraft, route) is { TargetName: { } heldShortOf } terminusHold)
         {
             string reason = TerminusRefusalReason(groundLayout, aircraft, terminusHold, heldShortOf, inputs.Category);
-            if (Log.IsEnabled(inputs.FailureLogLevel))
-            {
-                Log.Log(
-                    inputs.FailureLogLevel,
-                    "[TryTaxi] {Callsign}: refused — {Reason} (the route ends at the same hold)",
-                    aircraft.Callsign,
-                    reason
-                );
-            }
+            Log.TryTaxiRefusedTheRouteEndsAt(inputs.FailureLogLevel, aircraft.Callsign, reason);
             refusal = new CommandResult(false, reason) { IsOperatorGuidance = true };
             return false;
         }
@@ -641,8 +604,7 @@ public static partial class GroundCommandHandler
         string hsDetails = string.Join(", ", route.HoldShortPoints.Select(h => $"{h.TargetName}@{h.NodeId}({h.Reason})"));
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[TryTaxi] {Callsign}: route resolved — {SegCount} segments, {HsCount} hold-shorts [{HsDetails}], summary: {Summary}",
+            Log.TryTaxiRouteResolvedSegmentsHoldShorts(
                 aircraft.Callsign,
                 route.Segments.Count,
                 route.HoldShortPoints.Count,
@@ -655,13 +617,7 @@ public static partial class GroundCommandHandler
 
         if (!IsPlausibleNodeRefResolution(groundLayout, taxi, route))
         {
-            Log.LogWarning(
-                "[TryTaxi] {Callsign}: rejecting node-reference route — {SegCount} segments for {NodeCount} drawn nodes: {Summary}",
-                aircraft.Callsign,
-                route.Segments.Count,
-                taxi.Path.Count,
-                route.ToSummary()
-            );
+            Log.TryTaxiRejectingNodeReferenceRouteSegments(aircraft.Callsign, route.Segments.Count, taxi.Path.Count, route.ToSummary());
             refusal = new CommandResult(false, "Cannot resolve the drawn taxi route from the aircraft's current position");
             return false;
         }
@@ -1033,17 +989,7 @@ public static partial class GroundCommandHandler
                     );
                     rerouted = true;
 
-                    if (Log.IsEnabled(LogLevel.Information))
-                    {
-                        Log.LogInformation(
-                            "[TryTaxi] {Callsign}: zero-segment re-route via neighbor {NeighborId} to {Sigil}{Destination} ({SegCount} segments)",
-                            aircraft.Callsign,
-                            bestNeighbor.Id,
-                            destinationSigil,
-                            parkingName,
-                            route.Segments.Count
-                        );
-                    }
+                    Log.TryTaxiZeroSegmentReRouteVia(aircraft.Callsign, bestNeighbor.Id, destinationSigil, parkingName, route.Segments.Count);
                 }
             }
         }
@@ -1250,12 +1196,7 @@ public static partial class GroundCommandHandler
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[TryTaxi] {Callsign}: runway crossing carried over to the new route: {PriorRwy} (phase {Phase})",
-                    aircraft.Callsign,
-                    priorRwy,
-                    aircraft.Phases?.CurrentPhase?.GetType().Name ?? "none"
-                );
+                Log.TryTaxiRunwayCrossingCarriedOverTo(aircraft.Callsign, priorRwy, aircraft.Phases?.CurrentPhase?.GetType().Name ?? "none");
             }
             if (CarriedCrossing(route, groundLayout, aircraft, priorRwy) is { TargetName: { Length: > 0 } crossingRwy } firstCrossing)
             {
@@ -1264,16 +1205,7 @@ public static partial class GroundCommandHandler
                 bool leavesStandingRunway = StandsOnRunway(aircraft);
                 leftRunwayBar = leavesStandingRunway ? firstCrossing : null;
                 implicitCrossLabel = leavesStandingRunway ? null : crossingRwy;
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(
-                        "[TryTaxi] {Callsign}: implicit cross of {Rwy} at node {NodeId} (already at/exiting {PriorRwy})",
-                        aircraft.Callsign,
-                        crossingRwy,
-                        firstCrossing.NodeId,
-                        priorRwy
-                    );
-                }
+                Log.TryTaxiImplicitCrossOfAtNode(aircraft.Callsign, crossingRwy, firstCrossing.NodeId, priorRwy);
             }
         }
 
@@ -1371,16 +1303,7 @@ public static partial class GroundCommandHandler
         };
         if (ResolveFromFirstRoutableStart(inputs, taxi) is not { } chosen)
         {
-            if (Log.IsEnabled(logLevels.Failure))
-            {
-                Log.Log(
-                    logLevels.Failure,
-                    "[TryTaxi] {Callsign}: no nearest node at ({Lat:F6}, {Lon:F6})",
-                    aircraft.Callsign,
-                    aircraft.Position.Lat,
-                    aircraft.Position.Lon
-                );
-            }
+            Log.TryTaxiNoNearestNodeAt(logLevels.Failure, aircraft.Callsign, aircraft.Position.Lat, aircraft.Position.Lon);
             return new TaxiPreparation(null, new CommandResult(false, "Cannot find position on taxiway graph"));
         }
 
@@ -1519,12 +1442,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Taxi] {Callsign}: hold short of {Target} armed by TAXI inside the firm stopping distance at {Gs:F1} kt — flagged unable",
-                aircraft.Callsign,
-                bar.TargetName,
-                aircraft.GroundSpeed
-            );
+            Log.TaxiHoldShortOfArmedBy(aircraft.Callsign, bar.TargetName, aircraft.GroundSpeed);
         }
     }
 
@@ -1574,18 +1492,7 @@ public static partial class GroundCommandHandler
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[TryTaxi] {Callsign}: nose {NoseFt:F0} ft from {Taxiway}, inside its {SetbackFt:F0} ft setback; holding short where it stands, "
-                    + "not {AheadFt:F0} ft ahead",
-                aircraft.Callsign,
-                noseFt,
-                taxiway,
-                setbackFt,
-                stopAheadFt
-            );
-        }
+        Log.TryTaxiNoseFtFromInsideIts(aircraft.Callsign, noseFt, taxiway, setbackFt, stopAheadFt);
         hold.Latitude = aircraft.Position.Lat;
         hold.Longitude = aircraft.Position.Lon;
     }
@@ -2244,7 +2151,7 @@ public static partial class GroundCommandHandler
         {
             if (Log.IsEnabled(inputs.FailureLogLevel))
             {
-                Log.Log(inputs.FailureLogLevel, "[TryTaxi] {Callsign}: refused — {Reason}", inputs.Aircraft.Callsign, refusal.Message);
+                Log.TryTaxiRefused2(inputs.FailureLogLevel, inputs.Aircraft.Callsign, refusal.Message ?? "(null)");
             }
         }
 
@@ -2274,9 +2181,7 @@ public static partial class GroundCommandHandler
         TaxiRoute? turned = RouteAvoiding(fromOtherEnd, occupied);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: on {Taxiway} edge {First}-{Second}, the route from node {Start} is refused ({Refused}) or drives back over "
-                    + "the edge; from node {Other} it avoids it ({Avoids}); turn about {Verdict} ({VerdictReason})",
+            Log.TryTaxiOnEdgeTheRouteFrom(
                 inputs.Aircraft.Callsign,
                 occupied.TaxiwayName,
                 occupied.Nodes[0].Id,
@@ -2285,7 +2190,7 @@ public static partial class GroundCommandHandler
                 fromStart.Route is null,
                 otherEnd.Id,
                 turned is not null,
-                verdict,
+                verdict.ToString(),
                 verdictReason
             );
         }
@@ -2327,19 +2232,13 @@ public static partial class GroundCommandHandler
         string? turnOff = BackTaxiTurnOff(taxi, route);
         if (turnOff is null)
         {
-            Log.LogWarning("[TryTaxi] {Callsign}: back-taxi on {Runway} names no taxiway to turn off on", inputs.Aircraft.Callsign, runway);
+            Log.TryTaxiBackTaxiOnNamesNo(inputs.Aircraft.Callsign, runway);
         }
 
         PilotSpeechText query = PilotResponder.BuildConfirmBackTaxi(inputs.Aircraft, runway, turnOff);
         if (Log.IsEnabled(inputs.FailureLogLevel))
         {
-            Log.Log(
-                inputs.FailureLogLevel,
-                "[TryTaxi] {Callsign}: turn-off {TurnOff} is behind on {Runway}; querying the back-taxi",
-                inputs.Aircraft.Callsign,
-                turnOff ?? "(none)",
-                runway
-            );
+            Log.TryTaxiTurnOffIsBehindOn(inputs.FailureLogLevel, inputs.Aircraft.Callsign, turnOff ?? "(none)", runway);
         }
         return TaxiResolution.Refused(taxi, new CommandResult(false, query.Terminal) { PilotUnable = query });
     }
@@ -2429,7 +2328,7 @@ public static partial class GroundCommandHandler
             return headingDeg;
         }
 
-        Log.LogWarning("[TryTaxi] runway designator '{Designator}' carries no runway number; its bearing is taken as 0°", designator);
+        Log.TryTaxiRunwayDesignatorCarriesNoRunway(designator);
         return 0.0;
     }
 
@@ -2554,8 +2453,7 @@ public static partial class GroundCommandHandler
         route.TurnAboutTargetNodeId = otherEnd.Id;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: turns about {Shape} on {Taxiway} toward node {Other}; the route opens with {First}",
+            Log.TryTaxiTurnsAboutOnTowardNode(
                 aircraft.Callsign,
                 shape,
                 occupied.TaxiwayName,
@@ -2638,13 +2536,7 @@ public static partial class GroundCommandHandler
         AircraftState aircraft = inputs.Aircraft;
         if (Log.IsEnabled(inputs.FailureLogLevel))
         {
-            Log.Log(
-                inputs.FailureLogLevel,
-                "[TryTaxi] {Callsign}: TAXI {Taxi} refused — {Reason}",
-                aircraft.Callsign,
-                string.Join(" ", taxi.Path),
-                unconnected.HumanMessage
-            );
+            Log.TryTaxiTAXIRefused(inputs.FailureLogLevel, aircraft.Callsign, string.Join(" ", taxi.Path), unconnected.HumanMessage);
         }
         PilotSpeechText unable = unconnected.Kind switch
         {
@@ -2754,13 +2646,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: start node {Old} is not on cleared {Twy}; anchoring to nearer on-taxiway node {New}",
-                aircraft.Callsign,
-                startNode.Id,
-                taxi.Path[0],
-                onFirstCleared.Id
-            );
+            Log.TryTaxiStartNodeIsNotOn(aircraft.Callsign, startNode.Id, taxi.Path[0], onFirstCleared.Id);
         }
         return onFirstCleared;
     }
@@ -2821,20 +2707,14 @@ public static partial class GroundCommandHandler
         if (IsBareTaxiOnOwnTaxiway(inputs, taxi, occupiedTaxiway))
         {
             string reason = AlreadyOnTaxiwayReason(taxi.Path[0]);
-            if (Log.IsEnabled(inputs.FailureLogLevel))
-            {
-                Log.Log(inputs.FailureLogLevel, "[TryTaxi] {Callsign}: refused — {Reason}", aircraft.Callsign, reason);
-            }
+            Log.TryTaxiRefused2(inputs.FailureLogLevel, aircraft.Callsign, reason);
             return TaxiResolution.Refused(taxi, new CommandResult(false, reason) { IsOperatorGuidance = true });
         }
 
         if (BareTaxiHeldShortOfNoDestinationTerminus(inputs, taxi) is { } terminusHold)
         {
             string reason = TerminusRefusalReason(groundLayout, aircraft, terminusHold, taxi.Path[0], inputs.Category);
-            if (Log.IsEnabled(inputs.FailureLogLevel))
-            {
-                Log.Log(inputs.FailureLogLevel, "[TryTaxi] {Callsign}: refused — {Reason}", aircraft.Callsign, reason);
-            }
+            Log.TryTaxiRefused2(inputs.FailureLogLevel, aircraft.Callsign, reason);
             return TaxiResolution.Refused(taxi, new CommandResult(false, reason) { IsOperatorGuidance = true });
         }
 
@@ -2842,9 +2722,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: nearest node {NodeId} ({NodeType}) at ({NLat:F6}, {NLon:F6}), dist={Dist:F4}nm, path=[{Path}], "
-                    + "destRwy={Rwy}, destParking={Pkg}, destSpot={Spot}",
+            Log.TryTaxiNearestNodeAtDistNm(
                 aircraft.Callsign,
                 startNode.Id,
                 startNode.Type,
@@ -2946,9 +2824,7 @@ public static partial class GroundCommandHandler
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[TryTaxi] {Callsign}: as-cleared route ({Segs} segments) does not honor the hold-short hint — {Reason}; folding [{Twys}] "
-                            + "into the path",
+                    Log.TryTaxiAsClearedRouteSegmentsDoes(
                         aircraft.Callsign,
                         route?.Segments.Count ?? 0,
                         rejection,
@@ -2986,15 +2862,7 @@ public static partial class GroundCommandHandler
         // aircraft drive taxiways the clearance never named.
         if (confineToRamp && (route is null))
         {
-            if (Log.IsEnabled(inputs.FailureLogLevel))
-            {
-                Log.Log(
-                    inputs.FailureLogLevel,
-                    "[TryTaxi] {Callsign}: refused — {Reason}",
-                    aircraft.Callsign,
-                    failReason ?? "no route inside the ramp"
-                );
-            }
+            Log.TryTaxiRefused2(inputs.FailureLogLevel, aircraft.Callsign, failReason ?? "no route inside the ramp");
             return TaxiResolution.Refused(
                 taxi,
                 new CommandResult(false, failReason ?? RampConfinedRefusal(taxi, FindTaxiDestinationNode(groundLayout, taxi)))
@@ -3165,15 +3033,7 @@ public static partial class GroundCommandHandler
         route = fallback.Held ?? route;
         if (route is null)
         {
-            if (Log.IsEnabled(inputs.FailureLogLevel))
-            {
-                Log.Log(
-                    inputs.FailureLogLevel,
-                    "[TryTaxi] {Callsign}: route resolution failed — {Reason}",
-                    aircraft.Callsign,
-                    failReason ?? "no matching taxiways"
-                );
-            }
+            Log.TryTaxiRouteResolutionFailed(inputs.FailureLogLevel, aircraft.Callsign, failReason ?? "no matching taxiways");
             return TaxiResolution.Refused(taxi, new CommandResult(false, UnresolvedTaxiMessage(fallback.Refusal, failReason, taxi))) with
             {
                 Failure = failure,
@@ -3359,10 +3219,7 @@ public static partial class GroundCommandHandler
                 + $"the takeoff clearance issued for {briefed} is void — a takeoff clearance is runway-specific (3-9-10.a) "
                 + "and must be cancelled explicitly (3-9-11)";
         aircraft.PendingWarnings.Add(warning);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TryTaxi] {Callsign}: {Warning}", aircraft.Callsign, warning);
-        }
+        Log.TryTaxiRouteWarning(aircraft.Callsign, warning);
     }
 
     /// <summary>
@@ -3765,8 +3622,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxiAuto] {Callsign}: destRwy={Rwy} destParking={Parking} destSpot={Spot}",
+            Log.TryTaxiAutoDestRwyDestParkingDestSpot(
                 aircraft.Callsign,
                 autoTaxi.DestinationRunway ?? "(none)",
                 autoTaxi.DestinationParking ?? "(none)",
@@ -3900,7 +3756,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[TryReRouteTaxi] {Callsign}: keeps destination {Destination}", aircraft.Callsign, kept.Display);
+            Log.TryReRouteTaxiKeepsDestination(aircraft.Callsign, kept.Display);
         }
 
         var stored = new StoredDepartureClearance(aircraft.Phases?.DepartureClearance, aircraft.Procedure.DepartureRunway, kept.EntryNodeId);
@@ -3959,10 +3815,7 @@ public static partial class GroundCommandHandler
             return kept;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TryReRouteTaxi] {Callsign}: refused — {Reason}", aircraft.Callsign, refusal);
-        }
+        Log.TryReRouteTaxiRefused(aircraft.Callsign, refusal);
         return null;
     }
 
@@ -4022,15 +3875,7 @@ public static partial class GroundCommandHandler
         if ((stored.EntryNodeId is not null) && (entryNodeId == stored.EntryNodeId))
         {
             phases.DepartureClearance = clearance;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[TryReRouteTaxi] {Callsign}: same entry node {Node}, stored {Clearance} kept",
-                    aircraft.Callsign,
-                    entryNodeId,
-                    clearance.Type
-                );
-            }
+            Log.TryReRouteTaxiSameEntryNodeStoredKept(aircraft.Callsign, entryNodeId, clearance.Type);
             return;
         }
 
@@ -4039,10 +3884,7 @@ public static partial class GroundCommandHandler
         string warning =
             $"RTAXI reaches runway {runway} at a different entry: the {kind} clearance issued for {runway} is void and must be re-issued";
         aircraft.PendingWarnings.Add(warning);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TryReRouteTaxi] {Callsign}: {Warning}", aircraft.Callsign, warning);
-        }
+        Log.TryReRouteTaxi(aircraft.Callsign, warning);
     }
 
     /// <summary>
@@ -4078,8 +3920,7 @@ public static partial class GroundCommandHandler
                 : HeldShortLegRejection(layout, heldShortRoute, heldShortPrepend.Path[1]);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[TryTaxi] {Callsign}: holding short of {Twy}; path [{Path}] {Outcome}",
+                Log.TryTaxiHoldingShortOfPath(
                     callsign,
                     heldShortPrepend.Path[0],
                     string.Join(" ", heldShortPrepend.Path),
@@ -4101,8 +3942,7 @@ public static partial class GroundCommandHandler
         TaxiRoute? prepended = resolve(currentTaxiwayPrepend, out PathfindingFailure? prependFailure);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: as-cleared path failed ({Reason}); current-taxiway path [{Path}] {Outcome}",
+            Log.TryTaxiAsClearedPathFailedCurrent(
                 callsign,
                 failure?.HumanMessage ?? "no route",
                 string.Join(" ", currentTaxiwayPrepend.Path),
@@ -4471,14 +4311,7 @@ public static partial class GroundCommandHandler
             case false:
                 return null;
             case null:
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[TryTaxi] implied connector {Variant}: runway {Runway} has no resolvable threshold; keeping it implied",
-                        variant,
-                        taxi.DestinationRunway
-                    );
-                }
+                Log.TryTaxiImpliedConnectorRunwayHasNo(variant, taxi.DestinationRunway);
                 return variant;
             default:
                 return variant;
@@ -4680,9 +4513,8 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(inputs.RouteLogLevel))
         {
-            Log.Log(
+            Log.TryTaxiDroppedNodeReferenceSAlready(
                 inputs.RouteLogLevel,
-                "[TryTaxi] {Callsign}: dropped {Count} node reference(s) already taxied past ({Dropped}); path now starts at {Head}",
                 aircraft.Callsign,
                 drop,
                 string.Join(" ", taxi.Path.Take(drop)),
@@ -4890,7 +4722,7 @@ public static partial class GroundCommandHandler
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("[TryTaxi] CROSS {Rwy} anchors route toward far-side hold-short node {Anchor}", crossings[i], anchor.Id);
+                    Log.TryTaxiCROSSAnchorsRouteTowardFar(crossings[i], anchor.Id);
                 }
                 return anchor;
             }
@@ -4969,15 +4801,7 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: bare TAXI {Rwy} resolved to the adjacent hold-short ({SegCount} segments)",
-                aircraft.Callsign,
-                display,
-                route.Segments.Count
-            );
-        }
+        Log.TryTaxiBareTAXIResolvedToThe(aircraft.Callsign, display, route.Segments.Count);
         return route;
     }
 
@@ -5046,13 +4870,7 @@ public static partial class GroundCommandHandler
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[TryTaxi] {Callsign}: gate lead-out drop not applicable (path=[{Path}], failure={Kind}/{Twy})",
-                    aircraft.Callsign,
-                    string.Join(" ", taxi.Path),
-                    failure?.Kind,
-                    failure?.InfeasibleTaxiway
-                );
+                Log.TryTaxiGateLeadOutDropNot(aircraft.Callsign, string.Join(" ", taxi.Path), failure?.Kind, failure?.InfeasibleTaxiway);
             }
             return null;
         }
@@ -5072,10 +4890,8 @@ public static partial class GroundCommandHandler
         string laneUsed = FirstNonRampTaxiway(route) ?? withoutLeadOut.Path[0];
         if (Log.IsEnabled(inputs.RouteLogLevel))
         {
-            Log.Log(
+            Log.TryTaxiDroppedUnreachableGateLeadOut(
                 inputs.RouteLogLevel,
-                "[TryTaxi] {Callsign}: dropped unreachable gate lead-out taxiway {Twy} (nearest node {NodeId}, {Dist:F0} ft away); taxiing via "
-                    + "{Lane}",
                 aircraft.Callsign,
                 dropped,
                 leadOutNode.Id,
@@ -5131,16 +4947,7 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        if (Log.IsEnabled(inputs.RouteLogLevel))
-        {
-            Log.Log(
-                inputs.RouteLogLevel,
-                "[TryTaxi] {Callsign}: dropped contradictory path element {Dropped} to reach {Dest}",
-                inputs.Aircraft.Callsign,
-                droppedName,
-                destLabel
-            );
-        }
+        Log.TryTaxiDroppedContradictoryPathElementTo(inputs.RouteLogLevel, inputs.Aircraft.Callsign, droppedName, destLabel);
         bestDropRoute.Warnings.Add($"unable via {droppedName} — no route via {droppedName} reaches {destLabel}; {droppedName} omitted");
         return new DroppedTaxiwayRoute(droppedName, bestCommand, bestDropRoute);
     }
@@ -5199,17 +5006,7 @@ public static partial class GroundCommandHandler
             link.Held is { } held ? $"holding short on {inputs.OccupiedTaxiway} at node {held.Segments[^1].ToNodeId}"
             : route is null ? $"refusing: {link.Refusal}"
             : "accepting the route resolved";
-        if (Log.IsEnabled(inputs.RouteLogLevel))
-        {
-            Log.Log(
-                inputs.RouteLogLevel,
-                "[TryTaxi] {Callsign}: start does not reach {First} as cleared; missing link {Missing} — {Outcome}",
-                inputs.Callsign,
-                link.First,
-                link.Missing,
-                outcome
-            );
-        }
+        Log.TryTaxiStartDoesNotReachAs(inputs.RouteLogLevel, inputs.Callsign, link.First, link.Missing, outcome);
     }
 
     /// <summary>
@@ -5279,9 +5076,8 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(inputs.RouteLogLevel))
         {
-            Log.Log(
+            Log.TryTaxiRouteDoesNotReachIts(
                 inputs.RouteLogLevel,
-                "[TryTaxi] {Callsign}: route does not reach its destination as cleared; holding short of {Missing} at node {Node} ({Summary})",
                 inputs.Callsign,
                 best.Taxiway,
                 best.Held.Segments[^1].ToNodeId,
@@ -5513,8 +5309,7 @@ public static partial class GroundCommandHandler
         bool pastBar = HoldShortAnnotator.BindsPastLeavingBar(layout, complete, keep - 1, missing);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[CutBeforeTaxiway] {Missing}: bar #{Bar} leaves its runway; next #{Next} ({NextType}) on {Taxiway} ({Kind}): {Verdict}",
+            Log.CutBeforeTaxiwayBarLeavesItsRunwayNext(
                 missing,
                 last.ToNodeId,
                 extraEnd.Id,
@@ -6348,10 +6143,7 @@ public static partial class GroundCommandHandler
             TaxiRoute? extension = TaxiPathfinder.FindRoute(groundLayout, endNodeId, destNode.Id, inputs.Category, inputs.WakeClass);
             if (extension is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[TryTaxi] Cannot extend from node {EndNode} to {DestLabel}", endNodeId, destLabel);
-                }
+                Log.TryTaxiCannotExtendFromNodeTo(endNodeId, destLabel);
                 string destKind = taxi.DestinationSpot is not null ? "spot" : "parking";
                 string reachedBy = LastSpotViaName(groundLayout, taxi.Path) is { } via ? $"via {via}" : "from end of taxi route";
                 failure = DestinationFailure($"Cannot reach {destKind} '{destLabel}' {reachedBy}");
@@ -6393,19 +6185,7 @@ public static partial class GroundCommandHandler
             TaxiRouteSegment b = combined[i + 1];
             if ((a.FromNodeId == b.ToNodeId) && (a.ToNodeId == b.FromNodeId))
             {
-                if (Log.IsEnabled(inputs.ReversalLogLevel))
-                {
-                    Log.Log(
-                        inputs.ReversalLogLevel,
-                        "[TryTaxi] Resolved taxi route to {DestLabel} has a reversal at index {Index}: ({FromA}→{ToA}) then ({FromB}→{ToB})",
-                        destLabel,
-                        i,
-                        a.FromNodeId,
-                        a.ToNodeId,
-                        b.FromNodeId,
-                        b.ToNodeId
-                    );
-                }
+                Log.TryTaxiResolvedTaxiRouteToHas(inputs.ReversalLogLevel, destLabel, i, a.FromNodeId, a.ToNodeId, b.FromNodeId, b.ToNodeId);
                 break;
             }
         }
@@ -6742,13 +6522,7 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static bool ForcedFormWouldInstall(AirportGroundLayout? groundLayout, RefusedPush refused)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TugMove] {Callsign}: suggestion probe: planning the forced form of the refused push, not to be installed",
-                refused.Callsign
-            );
-        }
+        Log.TugMoveSuggestionProbePlanningTheForced(refused.Callsign);
         TugPlan? plan = TugMovePlanner.Plan(groundLayout, refused.Request with { Forced = true }, out _);
         return (plan is not null) && (refused.InstallRefusal(plan) is null);
     }
@@ -6775,10 +6549,7 @@ public static partial class GroundCommandHandler
     {
         foreach (TugForcedOverride forced in plan.ForcedOverrides)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[TugMove] {Callsign}: tug move forced past a rule: {Override}", aircraft.Callsign, forced);
-            }
+            Log.TugMoveTugMoveForcedPastA(aircraft.Callsign, forced);
         }
     }
 
@@ -7086,14 +6857,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: target taxiway {Twy} at node {NodeId} ({Lat:F6}, {Lon:F6})",
-                aircraft.Callsign,
-                taxiway,
-                exitNode.Id,
-                exitNode.Position.Lat,
-                exitNode.Position.Lon
-            );
+            Log.PushbackTargetTaxiwayAtNode(aircraft.Callsign, taxiway, exitNode.Id, exitNode.Position.Lat, exitNode.Position.Lon);
         }
 
         if ((push.FacingTaxiway is null) && (push.MagneticHeading is null))
@@ -7141,8 +6905,7 @@ public static partial class GroundCommandHandler
             double? edgeDeg = AirportGroundLayout.GetEdgeBearingForTaxiway(exitNode, taxiway, hintTrueDeg);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Pushback] {Callsign}: face hint {Hint:000} magnetic ({HintTrue:F1} true) → {Facing} along {PTwy}",
+                Log.PushbackFaceHintMagneticTrueAlong(
                     aircraft.Callsign,
                     hint.ToDisplayInt(),
                     hintTrueDeg,
@@ -7156,10 +6919,7 @@ public static partial class GroundCommandHandler
         GroundNode? facingNode = groundLayout.FindExitByTaxiway(exitNode.Position, push.FacingTaxiway!);
         if (facingNode is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Pushback] {Callsign}: cannot find facing taxiway '{FTwy}' near exit node", aircraft.Callsign, push.FacingTaxiway);
-            }
+            Log.PushbackCannotFindFacingTaxiwayNear(aircraft.Callsign, push.FacingTaxiway);
             return null;
         }
 
@@ -7172,8 +6932,7 @@ public static partial class GroundCommandHandler
         double? edgeBearing = AirportGroundLayout.GetEdgeBearingForTaxiway(exitNode, taxiway, bearingToFacing);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: facing {FTwy} → {Facing} along {PTwy} (bearingToFacing={Brg:F0})",
+            Log.PushbackFacingAlongBearingToFacing(
                 aircraft.Callsign,
                 push.FacingTaxiway,
                 edgeBearing?.ToString("F1", CultureInfo.InvariantCulture) ?? "no edge, the bearing itself",
@@ -7206,6 +6965,7 @@ public static partial class GroundCommandHandler
     private static double FacingAtJunctionTrueDeg(AircraftState aircraft, PushbackCommand push, GroundNode exitNode, GroundNode facingNode)
     {
         string taxiway = push.Taxiway!;
+        string facingTwy = push.FacingTaxiway ?? "(null)";
         List<double> leads =
         [
             .. facingNode
@@ -7223,16 +6983,7 @@ public static partial class GroundCommandHandler
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[Pushback] {Callsign}: {FTwy} leaves {PTwy} at node {NodeId} on {Lead:F1} → facing {Facing:F1} along {PTwy}",
-                        aircraft.Callsign,
-                        push.FacingTaxiway,
-                        taxiway,
-                        exitNode.Id,
-                        leads[0],
-                        toward,
-                        taxiway
-                    );
+                    Log.PushbackLeavesAtNodeOnFacing(aircraft.Callsign, facingTwy, taxiway, exitNode.Id, leads[0], toward, taxiway);
                 }
                 return toward;
             }
@@ -7242,11 +6993,9 @@ public static partial class GroundCommandHandler
         double leastSwing = AirportGroundLayout.GetEdgeBearingForTaxiway(exitNode, taxiway, nose) ?? nose;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: {FTwy} leaves {PTwy} at node {NodeId} naming neither direction ({Leads}); guessing the least swing from "
-                    + "nose {Nose:F1} → {Facing:F1}",
+            Log.PushbackLeavesAtNodeNamingNeither(
                 aircraft.Callsign,
-                push.FacingTaxiway,
+                facingTwy,
                 taxiway,
                 exitNode.Id,
                 string.Join("/", leads.Select(l => l.ToString("F1", CultureInfo.InvariantCulture))),
@@ -7387,12 +7136,7 @@ public static partial class GroundCommandHandler
             : null;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: to marked point {Point}, forced {Forced}",
-                aircraft.Callsign,
-                pose.Token,
-                goal.ForcedKind?.ToString() ?? "none"
-            );
+            Log.PushbackToMarkedPointForced(aircraft.Callsign, pose.Token, goal.ForcedKind?.ToString() ?? "none");
         }
 
         var readback = new PushReadback(PushReadbackPhrases.ToMarkedPoint(push), null);
@@ -7417,8 +7161,7 @@ public static partial class GroundCommandHandler
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: to spot {Label}, explicit facing {Facing}",
+            Log.PushbackToSpotExplicitFacing(
                 aircraft.Callsign,
                 label,
                 resolved.FinalFacingTrueDeg?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"
@@ -7466,8 +7209,7 @@ public static partial class GroundCommandHandler
         double? facingTrueDeg = ExplicitSpotFacingTrueDeg(aircraft.Position, push.MagneticHeading, push.FacingTaxiway, goal.Node!, groundLayout);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: to node #{NodeId} ({Kind}), explicit facing {Facing}",
+            Log.PushbackToNodeExplicitFacing(
                 aircraft.Callsign,
                 nodeId,
                 goal.Kind,
@@ -7634,13 +7376,7 @@ public static partial class GroundCommandHandler
         LogForcedOverrides(aircraft, plan);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: face heading amended to {Heading:000} ({FacingTrue:F1} true), re-planned as {Moves}",
-                aircraft.Callsign,
-                heading.ToDisplayInt(),
-                facingTrueDeg,
-                DescribeMoves(plan)
-            );
+            Log.PushbackFaceHeadingAmendedToTrue(aircraft.Callsign, heading.ToDisplayInt(), facingTrueDeg, DescribeMoves(plan));
         }
         return PushAccepted(
             CanonicalCommandType.Pushback,
@@ -7906,16 +7642,7 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TugMove] {Callsign}: refused, outline overlaps {Other} at the start (clearance {ClearanceFt:F1} ft, towed nose-first={Towed})",
-                aircraft.Callsign,
-                overlap.NeighbourCallsign,
-                overlap.ClearanceFt,
-                overlap.TowedNoseFirst
-            );
-        }
+        Log.TugMoveRefusedOutlineOverlapsAtThe(aircraft.Callsign, overlap.NeighbourCallsign, overlap.ClearanceFt, overlap.TowedNoseFirst);
         return new CommandResult(false, overlap.Refusal);
     }
 
@@ -7980,14 +7707,7 @@ public static partial class GroundCommandHandler
         SetParkingSpotAtEnd(aircraft, terminus, atStand);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TugMove] {Callsign}: {MoveCount} moves ({Moves}), fromStand={FromStand}, terminus={Terminus}",
-                aircraft.Callsign,
-                plan.Moves.Count,
-                DescribeMoves(plan),
-                atStand,
-                terminus.Kind
-            );
+            Log.TugMoveMovesFromStandTerminus(aircraft.Callsign, plan.Moves.Count, DescribeMoves(plan), atStand, terminus.Kind.ToString());
         }
     }
 
@@ -8332,12 +8052,7 @@ public static partial class GroundCommandHandler
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[Follow] {Callsign}: HOLD breaks off the follow of {Target} inside runway {Runway}'s markings; held on its crossing",
-                        aircraft.Callsign,
-                        follow.TargetCallsign,
-                        crossing.RunwayId
-                    );
+                    Log.FollowHOLDBreaksOffTheFollow(aircraft.Callsign, follow.TargetCallsign, crossing.RunwayId);
                 }
                 PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, activeRunways, layout);
                 crossing.EndAtRest(ctx);
@@ -8349,7 +8064,7 @@ public static partial class GroundCommandHandler
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Follow] {Callsign}: HOLD breaks off the follow of {Target}", aircraft.Callsign, follow.TargetCallsign);
+                Log.FollowHOLDBreaksOffTheFollow2(aircraft.Callsign, follow.TargetCallsign);
             }
             phases.ReplaceUpcoming([]);
             follow.BreakOff();
@@ -9438,10 +9153,7 @@ public static partial class GroundCommandHandler
 
         runwayHold.SatisfyClearance(ClearanceType.RunwayCrossing);
         phases.LahsoHoldShort = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[LAHSO] {Callsign}: cleared to cross runway {CrossRwy}", aircraft.Callsign, crossing);
-        }
+        Log.LAHSOClearedToCrossRunway(aircraft.Callsign, crossing);
         // The release reads its own "without delay": the hold's crossing is no hold short on a route that would carry it, and a
         // command naming several runways has no continuation readback of its own to say it (TryCrossRunway skips
         // WithExpediteEcho for a release).
@@ -9717,15 +9429,7 @@ public static partial class GroundCommandHandler
         );
         if ((route is null) || (crossing is null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: CROSS {Runway} held short of {Taxiway} — the taxiway does not cross it",
-                    aircraft.Callsign,
-                    display,
-                    taxiway
-                );
-            }
+            Log.CROSSHeldShortOfTheTaxiway(aircraft.Callsign, display, taxiway);
             return new CommandResult(false, $"CROSS {display}: taxiway {taxiway} does not cross runway {display}");
         }
 
@@ -10373,16 +10077,7 @@ public static partial class GroundCommandHandler
         var crossing = CrossingRunwayPhase.OverOwnPath(bar.NodeId, held.ExitNodeId, held.Runway.ToString(), held.Route, bar.IsExpedited);
         aircraft.Phases!.ReplaceUpcoming([crossing, FollowBehindCrossing(armedFollow, bar.NodeId, held.Runway, clearedRunways)]);
         held.Hold.SatisfyClearance(ClearanceType.RunwayCrossing);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: crossing {Runway} from bar {Bar} to {Exit} along its follow route",
-                aircraft.Callsign,
-                held.Runway,
-                bar.NodeId,
-                held.ExitNodeId
-            );
-        }
+        Log.FollowCrossingFromBarToAlong(aircraft.Callsign, held.Runway, bar.NodeId, held.ExitNodeId);
     }
 
     private static bool IsRunwayHoldShort(AirportGroundLayout layout, HoldShortPoint holdShort, out RunwayIdentifier runwayId)
@@ -10738,13 +10433,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HS] {Callsign}: hold short of {Target} ({Outcome}), unable={Unable}",
-                aircraft.Callsign,
-                hs.Target.ToCanonical(),
-                plan.Outcome,
-                unable
-            );
+            Log.HSHoldShortOfUnable(aircraft.Callsign, hs.Target.ToCanonical(), plan.Outcome, unable);
         }
 
         return HoldShortReadback(hs.Target, unable);
@@ -10909,14 +10598,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HS] {Callsign}: following, hold short of {Target}: follow route {OnFollow}, assigned route {OnAssigned}, unable={Unable}",
-                aircraft.Callsign,
-                target.ToCanonical(),
-                driven.OnRoute,
-                assigned.OnRoute,
-                driven.Unable
-            );
+            Log.HSFollowingHoldShortOfFollow(aircraft.Callsign, target.ToCanonical(), driven.OnRoute, assigned.OnRoute, driven.Unable);
         }
 
         return HoldShortReadback(target, driven.Unable);
@@ -11178,10 +10860,7 @@ public static partial class GroundCommandHandler
         // Names the runway as the pilot's readback of this FOLLOWG does (PilotResponder's armed-follow clause), so the terminal and
         // the voice agree.
         string target = hold.RunwayEndFacing(aircraft, activeRunways);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Follow] {Callsign}: follow {Leader} armed behind the hold short of {Target}", aircraft.Callsign, leader, target);
-        }
+        Log.FollowFollowArmedBehindTheHold(aircraft.Callsign, leader, target);
         return CommandDispatcher.Ok($"Follow {leader}, hold short of {target}");
     }
 
@@ -11449,12 +11128,7 @@ public static partial class GroundCommandHandler
             if (terminusRunway is null)
             {
                 string unknown = RunwayIdentifier.ToDisplayDesignator(resolved.RunwayId!);
-                Log.LogWarning(
-                    "[TryAirTaxi] {Callsign}: runway {Rwy} is on the {Airport} layout but has no navdata record",
-                    aircraft.Callsign,
-                    unknown,
-                    groundLayout.AirportId
-                );
+                Log.TryAirTaxiRunwayIsOnTheLayout(aircraft.Callsign, unknown, groundLayout.AirportId);
                 refusal = new CommandResult(false, $"Unable, runway {unknown} has no navdata record");
             }
         }
@@ -12016,12 +11690,7 @@ public static partial class GroundCommandHandler
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[TryTaxi] {Callsign}: auto-detected runway {Rwy} from final node {NodeId}",
-                    aircraft.Callsign,
-                    runway.Designator,
-                    finalNodeId
-                );
+                Log.TryTaxiAutoDetectedRunwayFromFinal(aircraft.Callsign, runway.Designator, finalNodeId);
             }
         }
 
@@ -12060,10 +11729,7 @@ public static partial class GroundCommandHandler
 
         aircraft.Ground.ConflictBreakRemainingSeconds = BreakDurationSeconds;
         aircraft.Ground.SpeedLimit = null;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("[Break] {Callsign}: ignoring ground conflicts for {Duration}s", aircraft.Callsign, BreakDurationSeconds);
-        }
+        Log.BreakIgnoringGroundConflictsForS(aircraft.Callsign, BreakDurationSeconds);
         return CommandDispatcher.Ok($"Ignore ground conflicts ({BreakDurationSeconds:F0} s)");
     }
 
@@ -12126,15 +11792,7 @@ public static partial class GroundCommandHandler
         aircraft.Phases.Add(new HoldingInPositionPhase());
         aircraft.Phases.Start(ctx);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[ClearRunway] {Callsign}: pulling forward clear of RWY node {Rwy} from hold-short of {Target}",
-                aircraft.Callsign,
-                runwayNodeId,
-                holdPhase.HoldShort.TargetName ?? "taxiway"
-            );
-        }
+        Log.ClearRunwayPullingForwardClearOfRWY(aircraft.Callsign, runwayNodeId, holdPhase.HoldShort.TargetName ?? "taxiway");
         return CommandDispatcher.Ok("clearing the runway, holding");
     }
 
@@ -12146,10 +11804,7 @@ public static partial class GroundCommandHandler
         }
 
         stopAndGo.TriggerGo();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("[Go] {Callsign}: manual takeoff roll triggered", aircraft.Callsign);
-        }
+        Log.GoManualTakeoffRollTriggered(aircraft.Callsign);
         return CommandDispatcher.Ok("Begin takeoff roll");
     }
 
@@ -12234,10 +11889,7 @@ public static partial class GroundCommandHandler
 
         if (ExitReplacesStoredTaxiRoute(aircraft.Phases, preference))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("[Exit] {Callsign}: new exit instruction replaces the stored taxi route", aircraft.Callsign);
-            }
+            Log.ExitNewExitInstructionReplacesThe(aircraft.Callsign);
             aircraft.Phases.ClearStoredTaxiRoute();
             (aircraft.Phases.CurrentPhase as LandingPhase)?.DropSideTowardTaxiRoute();
         }

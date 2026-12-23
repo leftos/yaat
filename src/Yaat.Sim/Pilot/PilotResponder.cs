@@ -732,7 +732,7 @@ public static partial class PilotResponder
             return clause;
         }
 
-        Log.LogWarning("Readback clause for {Command} placed the callsign inside a longer readback: \"{Tts}\"", cmd, clause.Tts);
+        Log.ReadbackClauseForPlacedTheCallsign(cmd, clause.Tts);
         string tts = clause.Tts.Replace(", " + PilotVariant.CallsignPlaceholder, string.Empty, StringComparison.Ordinal);
         return clause with { Tts = tts.Replace(PilotVariant.CallsignPlaceholder, string.Empty, StringComparison.Ordinal).Trim() };
     }
@@ -1731,13 +1731,7 @@ public static partial class PilotResponder
         string final = PhraseologyVerbalizer.RenderSetPattern(built.Variants, captures);
         if (!canonical.Tts.EndsWith(final, StringComparison.Ordinal))
         {
-            Log.LogError(
-                "Readback of {Command} does not end with the canonical \"{Final}\" of its variant set \"{Set}\": \"{Tts}\"; read back canonical",
-                cmd,
-                final,
-                built.Variants.Name,
-                canonical.Tts
-            );
+            Log.ReadbackOfDoesNotEndWith(cmd, final, built.Variants.Name, canonical.Tts);
             return canonical;
         }
 
@@ -5521,4 +5515,16 @@ public static partial class PilotResponder
 
     [GeneratedRegex(@"(?<=\w)-(?=\w)")]
     private static partial Regex InnerHyphenRegex();
+}
+
+internal static partial class PilotResponderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Readback clause for {Command} placed the callsign inside a longer readback: \"{Tts}\"")]
+    internal static partial void ReadbackClauseForPlacedTheCallsign(this ILogger logger, ParsedCommand command, string tts);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Readback of {Command} does not end with the canonical \"{Final}\" of its variant set \"{Set}\": \"{Tts}\"; read back canonical"
+    )]
+    internal static partial void ReadbackOfDoesNotEndWith(this ILogger logger, ParsedCommand command, string final, string set, string tts);
 }

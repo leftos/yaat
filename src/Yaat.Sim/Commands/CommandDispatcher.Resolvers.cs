@@ -102,14 +102,7 @@ public static partial class CommandDispatcher
         if (RunwayAirportId(aircraft) is { } airportId)
         {
             var parsed = RunwayIdentifier.Parse(runwayId);
-            Log.LogWarning(
-                "Runway lookup failed for {Aircraft}: runway '{RunwayId}' not found at {Airport} (tried '{End1}' and '{End2}')",
-                aircraft.Callsign,
-                runwayId,
-                airportId,
-                parsed.End1,
-                parsed.End2
-            );
+            Log.RunwayLookupFailedForRunwayNot(aircraft.Callsign, runwayId, airportId, parsed.End1, parsed.End2);
         }
     }
 
@@ -177,4 +170,20 @@ public static partial class CommandDispatcher
 
         return null;
     }
+}
+
+internal static partial class CommandDispatcherResolversLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Runway lookup failed for {Aircraft}: runway '{RunwayId}' not found at {Airport} (tried '{End1}' and '{End2}')"
+    )]
+    internal static partial void RunwayLookupFailedForRunwayNot(
+        this ILogger logger,
+        string aircraft,
+        string runwayId,
+        string airport,
+        string end1,
+        string end2
+    );
 }

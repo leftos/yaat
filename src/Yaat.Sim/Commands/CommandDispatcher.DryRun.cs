@@ -193,13 +193,7 @@ public static partial class CommandDispatcher
     {
         if (clone.Queue.Blocks.Count != aircraft.Queue.Blocks.Count)
         {
-            Log.LogWarning(
-                "{Callsign}: dry-run clone queue holds {CloneCount} blocks against the real queue's "
-                    + "{RealCount}, so its queued blocks keep no parsed commands",
-                aircraft.Callsign,
-                clone.Queue.Blocks.Count,
-                aircraft.Queue.Blocks.Count
-            );
+            Log.DryRunCloneQueueHoldsBlocks(aircraft.Callsign, clone.Queue.Blocks.Count, aircraft.Queue.Blocks.Count);
             return;
         }
 
@@ -222,13 +216,7 @@ public static partial class CommandDispatcher
 
         if (mismatched > 0)
         {
-            Log.LogWarning(
-                "{Callsign}: {Mismatched} of {Total} dry-run clone queue blocks carry another transmission id "
-                    + "than the real block at their index, so they keep no parsed commands",
-                aircraft.Callsign,
-                mismatched,
-                clone.Queue.Blocks.Count
-            );
+            Log.OfDryRunCloneQueueBlocks(aircraft.Callsign, mismatched, clone.Queue.Blocks.Count);
         }
     }
 
@@ -340,12 +328,7 @@ public static partial class CommandDispatcher
             CommandResult result = DispatchCompound(payload, clone, payloadCtx);
             if (!result.Success && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign}: pending {Command} is refused ahead of the issue-time supersede ({Message})",
-                    aircraft.Callsign,
-                    pending.SourceText,
-                    result.Message
-                );
+                Log.PendingIsRefusedAheadOfThe(aircraft.Callsign, pending.SourceText, result.Message);
             }
         }
 
@@ -636,4 +619,24 @@ public static partial class CommandDispatcher
         // cannot be validated here — assume valid.
         return new CommandResult(true, "");
     }
+}
+
+internal static partial class CommandDispatcherDryRunLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: dry-run clone queue holds {CloneCount} blocks against the real queue's "
+            + "{RealCount}, so its queued blocks keep no parsed commands"
+    )]
+    internal static partial void DryRunCloneQueueHoldsBlocks(this ILogger logger, string callsign, int cloneCount, int realCount);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: {Mismatched} of {Total} dry-run clone queue blocks carry another transmission id "
+            + "than the real block at their index, so they keep no parsed commands"
+    )]
+    internal static partial void OfDryRunCloneQueueBlocks(this ILogger logger, string callsign, int mismatched, int total);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: pending {Command} is refused ahead of the issue-time supersede ({Message})")]
+    internal static partial void PendingIsRefusedAheadOfThe(this ILogger logger, string callsign, string? command, string? message);
 }
