@@ -32,8 +32,9 @@ it, are used; a GATE_ name is refused with exit 2. There is no log, no tail, no 
 watchdog. The launcher exits with the command's status: a program's own, 0 for a PowerShell command that succeeded and
 1 for one that failed. -StopTree, stop-tree and csharp cannot run without gate.exe: they say so and exit 1. Nor can
 `help agents`, which says where the agent guide is on the web and exits 1. A run naming
---lock <name> or --godot <x.y.z> runs only on a builder, so without gate.exe it says `gate: --lock needs gate.exe: a
---lock run runs only on a builder`, or the same of --godot when no --lock is given, and exits 2, running nothing.
+--lock <name>, --godot <x.y.z> or --os windows|macos runs only on a builder, so without gate.exe it says `gate: --lock
+needs gate.exe: a --lock run runs only on a builder`, or the same of --godot when no --lock is given and of --os when
+neither is, and exits 2, running nothing.
 With no command words the launcher prints its usage and exits 2. -Reason/--reason "<why>" is required by gate.exe with -Local/--local,
 -Slot critical/--slot critical and -Alone/--alone; the launcher passes it through and checks nothing itself.
 
@@ -77,7 +78,8 @@ $spellings = @{
         Prefix = '--'
         Joiner = '='
         Values = @(
-            'log', 'timeout', 'slot', 'stall', 'tail', 'reason', 'builder', 'desktop', 'godot', 'lock', 'cd', 'env', 'bring-tracked', 'state-dir'
+            'log', 'timeout', 'slot', 'stall', 'tail', 'reason', 'builder', 'os', 'desktop', 'godot', 'lock', 'cd', 'env', 'bring-tracked',
+            'state-dir'
         )
         Flags = @('no-markers', 'local', 'alone')
     }
@@ -97,12 +99,13 @@ function Write-Usage {
 # The argv index of this process's own script file, or -1 when the call names none: the entry right after a -File form,
 # or the first entry that is not one of pwsh's own switches when there is no -File. A -Command/-EncodedCommand call
 # names no script file at all, and a switch pwsh gives a value of its own (an execution policy, a working directory, a
-# configuration name) has that value skipped with it.
+# configuration name) has that value skipped with it. pwsh takes any unambiguous prefix of a switch and its aliases ep,
+# wd, of and if; -i, -in and -int stay out because -Interactive takes no value.
 function Get-ScriptArgument {
     param([string[]]$Argv)
     $command = '^[-/](c(o(m(m(a(nd?)?)?)?)?)?|e(n(c(o(d(e(d(c(o(m(m(a(nd?)?)?)?)?)?)?)?)?)?)?)?)?|ec)$'
-    $withValue = '^[-/](ex|executionpolicy|wd|workingdirectory|config|configurationname|settingsfile' +
-        '|o|of|outputformat|if|inputformat|w|windowstyle|custompipename)$'
+    $withValue = '^[-/](ep|ex[a-z]*|wd|wo[a-z]*|config[a-z]*|settings[a-z]*|of|o|ou[a-z]*|if|inp[a-z]*' +
+        '|w|wi[a-z]*|cus[a-z]*)$'
     $index = 1
     while ($index -lt $Argv.Count) {
         $word = [string]$Argv[$index]
@@ -231,8 +234,8 @@ function Find-CommandStart {
     return @{ Options = $options; Dash = $false; At = $Words.Count }
 }
 
-# Reads the option at $At in $Spelling, adding a -Cd folder, an -Env word, a --lock and a --godot to $Found; returns how
-# many words it took, or 0 when the word is not one of the spelling's options. A value option takes its value from the
+# Reads the option at $At in $Spelling, adding a -Cd folder, an -Env word, a --lock, a --godot and an --os to $Found;
+# returns how many words it took, or 0 when the word is not one of the spelling's options. A value option takes its value from the
 # same word after the spelling's joiner, or, when that is empty, from the next word.
 function Read-DirectOption {
     param([hashtable]$Found, [object[]]$Words, [int]$At, [hashtable]$Spelling)
@@ -255,20 +258,20 @@ function Read-DirectOption {
     }
     if ($name -eq 'Cd') { $Found.Cd = $value }
     elseif ($name -eq 'Env') { $Found.Env.Add($value) }
-    elseif ($name -eq 'lock') { $Found.Lock = $true }
-    elseif ($name -eq 'godot') { $Found.Godot = $true }
+    elseif ($name -in 'Lock', 'Godot', 'Os') { $Found[$name] = $true }
     return $taken
 }
 
 # Where the command starts among the words read from $At in $Spelling: Dash, whether a -- ended the options; At, the
-# index of the first command word; Cd, the last -Cd folder or $null; Env, the -Env words in order; Lock and
-# Godot, whether a --lock and a --godot were given. A word the spelling does not know is skipped as a flag when
+# index of the first command word; Cd, the last -Cd folder or $null; Env, the -Env words in order; Lock,
+# Godot and Os, whether a --lock, a --godot and an --os were given. A word the spelling does not know is skipped as a flag when
 # $SkipUnknown is set or a -- follows it, and is otherwise the command's first word, as is the first word that is neither
 # an option nor an option's value.
 function Find-DirectStart {
     param([object[]]$Words, [int]$At, [hashtable]$Spelling, [bool]$SkipUnknown)
     $found = @{
-        Dash = $false; At = $Words.Count; Cd = $null; Env = [System.Collections.Generic.List[string]]::new(); Lock = $false; Godot = $false
+        Dash = $false; At = $Words.Count; Cd = $null; Env = [System.Collections.Generic.List[string]]::new()
+        Lock = $false; Godot = $false; Os = $false
     }
     $later = [array]::IndexOf([string[]]@($Words | ForEach-Object { [string]$_ }), '--', [Math]::Min($At, $Words.Count))
     $read = $At
@@ -346,7 +349,7 @@ function Find-GateExe {
 }
 
 # The direct run's plan: Command, the command words; Cd, the folder to run it in or $null; Env, the -Env words;
-# Lock and Godot, whether a --lock and a --godot were given. A leading `run` selects the CLI form.
+# Lock, Godot and Os, whether a --lock, a --godot and an --os were given. A leading `run` selects the CLI form.
 # With a -- among the option words the command is exactly the words after it; without one, it starts at the first word
 # that is neither an option nor an option's value, and a -name: word the caller's session split from its value is joined
 # back.
@@ -357,7 +360,7 @@ function Read-DirectCommand {
     $found = Find-DirectStart -Words $Words -At ([int]$cli) -Spelling $spelling -SkipUnknown $false
     $rest = @($Words | Select-Object -Skip $found.At)
     $command = if ($found.Dash) { $rest } else { @(Join-ColonWord $rest) }
-    return @{ Command = @($command); Cd = $found.Cd; Env = $found.Env; Lock = $found.Lock; Godot = $found.Godot }
+    return @{ Command = @($command); Cd = $found.Cd; Env = $found.Env; Lock = $found.Lock; Godot = $found.Godot; Os = $found.Os }
 }
 
 # The pid word of a -StopTree <pid>, -StopTree:<pid> or stop-tree <pid> call, '' when it gives none; $null for any
@@ -436,8 +439,18 @@ function Get-FirstWordRefusal {
     return $null
 }
 
-# With no gate.exe: a stop-tree, csharp or `help agents` call refused, a run naming --lock or --godot refused (it runs
-# only on a builder, which only gate.exe reaches), a --lock before a --godot, the usage for a call with no command, a
+# The line refusing a run whose $Plan names --lock, --godot or --os, in that order, or $null for any other: it runs only on
+# a builder, which only gate.exe reaches.
+function Get-BuilderRunRefusal {
+    param([hashtable]$Plan)
+    foreach ($option in 'lock', 'godot', 'os') {
+        if ($Plan[$option]) { return "gate: --$option needs gate.exe: a --$option run runs only on a builder" }
+    }
+    return $null
+}
+
+# With no gate.exe: a stop-tree, csharp or `help agents` call refused, a run naming --lock, --godot or --os refused
+# (Get-BuilderRunRefusal), the usage for a call with no command, a
 # GATE_ -Env name refused, else the command run directly in its -Cd folder with its -Env pairs, which are put back after
 # it; exits with the status.
 function Invoke-WithoutGate {
@@ -453,12 +466,9 @@ function Invoke-WithoutGate {
         exit 1
     }
     $plan = Read-DirectCommand -Words $Words
-    if ($plan.Lock) {
-        Write-Gate 'gate: --lock needs gate.exe: a --lock run runs only on a builder'
-        exit 2
-    }
-    if ($plan.Godot) {
-        Write-Gate 'gate: --godot needs gate.exe: a --godot run runs only on a builder'
+    $refusal = Get-BuilderRunRefusal -Plan $plan
+    if ($refusal) {
+        Write-Gate $refusal
         exit 2
     }
     if ($plan.Command.Count -lt 1) {
