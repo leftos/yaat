@@ -4,9 +4,12 @@ using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
@@ -18,6 +21,12 @@ namespace Yaat.Sim.Tests.ControllerAi;
 /// </summary>
 public class GroundRulesTests
 {
+    /// <summary>Explicit distance (nm) past a crossing point, clear of every test aircraft's own length (about 300 ft).</summary>
+    private const double PastPointNm = 0.05;
+
+    /// <summary>Explicit distance (nm) short of a crossing point the rule is still waiting on.</summary>
+    private const double ShortOfPointNm = 0.1;
+
     private const string TwoAircraftOnFinalTemplate = """
         {
           "id": "ai-crossing",
@@ -31,7 +40,10 @@ public class GroundRulesTests
               "aircraftType": "C172",
               "transponderMode": "C",
               "startingConditions": { "type": "Parking", "parking": "SIG1" },
-              "flightplan": { "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100, "route": "", "remarks": "", "aircraftType": "C172" }
+              "flightplan": {
+                "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100,
+                "route": "", "remarks": "", "aircraftType": "C172"
+              }
             },
             {
               "id": "a2",
@@ -1065,7 +1077,7 @@ public class GroundRulesTests
             RunwayInfo? pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"));
             Assert.NotNull(pavement);
 
-            bool clear = RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? reason);
+            bool clear = RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? reason);
 
             Assert.Equal(expectClear, clear);
             if (!expectClear)
@@ -1082,7 +1094,7 @@ public class GroundRulesTests
                 pavement.AirportElevationFt + 10_000
             );
             overflight.TrueHeading = arrival.TrueHeading;
-            Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, overflight], layout, out _));
+            Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, overflight], new CrossingSite(layout, null, null), out _));
         }
     }
 
@@ -1108,7 +1120,10 @@ public class GroundRulesTests
         RunwayInfo end = RunwayOccupancy.AlignedEnd(fouler.TrueTrack.Degrees, pavement);
         Assert.Equal(RunwayUseKind.Fouling, RunwayOccupancy.Classify(fouler, end, layout)?.Kind);
 
-        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, fouler], layout, out string? reason), reason);
+        Assert.True(
+            RunwayCrossingGate.IsClear(crosser, pavement, [crosser, fouler], new CrossingSite(layout, null, null), out string? reason),
+            reason
+        );
     }
 
     [Fact]
@@ -1127,15 +1142,15 @@ public class GroundRulesTests
         AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
 
         AircraftState arrival = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.IsOnGround, 200);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? rollout));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? rollout));
         Assert.Contains("N2FL", rollout);
 
         arrival = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is HoldingAfterExitPhase, 300);
-        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out _));
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out _));
 
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "HOLD").Success);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? held));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? held));
         Assert.Contains("hold", held);
     }
 
@@ -1316,9 +1331,630 @@ public class GroundRulesTests
         AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
         Assert.False(goingAround.IsOnGround);
         Assert.InRange(goingAround.Altitude - pavement.AirportElevationFt, 0, RunwayCrossingGate.OverRunwayMaxAglFt);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], layout, out string? reason));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], new CrossingSite(layout, null, null), out string? reason));
         Assert.Contains("over runway", reason);
     }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundPastTheCrossingPoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        // Runway heading and an altitude high enough to keep the go-around phase through the mid-field crossing.
+        Assert.True(engine.SendCommand("N2FL", "GA RH 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is GoAroundPhase) && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) >= PastPointNm);
+            },
+            300
+        );
+        // Still tracking the runway: the release is the past-the-point one, not the turn-away one.
+        Assert.InRange(
+            GeoMath.AbsBearingDifference(goingAround.TrueTrack.Degrees, goingAround.Phases!.AssignedRunway!.TrueHeading.Degrees),
+            0.0,
+            RunwayOccupancy.OnFinalTrackToleranceDeg
+        );
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_TakeoffRollPastTheCrossingPoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState rolling = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is TakeoffPhase)
+                    && ac.IsOnGround
+                    && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) >= PastPointNm);
+            },
+            120
+        );
+        Assert.IsType<TakeoffPhase>(rolling.Phases?.CurrentPhase);
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_DepartureTurnedAwayBeforeThePoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("C172", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState climbing = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is TakeoffPhase)
+                    && !ac.IsOnGround
+                    && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) < 0.0);
+            },
+            120
+        );
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, climbing], site, out string? alignedReason));
+        Assert.Contains("N2FL", alignedReason);
+
+        // Seen turning away: an airborne departure more than 30° off its runway track, still short of the crossing point.
+        TrueHeading runwayHeading = climbing.Phases!.AssignedRunway!.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(climbing.Phases.AssignedRunway, layout);
+        double crossTrackNm = GeoMath.SignedCrossTrackDistanceNm(climbing.Position, threshold, runwayHeading);
+        double turnDeg = (crossTrackNm < 0.0) ? -45.0 : 45.0;
+        climbing.TrueHeading = new TrueHeading(runwayHeading.Degrees + turnDeg);
+        climbing.TrueTrack = climbing.TrueHeading;
+        Assert.True(GeoMath.AbsBearingDifference(climbing.TrueTrack.Degrees, runwayHeading.Degrees) > RunwayOccupancy.OnFinalTrackToleranceDeg);
+        Assert.True(GeoMath.AlongTrackDistanceNm(climbing.Position, threshold, runwayHeading) > 0.0);
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, climbing], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundShortOfTheCrossingPoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "GA").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
+        Assert.False(goingAround.IsOnGround);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, goingAround.Phases!.AssignedRunway!.TrueHeading) < 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_AirborneLanderPastTheCrossingPoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CLAND").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState lander = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is LandingPhase, 240);
+        Assert.IsType<LandingPhase>(lander.Phases?.CurrentPhase);
+        // A landing aircraft airborne past the crossing point: it has not completed its landing roll and may still go around.
+        TrueHeading heading = lander.Phases!.AssignedRunway!.TrueHeading;
+        lander.Position = GeoMath.ProjectPoint(point, heading, PastPointNm);
+        lander.Altitude = pavement.AirportElevationFt + 100;
+        lander.IsOnGround = false;
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, lander], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundBegunOnBaseBeforeTheThreshold_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        LatLon threshold = LandingThreshold.Resolve(runway28R, layout);
+        LatLon finalPoint = GeoMath.ProjectPoint(threshold, runway28R.TrueHeading.ToReciprocal(), 1.5);
+        LatLon basePoint = GeoMath.ProjectPoint(finalPoint, new TrueHeading(runway28R.TrueHeading.Degrees + 90.0), 1.0);
+        AircraftState onBase = FollowTestHelpers.MakeVfr(
+            "N2FL",
+            basePoint,
+            new TrueHeading(runway28R.TrueHeading.Degrees - 90.0),
+            runway28R.ElevationFt + 1000
+        );
+        onBase.AirportId = "OAK";
+        onBase.Ground.Layout = layout;
+        FollowTestHelpers.PutOnCircuit(onBase, runway28R, PatternEntryLeg.Base);
+        Assert.IsType<BasePhase>(onBase.Phases?.CurrentPhase);
+        engine.World.AddAircraft(onBase);
+
+        Assert.True(engine.SendCommand("N2FL", "GA").Success);
+        AircraftState goingAround = engine.FindAircraft("N2FL")!;
+        Assert.IsType<GoAroundPhase>(goingAround.Phases?.CurrentPhase);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, threshold, runway28R.TrueHeading) < 0.0);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, runway28R.TrueHeading) < 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundTurningBackOntoTheRunway_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "GA RH 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        TrueHeading heading = runway28R.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(runway28R, layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac => (ac.Phases?.CurrentPhase is GoAroundPhase) && (GeoMath.AlongTrackDistanceNm(ac.Position, threshold, heading) > PastPointNm),
+            240
+        );
+        // Downrange of the threshold but short of the point, off the right of the axis and turning back toward it.
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, heading) < 0.0);
+        goingAround.Position = GeoMath.ProjectPoint(goingAround.Position, new TrueHeading(heading.Degrees + 90.0), PastPointNm);
+        goingAround.TrueHeading = new TrueHeading(heading.Degrees - 45.0);
+        goingAround.TrueTrack = goingAround.TrueHeading;
+        Assert.True(GeoMath.SignedCrossTrackDistanceNm(goingAround.Position, threshold, heading) > 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_RetargetedLowApproachPastThePoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "LA").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState lowApproachAircraft = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is LowApproachPhase, 240);
+        LowApproachPhase lowApproach = Assert.IsType<LowApproachPhase>(lowApproachAircraft.Phases?.CurrentPhase);
+        Assert.False(lowApproach.RetargetsToDifferentRunway);
+        RunwayInfo otherRunway = FollowTestHelpers.Oak("28L");
+        lowApproach.EnableRetargetToDifferentRunway(otherRunway.ThresholdLatitude, otherRunway.ThresholdLongitude, otherRunway.TrueHeading, 0.5);
+        Assert.True(lowApproach.RetargetsToDifferentRunway);
+
+        // Past the crossing point over the runway: a plain low approach would release the gate here, but this one is a
+        // lead-in to a landing on another runway.
+        TrueHeading heading = lowApproachAircraft.Phases!.AssignedRunway!.TrueHeading;
+        lowApproachAircraft.Position = GeoMath.ProjectPoint(point, heading, PastPointNm);
+        lowApproachAircraft.Altitude = pavement.AirportElevationFt + 100;
+        lowApproachAircraft.IsOnGround = false;
+        Assert.True(GeoMath.AlongTrackDistanceNm(lowApproachAircraft.Position, point, heading) > 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, lowApproachAircraft], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_TakeoffRollHalfALengthPastThePoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => (ac.Phases?.CurrentPhase is TakeoffPhase) && ac.IsOnGround, 120);
+        TrueHeading heading = rolling.Phases!.AssignedRunway!.TrueHeading;
+        double halfLengthNm = (AircraftLength.ResolveFt(rolling.AircraftType) / 2.0) / GeoMath.FeetPerNm;
+        rolling.Position = GeoMath.ProjectPoint(point, heading, halfLengthNm);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_NearAndFarBars_FartherDownrangeBarDecides()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        CrossingSite site = new(layout, entryBar.Position, farBar.Position);
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is TakeoffPhase, 120);
+        RunwayInfo operatingEnd = rolling.Phases!.AssignedRunway!;
+        TrueHeading heading = operatingEnd.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(operatingEnd, layout);
+        double entryAlong = GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold, heading);
+        double farAlong = GeoMath.AlongTrackDistanceNm(farBar.Position, threshold, heading);
+        double nearerAlong = Math.Min(entryAlong, farAlong);
+        double fartherAlong = Math.Max(entryAlong, farAlong);
+        double gapNm = fartherAlong - nearerAlong;
+        Assert.True(gapNm > 0.0);
+        double lengthNm = AircraftLength.ResolveFt(rolling.AircraftType) / GeoMath.FeetPerNm;
+        double deltaNm = Math.Min(gapNm, lengthNm) / 2.0;
+
+        // Farther-downrange bar's projection plus its own length minus a delta smaller than the bars' gap: blocks, though
+        // it is well past the nearer-downrange bar's own release point.
+        double blockAlongNm = fartherAlong + lengthNm - deltaNm;
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, blockAlongNm);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? blocked));
+        Assert.Contains("N2FL", blocked);
+
+        // Swapping Near and Far changes nothing: the projection along the operating heading decides, not parameter order.
+        CrossingSite swapped = new(layout, farBar.Position, entryBar.Position);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], swapped, out string? swappedBlocked));
+        Assert.Contains("N2FL", swappedBlocked);
+
+        // Past the farther-downrange bar by its own length (and a margin).
+        double clearAlongNm = fartherAlong + lengthNm + (100.0 / GeoMath.FeetPerNm);
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, clearAlongNm);
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_NearAndFarBars_ReciprocalHeadingPicksTheOtherBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "10L"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        CrossingSite site = new(layout, entryBar.Position, farBar.Position);
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => (ac.Phases?.CurrentPhase is TakeoffPhase) && ac.IsOnGround, 120);
+        RunwayInfo operatingEnd = rolling.Phases!.AssignedRunway!;
+        Assert.Equal("10L", operatingEnd.Designator);
+        TrueHeading heading = operatingEnd.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(operatingEnd, layout);
+        double entryAlong = GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold, heading);
+        double farAlong = GeoMath.AlongTrackDistanceNm(farBar.Position, threshold, heading);
+        RunwayInfo end28R = FollowTestHelpers.Oak("28R");
+        LatLon threshold28R = LandingThreshold.Resolve(end28R, layout);
+        bool entryFartherOn28R =
+            GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold28R, end28R.TrueHeading)
+            > GeoMath.AlongTrackDistanceNm(farBar.Position, threshold28R, end28R.TrueHeading);
+        Assert.NotEqual(entryFartherOn28R, entryAlong > farAlong);
+
+        double nearerAlong = Math.Min(entryAlong, farAlong);
+        double fartherAlong = Math.Max(entryAlong, farAlong);
+        double gapNm = fartherAlong - nearerAlong;
+        Assert.True(gapNm > 0.0);
+        double lengthNm = AircraftLength.ResolveFt(rolling.AircraftType) / GeoMath.FeetPerNm;
+        double deltaNm = Math.Min(gapNm, lengthNm) / 2.0;
+
+        // Same construction on the reciprocal heading, where the other bar is the farther downrange one.
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, fartherAlong + lengthNm - deltaNm);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? blocked));
+        Assert.Contains("N2FL", blocked);
+
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, fartherAlong + lengthNm + (100.0 / GeoMath.FeetPerNm));
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_RealJCrossingRouteCarriesTheFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute _, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        Assert.Equal(entryBar.Id, bar.NodeId);
+
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Equal(farBar.Position, site.Far!.Value);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_PendingBarNotAheadHasNoFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute route, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        int barIndex = route.SegmentIndexAhead(bar.NodeId);
+        Assert.NotEqual(int.MaxValue, barIndex);
+
+        route.CurrentSegmentIndex = barIndex + 1;
+        Assert.Equal(int.MaxValue, route.SegmentIndexAhead(bar.NodeId));
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Null(site.Far);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_FarBarBeyondTheReachHasNoFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute _, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        GroundEdge nearEdge = entryBar.Edges.OfType<GroundEdge>().First(e => !e.IsRunwayCenterline);
+        GroundEdge farEdge = farBar.Edges.OfType<GroundEdge>().First(e => !e.IsRunwayCenterline);
+        (GroundNode towardH, GroundNode behind) = KoakTaxiwayC.LongEdgeWestOfH(layout);
+        GroundEdge longEdge = towardH.Edges.OfType<GroundEdge>().First(e => e.MatchesTaxiway("C") && (e.OtherNode(towardH).Id == behind.Id));
+        Assert.True(longEdge.DistanceNm * GeoMath.FeetPerNm > 1000.0);
+        var stretched = new TaxiRoute
+        {
+            Segments =
+            [
+                new TaxiRouteSegment { TaxiwayName = nearEdge.TaxiwayName, Edge = nearEdge.Directed(nearEdge.OtherNode(entryBar), entryBar) },
+                new TaxiRouteSegment { TaxiwayName = longEdge.TaxiwayName, Edge = longEdge.Directed(towardH, behind) },
+                new TaxiRouteSegment { TaxiwayName = farEdge.TaxiwayName, Edge = farEdge.Directed(farEdge.OtherNode(farBar), farBar) },
+            ],
+            HoldShortPoints = [bar],
+            CurrentSegmentIndex = 0,
+        };
+        crosser.Ground.AssignedTaxiRoute = stretched;
+
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Null(site.Far);
+    }
+
+    [Fact]
+    public void RunwayCrossing_CombinedPosition_WaitsForTheTakeoffRollPastTheGCrossing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState departure = engine.FindAircraft("N2FL")!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(departure) ?? throw new InvalidOperationException("KOAK layout missing");
+        (AirportGroundLayout _, RunwayInfo _, GroundNode gBar) = Assert.NotNull(RunwayBarFixture.RunwayBar("KOAK", "28R", "G"));
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        AircraftState crosser = HoldingShortCrosser(gBar, runway28R, layout);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new RunwayCrossingRule();
+        TrueHeading heading = departure.Phases!.AssignedRunway!.TrueHeading;
+        LatLon point = gBar.Position;
+
+        // While the departure is still an explicit 0.1 nm short of the G crossing, Ground issues no CROSS.
+        for (int t = 0; t < 120 && (GeoMath.AlongTrackDistanceNm(departure.Position, point, heading) < -ShortOfPointNm); t++)
+        {
+            engine.TickOneSecond();
+            rule.Evaluate(probe.Scope([crosser, departure], engine.Scenario!.ElapsedSeconds));
+        }
+
+        Assert.Empty(probe.Sink.Issued);
+
+        AiCommandRequest? issued = null;
+        double issuedAlongNm = double.NaN;
+        for (int t = 0; t < 120 && issued is null; t++)
+        {
+            engine.TickOneSecond();
+            rule.Evaluate(probe.Scope([crosser, departure], engine.Scenario!.ElapsedSeconds));
+            if (probe.Sink.Issued.Count > 0)
+            {
+                issued = Assert.Single(probe.Sink.Issued);
+                issuedAlongNm = GeoMath.AlongTrackDistanceNm(departure.Position, point, heading);
+            }
+        }
+
+        Assert.NotNull(issued);
+        Assert.True(issuedAlongNm > 0.0, $"CROSS issued {issuedAlongNm:F3} nm before the G crossing");
+        string expected = $"CROSS {TaxiRouteProgress.CrossingEnd(crosser, gBar.RunwayId!.Value.ToString(), layout, engine.Scenario!.ActiveRunways)}";
+        Assert.Equal(expected, issued!.Canonical);
+    }
+
+    /// <summary>The mid-field 28R crossing at KOAK taxiway G: the bar's position from the real layout, for the gate's site.</summary>
+    private static (CrossingSite Site, LatLon Point) MidField28RCrossing(AirportGroundLayout? layout)
+    {
+        (AirportGroundLayout _, RunwayInfo _, GroundNode bar) = Assert.NotNull(RunwayBarFixture.RunwayBar("KOAK", "28R", "G"));
+        return (new CrossingSite(layout, bar.Position, null), bar.Position);
+    }
+
+    /// <summary>A crosser holding short at the runway crossing bar <paramref name="bar"/>, for the crossing rule.</summary>
+    private static AircraftState HoldingShortCrosser(GroundNode bar, RunwayInfo runway, AirportGroundLayout layout)
+    {
+        var hold = new HoldShortPoint
+        {
+            NodeId = bar.Id,
+            Reason = HoldShortReason.RunwayCrossing,
+            TargetName = bar.RunwayId!.Value.ToString(),
+        };
+        var crosser = new AircraftState
+        {
+            Callsign = "N9HS",
+            AircraftType = "C172",
+            Position = bar.Position,
+            TrueHeading = runway.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList { AssignedRunway = runway },
+        };
+        crosser.Ground.Layout = layout;
+        var holdPhase = new HoldingShortPhase(hold, HoldShortArrival.HeldShort);
+        crosser.Phases.Add(holdPhase);
+        crosser.Phases.Start(CommandDispatcher.BuildMinimalContext(crosser, ActiveRunways.Empty, layout));
+        return crosser;
+    }
+
+    /// <summary>
+    /// A real KOAK taxi route across 28R on taxiway J: the parked C172 moved to J's approach node, issued
+    /// <c>TAXI J CROSS 28R</c>, and the route's uncleared 28R crossing hold-short returned with the route.
+    /// </summary>
+    private static (AircraftState Crosser, AirportGroundLayout Layout, TaxiRoute Route, HoldShortPoint Bar) RealJCrossingRouteAtOak(
+        ArtccConfigRoot zoa
+    )
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), zoa, 7, [ground]);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        GroundNode start = OakJCrossing.ApproachNode(layout);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        crosser.Position = start.Position;
+        crosser.TrueHeading = new TrueHeading(GeoMath.BearingTo(start.Position, entryBar.Position));
+        crosser.Altitude = runway28R.ElevationFt;
+        crosser.IndicatedAirspeed = 0;
+        crosser.IsOnGround = true;
+        crosser.Ground.Layout = layout;
+        crosser.Phases = new PhaseList { AssignedRunway = runway28R };
+        crosser.Phases.Add(new HoldingInPositionPhase());
+        crosser.Phases.Start(CommandDispatcher.BuildMinimalContext(crosser, ActiveRunways.Empty, layout));
+        CommandResult taxi = engine.SendCommand(crosser.Callsign, "TAXI J CROSS 28R");
+        Assert.True(taxi.Success, taxi.Message);
+        TaxiRoute route = crosser.Ground.AssignedTaxiRoute ?? throw new InvalidOperationException("TAXI J produced no route");
+        HoldShortPoint bar = route.HoldShortPoints.First(h =>
+            (h.Reason == HoldShortReason.RunwayCrossing) && (h.TargetName is { } target) && RunwayIdentifier.Parse(target).Contains("28R")
+        );
+        return (crosser, layout, route, bar);
+    }
+
+    private static string OnRunwayDepartureScenario(string departureType, string runway) =>
+        $$"""
+            {
+              "id": "ai-crossing-departure",
+              "name": "AI crossing at OAK with a departure on the runway",
+              "artccId": "ZOA",
+              "primaryAirportId": "OAK",
+              "aircraft": [
+                {
+                  "id": "a1",
+                  "aircraftId": "N152SP",
+                  "aircraftType": "C172",
+                  "transponderMode": "C",
+                  "startingConditions": { "type": "Parking", "parking": "SIG1" },
+                  "flightplan": {
+                    "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100,
+                    "route": "", "remarks": "", "aircraftType": "C172"
+                  }
+                },
+                {
+                  "id": "a2",
+                  "aircraftId": "N2FL",
+                  "aircraftType": "{{departureType}}",
+                  "transponderMode": "C",
+                  "startingConditions": { "type": "OnRunway", "runway": "{{runway}}" },
+                  "flightplan": {
+                    "rules": "IFR", "departure": "KOAK", "destination": "KLAX", "cruiseAltitude": 35000, "cruiseSpeed": 450,
+                    "route": "", "remarks": "", "aircraftType": "{{departureType}}"
+                  }
+                }
+              ]
+            }
+            """;
 
     [Fact]
     public void AnswerTaxiIn_TaxiesTheArrivalToTheParkingItAskedFor_OrRepicksATakenOne()

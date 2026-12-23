@@ -18,6 +18,9 @@ public sealed class RunwayCrossingRule : IDecisionRule
     /// <summary>How far before an uncleared crossing bar Ground pre-clears it instead of letting the aircraft stop.</summary>
     public const double PreClearDistanceFt = 500;
 
+    /// <summary>How much route distance (ft) after the near bar a same-runway hold-short still counts as the crossing's far bar.</summary>
+    private const double FarBarMaxRouteFt = 1000;
+
     public const double CoordinationTimeoutSeconds = 120;
 
     public string Name => "runway-crossing";
@@ -58,7 +61,7 @@ public sealed class RunwayCrossingRule : IDecisionRule
                 continue;
             }
 
-            if (!RunwayCrossingGate.IsClear(aircraft, pavement, scope.Tick.Snapshot, layout, out string? blocked))
+            if (!RunwayCrossingGate.IsClear(aircraft, pavement, scope.Tick.Snapshot, CrossingSiteFor(aircraft, bar, layout), out string? blocked))
             {
                 continue;
             }
@@ -119,4 +122,68 @@ public sealed class RunwayCrossingRule : IDecisionRule
     /// <summary>The taxiway the route reaches the bar on — the point §3-1-3.a wants named.</summary>
     private static string? TaxiwayAt(AircraftState aircraft, HoldShortPoint bar) =>
         aircraft.Ground.AssignedTaxiRoute?.Segments.FirstOrDefault(segment => segment.ToNodeId == bar.NodeId)?.TaxiwayName;
+
+    /// <summary>
+    /// Where the crossing is on the runway: the pending bar's node and the crossing route's far bar when the route gives one,
+    /// with the ground layout. Null points when the layout or the bar node is unknown.
+    /// </summary>
+    internal static CrossingSite CrossingSiteFor(AircraftState aircraft, HoldShortPoint bar, AirportGroundLayout? layout)
+    {
+        if ((layout is null) || !layout.Nodes.TryGetValue(bar.NodeId, out GroundNode? near))
+        {
+            return new CrossingSite(layout, null, null);
+        }
+
+        return new CrossingSite(layout, near.Position, FarBarAfter(aircraft, bar, layout)?.Position);
+    }
+
+    /// <summary>
+    /// The crossing route's far bar for the runway <paramref name="bar"/> protects: the next runway hold-short of that runway
+    /// on the route after the pending bar and within <see cref="FarBarMaxRouteFt"/> ft of route distance, else null.
+    /// </summary>
+    private static GroundNode? FarBarAfter(AircraftState aircraft, HoldShortPoint bar, AirportGroundLayout layout)
+    {
+        TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
+        if ((route is null) || (bar.TargetName is null))
+        {
+            return null;
+        }
+
+        int nearIndex = route.SegmentIndexAhead(bar.NodeId);
+        if (nearIndex == int.MaxValue)
+        {
+            return null;
+        }
+
+        var runwayId = RunwayIdentifier.Parse(bar.TargetName);
+        double nearEndFt = route.PrefixDistanceFt(nearIndex + 1);
+        for (int i = nearIndex + 1; i < route.Segments.Count; i++)
+        {
+            if ((route.PrefixDistanceFt(i + 1) - nearEndFt) > FarBarMaxRouteFt)
+            {
+                return null;
+            }
+
+            if (FarBarNode(layout, route.Segments[i].ToNodeId, bar.NodeId, runwayId) is { } far)
+            {
+                return far;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The node when it is a runway hold-short bar of <paramref name="runwayId"/> other than <paramref name="barNodeId"/>, else
+    /// null.
+    /// </summary>
+    private static GroundNode? FarBarNode(AirportGroundLayout layout, int nodeId, int barNodeId, RunwayIdentifier runwayId)
+    {
+        if ((nodeId == barNodeId) || !layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
+        {
+            return null;
+        }
+
+        return ((node.Type == GroundNodeType.RunwayHoldShort) && (node.RunwayId is { } nodeRunway) && nodeRunway.Overlaps(runwayId)) ? node : null;
+    }
 }

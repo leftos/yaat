@@ -1,9 +1,20 @@
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi.Rules;
+
+/// <summary>
+/// Where a crossing is: the airport's ground layout and the crossing route's near and far bars on the runway, when known.
+/// The release measures past whichever of the two projects further downrange along the aircraft's operating heading.
+/// </summary>
+/// <param name="Layout">The airport's ground layout, or null when not known.</param>
+/// <param name="Near">The crossing route's near bar, or null when not known.</param>
+/// <param name="Far">The crossing route's far bar, or null when the route gives none.</param>
+public readonly record struct CrossingSite(AirportGroundLayout? Layout, LatLon? Near, LatLon? Far);
 
 /// <summary>
 /// Whether a combined tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.a.7): nobody is
@@ -12,7 +23,13 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// altitude is not an arrival), and nobody is going around or flying a low approach over the pavement (§3-7-2.a.7.1 —
 /// only a §3-10-10 altitude-restricted low approach authorizes a crossing under an aircraft, and the AI never asks for
 /// one). Another aircraft merely crossing elsewhere on the pavement does not close it. A crosser under its own hold
-/// directive is never sent across.
+/// directive is never sent across. A departure (a takeoff roll, touch-and-go or stop-and-go after liftoff, initial
+/// climb, departure procedure, go-around or low approach) releases the runway once it has passed the crossing point by
+/// at least its own length along its operating runway's heading (§3-7-2.a.7.1, regardless of altitude), and an airborne
+/// departure also releases it once, downrange of its operating runway's threshold, it is more than
+/// <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off that heading and diverging from the runway axis. A low
+/// approach retargeted to a different runway never releases, and a landing aircraft never releases it, even past the
+/// point (§3-7-2.a.7.2).
 /// </summary>
 public static class RunwayCrossingGate
 {
@@ -28,13 +45,7 @@ public static class RunwayCrossingGate
     /// <summary>An aircraft over the pavement below this height is using the runway (a missed approach, a low approach), whatever its vertical speed.</summary>
     public const double OverRunwayMaxAglFt = 1500;
 
-    public static bool IsClear(
-        AircraftState crosser,
-        RunwayInfo pavement,
-        IReadOnlyList<AircraftState> traffic,
-        AirportGroundLayout? layout,
-        out string reason
-    )
+    public static bool IsClear(AircraftState crosser, RunwayInfo pavement, IReadOnlyList<AircraftState> traffic, CrossingSite site, out string reason)
     {
         if (crosser.Ground.Hold is not null)
         {
@@ -49,46 +60,180 @@ public static class RunwayCrossingGate
                 continue;
             }
 
-            RunwayInfo end = RunwayOccupancy.AlignedEnd(other.TrueTrack.Degrees, pavement);
-            RunwayUse? use = RunwayOccupancy.Classify(other, end, layout);
-            // Physical: an aircraft past the hold line off the pavement does not close the crossing.
-            if (use is { Kind: not (RunwayUseKind.Crossing or RunwayUseKind.Fouling) })
+            if (BlockingReason(other, pavement, site) is { } blocked)
             {
-                reason = $"{other.Callsign} {use.Kind} runway {end.Designator}";
-                return false;
-            }
-
-            if (other.IsOnGround)
-            {
-                continue;
-            }
-
-            if (IsOverTheRunway(other, pavement))
-            {
-                reason = $"{other.Callsign} over runway {end.Designator}";
-                return false;
-            }
-
-            if (other.Altitude - pavement.AirportElevationFt > FinalGateMaxAglFt)
-            {
-                continue;
-            }
-
-            // IsOnFinal supplies the direction (approach side, tracking the runway, not climbing); the time gate only adds
-            // a fast arrival still outside the distance gate. A departure climbing away past the far end is neither.
-            bool insideDistance = RunwayOccupancy.IsOnFinal(other, end, layout, FinalGateNm);
-            bool insideTime =
-                RunwayOccupancy.IsOnFinal(other, end, layout, TimeGateMaxNm)
-                && (RunwayOccupancy.SecondsToLandingThreshold(other, end, layout) is > 0 and <= FinalGateSeconds);
-            if (insideDistance || insideTime)
-            {
-                reason = $"{other.Callsign} inside the final gate for runway {end.Designator}";
+                reason = blocked;
                 return false;
             }
         }
 
         reason = "";
         return true;
+    }
+
+    /// <summary>
+    /// Why <paramref name="other"/> closes the crossing, or null when it does not: released traffic closes nothing; otherwise
+    /// a runway use other than crossing or fouling closes it, and airborne traffic closes it over the runway or inside the
+    /// final gate.
+    /// </summary>
+    private static string? BlockingReason(AircraftState other, RunwayInfo pavement, CrossingSite site)
+    {
+        if (ReleasedBy(other, pavement, site))
+        {
+            return null;
+        }
+
+        RunwayInfo end = RunwayOccupancy.AlignedEnd(other.TrueTrack.Degrees, pavement);
+        RunwayUse? use = RunwayOccupancy.Classify(other, end, site.Layout);
+        // Physical: an aircraft past the hold line off the pavement does not close the crossing.
+        if (use is { Kind: not (RunwayUseKind.Crossing or RunwayUseKind.Fouling) })
+        {
+            return $"{other.Callsign} {use.Kind} runway {end.Designator}";
+        }
+
+        return other.IsOnGround ? null : AirborneBlockingReason(other, pavement, end, site.Layout);
+    }
+
+    /// <summary>
+    /// Whether a departure has released the runway under §3-7-2.a.7: it has passed the crossing point by at least its own
+    /// length along its operating runway's heading (the takeoff roll included), or it is airborne, downrange of its operating
+    /// runway's threshold, more than <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off that heading and moving away
+    /// from the runway axis. A low approach retargeted to a different runway and a landing aircraft never release it.
+    /// </summary>
+    private static bool ReleasedBy(AircraftState other, RunwayInfo pavement, CrossingSite site)
+    {
+        if ((other.Phases is not { } phases) || (ReleasingEnd(phases, pavement) is not { } operatingEnd))
+        {
+            return false;
+        }
+
+        return TurnedAway(other, operatingEnd, site.Layout) || PastThePoint(other, operatingEnd, site);
+    }
+
+    /// <summary>
+    /// The runway end a releasing-kind phase operates on when it names <paramref name="pavement"/>, else null: takeoff uses
+    /// <see cref="PhaseList.DepartureRunway"/> else <see cref="PhaseList.AssignedRunway"/>; every airborne releasing kind needs
+    /// <see cref="PhaseList.AssignedRunway"/> on the pavement and no other departure runway.
+    /// </summary>
+    private static RunwayInfo? ReleasingEnd(PhaseList phases, RunwayInfo pavement)
+    {
+        if (phases.CurrentPhase is TakeoffPhase)
+        {
+            RunwayInfo? takeoff = phases.DepartureRunway ?? phases.AssignedRunway;
+            return NamesPavement(takeoff, pavement) ? takeoff : null;
+        }
+
+        return AirborneReleasingEnd(phases, pavement);
+    }
+
+    private static RunwayInfo? AirborneReleasingEnd(PhaseList phases, RunwayInfo pavement)
+    {
+        if (
+            (phases.CurrentPhase is not { } phase)
+            || !IsAirborneReleasingKind(phase)
+            || (phase is LowApproachPhase { RetargetsToDifferentRunway: true })
+        )
+        {
+            return null;
+        }
+
+        RunwayInfo? assigned = phases.AssignedRunway;
+        if (!NamesPavement(assigned, pavement) || ((phases.DepartureRunway is { } departure) && !NamesPavement(departure, pavement)))
+        {
+            return null;
+        }
+
+        return assigned;
+    }
+
+    /// <summary>True when <paramref name="runway"/> names the same pavement as <paramref name="pavement"/>.</summary>
+    private static bool NamesPavement(RunwayInfo? runway, RunwayInfo pavement) =>
+        (runway is not null) && NavigationDatabase.AirportIdsMatch(runway.AirportId, pavement.AirportId) && runway.Id.Overlaps(pavement.Id);
+
+    /// <summary>
+    /// An airborne departure phase: touch-and-go or stop-and-go after liftoff, initial climb, departure procedure,
+    /// go-around and low approach.
+    /// </summary>
+    private static bool IsAirborneReleasingKind(Phase? phase) =>
+        phase
+            is TouchAndGoPhase { HasLiftedOff: true }
+                or StopAndGoPhase { HasLiftedOff: true }
+                or InitialClimbPhase
+                or DepartureProcedurePhase
+                or GoAroundPhase
+                or LowApproachPhase;
+
+    /// <summary>
+    /// Airborne, more than <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off its operating runway end's heading,
+    /// downrange of that end's threshold, and moving away from the runway axis (a zero cross-track offset diverging).
+    /// </summary>
+    private static bool TurnedAway(AircraftState other, RunwayInfo operatingEnd, AirportGroundLayout? layout)
+    {
+        if (
+            other.IsOnGround
+            || (GeoMath.AbsBearingDifference(other.TrueTrack.Degrees, operatingEnd.TrueHeading.Degrees) <= RunwayOccupancy.OnFinalTrackToleranceDeg)
+        )
+        {
+            return false;
+        }
+
+        LatLon threshold = LandingThreshold.Resolve(operatingEnd, layout);
+        if (GeoMath.AlongTrackDistanceNm(other.Position, threshold, operatingEnd.TrueHeading) <= 0.0)
+        {
+            return false;
+        }
+
+        double crossTrackNm = GeoMath.SignedCrossTrackDistanceNm(other.Position, threshold, operatingEnd.TrueHeading);
+        double across = Math.Sin((other.TrueTrack.Degrees - operatingEnd.TrueHeading.Degrees) * Math.PI / 180.0);
+        return Math.Sign(crossTrackNm) * across >= 0.0;
+    }
+
+    /// <summary>At least its own length past the crossing point along <paramref name="operatingEnd"/>'s heading.</summary>
+    private static bool PastThePoint(AircraftState other, RunwayInfo operatingEnd, CrossingSite site)
+    {
+        if (FartherDownrange(site, operatingEnd) is not { } point)
+        {
+            return false;
+        }
+
+        double marginNm = AircraftLength.ResolveFt(other.AircraftType) / GeoMath.FeetPerNm;
+        return GeoMath.AlongTrackDistanceNm(other.Position, point, operatingEnd.TrueHeading) >= marginNm;
+    }
+
+    /// <summary>
+    /// The crossing bar among <see cref="CrossingSite.Near"/> and <see cref="CrossingSite.Far"/> projecting further downrange
+    /// along <paramref name="operatingEnd"/>'s heading, or null when neither is known.
+    /// </summary>
+    private static LatLon? FartherDownrange(CrossingSite site, RunwayInfo operatingEnd)
+    {
+        if ((site.Near is { } near) && (site.Far is { } far))
+        {
+            return (GeoMath.AlongTrackDistanceNm(far, near, operatingEnd.TrueHeading) >= 0.0) ? far : near;
+        }
+
+        return site.Near ?? site.Far;
+    }
+
+    /// <summary>Why an airborne aircraft that is not released closes the crossing, or null when it does not.</summary>
+    private static string? AirborneBlockingReason(AircraftState other, RunwayInfo pavement, RunwayInfo end, AirportGroundLayout? layout)
+    {
+        if (IsOverTheRunway(other, pavement))
+        {
+            return $"{other.Callsign} over runway {end.Designator}";
+        }
+
+        if (other.Altitude - pavement.AirportElevationFt > FinalGateMaxAglFt)
+        {
+            return null;
+        }
+
+        // IsOnFinal supplies the direction (approach side, tracking the runway, not climbing); the time gate only adds
+        // a fast arrival still outside the distance gate. A departure climbing away past the far end is neither.
+        bool insideDistance = RunwayOccupancy.IsOnFinal(other, end, layout, FinalGateNm);
+        bool insideTime =
+            RunwayOccupancy.IsOnFinal(other, end, layout, TimeGateMaxNm)
+            && (RunwayOccupancy.SecondsToLandingThreshold(other, end, layout) is > 0 and <= FinalGateSeconds);
+        return (insideDistance || insideTime) ? $"{other.Callsign} inside the final gate for runway {end.Designator}" : null;
     }
 
     /// <summary>

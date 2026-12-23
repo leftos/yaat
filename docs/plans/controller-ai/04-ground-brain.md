@@ -88,7 +88,8 @@ would obscure v1 signal.
   IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the end nearest the aircraft, `RunwayCrossingEnd.Nearest`)
   once `RunwayCrossingGate.IsClear` — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
   final gate (3 NM, or 90 s to the threshold within 10 NM, on the approach course and not climbing, below 2,500 ft AGL — an
-  overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. **Local staffed**
+  overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
+  past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft always does. **Local staffed**
   ⇒ one `[AI-COORD] OAK_GND requests cross runway 28R at B for N123AB` line on the aircraft's warning lane, then `CoordinationTimeout`
   after 120 s. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
   `AutoCrossRunway` pre-clears every bar at taxi time, so it is standing approval with no special case.

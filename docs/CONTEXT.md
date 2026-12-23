@@ -307,6 +307,9 @@ A `HOLD` given to a `FOLLOWG` follower ends the follow: the aircraft brakes to r
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
+**Crossing release**:
+The point at which a departing aircraft stops closing the controller AI's runway crossing: past the crossing point by its own length, or airborne and turned away from the runway; a landing aircraft never gives one (`RunwayCrossingGate`, docs/controller-ai.md).
+
 **Fillet report**:
 What one fillet pass did at each corner (built, chord-degraded or skipped, with the reason and the radii) and how it matched each corner fillet override (matched, orphaned when no corner fits, ambiguous when several do) and what effect it had (an override effect); returned on `FilletStatistics.Report`, never stored on the layout (docs/ground/fillet-generator.md, "The fillet report").
 
