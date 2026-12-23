@@ -28,6 +28,7 @@
 - The ERAM Radar's WX button opens CRC's Weather menu, whose NX LVL picks the NEXRAD levels drawn, instead of toggling the STARS weather lines.
 - A pushback tug turns through smooth arcs and stops exactly where its planned push ends, so a planned push no longer stalls short of a neighbour.
 - A push held within 20 ft of its end beside any aircraft resting off a stand now finishes short there, not only beside one that finished its own push.
+- A handoff to an ERAM center a CRC controller is working is no longer auto-accepted, and an unaccepted one raises the unaccepted-handoff alert.
 - A stand given to an arrival during its landing rollout is no longer picked for a second arrival, by AI Ground or by that arrival's pilot.
 
 ## v0.22.1-beta [2026/12/21]

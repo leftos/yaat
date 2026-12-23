@@ -158,10 +158,7 @@ auto-accept suppression correctly treat that airspace as unstaffed.
 ## Full consolidation: track transfer & handoff redirection
 
 When a `CON+` (Full) command fires, `SimulationEngine.Consolidate` (`SimulationEngine.Consolidation.cs`) records the override and then calls
-`TransferTracksForConsolidation(scenario, sendingTcp, receivingTcpCode, isAttended)` — the same body on live, replay and reconstruction. The
-`isAttended` answer is the host's (`IActionHost.IsPositionAttended`: the server's `PositionRegistry` live; false on a bare or replay run, which
-is why a recording cannot yet reproduce a full consolidation that spared an attended subsector — the C1 attendance debt of ADR 0003). That
-method walks the world snapshot and:
+`TransferTracksForConsolidation(scenario, sendingTcp, receivingTcpCode)` — the same body on live, replay and reconstruction. Whether a subsector is attended is read from `SimulationEngine.Attendance` (`Attendance.IsTcpAttended`), the recorded attendance, so a replay spares the same subsectors the live session did. That method walks the world snapshot and:
 
 It first resolves the **block of TCPs moving with the sender** via
 `ConsolidationEngine.GetConsolidatedDescendants(allTcps, sendingTcp, isAttended, overrides)` — the sender plus every descendant that
@@ -198,9 +195,7 @@ someone else, `TrackEngine.ApplyHandoff` redirects it. `ConsolidationRedirect.Tr
 
 `TrackResolver.FindTcpForOwner` places the target's TCP from the scenario's ATC positions, then the student TCP, then the student facility's TCP table, so a TCP the scenario does not list as an ATC position (an unstaffed child TCP such as `1T`, consolidated under attended `1M`) still redirects.
 
-The user sees `Handoff … to <code> (redirected to <ownerSubset><ownerSector>)`. Whether a TCP is attended is the host's answer
-(`IActionHost.IsPositionAttended`): the server hands in its `PositionRegistry`; a bare or replay run attends nobody, so it never
-redirects — a recording cannot yet reproduce a redirect the live session made (the C1 attendance debt of ADR 0003). The
+The user sees `Handoff … to <code> (redirected to <ownerSubset><ownerSector>)`. Whether a TCP is attended is read from `SimulationEngine.Attendance` (`Attendance.IsTcpAttended`), the recorded attendance, so a replay redirects as the live session did. The
 `ConsolidationRedirect` is built per dispatch by the router's `Track` arm (and by the server test harness's
 `TrackCommandSeam.HandleHandoff` / `HandlePointOut`); a preset (immediate or deferred) and a triggered track block build the same redirect (`SimulationEngine.ConsolidationRedirectFor`, read at the tick the command runs), so they follow consolidation as typed input does.
 
@@ -212,12 +207,13 @@ point-out sticks pending forever. Unlike the handoff path, the originally-target
 
 ### Auto-accept suppression
 
-The engine auto-accepts a handoff the student sends after `AutoAcceptDelay`, and one between two positions neither of which the student works after `MinimumAutoAcceptSeconds` (5 s); a handoff to the student is never auto-accepted, and a sector consolidated onto the student's TCP counts as the student's whether or not a CRC client is connected (`TrackEngine.IsStudentWorkedPosition`). The controller-AI `HandoffUnacceptedRule` reads the same predicate to time its anomaly: the room's delay + 60 s when the student is at either end, else `MinimumAutoAcceptSeconds` + 60 s. But if the handoff peer is **CRC-controlled** — either directly
-attended or attended via consolidation — it must NOT auto-accept; the real CRC controller owns that action.
+The engine auto-accepts a handoff the student sends after `AutoAcceptDelay`, and one between two positions neither of which the student works after `MinimumAutoAcceptSeconds` (5 s); a handoff to the student is never auto-accepted, and a sector consolidated onto the student's TCP counts as the student's whether or not a CRC client is connected (`TrackEngine.IsStudentWorkedPosition`). The controller-AI `HandoffUnacceptedRule` reads the same predicate to time its anomaly: the room's delay + 60 s when the student is at either end, else `MinimumAutoAcceptSeconds` + 60 s. But if the handoff peer is **CRC-controlled** — an ERAM center whose sector is signed on, or a position whose TCP is attended directly or via consolidation — it must NOT auto-accept; the real CRC controller owns that action.
 `SimulationEngine.TickAutoAccept` (`SimulationEngine.TrackAutomation.cs`) calls
-`TrackEngine.IsHandoffPeerControlledByCrc(peer, scenario, Attendance, ConsolidationState)` (`Commands/TrackEngine.cs`), which resolves the peer's TCP and asks
-`Attendance.IsTcpControlledByCrc` (`Simulation/Attendance.cs`) over the recorded attendance, and skips the
-target when it returns true (an unlisted peer resolves through the facility's TCP table, so a handoff to an unattended child TCP is left to the attended TCP it consolidates into; a peer with no resolvable TCP counts as unattended). The controller-AI `HandoffUnacceptedRule` calls the same check, so a withheld handoff to a CRC-attended position still raises the anomaly. The same consolidation check guards delayed scenario handoffs (`TickDelayedHandoffs`): a handoff to a
+`TrackEngine.IsHandoffPeerControlledByCrc(peer, scenario, Attendance, ConsolidationState)` (`Commands/TrackEngine.cs`), which asks two questions of the recorded attendance (`Simulation/Attendance.cs`), and skips the target when either is true.
+
+`Attendance.IsTcpControlledByCrc` answers for the peer's TCP (an unlisted peer resolves through the facility's TCP table, so a handoff to an unattended child TCP is left to the attended TCP it consolidates into). `Attendance.IsEramOwnerAttended` answers for an ERAM center peer, matched by ERAM facility and sector id (`044` matches `44`). A peer that is neither an attended ERAM sector nor resolvable to an attended TCP counts as unattended.
+
+The controller-AI `HandoffUnacceptedRule` calls the same check, so a withheld handoff to a CRC-attended position still raises the anomaly. The same consolidation check guards delayed scenario handoffs (`TickDelayedHandoffs`): a handoff to a
 TCP consolidated under another attended TCP is held until that TCP activates (otherwise it would be a handoff to oneself).
 
 ## Per-track shared display state

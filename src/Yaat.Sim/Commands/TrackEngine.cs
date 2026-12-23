@@ -239,17 +239,20 @@ public static partial class TrackEngine
         ac.Eram.IsCoastTrack || ac.Eram.IsCoverageCoasting || !(ac.Eram.IsVisibleOnEramCoverage ?? DisconnectCoastRules.IsVisibleOnEram(ac, navDb));
 
     /// <summary>
-    /// True when a CRC client works the handoff's receiving position <paramref name="peer"/>: its TCP is attended, or has
-    /// consolidated under an attended position. Auto-accept leaves such a handoff for that controller to take. A peer whose
-    /// TCP the scenario cannot resolve counts as unattended. Shared by the auto-accept timer and the controller-AI handoff
-    /// watchdog so they cannot drift.
+    /// True when a CRC client works the handoff's receiving position <paramref name="peer"/>: an ERAM center whose
+    /// sector is signed on, or a position whose TCP is attended or has consolidated under an attended position.
+    /// Auto-accept leaves such a handoff for that controller to take. A peer that is neither an attended ERAM sector
+    /// nor resolvable to an attended TCP counts as unattended. Shared by the auto-accept timer and the controller-AI
+    /// handoff watchdog so they cannot drift.
     /// </summary>
     public static bool IsHandoffPeerControlledByCrc(
         TrackOwner peer,
         SimScenarioState scenario,
         Attendance attendance,
         ConsolidationState consolidation
-    ) => TrackResolver.FindTcpForOwner(peer, scenario) is { } tcp && attendance.IsTcpControlledByCrc(tcp, scenario, consolidation);
+    ) =>
+        (TrackResolver.FindTcpForOwner(peer, scenario) is { } tcp && attendance.IsTcpControlledByCrc(tcp, scenario, consolidation))
+        || attendance.IsEramOwnerAttended(peer);
 
     /// <summary>
     /// Whether <paramref name="position"/> is one the student works: the room's student position when that resolved,

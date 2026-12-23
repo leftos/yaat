@@ -96,4 +96,21 @@ public sealed class Attendance
         Tcp? owner = ConsolidationOwnerOf(tcp, scenario, overrides);
         return owner is not null && IsTcpAttended(owner);
     }
+
+    /// <summary>
+    /// Whether an attended position is the ERAM center owner <paramref name="owner"/>: the same facility and a
+    /// matching ERAM sector id (compared as <see cref="ArtccConfigResolver.SectorIdsMatch"/>: "044" = "44"). Only
+    /// sectors actually signed on count; a position the room's config cannot resolve never matches. STARS and other
+    /// owners never match here — they are covered by <see cref="IsTcpControlledByCrc"/>.
+    /// </summary>
+    public bool IsEramOwnerAttended(TrackOwner owner) =>
+        (owner.OwnerType is TrackOwnerType.Eram)
+        && _positions.Any(p => p.Owner is { OwnerType: TrackOwnerType.Eram } attended && IsSameEramSector(attended, owner));
+
+    private static bool IsSameEramSector(TrackOwner attended, TrackOwner owner) =>
+        (attended.FacilityId is not null)
+        && (attended.SectorId is not null)
+        && (owner.SectorId is not null)
+        && string.Equals(attended.FacilityId, owner.FacilityId, StringComparison.OrdinalIgnoreCase)
+        && ArtccConfigResolver.SectorIdsMatch(attended.SectorId, owner.SectorId);
 }
