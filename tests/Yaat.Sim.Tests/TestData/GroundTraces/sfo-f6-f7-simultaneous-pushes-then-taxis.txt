@@ -88,7 +88,7 @@ t=44 UAL301 Pushback limit=0.00 yield=UAL302
 t=44 UAL302 Holding After Pushback limit=- yield=-
 t=45 UAL301 Pushback limit=0.00 yield=UAL302 warn=[UAL301 holding its push for UAL302]
 t=45 UAL302 Holding After Pushback limit=- yield=-
-t=46 UAL301 Pushback limit=0.00 yield=-
+t=46 UAL301 Pushback limit=0.00 yield=- warn=[UAL301 and UAL302 are blocking each other (UAL301 pushing, UAL302 taxiing): give UAL301 a TAXI]
 t=46 UAL302 Taxiing limit=0.00 yield=UAL301
 t=47 UAL301 Pushback limit=0.00 yield=-
 t=47 UAL302 Taxiing limit=0.00 yield=UAL301

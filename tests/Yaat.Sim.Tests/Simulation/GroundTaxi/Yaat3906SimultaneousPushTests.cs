@@ -143,7 +143,8 @@ public class Yaat3906SimultaneousPushTests(ITestOutputHelper output)
 
     /// <summary>
     /// F6 held short beside F7 as above, and F7 sent to taxi: F7's taxi path runs through F6 and F6's remaining push comes inside
-    /// the pair's floor of F7, so both wait, F7 giving way to F6. Once F6 is sent to taxi too, both get going.
+    /// the pair's floor of F7, so both wait, F7 giving way to F6, and F6 carries the one wait-cycle line (<see cref="CycleLine"/>)
+    /// that explains it. Once F6 is sent to taxi too, both get going.
     /// </summary>
     [Fact]
     public void SimultaneousBarePushes_F6F7_OtherSentTaxi_BothWaitUntilTheHeldPushIsTaxied()
@@ -171,6 +172,7 @@ public class Yaat3906SimultaneousPushTests(ITestOutputHelper output)
         );
         Assert.True(moved == -1, $"one of the pair moved at t={moved}s before {First} was taxied");
         Assert.Equal(First, second.Ground.AutoYieldTarget);
+        Assert.Equal(1, run.Warnings.Count(w => string.Equals(w, CycleLine, StringComparison.Ordinal)));
 
         CommandResult firstTaxi = ground.Engine.SendCommand(First, TaxierCommand);
         Assert.True(firstTaxi.Success, firstTaxi.Message);
@@ -256,6 +258,9 @@ public class Yaat3906SimultaneousPushTests(ITestOutputHelper output)
 
     /// <summary>The line the RPO gets once for F6's hold beside F7.</summary>
     private const string HoldingLine = $"{First} holding its push for {Second}";
+
+    /// <summary>The wait-cycle line the RPO gets once, on F6, for F6 held in its push and F7 taxied through it.</summary>
+    private const string CycleLine = $"{First} and {Second} are blocking each other ({First} pushing, {Second} taxiing): give {First} a TAXI";
 
     /// <summary>Slower than this, an aircraft counts as standing still, knots.</summary>
     private const double StillKts = 0.1;

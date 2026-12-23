@@ -432,6 +432,9 @@ _Avoid_: taxi-out stand (that one hides the push entries)
 **Stand-departure area rule**:
 A sidecar `standDepartureAreas` entry that classifies every stand on one side (left or right of the nose) of a runway end's extended centerline through its landing threshold, the first matching rule winning; a per-name `standDeparture` beats it and the layout's geometry yields to it (KOAK: right of 28R is the North Field, `TaxiOut`).
 
+**Wait cycle**:
+Ground aircraft stopped waiting for one another in a circle, none of which can leave it by itself. The ground conflict detector reports each to the RPO once and changes nothing (`GroundConflictDetector.WaitGraph.cs`, docs/conflict-and-visual-detection.md).
+
 **Wait on the stand**:
 An aircraft cleared to taxi that stays on its stand, nose-in and still on its gate, because an aircraft parked in its way blocks its first turn (`TaxiingPhase.WaitsOnStand`). It is held at 0 with the blocker as its yield target, counts as parked for everyone else (`StandPresence.IsStillOnStand`), takes any `PUSH` as from the gate, refuses `RES`, and taxis by itself once its turn is clear, or on `BREAK` (`GroundConflictDetector.HoldAircraftWaitingOnStand`, docs/ground/pushback.md).
 _Avoid_: hold (a controller `HOLD` is a different state a `RES` releases)

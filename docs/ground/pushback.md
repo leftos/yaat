@@ -627,6 +627,7 @@ Off the stand the two never block each other: an on-stand push whose list names 
   A tow held there at rest (`PushbackPhase.IsHeldMidPush`: it has moved, `SpeedLimit` 0, at rest) takes any new `PUSH` form, re-planned from where it stands round every parked aircraft with `PreviousKind` as a `PUSHM` redirect has, and is refused with the reason when no plan exists from there; a re-plan that does not end on a stand records no stand.
 
   A moving tow, and an unmoved push off a stand that is not waiting, keep "Unable, only face/tail amendment accepted during pushback".
+- **Blocking each other.** When the aircraft of a stand-off are all stopped waiting for one another, the RPO gets one "are blocking each other" line, except where the "held short of … waits at its gate" line above already told it ([conflict-and-visual-detection.md](../conflict-and-visual-detection.md), Wait cycle line).
 - **Client.** `AircraftDto.PushWaitsOnStand` reaches `AircraftModel` and `IMenuAircraft`; the pushback menu offers "Ignore ground conflicts (15 s)" (`BREAK`) and a bare "Push back" for a waiting push only, see [client-context-menus.md](../client-context-menus.md).
 - **Menu live check.** `PushTargetLiveCheck` gives a push the sim accepts and that waits the outcome `WaitsFor(callsign)`: the Push back to… row reads "waits for <callsign>", is not dimmed, has no "push anyway" chip and sends the plain push. AI Ground treats it as blocked and keeps standing by.
 

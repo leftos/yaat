@@ -327,6 +327,34 @@ public class AircraftGroundOps
     internal TugPushHold? TowPushHold { get; set; }
 
     /// <summary>
+    /// The stopped wait cycle this aircraft was last announced in (<see cref="GroundConflictDetector"/>'s wait-for graph): its
+    /// members' callsigns in ordinal order joined by commas, or null. Written by the pass that says the cycle's line and cleared by
+    /// the pass that finds the aircraft in no stopped cycle of that signature for the second pass in a row
+    /// (<see cref="WaitCycleMissedPasses"/>). Not in a snapshot: a restored world into a
+    /// standing cycle says the line once more.
+    /// </summary>
+    internal string? AnnouncedWaitCycle { get; set; }
+
+    /// <summary>
+    /// How many passes in a row the cycle in <see cref="AnnouncedWaitCycle"/> has been missing from the wait-for graph; it is
+    /// forgotten at <see cref="GroundConflictDetector.WaitCycleClearPasses"/>. Not in a snapshot, like it.
+    /// </summary>
+    internal int WaitCycleMissedPasses { get; set; }
+
+    /// <summary>
+    /// The signature of the stopped wait cycle the last pass found this aircraft in, or null: a cycle's line is said only once it
+    /// has stood two passes in a row. Not in a snapshot: a restored world can say a standing cycle's line one pass later.
+    /// </summary>
+    internal string? WaitCycleSeenLastPass { get; set; }
+
+    /// <summary>
+    /// The aircraft the last <see cref="GroundConflictDetector"/> pass stopped this one for (callsigns), carried into the next pass's
+    /// wait-for graph so a stop that flickers pass to pass still forms its cycle. Reused buffer, null until the first stop. Not in a
+    /// snapshot: a restored world starts with no carry, which can delay a cycle's line by one pass.
+    /// </summary>
+    internal List<string>? WaitBlockersLastPass { get; set; }
+
+    /// <summary>
     /// The crossing stop curve limited this aircraft in the last <see cref="GroundConflictDetector"/> pass. The next pass reads
     /// and clears it at its start, and gives the aircraft the curve again even once its crossing has ended, so a crossing that
     /// completes behind traffic keeps braking along the curve instead of handing off to a one-pass stop. Set again by every

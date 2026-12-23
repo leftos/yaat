@@ -21,6 +21,9 @@ public class Yaat3883TaxierPastStoppedTowTests(ITestOutputHelper output)
     private const string Tow = "UAL462";
     private const string Taxier = "UAL300";
 
+    /// <summary>The wait-cycle line for the taxier held inside the pull's floor and the pull stopped for it, on the taxier.</summary>
+    private const string CycleLine = $"{Taxier} and {Tow} are blocking each other ({Taxier} taxiing, {Tow} pulling): move one of them";
+
     /// <summary>D2 has no stand-type flights in the AeroAPI table; the owner ruled a B737 there.</summary>
     private const string TowType = "B737";
 
@@ -215,7 +218,8 @@ public class Yaat3883TaxierPastStoppedTowTests(ITestOutputHelper output)
     /// A taxier already inside the floor of a pull's remaining path, cleared to taxi and marked as holding for that tow from the
     /// pass before (the second pass of a hold, staged by hand: D4's real type pulled toward spot 5A, a B738 at alley node
     /// <see cref="AlleyNodeAheadOfPull"/>): it stays held, and the tow keeps its own stop against it, so the tow never comes
-    /// closer than it was when the taxier was cleared (less the outline slack) or the floor, whichever is less.
+    /// closer than it was when the taxier was cleared (less the outline slack) or the floor, whichever is less. Both standing, each
+    /// stopped for the other, the RPO gets the wait-cycle line (<see cref="CycleLine"/>) at once and the taxier's notice after a minute.
     /// </summary>
     [Fact]
     public void TaxierInsideThePullsFloor_StaysHeld_AndTheTowKeepsItsStop()
@@ -294,9 +298,9 @@ public class Yaat3883TaxierPastStoppedTowTests(ITestOutputHelper output)
             watch.ClosestFt >= leastFt,
             $"{Tow} came within {watch.ClosestFt:F1} ft of {Taxier} (started {startFt:F1} ft); {watch.Describe()}"
         );
-        Assert.Equal(0, warningsBeforeNotice);
+        Assert.Equal(1, warningsBeforeNotice);
         Assert.True(noticeAtNoticeSecond, $"the notice was not present at second {HoldNoticeTicks + 1} of the hold; {watch.Describe()}");
-        Assert.Equal([expected], warnings);
+        Assert.Equal([CycleLine, expected], warnings);
     }
 
     /// <summary>

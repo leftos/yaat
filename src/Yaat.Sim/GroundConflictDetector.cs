@@ -307,6 +307,7 @@ public static partial class GroundConflictDetector
         _crossingStopCurveBoundTravel = new Dictionary<AircraftState, double>(ReferenceEqualityComparer.Instance);
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         OpenTaxierPastTowPass();
+        OpenWaitGraphPass();
         _tugFinishShortNotes = null;
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
@@ -341,6 +342,7 @@ public static partial class GroundConflictDetector
         ZeroLapsedBoundClosureTravel(aircraft);
         CloseTaxierPastTowPass(aircraft);
         CloseTugFinishShortPass(aircraft, layout);
+        CloseWaitGraphPass(aircraft);
         _tugFinishShortNotes = null;
         _tugRunContinuations = null;
         _runwayRanks = null;
@@ -1113,21 +1115,29 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// A pair in which only the lead is limited (<see cref="LeadChainExemptionOf"/>): both aircraft's limits as they stood before
-    /// the pair was resolved. <see cref="Before"/> clears both, so what the pair's resolution writes to each is read on its own in
-    /// <see cref="Finish"/>, whatever earlier pairs in the pass had already set.
+    /// the pair was resolved, and how many wait-for edges the pass had noted then (<see cref="WaitEdgeMark"/>).
+    /// <see cref="Before"/> clears both, so what the pair's resolution writes to each is read on its own in <see cref="Finish"/>,
+    /// whatever earlier pairs in the pass had already set.
     /// </summary>
-    private readonly record struct OneSidedPair(AircraftState Follower, AircraftState Lead, GroundLimits FollowerBefore, GroundLimits LeadBefore)
+    private readonly record struct OneSidedPair(
+        AircraftState Follower,
+        AircraftState Lead,
+        GroundLimits FollowerBefore,
+        GroundLimits LeadBefore,
+        int WaitEdgeMark
+    )
     {
         internal static OneSidedPair Before(AircraftState follower, AircraftState lead)
         {
-            var pair = new OneSidedPair(follower, lead, GroundLimits.Of(follower), GroundLimits.Of(lead));
+            var pair = new OneSidedPair(follower, lead, GroundLimits.Of(follower), GroundLimits.Of(lead), WaitEdgeCount);
             GroundLimits.None.RestoreTo(follower);
             GroundLimits.None.RestoreTo(lead);
             return pair;
         }
 
         /// <summary>
-        /// Puts the follower's limits back as they were, since it is exempt toward its lead chain, and merges what the pair's
+        /// Puts the follower's limits back as they were, since it is exempt toward its lead chain, with the wait-for edges the pair
+        /// gave it dropped (<see cref="DropWaitEdgesSince"/>), and merges what the pair's
         /// resolution wrote to the lead into the lead's earlier limits (<see cref="GroundLimits.Merge"/>). When the resolution
         /// limited the follower and not the lead, the lead yields to its follower instead (<see cref="TransferredLimitKts"/>), so
         /// a follower that cannot yield never lets its closing lead drive into it — unless the resolution released the lead,
@@ -1138,6 +1148,7 @@ public static partial class GroundConflictDetector
         {
             var followerWritten = GroundLimits.Of(Follower);
             FollowerBefore.RestoreTo(Follower);
+            DropWaitEdgesSince(Follower, WaitEdgeMark);
             if (
                 (Lead.Ground.SpeedLimit is null)
                 && (followerWritten.SpeedLimit is { } movedKts)
@@ -3589,6 +3600,7 @@ public static partial class GroundConflictDetector
             CarryCrossingStopCurve(aircraft, maxSpeed, cause.Closure);
         }
 
+        NoteWaitEdge(aircraft, maxSpeed, cause.Other);
         double? existing = aircraft.Ground.SpeedLimit;
         if (existing is { } ex)
         {

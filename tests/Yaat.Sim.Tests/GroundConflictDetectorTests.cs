@@ -2516,6 +2516,47 @@ public class GroundConflictDetectorTests
     }
 
     /// <summary>
+    /// As above with all three at rest (the lead creeping back at 0.4 kt): the lead stops for its follower, and the follower's
+    /// stop for its lead, which the lead chain throws away, leaves no wait-for edge behind, so no wait-cycle line comes.
+    /// </summary>
+    [Fact]
+    public void Lead_CreepingBackTowardItsFollower_AllAtRest_TheDiscardedFollowerStopFormsNoWaitCycle()
+    {
+        if (StartFollower(string.Empty) is not { } started)
+        {
+            return;
+        }
+
+        (FollowCornerGeometry.LeadRun run, AircraftState follower, FollowingPhase follow) = started;
+        TaxiRoute route = Assert.IsType<TaxiRoute>(follow.FollowRoute);
+        int index = StraightPairOn(route, firstMinFt: 50.0, secondMinFt: 240.0);
+        TaxiRouteSegment came = route.Segments[index];
+        TaxiRouteSegment shared = route.Segments[index + 1];
+        route.CurrentSegmentIndex = index + 1;
+        double sharedFt = shared.Edge.DistanceNm * FtPerNm;
+        TrueHeading along = FollowCornerGeometry.Facing(shared.Edge.FromNode, shared.Edge.ToNode);
+        follower.Position = FollowCornerGeometry.Between(shared.Edge.FromNode.Position, shared.Edge.ToNode.Position, 30.0 / sharedFt);
+        follower.TrueHeading = along;
+        follower.IndicatedAirspeed = 0.0;
+        follower.Ground.TaxiEdgeTrail.Clear();
+        follower.Ground.TaxiEdgeTrail.Record(Assert.IsType<GroundEdge>(shared.Edge.Edge), shared.Edge.FromNode);
+        SetComingBack(run.Lead, came, shared, pastFt: 230.0, speedKts: 0.4);
+
+        var log = new List<string>();
+        List<AircraftState> world = [follower, run.Lead];
+        for (int pass = 0; pass < 3; pass++)
+        {
+            GroundConflictDetector.ApplySpeedLimits(world, run.Layout, 0, log.Add);
+        }
+
+        log.ForEach(_output.WriteLine);
+        _output.WriteLine($"lead {run.Lead.GroundSpeed:F2} kt limit {run.Lead.Ground.SpeedLimit}; follower {follower.GroundSpeed:F2} kt");
+        Assert.Equal(0.0, run.Lead.Ground.SpeedLimit);
+        Assert.Equal(FollowerCallsign, run.Lead.Ground.AutoYieldTarget);
+        Assert.DoesNotContain(world.SelectMany(ac => ac.PendingWarnings), w => w.Contains("are blocking each other", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// A lead that has just turned more than 90° at a KOAK junction onto an edge it had not driven, its follower behind it on the
     /// edge it came along: the lead's heading still points back past the follower, but it is driving onto new ground, not coming
     /// back — whether its trail has recorded the edge it turned onto (the node it entered that edge from, the junction, is behind

@@ -25,7 +25,7 @@ See [tick-loop.md](tick-loop.md) for the full PrePhysics → Physics×4 → Post
 These four hook in at four different points:
 
 - **Ground conflict** — inside the **physics sub-tick, before `FlightPhysics.Update`**:
-  `GroundConflictDetector.ApplySpeedLimits(_aircraft, GroundLayout, deltaSeconds)` at `SimulationWorld.cs:279`. It runs
+  `GroundConflictDetector.ApplySpeedLimits(_aircraft, GroundLayout, deltaSeconds)` from `SimulationWorld.Tick`. It runs
   4× per sim-second (once per 0.25 s sub-tick) so the freshly-written `Ground.SpeedLimit` is consumed by physics in the
   same sub-tick. This is the only detector that runs more than once per sim-second.
 - **Airborne CA** — **PostPhysics**, server-side. Two sibling passes registered in the PostPhysics fan-out:
@@ -270,6 +270,16 @@ To every other pair it is a parked aircraft (`PhaseNameSeenByOthers`, `TargetSpe
 A mover stopped by its outline rule for a waiting push at its gate drops out of the push's wait and gets one amber warning ([ground/pushback.md](ground/pushback.md), A push waiting on its stand).
 
 A taxier against a tug move is judged first by `JudgeTaxierPastTow` (`GroundConflictDetector.TaxierPastTow.cs`): it holds before a turn whose swept outline would come within the wingtip floor of the tow's remaining path or end pose, and the tow's own stop against it lifts. A tow held by a taxier at rest inside its floor and that taxier are both held: `NeedsSingleHolder` returns false for that pair, so `ResolveCrossing` does not pick one holder. The full rule and its "unable to pass traffic" warnings are in [ground/pushback.md](ground/pushback.md), A taxier yields to a tow.
+
+**Wait cycle line** (`GroundConflictDetector.WaitGraph.cs`): every stop `ApplyMinLimit` sets (a limit at or under 0) is a wait-for edge from the stopped aircraft to the one it stops for; `OneSidedPair.Finish` drops the edges of the follower limits it throws away.
+
+After the pairs, `CloseWaitGraphPass` judges this pass's edges together with the last pass's (`AircraftGroundOps.WaitBlockersLastPass`), since a held aircraft's stop can flicker pass to pass, between aircraft at or under `WaitGraphAtRestKts` (0.5 kt) with no conflict break. A carried edge counts only while its waiter has no positive speed limit this pass, and a cycle is said only once it has stood two passes in a row (`WaitCycleSeenLastPass`), so a waiter released in the same pass its blocker stops for it never makes a cycle.
+
+Each cycle gets one amber RPO line on its lowest callsign (ordinal): "{A} and {B} are blocking each other ({A} pushing, {B} taxiing): give {A} a TAXI" (each member named with what it is doing: pushing, pulling or taxiing), or for three or more "{A}, {B} and {C} are blocking each other (...): move one of them". For two aircraft, one a push and the other not under tow, the advice is "give {pusher} a new PUSH" while the push still waits on its stand, else "give {pusher} a TAXI"; every other cycle gets "move one of them".
+
+The line is said once while the cycle stands (`AircraftGroundOps.AnnouncedWaitCycle`), and can fire again after `WaitCycleClearPasses` passes without the cycle. None of the three fields is snapshotted, so a restore into a standing cycle says it once more.
+
+It reports only: no limit, hold or release changes. A one-way wait is no cycle, so a late-parked aircraft that is never cleared keeps its late-park line alone, and the "held short of … waits at its gate" stand-off keeps its own line (`IsHeldShortStandoff`). A standoff through a controller `HOLD` or `GIVEWAY` sets no stop, so it has no edge. The Debug log reads `[WaitGraph] {Callsign}: warned "{Warning}" for cycle {Cycle}`.
 
 **Remaining paths**: the paths of taxiers and tows are built by the adapters in `GroundConflictDetector.Sweeps.cs` into a `RemainingSweep` (`RemainingSweep.cs`), each sampled as its source samples it and only where it is read.
 
