@@ -1054,10 +1054,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     private static readonly HashSet<AvaloniaProperty> CenterProperties = [CenterLatProperty, CenterLonProperty];
 
     // The template and CURSOR SIZE pick the idle pointer (the ERAM cursor or the default), so a change to either refreshes it.
-    static ScopeCanvas()
+    private void RefreshCursorOnChangeOf(AvaloniaProperty property)
     {
-        TemplateIdProperty.Changed.AddClassHandler<ScopeCanvas>((canvas, _) => canvas.RefreshHeadingVectorCursor());
-        EramCursorSizeProperty.Changed.AddClassHandler<ScopeCanvas>((canvas, _) => canvas.RefreshHeadingVectorCursor());
+        if ((property == TemplateIdProperty) || (property == EramCursorSizeProperty))
+        {
+            RefreshHeadingVectorCursor();
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -1065,6 +1067,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         base.OnPropertyChanged(change);
 
         AvaloniaProperty property = change.Property;
+        RefreshCursorOnChangeOf(property);
         if (property == AircraftProperty)
         {
             OnAircraftChanged();
