@@ -1131,7 +1131,7 @@ The same holds for an aircraft partway across a runway: a `TAXI` given when its 
 
 A `TAXI` or `TAXIAUTO` to a stand another aircraft is parked on is still accepted, but the response ends with a bracketed note naming the occupant (`[stand FDX1 occupied by FDX440]`), and the aircraft holds short of the stand until it is free.
 
-Ground aircraft automatically detect and avoid collisions — trailing aircraft slow down or stop to maintain safe separation. Head-on conflicts cause both aircraft to stop. Use `BREAK` to temporarily override conflict avoidance for 15 seconds.
+Ground aircraft automatically detect and avoid collisions — trailing aircraft slow down or stop to maintain safe separation. In a head-on or crossing conflict one aircraft holds and the other goes, by the ground priority order (a runway crosser still in the runway's holding area clears first). Use `BREAK` to temporarily override conflict avoidance for 15 seconds.
 
 ### Helicopter Commands
 

@@ -871,6 +871,83 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The same crossing with no GIVEWAY (YAAT-3940), N52417 taxiing J to the C/J junction just past N738SP's far runway 33 bar:
+    /// the junction lies beyond N738SP's way off the runway, so its crossing gives it no runway priority over N52417 there, and
+    /// N738SP, the farther from the junction, takes the yield on its crossing stop curve. While N738SP crosses with no limit of
+    /// its own, the detector never slows N52417 for it.
+    /// </summary>
+    [Fact]
+    public void Crossing_JunctionPastTheFarBar_TheTrafficIsNotSlowedForTheCrosserBeforeItsCurveBinds()
+    {
+        SimulationEngine? engine = KoakFollowClip.Load(output, WithLeadOnJ());
+        if (engine is null)
+        {
+            return;
+        }
+
+        AircraftState crosser = engine.FindAircraft(KoakFollowClip.Follower)!;
+        AircraftState lead = engine.FindAircraft(KoakFollowClip.Lead)!;
+        GroundNode firstBar = ClearedBar(Assert.IsType<AirportGroundLayout>(crosser.Ground.Layout));
+        int leadTaxiAt = -1;
+        int crossingSeconds = 0;
+        int leadLimitedAt = -1;
+        double leadLimitKts = double.NaN;
+        int crosserLimitedAt = KoakFollowClip.RunScript(
+            engine,
+            output,
+            [.. Script.Where(line => (line.Second != GiveWaySecond) && (line.Second != LeadTaxiSecond))],
+            LongTypeBudgetSeconds,
+            second =>
+            {
+                if (leadTaxiAt < 0)
+                {
+                    if (GeoMath.DistanceNm(crosser.Position, firstBar.Position) * GeoMath.FeetPerNm > LeadTaxiTriggerFt)
+                    {
+                        return false;
+                    }
+
+                    leadTaxiAt = second;
+                    Assert.True(engine.SendCommand(KoakFollowClip.Lead, LeadTaxiOnJ).Success);
+                    return false;
+                }
+
+                if (crosser.Phases?.CurrentPhase is not CrossingRunwayPhase)
+                {
+                    return crossingSeconds > 0;
+                }
+
+                if (crosser.Ground.SpeedLimit is not null)
+                {
+                    return true;
+                }
+
+                crossingSeconds++;
+                output.WriteLine(
+                    $"t={second} N738SP gs={crosser.GroundSpeed:F2} | N52417 gs={lead.GroundSpeed:F2} "
+                        + $"limit={lead.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture)}"
+                );
+                if ((leadLimitedAt < 0) && (lead.Ground.SpeedLimit is { } limitKts))
+                {
+                    leadLimitedAt = second;
+                    leadLimitKts = limitKts;
+                }
+
+                return false;
+            }
+        );
+
+        output.WriteLine(
+            $"N52417 told to taxi at t={leadTaxiAt}; N738SP crossed {crossingSeconds}s unlimited, first limited at t={crosserLimitedAt}"
+        );
+        Assert.True(leadTaxiAt > 0, $"N738SP never came within {LeadTaxiTriggerFt:F0} ft of the runway 33 bar on C (node {firstBar.Id})");
+        Assert.True(crossingSeconds > 0, "N738SP never crossed runway 33 free of a ground-conflict limit");
+        Assert.True(
+            leadLimitedAt < 0,
+            $"N52417 was limited to {leadLimitKts:F1} kt at t={leadLimitedAt}, before the detector first limited N738SP in its crossing"
+        );
+    }
+
+    /// <summary>
     /// The same crossing with N52417 taxiing west on C, head-on toward N738SP, as N738SP crosses runway 33: the closing traffic
     /// past the far bar never makes N738SP stop short of where its tail is past the far holding-position marking (AIM 4-3-21.a),
     /// so it comes to rest clear of the runway, never says it is holding position not clear of it, and never loses more speed in

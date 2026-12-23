@@ -1063,7 +1063,11 @@ An aircraft that is still leaving a runway (exiting, crossing, or holding in pos
 
 Once it is held, it keeps that right only against traffic coming head-on into its way out; other taxiing aircraft pass when clear, brake to the stop ring, or stop at their own bar. A departing, landing or lined-up aircraft outranks both.
 
-Two taxiing aircraft whose paths cross judge each other by the route each is about to drive, not by where its nose points, so an aircraft pointing at traffic its route turns away from does not stop for it. When both would stop for each other, only one holds: the one with the other clearly dead ahead; else, when just one of them is a `FOLLOWG` follower, the other one; else the one with the other on its right (a near head-on pair falls back to callsign order).
+Two taxiing aircraft whose paths cross judge each other by the route each is about to drive, not by where its nose points, so an aircraft pointing at traffic its route turns away from does not stop for it.
+
+When both would stop for each other, only one holds: the one with the other clearly dead ahead; else a `FOLLOWG` follower holds for the aircraft it follows; else the one with the lower claim to the runway (an aircraft on, crossing or leaving a runway generally goes first); else, when just one of them is a `FOLLOWG` follower, the other one; else the one farther from where their paths meet; else the one with the other on its right (callsign order as the last resort, and for a near head-on pair).
+
+The same priorities pick who waits where two taxi routes merge: an aircraft too close and too fast to stop short of the merge goes first, and an aircraft crossing a runway clears it before giving way at a merge inside the runway's holding area.
 
 Its right-click menu spells it out as **Yielding to** (converging) or **Following** (in trail). A give-way you issue yourself still takes precedence over the automatic one. The same badge appears on a pushback held on its stand for traffic already rolling past, and on a taxiing aircraft holding for a pushback whose tail is already in its lane.
 

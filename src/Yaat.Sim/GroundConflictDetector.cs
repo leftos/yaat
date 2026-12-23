@@ -14,15 +14,19 @@
 //   • SameEdgeTrailing  — both on same edge, same direction. Trailer slows to
 //     leader's speed (or stops if too close).
 //   • SameEdgeHeadOn    — same edge, opposite direction. Pick a deterministic
-//     holder (aircraft with more route remaining; tie-break by callsign). One
+//     holder by the ground priority order (Priority.cs: runway rank and the
+//     other global keys, then the callsign; the higher callsign holds). One
 //     aircraft proceeds, one holds — avoids the mutual-stop deadlock that the
 //     earlier "both stop" rule produced once two routes resolve to a single
 //     single-lane segment.
 //   • Converging        — routes share an upcoming node from different edges.
-//     Yielder is whichever aircraft is farther from the shared node. Closing
-//     proximity still runs as the physical-overlap safety net (the
-//     wingspan-lateral-clearance bypass handles the merge geometry); head-on
-//     is suppressed for this pair this tick.
+//     Yielder by the ground priority order (Priority.cs): the lead-chain
+//     relation, the physics relation (an aircraft that cannot stop short of
+//     the shared node goes), runway rank and the other global keys, then the
+//     later ETA to the shared node. Closing proximity still runs as the
+//     physical-overlap safety net (the wingspan-lateral-clearance bypass
+//     handles the merge geometry); head-on is suppressed for this pair this
+//     tick.
 //   • Crossing          — close in space, no shared route node, not same-edge.
 //     Resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
 //     runway surface has priority; a yielder keeps its route-based closing
@@ -244,7 +248,7 @@ public static partial class GroundConflictDetector
     /// The limit reason of the crossing stop curve (<see cref="CrossingStopCurveKts"/>) on a yielder at a converging pair's
     /// shared node, which carries the curve on to the next pass.
     /// </summary>
-    private const string ConvergenceCrossingStopCurveReason = "convergence crossing stop curve";
+    internal const string ConvergenceCrossingStopCurveReason = "convergence crossing stop curve";
 
     /// <summary>
     /// Who gives way to whom across a runway (7110.65 3-1-3; AIM 4-3-21.a): a runway user first, an aircraft still vacating a
@@ -667,7 +671,7 @@ public static partial class GroundConflictDetector
                 // room for the wingspan bypass to open — applied symmetrically it pins
                 // BOTH aircraft to zero (a deadlock). When convergence has chosen a
                 // winner and both would stop, hold only the yielder so the winner (the
-                // merge-order leader, nearer the shared node) proceeds — mirroring
+                // aircraft the priority order picks) proceeds — mirroring
                 // ResolveCrossing's one-holds-one-goes. Head-on is skipped: convergence
                 // already made the pair-level decision.
                 ApplyConvergenceClosing(
@@ -1314,28 +1318,13 @@ public static partial class GroundConflictDetector
 
         // Pick the holder deterministically so the pair doesn't deadlock. Real
         // ATC would re-route here, but the sim's job is at least to leave one
-        // aircraft able to proceed instead of pinning both indefinitely.
-        // Holder = aircraft with the higher remaining-segment count (more route
-        // left to fly), since it has more reason to wait. Ties broken by callsign.
-        TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
-        TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
-        int remA = routeA is null ? 0 : routeA.Segments.Count - routeA.CurrentSegmentIndex;
-        int remB = routeB is null ? 0 : routeB.Segments.Count - routeB.CurrentSegmentIndex;
+        // aircraft able to proceed instead of pinning both indefinitely. The
+        // ground priority order picks it (SameEdgeHeadOnCall).
+        PriorityCall call = SameEdgeHeadOnCall(a, b);
+        AircraftState holder = call.Holder;
+        AircraftState mover = ReferenceEquals(holder, a) ? b : a;
 
-        AircraftState holder;
-        AircraftState mover;
-        if (remA != remB)
-        {
-            holder = remA > remB ? a : b;
-            mover = remA > remB ? b : a;
-        }
-        else
-        {
-            holder = string.CompareOrdinal(a.Callsign, b.Callsign) >= 0 ? a : b;
-            mover = ReferenceEquals(holder, a) ? b : a;
-        }
-
-        diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, remA={remA}/{remB}, holder={holder.Callsign}, mover={mover.Callsign}");
+        diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, by={call.Reason}, holder={holder.Callsign}, mover={mover.Callsign}");
 
         ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None));
         // mover gets no limit from this layer; closing-proximity (if it fires
@@ -1345,9 +1334,10 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Resolves a Converging pair (routes share an upcoming node from different edges). Slows the
-    /// yielder (the aircraft farther from the shared node) and annotates it with the winner as its
-    /// auto-yield target. Returns the chosen <b>winner</b> (the merge-order leader, nearer the
-    /// shared node) so the caller's closing-proximity safety net can let it proceed instead of
+    /// yielder (the aircraft the ground priority order holds) and annotates it with the winner as
+    /// its auto-yield target. Returns the chosen <b>winner</b> (the aircraft the priority order
+    /// picks: the lead-chain relation, physics, runway rank and the other global keys, then the
+    /// nearer aircraft) so the caller's closing-proximity safety net can let it proceed instead of
     /// pinning both; returns <c>null</c> when no decision was made (no shared node, or the ETA gate
     /// cleared the crossing).
     /// </summary>
@@ -1370,17 +1360,16 @@ public static partial class GroundConflictDetector
         double distBFt = distB * FtPerNm;
         double conflictDistFt = GeoMath.DistanceNm(a.Position, b.Position) * FtPerNm;
 
-        AircraftState yielder = distA > distB ? a : b;
-        AircraftState winner = distA > distB ? b : a;
-        double yielderDistFt = Math.Max(distAFt, distBFt);
-        double winnerDistFt = Math.Min(distAFt, distBFt);
+        AircraftState yielder = ConvergenceHolder(a, distAFt, b, distBFt, sharedNodeId).Holder;
+        AircraftState winner = ReferenceEquals(yielder, a) ? b : a;
+        double yielderDistFt = ReferenceEquals(yielder, a) ? distAFt : distBFt;
+        double winnerDistFt = ReferenceEquals(yielder, a) ? distBFt : distAFt;
 
-        // ETA gate: if the nearer aircraft (winner) will clear the shared node well before the
-        // farther aircraft (yielder) reaches it, there is no real conflict at the node — braking the
-        // yielder only slows it for a crossing that is already clear. Estimate the winner's time to
-        // fully clear the node (it must be genuinely moving for this to be trustworthy) and the
-        // yielder's time to arrive at an unrestricted taxi speed (so a yielder already capped by this
-        // rule does not oscillate).
+        // ETA gate: if the winner will clear the shared node well before the yielder reaches it, there
+        // is no real conflict at the node — braking the yielder only slows it for a crossing that is
+        // already clear. Estimate the winner's time to fully clear the node (it must be genuinely
+        // moving for this to be trustworthy) and the yielder's time to arrive at an unrestricted taxi
+        // speed (so a yielder already capped by this rule does not oscillate).
         if (winner.IndicatedAirspeed > ConvergenceMinWinnerSpeedKts)
         {
             double winnerLengthFt = AircraftLength.ResolveFt(winner.AircraftType);
@@ -1755,28 +1744,29 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Picks which of two mutually yielding pushers (<see cref="AreMutuallyYieldingPushers"/>) keeps going; the other
-    /// holds for it. Lexicographic on exact keys (<see cref="PushRank.Order"/>), so the order is total: of any two pushers
-    /// exactly one holds, and two pushers never each wait for the other:
+    /// holds for it. The relations first (<see cref="PushRank.Relations"/>), then the ground priority order
+    /// (<see cref="PushbackPairCall"/>), so the order is total: of any two pushers exactly one holds, and two pushers never
+    /// each wait for the other:
     /// <list type="number">
     /// <item>A live-traffic shadow is never the one held: the simulated aircraft is (the rule
     /// <see cref="ChooseMutualStopHolder"/> follows).</item>
     /// <item>When the rest of exactly one side's push leg clears the other laterally (<see cref="PushLegClearanceFt"/> over
     /// <see cref="RequiredLateralClearanceFt"/>), that side goes: it can finish its push past the holder, where the other,
     /// its leg running into the holder, could only brake to the stop ring and hold both.</item>
-    /// <item>A committed push off a stand (<see cref="PushbackPhase.HasRampPriority"/>) beats one still on its stand.</item>
-    /// <item>A push off a stand beats a tow from a non-stand origin.</item>
-    /// <item>The one that has moved further from where its move began goes, compared exactly.</item>
+    /// <item>Then the global keys of the order: runway rank; a committed push off a stand
+    /// (<see cref="PushbackPhase.HasRampPriority"/>) beats one still on its stand; a push off a stand beats a tow from a
+    /// non-stand origin; the one that has moved further from where its move began goes, compared exactly.</item>
     /// <item>The lower callsign goes (<see cref="ChooseMutualStopHolder"/>'s convention: the higher callsign holds).</item>
     /// </list>
     /// Stateless: recomputed on every pass from the phases' recorded starts, so a snapshot restore reproduces it. The
     /// winner still yields to third aircraft in their own pairs. 7110.65 §3-7-2 NOTE 2 leaves the nonmovement area to
     /// the pilots and the ramp operator, so this models the ramp convention rather than an ATC instruction.
     /// </summary>
-    private static (AircraftState Winner, string Reason) ChoosePushbackPairWinner(AircraftState a, AircraftState b)
+    internal static (AircraftState Winner, string Reason) ChoosePushbackPairWinner(AircraftState a, AircraftState b)
     {
         var rankA = PushRank.Of(a, b);
         var rankB = PushRank.Of(b, a);
-        foreach ((string reason, Func<PushRank, PushRank, int> compare) in PushRank.Order)
+        foreach ((string reason, Func<PushRank, PushRank, int> compare) in PushRank.Relations)
         {
             int order = compare(rankA, rankB);
             if (order != 0)
@@ -1785,29 +1775,24 @@ public static partial class GroundConflictDetector
             }
         }
 
-        return (a, "identical keys");
+        PriorityCall call = PushbackPairCall(a, b);
+        return (ReferenceEquals(call.Holder, a) ? b : a, call.Reason);
     }
 
     /// <summary>
-    /// The keys <see cref="ChoosePushbackPairWinner"/> orders a pusher by against the other pusher of its pair: its
-    /// callsign, whether it is a live-traffic shadow, whether the rest of its push leg clears the other, whether its push
-    /// off a stand is committed, whether the tow started on a stand at all, and how far (ft) it has moved from where its
-    /// current move began.
+    /// The relations <see cref="ChoosePushbackPairWinner"/> checks a pusher by against the other pusher of its pair before the
+    /// ground priority order: whether it is a live-traffic shadow and whether the rest of its push leg clears the other.
     /// </summary>
-    private readonly record struct PushRank(string Callsign, bool IsShadow, bool LegClears, bool Committed, bool OffStand, double MovedFt)
+    private readonly record struct PushRank(bool IsShadow, bool LegClears)
     {
         /// <summary>
-        /// The keys in the order they decide, each with the reason the log gives; a positive comparison means the first
+        /// The relations in the order they decide, each with the reason the log gives; a positive comparison means the first
         /// pusher goes.
         /// </summary>
-        public static readonly (string Reason, Func<PushRank, PushRank, int> Compare)[] Order =
+        public static readonly (string Reason, Func<PushRank, PushRank, int> Compare)[] Relations =
         [
             ("shadow", (x, y) => x.IsShadow.CompareTo(y.IsShadow)),
             ("push leg clears", (x, y) => x.LegClears.CompareTo(y.LegClears)),
-            ("committed push", (x, y) => x.Committed.CompareTo(y.Committed)),
-            ("push off a stand", (x, y) => x.OffStand.CompareTo(y.OffStand)),
-            ("moved further", (x, y) => x.MovedFt.CompareTo(y.MovedFt)),
-            ("lower callsign", (x, y) => string.CompareOrdinal(y.Callsign, x.Callsign)),
         ];
 
         public static PushRank Of(AircraftState aircraft, AircraftState other)
@@ -1816,14 +1801,7 @@ public static partial class GroundConflictDetector
                 (PushLegClearanceFt(aircraft, other) is { } legFt)
                 && (RequiredLateralClearanceFt(aircraft, other) is { } requiredFt)
                 && (legFt > requiredFt);
-            if (aircraft.Phases?.CurrentPhase is not PushbackPhase phase)
-            {
-                return new PushRank(aircraft.Callsign, aircraft.IsShadow, legClears, Committed: false, OffStand: false, MovedFt: 0.0);
-            }
-
-            double movedFt = GeoMath.DistanceNm(phase.StartPose(aircraft).Position, aircraft.Position) * FtPerNm;
-            bool offStand = phase.StartsAtStand || phase.ContinuesStandPushOff;
-            return new PushRank(aircraft.Callsign, aircraft.IsShadow, legClears, phase.HasRampPriority(aircraft), offStand, movedFt);
+            return new PushRank(aircraft.IsShadow, legClears);
         }
     }
 
@@ -1839,7 +1817,7 @@ public static partial class GroundConflictDetector
     /// <list type="bullet">
     /// <item>An aircraft on the runway surface or in <see cref="CrossingRunwayPhase"/> is never held for a
     /// ramp push — it has to clear the runway it is on, into the ramp if that is where it is going
-    /// (AIM 4-3-21.b).</item>
+    /// (AIM 4-3-21.b), whatever lies in its path (<see cref="PusherOutranksMover"/>).</item>
     /// <item>A live-traffic shadow cannot be held at all (nothing of ours drives it), so the pusher keeps its
     /// hard stop — the same rule <see cref="ChooseMutualStopHolder"/> follows.</item>
     /// <item>Only the committed push off a stand has priority (<see cref="PushbackPhase.HasRampPriority"/>):
@@ -1864,12 +1842,7 @@ public static partial class GroundConflictDetector
             return false;
         }
 
-        if ((RankOf(mover.Aircraft) != RunwayRank.Rest) || (mover.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase))
-        {
-            return false;
-        }
-
-        if ((pusher.Aircraft.Phases?.CurrentPhase as PushbackPhase)?.HasRampPriority(pusher.Aircraft) != true)
+        if (!PusherOutranksMover(pusher.Aircraft, mover.Aircraft))
         {
             return false;
         }
@@ -3100,17 +3073,8 @@ public static partial class GroundConflictDetector
     /// Every other aircraft passing a held vacating one takes the normal closing check: it passes when clear, brakes to the stop
     /// ring, or stops at its own bar.
     /// </summary>
-    private static bool RuleOneBinds(CrossingSide priority, CrossingSide yielder, double distFt)
-    {
-        if (priority.Rank != RunwayRank.Vacating)
-        {
-            return true;
-        }
-
-        return (priority.Dir is { } moving)
-            ? (!LiesInPath(priority.Ac, moving, yielder.Ac, distFt) && (_crossingStopCurveCarried?.Contains(priority.Ac) != true))
-            : LiesInPath(priority.Ac, priority.Ac.TrueHeading.Degrees, yielder.Ac, distFt);
-    }
+    private static bool RuleOneBinds(CrossingSide priority, CrossingSide yielder, double distFt) =>
+        (priority.Rank != RunwayRank.Vacating) || VacaterKeepsPriority(priority.Ac, priority.Dir, yielder.Ac, distFt);
 
     private static void ResolveHeadOn(AircraftState a, double dirA, AircraftState b, double dirB, double distFt, bool arbitrate)
     {
@@ -3759,12 +3723,15 @@ public static partial class GroundConflictDetector
     /// go first (auto FOLLOW/BEHIND, 7110.65 3-7-2.a). It is the aircraft that must stop for the one in front of it, which
     /// includes a <c>FOLLOWG</c> follower with an aircraft nearly on its nose: the taxi clearance never relieves a pilot of
     /// collision avoidance (AIM 4-3-18.b).</item>
-    /// <item>Otherwise, with exactly one of the pair in <see cref="FollowingPhase"/>, the follower keeps its place in its chain
-    /// and the other aircraft holds.</item>
-    /// <item>Otherwise the aircraft with the other on its right holds, the other keeping clear of it (ICAO Annex 2 3.2.2.7.1: when
-    /// two aircraft converge, the one that has the other on its right gives way). A near head-on pair — closing directions within
-    /// <see cref="HeadOnTieBreakDeg"/> of reciprocal — keeps the callsign order, since ICAO's head-on rule ("each shall stop") names
-    /// no single holder.</item>
+    /// <item>Otherwise the ground priority order (<see cref="PriorityHolder"/>): between a <c>FOLLOWG</c> follower and the aircraft
+    /// it follows, the follower holds (the lead-chain relation, above every key); then runway rank (<see cref="RunwayRankHolder"/>),
+    /// then, with exactly one of the pair in <see cref="FollowingPhase"/>, the follower keeps its place in its chain and the other
+    /// aircraft holds.</item>
+    /// <item>Otherwise the aircraft reaching the point where the two closing tracks meet later by ETA holds
+    /// (<see cref="MutualStopParties"/>), and with equal ETAs the aircraft with the other on its right holds, the other keeping clear
+    /// of it (ICAO Annex 2 3.2.2.7.1: when two aircraft converge, the one that has the other on its right gives way). A near head-on
+    /// pair — closing directions within <see cref="HeadOnTieBreakDeg"/> of reciprocal — keeps the callsign order, since ICAO's
+    /// head-on rule ("each shall stop") names no single holder.</item>
     /// </list>
     /// <paramref name="dirA"/>/<paramref name="dirB"/> are the movement (closing) directions the caller already resolved.
     /// Deterministic; no oscillation.
@@ -3785,36 +3752,10 @@ public static partial class GroundConflictDetector
             return offNoseA < offNoseB ? a : b;
         }
 
-        // One follower and one aircraft that is not following: the follower keeps its place in its chain and the other holds.
-        bool aFollowing = IsFollowing(a);
-        bool bFollowing = IsFollowing(b);
-        if (aFollowing != bFollowing)
-        {
-            return aFollowing ? b : a;
-        }
-
-        return RightHandHolder(a, dirA, b, dirB);
-    }
-
-    /// <summary>
-    /// Rule 4 of <see cref="ChooseMutualStopHolder"/>: the aircraft with the other on its right holds (ICAO Annex 2 3.2.2.7.1),
-    /// while a pair closing within <see cref="HeadOnTieBreakDeg"/> of reciprocal keeps the callsign order.
-    /// </summary>
-    private static AircraftState RightHandHolder(AircraftState a, double dirA, AircraftState b, double dirB)
-    {
-        if (HeadingDifference(dirA, dirB) >= (180.0 - HeadOnTieBreakDeg))
-        {
-            return CallsignHolder(a, b);
-        }
-
-        bool aSeesBOnItsRight = OnItsRight(a, dirA, b);
-        bool bSeesAOnItsRight = OnItsRight(b, dirB, a);
-        if (aSeesBOnItsRight == bSeesAOnItsRight)
-        {
-            return CallsignHolder(a, b);
-        }
-
-        return aSeesBOnItsRight ? a : b;
+        // Below the relations, the ground priority order: the global keys (runway rank, the follower keeping its place, ...),
+        // then nearer where the two tracks meet by ETA, the right-hand rule and the callsign.
+        (PriorityParty partyA, PriorityParty partyB) = MutualStopParties(a, dirA, b, dirB);
+        return PriorityHolder(partyA, partyB, PriorityRules.MutualStop).Holder;
     }
 
     /// <summary>Whether <paramref name="other"/> lies to the right of <paramref name="self"/> along its closing direction, rather

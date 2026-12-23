@@ -328,6 +328,9 @@ _Avoid_: handoff (that is the radar track transfer)
 One 1 ft arc of a tug move's fixed path (`TugKinematics.GridStepFt`), flown alike by the planner and the runtime; a sub-tick can end part-way along it (`TugGridStep`), and a move completes only at its end (docs/ground/pushback.md).
 _Avoid_: step (a member of the spine)
 
+**Ground priority order**:
+The one order that decides who holds and who goes between two ground aircraft: relations, then global keys, then pair-local keys, then the callsign (`GroundConflictDetector.PriorityHolder`, docs/conflict-and-visual-detection.md).
+
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
 _Avoid_: check-in (a check-in is the call on a frequency change), initial contact (an airborne check-in still follows a release request)
