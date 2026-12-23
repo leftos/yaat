@@ -56,16 +56,7 @@ internal static class FilletPlanExecutor
             plan.Cuts.Values.Any(c => c.JunctionNodeId == jp.JunctionNodeId) || (jp.CollinearPairs.Count > 0)
         );
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Fillet executor: {Arcs} arcs, {Surviving} surviving edges, {Collinear} collinear, {Nodes} junctions",
-                arcsCreated,
-                plan.SurvivingEdges.Count,
-                collinearMerges,
-                filletedNodes
-            );
-        }
+        Log.FilletExecutorArcsSurvivingEdgesCollinear(arcsCreated, plan.SurvivingEdges.Count, collinearMerges, filletedNodes);
 
         return new ExecuteResult(arcsCreated, collinearMerges, filletedNodes, pinnedArcs);
     }
@@ -343,4 +334,13 @@ internal static class FilletPlanExecutor
     {
         public int Next { get; set; }
     }
+}
+
+internal static partial class FilletPlanExecutorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Fillet executor: {Arcs} arcs, {Surviving} surviving edges, {Collinear} collinear, {Nodes} junctions"
+    )]
+    internal static partial void FilletExecutorArcsSurvivingEdgesCollinear(this ILogger logger, int arcs, int surviving, int collinear, int nodes);
 }

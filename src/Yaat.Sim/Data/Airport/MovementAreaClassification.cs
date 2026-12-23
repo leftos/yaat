@@ -112,10 +112,7 @@ public sealed class MovementAreaClassification
                 gateByLane[name] = gate;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Airport}: {Name} is decided by rule {Rule} ({RuleName})", layout.AirportId, name, (int)rule, rule);
-            }
+            Log.IsDecidedByRule(layout.AirportId, name, (int)rule, rule);
         }
 
         return new MovementAreaClassification(layout.AirportId, ruleByName, gateByLane, forcedMovementArea, forcedNonMovement);
@@ -277,8 +274,17 @@ public sealed class MovementAreaClassification
         {
             if (!nodesByLane.ContainsKey(name))
             {
-                Log.LogWarning("{Airport}: sidecar {List} names {Name}, which the ground layout does not carry; ignored", airportId, list, name);
+                Log.SidecarNamesWhichTheGroundLayout(airportId, list, name);
             }
         }
     }
+}
+
+internal static partial class MovementAreaClassificationLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport}: {Name} is decided by rule {Rule} ({RuleName})")]
+    internal static partial void IsDecidedByRule(this ILogger logger, string airport, string name, int rule, MovementAreaRule ruleName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Airport}: sidecar {List} names {Name}, which the ground layout does not carry; ignored")]
+    internal static partial void SidecarNamesWhichTheGroundLayout(this ILogger logger, string airport, string list, string name);
 }

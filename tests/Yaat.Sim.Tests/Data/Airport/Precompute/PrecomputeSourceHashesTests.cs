@@ -124,7 +124,8 @@ public partial class PrecomputeSourceHashesTests
 
     /// <summary>
     /// Every Yaat.Sim type <c>PushTargetPlanner.cs</c> names is declared in a push-set file, so the payload depends on
-    /// nothing outside the hashed set. <c>SimLog</c> is the one exception: logging writes nothing into the payload.
+    /// nothing outside the hashed set. <c>SimLog</c> is the one exception: logging writes nothing into the payload, and
+    /// neither do the <c>[LoggerMessage(...)]</c> attributes' named arguments.
     /// </summary>
     [Fact]
     public void EveryTypePushTargetPlannerNames_IsDeclaredInAPushSetFile()
@@ -151,6 +152,8 @@ public partial class PrecomputeSourceHashesTests
         ];
         // Log-template placeholders such as {Airport} name no type.
         string code = InterpolationHoleRegex().Replace(planner, "");
+        // [LoggerMessage(...)] attributes are logging: their named arguments (Level, Message) name no payload type.
+        code = LoggerMessageAttributeRegex().Replace(code, "");
         string[] named = [.. simTypes.Where(type => Regex.IsMatch(code, $@"\b{Regex.Escape(type)}\b"))];
 
         Assert.Contains("TugMovePlanner", named);
@@ -290,6 +293,9 @@ public partial class PrecomputeSourceHashesTests
 
     [GeneratedRegex(@"\{[A-Za-z]+(?::[^}]*)?\}")]
     private static partial Regex InterpolationHoleRegex();
+
+    [GeneratedRegex(@"\[LoggerMessage\((?:[^()""]|""(?:[^""\\]|\\.)*"")*\)\]", RegexOptions.Singleline)]
+    private static partial Regex LoggerMessageAttributeRegex();
 
     [GeneratedRegex(
         @"\b(?:public|internal|private|protected|file)\s+(?:(?:static|sealed|abstract|readonly|partial|ref)\s+)*"

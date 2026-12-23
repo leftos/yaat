@@ -303,7 +303,7 @@ public static class RampLaneReposition
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Reposition] {Lane} is not a sibling of current lane {Current}; no ramp cut", lane, currentLane ?? "(none)");
+                Log.RepositionIsNotASiblingOf(lane, currentLane ?? "(none)");
             }
             return null;
         }
@@ -312,10 +312,7 @@ public static class RampLaneReposition
         List<GroundNode> candidates = RankTargets(layout, position, rolling ? heading.Degrees : null, lane, family);
         if (candidates.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Reposition] no {Lane} node within {Max:F0} ft of the aircraft across open apron", lane, MaxCrossingFt);
-            }
+            Log.RepositionNoNodeWithinFtOf(lane, MaxCrossingFt);
             return null;
         }
 
@@ -332,10 +329,7 @@ public static class RampLaneReposition
             );
             if (tail is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Reposition] route from {Lane} node {Node} does not resolve: {Reason}", lane, target.Id, tailFailure?.HumanMessage);
-                }
+                Log.RepositionRouteFromNodeDoesNot(lane, target.Id, tailFailure?.HumanMessage);
                 if (tailFailure is { RefusesPair: true })
                 {
                     tailRefusal = tailFailure;
@@ -349,14 +343,7 @@ public static class RampLaneReposition
             // on the spot at the crossing's own heading — across the lane. A spot is entered along its lane.
             if ((target.Type == GroundNodeType.Spot) && (tail.Segments.Count == 0))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[Reposition] {Lane} node {Node} is a spot the clearance would end on from the side; trying the next",
-                        lane,
-                        target.Id
-                    );
-                }
+                Log.RepositionNodeIsASpotThe(lane, target.Id);
                 continue;
             }
 
@@ -391,15 +378,7 @@ public static class RampLaneReposition
         };
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
-                request.PlanLogLevel,
-                "[Reposition] cutting across the ramp from {Current} onto {Lane} at node {Node} ({Ft:F0} ft), then {Summary}",
-                currentLane,
-                lane,
-                target.Id,
-                crossingFt,
-                tail.ToSummary()
-            );
+            Log.RepositionCuttingAcrossTheRampFrom(request.PlanLogLevel, currentLane, lane, target.Id, crossingFt, tail.ToSummary());
         }
         return new RampLaneRepositionPlan(target, lane, crossingFt, route);
     }
@@ -441,12 +420,7 @@ public static class RampLaneReposition
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Reposition] {Dest} sits on {DestLane}, not a sibling ramp lane of {Lane}; no destination cut",
-                    destination.Name,
-                    destinationLane ?? "(none)",
-                    lane
-                );
+                Log.RepositionSitsOnNotASibling(destination.Name, destinationLane ?? "(none)", lane);
             }
             return null;
         }
@@ -498,10 +472,7 @@ public static class RampLaneReposition
             TaxiRoute? head = ResolveHeadTo(layout, startNodeId, path, origin, options, category, wakeClass);
             if (head is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Reposition] clearance does not resolve to {Lane} node {Node}; trying the next origin", lane, origin.Id);
-                }
+                Log.RepositionClearanceDoesNotResolveTo(lane, origin.Id);
                 continue;
             }
 
@@ -517,10 +488,7 @@ public static class RampLaneReposition
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Reposition] no {DestLane} node within {Max:F0} ft of {Lane} across open apron", destinationLane, MaxCrossingFt, lane);
-        }
+        Log.RepositionNoNodeWithinFtOf2(destinationLane, MaxCrossingFt, lane);
         return null;
     }
 
@@ -564,8 +532,7 @@ public static class RampLaneReposition
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[Reposition] direct cut {Lane} node {Node} → {Dest} rolling in: {Ft:F0} ft, drivable {Drivable}",
+                    Log.RepositionDirectCutNodeRollingIn(
                         lane,
                         node.Id,
                         destination.Name,
@@ -581,25 +548,14 @@ public static class RampLaneReposition
             TaxiRoute? head = ResolveHeadTo(layout, request.StartNodeId, request.Path, origin, request.Options, request.Category, request.WakeClass);
             if (head is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Reposition] clearance does not resolve to {Lane} node {Node}; trying the next direct-cut origin", lane, origin.Id);
-                }
+                Log.RepositionClearanceDoesNotResolveTo2(lane, origin.Id);
                 continue;
             }
 
             return BuildDirectStandCutPlan(head, origin, approach, request, (lane, destinationLane));
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Reposition] no {Lane} node within {Max:F0} ft of {Dest} cuts to it; trying the sibling lane",
-                lane,
-                MaxCrossingFt,
-                destination.Name
-            );
-        }
+        Log.RepositionNoNodeWithinFtOf3(lane, MaxCrossingFt, destination.Name);
         return null;
     }
 
@@ -675,14 +631,7 @@ public static class RampLaneReposition
         };
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
-                request.PlanLogLevel,
-                "[Reposition] taxiing {Lane} to node {Origin}, cutting {Ft:F0} ft across the ramp to {Dest}, rolling in on the stand heading",
-                lanes.Lane,
-                origin.Id,
-                driveFt,
-                destination.Name
-            );
+            Log.RepositionTaxiingToNodeCuttingFt(request.PlanLogLevel, lanes.Lane, origin.Id, driveFt, destination.Name ?? "(null)");
         }
         return new RampLaneDestinationCutPlan(origin, destination, lanes.Lane, lanes.DestinationLane, driveFt, route);
     }
@@ -724,10 +673,7 @@ public static class RampLaneReposition
         {
             if (destination.Type == GroundNodeType.Spot)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Reposition] {Dest} is a spot — entered along its own lane, never cut to from the side", destination.Name);
-                }
+                Log.RepositionIsASpotEnteredAlong(destination.Name);
             }
 
             return null;
@@ -765,24 +711,19 @@ public static class RampLaneReposition
 
         if (best is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Reposition] no node on the route to {Dest} is worth cutting to the stand from", destination.Name);
-            }
+            Log.RepositionNoNodeOnTheRoute(destination.Name);
             return null;
         }
 
         string lane = family.Order(StringComparer.Ordinal).FirstOrDefault(l => HasStraightEdgeOf(best.Value.Node, l)) ?? destinationLane;
         if (Log.IsEnabled(planLogLevel))
         {
-            Log.Log(
+            Log.RepositionLeavingAtNodeAndDriving(
                 planLogLevel,
-                "[Reposition] leaving {Lane} at node {Node} and driving {Ft:F0} ft across the ramp to {Dest} on {DestLane}, rolling in on "
-                    + "the stand heading: {ResultFt:F0} ft instead of the {GraphFt:F0} ft the graph resolved",
                 lane,
                 best.Value.Node.Id,
                 best.Value.CutFt,
-                destination.Name,
+                destination.Name ?? "(null)",
                 destinationLane,
                 best.Value.ResultFt,
                 totalFt
@@ -855,12 +796,7 @@ public static class RampLaneReposition
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[RampConfined] #{Start} to {Dest} over the ramp graph: {Summary}",
-                    request.StartNodeId,
-                    request.Destination.Name,
-                    graph.ToSummary()
-                );
+                Log.RampConfinedToOverTheRampGraph(request.StartNodeId, request.Destination.Name, graph.ToSummary());
             }
             return graph;
         }
@@ -892,14 +828,7 @@ public static class RampLaneReposition
         List<RampCutTail> tails = RampCutTails(layout, request, rampLanes);
         if (tails.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[RampConfined] no lane node within {Max:F0} ft of {Dest} leads into it inside the ramp",
-                    MaxCrossingFt,
-                    request.Destination.Name
-                );
-            }
+            Log.RampConfinedNoLaneNodeWithinFt(MaxCrossingFt, request.Destination.Name);
             return null;
         }
 
@@ -910,10 +839,7 @@ public static class RampLaneReposition
             .ToList();
         if (ChooseRampCut(layout, request, cuts, foreign) is not { } chosen)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RampConfined] no cut across the ramp reaches {Dest} from #{Start}", request.Destination.Name, request.StartNodeId);
-            }
+            Log.RampConfinedNoCutAcrossTheRamp(request.Destination.Name, request.StartNodeId);
             return null;
         }
 
@@ -1082,15 +1008,7 @@ public static class RampLaneReposition
             { } obstacle
         )
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[RampConfined] cut #{Origin} to #{Target}: the drive passes within a wingtip buffer of {Obstacle}",
-                    cut.Origin.Id,
-                    target.Id,
-                    obstacle
-                );
-            }
+            Log.RampConfinedCutToTheDrivePasses(cut.Origin.Id, target.Id, obstacle);
             return false;
         }
 
@@ -1150,10 +1068,9 @@ public static class RampLaneReposition
         };
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
+            Log.RampConfinedToNodeCuttingFtAcross(
                 request.PlanLogLevel,
-                "[RampConfined] {Dest}: {Head} to node {Origin}, cutting {Ft:F0} ft across the ramp to node {Target}, then {Tail}",
-                request.Destination.Name,
+                request.Destination.Name ?? "(null)",
                 head.Segments.Count == 0 ? "from the start" : head.ToSummary(),
                 cut.Origin.Id,
                 cut.CutFt,
@@ -1237,16 +1154,7 @@ public static class RampLaneReposition
         };
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
-                request.PlanLogLevel,
-                "[Reposition] taxiing {Lane} to node {Origin}, cutting across the ramp onto {DestLane} at node {Target} ({Ft:F0} ft), then {Summary}",
-                lane,
-                origin.Id,
-                destinationLane,
-                target.Id,
-                crossingFt,
-                tail.ToSummary()
-            );
+            Log.RepositionTaxiingToNodeCuttingAcross(request.PlanLogLevel, lane, origin.Id, destinationLane, target.Id, crossingFt, tail.ToSummary());
         }
         return new RampLaneDestinationCutPlan(origin, target, lane, destinationLane, crossingFt, route);
     }
@@ -1395,10 +1303,7 @@ public static class RampLaneReposition
         double halfSpanFt = AircraftFootprint.ResolveWingspanFt(request.AircraftType) / 2.0;
         if (LineUpRefusal(request, ends, family) is { } refusal)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[SpotLineUp] {Callsign} to {Spot}: {Refusal}; keeping the route as resolved", request.Callsign, spot.Name, refusal);
-            }
+            Log.SpotLineUpToKeepingTheRouteAs(request.Callsign, spot.Name, refusal);
             return null;
         }
 
@@ -1416,17 +1321,7 @@ public static class RampLaneReposition
             return lineUp;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[SpotLineUp] no {Lane} node on the ramp side of {Spot} leaves the {Run:F0} ft a quarter turn and a straight pull need "
-                    + "within {Max:F0} ft of apron and clear of other aircraft; keeping the route as resolved",
-                ends.Lane,
-                spot.Name,
-                minimumRunFt,
-                MaxCrossingFt
-            );
-        }
+        Log.SpotLineUpNoNodeOnTheRamp(ends.Lane, spot.Name, minimumRunFt, MaxCrossingFt);
         return null;
     }
 
@@ -1473,8 +1368,7 @@ public static class RampLaneReposition
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[SpotLineUp] {Callsign} to {Spot}: {Reason} and not on a past-spot line-up's run-in; keeping the route as resolved",
+            Log.SpotLineUpToAndNotOnA(
                 request.Callsign,
                 request.Spot.Name,
                 emptyRoute ? "no route resolved" : $"the aircraft is on {lane.Ends.Lane} between the spot and the movement area"
@@ -1620,9 +1514,7 @@ public static class RampLaneReposition
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[SpotLineUp] {Callsign} stands {Along:F0} ft past {Spot} toward the movement area and {Off:F0} ft off {Lane}: "
-                    + "past the spot on its exit side: planning the join and turn about beyond the spot",
+            Log.SpotLineUpStandsFtPastTowardThe(
                 request.Callsign,
                 alongFt,
                 request.Spot.Name,
@@ -1642,12 +1534,10 @@ public static class RampLaneReposition
         TaxiRoute route = AssembleLineUp(request, [.. lead, .. outbound.Segments], turn);
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
+            Log.SpotLineUpLiningUpOnFromPast(
                 request.PlanLogLevel,
-                "[SpotLineUp] {Callsign} lining up on {Spot} from past it: {Legs} leg(s) of {Ft:F0} ft onto {Lane}, {Out:F0} ft along it "
-                    + "to node {Turn} to turn about, then {Summary}",
                 request.Callsign,
-                request.Spot.Name,
+                request.Spot.Name ?? "(null)",
                 lead.Count,
                 lead.Sum(l => l.Edge.DistanceNm) * GeoMath.FeetPerNm,
                 ends.Lane,
@@ -1684,12 +1574,9 @@ public static class RampLaneReposition
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[SpotLineUp] turn about at node {Node}: the nearest node past {Spot} on the ramp side with {Run:F0} ft of lane back "
-                            + "to the spot (at least the {Min:F0} ft a roll-out and a straight pull need) whose nearest other centreline, "
-                            + "{Room:F0} ft off, clears a {Type}'s {Reach:F1} ft wingtip circle (turn-about radius {Radius:F1} ft)",
+                    Log.SpotLineUpTurnAboutAtNodeThe(
                         join.Join.Id,
-                        request.Spot.Name,
+                        request.Spot.Name ?? "(null)",
                         join.RunFt,
                         minimumRunFt,
                         roomFt,
@@ -1702,15 +1589,7 @@ public static class RampLaneReposition
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[SpotLineUp] a {Type} fits a turn about at none of the {Count} node(s) past {Spot} on the ramp side",
-                request.AircraftType,
-                joins.Count,
-                request.Spot.Name
-            );
-        }
+        Log.SpotLineUpAFitsATurnAbout(request.AircraftType, joins.Count, request.Spot.Name);
         return null;
     }
 
@@ -1740,10 +1619,7 @@ public static class RampLaneReposition
         TaxiRoute? outbound = TaxiPathfinder.FindRoute(layout, request.Spot.Id, turn.Join.Id, request.Category, request.WakeClass);
         if ((outbound is null) || (outbound.Segments.Count == 0) || outbound.Segments.Any(s => !s.Edge.Edge.MatchesTaxiway(lane)))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[SpotLineUp] no route along {Lane} from {Spot} out to node {Node}", lane, request.Spot.Name, turn.Join.Id);
-            }
+            Log.SpotLineUpNoRouteAlongFromOut(lane, request.Spot.Name, turn.Join.Id);
             return null;
         }
 
@@ -1779,15 +1655,7 @@ public static class RampLaneReposition
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[SpotLineUp] the drive onto {Lane} {Join:F0} ft past {Spot} is refused or blocked",
-                    ends.Lane,
-                    joinFt,
-                    request.Spot.Name
-                );
-            }
+            Log.SpotLineUpTheDriveOntoFtPast(ends.Lane, joinFt, request.Spot.Name);
             return null;
         }
 
@@ -1812,10 +1680,7 @@ public static class RampLaneReposition
 
             if ((FindObstacle(planning, position, approach) ?? FindObstacle(planning, approach, join.Join.Position)) is { } obstacle)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[SpotLineUp] join {Join}: a free-space leg passes within a wingtip buffer of {Obstacle}", join.Join.Id, obstacle);
-                }
+                Log.SpotLineUpJoinAFreeSpaceLeg(join.Join.Id, obstacle);
                 continue;
             }
 
@@ -1916,14 +1781,7 @@ public static class RampLaneReposition
         double driveFt = DistanceFt(from, approach) + DistanceFt(approach, join.Position);
         if ((driveFt > MaxCrossingFt) || AirportGroundLayout.HasRunwayCenterlineEdge(join) || !IsOffMovementArea(layout, approach))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[SpotLineUp] join {Join}: the {Ft:F0} ft drive through the approach point is out of bounds or on the movement area",
-                    join.Id,
-                    driveFt
-                );
-            }
+            Log.SpotLineUpJoinTheFtDriveThrough(join.Id, driveFt);
             return false;
         }
 
@@ -1960,12 +1818,10 @@ public static class RampLaneReposition
         TaxiRoute route = AssembleLineUp(request, legs, join);
         if (Log.IsEnabled(request.PlanLogLevel))
         {
-            Log.Log(
+            Log.SpotLineUpLiningUpOnToLeave(
                 request.PlanLogLevel,
-                "[SpotLineUp] {Callsign} lining up on {Spot} to leave the ramp: {Legs} free-space leg(s) of {Ft:F0} ft to node {Join}, "
-                    + "{Run:F0} ft up the lane, then {Summary}",
                 request.Callsign,
-                request.Spot.Name,
+                request.Spot.Name ?? "(null)",
                 legs.Count,
                 legs.Sum(l => l.Edge.DistanceNm) * GeoMath.FeetPerNm,
                 join.Join.Id,
@@ -2028,7 +1884,7 @@ public static class RampLaneReposition
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[SpotLineUp] {Spot} does not sit mid-lane on one ramp taxilane ([{Lanes}])", spot.Name, string.Join(", ", names));
+                Log.SpotLineUpDoesNotSitMidLane(spot.Name, string.Join(", ", names));
             }
             return null;
         }
@@ -2039,10 +1895,7 @@ public static class RampLaneReposition
         var exits = walks.Where(w => w.Walk.ReachesMovementArea).ToList();
         if (exits.Count != 1)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[SpotLineUp] {Lane} joins the movement area at {Count} of its two ends from {Spot}", lane, exits.Count, spot.Name);
-            }
+            Log.SpotLineUpJoinsTheMovementAreaAt(lane, exits.Count, spot.Name);
             return null;
         }
 
@@ -2365,4 +2218,245 @@ public static class RampLaneReposition
 
         return true;
     }
+}
+
+internal static partial class RampLaneRepositionLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] {Lane} is not a sibling of current lane {Current}; no ramp cut")]
+    internal static partial void RepositionIsNotASiblingOf(this ILogger logger, string lane, string current);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] no {Lane} node within {Max:F0} ft of the aircraft across open apron")]
+    internal static partial void RepositionNoNodeWithinFtOf(this ILogger logger, string lane, double max);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] route from {Lane} node {Node} does not resolve: {Reason}")]
+    internal static partial void RepositionRouteFromNodeDoesNot(this ILogger logger, string lane, int node, string? reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Reposition] {Lane} node {Node} is a spot the clearance would end on from the side; trying the next"
+    )]
+    internal static partial void RepositionNodeIsASpotThe(this ILogger logger, string lane, int node);
+
+    [LoggerMessage(Message = "[Reposition] cutting across the ramp from {Current} onto {Lane} at node {Node} ({Ft:F0} ft), then {Summary}")]
+    internal static partial void RepositionCuttingAcrossTheRampFrom(
+        this ILogger logger,
+        LogLevel level,
+        string current,
+        string lane,
+        int node,
+        double ft,
+        string summary
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] {Dest} sits on {DestLane}, not a sibling ramp lane of {Lane}; no destination cut")]
+    internal static partial void RepositionSitsOnNotASibling(this ILogger logger, string? dest, string destLane, string lane);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] clearance does not resolve to {Lane} node {Node}; trying the next origin")]
+    internal static partial void RepositionClearanceDoesNotResolveTo(this ILogger logger, string lane, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] no {DestLane} node within {Max:F0} ft of {Lane} across open apron")]
+    internal static partial void RepositionNoNodeWithinFtOf2(this ILogger logger, string destLane, double max, string lane);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Reposition] direct cut {Lane} node {Node} → {Dest} rolling in: {Ft:F0} ft, drivable {Drivable}"
+    )]
+    internal static partial void RepositionDirectCutNodeRollingIn(this ILogger logger, string lane, int node, string? dest, double ft, bool drivable);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Reposition] clearance does not resolve to {Lane} node {Node}; trying the next direct-cut origin"
+    )]
+    internal static partial void RepositionClearanceDoesNotResolveTo2(this ILogger logger, string lane, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] no {Lane} node within {Max:F0} ft of {Dest} cuts to it; trying the sibling lane")]
+    internal static partial void RepositionNoNodeWithinFtOf3(this ILogger logger, string lane, double max, string? dest);
+
+    [LoggerMessage(
+        Message = "[Reposition] taxiing {Lane} to node {Origin}, cutting {Ft:F0} ft across the ramp to {Dest}, rolling in on the stand heading"
+    )]
+    internal static partial void RepositionTaxiingToNodeCuttingFt(
+        this ILogger logger,
+        LogLevel level,
+        string lane,
+        int origin,
+        double ft,
+        string dest
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] {Dest} is a spot — entered along its own lane, never cut to from the side")]
+    internal static partial void RepositionIsASpotEnteredAlong(this ILogger logger, string? dest);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Reposition] no node on the route to {Dest} is worth cutting to the stand from")]
+    internal static partial void RepositionNoNodeOnTheRoute(this ILogger logger, string? dest);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampConfined] #{Start} to {Dest} over the ramp graph: {Summary}")]
+    internal static partial void RampConfinedToOverTheRampGraph(this ILogger logger, int start, string? dest, string summary);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampConfined] no lane node within {Max:F0} ft of {Dest} leads into it inside the ramp")]
+    internal static partial void RampConfinedNoLaneNodeWithinFt(this ILogger logger, double max, string? dest);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RampConfined] no cut across the ramp reaches {Dest} from #{Start}")]
+    internal static partial void RampConfinedNoCutAcrossTheRamp(this ILogger logger, string? dest, int start);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[RampConfined] cut #{Origin} to #{Target}: the drive passes within a wingtip buffer of {Obstacle}"
+    )]
+    internal static partial void RampConfinedCutToTheDrivePasses(this ILogger logger, int origin, int target, string obstacle);
+
+    [LoggerMessage(Message = "[RampConfined] {Dest}: {Head} to node {Origin}, cutting {Ft:F0} ft across the ramp to node {Target}, then {Tail}")]
+    internal static partial void RampConfinedToNodeCuttingFtAcross(
+        this ILogger logger,
+        LogLevel level,
+        string dest,
+        string head,
+        int origin,
+        double ft,
+        int target,
+        string tail
+    );
+
+    [LoggerMessage(
+        Message = "[Reposition] taxiing {Lane} to node {Origin}, cutting across the ramp onto {DestLane} at node {Target} ({Ft:F0} ft), then "
+            + "{Summary}"
+    )]
+    internal static partial void RepositionTaxiingToNodeCuttingAcross(
+        this ILogger logger,
+        LogLevel level,
+        string lane,
+        int origin,
+        string destLane,
+        int target,
+        double ft,
+        string summary
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] {Callsign} to {Spot}: {Refusal}; keeping the route as resolved")]
+    internal static partial void SpotLineUpToKeepingTheRouteAs(this ILogger logger, string callsign, string? spot, string refusal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] no {Lane} node on the ramp side of {Spot} leaves the {Run:F0} ft a quarter turn and a straight pull need "
+            + "within {Max:F0} ft of apron and clear of other aircraft; keeping the route as resolved"
+    )]
+    internal static partial void SpotLineUpNoNodeOnTheRamp(this ILogger logger, string lane, string? spot, double run, double max);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] {Callsign} to {Spot}: {Reason} and not on a past-spot line-up's run-in; keeping the route as resolved"
+    )]
+    internal static partial void SpotLineUpToAndNotOnA(this ILogger logger, string callsign, string? spot, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] {Callsign} stands {Along:F0} ft past {Spot} toward the movement area and {Off:F0} ft off {Lane}: "
+            + "past the spot on its exit side: planning the join and turn about beyond the spot"
+    )]
+    internal static partial void SpotLineUpStandsFtPastTowardThe(
+        this ILogger logger,
+        string callsign,
+        double along,
+        string? spot,
+        double off,
+        string lane
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] a {Type} fits a turn about at none of the {Count} node(s) past {Spot} on the ramp side"
+    )]
+    internal static partial void SpotLineUpAFitsATurnAbout(this ILogger logger, string type, int count, string? spot);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] no route along {Lane} from {Spot} out to node {Node}")]
+    internal static partial void SpotLineUpNoRouteAlongFromOut(this ILogger logger, string lane, string? spot, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] the drive onto {Lane} {Join:F0} ft past {Spot} is refused or blocked")]
+    internal static partial void SpotLineUpTheDriveOntoFtPast(this ILogger logger, string lane, double join, string? spot);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] join {Join}: a free-space leg passes within a wingtip buffer of {Obstacle}")]
+    internal static partial void SpotLineUpJoinAFreeSpaceLeg(this ILogger logger, int join, string obstacle);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] join {Join}: the {Ft:F0} ft drive through the approach point is out of bounds or on the movement area"
+    )]
+    internal static partial void SpotLineUpJoinTheFtDriveThrough(this ILogger logger, int join, double ft);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] {Spot} does not sit mid-lane on one ramp taxilane ([{Lanes}])")]
+    internal static partial void SpotLineUpDoesNotSitMidLane(this ILogger logger, string? spot, string lanes);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SpotLineUp] {Lane} joins the movement area at {Count} of its two ends from {Spot}")]
+    internal static partial void SpotLineUpJoinsTheMovementAreaAt(this ILogger logger, string lane, int count, string? spot);
+
+    // Ten placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SpotLineUp] turn about at node {Node}: the nearest node past {Spot} on the ramp side with {Run:F0} ft of lane back "
+            + "to the spot (at least the {Min:F0} ft a roll-out and a straight pull need) whose nearest other centreline, "
+            + "{Room:F0} ft off, clears a {Type}'s {Reach:F1} ft wingtip circle (turn-about radius {Radius:F1} ft)"
+    )]
+    internal static partial void SpotLineUpTurnAboutAtNodeThe(
+        this ILogger logger,
+        int node,
+        string spot,
+        double run,
+        double min,
+        double room,
+        string type,
+        double reach,
+        double radius
+    );
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Message = "[Reposition] leaving {Lane} at node {Node} and driving {Ft:F0} ft across the ramp to {Dest} on {DestLane}, rolling in on "
+            + "the stand heading: {ResultFt:F0} ft instead of the {GraphFt:F0} ft the graph resolved"
+    )]
+    internal static partial void RepositionLeavingAtNodeAndDriving(
+        this ILogger logger,
+        LogLevel level,
+        string lane,
+        int node,
+        double ft,
+        string dest,
+        string destLane,
+        double resultFt,
+        double graphFt
+    );
+
+    // Eight placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Message = "[SpotLineUp] {Callsign} lining up on {Spot} from past it: {Legs} leg(s) of {Ft:F0} ft onto {Lane}, {Out:F0} ft along it "
+            + "to node {Turn} to turn about, then {Summary}"
+    )]
+    internal static partial void SpotLineUpLiningUpOnFromPast(
+        this ILogger logger,
+        LogLevel level,
+        string callsign,
+        string spot,
+        int legs,
+        double ft,
+        string lane,
+        double @out,
+        int turn,
+        string summary
+    );
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Message = "[SpotLineUp] {Callsign} lining up on {Spot} to leave the ramp: {Legs} free-space leg(s) of {Ft:F0} ft to node {Join}, "
+            + "{Run:F0} ft up the lane, then {Summary}"
+    )]
+    internal static partial void SpotLineUpLiningUpOnToLeave(
+        this ILogger logger,
+        LogLevel level,
+        string callsign,
+        string spot,
+        int legs,
+        double ft,
+        int join,
+        double run,
+        string summary
+    );
 }

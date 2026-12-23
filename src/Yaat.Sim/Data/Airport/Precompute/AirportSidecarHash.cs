@@ -220,24 +220,35 @@ public static class AirportSidecarHash
                         return property.Value.GetString();
                     }
 
-                    Log.LogWarning(
-                        "Sidecar {File} has a {Kind} airportId, not a string; it is left out of every airport's sidecar hash",
-                        file,
-                        property.Value.ValueKind
-                    );
+                    Log.SidecarHasAAirportIdNotA(file, property.Value.ValueKind);
                     return null;
                 }
             }
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Sidecar {File} is not valid JSON; it is left out of its airport's sidecar hash", file);
+            Log.SidecarIsNotValidJSONIt(ex, file);
             return null;
         }
 
-        Log.LogWarning("Sidecar {File} names no airportId; it is left out of every airport's sidecar hash", file);
+        Log.SidecarNamesNoAirportIdItIs(file);
         return null;
     }
 
     private static string Sha256Hex(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+}
+
+internal static partial class AirportSidecarHashLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Sidecar {File} has a {Kind} airportId, not a string; it is left out of every airport's sidecar hash"
+    )]
+    internal static partial void SidecarHasAAirportIdNotA(this ILogger logger, string file, JsonValueKind kind);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sidecar {File} is not valid JSON; it is left out of its airport's sidecar hash")]
+    internal static partial void SidecarIsNotValidJSONIt(this ILogger logger, Exception ex, string file);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sidecar {File} names no airportId; it is left out of every airport's sidecar hash")]
+    internal static partial void SidecarNamesNoAirportIdItIs(this ILogger logger, string file);
 }

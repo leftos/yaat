@@ -624,11 +624,7 @@ public static class RouteMaterialiser
         {
             if (UnresolvedDepartureHalfWarned.TryAdd((airportId, runwayId), 0))
             {
-                Log.LogWarning(
-                    "[RouteMaterialiser] Runway {Airport} {Runway} is unknown to nav data — a start bar of it is not taken as a departure hold",
-                    airportId,
-                    runwayId
-                );
+                Log.RouteMaterialiserRunwayIsUnknownToNav(airportId, runwayId);
             }
 
             return false;
@@ -1326,4 +1322,13 @@ public static class RouteMaterialiser
         RunwayInfo? runway = NavigationDatabase.InstanceOrNull?.GetRunway(airportId, runwayId);
         return runway is null ? null : new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
     }
+}
+
+internal static partial class RouteMaterialiserLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[RouteMaterialiser] Runway {Airport} {Runway} is unknown to nav data — a start bar of it is not taken as a departure hold"
+    )]
+    internal static partial void RouteMaterialiserRunwayIsUnknownToNav(this ILogger logger, string airport, string runway);
 }

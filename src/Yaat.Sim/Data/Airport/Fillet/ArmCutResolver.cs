@@ -128,10 +128,7 @@ internal static class ArmCutResolver
                     Pinned: true
                 );
                 assignment.Assign(corner, arm.Id, cutId);
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Pinned cut {Cut} at J{Junction} arm {Arm}: {Pin:F2} ft", cutId.Value, junction.JunctionNodeId, arm.Id, pinFt);
-                }
+                Log.PinnedCutAtJArmFt(cutId.Value, junction.JunctionNodeId, arm.Id, pinFt);
             }
         }
 
@@ -606,4 +603,10 @@ internal static class ArmCutResolver
 
         return kept;
     }
+}
+
+internal static partial class ArmCutResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pinned cut {Cut} at J{Junction} arm {Arm}: {Pin:F2} ft")]
+    internal static partial void PinnedCutAtJArmFt(this ILogger logger, int cut, int junction, int arm, double pin);
 }

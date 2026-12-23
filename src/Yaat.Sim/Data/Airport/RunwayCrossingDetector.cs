@@ -190,20 +190,7 @@ internal static class RunwayCrossingDetector
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Airport} runway {Runway}: S calibrated to {CalibratedFt:F1} ft, the median near end of {Count} paint-paired bars, "
-                    + "replacing the {Source} value {UncalibratedFt:F1} ft (rule {RuleFt:F1} ft)",
-                airportId,
-                runwayName,
-                calibrated,
-                pairCount,
-                uncalibrated.Source,
-                uncalibrated.Ft,
-                uncalibrated.RuleFt
-            );
-        }
+        Log.RunwaySCalibratedToFtThe(airportId, runwayName, calibrated, pairCount, uncalibrated.Source, uncalibrated.Ft, uncalibrated.RuleFt);
     }
 
     /// <summary>What crossings pair against: the videomap's segments and every planned runway's centerline.</summary>
@@ -347,18 +334,7 @@ internal static class RunwayCrossingDetector
         AirportGroundLayout layout = seating.Context.Layout;
         double ruleFt = CrossingStandoffNm(layout, crossing, uncalibratedRect, paint.UncalibratedRunways, StandoffPass.Planning) * GeoMath.FeetPerNm;
         seating.UnplannedCrossings++;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Runway} crossing on {Taxiway} (node {On} to {Off}) was not in the"
-                    + " planning pass; pairing it at its uncalibrated D_rule={RuleFt:F1} ft",
-                runwayId,
-                crossing.Edge.TaxiwayName,
-                crossing.On.Id,
-                crossing.Off.Id,
-                ruleFt
-            );
-        }
+        Log.CrossingOnNodeToWasNot(runwayId, crossing.Edge.TaxiwayName, crossing.On.Id, crossing.Off.Id, ruleFt);
         return RunwayPaintPairing.Candidates(layout, crossing, uncalibratedRect, ruleFt, paint.Source);
     }
 
@@ -394,18 +370,7 @@ internal static class RunwayCrossingDetector
             return true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Paint segment {Segment} passed over for {Runway} on {Taxiway}: the placement cannot seat the bar on it "
-                    + "(D_paint={PaintFt:F1} ft, {Off:F1} ft off)",
-                candidate.SegmentIndex,
-                rect.CombinedId,
-                crossing.Edge.TaxiwayName,
-                candidate.PaintFt,
-                seatToSnapFt
-            );
-        }
+        Log.PaintSegmentPassedOverForOn(candidate.SegmentIndex, rect.CombinedId, crossing.Edge.TaxiwayName, candidate.PaintFt, seatToSnapFt);
         return false;
     }
 
@@ -424,15 +389,7 @@ internal static class RunwayCrossingDetector
             (rulePoint is { } rulePosition) ? GeoMath.DistanceNm(rulePosition, pair.SnapPoint) * GeoMath.FeetPerNm : Math.Abs(pair.PaintFt - ruleFt);
         if (moveFt > LargeSnapFt)
         {
-            Log.LogDebug(
-                "Paint snap at {Airport} moves the {Runway} bar on {Taxiway} {MoveFt:F0} ft: D_rule={RuleFt:F1} ft, D_paint={PaintFt:F1} ft",
-                layout.AirportId,
-                rect.CombinedId,
-                crossing.Edge.TaxiwayName,
-                moveFt,
-                ruleFt,
-                pair.PaintFt
-            );
+            Log.PaintSnapAtMovesTheBar(layout.AirportId, rect.CombinedId, crossing.Edge.TaxiwayName, moveFt, ruleFt, pair.PaintFt);
         }
     }
 
@@ -638,21 +595,16 @@ internal static class RunwayCrossingDetector
                 return idealFt / GeoMath.FeetPerNm;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: D={IdealFt:F1} ft dropped to S, {Touch} touches the {Other} "
-                        + "holding area ({TouchFt:F1} ft from its centerline, S={OtherFt:F1} ft)",
-                    pass,
-                    rect.CombinedId,
-                    crossing.Edge.TaxiwayName,
-                    idealFt,
-                    touch.Label,
-                    touch.Other.Rect.CombinedId,
-                    touch.CrossFt,
-                    touch.Other.StandoffFt
-                );
-            }
+            Log.HoldShortStandoffForOnD(
+                pass,
+                rect.CombinedId,
+                crossing.Edge.TaxiwayName,
+                idealFt,
+                touch.Label,
+                touch.Other.Rect.CombinedId,
+                touch.CrossFt,
+                touch.Other.StandoffFt
+            );
             return rect.HoldShortNm;
         }
 
@@ -673,45 +625,26 @@ internal static class RunwayCrossingDetector
         }
 
         double clampedFt = Math.Min(idealFt, Math.Max(baseFt, entry.CrossFt - OtherRunwayClampMarginFt));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: D={IdealFt:F1} ft clamped to D′={ClampedFt:F1} ft, the path from S "
-                    + "enters the {Other} holding area at {EntryFt:F1} ft (its bound {BoundFt:F1} ft from its centerline, S={OtherFt:F1} ft) on "
-                    + "segment {Segment} ({SegmentFromFt:F1} → {SegmentToFt:F1} ft) at θ={SegmentAngle:F1}° to it",
-                pass,
-                rect.CombinedId,
-                crossing.Edge.TaxiwayName,
-                idealFt,
-                clampedFt,
-                entry.Other.Rect.CombinedId,
-                entry.CrossFt,
-                entry.BoundFt,
-                entry.Other.StandoffFt,
-                entry.Segment,
-                entry.SegmentFromFt,
-                entry.SegmentToFt,
-                entry.SegmentAngleDeg
-            );
-        }
+        Log.HoldShortStandoffForOnD2(
+            pass,
+            rect.CombinedId,
+            crossing.Edge.TaxiwayName,
+            idealFt,
+            clampedFt,
+            entry.Other.Rect.CombinedId,
+            entry.CrossFt,
+            entry.BoundFt,
+            entry.Other.StandoffFt,
+            entry.Segment,
+            entry.SegmentFromFt,
+            entry.SegmentToFt,
+            entry.SegmentAngleDeg
+        );
         return clampedFt / GeoMath.FeetPerNm;
     }
 
-    private static void LogStandoff(StandoffPass pass, RunwayIdentifier runway, string taxiway, double angleDeg, double baseFt, double idealFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: θ={Angle:F1}°, S={BaseFt:F1} ft, D={IdealFt:F1} ft",
-                pass,
-                runway,
-                taxiway,
-                angleDeg,
-                baseFt,
-                idealFt
-            );
-        }
-    }
+    private static void LogStandoff(StandoffPass pass, RunwayIdentifier runway, string taxiway, double angleDeg, double baseFt, double idealFt) =>
+        Log.HoldShortStandoffGeometry(pass, runway, taxiway, angleDeg, baseFt, idealFt);
 
     /// <summary>
     /// For a walk that dead-ends short of S, and so has no D point either: the first part of its passed nodes that touches
@@ -942,15 +875,7 @@ internal static class RunwayCrossingDetector
         bool runwaySide = nodeCrossFt < (target.IdealNm * GeoMath.FeetPerNm);
         if (runwaySide && SnapCrowdsNeighbour(node, snap, context.Layout))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Runway crossing: node {NodeId} not moved onto the {Runway} paint: the snap point is within {ThresholdFt} ft of a neighbour",
-                    node.Id,
-                    rect.CombinedId,
-                    FilletConstants.CoincidentNodeThresholdFt
-                );
-            }
+            Log.RunwayCrossingNodeNotMovedOnto(node.Id, rect.CombinedId, FilletConstants.CoincidentNodeThresholdFt);
             return false;
         }
 
@@ -968,8 +893,7 @@ internal static class RunwayCrossingDetector
         node.RunwayId = rect.CombinedId;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Runway crossing: node {NodeId} becomes the {Runway} bar on its paint ({How})",
+            Log.RunwayCrossingNodeBecomesTheBar(
                 node.Id,
                 rect.CombinedId,
                 runwaySide ? "moved onto the snap point from the runway side" : "in place, on the taxiway side"
@@ -1087,27 +1011,12 @@ internal static class RunwayCrossingDetector
         SplitEdgeAtOneNode(layout, edge, hsNode);
         SplitTwinEdgesAtNode(layout, edge, hsNode, rect);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Runway crossing: {Taxiway} boundary at {Runway} — hold-short node {NodeId} at ({Lat:F6}, {Lon:F6})",
-                edge.TaxiwayName,
-                rect.CombinedId,
-                hsId,
-                hsLat,
-                hsLon
-            );
-        }
+        Log.RunwayCrossingBoundaryAtHoldShort(edge.TaxiwayName, rect.CombinedId, hsId, hsLat, hsLon);
         return new BarPlacement(hsNode, Fallback: null);
     }
 
-    private static void LogReusedHoldShort(int nodeId, RunwayIdentifier runway, string taxiway)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Reused node {NodeId} as hold-short for {Runway} on {Taxiway}", nodeId, runway, taxiway);
-        }
-    }
+    private static void LogReusedHoldShort(int nodeId, RunwayIdentifier runway, string taxiway) =>
+        Log.ReusedNodeAsHoldShortFor(nodeId, runway, taxiway);
 
     /// <summary>
     /// After HS node insertion, connect the on-runway side of each HS node pair
@@ -1208,13 +1117,8 @@ internal static class RunwayCrossingDetector
         }
     }
 
-    private static void LogRunwayCenterlineEdge(int fromId, int toId, RunwayIdentifier runway, double distFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Runway centerline edge: {From}->{To} on {Runway} ({DistFt:F0}ft)", fromId, toId, runway, distFt);
-        }
-    }
+    private static void LogRunwayCenterlineEdge(int fromId, int toId, RunwayIdentifier runway, double distFt) =>
+        Log.RunwayCenterlineEdgeOnFt(fromId, toId, runway, distFt);
 
     /// <summary>
     /// Resolves the node to use as a runway-centerline projection for <paramref name="bestNode"/>.
@@ -1248,10 +1152,7 @@ internal static class RunwayCrossingDetector
                     Origin = $"RunwayCrossing:centerline-link@{rect.CombinedId} #{bestId}↔#{reuseId}",
                 }
             );
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Reused #{ReuseId} as centerline projection for #{BestId} on {Runway}", reuseId, bestId, rect.CombinedId);
-            }
+            Log.ReusedAsCenterlineProjectionForOn(reuseId, bestId, rect.CombinedId);
             return reuseId;
         }
 
@@ -1278,7 +1179,7 @@ internal static class RunwayCrossingDetector
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Projected #{OnId} onto centerline as #{ClId} ({AlongFt:F0}ft along)", bestId, clId, alongTrack * GeoMath.FeetPerNm);
+            Log.ProjectedOntoCenterlineAsFtAlong(bestId, clId, alongTrack * GeoMath.FeetPerNm);
         }
         return clId;
     }
@@ -1447,30 +1348,17 @@ internal static class RunwayCrossingDetector
         return bestId;
     }
 
-    private static void LogFindCenterlineNoEdge(int hsNodeId)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("  FindCenterline(HS#{Hs}): no taxiway edge found", hsNodeId);
-        }
-    }
+    private static void LogFindCenterlineNoEdge(int hsNodeId) => Log.FindCenterlineHSNoTaxiwayEdgeFound(hsNodeId);
 
-    private static void LogFindCenterlineWalk(int hsNodeId, int nextId, string taxiway, double crossTrackFt, bool onRunway, int bestId, double bestFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "  FindCenterline(HS#{Hs}): walked to #{Next} via {Tw} crossTrack={Ct:F0}ft onRunway={On} (best: #{Best} at {BestCt:F0}ft)",
-                hsNodeId,
-                nextId,
-                taxiway,
-                crossTrackFt,
-                onRunway,
-                bestId,
-                bestFt
-            );
-        }
-    }
+    private static void LogFindCenterlineWalk(
+        int hsNodeId,
+        int nextId,
+        string taxiway,
+        double crossTrackFt,
+        bool onRunway,
+        int bestId,
+        double bestFt
+    ) => Log.FindCenterlineHSWalkedToViaCrossTrack(hsNodeId, nextId, taxiway, crossTrackFt, onRunway, bestId, bestFt);
 
     /// <summary>
     /// Walks outward from the off-node along the same taxiway until a segment
@@ -1701,15 +1589,7 @@ internal static class RunwayCrossingDetector
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Runway crossing: {Taxiway} at {Runway}: edge of {LengthFt:F2} ft too short"
-                        + " to clear {ClearanceFt:F2} ft off both ends; fraction {Fraction:F4} kept",
-                    taxiwayName,
-                    runwayId,
-                    lengthNm * GeoMath.FeetPerNm,
-                    clearanceNm * GeoMath.FeetPerNm,
-                    fraction
-                );
+                Log.RunwayCrossingAtEdgeOfFt(taxiwayName, runwayId, lengthNm * GeoMath.FeetPerNm, clearanceNm * GeoMath.FeetPerNm, fraction);
             }
             return (fraction, 0.0);
         }
@@ -1794,18 +1674,7 @@ internal static class RunwayCrossingDetector
         );
         if ((farEndMoveFt > 0.0) && (target.SnapPoint is not null) && (ReuseDistanceFt(target, farNode, crossFarFt) <= PaintRunwaySideToleranceFt))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Runway crossing (walker): {Taxiway} at {Runway} — the bar moved {MovedFt:F2} ft"
-                        + " off far node #{FarNodeId}, which sits within {ToleranceFt:F1} ft of the paint",
-                    edge.TaxiwayName,
-                    rect.CombinedId,
-                    farEndMoveFt,
-                    farNode.Id,
-                    PaintRunwaySideToleranceFt
-                );
-            }
+            Log.RunwayCrossingWalkerAtTheBar(edge.TaxiwayName, rect.CombinedId, farEndMoveFt, farNode.Id, PaintRunwaySideToleranceFt);
         }
         double hsLat = nearNode.Position.Lat + fraction * (farNode.Position.Lat - nearNode.Position.Lat);
         double hsLon = nearNode.Position.Lon + fraction * (farNode.Position.Lon - nearNode.Position.Lon);
@@ -1825,17 +1694,7 @@ internal static class RunwayCrossingDetector
         SplitEdgeAtOneNode(layout, edge, hsNode);
         SplitTwinEdgesAtNode(layout, edge, hsNode, rect);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Runway crossing (walker): {Taxiway} boundary at {Runway} — hold-short node {NodeId} at ({Lat:F6}, {Lon:F6})",
-                edge.TaxiwayName,
-                rect.CombinedId,
-                hsId,
-                hsLat,
-                hsLon
-            );
-        }
+        Log.RunwayCrossingWalkerBoundaryAtHold(edge.TaxiwayName, rect.CombinedId, hsId, hsLat, hsLon);
         return hsNode;
     }
 
@@ -1858,10 +1717,7 @@ internal static class RunwayCrossingDetector
 
         node.Type = GroundNodeType.RunwayHoldShort;
         node.RunwayId = rect.CombinedId;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Upgraded node {NodeId} to hold-short for {Runway}", node.Id, rect.CombinedId);
-        }
+        Log.UpgradedNodeToHoldShortFor(node.Id, rect.CombinedId);
         return true;
     }
 
@@ -1912,12 +1768,7 @@ internal static class RunwayCrossingDetector
         double edgeLengthFt = GeoMath.DistanceNm(prevNode.Position, currentNode.Position) * GeoMath.FeetPerNm;
         if (nearIsJunction && farIsJunction)
         {
-            Log.LogWarning(
-                "Hold-short dead-end on {Taxiway} for {Runway}: both endpoints are junctions and edge is too short ({Len:F0}ft), skipping",
-                taxiwayName,
-                rect.CombinedId,
-                edgeLengthFt
-            );
+            Log.HoldShortDeadEndOnFor(taxiwayName, rect.CombinedId, edgeLengthFt);
             return null;
         }
 
@@ -1942,13 +1793,7 @@ internal static class RunwayCrossingDetector
         GroundEdge? successor = (lastEdgeIndex + 1 < layout.Edges.Count) ? layout.Edges[lastEdgeIndex + 1] : null;
         SplitEdgeAtOneNode(layout, lastEdge, hsNode);
 
-        Log.LogWarning(
-            "Hold-short junction clamp on {Taxiway} for {Runway}: ideal={Ideal:F0}ft reached={Reached:F0}ft, placing at dead-end backoff",
-            taxiwayName,
-            rect.CombinedId,
-            idealFt,
-            currentCrossFt
-        );
+        Log.HoldShortJunctionClampOnFor(taxiwayName, rect.CombinedId, idealFt, currentCrossFt);
         return new FallbackBar(
             hsNode,
             currentNode,
@@ -1959,35 +1804,11 @@ internal static class RunwayCrossingDetector
         );
     }
 
-    private static void LogDeadEndUpgraded(int nodeId, RunwayIdentifier runway, string taxiway, double idealFt, double actualFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Hold-short dead-end: upgraded {Node} for {Runway} on {Taxiway} (ideal={Ideal:F0}ft, actual={Actual:F0}ft)",
-                nodeId,
-                runway,
-                taxiway,
-                idealFt,
-                actualFt
-            );
-        }
-    }
+    private static void LogDeadEndUpgraded(int nodeId, RunwayIdentifier runway, string taxiway, double idealFt, double actualFt) =>
+        Log.HoldShortDeadEndUpgradedFor(nodeId, runway, taxiway, idealFt, actualFt);
 
-    private static void LogDeadEndUpgradedPrev(int nodeId, RunwayIdentifier runway, string taxiway, double idealFt, double actualFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Hold-short dead-end: upgraded {Node} (prev) for {Runway} on {Taxiway} (ideal={Ideal:F0}ft, actual={Actual:F0}ft)",
-                nodeId,
-                runway,
-                taxiway,
-                idealFt,
-                actualFt
-            );
-        }
-    }
+    private static void LogDeadEndUpgradedPrev(int nodeId, RunwayIdentifier runway, string taxiway, double idealFt, double actualFt) =>
+        Log.HoldShortDeadEndUpgradedPrev(nodeId, runway, taxiway, idealFt, actualFt);
 
     /// <summary>
     /// Drops each dead-end fallback bar whose junction needs no bar of its own: every route out of the junction, other
@@ -2014,29 +1835,12 @@ internal static class RunwayCrossingDetector
         {
             if (!EveryRouteOutReachesBar(fallback, adjacency, fallbackIds, paintByTaxiway))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Hold-short dead-end bar #{Bar} for {Runway} kept: a route out of"
-                            + " junction #{Junction} passes the holding distance without a bar",
-                        fallback.Bar.Id,
-                        fallback.Rect.CombinedId,
-                        fallback.Junction.Id
-                    );
-                }
+                Log.HoldShortDeadEndBarFor(fallback.Bar.Id, fallback.Rect.CombinedId, fallback.Junction.Id);
                 continue;
             }
 
             RemoveFallbackBar(layout, fallback);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Hold-short dead-end bar #{Bar} for {Runway} dropped: every route out of junction #{Junction} reaches a bar of the runway",
-                    fallback.Bar.Id,
-                    fallback.Rect.CombinedId,
-                    fallback.Junction.Id
-                );
-            }
+            Log.HoldShortDeadEndBarFor2(fallback.Bar.Id, fallback.Rect.CombinedId, fallback.Junction.Id);
         }
     }
 
@@ -2167,16 +1971,7 @@ internal static class RunwayCrossingDetector
 
             if (verdict == RouteNode.Closed)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "  route out of junction #{Junction} ends at #{Node} ({Type}) after {Dist:F0} ft",
-                        fallback.Junction.Id,
-                        node.Id,
-                        node.Type,
-                        distFt
-                    );
-                }
+                Log.RouteOutOfJunctionEndsAt(fallback.Junction.Id, node.Id, node.Type, distFt);
                 return true;
             }
 
@@ -2432,13 +2227,7 @@ internal static class RunwayCrossingDetector
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Runway crossing: split twin edge(s) {Taxiways} of the edge between nodes {FirstId}-{SecondId} at hold-short node {NodeId}",
-                    string.Join("|", split),
-                    firstId,
-                    secondId,
-                    hsNode.Id
-                );
+                Log.RunwayCrossingSplitTwinEdgeS(string.Join("|", split), firstId, secondId, hsNode.Id);
             }
         }
     }
@@ -2639,3 +2428,273 @@ internal readonly record struct DeadEnd(GroundNode Prev, GroundNode Current, Gro
 
 /// <summary>An edge the fallback split for its bar, and the edge that followed it in the layout's edge list (the order later passes see).</summary>
 internal readonly record struct SplitEdgeRecord(GroundEdge Edge, GroundEdge? Successor);
+
+internal static partial class RunwayCrossingDetectorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Airport} runway {Runway}: S calibrated to {CalibratedFt:F1} ft, the median near end of {Count} paint-paired bars, "
+            + "replacing the {Source} value {UncalibratedFt:F1} ft (rule {RuleFt:F1} ft)"
+    )]
+    internal static partial void RunwaySCalibratedToFtThe(
+        this ILogger logger,
+        string airport,
+        string runway,
+        double calibratedFt,
+        int count,
+        HoldShortStandoffSource source,
+        double uncalibratedFt,
+        double ruleFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Runway} crossing on {Taxiway} (node {On} to {Off}) was not in the"
+            + " planning pass; pairing it at its uncalibrated D_rule={RuleFt:F1} ft"
+    )]
+    internal static partial void CrossingOnNodeToWasNot(this ILogger logger, RunwayIdentifier runway, string taxiway, int on, int off, double ruleFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Paint segment {Segment} passed over for {Runway} on {Taxiway}: the placement cannot seat the bar on it "
+            + "(D_paint={PaintFt:F1} ft, {Off:F1} ft off)"
+    )]
+    internal static partial void PaintSegmentPassedOverForOn(
+        this ILogger logger,
+        int segment,
+        RunwayIdentifier runway,
+        string taxiway,
+        double paintFt,
+        double off
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Paint snap at {Airport} moves the {Runway} bar on {Taxiway} {MoveFt:F0} ft: D_rule={RuleFt:F1} ft, D_paint={PaintFt:F1} ft"
+    )]
+    internal static partial void PaintSnapAtMovesTheBar(
+        this ILogger logger,
+        string airport,
+        RunwayIdentifier runway,
+        string taxiway,
+        double moveFt,
+        double ruleFt,
+        double paintFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: D={IdealFt:F1} ft dropped to S, {Touch} touches the {Other} "
+            + "holding area ({TouchFt:F1} ft from its centerline, S={OtherFt:F1} ft)"
+    )]
+    internal static partial void HoldShortStandoffForOnD(
+        this ILogger logger,
+        StandoffPass pass,
+        RunwayIdentifier runway,
+        string taxiway,
+        double idealFt,
+        string touch,
+        RunwayIdentifier other,
+        double touchFt,
+        double otherFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: D={IdealFt:F1} ft clamped to D′={ClampedFt:F1} ft, the path from S "
+            + "enters the {Other} holding area at {EntryFt:F1} ft (its bound {BoundFt:F1} ft from its centerline, S={OtherFt:F1} ft) on "
+            + "segment {Segment} ({SegmentFromFt:F1} → {SegmentToFt:F1} ft) at θ={SegmentAngle:F1}° to it"
+    )]
+    internal static partial void HoldShortStandoffForOnD2(
+        this ILogger logger,
+        StandoffPass pass,
+        RunwayIdentifier runway,
+        string taxiway,
+        double idealFt,
+        double clampedFt,
+        RunwayIdentifier other,
+        double entryFt,
+        double boundFt,
+        double otherFt,
+        int segment,
+        double segmentFromFt,
+        double segmentToFt,
+        double segmentAngle
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short standoff ({Pass}) for {Runway} on {Taxiway}: θ={Angle:F1}°, S={BaseFt:F1} ft, D={IdealFt:F1} ft"
+    )]
+    internal static partial void HoldShortStandoffGeometry(
+        this ILogger logger,
+        StandoffPass pass,
+        RunwayIdentifier runway,
+        string taxiway,
+        double angle,
+        double baseFt,
+        double idealFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing: node {NodeId} not moved onto the {Runway} paint: the snap point is within {ThresholdFt} ft of a neighbour"
+    )]
+    internal static partial void RunwayCrossingNodeNotMovedOnto(this ILogger logger, int nodeId, RunwayIdentifier runway, double thresholdFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Runway crossing: node {NodeId} becomes the {Runway} bar on its paint ({How})")]
+    internal static partial void RunwayCrossingNodeBecomesTheBar(this ILogger logger, int nodeId, RunwayIdentifier runway, string how);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing: {Taxiway} boundary at {Runway} — hold-short node {NodeId} at ({Lat:F6}, {Lon:F6})"
+    )]
+    internal static partial void RunwayCrossingBoundaryAtHoldShort(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        int nodeId,
+        double lat,
+        double lon
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Reused node {NodeId} as hold-short for {Runway} on {Taxiway}")]
+    internal static partial void ReusedNodeAsHoldShortFor(this ILogger logger, int nodeId, RunwayIdentifier runway, string taxiway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Runway centerline edge: {From}->{To} on {Runway} ({DistFt:F0}ft)")]
+    internal static partial void RunwayCenterlineEdgeOnFt(this ILogger logger, int from, int to, RunwayIdentifier runway, double distFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Reused #{ReuseId} as centerline projection for #{BestId} on {Runway}")]
+    internal static partial void ReusedAsCenterlineProjectionForOn(this ILogger logger, int reuseId, int bestId, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Projected #{OnId} onto centerline as #{ClId} ({AlongFt:F0}ft along)")]
+    internal static partial void ProjectedOntoCenterlineAsFtAlong(this ILogger logger, int onId, int clId, double alongFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "  FindCenterline(HS#{Hs}): no taxiway edge found")]
+    internal static partial void FindCenterlineHSNoTaxiwayEdgeFound(this ILogger logger, int hs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "  FindCenterline(HS#{Hs}): walked to #{Next} via {Tw} crossTrack={Ct:F0}ft onRunway={On} (best: #{Best} at {BestCt:F0}ft)"
+    )]
+    internal static partial void FindCenterlineHSWalkedToViaCrossTrack(
+        this ILogger logger,
+        int hs,
+        int next,
+        string tw,
+        double ct,
+        bool on,
+        int best,
+        double bestCt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing: {Taxiway} at {Runway}: edge of {LengthFt:F2} ft too short"
+            + " to clear {ClearanceFt:F2} ft off both ends; fraction {Fraction:F4} kept"
+    )]
+    internal static partial void RunwayCrossingAtEdgeOfFt(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        double lengthFt,
+        double clearanceFt,
+        double fraction
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing (walker): {Taxiway} at {Runway} — the bar moved {MovedFt:F2} ft"
+            + " off far node #{FarNodeId}, which sits within {ToleranceFt:F1} ft of the paint"
+    )]
+    internal static partial void RunwayCrossingWalkerAtTheBar(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        double movedFt,
+        int farNodeId,
+        double toleranceFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing (walker): {Taxiway} boundary at {Runway} — hold-short node {NodeId} at ({Lat:F6}, {Lon:F6})"
+    )]
+    internal static partial void RunwayCrossingWalkerBoundaryAtHold(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        int nodeId,
+        double lat,
+        double lon
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Upgraded node {NodeId} to hold-short for {Runway}")]
+    internal static partial void UpgradedNodeToHoldShortFor(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Hold-short dead-end on {Taxiway} for {Runway}: both endpoints are junctions and edge is too short ({Len:F0}ft), skipping"
+    )]
+    internal static partial void HoldShortDeadEndOnFor(this ILogger logger, string taxiway, RunwayIdentifier runway, double len);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Hold-short junction clamp on {Taxiway} for {Runway}: ideal={Ideal:F0}ft reached={Reached:F0}ft, placing at dead-end backoff"
+    )]
+    internal static partial void HoldShortJunctionClampOnFor(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        double ideal,
+        double reached
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short dead-end: upgraded {Node} for {Runway} on {Taxiway} (ideal={Ideal:F0}ft, actual={Actual:F0}ft)"
+    )]
+    internal static partial void HoldShortDeadEndUpgradedFor(
+        this ILogger logger,
+        int node,
+        RunwayIdentifier runway,
+        string taxiway,
+        double ideal,
+        double actual
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short dead-end: upgraded {Node} (prev) for {Runway} on {Taxiway} (ideal={Ideal:F0}ft, actual={Actual:F0}ft)"
+    )]
+    internal static partial void HoldShortDeadEndUpgradedPrev(
+        this ILogger logger,
+        int node,
+        RunwayIdentifier runway,
+        string taxiway,
+        double ideal,
+        double actual
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short dead-end bar #{Bar} for {Runway} kept: a route out of"
+            + " junction #{Junction} passes the holding distance without a bar"
+    )]
+    internal static partial void HoldShortDeadEndBarFor(this ILogger logger, int bar, RunwayIdentifier runway, int junction);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short dead-end bar #{Bar} for {Runway} dropped: every route out of junction #{Junction} reaches a bar of the runway"
+    )]
+    internal static partial void HoldShortDeadEndBarFor2(this ILogger logger, int bar, RunwayIdentifier runway, int junction);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "  route out of junction #{Junction} ends at #{Node} ({Type}) after {Dist:F0} ft")]
+    internal static partial void RouteOutOfJunctionEndsAt(this ILogger logger, int junction, int node, GroundNodeType type, double dist);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Runway crossing: split twin edge(s) {Taxiways} of the edge between nodes {FirstId}-{SecondId} at hold-short node {NodeId}"
+    )]
+    internal static partial void RunwayCrossingSplitTwinEdgeS(this ILogger logger, string taxiways, int firstId, int secondId, int nodeId);
+}

@@ -176,14 +176,7 @@ public static class VirtualNode
         // A runway stop instead falls through to the projection below, keeping its setback behind the aircraft.
         if (clampToVirtualStart && IsVirtualNode(currentNode))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[VirtualNode] OffsetBefore: node {NodeId} offset ran {RemainingNm:F4} nm past the route's virtual start",
-                    nodeId,
-                    remaining
-                );
-            }
+            Log.VirtualNodeOffsetBeforeNodeOffsetRanNm(nodeId, remaining);
             return Create(currentNode.Position.Lat, currentNode.Position.Lon);
         }
 
@@ -195,10 +188,7 @@ public static class VirtualNode
             return Create(lat, lon);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[VirtualNode] OffsetBefore: no approach edge for node {NodeId}", nodeId);
-        }
+        Log.VirtualNodeOffsetBeforeNoApproachEdgeFor(nodeId);
         return Create(currentNode.Position.Lat, currentNode.Position.Lon);
     }
 
@@ -500,4 +490,16 @@ public enum HoldShortStopKind
     /// with its tail over the bars instead, and at the route's virtual start.
     /// </summary>
     TaxiwayJustPastRunway,
+}
+
+internal static partial class VirtualNodeLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VirtualNode] OffsetBefore: node {NodeId} offset ran {RemainingNm:F4} nm past the route's virtual start"
+    )]
+    internal static partial void VirtualNodeOffsetBeforeNodeOffsetRanNm(this ILogger logger, int nodeId, double remainingNm);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VirtualNode] OffsetBefore: no approach edge for node {NodeId}")]
+    internal static partial void VirtualNodeOffsetBeforeNoApproachEdgeFor(this ILogger logger, int nodeId);
 }

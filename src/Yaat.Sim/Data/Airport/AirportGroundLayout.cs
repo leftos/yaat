@@ -1770,16 +1770,7 @@ public sealed class AirportGroundLayout
             endpoint = (GeoMath.DistanceNm(position, first.Position) <= GeoMath.DistanceNm(position, second.Position)) ? first : second;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TaxiStart] on {Taxiway} edge {First}-{Second}, away from every node: the taxi starts at its endpoint ahead, node {NodeId}",
-                edge.TaxiwayName,
-                first.Id,
-                second.Id,
-                endpoint.Id
-            );
-        }
+        Log.TaxiStartOnEdgeAwayFromEvery(edge.TaxiwayName, first.Id, second.Id, endpoint.Id);
         return endpoint;
     }
 
@@ -1885,13 +1876,7 @@ public sealed class AirportGroundLayout
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxiStart] on fillet {Taxiway} {First}-{Second}, away from every node: the taxi starts at its end ahead, node {NodeId}",
-                arc.TaxiwayName,
-                first.Id,
-                second.Id,
-                endpoint.Id
-            );
+            Log.TaxiStartOnFilletAwayFromEvery(arc.TaxiwayName, first.Id, second.Id, endpoint.Id);
         }
         return endpoint;
     }
@@ -2208,8 +2193,7 @@ public sealed class AirportGroundLayout
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[ExitCL] Checking centerline node #{Id} at ({Lat:F6}, {Lon:F6}), pref={PrefTwy}/{PrefSide}",
+                Log.ExitCLCheckingCenterlineNodeAtPref(
                     current.Id,
                     current.Position.Lat,
                     current.Position.Lon,
@@ -2230,8 +2214,7 @@ public sealed class AirportGroundLayout
                 double exitAngle = MeasureExitAngle(result.Value.Path, result.Value.Node, result.Value.Taxiway, runwayHeading);
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[ExitCL] Found exit: twy={Twy} HS=#{HsId} angle={Angle:F0}° path=[{Path}]",
+                    Log.ExitCLFoundExitTwyHSAngle(
                         result.Value.Taxiway,
                         result.Value.Node.Id,
                         exitAngle,
@@ -2484,10 +2467,7 @@ public sealed class AirportGroundLayout
         // A named search seeds only its own taxiway's edges (SeedEdgesFromCluster): with none at the cluster there is nothing to search.
         if ((preference?.Taxiway is { } named) && !ClusterSeedTaxiways(centerlineNode).Contains(named))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExitBFS] RESULT: no {Pref} edge at centerline #{Id}'s cluster", named, centerlineNode.Id);
-            }
+            Log.ExitBFSRESULTNoEdgeAtCenterline(named, centerlineNode.Id);
 
             return null;
         }
@@ -2497,8 +2477,7 @@ public sealed class AirportGroundLayout
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] Cluster from #{CL}: [{Nodes}] pref={PrefTwy}/{PrefSide} instructed={Instructed}",
+            Log.ExitBFSClusterFromPrefInstructed(
                 centerlineNode.Id,
                 string.Join(",", clusterNodes.Select(n => n.Id)),
                 preference?.Taxiway ?? "any",
@@ -2521,17 +2500,7 @@ public sealed class AirportGroundLayout
         while (queue.Count > 0)
         {
             (GroundNode? current, string? branchTwy, List<GroundNode>? path, double totalDist, int depth) = queue.Dequeue();
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[ExitBFS] dequeue #{Id} twy={Twy} depth={Depth} dist={Dist:F4} type={Type}",
-                    current.Id,
-                    branchTwy,
-                    depth,
-                    totalDist,
-                    current.Type
-                );
-            }
+            Log.ExitBFSDequeueTwyDepthDistType(current.Id, branchTwy, depth, totalDist, current.Type);
 
             if ((current.Type == GroundNodeType.RunwayHoldShort) && !IsOtherRunwayBarLeftBehind(search, current, path))
             {
@@ -2565,15 +2534,14 @@ public sealed class AirportGroundLayout
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[ExitBFS] RESULT: no exit for centerline #{Id} pref={Pref}", centerlineNode.Id, preference?.Taxiway ?? "any");
+                Log.ExitBFSRESULTNoExitForCenterline(centerlineNode.Id, preference?.Taxiway ?? "any");
             }
             return null;
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] RESULT: centerline #{CL} → HS #{HS} via {Twy} onSide={OnSide} actualSide={Side} path=[{Path}]",
+            Log.ExitBFSRESULTCenterlineHSViaOnSide(
                 centerlineNode.Id,
                 exit.Bar.Id,
                 exit.Taxiway,
@@ -2691,13 +2659,7 @@ public sealed class AirportGroundLayout
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[ExitBFS]   skip walk #{From}→#{To}: twy {Twy} != {Branch}",
-                        at.Node.Id,
-                        edge.OtherNode(at.Node).Id,
-                        edge.TaxiwayName,
-                        at.Taxiway
-                    );
+                    Log.ExitBFSSkipWalkTwy(at.Node.Id, edge.OtherNode(at.Node).Id, edge.TaxiwayName, at.Taxiway);
                 }
                 continue;
             }
@@ -2705,10 +2667,7 @@ public sealed class AirportGroundLayout
             GroundNode next = edge.OtherNode(at.Node);
             if (!visited.Add(next.Id))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[ExitBFS]   skip walk #{From}→#{To}: already visited", at.Node.Id, next.Id);
-                }
+                Log.ExitBFSSkipWalkAlreadyVisited(at.Node.Id, next.Id);
                 continue;
             }
 
@@ -2716,14 +2675,7 @@ public sealed class AirportGroundLayout
             queue.Enqueue((next, at.Taxiway, nextPath, at.TotalDist + edge.DistanceNm, at.Depth + 1));
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[ExitBFS]   walk #{From}→#{To} via {Twy} depth={Depth} type={Type}",
-                    at.Node.Id,
-                    next.Id,
-                    at.Taxiway,
-                    at.Depth + 1,
-                    next.Type
-                );
+                Log.ExitBFSWalkViaDepthType(at.Node.Id, next.Id, at.Taxiway, at.Depth + 1, next.Type);
             }
         }
     }
@@ -2737,10 +2689,7 @@ public sealed class AirportGroundLayout
     {
         if (IsOnAnotherRunway(search, candidate.Bar))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExitBFS] HS #{Id} twy={Twy}: skip (on another runway)", candidate.Bar.Id, candidate.Taxiway);
-            }
+            Log.ExitBFSHSTwySkipOnAnother(candidate.Bar.Id, candidate.Taxiway);
             return;
         }
 
@@ -2756,9 +2705,7 @@ public sealed class AirportGroundLayout
         bool isNewBest = best.IsNewBest(onRequestedSide, score);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] HS #{Id} twy={Twy} angle={ExAngle:F0}° side={Side}: score={Score:F4} "
-                    + "(dist={Dist:F4} parking={Park:F4} anglePen={AngPen:F2} hsBonus={Hs:F2}){Result}",
+            Log.ExitBFSHSTwyAngleSideScore(
                 candidate.Bar.Id,
                 candidate.Taxiway,
                 angle.Angle,
@@ -2833,14 +2780,7 @@ public sealed class AirportGroundLayout
         bool leftBehind = barFt > fromFt;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] HS #{Id} rwy={Rwy}: {From:F0} → {Bar:F0} ft from its centerline, {Verdict}",
-                bar.Id,
-                rwyId,
-                fromFt,
-                barFt,
-                leftBehind ? "moving away, passing through" : "moving toward it"
-            );
+            Log.ExitBFSHSRwyFtFromIts(bar.Id, rwyId, fromFt, barFt, leftBehind ? "moving away, passing through" : "moving toward it");
         }
         return leftBehind;
     }
@@ -2889,29 +2829,20 @@ public sealed class AirportGroundLayout
         GroundNode bar = candidate.Bar;
         if ((search.RunwayDesignator is { } designator) && (bar.RunwayId is { } rwyId) && !rwyId.Contains(designator))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExitBFS] HS #{Id} rwy={Rwy}: skip (wrong runway)", bar.Id, rwyId);
-            }
+            Log.ExitBFSHSRwySkipWrongRunway(bar.Id, rwyId);
             return null;
         }
 
         if ((search.ExcludeHoldShortNodes is not null) && search.ExcludeHoldShortNodes.Contains(bar.Id))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExitBFS] HS #{Id}: skip (occupied)", bar.Id);
-            }
+            Log.ExitBFSHSSkipOccupied(bar.Id);
             return null;
         }
 
         // Per-end noTurnoff from the airport file.
         if ((search.ForbiddenTaxiways is not null) && search.ForbiddenTaxiways.Contains(candidate.Taxiway))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ExitBFS] HS #{Id} twy={Twy}: skip (noTurnoff)", bar.Id, candidate.Taxiway);
-            }
+            Log.ExitBFSHSTwySkipNoTurnoff(bar.Id, candidate.Taxiway);
             return null;
         }
 
@@ -2941,8 +2872,7 @@ public sealed class AirportGroundLayout
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] HS #{HS} {Rwy}: {Bar:F0} ft from centerline, inside the {Holding:F0} ft holding distance; {Verdict}",
+            Log.ExitBFSHSFtFromCenterlineInside(
                 candidate.Bar.Id,
                 runway.Designator,
                 CrossTrackFromCenterlineFt(runway.Rect, candidate.Bar),
@@ -2977,13 +2907,7 @@ public sealed class AirportGroundLayout
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[ExitBFS] {Twy} ends at #{Node} {Ft:F0} ft from the {Rwy} centerline; no free bar at the holding distance beyond it",
-                    deadEnd.Taxiway,
-                    deadEnd.Bar.Id,
-                    CrossTrackFromCenterlineFt(walk.Rect, deadEnd.Bar),
-                    walk.Designator
-                );
+                Log.ExitBFSEndsAtFtFromThe(deadEnd.Taxiway, deadEnd.Bar.Id, CrossTrackFromCenterlineFt(walk.Rect, deadEnd.Bar), walk.Designator);
             }
             return null;
         }
@@ -2991,9 +2915,7 @@ public sealed class AirportGroundLayout
         GroundNode target = continuation.Steps[^1];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExitBFS] {Twy} ends at #{From} {FromFt:F0} ft from the {Rwy} centerline; "
-                    + "continuing to HS #{Target} at {TargetFt:F0} ft via [{Steps}]",
+            Log.ExitBFSEndsAtFtFromThe2(
                 deadEnd.Taxiway,
                 deadEnd.Bar.Id,
                 CrossTrackFromCenterlineFt(walk.Rect, deadEnd.Bar),
@@ -3301,8 +3223,7 @@ public sealed class AirportGroundLayout
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ParallelXing] {Land} HS #{Near} → cross {Rwy} → HS #{Far} via {Twy} pullUp=[{Pull}] crossing=[{Cross}]",
+            Log.ParallelXingHSCrossHSViaPullUp(
                 landingRunwayDesignator,
                 nearHoldShort.Id,
                 nearRunwayId,
@@ -3593,14 +3514,7 @@ public sealed class AirportGroundLayout
                     {
                         if (Log.IsEnabled(LogLevel.Debug))
                         {
-                            Log.LogDebug(
-                                "[ExitBFS]   skip arc #{From}->{To} via {Twy}: departure {Dep:F1} diff={Diff:F1} > 95",
-                                clusterNode.Id,
-                                neighbor.Id,
-                                edge.TaxiwayName,
-                                departureBearing,
-                                bearingDiff
-                            );
+                            Log.ExitBFSSkipArcViaDepartureDiff(clusterNode.Id, neighbor.Id, edge.TaxiwayName, departureBearing, bearingDiff);
                         }
 
                         continue;
@@ -3619,14 +3533,7 @@ public sealed class AirportGroundLayout
                     {
                         if (Log.IsEnabled(LogLevel.Debug))
                         {
-                            Log.LogDebug(
-                                "[ExitBFS]   skip arc #{From}->{To} via {Twy}: arrival {Arr:F1} diff={Diff:F1} > 95",
-                                clusterNode.Id,
-                                neighbor.Id,
-                                edge.TaxiwayName,
-                                arrivalBearing,
-                                arrivalDiff
-                            );
+                            Log.ExitBFSSkipArcViaArrivalDiff(clusterNode.Id, neighbor.Id, edge.TaxiwayName, arrivalBearing, arrivalDiff);
                         }
 
                         continue;
@@ -3634,19 +3541,12 @@ public sealed class AirportGroundLayout
 
                     if (Log.IsEnabled(LogLevel.Debug))
                     {
-                        Log.LogDebug(
-                            "[ExitBFS]   seed arc #{From}->{To} via {Twy}: departure {Dep:F1} diff={Diff:F1}",
-                            clusterNode.Id,
-                            neighbor.Id,
-                            edge.TaxiwayName,
-                            departureBearing,
-                            bearingDiff
-                        );
+                        Log.ExitBFSSeedArcViaDepartureDiff(clusterNode.Id, neighbor.Id, edge.TaxiwayName, departureBearing, bearingDiff);
                     }
                 }
                 else if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("[ExitBFS]   seed edge #{From}->{To} via {Twy}", clusterNode.Id, neighbor.Id, edge.TaxiwayName);
+                    Log.ExitBFSSeedEdgeVia(clusterNode.Id, neighbor.Id, edge.TaxiwayName);
                 }
 
                 string branchName = edge is GroundArc { IsRunwayJunction: true } ja ? ja.FirstNonRunwayName() : edge.TaxiwayName;
@@ -3661,7 +3561,7 @@ public sealed class AirportGroundLayout
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[ExitBFS]   skip #{From}->{To} via {Twy}: {Reason}", clusterNode.Id, neighbor.Id, edge.TaxiwayName, reason);
+            Log.ExitBFSSkipVia(clusterNode.Id, neighbor.Id, edge.TaxiwayName, reason);
         }
     }
 
@@ -4331,11 +4231,7 @@ public sealed class AirportGroundLayout
         GroundRunway? runway = Runways.FirstOrDefault(r => centerline.MatchesRunway(r.Id.End1) || centerline.MatchesRunway(r.Id.End2));
         if ((runway is null) && UnownedCenterlineWarned.TryAdd((AirportId, node.Id), 0))
         {
-            Log.LogWarning(
-                "No layout runway owns centerline edge {Taxiway} at node #{NodeId}; its exit angle is not measured on the turn-off",
-                centerline.TaxiwayName,
-                node.Id
-            );
+            Log.NoLayoutRunwayOwnsCenterlineEdge(centerline.TaxiwayName, node.Id);
         }
 
         return runway;
@@ -5267,16 +5163,7 @@ public sealed class AirportGroundLayout
 
             if (IsClearStartLeg(position, candidate, taxiEdges) && (StartBlocker(candidate, position, traffic, obstacles) is null))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[TaxiStart] {Callsign}: node {Usual} is blocked by {Blocker}; starting at node {Start} instead",
-                        traffic.Callsign,
-                        usual.Id,
-                        blocker,
-                        candidate.Id
-                    );
-                }
+                Log.TaxiStartNodeIsBlockedByStarting(traffic.Callsign, usual.Id, blocker, candidate.Id);
                 clearCount++;
                 yield return (candidate, null);
             }
@@ -5284,13 +5171,7 @@ public sealed class AirportGroundLayout
 
         if ((clearCount == 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxiStart] {Callsign}: node {Usual} is blocked by {Blocker} and no node within {SearchFt:F0} ft is clear; keeping it",
-                traffic.Callsign,
-                usual.Id,
-                blocker,
-                OccupiedStandStartSearchFt
-            );
+            Log.TaxiStartNodeIsBlockedByAnd(traffic.Callsign, usual.Id, blocker, OccupiedStandStartSearchFt);
         }
 
         yield return (usual, blocker);
@@ -5493,4 +5374,184 @@ public sealed class AirportGroundLayout
 
     public GroundNode? FindExitByTaxiway(LatLon position, string taxiwayName, double maxSearchNm = 1.0) =>
         FindExitByTaxiway(position.Lat, position.Lon, taxiwayName, maxSearchNm);
+}
+
+internal static partial class AirportGroundLayoutLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiStart] on {Taxiway} edge {First}-{Second}, away from every node: the taxi starts at its endpoint ahead, node {NodeId}"
+    )]
+    internal static partial void TaxiStartOnEdgeAwayFromEvery(this ILogger logger, string taxiway, int first, int second, int nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiStart] on fillet {Taxiway} {First}-{Second}, away from every node: the taxi starts at its end ahead, node {NodeId}"
+    )]
+    internal static partial void TaxiStartOnFilletAwayFromEvery(this ILogger logger, string taxiway, int first, int second, int nodeId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitCL] Checking centerline node #{Id} at ({Lat:F6}, {Lon:F6}), pref={PrefTwy}/{PrefSide}")]
+    internal static partial void ExitCLCheckingCenterlineNodeAtPref(
+        this ILogger logger,
+        int id,
+        double lat,
+        double lon,
+        string prefTwy,
+        string prefSide
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitCL] Found exit: twy={Twy} HS=#{HsId} angle={Angle:F0}° path=[{Path}]")]
+    internal static partial void ExitCLFoundExitTwyHSAngle(this ILogger logger, string twy, int hsId, double angle, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] RESULT: no {Pref} edge at centerline #{Id}'s cluster")]
+    internal static partial void ExitBFSRESULTNoEdgeAtCenterline(this ILogger logger, string pref, int id);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] Cluster from #{CL}: [{Nodes}] pref={PrefTwy}/{PrefSide} instructed={Instructed}")]
+    internal static partial void ExitBFSClusterFromPrefInstructed(
+        this ILogger logger,
+        int cL,
+        string nodes,
+        string prefTwy,
+        string prefSide,
+        bool instructed
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] dequeue #{Id} twy={Twy} depth={Depth} dist={Dist:F4} type={Type}")]
+    internal static partial void ExitBFSDequeueTwyDepthDistType(this ILogger logger, int id, string twy, int depth, double dist, GroundNodeType type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] RESULT: no exit for centerline #{Id} pref={Pref}")]
+    internal static partial void ExitBFSRESULTNoExitForCenterline(this ILogger logger, int id, string pref);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitBFS] RESULT: centerline #{CL} → HS #{HS} via {Twy} onSide={OnSide} actualSide={Side} path=[{Path}]"
+    )]
+    internal static partial void ExitBFSRESULTCenterlineHSViaOnSide(
+        this ILogger logger,
+        int cL,
+        int hS,
+        string twy,
+        bool onSide,
+        ExitSide side,
+        string path
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   skip walk #{From}→#{To}: twy {Twy} != {Branch}")]
+    internal static partial void ExitBFSSkipWalkTwy(this ILogger logger, int from, int to, string twy, string branch);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   skip walk #{From}→#{To}: already visited")]
+    internal static partial void ExitBFSSkipWalkAlreadyVisited(this ILogger logger, int from, int to);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   walk #{From}→#{To} via {Twy} depth={Depth} type={Type}")]
+    internal static partial void ExitBFSWalkViaDepthType(this ILogger logger, int from, int to, string twy, int depth, GroundNodeType type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] HS #{Id} twy={Twy}: skip (on another runway)")]
+    internal static partial void ExitBFSHSTwySkipOnAnother(this ILogger logger, int id, string twy);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitBFS] HS #{Id} twy={Twy} angle={ExAngle:F0}° side={Side}: score={Score:F4} "
+            + "(dist={Dist:F4} parking={Park:F4} anglePen={AngPen:F2} hsBonus={Hs:F2}){Result}"
+    )]
+    internal static partial void ExitBFSHSTwyAngleSideScore(
+        this ILogger logger,
+        int id,
+        string twy,
+        double exAngle,
+        string side,
+        double score,
+        double dist,
+        double park,
+        double angPen,
+        double hs,
+        string result
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] HS #{Id} rwy={Rwy}: {From:F0} → {Bar:F0} ft from its centerline, {Verdict}")]
+    internal static partial void ExitBFSHSRwyFtFromIts(this ILogger logger, int id, RunwayIdentifier rwy, double from, double bar, string verdict);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] HS #{Id} rwy={Rwy}: skip (wrong runway)")]
+    internal static partial void ExitBFSHSRwySkipWrongRunway(this ILogger logger, int id, RunwayIdentifier rwy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] HS #{Id}: skip (occupied)")]
+    internal static partial void ExitBFSHSSkipOccupied(this ILogger logger, int id);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS] HS #{Id} twy={Twy}: skip (noTurnoff)")]
+    internal static partial void ExitBFSHSTwySkipNoTurnoff(this ILogger logger, int id, string twy);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitBFS] HS #{HS} {Rwy}: {Bar:F0} ft from centerline, inside the {Holding:F0} ft holding distance; {Verdict}"
+    )]
+    internal static partial void ExitBFSHSFtFromCenterlineInside(this ILogger logger, int hS, string rwy, double bar, double holding, string verdict);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitBFS] {Twy} ends at #{Node} {Ft:F0} ft from the {Rwy} centerline; no free bar at the holding distance beyond it"
+    )]
+    internal static partial void ExitBFSEndsAtFtFromThe(this ILogger logger, string twy, int node, double ft, string rwy);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitBFS] {Twy} ends at #{From} {FromFt:F0} ft from the {Rwy} centerline; "
+            + "continuing to HS #{Target} at {TargetFt:F0} ft via [{Steps}]"
+    )]
+    internal static partial void ExitBFSEndsAtFtFromThe2(
+        this ILogger logger,
+        string twy,
+        int from,
+        double fromFt,
+        string rwy,
+        int target,
+        double targetFt,
+        string steps
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ParallelXing] {Land} HS #{Near} → cross {Rwy} → HS #{Far} via {Twy} pullUp=[{Pull}] crossing=[{Cross}]"
+    )]
+    internal static partial void ParallelXingHSCrossHSViaPullUp(
+        this ILogger logger,
+        string land,
+        int near,
+        RunwayIdentifier rwy,
+        int far,
+        string twy,
+        string pull,
+        string cross
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   skip arc #{From}->{To} via {Twy}: departure {Dep:F1} diff={Diff:F1} > 95")]
+    internal static partial void ExitBFSSkipArcViaDepartureDiff(this ILogger logger, int from, int to, string twy, double dep, double diff);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   skip arc #{From}->{To} via {Twy}: arrival {Arr:F1} diff={Diff:F1} > 95")]
+    internal static partial void ExitBFSSkipArcViaArrivalDiff(this ILogger logger, int from, int to, string twy, double arr, double diff);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   seed arc #{From}->{To} via {Twy}: departure {Dep:F1} diff={Diff:F1}")]
+    internal static partial void ExitBFSSeedArcViaDepartureDiff(this ILogger logger, int from, int to, string twy, double dep, double diff);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   seed edge #{From}->{To} via {Twy}")]
+    internal static partial void ExitBFSSeedEdgeVia(this ILogger logger, int from, int to, string twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExitBFS]   skip #{From}->{To} via {Twy}: {Reason}")]
+    internal static partial void ExitBFSSkipVia(this ILogger logger, int from, int to, string twy, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "No layout runway owns centerline edge {Taxiway} at node #{NodeId}; its exit angle is not measured on the turn-off"
+    )]
+    internal static partial void NoLayoutRunwayOwnsCenterlineEdge(this ILogger logger, string taxiway, int nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiStart] {Callsign}: node {Usual} is blocked by {Blocker}; starting at node {Start} instead"
+    )]
+    internal static partial void TaxiStartNodeIsBlockedByStarting(this ILogger logger, string callsign, int usual, string blocker, int start);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiStart] {Callsign}: node {Usual} is blocked by {Blocker} and no node within {SearchFt:F0} ft is clear; keeping it"
+    )]
+    internal static partial void TaxiStartNodeIsBlockedByAnd(this ILogger logger, string callsign, int usual, string blocker, double searchFt);
 }

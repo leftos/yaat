@@ -141,12 +141,7 @@ public static class PushTargetLiveCheck
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Stand} {Command}: {Neighbour} already touches the aircraft",
-                    StandOf(request),
-                    target.Command,
-                    overlap.NeighbourCallsign
-                );
+                Log.AlreadyTouchesTheAircraft(StandOf(request), target.Command, overlap.NeighbourCallsign);
             }
             return PushTargetLiveVerdict.Blocked(overlap.NeighbourCallsign);
         }
@@ -190,12 +185,7 @@ public static class PushTargetLiveCheck
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Stand} {Command}: {Type} does not fly the stored moves to completion; unflyable",
-                    StandOf(request),
-                    target.Command,
-                    request.Actual.TypeCode
-                );
+                Log.DoesNotFlyTheStoredMoves(StandOf(request), target.Command, request.Actual.TypeCode);
             }
             return null;
         }
@@ -213,13 +203,7 @@ public static class PushTargetLiveCheck
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Stand} {Command}: {Type} ends {DriftFt:F1} ft from the stored end, over half its length; unflyable",
-                StandOf(request),
-                target.Command,
-                request.Actual.TypeCode,
-                driftFt
-            );
+            Log.EndsFtFromTheStoredEnd(StandOf(request), target.Command, request.Actual.TypeCode, driftFt);
         }
         return null;
     }
@@ -268,7 +252,7 @@ public static class PushTargetLiveCheck
         TugPlan? plan = TugMovePlanner.Plan(request.Layout, live, out string refusal);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Stand} {Command}: planned past {Neighbour}: {Answer}", StandOf(request), target.Command, blocker.Describe(), refusal);
+            Log.PlannedPast(StandOf(request), target.Command, blocker.Describe(), refusal);
         }
 
         if (plan is null)
@@ -371,8 +355,7 @@ public static class PushTargetLiveCheck
 
         if ((first is not null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Stand} {Command}: blocked by {Neighbour} {AlongFt:F1} ft along the path; closest {ClosestFt:F1} ft",
+            Log.BlockedByFtAlongThePath(
                 StandOf(request),
                 target.Command,
                 first.Describe(),
@@ -387,4 +370,35 @@ public static class PushTargetLiveCheck
     private static PushbackPose StartOf(PushTargetLiveCheckRequest request) => new(request.Subject.Position, request.Subject.TrueHeadingDeg);
 
     private static string StandOf(PushTargetLiveCheckRequest request) => request.Subject.StandName ?? "(no stand)";
+}
+
+internal static partial class PushTargetLiveCheckLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Stand} {Command}: {Neighbour} already touches the aircraft")]
+    internal static partial void AlreadyTouchesTheAircraft(this ILogger logger, string stand, string command, string neighbour);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Stand} {Command}: {Type} does not fly the stored moves to completion; unflyable")]
+    internal static partial void DoesNotFlyTheStoredMoves(this ILogger logger, string stand, string command, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Stand} {Command}: {Type} ends {DriftFt:F1} ft from the stored end, over half its length; unflyable"
+    )]
+    internal static partial void EndsFtFromTheStoredEnd(this ILogger logger, string stand, string command, string type, double driftFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Stand} {Command}: planned past {Neighbour}: {Answer}")]
+    internal static partial void PlannedPast(this ILogger logger, string stand, string command, string neighbour, string answer);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Stand} {Command}: blocked by {Neighbour} {AlongFt:F1} ft along the path; closest {ClosestFt:F1} ft"
+    )]
+    internal static partial void BlockedByFtAlongThePath(
+        this ILogger logger,
+        string stand,
+        string command,
+        string neighbour,
+        double alongFt,
+        double closestFt
+    );
 }

@@ -160,11 +160,7 @@ public static class StandDepartures
         ArgumentNullException.ThrowIfNull(sidecars);
         foreach (StandDepartureArea area in sidecars.GetStandDepartureAreas(layout.AirportId).Where(a => CenterlineOf(layout, a) is null))
         {
-            Log.LogWarning(
-                "Stand-departure area rule for runway {Runway} at {Airport} names no runway end on the layout",
-                area.Runway,
-                layout.AirportId
-            );
+            Log.StandDepartureAreaRuleForRunway(area.Runway, layout.AirportId);
         }
 
         foreach (string name in sidecars.GetStandDepartureOverrides(layout.AirportId).Keys.Order(StringComparer.Ordinal))
@@ -174,17 +170,30 @@ public static class StandDepartures
             );
             if (count == 0)
             {
-                Log.LogWarning("Stand-departure override for {Stand} at {Airport} names no stand on the layout", name, layout.AirportId);
+                Log.StandDepartureOverrideForAtNames(name, layout.AirportId);
             }
             else if (count > 1)
             {
-                Log.LogWarning(
-                    "Stand-departure override for {Stand} at {Airport} applies to all {Count} stands of that name",
-                    name,
-                    layout.AirportId,
-                    count
-                );
+                Log.StandDepartureOverrideForAtApplies(name, layout.AirportId, count);
             }
         }
     }
+}
+
+internal static partial class StandDepartureLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Stand-departure area rule for runway {Runway} at {Airport} names no runway end on the layout"
+    )]
+    internal static partial void StandDepartureAreaRuleForRunway(this ILogger logger, string runway, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stand-departure override for {Stand} at {Airport} names no stand on the layout")]
+    internal static partial void StandDepartureOverrideForAtNames(this ILogger logger, string stand, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Stand-departure override for {Stand} at {Airport} applies to all {Count} stands of that name"
+    )]
+    internal static partial void StandDepartureOverrideForAtApplies(this ILogger logger, string stand, string airport, int count);
 }

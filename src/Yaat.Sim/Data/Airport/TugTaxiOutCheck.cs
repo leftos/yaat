@@ -63,10 +63,7 @@ internal static class TugTaxiOutCheck
 
         if (UsableTurn(query, end, out string reason) is not { } flown)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Taxi out from stand {Stand}: {Reason}; judging the first turn onto the taxilane either way", query.StandName, reason);
-            }
+            Log.TaxiOutFromStandJudgingThe(query.StandName, reason);
 
             return EitherWayBlocker(query.Layout, end, query.Footprint, parked);
         }
@@ -131,16 +128,24 @@ internal static class TugTaxiOutCheck
         TugParkedNeighbour? blocker = arcs.OfType<PathPrimitiveSlowTurn>()
             .Select(arc => FirstOnArc(arc, frame, moverSize, parked))
             .FirstOrDefault(b => b is not null);
+        LogFlownBlocker(query, end, flown, blocker);
+        return blocker;
+    }
+
+    private static (string Taxiway, string Lane) UsualLogText(TaxiOutQuery query) =>
+        (query.Usual?.Taxiway ?? "(null)", query.Usual?.Lane ?? "(null)");
+
+    private static void LogFlownBlocker(TaxiOutQuery query, PushbackPose end, FlownFirstTurn flown, TugParkedNeighbour? blocker)
+    {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Taxi out from {Lat:F6},{Lon:F6} nose {NoseDeg:F0} toward {Taxiway} along {Lane}: "
-                    + "flown {Sense} turn r={RadiusFt:F0}ft sweep {SweepDeg:F0}{Reversal}: {Result}",
+            (string taxiway, string lane) = UsualLogText(query);
+            Log.TaxiOutFromNoseTowardAlong(
                 end.Position.Lat,
                 end.Position.Lon,
                 end.NoseTrueDeg,
-                query.Usual?.Taxiway,
-                query.Usual?.Lane,
+                taxiway,
+                lane,
                 Sense(flown.Turn),
                 flown.Turn?.RadiusFt ?? 0.0,
                 flown.Turn?.SweepDeg ?? 0.0,
@@ -148,8 +153,6 @@ internal static class TugTaxiOutCheck
                 blocker is null ? "clears" : $"blocked by {blocker.Describe()}"
             );
         }
-
-        return blocker;
     }
 
     /// <summary>A turn's side as the debug log names it: left, right, or no when none is laid.</summary>
@@ -187,8 +190,7 @@ internal static class TugTaxiOutCheck
             TugParkedNeighbour? blocker = FirstInTurn(end, travelDeg, footprint, parked);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Taxi out from {Lat:F6},{Lon:F6} nose {NoseDeg:F0} onto {Lane} toward {TravelDeg:F0}: {Result}",
+                Log.TaxiOutFromNoseOntoToward(
                     end.Position.Lat,
                     end.Position.Lon,
                     end.NoseTrueDeg,
@@ -254,10 +256,7 @@ internal static class TugTaxiOutCheck
         );
         if (route is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Taxi out route from node {Node} via {Taxiway} does not resolve: {Failure}", startNode.Id, usual.Taxiway, failure);
-            }
+            Log.TaxiOutRouteFromNodeVia(startNode.Id, usual.Taxiway, failure);
 
             return null;
         }
@@ -377,4 +376,44 @@ internal static class TugTaxiOutCheck
         );
         return clearanceFt < GroundOutlineSweep.FloorFt(bufferFt, bufferFt);
     }
+}
+
+internal static partial class TugTaxiOutCheckLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Taxi out from stand {Stand}: {Reason}; judging the first turn onto the taxilane either way")]
+    internal static partial void TaxiOutFromStandJudgingThe(this ILogger logger, string? stand, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Taxi out from {Lat:F6},{Lon:F6} nose {NoseDeg:F0} onto {Lane} toward {TravelDeg:F0}: {Result}")]
+    internal static partial void TaxiOutFromNoseOntoToward(
+        this ILogger logger,
+        double lat,
+        double lon,
+        double noseDeg,
+        string lane,
+        double travelDeg,
+        string result
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Taxi out route from node {Node} via {Taxiway} does not resolve: {Failure}")]
+    internal static partial void TaxiOutRouteFromNodeVia(this ILogger logger, int node, string taxiway, PathfindingFailure? failure);
+
+    // Ten placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Taxi out from {Lat:F6},{Lon:F6} nose {NoseDeg:F0} toward {Taxiway} along {Lane}: "
+            + "flown {Sense} turn r={RadiusFt:F0}ft sweep {SweepDeg:F0}{Reversal}: {Result}"
+    )]
+    internal static partial void TaxiOutFromNoseTowardAlong(
+        this ILogger logger,
+        double lat,
+        double lon,
+        double noseDeg,
+        string taxiway,
+        string lane,
+        string sense,
+        double radiusFt,
+        double sweepDeg,
+        string reversal,
+        string result
+    );
 }

@@ -60,12 +60,7 @@ public static class GroundSpawnSnap
         AirportGroundLayout.NearestTaxiEdge? nearest = layout.FindNearestTaxiEdge(aircraft.Position);
         if (nearest is null)
         {
-            Log.LogWarning(
-                "{Callsign}: no taxi edge found near spawn ({Lat:F6}, {Lon:F6}) — leaving pose unchanged",
-                aircraft.Callsign,
-                aircraft.Position.Lat,
-                aircraft.Position.Lon
-            );
+            Log.NoTaxiEdgeFoundNearSpawn(aircraft.Callsign, aircraft.Position.Lat, aircraft.Position.Lon);
             return null;
         }
 
@@ -73,8 +68,7 @@ public static class GroundSpawnSnap
         double distFt = result.DistNm * GeoMath.FeetPerNm;
         if (distFt > MaxSnapDistanceFt)
         {
-            Log.LogWarning(
-                "{Callsign}: spawn at ({Lat:F6}, {Lon:F6}) is {DistFt:F0} ft from nearest taxi edge ({Taxiway}) — beyond {Max:F0} ft threshold; leaving pose unchanged",
+            Log.SpawnAtIsFtFromNearest(
                 aircraft.Callsign,
                 aircraft.Position.Lat,
                 aircraft.Position.Lon,
@@ -98,9 +92,7 @@ public static class GroundSpawnSnap
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "{Callsign}: snapping spawn ({OrigLat:F6}, {OrigLon:F6}) hdg {OrigHdg:F0}° → edge {Taxiway} "
-                    + "at ({FootLat:F6}, {FootLon:F6}) hdg {NewHdg:F0}° (snap {DistFt:F0} ft, rotate {RotDeg:F0}°)",
+            Log.SnappingSpawnHdgEdgeAtHdg(
                 aircraft.Callsign,
                 aircraft.Position.Lat,
                 aircraft.Position.Lon,
@@ -140,18 +132,7 @@ public static class GroundSpawnSnap
         double rampFt = NearestRampEdgeFt(layout, preSnapPosition);
         if ((standFt < taxiwayFt) || (rampFt < taxiwayFt))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[GroundSnap] spawn at ({Lat:F6},{Lon:F6}) is not on {Taxiway} ({TaxiwayFt:F0} ft): stand {StandFt:F0} ft, ramp {RampFt:F0} ft",
-                    preSnapPosition.Lat,
-                    preSnapPosition.Lon,
-                    name,
-                    taxiwayFt,
-                    standFt,
-                    rampFt
-                );
-            }
+            Log.GroundSnapSpawnAtIsNotOn(preSnapPosition.Lat, preSnapPosition.Lon, name, taxiwayFt, standFt, rampFt);
             return null;
         }
 
@@ -189,4 +170,58 @@ public static class GroundSpawnSnap
 
         return best;
     }
+}
+
+internal static partial class GroundSpawnSnapLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: no taxi edge found near spawn ({Lat:F6}, {Lon:F6}) — leaving pose unchanged")]
+    internal static partial void NoTaxiEdgeFoundNearSpawn(this ILogger logger, string callsign, double lat, double lon);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: spawn at ({Lat:F6}, {Lon:F6}) is {DistFt:F0} ft from nearest taxi edge ({Taxiway}) — beyond {Max:F0} ft threshold; "
+            + "leaving pose unchanged"
+    )]
+    internal static partial void SpawnAtIsFtFromNearest(
+        this ILogger logger,
+        string callsign,
+        double lat,
+        double lon,
+        double distFt,
+        string taxiway,
+        double max
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "{Callsign}: snapping spawn ({OrigLat:F6}, {OrigLon:F6}) hdg {OrigHdg:F0}° → edge {Taxiway} "
+            + "at ({FootLat:F6}, {FootLon:F6}) hdg {NewHdg:F0}° (snap {DistFt:F0} ft, rotate {RotDeg:F0}°)"
+    )]
+    internal static partial void SnappingSpawnHdgEdgeAtHdg(
+        this ILogger logger,
+        string callsign,
+        double origLat,
+        double origLon,
+        double origHdg,
+        string taxiway,
+        double footLat,
+        double footLon,
+        double newHdg,
+        double distFt,
+        double rotDeg
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[GroundSnap] spawn at ({Lat:F6},{Lon:F6}) is not on {Taxiway} ({TaxiwayFt:F0} ft): stand {StandFt:F0} ft, ramp {RampFt:F0} ft"
+    )]
+    internal static partial void GroundSnapSpawnAtIsNotOn(
+        this ILogger logger,
+        double lat,
+        double lon,
+        string taxiway,
+        double taxiwayFt,
+        double standFt,
+        double rampFt
+    );
 }

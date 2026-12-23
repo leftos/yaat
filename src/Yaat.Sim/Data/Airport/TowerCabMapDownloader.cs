@@ -48,12 +48,7 @@ public sealed class TowerCabMapDownloader : IDisposable
         if (string.IsNullOrEmpty(baseUrl))
         {
             string? cached = File.Exists(cachePath) ? await File.ReadAllTextAsync(cachePath, cancellationToken) : null;
-            Log.LogWarning(
-                "No vNAS video map base URL; {CacheState} for tower cab map {ArtccId}/{VideoMapId}",
-                cached is null ? "nothing is cached" : "serving the cached copy",
-                artccId,
-                videoMapId
-            );
+            Log.NoVNASVideoMapBaseURL(cached is null ? "nothing is cached" : "serving the cached copy", artccId, videoMapId);
 
             return new HttpCacheResult(cached, NotFound: false, RefreshFailed: true);
         }
@@ -77,4 +72,10 @@ public sealed class TowerCabMapDownloader : IDisposable
             _http.Dispose();
         }
     }
+}
+
+internal static partial class TowerCabMapDownloaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No vNAS video map base URL; {CacheState} for tower cab map {ArtccId}/{VideoMapId}")]
+    internal static partial void NoVNASVideoMapBaseURL(this ILogger logger, string cacheState, string artccId, string videoMapId);
 }

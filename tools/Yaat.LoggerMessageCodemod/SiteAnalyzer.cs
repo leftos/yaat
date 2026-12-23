@@ -145,6 +145,12 @@ internal static class SiteAnalyzer
             return SiteResult.Skip($"{holes.Count} placeholders with a nullable or collection argument (the generator formats them differently)");
         }
 
+        // A dynamic-level method always formats through the generator's own struct, whatever its placeholder count.
+        if ((shape.LevelIndex is not null) && anyNullOrCollection)
+        {
+            return SiteResult.Skip("dynamic level with a nullable or collection argument (the generator formats them differently)");
+        }
+
         return Finish(invocation, model, position, template, (shape, arguments));
     }
 

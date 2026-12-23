@@ -70,17 +70,13 @@ public static class AdwResolver
             GroundRunway? runway = layout.FindRunway(window.ArrivalRunway);
             if (runway is null)
             {
-                Log.LogWarning("{Airport}: ADW arrival runway {Runway} is not in the layout, skipping", layout.AirportId, window.ArrivalRunway);
+                Log.ADWArrivalRunwayIsNotIn(layout.AirportId, window.ArrivalRunway);
                 continue;
             }
 
             if (runway.LandingThresholdForEnd(window.ArrivalRunway) is not { } landing)
             {
-                Log.LogWarning(
-                    "{Airport}: ADW arrival runway {Runway} has no usable threshold geometry, skipping",
-                    layout.AirportId,
-                    window.ArrivalRunway
-                );
+                Log.ADWArrivalRunwayHasNoUsable(layout.AirportId, window.ArrivalRunway);
                 continue;
             }
 
@@ -88,12 +84,7 @@ public static class AdwResolver
             // the marks correctly — but they would carry the name of a runway the airport does not have.
             if (layout.FindRunway(window.DepartureRunway) is null)
             {
-                Log.LogWarning(
-                    "{Airport}: ADW departure runway {Runway} is not in the layout; drawing the {Arrival} window anyway",
-                    layout.AirportId,
-                    window.DepartureRunway,
-                    window.ArrivalRunway
-                );
+                Log.ADWDepartureRunwayIsNotIn(layout.AirportId, window.DepartureRunway, window.ArrivalRunway);
             }
 
             marks.Add(BuildMark(window, AdwMarkKind.Outer, window.OuterNm, landing, OuterMarkHalfLengthFt / GeoMath.FeetPerNm));
@@ -124,4 +115,19 @@ public static class AdwResolver
 
         return new AdwMark(window.ArrivalRunway, window.DepartureRunway, kind, new LatLon(aLat, aLon), new LatLon(bLat, bLon));
     }
+}
+
+internal static partial class AdwResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Airport}: ADW arrival runway {Runway} is not in the layout, skipping")]
+    internal static partial void ADWArrivalRunwayIsNotIn(this ILogger logger, string airport, string runway);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Airport}: ADW arrival runway {Runway} has no usable threshold geometry, skipping")]
+    internal static partial void ADWArrivalRunwayHasNoUsable(this ILogger logger, string airport, string runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: ADW departure runway {Runway} is not in the layout; drawing the {Arrival} window anyway"
+    )]
+    internal static partial void ADWDepartureRunwayIsNotIn(this ILogger logger, string airport, string runway, string arrival);
 }

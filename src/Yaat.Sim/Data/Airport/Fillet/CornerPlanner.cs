@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport.Pathfinding;
 
@@ -259,14 +260,13 @@ internal static class CornerPlanner
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Pinned tangents {What} at J{Junction} arms {A}/{B}: {PinA}/{PinB} ft ({Detail})",
+            Log.PinnedTangentsAtJArmsFt(
                 what,
                 corner.JunctionNodeId,
                 corner.ArmIdA,
                 corner.ArmIdB,
-                pinA,
-                pinB,
+                pinA?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                pinB?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                 detail
             );
         }
@@ -387,4 +387,20 @@ internal static class CornerPlanner
             armB.IntersectionCapFt
         );
     }
+}
+
+internal static partial class CornerPlannerLog
+{
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null pins come pre-formatted.
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pinned tangents {What} at J{Junction} arms {A}/{B}: {PinA}/{PinB} ft ({Detail})")]
+    internal static partial void PinnedTangentsAtJArmsFt(
+        this ILogger logger,
+        string what,
+        int junction,
+        int a,
+        int b,
+        string pinA,
+        string pinB,
+        string detail
+    );
 }

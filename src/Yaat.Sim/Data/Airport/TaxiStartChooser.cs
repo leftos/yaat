@@ -56,17 +56,15 @@ public static class TaxiStartChooser
     }
 
     /// <summary>Logs at Debug that the start <paramref name="skipped"/> routes nowhere and <paramref name="next"/> is tried.</summary>
-    private static void LogSkipped(string? callsign, (GroundNode Node, string Reason) skipped, GroundNode next)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TaxiStart] {Callsign}: start node {Node} cannot reach the route ({Reason}); trying node {Next}",
-                callsign,
-                skipped.Node.Id,
-                skipped.Reason,
-                next.Id
-            );
-        }
-    }
+    private static void LogSkipped(string? callsign, (GroundNode Node, string Reason) skipped, GroundNode next) =>
+        Log.TaxiStartStartNodeCannotReachThe(callsign, skipped.Node.Id, skipped.Reason, next.Id);
+}
+
+internal static partial class TaxiStartChooserLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiStart] {Callsign}: start node {Node} cannot reach the route ({Reason}); trying node {Next}"
+    )]
+    internal static partial void TaxiStartStartNodeCannotReachThe(this ILogger logger, string? callsign, int node, string reason, int next);
 }

@@ -291,7 +291,7 @@ public static partial class GeoJsonParser
                         runways.Add(ParseRunway(props, geom));
                         break;
                     default:
-                        Log.LogWarning("Unknown GeoJSON feature type: {Type}", type);
+                        Log.UnknownGeoJSONFeatureType(type);
                         issues.Add(
                             new GroundMapIssue(
                                 GroundMapIssueKind.UnknownFeatureType,
@@ -307,7 +307,7 @@ public static partial class GeoJsonParser
             catch (InvalidOperationException ex)
             {
                 string? name = TryReadNameText(props, "name");
-                Log.LogWarning("Skipping malformed {Type} feature '{Name}' in {Airport}: {Message}", type, name ?? "?", airportId, ex.Message);
+                Log.SkippingMalformedFeatureIn(type, name ?? "?", airportId, ex.Message);
                 issues.Add(new GroundMapIssue(GroundMapIssueKind.MalformedFeature, index, type, name, ex.Message));
                 skipped++;
             }
@@ -315,7 +315,7 @@ public static partial class GeoJsonParser
 
         if (skipped > 0)
         {
-            Log.LogWarning("Skipped {Count} malformed feature(s) in {Airport}", skipped, airportId);
+            Log.SkippedMalformedFeatureSIn(skipped, airportId);
         }
 
         return (parkings, helipads, spots, taxiways, runways);
@@ -475,18 +475,7 @@ public static partial class GeoJsonParser
         // Step 9: with every node in its final place, mark each runway bar as its runway's hold line or a short fallback bar
         RunwayCrossingDetector.MarkShortBars(layout, snappedBars.Select(snapped => snapped.Bar.Id).ToHashSet());
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Parsed airport {Id}: {NodeCount} nodes, {EdgeCount} edges, {ArcCount} arcs, {ParkingCount} parking, {HelipadCount} helipads",
-                airportId,
-                layout.Nodes.Count,
-                layout.Edges.Count,
-                layout.Arcs.Count,
-                parkings.Count,
-                helipads.Count
-            );
-        }
+        Log.ParsedAirportNodesEdgesArcsParking(airportId, layout.Nodes.Count, layout.Edges.Count, layout.Arcs.Count, parkings.Count, helipads.Count);
 
         return (layout, filletStats);
     }
@@ -540,27 +529,14 @@ public static partial class GeoJsonParser
         }
         else
         {
-            Log.LogWarning(
-                "{Airport}: stand {Stand} has no heading and no usable foot on an eligible taxiway edge; heading left at 0",
-                airportId,
-                node.Name
-            );
+            Log.StandHasNoHeadingAndNo(airportId, node.Name);
             node.SetTrueHeading(new TrueHeading(0));
             return;
         }
 
         var heading = new TrueHeading(Math.Round(GeoMath.BearingTo(foot, node.Position)));
         node.SetTrueHeading(heading);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Airport}: stand {Stand} has no heading; derived {Degrees} deg from its {Source}",
-                airportId,
-                node.Name,
-                heading.Degrees,
-                source
-            );
-        }
+        Log.StandHasNoHeadingDerivedDeg(airportId, node.Name, heading.Degrees, source);
     }
 
     /// <summary>Whether a foot a derived heading could read lies at least <see cref="UsableFootFt"/> from the stand.</summary>
@@ -598,8 +574,7 @@ public static partial class GeoJsonParser
                 continue;
             }
 
-            Log.LogWarning(
-                "{Airport}: sidecar standLeadIns entry for stand {Stand} (taxiway {Taxiway}) {Problem}; ignored",
+            Log.SidecarStandLeadInsEntryForStandTaxiway(
                 airportId,
                 leadIn.Stand,
                 leadIn.Taxiway,
@@ -628,26 +603,14 @@ public static partial class GeoJsonParser
             .MinBy(n => GeoMath.DistanceNm(n.Position, leadIn.Point));
         if ((vertex is null) || (GeoMath.DistanceNm(vertex.Position, leadIn.Point) > ParkingConnectMaxNm))
         {
-            Log.LogWarning(
-                "{Airport}: sidecar standLeadIns entry for stand {Stand} finds no vertex of taxiway {Taxiway} within {MaxNm} nm; ignored",
-                airportId,
-                leadIn.Stand,
-                leadIn.Taxiway,
-                ParkingConnectMaxNm
-            );
+            Log.SidecarStandLeadInsEntryForStandFinds(airportId, leadIn.Stand, leadIn.Taxiway, ParkingConnectMaxNm);
             return null;
         }
 
         double connectorNm = GeoMath.DistanceNm(stand.Position, vertex.Position);
         if (connectorNm < GeometricAdmissibility.NoOpEdgeThresholdNm)
         {
-            Log.LogWarning(
-                "{Airport}: sidecar standLeadIns entry for stand {Stand} joins {Taxiway} at node {VertexId}, on the stand; ignored",
-                airportId,
-                leadIn.Stand,
-                leadIn.Taxiway,
-                vertex.Id
-            );
+            Log.SidecarStandLeadInsEntryForStandJoins(airportId, leadIn.Stand, leadIn.Taxiway, vertex.Id);
             return null;
         }
 
@@ -894,15 +857,7 @@ public static partial class GeoJsonParser
         double connectorNm = GeoMath.DistanceNm(node.Position, endpoint.Position);
         if (connectorNm < GeometricAdmissibility.NoOpEdgeThresholdNm)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Skipping zero-distance parking connector for {Name} (node {Id}): coincident with taxiway vertex {VertexId}",
-                    node.Name,
-                    node.Id,
-                    endpoint.Id
-                );
-            }
+            Log.SkippingZeroDistanceParkingConnectorFor(node.Name, node.Id, endpoint.Id);
             return null;
         }
 
@@ -1203,4 +1158,81 @@ public static partial class GeoJsonParser
         public IReadOnlyDictionary<string, double> ThresholdDisplacementFtByEnd { get; init; } =
             ThresholdDisplacementFtByEnd ?? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
     }
+}
+
+internal static partial class GeoJsonParserLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unknown GeoJSON feature type: {Type}")]
+    internal static partial void UnknownGeoJSONFeatureType(this ILogger logger, string type);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping malformed {Type} feature '{Name}' in {Airport}: {Message}")]
+    internal static partial void SkippingMalformedFeatureIn(this ILogger logger, string type, string name, string airport, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Count} malformed feature(s) in {Airport}")]
+    internal static partial void SkippedMalformedFeatureSIn(this ILogger logger, int count, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Parsed airport {Id}: {NodeCount} nodes, {EdgeCount} edges, {ArcCount} arcs, {ParkingCount} parking, {HelipadCount} helipads"
+    )]
+    internal static partial void ParsedAirportNodesEdgesArcsParking(
+        this ILogger logger,
+        string id,
+        int nodeCount,
+        int edgeCount,
+        int arcCount,
+        int parkingCount,
+        int helipadCount
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: stand {Stand} has no heading and no usable foot on an eligible taxiway edge; heading left at 0"
+    )]
+    internal static partial void StandHasNoHeadingAndNo(this ILogger logger, string airport, string? stand);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport}: stand {Stand} has no heading; derived {Degrees} deg from its {Source}")]
+    internal static partial void StandHasNoHeadingDerivedDeg(this ILogger logger, string airport, string? stand, double degrees, string source);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: sidecar standLeadIns entry for stand {Stand} (taxiway {Taxiway}) {Problem}; ignored"
+    )]
+    internal static partial void SidecarStandLeadInsEntryForStandTaxiway(
+        this ILogger logger,
+        string airport,
+        string stand,
+        string taxiway,
+        string problem
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: sidecar standLeadIns entry for stand {Stand} finds no vertex of taxiway {Taxiway} within {MaxNm} nm; ignored"
+    )]
+    internal static partial void SidecarStandLeadInsEntryForStandFinds(
+        this ILogger logger,
+        string airport,
+        string stand,
+        string taxiway,
+        double maxNm
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: sidecar standLeadIns entry for stand {Stand} joins {Taxiway} at node {VertexId}, on the stand; ignored"
+    )]
+    internal static partial void SidecarStandLeadInsEntryForStandJoins(
+        this ILogger logger,
+        string airport,
+        string stand,
+        string taxiway,
+        int vertexId
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Skipping zero-distance parking connector for {Name} (node {Id}): coincident with taxiway vertex {VertexId}"
+    )]
+    internal static partial void SkippingZeroDistanceParkingConnectorFor(this ILogger logger, string? name, int id, int vertexId);
 }

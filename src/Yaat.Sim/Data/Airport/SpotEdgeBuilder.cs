@@ -50,7 +50,7 @@ internal static class SpotEdgeBuilder
             List<ResolvedPoint>? points = ResolveChain(context, chain, out string problem);
             if (points is null)
             {
-                Log.LogWarning("{Airport}: sidecar spotEdges entry {Chain} {Problem}; ignored", airportId, chain.Name, problem);
+                Log.SidecarSpotEdgesEntryIgnored(airportId, chain.Name, problem);
                 continue;
             }
 
@@ -268,4 +268,10 @@ internal static class SpotEdgeBuilder
         };
 
     private static string Format(LatLon position) => string.Create(CultureInfo.InvariantCulture, $"({position.Lat:F6}, {position.Lon:F6})");
+}
+
+internal static partial class SpotEdgeBuilderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Airport}: sidecar spotEdges entry {Chain} {Problem}; ignored")]
+    internal static partial void SidecarSpotEdgesEntryIgnored(this ILogger logger, string airport, string chain, string problem);
 }

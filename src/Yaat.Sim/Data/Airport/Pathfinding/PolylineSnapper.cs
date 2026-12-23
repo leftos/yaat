@@ -25,27 +25,13 @@ internal static class PolylineSnapper
             GroundNode? node = layout.FindNearestNode(wp.Lat, wp.Lon);
             if (node is null)
             {
-                log.LogWarning(
-                    "{Context} at {Airport}: waypoint ({Lat},{Lon}) snapped to no node; skipping constraint",
-                    context,
-                    layout.AirportId,
-                    wp.Lat,
-                    wp.Lon
-                );
+                log.AtWaypointSnappedToNoNode(context, layout.AirportId, wp.Lat, wp.Lon);
                 return null;
             }
 
             if (wp.Taxiway is not null && !node.Edges.Any(e => e.MatchesTaxiway(wp.Taxiway)))
             {
-                log.LogWarning(
-                    "{Context} at {Airport}: waypoint ({Lat},{Lon}) expected taxiway {Taxiway} but snapped node {Node} carries none (map may have drifted)",
-                    context,
-                    layout.AirportId,
-                    wp.Lat,
-                    wp.Lon,
-                    wp.Taxiway,
-                    node.Id
-                );
+                log.AtWaypointExpectedTaxiwayButSnapped(context, layout.AirportId, wp.Lat, wp.Lon, wp.Taxiway, node.Id);
             }
 
             nodes.Add(node);
@@ -143,4 +129,25 @@ internal static class PolylineSnapper
     private static bool IsOnTaxiway(GroundNode node, string taxiway) => node.Edges.Any(e => e.MatchesTaxiway(taxiway));
 
     private static IEnumerable<string> EdgeTaxiwayNames(IGroundEdge edge) => edge is GroundArc arc ? arc.TaxiwayNames : [edge.TaxiwayName];
+}
+
+internal static partial class PolylineSnapperLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Context} at {Airport}: waypoint ({Lat},{Lon}) snapped to no node; skipping constraint")]
+    internal static partial void AtWaypointSnappedToNoNode(this ILogger logger, string context, string airport, double lat, double lon);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Context} at {Airport}: waypoint ({Lat},{Lon}) expected taxiway {Taxiway} but snapped node {Node} carries none (map may have "
+            + "drifted)"
+    )]
+    internal static partial void AtWaypointExpectedTaxiwayButSnapped(
+        this ILogger logger,
+        string context,
+        string airport,
+        double lat,
+        double lon,
+        string taxiway,
+        int node
+    );
 }

@@ -171,16 +171,7 @@ public static class SegmentExpander
         route.Warnings.Insert(0, $"via {candidate.Connector} — {lastTaxiway} reaches {runwayDisplay} through {candidate.Connector}");
         string trace = $"[connector] {lastTaxiway} has no {runwayDisplay} bar; threading {candidate.Connector} (stub {candidate.StubFt:F0} ft)";
         ctx.DiagnosticLog?.Invoke(trace);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Taxiway} has no runway {Runway} bar; threading {Connector} (stub {StubFt:F0} ft)",
-                lastTaxiway,
-                runwayDisplay,
-                candidate.Connector,
-                candidate.StubFt
-            );
-        }
+        Log.HasNoRunwayBarThreadingStub(lastTaxiway, runwayDisplay, candidate.Connector, candidate.StubFt);
         return route;
     }
 
@@ -520,10 +511,7 @@ public static class SegmentExpander
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[variant] deferred: head #{HeadNodeId} is not on {Taxiway}", state.Head.HeadNodeId, taxiwayName);
-            }
+            Log.VariantDeferredHeadIsNotOn(state.Head.HeadNodeId, taxiwayName);
             ctx.DiagnosticLog?.Invoke($"[variant] deferred: head #{state.Head.HeadNodeId} not on {taxiwayName}");
             state.DeferredVariantEdges = varEdges;
         }
@@ -735,11 +723,7 @@ public static class SegmentExpander
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "First cleared taxiway {Taxiway} only touched, never driven; bridged route {Route} rejected, start leg / ramp-lane cut next",
-                unbridgedTaxiway,
-                route.FormatTaxiwaySequence()
-            );
+            Log.FirstClearedTaxiwayOnlyTouchedNever(unbridgedTaxiway, route.FormatTaxiwaySequence());
         }
         ctx.DiagnosticLog?.Invoke($"[drive-first] {unbridgedTaxiway} only touched, never driven: {route.FormatTaxiwaySequence()}");
         return TaxiwayNotConnectedFailure(
@@ -3241,10 +3225,7 @@ public static class SegmentExpander
         SearchContext ctx
     )
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[runway-crossing] {Pair} straight-over not built: {Reason}", pair, reason);
-        }
+        Log.RunwayCrossingStraightOverNotBuilt(pair, reason);
         ctx.DiagnosticLog?.Invoke($"[runway-crossing] {pair} straight-over not built: {reason}");
         return null;
     }
@@ -3457,14 +3438,11 @@ public static class SegmentExpander
 
         if (over.MissingLayoutData)
         {
-            Log.LogWarning("[runway-crossing] {From}→{To} straight-over not built: {Reason}", taxiways.From, taxiways.To, over.Reason);
+            Log.RunwayCrossingStraightOverNotBuilt2(taxiways.From, taxiways.To, over.Reason);
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[runway-crossing] {From}→{To} straight-over not built: {Reason}", taxiways.From, taxiways.To, over.Reason);
-            }
+            Log.RunwayCrossingStraightOverNotBuilt3(taxiways.From, taxiways.To, over.Reason);
         }
 
         return over;
@@ -5776,16 +5754,7 @@ public static class SegmentExpander
         }
 
         (string? search, string? filter) = JudgeBridge(head, bridge, rules, ctx);
-        Log.LogWarning(
-            "[detour] {From}→{To} from #{Head}: the unrestricted search found a bridge via #{Entry} the restricted search did not; "
-                + "refused — search: {Search}; filter: {Filter}",
-            fromTaxiway,
-            toTaxiway,
-            head.HeadNodeId,
-            entry.Id,
-            search ?? "legal",
-            filter ?? "legal"
-        );
+        Log.DetourFromTheUnrestrictedSearchFound(fromTaxiway, toTaxiway, head.HeadNodeId, entry.Id, search ?? "legal", filter ?? "legal");
         ctx.DiagnosticLog?.Invoke(
             $"[detour] {fromTaxiway}→{toTaxiway}: refuses the bridge via #{entry.Id} only the unrestricted search found; "
                 + $"search={search ?? "legal"}; filter={filter ?? "legal"}"
@@ -6618,4 +6587,43 @@ public static class SegmentExpander
 
         return current;
     }
+}
+
+internal static partial class SegmentExpanderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Taxiway} has no runway {Runway} bar; threading {Connector} (stub {StubFt:F0} ft)")]
+    internal static partial void HasNoRunwayBarThreadingStub(this ILogger logger, string taxiway, string runway, string connector, double stubFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[variant] deferred: head #{HeadNodeId} is not on {Taxiway}")]
+    internal static partial void VariantDeferredHeadIsNotOn(this ILogger logger, int headNodeId, string taxiway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "First cleared taxiway {Taxiway} only touched, never driven; bridged route {Route} rejected, start leg / ramp-lane cut next"
+    )]
+    internal static partial void FirstClearedTaxiwayOnlyTouchedNever(this ILogger logger, string taxiway, string route);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[runway-crossing] {Pair} straight-over not built: {Reason}")]
+    internal static partial void RunwayCrossingStraightOverNotBuilt(this ILogger logger, string pair, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[runway-crossing] {From}→{To} straight-over not built: {Reason}")]
+    internal static partial void RunwayCrossingStraightOverNotBuilt2(this ILogger logger, string from, string to, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[runway-crossing] {From}→{To} straight-over not built: {Reason}")]
+    internal static partial void RunwayCrossingStraightOverNotBuilt3(this ILogger logger, string from, string to, string? reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[detour] {From}→{To} from #{Head}: the unrestricted search found a bridge via #{Entry} the restricted search did not; "
+            + "refused — search: {Search}; filter: {Filter}"
+    )]
+    internal static partial void DetourFromTheUnrestrictedSearchFound(
+        this ILogger logger,
+        string from,
+        string to,
+        int head,
+        int entry,
+        string search,
+        string filter
+    );
 }

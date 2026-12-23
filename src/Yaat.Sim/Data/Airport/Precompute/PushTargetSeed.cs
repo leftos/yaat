@@ -55,10 +55,7 @@ public sealed class PushTargetSeed(PrecomputeStore store, string artccsBaseDir)
         PushTargetEntry? stand = targets.FirstOrDefault(t => string.Equals(t.StandName, standName, StringComparison.Ordinal));
         if (stand is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Stand} at {Airport} has no seeded push targets", standName, faaId);
-            }
+            Log.StandAtHasNoSeededPush(standName, faaId);
             return null;
         }
 
@@ -69,10 +66,7 @@ public sealed class PushTargetSeed(PrecomputeStore store, string artccsBaseDir)
         );
         if (entry is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Stand} at {Airport} has no seeded push targets for design group {Group}", standName, faaId, roman);
-            }
+            Log.StandAtHasNoSeededPush2(standName, faaId, roman);
         }
 
         return entry;
@@ -114,21 +108,18 @@ public sealed class PushTargetSeed(PrecomputeStore store, string artccsBaseDir)
         {
             if (!store.TryReadPushTargets(faaId, out key, out targets))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("There is no precompute cache file for {Airport}; there is no push-target seed", faaId);
-                }
+                Log.ThereIsNoPrecomputeCacheFile(faaId);
                 return new AirportSeed(null, Transient: false);
             }
         }
         catch (InvalidDataException ex)
         {
-            Log.LogWarning(ex, "The precompute cache file for {Airport} cannot be read; it is treated as no seed", faaId);
+            Log.ThePrecomputeCacheFileForCannot(ex, faaId);
             return new AirportSeed(null, Transient: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "The precompute cache file for {Airport} cannot be opened; no seed this time", faaId);
+            Log.ThePrecomputeCacheFileForCannot2(ex, faaId);
             return new AirportSeed(null, Transient: true);
         }
 
@@ -137,10 +128,7 @@ public sealed class PushTargetSeed(PrecomputeStore store, string artccsBaseDir)
             return new AirportSeed(targets, Transient: false);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("The push-target seed for {Airport} is stale; it is not used", faaId);
-        }
+        Log.ThePushTargetSeedForIs(faaId);
         return new AirportSeed(null, Transient: false);
     }
 
@@ -149,4 +137,25 @@ public sealed class PushTargetSeed(PrecomputeStore store, string artccsBaseDir)
     /// <see cref="Transient"/> marks a read that failed on a passing condition, so it must not be remembered.
     /// </summary>
     private sealed record AirportSeed(IReadOnlyList<PushTargetEntry>? Targets, bool Transient);
+}
+
+internal static partial class PushTargetSeedLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Stand} at {Airport} has no seeded push targets")]
+    internal static partial void StandAtHasNoSeededPush(this ILogger logger, string stand, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Stand} at {Airport} has no seeded push targets for design group {Group}")]
+    internal static partial void StandAtHasNoSeededPush2(this ILogger logger, string stand, string airport, string group);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "There is no precompute cache file for {Airport}; there is no push-target seed")]
+    internal static partial void ThereIsNoPrecomputeCacheFile(this ILogger logger, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The precompute cache file for {Airport} cannot be read; it is treated as no seed")]
+    internal static partial void ThePrecomputeCacheFileForCannot(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The precompute cache file for {Airport} cannot be opened; no seed this time")]
+    internal static partial void ThePrecomputeCacheFileForCannot2(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The push-target seed for {Airport} is stale; it is not used")]
+    internal static partial void ThePushTargetSeedForIs(this ILogger logger, string airport);
 }

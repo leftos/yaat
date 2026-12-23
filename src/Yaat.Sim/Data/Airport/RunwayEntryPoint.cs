@@ -76,9 +76,7 @@ public static class RunwayEntryPoint
 
         if (Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace(
-                "[EntryPoint] {Airport} {Runway} node {NodeId}: {AlongFt:F0}ft on"
-                    + " {Taxiway} ({Side}) vs full length at {NearestFt:F0}ft → intersection",
+            Log.EntryPointNodeFtOnVsFull(
                 layout.AirportId,
                 runwayDesignator,
                 holdShortNodeId,
@@ -203,4 +201,23 @@ public static class RunwayEntryPoint
 
         return best.ToUpperInvariant();
     }
+}
+
+internal static partial class RunwayEntryPointLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[EntryPoint] {Airport} {Runway} node {NodeId}: {AlongFt:F0}ft on"
+            + " {Taxiway} ({Side}) vs full length at {NearestFt:F0}ft → intersection"
+    )]
+    internal static partial void EntryPointNodeFtOnVsFull(
+        this ILogger logger,
+        string airport,
+        string runway,
+        int nodeId,
+        double alongFt,
+        string taxiway,
+        string side,
+        double nearestFt
+    );
 }

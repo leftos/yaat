@@ -113,8 +113,7 @@ internal static class RunwayPaintPairing
             GroundNode end = context.Chain[^1].Off;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "No paint pairs with {Taxiway} at {Runway} (D_rule={RuleFt:F1} ft): the {Links}-link walk ends at node {Node}, {EndFt:F1} ft out",
+                Log.NoPaintPairsWithAtD(
                     crossing.Edge.TaxiwayName,
                     rect.CombinedId,
                     ruleFt,
@@ -193,34 +192,13 @@ internal static class RunwayPaintPairing
         // inside the half-width + 50 ft floor, so the band refuses it first.
         if ((Math.Sign(signedFt) != context.NodeSide) || !InBand(paintFt, context.RuleFt, context.Rect))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Paint segment {Segment} crosses {Taxiway} at {Runway} outside the band or on the far side: "
-                        + "D_paint={PaintFt:F1} ft, D_rule={RuleFt:F1} ft",
-                    index,
-                    link.Edge.TaxiwayName,
-                    context.Rect.CombinedId,
-                    paintFt,
-                    context.RuleFt
-                );
-            }
+            Log.PaintSegmentCrossesAtOutsideThe(index, link.Edge.TaxiwayName, context.Rect.CombinedId, paintFt, context.RuleFt);
             return null;
         }
 
         if (NotABar(context, bar, link) is { } reason)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Paint segment {Segment} crosses {Taxiway} at {Runway} (D_paint={PaintFt:F1} ft) but is not a bar: {Reason}",
-                    index,
-                    link.Edge.TaxiwayName,
-                    context.Rect.CombinedId,
-                    paintFt,
-                    reason
-                );
-            }
+            Log.PaintSegmentCrossesAtDPaint(index, link.Edge.TaxiwayName, context.Rect.CombinedId, paintFt, reason);
             return null;
         }
 
@@ -441,4 +419,48 @@ internal static class RunwayPaintPairing
 
         public static Vec operator *(Vec u, double k) => new(u.X * k, u.Y * k);
     }
+}
+
+internal static partial class RunwayPaintPairingLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "No paint pairs with {Taxiway} at {Runway} (D_rule={RuleFt:F1} ft): the {Links}-link walk ends at node {Node}, {EndFt:F1} ft out"
+    )]
+    internal static partial void NoPaintPairsWithAtD(
+        this ILogger logger,
+        string taxiway,
+        RunwayIdentifier runway,
+        double ruleFt,
+        int links,
+        int node,
+        double endFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Paint segment {Segment} crosses {Taxiway} at {Runway} outside the band or on the far side: "
+            + "D_paint={PaintFt:F1} ft, D_rule={RuleFt:F1} ft"
+    )]
+    internal static partial void PaintSegmentCrossesAtOutsideThe(
+        this ILogger logger,
+        int segment,
+        string taxiway,
+        RunwayIdentifier runway,
+        double paintFt,
+        double ruleFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Paint segment {Segment} crosses {Taxiway} at {Runway} (D_paint={PaintFt:F1} ft) but is not a bar: {Reason}"
+    )]
+    internal static partial void PaintSegmentCrossesAtDPaint(
+        this ILogger logger,
+        int segment,
+        string taxiway,
+        RunwayIdentifier runway,
+        double paintFt,
+        string reason
+    );
 }

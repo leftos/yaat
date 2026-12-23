@@ -132,12 +132,7 @@ public static class OneWayResolver
             List<(int From, int To)>? span = PolylineSnapper.BuildSpan(layout, nodes[i], nodes[i + 1]);
             if (span is null)
             {
-                Log.LogWarning(
-                    "One-way at {Airport}: nodes {A}->{B} are not directly connected and share no taxiway; skipping segment",
-                    layout.AirportId,
-                    nodes[i].Id,
-                    nodes[i + 1].Id
-                );
+                Log.OneWayAtNodesAreNot(layout.AirportId, nodes[i].Id, nodes[i + 1].Id);
                 continue;
             }
 
@@ -151,4 +146,13 @@ public static class OneWayResolver
             }
         }
     }
+}
+
+internal static partial class OneWayResolverLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "One-way at {Airport}: nodes {A}->{B} are not directly connected and share no taxiway; skipping segment"
+    )]
+    internal static partial void OneWayAtNodesAreNot(this ILogger logger, string airport, int a, int b);
 }

@@ -179,19 +179,13 @@ public static class PushTargetPlanner
         GroundNode? stand = Stands(layout).FirstOrDefault(n => string.Equals(n.Name, standName, StringComparison.Ordinal));
         if (stand is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Stand} at {Airport} is not a named parking node; no push targets", standName, layout.AirportId);
-            }
+            Log.StandAtIsNotANamed(standName, layout.AirportId);
             return null;
         }
 
         if (stand.TrueHeading is not { } heading)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Name} at {Airport} has no heading; no push targets", stand.Name, layout.AirportId);
-            }
+            Log.StandAtHasNoHeadingNo(stand.Name, layout.AirportId);
             return null;
         }
 
@@ -202,10 +196,7 @@ public static class PushTargetPlanner
 
         if (StandDepartures.StandDepartureOf(layout, stand, sidecars) == StandDeparture.TaxiOut)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Name} at {Airport} is a taxi-out stand; no push targets", stand.Name, layout.AirportId);
-            }
+            Log.StandAtIsATaxiOut(stand.Name, layout.AirportId);
             return new PushTargetEntry(stand.Name!, envelope.Group, []);
         }
 
@@ -264,15 +255,7 @@ public static class PushTargetPlanner
         );
         if (envelope is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Design group {Group} has no envelope; no push targets from {Origin} at {Airport}",
-                    group,
-                    originDescription,
-                    layout.AirportId
-                );
-            }
+            Log.DesignGroupHasNoEnvelopeNo(group, originDescription, layout.AirportId);
         }
 
         return envelope;
@@ -322,19 +305,13 @@ public static class PushTargetPlanner
     {
         if (stand.TrueHeading is not { } heading)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Name} at {Airport} has no heading; no push targets", stand.Name, layout.AirportId);
-            }
+            Log.StandAtHasNoHeadingNo(stand.Name, layout.AirportId);
             return [];
         }
 
         if (StandDepartures.StandDepartureOf(layout, stand, sidecars) == StandDeparture.TaxiOut)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Name} at {Airport} is a taxi-out stand; no push targets", stand.Name, layout.AirportId);
-            }
+            Log.StandAtIsATaxiOut(stand.Name, layout.AirportId);
             return [.. designGroupEnvelopes.Envelopes.Select(e => new PushTargetEntry(stand.Name!, e.Group, []))];
         }
 
@@ -377,13 +354,7 @@ public static class PushTargetPlanner
             List<GroundNode> nodes = [.. named.OrderBy(n => n.Id)];
             if (nodes.Count > 1)
             {
-                Log.LogWarning(
-                    "Stand name {Name} at {Airport} is used by {Count} nodes; push targets use node {Id}",
-                    named.Key,
-                    layout.AirportId,
-                    nodes.Count,
-                    nodes[0].Id
-                );
+                Log.StandNameAtIsUsedBy(named.Key, layout.AirportId, nodes.Count, nodes[0].Id);
             }
 
             stands.Add(nodes[0]);
@@ -412,10 +383,7 @@ public static class PushTargetPlanner
         {
             if (layout.FindExitByTaxiway(start.Position, taxiway) is not { } exitNode)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("PUSH {Taxiway} from {Origin} at {Airport} dropped: no exit onto it", taxiway, originDescription, layout.AirportId);
-                }
+                Log.PUSHFromAtDroppedNoExit(taxiway, originDescription, layout.AirportId);
                 continue;
             }
 
@@ -439,15 +407,7 @@ public static class PushTargetPlanner
         {
             if (layout.FindSpotNodeByName(spot) is not { } spotNode)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "PUSH ${Spot} from {Origin} at {Airport} dropped: no spot node resolves by that name",
-                        spot,
-                        originDescription,
-                        layout.AirportId
-                    );
-                }
+                Log.PUSHFromAtDroppedNoSpot(spot, originDescription, layout.AirportId);
                 continue;
             }
 
@@ -469,32 +429,13 @@ public static class PushTargetPlanner
             is not { } plan
         )
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Command} from {Origin} at {Airport} for group {Group} dropped: {Refusal}",
-                    command,
-                    context.OriginDescription,
-                    context.Layout.AirportId,
-                    context.Group,
-                    refusal
-                );
-            }
+            Log.FromAtForGroupDropped(command, context.OriginDescription, context.Layout.AirportId, context.Group, refusal);
             return null;
         }
 
         if (!context.StartsAtStand && StaysPut(plan.End, context.Start))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Command} from {Origin} at {Airport} for group {Group} dropped: it ends where the aircraft already is",
-                    command,
-                    context.OriginDescription,
-                    context.Layout.AirportId,
-                    context.Group
-                );
-            }
+            Log.FromAtForGroupDroppedIt(command, context.OriginDescription, context.Layout.AirportId, context.Group);
             return null;
         }
 
@@ -525,32 +466,20 @@ public static class PushTargetPlanner
         double capFt = PathCapFt(context.Footprint);
         foreach (PrecomputedPushTarget target in sorted.Where(t => t.PathLengthFt > capFt))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Command} from {Origin} at {Airport} for group {Group} dropped: its {PathFt} ft path is over the {CapFt:0.0} ft cap",
-                    target.Command,
-                    context.OriginDescription,
-                    context.Layout.AirportId,
-                    context.Group,
-                    target.PathLengthFt,
-                    capFt
-                );
-            }
+            Log.FromAtForGroupDroppedIts(
+                target.Command,
+                context.OriginDescription,
+                context.Layout.AirportId,
+                context.Group,
+                target.PathLengthFt,
+                capFt
+            );
         }
 
         List<PrecomputedPushTarget> kept = [.. sorted.Where(t => t.PathLengthFt <= capFt)];
         if (kept.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Origin} at {Airport} has no push targets for group {Group}",
-                    context.OriginDescription,
-                    context.Layout.AirportId,
-                    context.Group
-                );
-            }
+            Log.AtHasNoPushTargetsFor(context.OriginDescription, context.Layout.AirportId, context.Group);
         }
 
         return kept;
@@ -641,4 +570,61 @@ public static class PushTargetPlanner
 
         public required AircraftFootprint Footprint { get; init; }
     }
+}
+
+internal static partial class PushTargetPlannerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Stand} at {Airport} is not a named parking node; no push targets")]
+    internal static partial void StandAtIsNotANamed(this ILogger logger, string stand, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Name} at {Airport} has no heading; no push targets")]
+    internal static partial void StandAtHasNoHeadingNo(this ILogger logger, string? name, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Name} at {Airport} is a taxi-out stand; no push targets")]
+    internal static partial void StandAtIsATaxiOut(this ILogger logger, string? name, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Design group {Group} has no envelope; no push targets from {Origin} at {Airport}")]
+    internal static partial void DesignGroupHasNoEnvelopeNo(this ILogger logger, AirplaneDesignGroup group, string origin, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stand name {Name} at {Airport} is used by {Count} nodes; push targets use node {Id}")]
+    internal static partial void StandNameAtIsUsedBy(this ILogger logger, string name, string airport, int count, int id);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "PUSH {Taxiway} from {Origin} at {Airport} dropped: no exit onto it")]
+    internal static partial void PUSHFromAtDroppedNoExit(this ILogger logger, string taxiway, string origin, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "PUSH ${Spot} from {Origin} at {Airport} dropped: no spot node resolves by that name")]
+    internal static partial void PUSHFromAtDroppedNoSpot(this ILogger logger, string spot, string origin, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Command} from {Origin} at {Airport} for group {Group} dropped: {Refusal}")]
+    internal static partial void FromAtForGroupDropped(
+        this ILogger logger,
+        string command,
+        string origin,
+        string airport,
+        string group,
+        string refusal
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Command} from {Origin} at {Airport} for group {Group} dropped: it ends where the aircraft already is"
+    )]
+    internal static partial void FromAtForGroupDroppedIt(this ILogger logger, string command, string origin, string airport, string group);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Command} from {Origin} at {Airport} for group {Group} dropped: its {PathFt} ft path is over the {CapFt:0.0} ft cap"
+    )]
+    internal static partial void FromAtForGroupDroppedIts(
+        this ILogger logger,
+        string command,
+        string origin,
+        string airport,
+        string group,
+        double pathFt,
+        double capFt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Origin} at {Airport} has no push targets for group {Group}")]
+    internal static partial void AtHasNoPushTargetsFor(this ILogger logger, string origin, string airport, string group);
 }

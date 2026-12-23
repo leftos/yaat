@@ -463,9 +463,7 @@ public sealed class TugPathCheck
             double? lineTravel = AlongsideTravelDeg(edge, travelTrueDeg, window.MaxAngleDeg);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Alongside search on {TravelDeg:F1}°: edge {NodeA}-{NodeB} nearest point {DistanceFt:F1} ft away, "
-                        + "{AlongFt:F1} ft along; {Verdict}",
+                Log.AlongsideSearchOnEdgeNearestPoint(
                     travelTrueDeg,
                     edge.Edge.Nodes[0].Id,
                     edge.Edge.Nodes[1].Id,
@@ -519,9 +517,7 @@ public sealed class TugPathCheck
             bool onEdge = (alongFt >= -ExtentSlackFt) && (alongFt <= (lengthFt + ExtentSlackFt)) && (crossFt <= toleranceFt);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Extent check: edge {NodeA}-{NodeB} is {LengthFt:F1} ft long; "
-                        + "the point lies {AlongFt:F1} ft along it and {CrossFt:F1} ft off its line — {Verdict}",
+                Log.ExtentCheckEdgeIsFtLong(
                     edge.Edge.Nodes[0].Id,
                     edge.Edge.Nodes[1].Id,
                     lengthFt,
@@ -790,23 +786,14 @@ public sealed class TugPathCheck
         {
             if (ProtectedRunway(hold, runways) is not { } protectedRunway)
             {
-                Log.LogWarning("Hold-short node {Id} names runway {Runway}, which has no centreline edges; no hold band", hold.Id, hold.RunwayId);
+                Log.HoldShortNodeNamesRunwayWhich(hold.Id, hold.RunwayId);
                 continue;
             }
 
             (HoldBandRunway runway, double holdFt) = protectedRunway;
             if (holdFt < runway.HalfWidthFt)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Hold-short node {Id} lies {HoldFt:F1} ft from the {Runway} centreline, inside its {HalfWidthFt:F1} ft half-width; ignored",
-                        hold.Id,
-                        holdFt,
-                        runway.Name,
-                        runway.HalfWidthFt
-                    );
-                }
+                Log.HoldShortNodeLiesFtFrom(hold.Id, holdFt, runway.Name, runway.HalfWidthFt);
                 continue;
             }
 
@@ -831,11 +818,7 @@ public sealed class TugPathCheck
         var id = RunwayIdentifier.Parse(name["RWY".Length..]);
         if (layout.Runways.FirstOrDefault(r => r.Id.Equals(id)) is not { } runway)
         {
-            Log.LogWarning(
-                "{Airport}: runway centreline {Name} has no runway of that identifier; none of its holds is ignored",
-                layout.AirportId,
-                name
-            );
+            Log.RunwayCentrelineHasNoRunwayOf(layout.AirportId, name);
             return new HoldBandRunway(name, id, 0.0, pieces);
         }
 
@@ -1040,7 +1023,7 @@ public sealed class TugPathCheck
         List<EdgeSegment> centreline = CentrelineOf(taxiway);
         if (centreline.Count == 0)
         {
-            Log.LogWarning("{Subject}: taxiway {Taxiway} has no straight edge to measure an overshoot from", subject, taxiway);
+            Log.TaxiwayHasNoStraightEdgeTo(subject, taxiway);
             return null;
         }
 
@@ -1061,16 +1044,7 @@ public sealed class TugPathCheck
         double boundFt = _maxOvershootFt;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Subject}: the centre reaches {PastFt:F1} ft past {Taxiway}'s centreline (move {Move} sample {Sample}); "
-                    + "the bound is {BoundFt:F1} ft",
-                subject,
-                farthest.PastFt,
-                taxiway,
-                farthest.Pose.MoveIndex + 1,
-                farthest.Pose.SampleIndex,
-                boundFt
-            );
+            Log.TheCentreReachesFtPastS(subject, farthest.PastFt, taxiway, farthest.Pose.MoveIndex + 1, farthest.Pose.SampleIndex, boundFt);
         }
 
         return farthest.PastFt > boundFt
@@ -1214,12 +1188,7 @@ public sealed class TugPathCheck
 
         if (Log.IsEnabled(LogLevel.Debug) && arcs.Exists(arc => (Distance(arc.A, node) <= Epsilon) || (Distance(arc.B, node) <= Epsilon)))
         {
-            Log.LogDebug(
-                "Taxiway {Taxiway}: an arc carrying it touches the end node at ({X:F0}, {Y:F0}) ft but none leaves along the end edge's line",
-                taxiway,
-                node.X,
-                node.Y
-            );
+            Log.TaxiwayAnArcCarryingItTouches(taxiway, node.X, node.Y);
         }
 
         return node;
@@ -1386,11 +1355,7 @@ public sealed class TugPathCheck
             swept.UnionWith(movementEdges.Where(e => Crosses(nose, tail, e.Segment.A, e.Segment.B)).Select(e => e.Name));
         }
 
-        Log.LogDebug(
-            "{Subject}: the fuselage sweeps over movement-area taxiways {Names} (not refused: a push onto a taxiway is judged by its overshoot)",
-            subject,
-            swept.Count == 0 ? "none" : string.Join(", ", swept)
-        );
+        Log.TheFuselageSweepsOverMovementArea(subject, swept.Count == 0 ? "none" : string.Join(", ", swept));
     }
 
     /// <summary>
@@ -1557,9 +1522,7 @@ public sealed class TugPathCheck
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Subject}: move {Move} sample {Sample} (about {AlongFt:F0} ft along it), {EastFt:F0} ft east and {NorthFt:F0} ft "
-                    + "north of the plan's start, nose {NoseDeg:F1}°: the fuselage crosses {Name} edge {NodeA}-{NodeB} ({EdgeNames})",
+            Log.MoveSampleAboutFtAlongIt(
                 subject,
                 pose.MoveIndex + 1,
                 pose.SampleIndex,
@@ -1863,4 +1826,102 @@ public sealed class TugPathCheck
         public bool Overlaps(Pt a, Pt b) =>
             (Math.Max(a.X, b.X) >= MinX) && (Math.Min(a.X, b.X) <= MaxX) && (Math.Max(a.Y, b.Y) >= MinY) && (Math.Min(a.Y, b.Y) <= MaxY);
     }
+}
+
+internal static partial class TugPathCheckLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Alongside search on {TravelDeg:F1}°: edge {NodeA}-{NodeB} nearest point {DistanceFt:F1} ft away, "
+            + "{AlongFt:F1} ft along; {Verdict}"
+    )]
+    internal static partial void AlongsideSearchOnEdgeNearestPoint(
+        this ILogger logger,
+        double travelDeg,
+        int nodeA,
+        int nodeB,
+        double distanceFt,
+        double alongFt,
+        string verdict
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Extent check: edge {NodeA}-{NodeB} is {LengthFt:F1} ft long; "
+            + "the point lies {AlongFt:F1} ft along it and {CrossFt:F1} ft off its line — {Verdict}"
+    )]
+    internal static partial void ExtentCheckEdgeIsFtLong(
+        this ILogger logger,
+        int nodeA,
+        int nodeB,
+        double lengthFt,
+        double alongFt,
+        double crossFt,
+        string verdict
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hold-short node {Id} names runway {Runway}, which has no centreline edges; no hold band")]
+    internal static partial void HoldShortNodeNamesRunwayWhich(this ILogger logger, int id, RunwayIdentifier? runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Hold-short node {Id} lies {HoldFt:F1} ft from the {Runway} centreline, inside its {HalfWidthFt:F1} ft half-width; ignored"
+    )]
+    internal static partial void HoldShortNodeLiesFtFrom(this ILogger logger, int id, double holdFt, string runway, double halfWidthFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport}: runway centreline {Name} has no runway of that identifier; none of its holds is ignored"
+    )]
+    internal static partial void RunwayCentrelineHasNoRunwayOf(this ILogger logger, string airport, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Subject}: taxiway {Taxiway} has no straight edge to measure an overshoot from")]
+    internal static partial void TaxiwayHasNoStraightEdgeTo(this ILogger logger, string subject, string taxiway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Subject}: the centre reaches {PastFt:F1} ft past {Taxiway}'s centreline (move {Move} sample {Sample}); "
+            + "the bound is {BoundFt:F1} ft"
+    )]
+    internal static partial void TheCentreReachesFtPastS(
+        this ILogger logger,
+        string subject,
+        double pastFt,
+        string taxiway,
+        int move,
+        int sample,
+        double boundFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Taxiway {Taxiway}: an arc carrying it touches the end node at ({X:F0}, {Y:F0}) ft but none leaves along the end edge's line"
+    )]
+    internal static partial void TaxiwayAnArcCarryingItTouches(this ILogger logger, string taxiway, double x, double y);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Subject}: the fuselage sweeps over movement-area taxiways {Names} (not refused: a push onto a taxiway is judged by its overshoot)"
+    )]
+    internal static partial void TheFuselageSweepsOverMovementArea(this ILogger logger, string subject, string names);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Subject}: move {Move} sample {Sample} (about {AlongFt:F0} ft along it), {EastFt:F0} ft east and {NorthFt:F0} ft "
+            + "north of the plan's start, nose {NoseDeg:F1}°: the fuselage crosses {Name} edge {NodeA}-{NodeB} ({EdgeNames})"
+    )]
+    internal static partial void MoveSampleAboutFtAlongIt(
+        this ILogger logger,
+        string subject,
+        int move,
+        int sample,
+        double alongFt,
+        double eastFt,
+        double northFt,
+        double noseDeg,
+        string name,
+        int nodeA,
+        int nodeB,
+        string edgeNames
+    );
 }

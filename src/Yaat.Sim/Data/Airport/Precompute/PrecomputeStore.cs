@@ -186,10 +186,7 @@ public sealed class PrecomputeStore(string root)
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                }
+                Log.ReplacingFailedOnAttemptRetrying(ex, path, attempt);
                 Thread.Sleep(MoveRetryStepMs * attempt);
             }
         }
@@ -200,4 +197,10 @@ public sealed class PrecomputeStore(string root)
     /// member of the document, the layout in particular, is unmapped and skipped.
     /// </summary>
     private sealed record PushOnlyEntry(PrecomputeKey? Key, IReadOnlyList<PushTargetEntry>? PushTargets);
+}
+
+internal static partial class PrecomputeStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
 }

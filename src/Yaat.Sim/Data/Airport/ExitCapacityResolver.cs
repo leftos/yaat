@@ -241,13 +241,7 @@ public static class ExitCapacityResolver
                 found.Count == 0
                     ? $"no {rule.Runway} hold-short on taxiway {rule.Taxiway} leads along it to a parallel runway's hold-short"
                     : $"it matches {found.Count} segments ({Describe(found)}), expected one";
-            Log.LogError(
-                "Airport {Airport}: exitCapacity entry for runway {Rwy} taxiway {Twy} does not resolve: {Detail}. The rule " + IgnoredAdvice,
-                layout.AirportId,
-                rule.Runway,
-                rule.Taxiway,
-                detail
-            );
+            Log.AirportExitCapacityEntryForRunwayTaxiway(layout.AirportId, rule.Runway, rule.Taxiway, detail);
             return null;
         }
 
@@ -268,10 +262,7 @@ public static class ExitCapacityResolver
             return LogResolved(layout, rule, ToSegment(rule, fromFirst[0]));
         }
 
-        Log.LogError(
-            "Airport {Airport}: exitCapacity crossover {Rwy}/{Other} taxiway {Twy} does not resolve to one shared segment: from {FirstRwy}: "
-                + "{FromFirst}; from {SecondRwy}: {FromSecond}. The taxiway "
-                + IgnoredAdvice,
+        Log.AirportExitCapacityCrossoverTaxiwayDoesNot(
             layout.AirportId,
             rule.Runway,
             other,
@@ -369,8 +360,7 @@ public static class ExitCapacityResolver
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Airport}: exit capacity {Rwy} {Twy} resolved to HS #{Exit} → HS #{Parallel} ({ParallelRwy}){Shared}",
+            Log.ExitCapacityResolvedToHSHS(
                 layout.AirportId,
                 rule.Runway,
                 rule.Taxiway,
@@ -382,4 +372,47 @@ public static class ExitCapacityResolver
         }
         return segment;
     }
+}
+
+internal static partial class ExitCapacityResolverLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Airport {Airport}: exitCapacity entry for runway {Rwy} taxiway {Twy} does not resolve: {Detail}. The rule is ignored on this "
+            + "layout, so exits there behave as if it were absent. Fix the entry in the airport's sidecar under Data/ARTCCs/*/Airports/."
+    )]
+    internal static partial void AirportExitCapacityEntryForRunwayTaxiway(this ILogger logger, string airport, string rwy, string twy, string detail);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Airport {Airport}: exitCapacity crossover {Rwy}/{Other} taxiway {Twy} does not resolve to one shared segment: from {FirstRwy}: "
+            + "{FromFirst}; from {SecondRwy}: {FromSecond}. The taxiway is ignored on this layout, so exits there behave as if it were absent. Fix "
+            + "the entry in the airport's sidecar under Data/ARTCCs/*/Airports/."
+    )]
+    internal static partial void AirportExitCapacityCrossoverTaxiwayDoesNot(
+        this ILogger logger,
+        string airport,
+        string rwy,
+        string other,
+        string twy,
+        string firstRwy,
+        string fromFirst,
+        string secondRwy,
+        string fromSecond
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Airport}: exit capacity {Rwy} {Twy} resolved to HS #{Exit} → HS #{Parallel} ({ParallelRwy}){Shared}"
+    )]
+    internal static partial void ExitCapacityResolvedToHSHS(
+        this ILogger logger,
+        string airport,
+        string rwy,
+        string twy,
+        int exit,
+        int parallel,
+        string parallelRwy,
+        string shared
+    );
 }

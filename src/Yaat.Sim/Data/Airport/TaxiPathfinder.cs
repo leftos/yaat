@@ -157,11 +157,7 @@ public static class TaxiPathfinder
         // Nothing is left to taxi before the junction: the route stands as resolved, with no hold to carry the advisory.
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxiPathfinder] no-destination cut before {Taxiway} from node {StartNode} leaves nothing to taxi; keeping the route uncut",
-                terminus,
-                route.Segments.FirstOrDefault()?.FromNodeId
-            );
+            Log.TaxiPathfinderNoDestinationCutBeforeFrom(terminus, route.Segments.FirstOrDefault()?.FromNodeId);
         }
         route.Warnings.Remove(advisory);
         if (Commands.GroundCommandHandler.CutLandsOnStartBar(route, layout, route.Segments.Count))
@@ -954,4 +950,13 @@ public static class TaxiPathfinder
 
         return true;
     }
+}
+
+internal static partial class TaxiPathfinderLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxiPathfinder] no-destination cut before {Taxiway} from node {StartNode} leaves nothing to taxi; keeping the route uncut"
+    )]
+    internal static partial void TaxiPathfinderNoDestinationCutBeforeFrom(this ILogger logger, string taxiway, int? startNode);
 }

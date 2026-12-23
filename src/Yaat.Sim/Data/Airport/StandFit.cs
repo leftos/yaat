@@ -47,13 +47,7 @@ internal static class StandFit
         {
             if (group > airportCeiling)
             {
-                Log.LogWarning(
-                    "{Airport} stand {Stand}: sidecar maxAdg {Override} is above the airport ceiling ADG {Ceiling}; using it",
-                    layout.AirportId,
-                    stand.Name,
-                    group,
-                    airportCeiling
-                );
+                Log.StandSidecarMaxAdgIsAboveThe(layout.AirportId, stand.Name, group, airportCeiling);
             }
 
             return AirplaneDesignGroups.MaxWingspanFt(group);
@@ -62,16 +56,7 @@ internal static class StandFit
         double ceilingFt = AirplaneDesignGroups.MaxWingspanFt(airportCeiling);
         double? gapFt = NearestGapFt(layout, stand);
         double spanFt = gapFt is { } g ? Math.Min(ceilingFt, SpanForGapFt(g)) : ceilingFt;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Airport} stand {Stand}: nearest side-by-side gap {Gap} ft, span {Span:F1} ft",
-                layout.AirportId,
-                stand.Name,
-                gapFt,
-                spanFt
-            );
-        }
+        Log.StandNearestSideBySideGap(layout.AirportId, stand.Name, gapFt, spanFt);
         return spanFt;
     }
 
@@ -191,4 +176,22 @@ internal static class StandFit
 
         return trimmed[..end];
     }
+}
+
+internal static partial class StandFitLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport} stand {Stand}: sidecar maxAdg {Override} is above the airport ceiling ADG {Ceiling}; using it"
+    )]
+    internal static partial void StandSidecarMaxAdgIsAboveThe(
+        this ILogger logger,
+        string airport,
+        string? stand,
+        AirplaneDesignGroup @override,
+        AirplaneDesignGroup ceiling
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport} stand {Stand}: nearest side-by-side gap {Gap} ft, span {Span:F1} ft")]
+    internal static partial void StandNearestSideBySideGap(this ILogger logger, string airport, string? stand, double? gap, double span);
 }

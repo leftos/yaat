@@ -687,17 +687,7 @@ public static class TugKinematics
 
         if (!completed)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Tug {Kind} {Shape} move unflyable: travelled {DistanceFt:F0} ft past its {BudgetFt:F0} ft budget (R={RadiusFt:F1} ft)",
-                    move.Kind,
-                    move.Shape,
-                    progress.DistanceFt,
-                    budgetFt,
-                    radiusFt
-                );
-            }
+            Log.TugMoveUnflyableTravelledFtPast(move.Kind, move.Shape, progress.DistanceFt, budgetFt, radiusFt);
         }
 
         bool isLine = move.Shape == TugMoveShape.ViaLine;
@@ -837,4 +827,20 @@ public static class TugKinematics
     private static double FeetBetween(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
 
     private static double AbsDiffDeg(double a, double b) => new TrueHeading(a).AbsAngleTo(new TrueHeading(b));
+}
+
+internal static partial class TugKinematicsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Kind} {Shape} move unflyable: travelled {DistanceFt:F0} ft past its {BudgetFt:F0} ft budget (R={RadiusFt:F1} ft)"
+    )]
+    internal static partial void TugMoveUnflyableTravelledFtPast(
+        this ILogger logger,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        double distanceFt,
+        double budgetFt,
+        double radiusFt
+    );
 }

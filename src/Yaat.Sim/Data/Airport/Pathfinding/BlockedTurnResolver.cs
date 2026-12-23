@@ -133,16 +133,7 @@ public static class BlockedTurnResolver
             }
             else
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Blocked-turn at {Airport}: no fillet arc matched the corner ({Prev},{Apex},{Next})",
-                        layout.AirportId,
-                        prev,
-                        apex,
-                        next
-                    );
-                }
+                Log.BlockedTurnAtNoFilletArc(layout.AirportId, prev, apex, next);
             }
         }
     }
@@ -156,12 +147,7 @@ public static class BlockedTurnResolver
             List<(int From, int To)>? span = PolylineSnapper.BuildSpan(layout, snapped[i], snapped[i + 1]);
             if (span is null)
             {
-                Log.LogWarning(
-                    "Blocked-turn at {Airport}: nodes {A}->{B} are not connected and share no taxiway; skipping turn",
-                    layout.AirportId,
-                    snapped[i].Id,
-                    snapped[i + 1].Id
-                );
+                Log.BlockedTurnAtNodesAreNot(layout.AirportId, snapped[i].Id, snapped[i + 1].Id);
                 return null;
             }
 
@@ -268,4 +254,16 @@ public static class BlockedTurnResolver
         double d = Math.Abs(a - b) % 360.0;
         return d > 180.0 ? 360.0 - d : d;
     }
+}
+
+internal static partial class BlockedTurnResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Blocked-turn at {Airport}: no fillet arc matched the corner ({Prev},{Apex},{Next})")]
+    internal static partial void BlockedTurnAtNoFilletArc(this ILogger logger, string airport, int prev, int apex, int next);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Blocked-turn at {Airport}: nodes {A}->{B} are not connected and share no taxiway; skipping turn"
+    )]
+    internal static partial void BlockedTurnAtNodesAreNot(this ILogger logger, string airport, int a, int b);
 }

@@ -84,10 +84,7 @@ public sealed class AirportLayoutDownloader : IDisposable
         {
             if (DateTime.UtcNow - notFoundAt < NotFoundTtl)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Airport {AirportId} known to have no vNAS map (404 negative cache); skipping fetch", faaCode);
-                }
+                Log.AirportKnownToHaveNoVNAS(faaCode);
                 return new HttpCacheResult(Content: null, NotFound: true, RefreshFailed: false);
             }
 
@@ -150,7 +147,7 @@ public sealed class AirportLayoutDownloader : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to parse cached airport GeoJSON for {AirportId}", faaCode);
+            Log.FailedToParseCachedAirportGeoJSON(ex, faaCode);
             return null;
         }
     }
@@ -182,4 +179,13 @@ public sealed class AirportLayoutDownloader : IDisposable
             _http.Dispose();
         }
     }
+}
+
+internal static partial class AirportLayoutDownloaderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Airport {AirportId} known to have no vNAS map (404 negative cache); skipping fetch")]
+    internal static partial void AirportKnownToHaveNoVNAS(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to parse cached airport GeoJSON for {AirportId}")]
+    internal static partial void FailedToParseCachedAirportGeoJSON(this ILogger logger, Exception ex, string airportId);
 }

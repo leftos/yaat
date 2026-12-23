@@ -87,7 +87,7 @@ public static class TaxiApproachLeg
     {
         if (route.Segments.Count == 0)
         {
-            Log.LogDebug("[ApproachLeg] no leg: the route has no segments");
+            Log.ApproachLegNoLegTheRouteHas();
             return route;
         }
 
@@ -98,18 +98,12 @@ public static class TaxiApproachLeg
         string? refusal = Refusal(layout, pose, route, from, distFt);
         if (refusal is not null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ApproachLeg] no leg to node {NodeId} ({DistFt:F0} ft): {Refusal}", from.Id, distFt, refusal);
-            }
+            Log.ApproachLegNoLegToNodeFt(from.Id, distFt, refusal);
             return route;
         }
 
         TaxiRouteSegment leg = VirtualNode.CreateSegment(VirtualNode.Create(position.Lat, position.Lon), from, "RAMP");
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachLeg] prepended {DistFt:F0} ft free-space leg to node {NodeId}", distFt, from.Id);
-        }
+        Log.ApproachLegPrependedFtFreeSpaceLeg(distFt, from.Id);
 
         return new TaxiRoute
         {
@@ -205,21 +199,8 @@ public static class TaxiApproachLeg
             + $"{behindFt:F0} ft behind it along the edge or arc, not behind its {paintedStopFt:F0} ft painted stop";
     }
 
-    private static void LogBarBehind(int nodeId, double distFt, string taxiway, double behindFt, double stopFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ApproachLeg] runway bar {NodeId} is {DistFt:F0} ft away on {Taxiway}, {BehindFt:F0} ft behind it along the edge, "
-                    + "beyond its {StopFt:F0} ft painted stop",
-                nodeId,
-                distFt,
-                taxiway,
-                behindFt,
-                stopFt
-            );
-        }
-    }
+    private static void LogBarBehind(int nodeId, double distFt, string taxiway, double behindFt, double stopFt) =>
+        Log.ApproachLegRunwayBarIsFtAway(nodeId, distFt, taxiway, behindFt, stopFt);
 
     /// <summary>
     /// How far (ft) <paramref name="position"/> lies behind <paramref name="bar"/> along <paramref name="occupied"/>. Along a
@@ -257,9 +238,7 @@ public static class TaxiApproachLeg
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachLeg] {DistFt:F0} ft leg past the {BoundFt:F0} ft bound runs"
-                    + " along {Taxiway} edge or arc {First}-{Second} to its node {NodeId}",
+            Log.ApproachLegFtLegPastTheFt(
                 distFt,
                 RampLaneReposition.MaxCrossingFt,
                 occupied.TaxiwayName,
@@ -423,4 +402,45 @@ public static class TaxiApproachLeg
 
         return lengthFt;
     }
+}
+
+internal static partial class TaxiApproachLegLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachLeg] no leg: the route has no segments")]
+    internal static partial void ApproachLegNoLegTheRouteHas(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachLeg] no leg to node {NodeId} ({DistFt:F0} ft): {Refusal}")]
+    internal static partial void ApproachLegNoLegToNodeFt(this ILogger logger, int nodeId, double distFt, string refusal);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachLeg] prepended {DistFt:F0} ft free-space leg to node {NodeId}")]
+    internal static partial void ApproachLegPrependedFtFreeSpaceLeg(this ILogger logger, double distFt, int nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachLeg] runway bar {NodeId} is {DistFt:F0} ft away on {Taxiway}, {BehindFt:F0} ft behind it along the edge, "
+            + "beyond its {StopFt:F0} ft painted stop"
+    )]
+    internal static partial void ApproachLegRunwayBarIsFtAway(
+        this ILogger logger,
+        int nodeId,
+        double distFt,
+        string taxiway,
+        double behindFt,
+        double stopFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachLeg] {DistFt:F0} ft leg past the {BoundFt:F0} ft bound runs"
+            + " along {Taxiway} edge or arc {First}-{Second} to its node {NodeId}"
+    )]
+    internal static partial void ApproachLegFtLegPastTheFt(
+        this ILogger logger,
+        double distFt,
+        double boundFt,
+        string taxiway,
+        int first,
+        int second,
+        int nodeId
+    );
 }

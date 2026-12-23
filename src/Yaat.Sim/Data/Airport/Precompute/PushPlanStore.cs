@@ -116,7 +116,7 @@ public sealed class PushPlanStore
         );
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Planned the push targets of {Count} of {Total} stands in {Ms} ms", planned, stands.Count, clock.ElapsedMilliseconds);
+            Log.PlannedThePushTargetsOfOf(planned, stands.Count, clock.ElapsedMilliseconds);
         }
         return planned;
     }
@@ -151,9 +151,8 @@ public sealed class PushPlanStore
         }
         catch (Exception ex)
         {
-            Log.LogError(
+            Log.ClassifyingStandOfAtForA(
                 ex,
-                "Classifying stand {Stand} of {Callsign} at {Airport} ({Type}) for a push plan failed; left for the push rule to plan on the tick",
                 aircraft.Ground.ParkingSpot,
                 aircraft.Callsign,
                 layout?.AirportId ?? aircraft.FlightPlan.Departure,
@@ -270,10 +269,7 @@ public sealed class PushPlanStore
         PushTargetEntry? entry = _planner(key.Layout, key.Stand, key.Group, sidecars);
         if (entry is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stand {Stand} at {Airport} has no push plan for design group {Group}", key.Stand, key.Layout.AirportId, key.Group);
-            }
+            Log.StandAtHasNoPushPlan(key.Stand, key.Layout.AirportId, key.Group);
         }
 
         return entry;
@@ -293,13 +289,7 @@ public sealed class PushPlanStore
         }
         catch (Exception ex)
         {
-            Log.LogError(
-                ex,
-                "Push plan of stand {Stand} at {Airport} for design group {Group} failed; left unstored for the push rule to plan on the tick",
-                key.Stand,
-                key.Layout.AirportId,
-                key.Group
-            );
+            Log.PushPlanOfStandAtFor(ex, key.Stand, key.Layout.AirportId, key.Group);
             return false;
         }
 
@@ -316,7 +306,7 @@ public sealed class PushPlanStore
         }
         catch (DirectoryNotFoundException ex)
         {
-            Log.LogWarning(ex, "No shipped push-target seed for stand {Stand} at {Airport}; planning it live", stand, airportId);
+            Log.NoShippedPushTargetSeedFor(ex, stand, airportId);
             return null;
         }
     }
@@ -332,4 +322,35 @@ public sealed class PushPlanStore
     /// equality), its node's name and the design group.
     /// </summary>
     private sealed record StandKey(AirportGroundLayout Layout, string Stand, AirplaneDesignGroup Group);
+}
+
+internal static partial class PushPlanStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Planned the push targets of {Count} of {Total} stands in {Ms} ms")]
+    internal static partial void PlannedThePushTargetsOfOf(this ILogger logger, int count, int total, long ms);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Classifying stand {Stand} of {Callsign} at {Airport} ({Type}) for a push plan failed; left for the push rule to plan on the tick"
+    )]
+    internal static partial void ClassifyingStandOfAtForA(
+        this ILogger logger,
+        Exception ex,
+        string? stand,
+        string callsign,
+        string airport,
+        string type
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stand {Stand} at {Airport} has no push plan for design group {Group}")]
+    internal static partial void StandAtHasNoPushPlan(this ILogger logger, string stand, string airport, AirplaneDesignGroup group);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Push plan of stand {Stand} at {Airport} for design group {Group} failed; left unstored for the push rule to plan on the tick"
+    )]
+    internal static partial void PushPlanOfStandAtFor(this ILogger logger, Exception ex, string stand, string airport, AirplaneDesignGroup group);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No shipped push-target seed for stand {Stand} at {Airport}; planning it live")]
+    internal static partial void NoShippedPushTargetSeedFor(this ILogger logger, Exception ex, string stand, string airport);
 }

@@ -96,13 +96,13 @@ public sealed class TowerCabVideoMap
         coordinates = default;
         if ((feature.ValueKind != JsonValueKind.Object) || !feature.TryGetProperty("geometry", out JsonElement geometry))
         {
-            Log.LogWarning("tower-cab videomap: feature {Index} has no geometry; skipped", index);
+            Log.TowerCabVideomapFeatureHasNo(index);
             return false;
         }
 
         if (geometry.ValueKind == JsonValueKind.Null)
         {
-            Log.LogWarning("tower-cab videomap: feature {Index} has a null geometry; skipped", index);
+            Log.TowerCabVideomapFeatureHasA(index);
             return false;
         }
 
@@ -126,7 +126,7 @@ public sealed class TowerCabVideoMap
 
         if (!TryReadPoint(candidate[0], out LatLon a) || !TryReadPoint(candidate[1], out LatLon b))
         {
-            Log.LogWarning("tower-cab videomap: feature {Index} has a two-point line with a malformed position; skipped", index);
+            Log.TowerCabVideomapFeatureHasA2(index);
             return false;
         }
 
@@ -174,4 +174,16 @@ public sealed class TowerCabVideoMap
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString())));
     }
+}
+
+internal static partial class TowerCabVideoMapLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "tower-cab videomap: feature {Index} has no geometry; skipped")]
+    internal static partial void TowerCabVideomapFeatureHasNo(this ILogger logger, int index);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "tower-cab videomap: feature {Index} has a null geometry; skipped")]
+    internal static partial void TowerCabVideomapFeatureHasA(this ILogger logger, int index);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "tower-cab videomap: feature {Index} has a two-point line with a malformed position; skipped")]
+    internal static partial void TowerCabVideomapFeatureHasA2(this ILogger logger, int index);
 }

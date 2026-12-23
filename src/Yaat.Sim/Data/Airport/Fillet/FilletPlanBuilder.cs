@@ -225,14 +225,17 @@ internal static class FilletPlanBuilder
         foreach (int cornerId in cut.OwningCornerIds)
         {
             report.PlanPinRefused(cut.JunctionNodeId, cornerId, reason);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Pinned cut {Cut} of J{Junction}/{Corner} refused: {Reason}", cut.CutId.Value, cut.JunctionNodeId, cornerId, reason);
-            }
+            Log.PinnedCutOfJRefused(cut.CutId.Value, cut.JunctionNodeId, cornerId, reason);
         }
     }
 
     private static bool UsesAnyCut(CornerArcOp op, HashSet<CutId> cutIds) =>
         ((op.EndpointAtArmA is FilletEndpoint.Cut a) && cutIds.Contains(a.Id))
         || ((op.EndpointAtArmB is FilletEndpoint.Cut b) && cutIds.Contains(b.Id));
+}
+
+internal static partial class FilletPlanBuilderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pinned cut {Cut} of J{Junction}/{Corner} refused: {Reason}")]
+    internal static partial void PinnedCutOfJRefused(this ILogger logger, int cut, int junction, int corner, FilletSkipReason reason);
 }

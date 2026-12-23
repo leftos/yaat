@@ -52,10 +52,7 @@ public static class FilletEligibility
         if ((runwayEdgeCount == 1) && (nonRunwayEdgeCount > 0))
         {
             preserveNode = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Eligibility] Node #{Id}: preserve=true (rwy={Rwy}, nonRwy={NonRwy})", node.Id, runwayEdgeCount, nonRunwayEdgeCount);
-            }
+            Log.EligibilityNodePreserveTrueRwyNonRwy(node.Id, runwayEdgeCount, nonRunwayEdgeCount);
 
             return true;
         }
@@ -79,4 +76,10 @@ public static class FilletEligibility
 
     private static bool IsCenterlineProjection(GroundNode node) =>
         node.Origin?.StartsWith("RunwayCrossing:centerline-projection", StringComparison.Ordinal) == true;
+}
+
+internal static partial class FilletEligibilityLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Eligibility] Node #{Id}: preserve=true (rwy={Rwy}, nonRwy={NonRwy})")]
+    internal static partial void EligibilityNodePreserveTrueRwyNonRwy(this ILogger logger, int id, int rwy, int nonRwy);
 }

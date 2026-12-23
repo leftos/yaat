@@ -159,10 +159,7 @@ public static class AirplaneDesignGroups
         AirplaneDesignGroup? group = record is null ? null : OfRecord(record, out warning);
         if (warning is not null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Warning}", warning);
-            }
+            Log.DesignGroupWarning(warning);
         }
 
         return group ?? SmallestCoveringSpan(AircraftFootprint.ResolveWingspanFt(aircraftType));
@@ -313,8 +310,7 @@ public static class AirplaneDesignGroups
         var group = (AirplaneDesignGroup)Math.Min((int)ceiling, (int)cap);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Airport} taxiway {Taxiway}: airport ceiling ADG {Ceiling}, nearest parallel {Spacing}, ADG {Group}",
+            Log.TaxiwayAirportCeilingADGNearestParallel(
                 layout.AirportId,
                 taxiway,
                 ceiling,
@@ -342,14 +338,7 @@ public static class AirplaneDesignGroups
 
         if (layout.Runways.Count > 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Airport}: none of its {Count} runway(s) records a width; the airport ceiling is ADG VI",
-                    layout.AirportId,
-                    layout.Runways.Count
-                );
-            }
+            Log.NoneOfItsRunwaySRecords(layout.AirportId, layout.Runways.Count);
         }
 
         return AirplaneDesignGroup.VI;
@@ -466,15 +455,7 @@ public static class AirplaneDesignGroups
             double spacingFt = distances[needed - 1];
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Airport} taxiway {Taxiway}: {Other} runs parallel {Spacing:F0} ft away (least {Least:F0} ft, {Count} samples)",
-                    layout.AirportId,
-                    taxiway,
-                    name,
-                    spacingFt,
-                    distances[0],
-                    distances.Count
-                );
+                Log.TaxiwayRunsParallelFtAwayLeast(layout.AirportId, taxiway, name, spacingFt, distances[0], distances.Count);
             }
             least = Math.Min(least ?? double.PositiveInfinity, spacingFt);
         }
@@ -555,4 +536,40 @@ public static class AirplaneDesignGroups
 
         internal ConcurrentDictionary<string, AirplaneDesignGroup> GroupByName { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
+}
+
+internal static partial class AirplaneDesignGroupLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Warning}")]
+    internal static partial void DesignGroupWarning(this ILogger logger, string warning);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Airport} taxiway {Taxiway}: airport ceiling ADG {Ceiling}, nearest parallel {Spacing}, ADG {Group}"
+    )]
+    internal static partial void TaxiwayAirportCeilingADGNearestParallel(
+        this ILogger logger,
+        string airport,
+        string taxiway,
+        AirplaneDesignGroup ceiling,
+        string spacing,
+        AirplaneDesignGroup group
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport}: none of its {Count} runway(s) records a width; the airport ceiling is ADG VI")]
+    internal static partial void NoneOfItsRunwaySRecords(this ILogger logger, string airport, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Airport} taxiway {Taxiway}: {Other} runs parallel {Spacing:F0} ft away (least {Least:F0} ft, {Count} samples)"
+    )]
+    internal static partial void TaxiwayRunsParallelFtAwayLeast(
+        this ILogger logger,
+        string airport,
+        string taxiway,
+        string other,
+        double spacing,
+        double least,
+        int count
+    );
 }

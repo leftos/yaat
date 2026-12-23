@@ -195,16 +195,18 @@ internal static class PinnedCornerCheck
     {
         if ((refusal is not null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Pinned corner J{Junction} arms {A}/{B}: built arc refused ({Reason}, tightest radius {Radius:F2} ft)",
-                corner.JunctionNodeId,
-                corner.ArmIdA,
-                corner.ArmIdB,
-                refusal.Reason,
-                refusal.RadiusFt
-            );
+            Log.PinnedCornerJArmsBuiltArc(corner.JunctionNodeId, corner.ArmIdA, corner.ArmIdB, refusal.Reason, refusal.RadiusFt);
         }
 
         return refusal;
     }
+}
+
+internal static partial class PinnedCornerCheckLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Pinned corner J{Junction} arms {A}/{B}: built arc refused ({Reason}, tightest radius {Radius:F2} ft)"
+    )]
+    internal static partial void PinnedCornerJArmsBuiltArc(this ILogger logger, int junction, int a, int b, FilletSkipReason reason, double? radius);
 }

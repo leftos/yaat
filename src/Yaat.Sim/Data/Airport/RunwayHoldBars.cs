@@ -349,7 +349,7 @@ public static class RunwayHoldBars
         (double cutFt, string? joiner) = WalkBackFt(bar, edge, IsTaxiway, BackFt, halfWidthFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Bar #{BarId} on {Taxiway}: stub cut {CutFt:F1} ft back, {Joiner}", bar.Id, taxiway, cutFt, joiner ?? "chain end");
+            Log.BarOnStubCutFtBack(bar.Id, taxiway, cutFt, joiner ?? "chain end");
         }
         return cutFt;
     }
@@ -492,4 +492,10 @@ public static class RunwayHoldBars
     /// </summary>
     private static double BearingAtBar(GroundNode bar, IGroundEdge edge) =>
         (edge is GroundArc arc) ? arc.TangentBearingAt(bar, bar) : GeoMath.BearingTo(bar.Position, edge.OtherNode(bar).Position);
+}
+
+internal static partial class RunwayHoldBarsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Bar #{BarId} on {Taxiway}: stub cut {CutFt:F1} ft back, {Joiner}")]
+    internal static partial void BarOnStubCutFtBack(this ILogger logger, int barId, string taxiway, double cutFt, string joiner);
 }

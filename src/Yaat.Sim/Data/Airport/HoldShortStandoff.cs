@@ -67,15 +67,7 @@ public readonly record struct RunwayStandoffInputs(double WidthFt, double Length
         RunwayInfo? runway = db.GetRunway(airportCode, id.End1) ?? db.GetRunway(airportCode, id.End2);
         if (runway is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Airport} runway {Runway}: no navdata runway record, standoff inputs default to a {WidthFt} ft runway",
-                    airportCode,
-                    id,
-                    DefaultWidthFt
-                );
-            }
+            Log.RunwayNoNavdataRunwayRecordStandoff(airportCode, id, DefaultWidthFt);
             return WithoutNavData(DefaultWidthFt);
         }
 
@@ -244,15 +236,7 @@ public static class HoldShortStandoff
             return;
         }
 
-        Log.LogWarning(
-            "{Airport} runway {Runway}: authored holdShortDistance {AuthoredFt} ft is more than {ToleranceFt} ft below the rule value "
-                + "{RuleFt} ft; using the rule value",
-            airportId,
-            runwayName,
-            authoredFt,
-            AuthoredToleranceFt,
-            result.RuleFt
-        );
+        Log.RunwayAuthoredHoldShortDistanceFtIsMore(airportId, runwayName, authoredFt, AuthoredToleranceFt, result.RuleFt);
     }
 
     /// <summary>
@@ -285,4 +269,27 @@ public static class HoldShortStandoff
 
         return anyIls ? 175.0 : 125.0;
     }
+}
+
+internal static partial class HoldShortStandoffLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Airport} runway {Runway}: no navdata runway record, standoff inputs default to a {WidthFt} ft runway"
+    )]
+    internal static partial void RunwayNoNavdataRunwayRecordStandoff(this ILogger logger, string airport, RunwayIdentifier runway, double widthFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Airport} runway {Runway}: authored holdShortDistance {AuthoredFt} ft is more than {ToleranceFt} ft below the rule value "
+            + "{RuleFt} ft; using the rule value"
+    )]
+    internal static partial void RunwayAuthoredHoldShortDistanceFtIsMore(
+        this ILogger logger,
+        string airport,
+        string runway,
+        double? authoredFt,
+        double toleranceFt,
+        double ruleFt
+    );
 }

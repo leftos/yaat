@@ -35,8 +35,7 @@ internal static class SharedArmTangentPass
         (ResolvedArmCut survivor, ResolvedArmCut child) = aSurvives ? (a, b) : (b, a);
         if ((survivor.Pinned) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Pinned cut {Survivor} at J{Junction} coalesces cut {Child} of J{ChildJunction} ({ChildPinned})",
+            Log.PinnedCutAtJCoalescesCut(
                 survivor.CutId.Value,
                 survivor.JunctionNodeId,
                 child.CutId.Value,
@@ -389,10 +388,7 @@ internal static class SharedArmTangentPass
         foreach (ResolvedArmCut cut in overlapping)
         {
             context.Refusals.PinnedOverlapping.Add(cut.CutId);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Pinned cut {Cut} at J{Junction} overlaps the neighbour's cut: refused", cut.CutId.Value, cut.JunctionNodeId);
-            }
+            Log.PinnedCutAtJOverlapsThe(cut.CutId.Value, cut.JunctionNodeId);
         }
 
         double clearGapFt = sharedLengthFt - (reach1 + reach2);
@@ -611,4 +607,23 @@ internal static class SharedArmTangentPass
             allCuts[cut.CutId] = updated;
         }
     }
+}
+
+internal static partial class SharedArmTangentPassLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Pinned cut {Survivor} at J{Junction} coalesces cut {Child} of J{ChildJunction} ({ChildPinned})"
+    )]
+    internal static partial void PinnedCutAtJCoalescesCut(
+        this ILogger logger,
+        int survivor,
+        int junction,
+        int child,
+        int childJunction,
+        string childPinned
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pinned cut {Cut} at J{Junction} overlaps the neighbour's cut: refused")]
+    internal static partial void PinnedCutAtJOverlapsThe(this ILogger logger, int cut, int junction);
 }

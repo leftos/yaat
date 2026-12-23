@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 
 namespace Yaat.Sim.Data.Airport;
@@ -185,11 +186,7 @@ public static class HoldShortAnnotator
         {
             if (UnmeasuredStartBarWarned.TryAdd((layout.AirportId, bar.Id), 0))
             {
-                Log.LogWarning(
-                    "[HoldShortAnnotator] Start bar {NodeId} has no ground runway {Runway} to measure its first leg against — holding there",
-                    bar.Id,
-                    bar.RunwayId
-                );
+                Log.HoldShortAnnotatorStartBarHasNoGround(bar.Id, bar.RunwayId);
             }
 
             return true;
@@ -288,25 +285,11 @@ public static class HoldShortAnnotator
                 {
                     enteredRunways[startRwyId] = startNodeId;
                     seenHsNodes.Add((startRwyId, startNodeId));
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(
-                            "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway} — pre-seeded as entry (paired crossing ahead)",
-                            startNodeId,
-                            startRwyId
-                        );
-                    }
+                    Log.HoldShortAnnotatorStartingNodeIsHSFor(startNodeId, startRwyId);
                 }
                 else
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(
-                            "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway} — NOT pre-seeding (exit-only, route never crosses it)",
-                            startNodeId,
-                            startRwyId
-                        );
-                    }
+                    Log.HoldShortAnnotatorStartingNodeIsHSFor2(startNodeId, startRwyId);
                 }
 
                 if (
@@ -325,14 +308,7 @@ public static class HoldShortAnnotator
                             TargetName = startRwyId.ToString(),
                         }
                     );
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(
-                            "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway}, still ahead of the aircraft — adding hold-short",
-                            startNodeId,
-                            startRwyId
-                        );
-                    }
+                    Log.HoldShortAnnotatorStartingNodeIsHSFor3(startNodeId, startRwyId);
                 }
             }
         }
@@ -363,29 +339,20 @@ public static class HoldShortAnnotator
             // Skip if we've already processed this exact HS node for this runway
             if (!seenHsNodes.Add((rwyId, node.Id)))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[HoldShortAnnotator] Skipping duplicate HS node {NodeId} for {Runway}", node.Id, rwyId);
-                }
+                Log.HoldShortAnnotatorSkippingDuplicateHSNodeFor(node.Id, rwyId);
                 continue;
             }
 
             if (enteredRunways.Remove(rwyId))
             {
                 // Exit-side HS: paired with the previous entry, skip
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[HoldShortAnnotator] Exit-side HS node {NodeId} for {Runway} — paired with entry, skipping", node.Id, rwyId);
-                }
+                Log.HoldShortAnnotatorExitSideHSNodeFor(node.Id, rwyId);
                 continue;
             }
 
             // Entry-side: track for pairing and add hold-short
             enteredRunways[rwyId] = node.Id;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[HoldShortAnnotator] Entry-side HS node {NodeId} for {Runway} — adding hold-short", node.Id, rwyId);
-            }
+            Log.HoldShortAnnotatorEntrySideHSNodeFor(node.Id, rwyId);
 
             if (!HoldShortExists(holdShorts, node.Id))
             {
@@ -648,10 +615,7 @@ public static class HoldShortAnnotator
                         TargetName = plan.TargetName,
                     }
                 );
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[HoldShortAnnotator] Explicit HS {Target}: added hold-short at node {NodeId}", target, plan.NodeId);
-                }
+                Log.HoldShortAnnotatorExplicitHSAddedHoldShort(target, plan.NodeId);
                 break;
 
             case ExplicitHoldShortOutcome.NoOp:
@@ -685,10 +649,7 @@ public static class HoldShortAnnotator
             existing.StopMoved = false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[HoldShortAnnotator] Explicit HS {Target}: re-armed hold-short at node {NodeId}", target, existing.NodeId);
-        }
+        Log.HoldShortAnnotatorExplicitHSReArmedHold(target, existing.NodeId);
     }
 
     private static int SegmentIndexOf(TaxiRoute route, HoldShortPoint holdShort)
@@ -903,23 +864,30 @@ public static class HoldShortAnnotator
         }
 
         double? pastCrossedBarFt = crossedRunway is { } bar ? (bar.GapNm * GeoMath.FeetPerNm) - placed.BackFt : null;
+        LogPlaceTaxiwayStop(hs, twyVn, (twyOffsetNm, justPastRunway, tailClearsRunway, pastCrossedBarFt));
+        return twyVn;
+    }
+
+    private static void LogPlaceTaxiwayStop(
+        HoldShortPoint hs,
+        GroundNode twyVn,
+        (double TwyOffsetNm, bool JustPastRunway, bool TailClearsRunway, double? PastCrossedBarFt) facts
+    )
+    {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldShortAnnotator] Taxiway HS at node {NodeId} for {Target}: offset {OffsetFt:F0}ft ({Lat:F6}, {Lon:F6}) "
-                    + "justPastRunway={JustPast} tailClearsRunway={TailClears} centrePastCrossedBar={PastBarFt:F0}ft tailOverRunwayNode={TailOver}",
+            Log.HoldShortAnnotatorTaxiwayHSAtNode(
                 hs.NodeId,
-                hs.TargetName,
-                twyOffsetNm * GeoMath.FeetPerNm,
+                hs.TargetName ?? "(null)",
+                facts.TwyOffsetNm * GeoMath.FeetPerNm,
                 twyVn.Position.Lat,
                 twyVn.Position.Lon,
-                justPastRunway,
-                tailClearsRunway,
-                pastCrossedBarFt,
-                hs.TailOverRunwayNodeId
+                facts.JustPastRunway,
+                facts.TailClearsRunway,
+                facts.PastCrossedBarFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "(null)",
+                hs.TailOverRunwayNodeId?.ToString(CultureInfo.InvariantCulture) ?? "(null)"
             );
         }
-        return twyVn;
     }
 
     /// <summary>
@@ -977,13 +945,7 @@ public static class HoldShortAnnotator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldShortAnnotator] Taxiway HS for {Target} at node {NodeId}: the stop {BehindFt:F0}ft behind the aircraft "
-                    + "is placed where it stands",
-                hs.TargetName,
-                hs.NodeId,
-                placing.AircraftAlongFt - stopFt
-            );
+            Log.HoldShortAnnotatorTaxiwayHSForAtNode(hs.TargetName, hs.NodeId, placing.AircraftAlongFt - stopFt);
         }
         LatLon here = path.PositionAt(placing.AircraftAlongFt);
         return VirtualNode.Create(here.Lat, here.Lon);
@@ -1074,16 +1036,7 @@ public static class HoldShortAnnotator
                     ? $"it continues straight ahead and every other branch there lies within {StraightAheadToleranceDeg:F0}° of straight "
                         + "ahead or behind"
                     : $"no straight centreline of {clearanceFrom} within {CentrelineSearchRadiusFt:F0}ft";
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[HoldShortAnnotator] No centreline to clear for {Target} at bar node {NodeId} ({Reason}); "
-                        + "keeping the length setback, held to the walk-back limit",
-                    target,
-                    hs.NodeId,
-                    reason
-                );
-            }
+            Log.HoldShortAnnotatorNoCentrelineToClearFor(target, hs.NodeId, reason);
             return HeldToWalkBackLimit(placing, barIndex, lengthSetbackStop);
         }
 
@@ -1120,9 +1073,7 @@ public static class HoldShortAnnotator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldShortAnnotator] Wingtip floor for {Target} at node {NodeId} against {ClearanceFrom}: setback {SetbackFt:F0}ft "
-                    + "(floor {FloorFt:F0}), nose {NoseFt:F0}ft, walk-back limit {LimitFt:F0}ft, centre moved back {MovedFt:F0}ft",
+            Log.HoldShortAnnotatorWingtipFloorForAtNode(
                 target,
                 hs.NodeId,
                 clearanceFrom,
@@ -1717,4 +1668,96 @@ public static class HoldShortAnnotator
 
         return false;
     }
+}
+
+internal static partial class HoldShortAnnotatorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[HoldShortAnnotator] Start bar {NodeId} has no ground runway {Runway} to measure its first leg against — holding there"
+    )]
+    internal static partial void HoldShortAnnotatorStartBarHasNoGround(this ILogger logger, int nodeId, RunwayIdentifier? runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway} — pre-seeded as entry (paired crossing ahead)"
+    )]
+    internal static partial void HoldShortAnnotatorStartingNodeIsHSFor(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway} — NOT pre-seeding (exit-only, route never crosses it)"
+    )]
+    internal static partial void HoldShortAnnotatorStartingNodeIsHSFor2(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Starting node {NodeId} is HS for {Runway}, still ahead of the aircraft — adding hold-short"
+    )]
+    internal static partial void HoldShortAnnotatorStartingNodeIsHSFor3(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShortAnnotator] Skipping duplicate HS node {NodeId} for {Runway}")]
+    internal static partial void HoldShortAnnotatorSkippingDuplicateHSNodeFor(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShortAnnotator] Exit-side HS node {NodeId} for {Runway} — paired with entry, skipping")]
+    internal static partial void HoldShortAnnotatorExitSideHSNodeFor(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShortAnnotator] Entry-side HS node {NodeId} for {Runway} — adding hold-short")]
+    internal static partial void HoldShortAnnotatorEntrySideHSNodeFor(this ILogger logger, int nodeId, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShortAnnotator] Explicit HS {Target}: added hold-short at node {NodeId}")]
+    internal static partial void HoldShortAnnotatorExplicitHSAddedHoldShort(this ILogger logger, HoldShortTarget target, int nodeId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShortAnnotator] Explicit HS {Target}: re-armed hold-short at node {NodeId}")]
+    internal static partial void HoldShortAnnotatorExplicitHSReArmedHold(this ILogger logger, HoldShortTarget target, int nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Taxiway HS for {Target} at node {NodeId}: the stop {BehindFt:F0}ft behind the aircraft "
+            + "is placed where it stands"
+    )]
+    internal static partial void HoldShortAnnotatorTaxiwayHSForAtNode(this ILogger logger, string? target, int nodeId, double behindFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] No centreline to clear for {Target} at bar node {NodeId} ({Reason}); "
+            + "keeping the length setback, held to the walk-back limit"
+    )]
+    internal static partial void HoldShortAnnotatorNoCentrelineToClearFor(this ILogger logger, string target, int nodeId, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Wingtip floor for {Target} at node {NodeId} against {ClearanceFrom}: setback {SetbackFt:F0}ft "
+            + "(floor {FloorFt:F0}), nose {NoseFt:F0}ft, walk-back limit {LimitFt:F0}ft, centre moved back {MovedFt:F0}ft"
+    )]
+    internal static partial void HoldShortAnnotatorWingtipFloorForAtNode(
+        this ILogger logger,
+        string target,
+        int nodeId,
+        string clearanceFrom,
+        double setbackFt,
+        double floorFt,
+        double noseFt,
+        double limitFt,
+        double movedFt
+    );
+
+    // Nine placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldShortAnnotator] Taxiway HS at node {NodeId} for {Target}: offset {OffsetFt:F0}ft ({Lat:F6}, {Lon:F6}) "
+            + "justPastRunway={JustPast} tailClearsRunway={TailClears} centrePastCrossedBar={PastBarFt:F0}ft tailOverRunwayNode={TailOver}"
+    )]
+    internal static partial void HoldShortAnnotatorTaxiwayHSAtNode(
+        this ILogger logger,
+        int nodeId,
+        string target,
+        double offsetFt,
+        double lat,
+        double lon,
+        bool justPast,
+        bool tailClears,
+        string pastBarFt,
+        string tailOver
+    );
 }

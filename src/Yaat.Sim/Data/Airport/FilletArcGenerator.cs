@@ -57,17 +57,13 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
             ),
         };
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Fillet: {Nodes} filleted, {Arcs} arcs, {Merged} collinear, {Cleanups} structural cleanups, {Warnings} warnings",
-                stats.FilletedNodes,
-                stats.ArcsCreated,
-                stats.CollinearMerges,
-                structuralCleanups,
-                stats.Warnings.Count
-            );
-        }
+        Log.FilletFilletedArcsCollinearStructuralCleanups(
+            stats.FilletedNodes,
+            stats.ArcsCreated,
+            stats.CollinearMerges,
+            structuralCleanups,
+            stats.Warnings.Count
+        );
 
         return stats;
     }
@@ -83,10 +79,7 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
         foreach ((int junctionNodeId, int cornerId, GroundArc arc) in exec.PinnedArcs.Where(p => !kept.Contains(p.Arc)))
         {
             report.PinnedArcDropped(junctionNodeId, cornerId);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Pinned corner J{Junction}/{Corner}: the normalizer dropped its arc", junctionNodeId, cornerId);
-            }
+            Log.PinnedCornerJTheNormalizerDropped(junctionNodeId, cornerId);
         }
     }
 
@@ -383,14 +376,7 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
             rejected[corner] = refusal;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{What} J{Junction} arms {A}/{B} rejected: {Reason}",
-                    what,
-                    corner.JunctionNodeId,
-                    corner.ArmIdA,
-                    corner.ArmIdB,
-                    reasonOf(refusal)
-                );
+                Log.JArmsRejected(what, corner.JunctionNodeId, corner.ArmIdA, corner.ArmIdB, reasonOf(refusal));
             }
         }
     }
@@ -633,4 +619,26 @@ public sealed class FilletArcGenerator : IFilletArcGenerator
     /// <summary>True when <paramref name="edit"/> asks for none of suppress, radius, force or pinned tangents.</summary>
     private static bool IsEditFree(CornerFilletOverride edit) =>
         (!edit.Suppress) && (edit.RadiusFt is null) && (!edit.Force) && (edit.TangentAFt is null) && (edit.TangentBFt is null);
+}
+
+internal static partial class FilletArcGeneratorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Fillet: {Nodes} filleted, {Arcs} arcs, {Merged} collinear, {Cleanups} structural cleanups, {Warnings} warnings"
+    )]
+    internal static partial void FilletFilletedArcsCollinearStructuralCleanups(
+        this ILogger logger,
+        int nodes,
+        int arcs,
+        int merged,
+        int cleanups,
+        int warnings
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pinned corner J{Junction}/{Corner}: the normalizer dropped its arc")]
+    internal static partial void PinnedCornerJTheNormalizerDropped(this ILogger logger, int junction, int corner);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{What} J{Junction} arms {A}/{B} rejected: {Reason}")]
+    internal static partial void JArmsRejected(this ILogger logger, string what, int junction, int a, int b, FilletSkipReason reason);
 }

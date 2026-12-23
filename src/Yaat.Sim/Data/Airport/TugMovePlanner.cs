@@ -782,10 +782,7 @@ public static class TugMovePlanner
                 return tight;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Tug move refused: {Refusal}", refusal);
-            }
+            Log.TugMoveRefused(refusal);
             return null;
         }
 
@@ -807,10 +804,7 @@ public static class TugMovePlanner
         var builder = new TugPlanBuilder(layout, request) { TightPass = true, Paths = refused.Paths };
         builder.MeasureAgainst(refused);
         bool planned = builder.TryPlan(out string refusal);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Tug move planned again at {BufferFt} ft from aircraft at their stands: {Refusal}", TightPassBufferFt, refusal);
-        }
+        Log.TugMovePlannedAgainAtFt(TightPassBufferFt, refusal);
 
         return planned ? builder.ToPlan() : null;
     }
@@ -2204,13 +2198,7 @@ internal sealed partial class TugPlanBuilder
     private bool NamesStandNeighbour(string refusal) =>
         _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Any(n => n.AtStand && refusal.EndsWith(SwingsInto(n), StringComparison.Ordinal));
 
-    private static void LogHintFallback(string subject, string hint)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Tug {Subject}: no arrival passes {Hint}; falling back to a pass-through tow", subject, hint);
-        }
-    }
+    private static void LogHintFallback(string subject, string hint) => Log.TugNoArrivalPassesFallingBack(subject, hint);
 
     /// <summary>
     /// Builds, judges and keeps a resolved goal's candidates from where the plan has got to, its usual push measured first
@@ -2440,13 +2428,7 @@ internal sealed partial class TugPlanBuilder
     /// <summary>Takes back the warnings raised since the plan held <paramref name="count"/>: the path they were raised for is not flown.</summary>
     private void DropWarningsFrom(int count) => _warnings.RemoveRange(count, _warnings.Count - count);
 
-    private static void LogRefused(ResolvedTugGoal goal, string refusal)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Tug {Subject}: refused: {Refusal}", goal.Subject, refusal);
-        }
-    }
+    private static void LogRefused(ResolvedTugGoal goal, string refusal) => Log.TugRefused(goal.Subject, refusal);
 
     /// <summary>
     /// The candidate a goal keeps of those built for it, or null, with the tally of how they were judged; the goal's usual push
@@ -2591,7 +2573,7 @@ internal sealed partial class TugPlanBuilder
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Tug {Subject}: the usual push swings into {Blocker}; planned {Instead}", goal.Subject, blocker.Describe(), instead);
+            Log.TugTheUsualPushSwingsInto(goal.Subject, blocker.Describe(), instead);
         }
     }
 
@@ -2954,16 +2936,7 @@ internal sealed partial class TugPlanBuilder
             TugMovePlanner.AbsDiffDeg(end.OutwardTrueDeg, goal.FacingTrueDeg) <= AheadDeg
                 ? end.OutwardTrueDeg
                 : new TrueHeading(end.OutwardTrueDeg).ToReciprocal().Degrees;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Tug {Subject}: the push runs past {Taxiway}'s end at {End}; planning a stop there facing {FacingDeg:F0}°",
-                goal.Subject,
-                goal.Goal.TaxiwayName,
-                end.End,
-                facingDeg
-            );
-        }
+        Log.TugThePushRunsPastS(goal.Subject, goal.Goal.TaxiwayName, end.End, facingDeg);
 
         return goal with
         {
@@ -3294,12 +3267,7 @@ internal sealed partial class TugPlanBuilder
             _neighbourClearanceByCandidate[candidate] = clearance;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug candidate {Template}: {Keeps} the neighbour floor, closest {ClosestFt:F1} ft",
-                    candidate.Template,
-                    clearance.KeepsFloor ? "keeps" : "breaks",
-                    clearance.ClosestFt
-                );
+                Log.TugCandidateTheNeighbourFloorClosest(candidate.Template, clearance.KeepsFloor ? "keeps" : "breaks", clearance.ClosestFt);
             }
         }
 
@@ -3432,10 +3400,7 @@ internal sealed partial class TugPlanBuilder
         TugCandidate? kept = Keep(goal, offStand, pools, c => !lane || InSwingBand(goal, c));
         if ((kept is null) && lane)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Tug {Subject}: no candidate keeps to the swing band; keeping the best of the rest", goal.Subject);
-            }
+            Log.TugNoCandidateKeepsToThe(goal.Subject);
             kept = Keep(goal, offStand, pools, _ => true);
         }
 
@@ -3467,13 +3432,7 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: forced past a parked neighbour, kept {Template} ({Moves}), closest {ClosestFt:F1} ft",
-                goal.Subject,
-                kept.Template,
-                kept.Describe(),
-                NeighbourClearance(kept).ClosestFt
-            );
+            Log.TugForcedPastAParkedNeighbour(goal.Subject, kept.Template, kept.Describe(), NeighbourClearance(kept).ClosestFt);
         }
         LogStandEntries(goal, kept, pools);
         return kept;
@@ -3556,10 +3515,7 @@ internal sealed partial class TugPlanBuilder
         yield return pushOffs;
         if (lane && !built.Any(c => TurnsTheLanesWay(goal, c, offStand: true)))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Tug {Subject}: nothing keeps the neighbour floor without overswinging; trying the multi-point paths", goal.Subject);
-            }
+            Log.TugNothingKeepsTheNeighbourFloor(goal.Subject);
             yield return SurvivorsOf(goal, true, MultiPointCandidates(goal), tally);
         }
     }
@@ -3605,9 +3561,7 @@ internal sealed partial class TugPlanBuilder
         _excludedStands = stands;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: kept clear of every movement-area taxiway's object-free area but {Excluded}; "
-                    + "empty stands every candidate enters: {Stands}",
+            Log.TugKeptClearOfEveryMovement(
                 goal.Subject,
                 _excludedTaxiways.Count == 0 ? "none" : string.Join("/", _excludedTaxiways.Order(StringComparer.OrdinalIgnoreCase)),
                 stands.Count == 0 ? "none" : string.Join("/", stands.Order(StringComparer.OrdinalIgnoreCase))
@@ -3689,13 +3643,7 @@ internal sealed partial class TugPlanBuilder
         foreach (string stand in _emptyStands!.Entered(kept.Traces, excluded).Order(StringComparer.OrdinalIgnoreCase))
         {
             string reason = _pushOffStands.Contains(stand) ? "the stand push-off every candidate starts with enters it" : StandLossReason(pools);
-            Log.LogDebug(
-                "Tug {Subject}: {Template} enters the footprint of empty stand {Stand}: {Reason}",
-                goal.Subject,
-                kept.Template,
-                stand,
-                reason
-            );
+            Log.TugEntersTheFootprintOfEmpty(goal.Subject, kept.Template, stand, reason);
         }
     }
 
@@ -3735,7 +3683,7 @@ internal sealed partial class TugPlanBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Tug {Subject}: {Template} ({Moves}) stays clear instead", goal.Subject, bestClear.Template, bestClear.Describe());
+                Log.TugStaysClearInstead(goal.Subject, bestClear.Template, bestClear.Describe());
             }
         }
 
@@ -3780,14 +3728,12 @@ internal sealed partial class TugPlanBuilder
         TugTaxiwayFouling leastFouling = least.Fouling;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: none stays clear; {Template} ({Moves}) reaches"
-                    + " {PeakFt:F1} ft into {Taxiway}'s with the {Part}, swings {SwingDeg:F1}°",
+            Log.TugNoneStaysClearReachesFt(
                 goal.Subject,
                 least.Candidate.Template,
                 least.Candidate.Describe(),
                 leastFouling.PeakFt,
-                leastFouling.Taxiway,
+                leastFouling.Taxiway ?? "(null)",
                 leastFouling.Part,
                 least.Swing.MaxDeg
             );
@@ -3827,12 +3773,7 @@ internal sealed partial class TugPlanBuilder
         List<TugFoulingCandidate> kept = [.. pool.Where(p => TurnsTheLanesWay(goal, p))];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: {Dropped} of {Count} fouling candidate(s) overswing the lane or turn against it",
-                goal.Subject,
-                pool.Count - kept.Count,
-                pool.Count
-            );
+            Log.TugOfFoulingCandidateSOverswing(goal.Subject, pool.Count - kept.Count, pool.Count);
         }
         return kept.Count > 0 ? kept : pool;
     }
@@ -3874,17 +3815,7 @@ internal sealed partial class TugPlanBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug {Subject}: {Template} ({Moves}) swings the nose right {RightDeg:F1}°"
-                        + " left {LeftDeg:F1}° for a target turn of {TargetDeg:F1}°; "
-                        + "outside the swing band",
-                    goal.Subject,
-                    candidate.Template,
-                    candidate.Describe(),
-                    swing.RightDeg,
-                    swing.LeftDeg,
-                    targetDeg
-                );
+                Log.TugSwingsTheNoseRightLeft(goal.Subject, candidate.Template, candidate.Describe(), swing.RightDeg, swing.LeftDeg, targetDeg);
             }
         }
 
@@ -4066,10 +3997,7 @@ internal sealed partial class TugPlanBuilder
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Tug {Subject}: tows {TowFt:F0} ft before it is lined up on {Taxiway}", goal.Subject, towFt, goal.Goal.TaxiwayName);
-        }
+        Log.TugTowsFtBeforeItIs(goal.Subject, towFt, goal.Goal.TaxiwayName);
         string taxiway = goal.Goal.TaxiwayName!;
         double noteFt = TugMovePlanner.NoteDistanceFt(towFt);
         TugPlanWarning warning = wholeTow ? new TugLongTowWarning(taxiway, noteFt) : new TugLongPushWarning(taxiway, noteFt);
@@ -4131,11 +4059,7 @@ internal sealed partial class TugPlanBuilder
             names.UnionWith(RampLaneReposition.EdgeNames(crossing.Edge));
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug move off the stand: {Names} crosses the push-off ray {DistanceFt:F0} ft behind the stand and is exempt",
-                    string.Join("/", names),
-                    crossing.DistanceFt
-                );
+                Log.TugMoveOffTheStandCrosses(string.Join("/", names), crossing.DistanceFt);
             }
         }
 
@@ -4262,12 +4186,7 @@ internal sealed partial class TugPlanBuilder
         PushbackLegKind[] sides = goal.Goal.ForcedKind is { } forced ? [forced] : SidesFor(stopOffFacingDeg);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: stop {StopOffFacingDeg:F2}° off the facing; building candidates for the {Sides} side",
-                goal.Subject,
-                stopOffFacingDeg,
-                string.Join(" and ", sides)
-            );
+            Log.TugStopOffTheFacingBuilding(goal.Subject, stopOffFacingDeg, string.Join(" and ", sides));
         }
 
         var candidates = sides.Select(side => Direct(goal, pushOff, side)).ToList();
@@ -4331,10 +4250,7 @@ internal sealed partial class TugPlanBuilder
         }
 
         double alongFt = Math.Min(closingPerFt > 0.0 ? (Math.Abs(offFt) - radiusFt) / closingPerFt : closestFt, closestFt);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Tug {Subject}: push-near point {AlongFt:F1} ft back along the stand heading", goal.Subject, alongFt);
-        }
+        Log.TugPushNearPointFtBack(goal.Subject, alongFt);
 
         return alongFt > (_request.Footprint.LengthFt / 2.0) ? GeoMath.ProjectPoint(_end.Position, travel, alongFt / GeoMath.FeetPerNm) : null;
     }
@@ -4593,7 +4509,7 @@ internal sealed partial class TugPlanBuilder
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("Tug {Subject}: {Template} ends the extension: {Reason}", goal.Subject, candidate.Template, ExtensionEnd(verdict));
+                    Log.TugEndsTheExtension(goal.Subject, candidate.Template, ExtensionEnd(verdict));
                 }
                 yield break;
             }
@@ -4616,14 +4532,7 @@ internal sealed partial class TugPlanBuilder
             return true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Tug {Subject}: the stand push-off alone fails: {Refusal}; no extended straight or multi-point path",
-                goal.Subject,
-                refusal.Message
-            );
-        }
+        Log.TugTheStandPushOffAlone(goal.Subject, refusal.Message);
         return false;
     }
 
@@ -4763,31 +4672,14 @@ internal sealed partial class TugPlanBuilder
         return alongFt > 0.0 ? alongFt : null;
     }
 
-    private static void LogLaneCrossing(string subject, string lane, int nodeA, int nodeB, double distanceFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Tug {Subject}: the push ray crosses lane {Lane} edge {NodeA}-{NodeB} {DistanceFt:F1} ft behind",
-                subject,
-                lane,
-                nodeA,
-                nodeB,
-                distanceFt
-            );
-        }
-    }
+    private static void LogLaneCrossing(string subject, string lane, int nodeA, int nodeB, double distanceFt) =>
+        Log.TugThePushRayCrossesLane(subject, lane, nodeA, nodeB, distanceFt);
 
     private static void LogNoLaneEdge(string subject, IEnumerable<string> laneNames, double alongFt)
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: no lane edge ({Names}) on the push ray; the approach line is {AlongFt:F1} ft along it",
-                subject,
-                string.Join("/", laneNames),
-                alongFt
-            );
+            Log.TugNoLaneEdgeOnThe(subject, string.Join("/", laneNames), alongFt);
         }
     }
 
@@ -4898,10 +4790,7 @@ internal sealed partial class TugPlanBuilder
         GroundNode exit = goal.Goal.Node!;
         if (FacingJunction(_layout, taxiway, facingName, exit) is not { } junction)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Tug {Subject}: no {Taxiway}/{Facing} junction", goal.Subject, taxiway, facingName);
-            }
+            Log.TugNoJunction(goal.Subject, taxiway, facingName);
             return null;
         }
 
@@ -4909,8 +4798,7 @@ internal sealed partial class TugPlanBuilder
         List<TugTaxiwaySide> sides = ReachableSides(taxiway, junction, exit, backFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: {Taxiway}/{Facing} junction node {Node}; {Count} direction(s), {Stop}",
+            Log.TugJunctionNodeDirectionS(
                 goal.Subject,
                 taxiway,
                 facingName,
@@ -5234,8 +5122,7 @@ internal sealed partial class TugPlanBuilder
         TugCandidate? best = BestClear(faced, offStand: true, passing);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the push along the lead-in onto {Taxiway} node {Node}, nose {NoseDeg:F1}°: {Verdict}",
+            Log.TugThePushAlongTheLead(
                 goal.Subject,
                 taxiway,
                 junction.Node.Id,
@@ -5249,18 +5136,7 @@ internal sealed partial class TugPlanBuilder
         return best;
     }
 
-    private static void LogMovementAreaTaxiway(string subject, string taxiway)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Tug {Subject}: {Taxiway} is a movement-area taxiway, not a ramp taxilane; "
-                    + "falling through to the straight, alongside and filleted-end pushes",
-                subject,
-                taxiway
-            );
-        }
-    }
+    private static void LogMovementAreaTaxiway(string subject, string taxiway) => Log.TugIsAMovementAreaTaxiway(subject, taxiway);
 
     /// <summary>Whether a candidate passes the lead-in push's checks: pushes alone, clear, and not dropped as judged.</summary>
     private bool PassesLeadInChecks(ResolvedTugGoal goal, TugCandidate candidate) =>
@@ -5292,19 +5168,7 @@ internal sealed partial class TugPlanBuilder
             if ((at.From is { } from) && at.Node.Edges.OfType<GroundEdge>().Any(e => e.MatchesTaxiway(taxiway)))
             {
                 double noseDeg = GeoMath.BearingTo(at.Node.Position, from.Position);
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Tug {Subject}: stand {Stand}'s lead-in reaches {Taxiway} at node"
-                            + " {Node} after {WalkFt:F1} ft, nose back along it {NoseDeg:F1}°",
-                        subject,
-                        stand.Name,
-                        taxiway,
-                        at.Node.Id,
-                        pathFt,
-                        noseDeg
-                    );
-                }
+                Log.TugStandSLeadInReaches(subject, stand.Name, taxiway, at.Node.Id, pathFt, noseDeg);
                 return (at.Node, noseDeg);
             }
 
@@ -5315,19 +5179,8 @@ internal sealed partial class TugPlanBuilder
         return null;
     }
 
-    private static void LogNoLeadInJunction(string subject, string? stand, string taxiway)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Tug {Subject}: stand {Stand}'s lead-in reaches no straight {Taxiway} edge within {WalkFt:F0} ft",
-                subject,
-                stand,
-                taxiway,
-                LeadInWalkFt
-            );
-        }
-    }
+    private static void LogNoLeadInJunction(string subject, string? stand, string taxiway) =>
+        Log.TugStandSLeadInReaches2(subject, stand, taxiway, LeadInWalkFt);
 
     /// <summary>The lead-in walk's next nodes from <paramref name="node"/>: along ramp edges alone, never into another stand.</summary>
     private static void EnqueueLeadInNeighbours(PriorityQueue<(GroundNode Node, GroundNode? From), double> queue, GroundNode node, double pathFt)
@@ -5363,14 +5216,7 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the push ray reaches {Taxiway} edge {NodeA}-{NodeB} {DistanceFt:F1} ft behind the aircraft",
-                goal.Subject,
-                goal.Goal.TaxiwayName,
-                behind.Edge.Nodes[0].Id,
-                behind.Edge.Nodes[1].Id,
-                behind.DistanceFt
-            );
+            Log.TugThePushRayReachesEdge(goal.Subject, goal.Goal.TaxiwayName, behind.Edge.Nodes[0].Id, behind.Edge.Nodes[1].Id, behind.DistanceFt);
         }
         TugCandidate candidate = NewCandidate("straight back", pushOff: null);
         candidate.Add(TugMove.Straight(PushbackLegKind.Push, behind.DistanceFt));
@@ -5419,17 +5265,7 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the push ray crosses no straight {Taxiway} edge and none runs alongside; it reaches the taxiway's line in the "
-                    + "corner of the lead-in fillet {NodeA}-{NodeB}, {PastEndFt:F1} ft"
-                    + " past the taxiway's end and {AlongRayFt:F1} ft behind the aircraft",
-                goal.Subject,
-                taxiway,
-                behind.Arc.Nodes[0].Id,
-                behind.Arc.Nodes[1].Id,
-                behind.PastEndFt,
-                behind.AlongRayFt
-            );
+            Log.TugThePushRayCrossesNo(goal.Subject, taxiway, behind.Arc.Nodes[0].Id, behind.Arc.Nodes[1].Id, behind.PastEndFt, behind.AlongRayFt);
         }
         TugCandidate candidate = NewCandidate("straight back, onto the filleted end", pushOff: null);
         candidate.Add(TugMove.Straight(PushbackLegKind.Push, behind.AlongRayFt));
@@ -5451,16 +5287,7 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the lead-in fillet {NodeA}-{NodeB} meets {Taxiway} at node {Node}, which carries {Count} straight edges of it — "
-                    + "not the taxiway's end",
-                subject,
-                arc.Nodes[0].Id,
-                arc.Nodes[1].Id,
-                taxiway,
-                end.Id,
-                straight.Count
-            );
+            Log.TugTheLeadInFilletMeets(subject, arc.Nodes[0].Id, arc.Nodes[1].Id, taxiway, end.Id, straight.Count);
         }
         return null;
     }
@@ -5498,12 +5325,9 @@ internal sealed partial class TugPlanBuilder
         bool inCorner = (crossing.PastEndFt >= 0.0) && (crossing.PastEndFt <= reachFt) && (offLeadInFt <= OnTaxiwayCorridorFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the push ray meets the line of {Taxiway} edge {NodeA}-{NodeB} {AlongRayFt:F1} ft back, {PastEndFt:F1} ft past "
-                    + "its end at the lead-in fillet {ArcA}-{ArcB} (the corner reaches {ReachFt:F1} ft) and {OffLeadInFt:F1} ft off "
-                    + "the lead-in — {Verdict}",
+            Log.TugThePushRayMeetsThe(
                 goal.Subject,
-                goal.Goal.TaxiwayName,
+                goal.Goal.TaxiwayName ?? "(null)",
                 inward.Id,
                 end.Id,
                 crossing.AlongRayFt,
@@ -5614,11 +5438,9 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: {Taxiway} edge {NodeA}-{NodeB} runs on {LineDeg:F1}°, only {CrossingDeg:F1}° off the push "
-                    + "{PushDeg:F1}° — alongside the push, not across it",
+            Log.TugEdgeRunsOnOnlyOff(
                 goal.Subject,
-                goal.Goal.TaxiwayName,
+                goal.Goal.TaxiwayName ?? "(null)",
                 edge.Nodes[0].Id,
                 edge.Nodes[1].Id,
                 line.Degrees,
@@ -5653,11 +5475,9 @@ internal sealed partial class TugPlanBuilder
         IGroundEdge edge = alongside.Edge;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the push ray crosses no {Taxiway} edge; edge {NodeA}-{NodeB} runs alongside on {LineDeg:F1}° "
-                    + "(push {PushDeg:F1}°), its nearest point {DistanceFt:F1} ft away and {AlongFt:F1} ft behind the aircraft",
+            Log.TugThePushRayCrossesNo2(
                 goal.Subject,
-                goal.Goal.TaxiwayName,
+                goal.Goal.TaxiwayName ?? "(null)",
                 edge.Nodes[0].Id,
                 edge.Nodes[1].Id,
                 alongside.LineTravelTrueDeg,
@@ -5672,22 +5492,14 @@ internal sealed partial class TugPlanBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug {Subject}: the capture of {Taxiway}'s centreline ends within the corridor of that taxiway's extent after "
-                        + "{PathFt:F0} ft — the push stops there",
-                    goal.Subject,
-                    goal.Goal.TaxiwayName,
-                    captured.PathLengthFt
-                );
+                Log.TugTheCaptureOfSCentreline(goal.Subject, goal.Goal.TaxiwayName, captured.PathLengthFt);
             }
             return captured;
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: the capture of {Taxiway}'s centreline ({Moves}) ends outside the corridor of that taxiway's extent "
-                    + "at ({Lat:F6}, {Lon:F6}) — the push carries on along the line to the edge's nearest point",
+            Log.TugTheCaptureOfSCentreline2(
                 goal.Subject,
                 goal.Goal.TaxiwayName,
                 captured.Describe(),
@@ -5809,14 +5621,7 @@ internal sealed partial class TugPlanBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug {Subject}: chose {Template} ({Moves}), {Reversals} reversal(s), {PathFt:F0} ft",
-                    goal.Subject,
-                    best.Template,
-                    best.Describe(),
-                    best.Reversals,
-                    best.PathLengthFt
-                );
+                Log.TugChoseReversalSFt(goal.Subject, best.Template, best.Describe(), best.Reversals, best.PathLengthFt);
             }
         }
 
@@ -5831,13 +5636,7 @@ internal sealed partial class TugPlanBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "Tug {Subject}: dropped {Template} ({Moves}): {Reason}",
-                    goal.Subject,
-                    candidate.Template,
-                    candidate.Describe(),
-                    DropReason(verdict)
-                );
+                Log.TugDropped(goal.Subject, candidate.Template, candidate.Describe(), DropReason(verdict));
             }
             tally.CountDrop(verdict);
             return;
@@ -5845,14 +5644,7 @@ internal sealed partial class TugPlanBuilder
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Tug {Subject}: kept {Template} ({Moves}), {Reversals} reversal(s), {PathFt:F0} ft",
-                goal.Subject,
-                candidate.Template,
-                candidate.Describe(),
-                candidate.Reversals,
-                candidate.PathLengthFt
-            );
+            Log.TugKeptReversalSFt(goal.Subject, candidate.Template, candidate.Describe(), candidate.Reversals, candidate.PathLengthFt);
         }
         tally.Survivors.Add(candidate);
         tally.Best = IsBetter(goal, offStand, candidate, tally.Best) ? candidate : tally.Best;
@@ -6214,9 +6006,7 @@ internal sealed partial class TugPlanBuilder
 
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "Tug {Subject}: {Template} move {Move} swings within {ClearanceFt:F1} ft of {Neighbour} (started {StartFt:F1} ft "
-                            + "off, floor {FloorFt:F1} ft) {AlongFt:F1} ft along",
+                    Log.TugMoveSwingsWithinFtOf(
                         goal.Subject,
                         candidate.Template,
                         i + 1,
@@ -6384,4 +6174,347 @@ internal sealed partial class TugPlanBuilder
 
     private static double? StagingOvershootFt(TugMoveTrace trace, ResolvedTugGoal goal) =>
         ((trace.Move.Kind == PushbackLegKind.Push) && (goal.Staging is { } staging) && (trace.Move.StopAt == staging)) ? trace.EndOvershootFt : null;
+}
+
+internal static partial class TugMovePlannerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug move refused: {Refusal}")]
+    internal static partial void TugMoveRefused(this ILogger logger, string refusal);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug move planned again at {BufferFt} ft from aircraft at their stands: {Refusal}")]
+    internal static partial void TugMovePlannedAgainAtFt(this ILogger logger, double bufferFt, string refusal);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: no arrival passes {Hint}; falling back to a pass-through tow")]
+    internal static partial void TugNoArrivalPassesFallingBack(this ILogger logger, string subject, string hint);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: refused: {Refusal}")]
+    internal static partial void TugRefused(this ILogger logger, string subject, string refusal);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: the usual push swings into {Blocker}; planned {Instead}")]
+    internal static partial void TugTheUsualPushSwingsInto(this ILogger logger, string subject, string blocker, string instead);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push runs past {Taxiway}'s end at {End}; planning a stop there facing {FacingDeg:F0}°"
+    )]
+    internal static partial void TugThePushRunsPastS(this ILogger logger, string subject, string? taxiway, LatLon end, double facingDeg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug candidate {Template}: {Keeps} the neighbour floor, closest {ClosestFt:F1} ft")]
+    internal static partial void TugCandidateTheNeighbourFloorClosest(this ILogger logger, string template, string keeps, double closestFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: no candidate keeps to the swing band; keeping the best of the rest")]
+    internal static partial void TugNoCandidateKeepsToThe(this ILogger logger, string subject);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: forced past a parked neighbour, kept {Template} ({Moves}), closest {ClosestFt:F1} ft"
+    )]
+    internal static partial void TugForcedPastAParkedNeighbour(this ILogger logger, string subject, string template, string moves, double closestFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: nothing keeps the neighbour floor without overswinging; trying the multi-point paths"
+    )]
+    internal static partial void TugNothingKeepsTheNeighbourFloor(this ILogger logger, string subject);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: kept clear of every movement-area taxiway's object-free area but {Excluded}; "
+            + "empty stands every candidate enters: {Stands}"
+    )]
+    internal static partial void TugKeptClearOfEveryMovement(this ILogger logger, string subject, string excluded, string stands);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: {Template} enters the footprint of empty stand {Stand}: {Reason}")]
+    internal static partial void TugEntersTheFootprintOfEmpty(this ILogger logger, string subject, string template, string stand, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: {Template} ({Moves}) stays clear instead")]
+    internal static partial void TugStaysClearInstead(this ILogger logger, string subject, string template, string moves);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: {Dropped} of {Count} fouling candidate(s) overswing the lane or turn against it"
+    )]
+    internal static partial void TugOfFoulingCandidateSOverswing(this ILogger logger, string subject, int dropped, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: {Template} ({Moves}) swings the nose right {RightDeg:F1}°"
+            + " left {LeftDeg:F1}° for a target turn of {TargetDeg:F1}°; "
+            + "outside the swing band"
+    )]
+    internal static partial void TugSwingsTheNoseRightLeft(
+        this ILogger logger,
+        string subject,
+        string template,
+        string moves,
+        double rightDeg,
+        double leftDeg,
+        double targetDeg
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: tows {TowFt:F0} ft before it is lined up on {Taxiway}")]
+    internal static partial void TugTowsFtBeforeItIs(this ILogger logger, string subject, double towFt, string? taxiway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug move off the stand: {Names} crosses the push-off ray {DistanceFt:F0} ft behind the stand and is exempt"
+    )]
+    internal static partial void TugMoveOffTheStandCrosses(this ILogger logger, string names, double distanceFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: stop {StopOffFacingDeg:F2}° off the facing; building candidates for the {Sides} side"
+    )]
+    internal static partial void TugStopOffTheFacingBuilding(this ILogger logger, string subject, double stopOffFacingDeg, string sides);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: push-near point {AlongFt:F1} ft back along the stand heading")]
+    internal static partial void TugPushNearPointFtBack(this ILogger logger, string subject, double alongFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: {Template} ends the extension: {Reason}")]
+    internal static partial void TugEndsTheExtension(this ILogger logger, string subject, string template, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the stand push-off alone fails: {Refusal}; no extended straight or multi-point path"
+    )]
+    internal static partial void TugTheStandPushOffAlone(this ILogger logger, string subject, string refusal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push ray crosses lane {Lane} edge {NodeA}-{NodeB} {DistanceFt:F1} ft behind"
+    )]
+    internal static partial void TugThePushRayCrossesLane(this ILogger logger, string subject, string lane, int nodeA, int nodeB, double distanceFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: no lane edge ({Names}) on the push ray; the approach line is {AlongFt:F1} ft along it"
+    )]
+    internal static partial void TugNoLaneEdgeOnThe(this ILogger logger, string subject, string names, double alongFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: no {Taxiway}/{Facing} junction")]
+    internal static partial void TugNoJunction(this ILogger logger, string subject, string taxiway, string facing);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: {Taxiway}/{Facing} junction node {Node}; {Count} direction(s), {Stop}")]
+    internal static partial void TugJunctionNodeDirectionS(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        string facing,
+        int node,
+        int count,
+        string stop
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push along the lead-in onto {Taxiway} node {Node}, nose {NoseDeg:F1}°: {Verdict}"
+    )]
+    internal static partial void TugThePushAlongTheLead(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        int node,
+        double noseDeg,
+        string verdict
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: {Taxiway} is a movement-area taxiway, not a ramp taxilane; "
+            + "falling through to the straight, alongside and filleted-end pushes"
+    )]
+    internal static partial void TugIsAMovementAreaTaxiway(this ILogger logger, string subject, string taxiway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: stand {Stand}'s lead-in reaches {Taxiway} at node"
+            + " {Node} after {WalkFt:F1} ft, nose back along it {NoseDeg:F1}°"
+    )]
+    internal static partial void TugStandSLeadInReaches(
+        this ILogger logger,
+        string subject,
+        string? stand,
+        string taxiway,
+        int node,
+        double walkFt,
+        double noseDeg
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: stand {Stand}'s lead-in reaches no straight {Taxiway} edge within {WalkFt:F0} ft"
+    )]
+    internal static partial void TugStandSLeadInReaches2(this ILogger logger, string subject, string? stand, string taxiway, double walkFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push ray reaches {Taxiway} edge {NodeA}-{NodeB} {DistanceFt:F1} ft behind the aircraft"
+    )]
+    internal static partial void TugThePushRayReachesEdge(
+        this ILogger logger,
+        string subject,
+        string? taxiway,
+        int nodeA,
+        int nodeB,
+        double distanceFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push ray crosses no straight {Taxiway} edge and none runs alongside; it reaches the taxiway's line in the "
+            + "corner of the lead-in fillet {NodeA}-{NodeB}, {PastEndFt:F1} ft"
+            + " past the taxiway's end and {AlongRayFt:F1} ft behind the aircraft"
+    )]
+    internal static partial void TugThePushRayCrossesNo(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        int nodeA,
+        int nodeB,
+        double pastEndFt,
+        double alongRayFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the lead-in fillet {NodeA}-{NodeB} meets {Taxiway} at node {Node}, which carries {Count} straight edges of it — "
+            + "not the taxiway's end"
+    )]
+    internal static partial void TugTheLeadInFilletMeets(
+        this ILogger logger,
+        string subject,
+        int nodeA,
+        int nodeB,
+        string taxiway,
+        int node,
+        int count
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the capture of {Taxiway}'s centreline ends within the corridor of that taxiway's extent after "
+            + "{PathFt:F0} ft — the push stops there"
+    )]
+    internal static partial void TugTheCaptureOfSCentreline(this ILogger logger, string subject, string? taxiway, double pathFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the capture of {Taxiway}'s centreline ({Moves}) ends outside the corridor of that taxiway's extent "
+            + "at ({Lat:F6}, {Lon:F6}) — the push carries on along the line to the edge's nearest point"
+    )]
+    internal static partial void TugTheCaptureOfSCentreline2(
+        this ILogger logger,
+        string subject,
+        string? taxiway,
+        string moves,
+        double lat,
+        double lon
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: chose {Template} ({Moves}), {Reversals} reversal(s), {PathFt:F0} ft")]
+    internal static partial void TugChoseReversalSFt(
+        this ILogger logger,
+        string subject,
+        string template,
+        string moves,
+        int reversals,
+        double pathFt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: dropped {Template} ({Moves}): {Reason}")]
+    internal static partial void TugDropped(this ILogger logger, string subject, string template, string moves, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tug {Subject}: kept {Template} ({Moves}), {Reversals} reversal(s), {PathFt:F0} ft")]
+    internal static partial void TugKeptReversalSFt(this ILogger logger, string subject, string template, string moves, int reversals, double pathFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: {Template} move {Move} swings within {ClearanceFt:F1} ft of {Neighbour} (started {StartFt:F1} ft "
+            + "off, floor {FloorFt:F1} ft) {AlongFt:F1} ft along"
+    )]
+    internal static partial void TugMoveSwingsWithinFtOf(
+        this ILogger logger,
+        string subject,
+        string template,
+        int move,
+        double clearanceFt,
+        string neighbour,
+        double startFt,
+        double floorFt,
+        double alongFt
+    );
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: none stays clear; {Template} ({Moves}) reaches"
+            + " {PeakFt:F1} ft into {Taxiway}'s with the {Part}, swings {SwingDeg:F1}°"
+    )]
+    internal static partial void TugNoneStaysClearReachesFt(
+        this ILogger logger,
+        string subject,
+        string template,
+        string moves,
+        double peakFt,
+        string taxiway,
+        TugFootprintPart part,
+        double swingDeg
+    );
+
+    // Eleven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push ray meets the line of {Taxiway} edge {NodeA}-{NodeB} {AlongRayFt:F1} ft back, {PastEndFt:F1} ft past "
+            + "its end at the lead-in fillet {ArcA}-{ArcB} (the corner reaches {ReachFt:F1} ft) and {OffLeadInFt:F1} ft off "
+            + "the lead-in — {Verdict}"
+    )]
+    internal static partial void TugThePushRayMeetsThe(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        int nodeA,
+        int nodeB,
+        double alongRayFt,
+        double pastEndFt,
+        int arcA,
+        int arcB,
+        double reachFt,
+        double offLeadInFt,
+        string verdict
+    );
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: {Taxiway} edge {NodeA}-{NodeB} runs on {LineDeg:F1}°, only {CrossingDeg:F1}° off the push "
+            + "{PushDeg:F1}° — alongside the push, not across it"
+    )]
+    internal static partial void TugEdgeRunsOnOnlyOff(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        int nodeA,
+        int nodeB,
+        double lineDeg,
+        double crossingDeg,
+        double pushDeg
+    );
+
+    // Eight placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Tug {Subject}: the push ray crosses no {Taxiway} edge; edge {NodeA}-{NodeB} runs alongside on {LineDeg:F1}° "
+            + "(push {PushDeg:F1}°), its nearest point {DistanceFt:F1} ft away and {AlongFt:F1} ft behind the aircraft"
+    )]
+    internal static partial void TugThePushRayCrossesNo2(
+        this ILogger logger,
+        string subject,
+        string taxiway,
+        int nodeA,
+        int nodeB,
+        double lineDeg,
+        double pushDeg,
+        double distanceFt,
+        double alongFt
+    );
 }

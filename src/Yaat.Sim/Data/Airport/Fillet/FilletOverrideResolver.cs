@@ -53,18 +53,14 @@ internal static class FilletOverrideResolver
         List<ResolvedOverride> resolved = [.. matches.Select(m => ToResolved(m.Override, m.Corners, overridesPerCorner))];
         foreach (FilletOverrideReport row in resolved.Select(r => r.Row).Where(r => r.Match != FilletOverrideMatch.Matched))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Corner fillet override {A}/{B} at ({Lat}, {Lon}): {Match}, {Detail}",
-                    row.Override.TaxiwayA,
-                    row.Override.TaxiwayB,
-                    row.Override.ApexLat,
-                    row.Override.ApexLon,
-                    row.Match,
-                    row.Detail
-                );
-            }
+            Log.CornerFilletOverrideAt(
+                row.Override.TaxiwayA,
+                row.Override.TaxiwayB,
+                row.Override.ApexLat,
+                row.Override.ApexLon,
+                row.Match,
+                row.Detail
+            );
         }
 
         return resolved;
@@ -242,4 +238,18 @@ internal sealed class FilletCornerEdits
     /// <summary>These edits with the force of every corner in <paramref name="corners"/> withdrawn.</summary>
     public FilletCornerEdits WithoutForce(IReadOnlyCollection<ResolvedCorner> corners) =>
         new(_byCorner.ToDictionary(kv => kv.Key, kv => corners.Contains(kv.Key) ? (kv.Value with { Force = false }) : kv.Value));
+}
+
+internal static partial class FilletOverrideResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Corner fillet override {A}/{B} at ({Lat}, {Lon}): {Match}, {Detail}")]
+    internal static partial void CornerFilletOverrideAt(
+        this ILogger logger,
+        string a,
+        string b,
+        double lat,
+        double lon,
+        FilletOverrideMatch match,
+        string detail
+    );
 }

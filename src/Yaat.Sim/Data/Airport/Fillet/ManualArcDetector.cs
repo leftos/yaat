@@ -20,7 +20,7 @@ public static class ManualArcDetector
 
         if ((excluded.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Excluding {Count} shape-point nodes from filleting", excluded.Count);
+            Log.ExcludingShapePointNodesFromFilleting(excluded.Count);
         }
 
         return excluded;
@@ -41,4 +41,10 @@ public static class ManualArcDetector
 
         return edges[0].TaxiwayName == edges[1].TaxiwayName;
     }
+}
+
+internal static partial class ManualArcDetectorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Excluding {Count} shape-point nodes from filleting")]
+    internal static partial void ExcludingShapePointNodesFromFilleting(this ILogger logger, int count);
 }
