@@ -21,11 +21,11 @@ public static class EramButtonKindExtensions
 {
     /// <summary>
     /// <paramref name="type"/>'s kind, as CRC's <c>ButtonFactory</c> builds it: its menu buttons open a menu (ATC TOOLS' WX its
-    /// Weather menu), its brightness, font-size, HISTORY, FDB LDR, VECTOR, NX 000/600 and NX LVL buttons go up and down, YAAT's
-    /// HIDE TOOLBAR and SHOW TOOLBAR commands, and every type it names nowhere falls through to its toggle button (RANGE, ALT
-    /// LIM, a view, a radar filter or a DB field among them). One departure: CRC's press-and-hold overrides (VRI, CODE, SPEED,
-    /// DELAY FORMAT) command, as YAAT has no press-and-hold kind; the PREFSET items command. The
-    /// YAAT menu's own buttons take their classic counterpart's kind: its menus open a menu, OTHERS, AUTO, the profile and
+    /// Weather menu), its brightness, font-size, HISTORY, FDB LDR, VECTOR, NX 000/600, NX LVL and CURSOR's SPEED, SIZE and
+    /// VOLUME buttons go up and down, YAAT's HIDE TOOLBAR and SHOW TOOLBAR commands, and every type it names nowhere falls
+    /// through to its toggle button (RANGE, ALT LIM, a view, a radar filter or a DB field among them). One departure: CRC's
+    /// press-and-hold overrides (VRI, CODE, SPEED, DELAY FORMAT) command, as YAAT has no press-and-hold kind; the PREFSET items
+    /// command. The YAAT menu's own buttons take their classic counterpart's kind: its menus open a menu, OTHERS, AUTO, the profile and
     /// template picks, DCNF and OFF CNTR command, SIZE and the BRITE items go up and down, and the rest toggle.
     /// </summary>
     /// <param name="type">The button whose kind is asked for.</param>
@@ -64,6 +64,7 @@ public static class EramButtonKindExtensions
             >= EramButtonType.FdbFontSize and <= EramButtonType.FdbPortalFontSize => EramButtonKind.IncDec,
             EramButtonType.VectorLength or EramButtonType.HistoryFilter or EramButtonType.FdbLeaderLength => EramButtonKind.IncDec,
             EramButtonType.NexradStrata or EramButtonType.NexradIntensity => EramButtonKind.IncDec,
+            EramButtonType.CursorSpeed or EramButtonType.CursorSize or EramButtonType.AudioVolume => EramButtonKind.IncDec,
             _ => EramButtonKind.Toggle,
         };
 }

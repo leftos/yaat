@@ -1267,7 +1267,9 @@ DONE or Esc there returns to the YAAT page; Esc on the YAAT page returns to Main
 
 RANGE (its wheel zooms), VECTOR (its wheel steps the vector minutes), BRIGHT, FONT, DB FIELDS, RADAR FILTER, VIEWS, ATC TOOLS and PREFSET act through the classic bar's own buttons, as GEOMAP does while the facility has no GeoMaps (a GeoMap changes GEOMAP and BRIGHT's MAP BRIGHT; see **ERAM GeoMaps** below); CHECK LISTS opens its own menu (see **ERAM check lists** below).
 
-ALT LIM opens its own panel (see **ERAM altitude limits** below); CURSOR, DRAW, AB SETTING, COMMAND MENUS and the other buttons with no YAAT feature behind them are dimmed.
+ALT LIM opens its own panel (see **ERAM altitude limits** below); DRAW, AB SETTING, COMMAND MENUS and the other buttons with no YAAT feature behind them are dimmed.
+
+**ERAM cursor.** Under the ERAM profile with the Default datablock the Radar's pointer is a white, black-edged ERAM cursor in place of the arrow. **CURSOR** opens **SPEED**, **SIZE** and **VOLUME**; SPEED and VOLUME are dimmed. **SIZE** shows the cursor size on its second line, 1 (the default) to 5: a middle press makes it larger, a left press smaller, and a press past either end does nothing. BRIGHT's **CURSOR** cell does not change the cursor. Pref sets and the Radar's saved state keep the size.
 
 **ERAM font sizes.** FONT's **FDB**, **LDB** and **RDB** buttons each show their size on the second line, 1 by default. A middle press makes the size larger, a left press smaller, and a press past the limit does nothing (FDB and LDB 1 to 5, RDB 1 to 3). FDB sizes the full datablocks, including a limited one you hover or dwell-lock; LDB the limited, partial and ground blocks; RDB the CRR distance readout. With **Realistic** ERAM text each step above 1 is one size up from your **ERAM size**, no further than 4, so at the default ERAM size 1 an FDB or LDB size of 5 draws the same as 4. With **Compact** text each step above 1 adds 2 pt to CHAR, up to 24. On Mixed, ERAM-owned tracks draw at these sizes too. LINE 4 and the other FONT buttons are dimmed. The sizes are kept in pref sets and the Radar's saved state.
 
@@ -1283,9 +1285,20 @@ The limits filter only what draws in the ERAM look, only when the Radar has a vi
 
 - A target outside the target limits draws no symbol, history, vector, rings, conflict ring, intent path, queue badge, check-in tag or speech bubble, and cannot be clicked, right-clicked or dwelled. A target in a conflict stays, without its history.
 - A limited or partial data block outside the LDB limits draws no block, leader or CRR readout, takes no hover and is left out of deconfliction.
-- Never filtered: full data blocks, handoffs inbound to you, live point-outs with your sector, the selected aircraft, tracks drawn in the STARS look and targets with no Mode C.
+- Never filtered: full data blocks, handoffs inbound to you, live point-outs with your sector, the selected aircraft and tracks drawn in the STARS look.
+- A target with no Mode C (transponder on standby or off, or a coasting track) and its history are hidden whatever the limits, unless one of the exceptions above or **RADAR FILTER** keeps them; a conflict keeps the target only. Its limited data block still draws.
 
 Pref sets and the Radar's saved state keep both blocks.
+
+**ERAM RADAR FILTER.** Each item is a toggle, lit while on and off at first. It only brings back what the altitude limits or the no-Mode-C rule leave out; none hides anything.
+
+- **ALL LDBS**: every limited data block draws, whatever its altitude.
+- **PR LDB** and **UNP LDB**: a paired (PR) or unpaired (UNP) track's limited data block draws when the `QB` code list holds its beacon code (see **ERAM weather, altimeter and beacon code lists** below).
+- **ALL PRIM**: every primary target (the X, + or weak-primary symbol) and its history draw.
+- **SELECT BEACON**: a target and its history draw while the `QB` code list holds its beacon code.
+- **NON MODE-C**: lights and is saved, but changes nothing on the Radar, as in CRC.
+
+**PERM ECHO** and **STROBE LINES** are dimmed. Pref sets and the Radar's saved state keep the toggles.
 
 **ERAM brightness.** BRIGHT's **FDB**, **TEXT**, **LINE 4** and **DWELL** cells step the BRITE groups of those names. Its BCKLGHT, BUTTON, BCKGRD, BORDER, CURSOR, TOOLBAR, TB BRDR, AB BRDR, PR TGT, UNP TGT, PR HST, UNP HST, PORTAL, SATCOMM, LDB, ON-FREQ, SLDB, WX, NEXRAD, FENCE, DBFEL and OUTAGE cells each hold their own value, shown on the second line and starting at CRC's default.
 
@@ -1409,7 +1422,7 @@ The **CRR** card (`.view crr on|off|dock|tear`; ERAM's continuous range readout)
 - `WR <station>` adds the station (three or four letters or digits) to the **WX** view's list, or removes it, answered `ACCEPT`, `WEATHER STAT REQ`.
 - `WR R <station>` prints the room's METAR for the station in the Response Area, or answers `NOT ADAPTED` when the room has none.
 - `AR <station>` adds the station to the **ALTIM SET** view's list, or removes it, answered `ACCEPT`, `ALTIMETER REQ`.
-- `QB` with only four-digit codes (`QB 1200 4601`) adds each code to the **CODE** view's list, or removes it, answered `ACCEPT`, `BC LIST UPDATE`. A code with an 8 or 9 answers `BCN CODE FORMAT`; an entry of more than nine different codes, or one that would take the list past nine, answers `MESSAGE TOO LONG` and changes nothing. Any other `QB` goes to the server.
+- `QB` with only four-digit codes (`QB 1200 4601`) adds each code to the **CODE** view's list, or removes it, answered `ACCEPT`, `BC LIST UPDATE`. A code with an 8 or 9 answers `BCN CODE FORMAT`; an entry of more than nine different codes, or one that would take the list past nine, answers `MESSAGE TOO LONG` and changes nothing. Any other `QB` goes to the server. **RADAR FILTER**'s SELECT BEACON, PR LDB and UNP LDB act on these codes.
 
 A badly formed station answers `<station> FORMAT`, and `WR` or `AR` with too few or too many words `MESSAGE TOO SHORT` or `MESSAGE TOO LONG`.
 
@@ -1449,7 +1462,7 @@ Brightness belongs to the Radar and is never sent to the server. It is kept in t
 
 **SAVE** saves the active set again from the Radar's current state. **SAVE AS** types `.scope pref saveas ` into the command box and focuses it, for you to add a name. **RENAME** types `.scope pref rename <ACTIVE> ` the same way, with the active set's name. **DELETE** deletes the active set. With no active set, RENAME and DELETE say `No pref set is active: use .scope pref saveas <name>`.
 
-A pref set is a named snapshot of the Radar: range, centre, profile, brightness (every BRITE group), whose tracks VECTOR draws on (OWN or ALL), TDM, the pilot lens's ON, PATH, QUEUE and CHECKIN switches, your pinned vector and history values, the DB settings (4TH LINE, DWELL, ATPA DIST, ALERT CONES, MONITOR CONES, CA RING, CHAR, SAT COMM), the maps that are on, the ERAM GeoMap, its filters that are on and the BCG brightness, the ERAM BRIGHT values, the ERAM FONT sizes, the ERAM altitude limits, the `WR` and `AR` stations and `QB` codes, which views are open (except the Check List view) and where each one sits.
+A pref set is a named snapshot of the Radar: range, centre, profile, brightness (every BRITE group), whose tracks VECTOR draws on (OWN or ALL), TDM, the pilot lens's ON, PATH, QUEUE and CHECKIN switches, your pinned vector and history values, the DB settings (4TH LINE, DWELL, ATPA DIST, ALERT CONES, MONITOR CONES, CA RING, CHAR, SAT COMM), the maps that are on, the ERAM GeoMap, its filters that are on and the BCG brightness, the ERAM BRIGHT values, the ERAM FONT sizes, the ERAM altitude limits, the ERAM RADAR FILTER toggles and CURSOR SIZE, the `WR` and `AR` stations and `QB` codes, which views are open (except the Check List view) and where each one sits.
 
 It does not hold your dwell locks, the MVA tint, the selection or an open menu. A name is 1 to 16 characters of A-Z, 0-9, `-` and `_`; any letter case, shown in capitals. Windows device names such as CON, NUL and COM1 are refused. A set keeps the datablock setting too (a set saved before it existed loads with the default datablock), and loading it switches the room's datablock setting. A set an older version saved with the EuroScope profile or template loads as the STARS profile with the EuroScope datablock.
 
@@ -1531,7 +1544,7 @@ A bare `.scope` prints the usage. Typed `.scope` and `.view` commands always act
 
 A track drawn with the ERAM block (the ERAM profile, and the ERAM-owned tracks of Mixed and its unowned ones beyond 120 NM) looks like CRC's ERAM display, all in ERAM yellow (but for the white point-out `A` below), with the STARS and EuroScope tracks of a Mixed Radar unchanged.
 
-Its target is a glyph for its state: `\` for a beacon return with a correlated flight plan, `/` for one without, a V for code 1200, three bars while it idents, an X or a + for a primary return (a transponder on Standby or Off), and nothing while the track coasts. A Mode C intruder draws an I, a beacon eligible for reduced separation a filled dot, and a weak primary return a short bar (a YAAT stand-in: CRC has no image for it).
+Its target is a glyph for its state: `\` for a beacon return with a correlated flight plan, `/` for one without, a V for code 1200, three bars while it idents, an X or a + for a primary return (a transponder on Standby or Off), and nothing while the track coasts. Under the ERAM look with a viewer position, a primary return is hidden until something brings it back (see **ERAM RADAR FILTER**). A Mode C intruder draws an I, a beacon eligible for reduced separation a filled dot, and a weak primary return a short bar (a YAAT stand-in: CRC has no image for it).
 
 A Full block adds a track symbol over the glyph: a diamond when the track is correlated with a destination, otherwise a D, a hash while coasting, or a bow-tie when frozen.
 

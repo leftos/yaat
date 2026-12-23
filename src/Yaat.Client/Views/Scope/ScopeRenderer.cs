@@ -174,6 +174,12 @@ public sealed record ScopeFrameInput(
     /// <summary>ERAM's limited data block altitude limits (CRC's ALT LIM LDBS) the frame filters ERAM LDBs by.</summary>
     public EramAltitudeLimits EramLdbAltitudeLimits { get; init; } = EramAltitudeLimits.Default;
 
+    /// <summary>ERAM's RADAR FILTER toggles, which re-admit ERAM targets, histories and LDBs past the altitude limits.</summary>
+    public EramRadarFilters EramRadarFilters { get; init; }
+
+    /// <summary>The four-digit beacon codes the QB code list holds, which SELECT BEACON, PR LDB and UNP LDB act on.</summary>
+    public IReadOnlyList<string> EramBeaconCodes { get; init; } = [];
+
     /// <summary>
     /// The text metrics a track resolved to <paramref name="templateId"/> lays out its block at <paramref name="level"/> with:
     /// for an ERAM-template track its FONT kind's (<see cref="EramFontSizes.KindOf"/>), <see cref="EramMetrics"/> for an FDB and
@@ -712,15 +718,26 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         ScopeBlockLevel level = LevelFor(ac, templateId, input, dwelled: false, conflicts);
         bool hasFdb = (level is not (ScopeBlockLevel.Limited or ScopeBlockLevel.Partial)) || EramAltitudeFilter.IsCoordinatedWithViewer(ac, viewer);
         bool inConflict = conflicts.EramFlashing.Contains(ac.Callsign) || conflicts.EramRingNm.ContainsKey(ac.Callsign);
-        var subject = new EramFilterSubject(EramAltitudeInput.EramReportedAltitude(ac), hasFdb, inConflict);
-        return EramAltitudeFilter.Verdict(
-            subject,
-            symbolTemplateId == ScopeTemplates.EramId,
-            templateId == ScopeTemplates.EramId,
-            input.EramTargetAltitudeLimits,
-            input.EramLdbAltitudeLimits
+        var subject = new EramFilterSubject(
+            EramAltitudeInput.EramReportedAltitude(ac),
+            hasFdb,
+            inConflict,
+            EramAltitudeFilter.IsPrimary(EramSymbolState.SteadyTargetOf(ac)),
+            ac.EramIsCorrelated,
+            IsBeaconSelected(ac, input.EramBeaconCodes)
         );
+        var settings = new EramFilterSettings(input.EramTargetAltitudeLimits, input.EramLdbAltitudeLimits, input.EramRadarFilters);
+        return EramAltitudeFilter.Verdict(subject, symbolTemplateId == ScopeTemplates.EramId, templateId == ScopeTemplates.EramId, settings);
     }
+
+    /// <summary>
+    /// Whether the QB code list (<paramref name="codes"/>) holds <paramref name="ac"/>'s four-digit beacon code: never while its
+    /// transponder does not reply (standby or off), as CRC's target then has no beacon code.
+    /// </summary>
+    private static bool IsBeaconSelected(AircraftModel ac, IReadOnlyList<string> codes) =>
+        (codes.Count > 0)
+        && (!AircraftTransponder.IsNotReplyingMode(ac.TransponderMode))
+        && (codes.Contains(ac.BeaconCode.ToString("0000", CultureInfo.InvariantCulture)));
 
     /// <summary>
     /// <paramref name="track"/> with its block in the ERAM look when it resolved to the ERAM template

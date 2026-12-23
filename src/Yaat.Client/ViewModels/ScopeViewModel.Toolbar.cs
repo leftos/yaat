@@ -57,6 +57,20 @@ public sealed partial class ScopeViewModel
     private EramAltitudeLimits _eramLdbAltitudeLimits = EramAltitudeLimits.Default;
 
     /// <summary>
+    /// ERAM's RADAR FILTER toggles (CRC's <c>RadarFilters</c>), each re-admitting ERAM targets, histories or LDBs the altitude
+    /// limits or the no-Mode-C rule leave out. Opens with none set and is kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private EramRadarFilters _eramRadarFilters;
+
+    /// <summary>
+    /// ERAM's CURSOR SIZE, 1 to 5: the size of the ERAM cursor the Radar draws under the ERAM profile. Opens at CRC's 1 and is
+    /// kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private int _eramCursorSize = EramCursor.DefaultSize;
+
+    /// <summary>
     /// Whether a spinner on the Scope's STARS DCB holds the pointer, or an ERAM ALT LIM input is being edited, so Esc goes to
     /// the spinner or the edit to cancel it before the Scope view's own Esc chain runs. Set by the bar as the latch or edit
     /// begins and cleared as it is accepted or cancelled.
@@ -335,6 +349,14 @@ public sealed partial class ScopeViewModel
             EramFontSizes = EramFontSizes.With(kind, next);
         }
     }
+
+    /// <summary>Moves ERAM's CURSOR SIZE by <paramref name="steps"/>, within 1 and 5; a step past either end stops there, as CRC's.</summary>
+    /// <param name="steps">How many sizes to move it: positive larger, negative smaller.</param>
+    internal void StepEramCursorSize(int steps) => EramCursorSize = Math.Clamp(EramCursorSize + steps, EramCursor.MinSize, EramCursor.MaxSize);
+
+    /// <summary>Switches the RADAR FILTER toggle <paramref name="filter"/> on or off, as CRC's toggle button flips its flag.</summary>
+    /// <param name="filter">The one filter flag to flip.</param>
+    internal void ToggleEramRadarFilter(EramRadarFilters filter) => EramRadarFilters ^= filter;
 
     /// <summary>
     /// Whether <paramref name="button"/> draws in the active state: a menu while its tray is open, a toggle while what it

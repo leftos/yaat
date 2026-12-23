@@ -157,6 +157,10 @@ public static class EramMenus
         new(0, 4, EramButtonType.NonModeCFilter),
     ];
 
+    /// <summary>CRC's <c>CursorMenu</c>: SPEED, SIZE and VOLUME in one row.</summary>
+    public static IReadOnlyList<EramMenuButton> Cursor { get; } =
+    [new(0, 0, EramButtonType.CursorSpeed), new(0, 1, EramButtonType.CursorSize), new(0, 2, EramButtonType.AudioVolume)];
+
     /// <summary>
     /// The YAAT menu, YAAT's own: the classic bar's YAAT-only buttons in two rows, column by column, as the YAAT-2870 mock
     /// lays them out. ERAM's own menus already hold the classic entries it leaves out.
@@ -245,6 +249,7 @@ public static class EramMenus
             EramButtonType.ViewsMenu => Views,
             EramButtonType.CheckListsMenu => CheckLists,
             EramButtonType.RadarFilterMenu => RadarFilter,
+            EramButtonType.CursorMenu => Cursor,
             EramButtonType.YaatMenu => Yaat,
             EramButtonType.YaatProfileMenu => YaatProfile,
             EramButtonType.YaatDatablockMenu => YaatDatablock,

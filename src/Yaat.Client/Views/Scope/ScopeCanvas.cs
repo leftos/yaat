@@ -290,6 +290,26 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         EramAltitudeLimits
     >(nameof(EramLdbAltitudeLimits), EramAltitudeLimits.Default);
 
+    /// <summary>ERAM's RADAR FILTER toggles (<c>ScopeViewModel.EramRadarFilters</c>) that re-admit ERAM targets, histories and LDBs.</summary>
+    public static readonly StyledProperty<EramRadarFilters> EramRadarFiltersProperty = AvaloniaProperty.Register<ScopeCanvas, EramRadarFilters>(
+        nameof(EramRadarFilters)
+    );
+
+    /// <summary>The QB code list (<c>ScopeViewModel.EramBeaconCodes</c>) SELECT BEACON, PR LDB and UNP LDB act on.</summary>
+    public static readonly StyledProperty<IReadOnlyList<string>> EramBeaconCodesProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        IReadOnlyList<string>
+    >(nameof(EramBeaconCodes), []);
+
+    /// <summary>
+    /// ERAM's CURSOR SIZE (<c>ScopeViewModel.EramCursorSize</c>), 1 to 5: the size of the ERAM cursor the canvas shows while its
+    /// template is ERAM's.
+    /// </summary>
+    public static readonly StyledProperty<int> EramCursorSizeProperty = AvaloniaProperty.Register<ScopeCanvas, int>(
+        nameof(EramCursorSize),
+        EramCursor.DefaultSize
+    );
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -636,6 +656,27 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(EramLdbAltitudeLimitsProperty);
         set => SetValue(EramLdbAltitudeLimitsProperty, value);
+    }
+
+    /// <summary>ERAM's RADAR FILTER toggles the frame re-admits ERAM targets, histories and LDBs by.</summary>
+    public EramRadarFilters EramRadarFilters
+    {
+        get => GetValue(EramRadarFiltersProperty);
+        set => SetValue(EramRadarFiltersProperty, value);
+    }
+
+    /// <summary>The QB code list SELECT BEACON, PR LDB and UNP LDB act on.</summary>
+    public IReadOnlyList<string> EramBeaconCodes
+    {
+        get => GetValue(EramBeaconCodesProperty);
+        set => SetValue(EramBeaconCodesProperty, value);
+    }
+
+    /// <summary>ERAM's CURSOR SIZE, 1 to 5, the ERAM cursor's size while the template is ERAM's.</summary>
+    public int EramCursorSize
+    {
+        get => GetValue(EramCursorSizeProperty);
+        set => SetValue(EramCursorSizeProperty, value);
     }
 
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
@@ -987,6 +1028,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         EramFontSizesProperty,
         EramTargetAltitudeLimitsProperty,
         EramLdbAltitudeLimitsProperty,
+        EramRadarFiltersProperty,
+        EramBeaconCodesProperty,
     ];
 
     /// <summary>
@@ -1009,6 +1052,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     /// <summary>The properties that move the scope's centre.</summary>
     private static readonly HashSet<AvaloniaProperty> CenterProperties = [CenterLatProperty, CenterLonProperty];
+
+    // The template and CURSOR SIZE pick the idle pointer (the ERAM cursor or the default), so a change to either refreshes it.
+    static ScopeCanvas()
+    {
+        TemplateIdProperty.Changed.AddClassHandler<ScopeCanvas>((canvas, _) => canvas.RefreshHeadingVectorCursor());
+        EramCursorSizeProperty.Changed.AddClassHandler<ScopeCanvas>((canvas, _) => canvas.RefreshHeadingVectorCursor());
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -1597,6 +1647,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                 {
                     EramTargetAltitudeLimits = EramTargetAltitudeLimits,
                     EramLdbAltitudeLimits = EramLdbAltitudeLimits,
+                    EramRadarFilters = EramRadarFilters,
+                    EramBeaconCodes = EramBeaconCodes,
                 },
                 stepDeconfliction
             )

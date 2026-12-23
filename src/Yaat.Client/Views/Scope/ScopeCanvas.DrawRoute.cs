@@ -48,7 +48,7 @@ public sealed partial class ScopeCanvas
 
     private void OnDrawRouteChanged()
     {
-        Cursor = IsDrawingRoute ? DrawRouteCursor : null;
+        Cursor = IsDrawingRoute ? DrawRouteCursor : IdleCursor;
         MarkDirty();
     }
 

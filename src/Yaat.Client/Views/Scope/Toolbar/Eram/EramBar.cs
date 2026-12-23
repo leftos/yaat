@@ -84,7 +84,8 @@ public sealed class EramBar : UserControl
         || (SpinnerOf(type) is not null)
         || (EramDisplayBcgOf(type) is not null)
         || (EramFontKindOf(type) is not null)
-        || (type is EramButtonType.NexradIntensity or EramButtonType.AltitudeLimitsMenu)
+        || (type is EramButtonType.NexradIntensity or EramButtonType.AltitudeLimitsMenu or EramButtonType.CursorSize)
+        || (EramRadarFilterOf(type) is not null)
         || (PressIdOf(type) is not null);
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -241,6 +242,22 @@ public sealed class EramBar : UserControl
             EramButtonType.FdbFontSize => EramFontKind.Fdb,
             EramButtonType.LdbFontSize => EramFontKind.Ldb,
             EramButtonType.RdbFontSize => EramFontKind.Rdb,
+            _ => null,
+        };
+
+    /// <summary>
+    /// The RADAR FILTER flag a filter toggle flips (<see cref="ScopeViewModel.ToggleEramRadarFilter"/>), or null for any other
+    /// button; PERM ECHO and STROBE LINES stay unbuilt.
+    /// </summary>
+    private static EramRadarFilters? EramRadarFilterOf(EramButtonType type) =>
+        type switch
+        {
+            EramButtonType.AllLdbsFilter => EramRadarFilters.AllLdbs,
+            EramButtonType.PairedLdbsFilter => EramRadarFilters.PairedLdbs,
+            EramButtonType.UnpairedLdbsFilter => EramRadarFilters.UnpairedLdbs,
+            EramButtonType.PrimaryTargetFilter => EramRadarFilters.AllPrimary,
+            EramButtonType.NonModeCFilter => EramRadarFilters.NonModeC,
+            EramButtonType.SelectBeaconTargetFilter => EramRadarFilters.SelectBeacon,
             _ => null,
         };
 
@@ -415,8 +432,8 @@ public sealed class EramBar : UserControl
     }
 
     /// <summary>
-    /// The value an ERAM display button the bar steps on its own shows: a BRIGHT cell's brightness, a FONT size, NX LVL's
-    /// levels; null for any other button.
+    /// The value an ERAM display button the bar steps on its own shows: a BRIGHT cell's brightness, a FONT size, ALT LIM's
+    /// limits, NX LVL's levels, CURSOR's SIZE; null for any other button.
     /// </summary>
     private static string? EramDisplayValueOf(EramButtonType type, ScopeViewModel viewModel)
     {
@@ -430,13 +447,18 @@ public sealed class EramBar : UserControl
             return viewModel.EramFontSizes[kind].ToString(CultureInfo.InvariantCulture);
         }
 
-        if (type == EramButtonType.AltitudeLimitsMenu)
-        {
-            return AltitudeLimitsLabel(viewModel);
-        }
-
-        return (type == EramButtonType.NexradIntensity) ? NexradLevelsLabel(viewModel.NexradLevels) : null;
+        return SettingValueOf(type, viewModel);
     }
+
+    /// <summary>The value ALT LIM, NX LVL and CURSOR's SIZE show; null for any other button.</summary>
+    private static string? SettingValueOf(EramButtonType type, ScopeViewModel viewModel) =>
+        type switch
+        {
+            EramButtonType.AltitudeLimitsMenu => AltitudeLimitsLabel(viewModel),
+            EramButtonType.NexradIntensity => NexradLevelsLabel(viewModel.NexradLevels),
+            EramButtonType.CursorSize => viewModel.EramCursorSize.ToString(CultureInfo.InvariantCulture),
+            _ => null,
+        };
 
     /// <summary>ALT LIM's value line, as CRC's: the limits, or <c>XXXXXXX</c> while the target and LDB limits differ.</summary>
     private static string AltitudeLimitsLabel(ScopeViewModel viewModel) =>
@@ -743,6 +765,12 @@ public sealed class EramBar : UserControl
             return;
         }
 
+        if (EramRadarFilterOf(e.Type) is { } radarFilter)
+        {
+            viewModel.ToggleEramRadarFilter(radarFilter);
+            return;
+        }
+
         if (PressTarget(e.Type, e.Key, viewModel) is { } target)
         {
             viewModel.Press(target);
@@ -790,6 +818,10 @@ public sealed class EramBar : UserControl
         {
             // CRC's NX LVL steps 0 to 3 and does nothing past either end.
             viewModel.NexradLevels = Math.Clamp(viewModel.NexradLevels + e.Delta, 0, NexradPicture.MaxLevels);
+        }
+        else if (e.Type == EramButtonType.CursorSize)
+        {
+            viewModel.StepEramCursorSize(e.Delta);
         }
     }
 
@@ -874,6 +906,11 @@ public sealed class EramBar : UserControl
             if (GeoMapFilterOf(button.Type, viewModel) is { } filter)
             {
                 button.IsOn = viewModel.IsEramFilterOn(filter);
+            }
+            else if (EramRadarFilterOf(button.Type) is { } radarFilter)
+            {
+                // A RADAR FILTER toggle is lit while its flag is set, as CRC's ToggleButton.
+                button.IsOn = viewModel.EramRadarFilters.HasFlag(radarFilter);
             }
             else if (PressTarget(button.Type, button.Key, viewModel) is { } target)
             {

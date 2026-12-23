@@ -74,7 +74,9 @@ public class EramAltitudeLimitsTests
 
     /// <summary>
     /// The case table: altitude inside (180), outside (300) or none, by a full data block, a conflict or neither, and what the
-    /// target, the history and the limited data block each do under <see cref="Limits"/> for both blocks.
+    /// target, the history and the limited data block each do under <see cref="Limits"/> for both blocks with no RADAR FILTER
+    /// set. A target with no Mode C is hidden with its history, as CRC's, unless a full data block or (the target alone) a
+    /// conflict keeps it; its LDB stays (YAAT-4059).
     /// </summary>
     [Theory]
     [InlineData(180, "fdb", true, true, true)]
@@ -84,14 +86,21 @@ public class EramAltitudeLimitsTests
     [InlineData(300, "conflict", true, false, false)]
     [InlineData(300, "neither", false, false, false)]
     [InlineData(null, "fdb", true, true, true)]
-    [InlineData(null, "conflict", true, true, true)]
-    [InlineData(null, "neither", true, true, true)]
+    [InlineData(null, "conflict", true, false, true)]
+    [InlineData(null, "neither", false, false, true)]
     public void Filter_CaseTable(int? altitude, string keep, bool target, bool history, bool ldb)
     {
-        EramFilterSubject subject = new(altitude, HasFdb: keep == "fdb", InConflict: keep == "conflict");
+        EramFilterSubject subject = new(
+            altitude,
+            HasFdb: keep == "fdb",
+            InConflict: keep == "conflict",
+            IsPrimary: false,
+            IsPaired: false,
+            BeaconSelected: false
+        );
 
-        Assert.Equal(target, EramAltitudeFilter.ShowsTarget(subject, Limits));
-        Assert.Equal(history, EramAltitudeFilter.ShowsHistory(subject, Limits));
-        Assert.Equal(ldb, EramAltitudeFilter.ShowsLdb(subject, Limits));
+        Assert.Equal(target, EramAltitudeFilter.ShowsTarget(subject, Limits, EramRadarFilters.None));
+        Assert.Equal(history, EramAltitudeFilter.ShowsHistory(subject, Limits, EramRadarFilters.None));
+        Assert.Equal(ldb, EramAltitudeFilter.ShowsLdb(subject, Limits, EramRadarFilters.None));
     }
 }

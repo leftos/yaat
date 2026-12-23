@@ -127,6 +127,8 @@ public sealed partial class ScopeViewModel
             NexradLevels = (NexradLevels == NexradPicture.DefaultLevels) ? null : NexradLevels,
             EramTargetAltitudeLimits = SavedLimits(EramTargetAltitudeLimits),
             EramLdbAltitudeLimits = SavedLimits(EramLdbAltitudeLimits),
+            EramRadarFilters = (EramRadarFilters == Views.Scope.EramRadarFilters.None) ? null : EramRadarFilters,
+            EramCursorSize = (EramCursorSize == EramCursor.DefaultSize) ? null : EramCursorSize,
             EramFontSizes = EramFontSizes.ToSaved(),
             EramWeatherReports = NullIfEmpty(EramWeatherReports),
             EramAltimeters = NullIfEmpty(EramAltimeters),
@@ -184,6 +186,8 @@ public sealed partial class ScopeViewModel
         ApplyNexradLevels(set.NexradLevels ?? NexradPicture.DefaultLevels);
         EramTargetAltitudeLimits = LoadedLimits(set.EramTargetAltitudeLimits, EramTargetAltitudeLimits, set.Name);
         EramLdbAltitudeLimits = LoadedLimits(set.EramLdbAltitudeLimits, EramLdbAltitudeLimits, set.Name);
+        EramRadarFilters = set.EramRadarFilters ?? Views.Scope.EramRadarFilters.None;
+        ApplyEramCursorSize(set.EramCursorSize ?? EramCursor.DefaultSize, set.Name);
         EramFontSizes = Views.Scope.EramFontSizes.FromSaved(set.EramFontSizes, EramFontSizes, set.Name, Log);
         ApplyEramLists(set);
         return hold ? 0 : ApplySeededParts(set);
@@ -204,6 +208,18 @@ public sealed partial class ScopeViewModel
             NexradPicture.MaxLevels,
             NexradLevels
         );
+    }
+
+    // Takes the saved CURSOR SIZE when it is 1 to 5, else keeps the current one with a warning.
+    private void ApplyEramCursorSize(int size, string? setName)
+    {
+        if (size is >= EramCursor.MinSize and <= EramCursor.MaxSize)
+        {
+            EramCursorSize = size;
+            return;
+        }
+
+        Log.LogWarning("Cursor size {Value} in pref set {Set} is not one the scope takes (1 to 5); keeping {Current}", size, setName, EramCursorSize);
     }
 
     // An ERAM altitude limit block as a pref set saves it: null at CRC's default 000B999, so the file leaves it out.

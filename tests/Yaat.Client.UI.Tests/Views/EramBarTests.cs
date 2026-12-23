@@ -1643,6 +1643,135 @@ public class EramBarTests : IDisposable
         Assert.Equal(("ALT LIM", "100B230"), LinesOf(scope, EramButtonType.AltitudeLimitsMenu));
     }
 
+    // YAAT-4059: RADAR FILTER's toggles and CURSOR SIZE.
+
+    [AvaloniaTheory]
+    [InlineData(EramButtonType.AllLdbsFilter, EramRadarFilters.AllLdbs)]
+    [InlineData(EramButtonType.PairedLdbsFilter, EramRadarFilters.PairedLdbs)]
+    [InlineData(EramButtonType.UnpairedLdbsFilter, EramRadarFilters.UnpairedLdbs)]
+    [InlineData(EramButtonType.PrimaryTargetFilter, EramRadarFilters.AllPrimary)]
+    [InlineData(EramButtonType.NonModeCFilter, EramRadarFilters.NonModeC)]
+    [InlineData(EramButtonType.SelectBeaconTargetFilter, EramRadarFilters.SelectBeacon)]
+    public async Task RadarFilter_EachToggle_SetsItsFlagAndLights_AndASecondPressClearsIt(EramButtonType type, EramRadarFilters flag)
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.RadarFilterMenu);
+        Assert.True(scope.Toolbar.Find(type)!.IsBuilt);
+        Assert.False(scope.Toolbar.Find(type)!.IsOn);
+
+        scope.Click(type);
+
+        Assert.Equal(flag, scope.Scope.EramRadarFilters);
+        Assert.True(scope.Toolbar.Find(type)!.IsOn);
+
+        scope.Click(type, MouseButton.Middle);
+
+        Assert.Equal(EramRadarFilters.None, scope.Scope.EramRadarFilters);
+        Assert.False(scope.Toolbar.Find(type)!.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task RadarFilter_TogglesCombine_EachLitOnItsOwn()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.RadarFilterMenu);
+
+        scope.Click(EramButtonType.PrimaryTargetFilter);
+        scope.Click(EramButtonType.SelectBeaconTargetFilter);
+
+        Assert.Equal(EramRadarFilters.AllPrimary | EramRadarFilters.SelectBeacon, scope.Scope.EramRadarFilters);
+        Assert.True(scope.Toolbar.Find(EramButtonType.PrimaryTargetFilter)!.IsOn);
+        Assert.True(scope.Toolbar.Find(EramButtonType.SelectBeaconTargetFilter)!.IsOn);
+        Assert.False(scope.Toolbar.Find(EramButtonType.AllLdbsFilter)!.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task RadarFilter_PermEchoAndStrobeLines_AreDimmed_AndAPressChangesNothing()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.RadarFilterMenu);
+
+        foreach (EramButtonType type in new[] { EramButtonType.PermanentEchoFilter, EramButtonType.EcmStrobeLinesFilter })
+        {
+            EramToolbarButton button = scope.Toolbar.Find(type)!;
+            Assert.False(button.IsBuilt);
+            Assert.False(button.IsHitTestVisible);
+            scope.Click(type, MouseButton.Middle);
+        }
+
+        Assert.Equal(EramRadarFilters.None, scope.Scope.EramRadarFilters);
+    }
+
+    [AvaloniaFact]
+    public async Task CursorSize_StepsOneToFive_ShowingTheSize_AndStopsAtEitherEnd()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.CursorMenu);
+        Assert.Equal(EramButtonType.CursorMenu, scope.Toolbar.OpenMenu);
+        Assert.Equal(("SIZE", "1"), LinesOf(scope, EramButtonType.CursorSize));
+
+        for (int i = 0; i < 6; i++)
+        {
+            scope.Click(EramButtonType.CursorSize, MouseButton.Middle);
+        }
+
+        Assert.Equal(5, scope.Scope.EramCursorSize);
+        Assert.Equal(("SIZE", "5"), LinesOf(scope, EramButtonType.CursorSize));
+
+        scope.Click(EramButtonType.CursorSize, MouseButton.Left);
+        Assert.Equal(4, scope.Scope.EramCursorSize);
+
+        for (int i = 0; i < 6; i++)
+        {
+            scope.Click(EramButtonType.CursorSize, MouseButton.Left);
+        }
+
+        Assert.Equal(1, scope.Scope.EramCursorSize);
+        Assert.Equal(("SIZE", "1"), LinesOf(scope, EramButtonType.CursorSize));
+    }
+
+    [AvaloniaFact]
+    public async Task Cursor_SpeedAndVolume_AreDimmed()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.CursorMenu);
+
+        foreach (EramButtonType type in new[] { EramButtonType.CursorSpeed, EramButtonType.AudioVolume })
+        {
+            EramToolbarButton button = scope.Toolbar.Find(type)!;
+            Assert.False(button.IsBuilt);
+            Assert.False(button.IsHitTestVisible);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RadarFilterAndCursorSize_RideThePrefSet_LeftOutAtDefault()
+    {
+        await using Opened scope = await OpenOnSector44Async(ScopeStoreFixture.Store(_root));
+        ScopePrefSet empty = scope.Scope.CapturePrefSet(null);
+        Assert.Null(empty.EramRadarFilters);
+        Assert.Null(empty.EramCursorSize);
+
+        scope.Scope.EramRadarFilters = EramRadarFilters.AllPrimary | EramRadarFilters.SelectBeacon;
+        scope.Scope.EramCursorSize = 3;
+        scope.Main.RunScopeCommand(".scope pref saveas A");
+        scope.Scope.EramRadarFilters = EramRadarFilters.None;
+        scope.Scope.EramCursorSize = 1;
+
+        scope.Main.RunScopeCommand(".scope pref load A");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(EramRadarFilters.AllPrimary | EramRadarFilters.SelectBeacon, scope.Scope.EramRadarFilters);
+        Assert.Equal(3, scope.Scope.EramCursorSize);
+
+        // A size the file holds out of 1 to 5 keeps the current one; a set without either loads the defaults.
+        scope.Scope.ApplyPrefSet(scope.Scope.CapturePrefSet(null) with { EramCursorSize = 9 });
+        Assert.Equal(3, scope.Scope.EramCursorSize);
+        scope.Scope.ApplyPrefSet(empty);
+        Assert.Equal(EramRadarFilters.None, scope.Scope.EramRadarFilters);
+        Assert.Equal(1, scope.Scope.EramCursorSize);
+    }
+
     [Fact]
     public void EveryButton_HasAnAction_ExactlyWhenItIsBuilt() =>
         Assert.All(Enum.GetValues<EramButtonType>(), type => Assert.Equal(type.IsBuilt(), EramBar.HasAction(type)));

@@ -1001,6 +1001,9 @@ The STARS or ERAM command language a Radar key or typed entry is read in: the pr
 **Display brightness (ERAM)**:
 The values the ERAM Scope's BRIGHT menu steps on CRC's own display BCGs (PR TGT, LDB, TOOLBAR and the like), apart from the BRITE brightness groups and the GeoMap BCGs; per Radar window, kept in pref sets and the saved state, never sent to the server.
 
+**ERAM cursor (Radar)**:
+The drawn pointer the Scope shows in place of the arrow under the ERAM template, sized by CURSOR SIZE (`EramCursor`).
+
 **Feedback area (Radar)**:
 The part of the Scope's entry area that shows the outcome of a sent entry (ACCEPT or the echo, a red error, or the handler's text); on STARS it replaces the Preview area, on ERAM/Mixed it is the lower half of the MCA, under the Preview area, and it clears on the next key (STARS), the next entry sent (ERAM/Mixed) or Esc.
 
@@ -1072,6 +1075,9 @@ The part of the Scope's entry area that shows the entry being typed, with its Ki
 
 **Radar dialect key**:
 The rebindable Radar key (Settings > Keys, `UserPreferences.DialectKey`, `radarDialectKey`) that types a backtick at the entry with the Scope focused: CRC's STARS delta, or the ERAM clear-weather marker. Defaults to Ctrl+backtick while another key (Focus command input, by default) is the bare backtick, else the bare backtick; Shift+backtick on ERAM still types the overcast marker.
+
+**RADAR FILTER (ERAM)**:
+ERAM's toggles that re-admit targets, histories and limited data blocks the altitude limits or the no-Mode-C rule leave out (`EramRadarFilters`); none hides anything.
 
 **Range data block (RDB)**:
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.

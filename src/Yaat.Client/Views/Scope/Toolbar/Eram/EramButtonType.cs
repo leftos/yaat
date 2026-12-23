@@ -480,22 +480,22 @@ public enum EramButtonType
     /// <summary>CRC's map brightness control group 40, which a GeoMap's MAP BRIGHT steps; YAAT draws it only while a GeoMap shows.</summary>
     MapBcg40,
 
-    /// <summary>CRC's RADAR FILTER item ALL LDBS; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item ALL LDBS, which re-admits every ERAM limited data block past the LDB altitude limits.</summary>
     AllLdbsFilter,
 
-    /// <summary>CRC's RADAR FILTER item PR LDB; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item PR LDB, which re-admits the LDB of a paired track whose code the QB list holds.</summary>
     PairedLdbsFilter,
 
-    /// <summary>CRC's RADAR FILTER item UNP LDB; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item UNP LDB, which re-admits the LDB of an unpaired track whose code the QB list holds.</summary>
     UnpairedLdbsFilter,
 
-    /// <summary>CRC's RADAR FILTER item ALL PRIM; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item ALL PRIM, which re-admits every primary target and its history.</summary>
     PrimaryTargetFilter,
 
-    /// <summary>CRC's RADAR FILTER item NON MODE-C; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item NON MODE-C, which toggles and lights but changes nothing drawn, as in CRC.</summary>
     NonModeCFilter,
 
-    /// <summary>CRC's RADAR FILTER item SELECT BEACON; YAAT has no feature behind it yet.</summary>
+    /// <summary>CRC's RADAR FILTER item SELECT BEACON, which re-admits a target and its history whose code the QB list holds.</summary>
     SelectBeaconTargetFilter,
 
     /// <summary>CRC's RADAR FILTER item PERM ECHO; YAAT has no feature behind it yet.</summary>
@@ -728,6 +728,17 @@ public enum EramButtonType
 
     /// <summary>CRC's CHECK LISTS item EMERG CHECK, which shows or hides the emergency check list.</summary>
     EmergCheck,
+
+    /// <summary>CRC's CURSOR item SPEED; YAAT has no feature behind it.</summary>
+    CursorSpeed,
+
+    /// <summary>
+    /// CRC's CURSOR item SIZE, which steps the size (1 to 5) of the ERAM cursor the Radar draws (<c>ScopeViewModel.EramCursorSize</c>).
+    /// </summary>
+    CursorSize,
+
+    /// <summary>CRC's CURSOR item VOLUME; YAAT has no feature behind it.</summary>
+    AudioVolume,
 }
 
 /// <summary>The two text lines CRC draws on an ERAM toolbar button, and the buttons YAAT has a feature for.</summary>
@@ -898,6 +909,9 @@ public static class EramButtonTypeExtensions
             EramButtonType.YaatBriteLens => ("LENS", ""),
             EramButtonType.PosCheck => ("POS", "CHECK"),
             EramButtonType.EmergCheck => ("EMERG", "CHECK"),
+            EramButtonType.CursorSpeed => ("SPEED", "1"),
+            EramButtonType.CursorSize => ("SIZE", ""),
+            EramButtonType.AudioVolume => ("VOLUME", "5"),
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => ("", ""),
             >= EramButtonType.MapBcg1 and <= EramButtonType.MapBcg40 => ("", ""),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not an ERAM toolbar button"),
@@ -958,6 +972,13 @@ public static class EramButtonTypeExtensions
             EramButtonType.DestinationDisplay or EramButtonType.AircraftDataDisplay => true,
             EramButtonType.SatCommDisplay => true,
             EramButtonType.HistoryFilter => true,
+            EramButtonType.AllLdbsFilter
+            or EramButtonType.PairedLdbsFilter
+            or EramButtonType.UnpairedLdbsFilter
+            or EramButtonType.PrimaryTargetFilter
+            or EramButtonType.NonModeCFilter
+            or EramButtonType.SelectBeaconTargetFilter => true,
+            EramButtonType.CursorMenu or EramButtonType.CursorSize => true,
             >= EramButtonType.Filter1 and <= EramButtonType.Filter40 => true,
             >= EramButtonType.PrefsetSet and <= EramButtonType.PrefsetDelete => true,
             _ when type.IsYaat() => true,

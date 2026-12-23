@@ -185,12 +185,18 @@ public sealed partial class ScopeCanvas
         MarkDirty();
     }
 
-    // The pointer the modes still up ask for: the heading vector's cross, else the route's, else the default.
+    // The pointer the modes still up ask for: the heading vector's cross, else the route's, else the idle one.
     private void RefreshHeadingVectorCursor()
     {
         Cursor =
             IsHeadingVectorActive ? HeadingVectorCursor
             : IsDrawingRoute ? DrawRouteCursor
-            : null;
+            : IdleCursor;
     }
+
+    /// <summary>
+    /// The pointer with no mode up: CRC's ERAM cursor at <see cref="EramCursorSize"/> while the template is ERAM's, white
+    /// whatever the CURSOR brightness, else the default (null).
+    /// </summary>
+    internal Cursor? IdleCursor => (TemplateId == ScopeTemplates.EramId) ? EramCursor.Of(EramCursorSize) : null;
 }

@@ -106,13 +106,7 @@ public class EramMasterLayoutTests
     [Fact]
     public void UnbuiltButtons_AreDisabled()
     {
-        EramButtonType[] expected =
-        [
-            EramButtonType.AnnotationMenu,
-            EramButtonType.SdSettingMenu,
-            EramButtonType.CursorMenu,
-            EramButtonType.CategoryMenus,
-        ];
+        EramButtonType[] expected = [EramButtonType.AnnotationMenu, EramButtonType.SdSettingMenu, EramButtonType.CategoryMenus];
 
         EramButtonType[] unbuilt = [.. All().Where(type => !type.IsBuilt()).OrderBy(type => type)];
 

@@ -191,6 +191,20 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     public string? EramLdbAltitudeLimits { get; init; }
 
     /// <summary>
+    /// ERAM's RADAR FILTER toggles (<c>ScopeViewModel.EramRadarFilters</c>), or null while none is set; a null value is left out
+    /// of the file, and a file without one loads none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EramRadarFilters? EramRadarFilters { get; init; }
+
+    /// <summary>
+    /// ERAM's CURSOR SIZE, 1 to 5 (<c>ScopeViewModel.EramCursorSize</c>), or null while at CRC's default 1; a null value is left
+    /// out of the file, and a file without one loads 1.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? EramCursorSize { get; init; }
+
+    /// <summary>
     /// ERAM's FONT sizes (<c>ScopeViewModel.EramFontSizes</c>), or null while at CRC's defaults; a null value is left out of the
     /// file, and a file without one loads the defaults.
     /// </summary>

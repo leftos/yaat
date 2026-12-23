@@ -13,6 +13,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// ERAM's altitude limits on the frame (YAAT-4058, CRC's ALT LIM): a target outside the target limits draws no glyph, history,
 /// rings or lens and takes no hit, an LDB outside the LDB limits lays out no block and joins no deconfliction, and a full data
 /// block, an inbound handoff, a point-out, the selection, a STARS-template track and a frame with no viewer are never filtered.
+/// A target with no Mode C loses its target but keeps its LDB (CRC's rule, YAAT-4059).
 /// </summary>
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeEramAltitudeLimitFrameTests
@@ -245,13 +246,16 @@ public class ScopeEramAltitudeLimitFrameTests
     [Fact]
     public void WithNoViewer_NothingIsFiltered() => AssertDrawn(Only(BothBelow with { Viewer = ScopeViewer.None }, OtherSectorsTrack()));
 
+    // YAAT-4059: CRC hides a target with no Mode C (and its history) until RADAR FILTER re-admits it; its LDB stays.
     [Fact]
-    public void ATrackWithNoModeC_KeepsItsTargetAndLdb()
+    public void ATrackWithNoModeC_LosesItsTarget_AndKeepsItsLdb()
     {
         AircraftModel ac = OtherSectorsTrack();
         ac.TransponderMode = "Standby";
 
-        AssertDrawn(Only(BothBelow, ac));
+        ScopeTrack track = Only(BothBelow, ac);
+        Assert.True(track.TargetHidden);
+        Assert.False(track.LdbHidden);
     }
 
     [Fact]

@@ -194,6 +194,14 @@ public class EramMenusTests
             .Select(i => (EramButtonType)i),
         EramButtonType.PosCheck,
         EramButtonType.EmergCheck,
+        EramButtonType.CursorMenu,
+        EramButtonType.CursorSize,
+        EramButtonType.AllLdbsFilter,
+        EramButtonType.PairedLdbsFilter,
+        EramButtonType.UnpairedLdbsFilter,
+        EramButtonType.PrimaryTargetFilter,
+        EramButtonType.NonModeCFilter,
+        EramButtonType.SelectBeaconTargetFilter,
     ];
 
     private static readonly (EramButtonType Type, int Row, int Column)[] Yaat =
@@ -214,6 +222,16 @@ public class EramMenusTests
 
     [Fact]
     public void RadarFilter_IsCrcsTable() => Assert.Equal(RadarFilter, Cells(EramMenus.RadarFilter));
+
+    [Fact]
+    public void Cursor_IsCrcsTableAndLabels()
+    {
+        Assert.Equal(
+            [(EramButtonType.CursorSpeed, 0, 0), (EramButtonType.CursorSize, 0, 1), (EramButtonType.AudioVolume, 0, 2)],
+            Cells(EramMenus.Cursor)
+        );
+        Assert.Equal([("SPEED", "1"), ("SIZE", ""), ("VOLUME", "5")], EramMenus.Cursor.Select(b => b.Lines));
+    }
 
     [Fact]
     public void AtcTools_IsCrcsTable() => Assert.Equal(AtcTools, Cells(EramMenus.AtcTools));
@@ -260,6 +278,7 @@ public class EramMenusTests
     [InlineData(EramButtonType.ViewsMenu)]
     [InlineData(EramButtonType.CheckListsMenu)]
     [InlineData(EramButtonType.RadarFilterMenu)]
+    [InlineData(EramButtonType.CursorMenu)]
     [InlineData(EramButtonType.YaatMenu)]
     [InlineData(EramButtonType.YaatProfileMenu)]
     [InlineData(EramButtonType.YaatDatablockMenu)]
@@ -275,7 +294,6 @@ public class EramMenusTests
     [InlineData(EramButtonType.GeomapMenu)]
     [InlineData(EramButtonType.PrefsetMenu)]
     [InlineData(EramButtonType.MapBrightnessMenu)]
-    [InlineData(EramButtonType.CursorMenu)]
     [InlineData(EramButtonType.CpdlcBrightnessMenu)]
     [InlineData(EramButtonType.RangeView)]
     public void Fixed_IsNull_ForAMenuWithNoFixedTable(EramButtonType menu) => Assert.Null(EramMenus.Fixed(menu));
@@ -397,6 +415,11 @@ public class EramMenusTests
     [InlineData(EramButtonType.FdbFontSize, EramButtonKind.IncDec)]
     [InlineData(EramButtonType.HistoryFilter, EramButtonKind.IncDec)]
     [InlineData(EramButtonType.FdbLeaderLength, EramButtonKind.IncDec)]
+    [InlineData(EramButtonType.CursorSpeed, EramButtonKind.IncDec)]
+    [InlineData(EramButtonType.CursorSize, EramButtonKind.IncDec)]
+    [InlineData(EramButtonType.AudioVolume, EramButtonKind.IncDec)]
+    [InlineData(EramButtonType.NonModeCFilter, EramButtonKind.Toggle)]
+    [InlineData(EramButtonType.SelectBeaconTargetFilter, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.AllLdbsFilter, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.DestinationDisplay, EramButtonKind.Toggle)]
     [InlineData(EramButtonType.CrrView, EramButtonKind.Toggle)]

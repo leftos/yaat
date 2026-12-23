@@ -154,7 +154,10 @@ public partial class ScopeView
                 break;
             case nameof(ScopeViewModel.EramFontSizes)
             or nameof(ScopeViewModel.EramTargetAltitudeLimits)
-            or nameof(ScopeViewModel.EramLdbAltitudeLimits):
+            or nameof(ScopeViewModel.EramLdbAltitudeLimits)
+            or nameof(ScopeViewModel.EramCursorSize)
+            or nameof(ScopeViewModel.EramRadarFilters)
+            or nameof(ScopeViewModel.EramBeaconCodes):
                 SyncEramFrameSettings(vm);
                 break;
             case nameof(ScopeViewModel.IsPanZoomLocked):
@@ -199,6 +202,9 @@ public partial class ScopeView
         Canvas.EramFontSizes = vm.EramFontSizes;
         Canvas.EramTargetAltitudeLimits = vm.EramTargetAltitudeLimits;
         Canvas.EramLdbAltitudeLimits = vm.EramLdbAltitudeLimits;
+        Canvas.EramCursorSize = vm.EramCursorSize;
+        Canvas.EramRadarFilters = vm.EramRadarFilters;
+        Canvas.EramBeaconCodes = vm.EramBeaconCodes;
     }
 
     private void SyncPanZoomLock(ScopeViewModel vm) => Canvas.IsPanZoomEnabled = !vm.IsPanZoomLocked;

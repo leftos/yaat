@@ -55,6 +55,9 @@ public class ScopeEramLookRenderTests
         public ScopeViewer? Viewer { get; init; }
         public int ViewportWidth { get; init; } = Width;
         public int ViewportHeight { get; init; } = Height;
+
+        /// <summary>The viewer's RADAR FILTER; ALL PRIM keeps a primary-only target under a viewer (YAAT-4059).</summary>
+        public EramRadarFilters RadarFilters { get; init; }
     }
 
     /// <summary>An ERAM frame whose unowned tracks draw ERAM's Partial block (an LDB).</summary>
@@ -96,7 +99,10 @@ public class ScopeEramLookRenderTests
             SymbolTemplateId: setup.TemplateId,
             RdbOffset: ScopeRdbOffset.D180,
             StarsConflicts: []
-        );
+        )
+        {
+            EramRadarFilters = setup.RadarFilters,
+        };
         return ScopeFrame.Build(input);
     }
 
@@ -718,8 +724,13 @@ public class ScopeEramLookRenderTests
         free.EramIsCorrelated = false;
 
         Assert.Equal(3, ScaledRun(vfr, Ldb, (6f, 12f), horizontal: true));
-        Assert.Equal(3, ScaledRun(primary, Ldb, (6f, 3f), horizontal: true));
-        Assert.Equal(3, ScaledRun(primary, Ldb, (3f, 8f), horizontal: false));
+        // CRC hides a primary-only target under a viewer until ALL PRIM re-admits it (YAAT-4059).
+        Setup allPrimary = Ldb with
+        {
+            RadarFilters = EramRadarFilters.AllPrimary,
+        };
+        Assert.Equal(3, ScaledRun(primary, allPrimary, (6f, 3f), horizontal: true));
+        Assert.Equal(3, ScaledRun(primary, allPrimary, (3f, 8f), horizontal: false));
         Assert.Equal(3, ScaledRun(ident, Ldb, (6f, 3f), horizontal: false));
         Assert.Equal(3, ScaledRun(free, new Setup(), (10f, 10f), horizontal: true));
     }
