@@ -1958,7 +1958,7 @@
 
 ### 2 Refinements and rulings (0/0 done)
 
-### 3 Hygiene and tests (1/3 done)
+### 3 Hygiene and tests (2/17 done)
 - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
 - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
@@ -1986,6 +1986,19 @@
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
 - [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
   - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
+    - [ ] YAAT-4095 Sim Phases/Ground: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4096 Sim Phases (rest): convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4097 Sim Data/Airport: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4098 Sim Data (rest): convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4099 Sim Commands and Pilot: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4100 Sim Simulation, Authoring and Speech: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4101 Client ViewModels: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4102 Client Services: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4103 Client Views, Automation, Core, Strips and Tdls: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4104 Server Hubs: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4105 Server Simulation and small folders: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
+    - [ ] YAAT-4106 Server LiveTraffic: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
+    - [ ] YAAT-4107 Close CA1848: drop the per-folder sections, raise the single CA1848 line to warning, delete the codemod · release vNext
   - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
