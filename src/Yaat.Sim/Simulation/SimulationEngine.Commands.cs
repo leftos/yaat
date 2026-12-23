@@ -87,7 +87,9 @@ public sealed partial class SimulationEngine
     /// <para>
     /// This only adds the deferral. The supersede the undelayed dispatch would have done happens just before, when the command is
     /// issued (<see cref="CommandDispatcher.JudgeAtIssue"/>, then <see cref="CommandDispatcher.SupersedeAtIssue"/>, both called by
-    /// the aviation arm). Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order.
+    /// the aviation arm). Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. An
+    /// accepted pushback from any origin replaces the aircraft's pending AI-issued pushback deferrals, and an accepted AI hold
+    /// position withdraws them, in that same aviation arm after a successful dispatch.
     /// </para>
     /// </summary>
     public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin)

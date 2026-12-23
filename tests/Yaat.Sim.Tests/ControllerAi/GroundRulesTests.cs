@@ -12,6 +12,7 @@ using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Tests.ControllerAi;
 
@@ -258,6 +259,274 @@ public class GroundRulesTests
         Assert.NotNull(stored);
         Assert.Equal(hits + 1, store.Hits);
         Assert.Equal(1, store.Misses);
+    }
+
+    /// <summary>
+    /// A pending AI push whose target a new neighbour blocks is re-issued to a clear target of the same stand; the old
+    /// target's tow never happens.
+    /// </summary>
+    [Fact]
+    public void PendingPush_TargetBlockedByANewNeighbour_ReissuedToAClearTarget()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        Assert.Equal("PUSH B", first.Canonical);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        AircraftState blocker = HeldAtTargetEnd(engine, aircraft, first.Canonical);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Equal(2, probe.Sink.Issued.Count);
+        AiCommandRequest reissued = probe.Sink.Issued[^1];
+        Assert.StartsWith("PUSH ", reissued.Canonical, StringComparison.Ordinal);
+        Assert.NotEqual(first.Canonical, reissued.Canonical);
+        DispatchAi(engine, ground, probe, reissued);
+        Assert.Equal(reissued.Canonical, Assert.Single(aircraft.DeferredDispatches).SourceText);
+
+        AiTestFixture.Tick(engine, 8);
+        Assert.IsType<PushbackPhase>(aircraft.Phases?.CurrentPhase);
+        PrecomputedPushTarget reissuedTarget = PushTargetOf(engine, aircraft, reissued.Canonical);
+        Assert.Equal(reissuedTarget.Moves.Count, aircraft.Phases!.Phases.OfType<PushbackPhase>().Count());
+    }
+
+    /// <summary>A pending AI push whose target stays clear is left alone: the rule re-checks it and issues nothing new.</summary>
+    [Fact]
+    public void PendingPush_TargetStaysClear_NoReissue()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        DeferredDispatch pending = Assert.Single(aircraft.DeferredDispatches);
+        Assert.Equal(first.Canonical, pending.SourceText);
+
+        rule.Evaluate(probe.Scope([aircraft], now + (2 * AiPacing.ThinkMaxSeconds)));
+        rule.Evaluate(probe.Scope([aircraft], now + (3 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Single(probe.Sink.Issued);
+        Assert.Same(pending, Assert.Single(aircraft.DeferredDispatches));
+    }
+
+    /// <summary>
+    /// A pending AI push whose every target is blocked is withdrawn with HOLD POSITION; the aircraft stays parked, and the
+    /// rule pushes it once a target is clear again.
+    /// </summary>
+    [Fact]
+    public void PendingPush_TargetBlocked_NoOtherClear_HoldPositionWithdrawsIt_ThenPushesOnceClear()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        LatLon start = aircraft.Position;
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        AircraftState blocker = ParkedOnTopOf(aircraft);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Equal(2, probe.Sink.Issued.Count);
+        AiCommandRequest hold = probe.Sink.Issued[^1];
+        Assert.Equal("HP", hold.Canonical);
+        Assert.Contains("no push target clear", hold.Intent.Rationale, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, hold);
+        Assert.DoesNotContain(aircraft.DeferredDispatches, ActionArms.IsPendingAiPush);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
+
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (3 * AiPacing.ThinkMaxSeconds)));
+        Assert.Equal(2, probe.Sink.Issued.Count);
+
+        rule.Evaluate(probe.Scope([aircraft], now + (4 * AiPacing.ThinkMaxSeconds)));
+        Assert.Equal(3, probe.Sink.Issued.Count);
+        AiCommandRequest reissued = probe.Sink.Issued[^1];
+        Assert.StartsWith("PUSH ", reissued.Canonical, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, reissued);
+        AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => GeoMath.DistanceNm(start, ac.Position) * GeoMath.FeetPerNm > 1.0, 120);
+    }
+
+    /// <summary>
+    /// A withdrawn push's aircraft is no longer a pusher: a neighbour asking in the same ramp area is pushed rather than held
+    /// for it.
+    /// </summary>
+    [Fact]
+    public void PendingPush_Withdrawn_NeighbourAskingInTheSameRampArea_IsNotHeldForIt()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        engine.Scenario!.SoloParkingInitialCallupRatePercent = 200;
+        SetReactionDelay(engine, 6);
+        AircraftState first = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([first], now));
+        rule.Evaluate(probe.Scope([first], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest firstPush = Assert.Single(probe.Sink.Issued);
+        Assert.StartsWith("PUSH ", firstPush.Canonical, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, firstPush);
+        Assert.Contains(first.DeferredDispatches, ActionArms.IsPendingAiPush);
+
+        AircraftState blocker = ParkedOnTopOf(first);
+        rule.Evaluate(probe.Scope([first, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+        AiCommandRequest hold = probe.Sink.Issued[^1];
+        Assert.Equal("HP", hold.Canonical);
+        Assert.Equal(GroundIntent.None, probe.Memos[AiTestFixture.Callsign].Intent);
+        DispatchAi(engine, ground, probe, hold);
+        Assert.DoesNotContain(first.DeferredDispatches, ActionArms.IsPendingAiPush);
+
+        AircraftState second = PushbackRequested(engine, SecondCallsign, 15);
+        Assert.Equal(StandDeparture.PushBack, ParkedStandDeparture.Of(second, engine.ResolveGroundLayout(second)));
+        double after = now + (2 * AiPacing.ThinkMaxSeconds);
+        rule.Evaluate(probe.Scope([first, second, blocker], after));
+        rule.Evaluate(probe.Scope([first, second, blocker], after + AiPacing.ThinkMaxSeconds));
+
+        AiCommandRequest secondPush = probe.Sink.Issued[^1];
+        Assert.Equal(SecondCallsign, secondPush.Callsign);
+        Assert.StartsWith("PUSH ", secondPush.Canonical, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            probe.Sink.Issued,
+            issued => (issued.Canonical == "STBY") && issued.Intent.Rationale.Contains(AiTestFixture.Callsign, StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>A pending AI push is not re-checked while the aircraft's open request is not a pushback request.</summary>
+    [Fact]
+    public void PendingPush_NonPushbackRequest_NoRecheck()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.Taxi,
+            engine.Scenario.ElapsedSeconds,
+            new PilotSpeechText("Oakland Ground, N152SP, ready to taxi.", "Oakland Ground, N-one-five-two-S-P, ready to taxi."),
+            PilotRequestContext.Facility("Oakland Ground")
+        );
+        Assert.Equal(PilotPendingRequestKind.Taxi, aircraft.PendingPilotRequest!.Kind);
+
+        AircraftState blocker = ParkedOnTopOf(aircraft);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Single(probe.Sink.Issued);
+        Assert.Single(aircraft.DeferredDispatches);
+    }
+
+    /// <summary>
+    /// An RPO's typed HP leaves an open pushback request as before this change (IsStandby answers only STBY): a pushback
+    /// request's ResolveResponse has no arm for HP, so the request stays None with its follow-up time unchanged.
+    /// </summary>
+    [Fact]
+    public void RpoHoldPosition_OpenPushbackRequest_LeftAsBefore()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        PilotPendingRequest request = aircraft.PendingPilotRequest!;
+        Assert.Equal(PilotPendingRequestResponseState.None, request.ResponseState);
+        double followUpDue = request.NextFollowUpDueSeconds;
+
+        CommandResult hold = engine.SendCommand(AiTestFixture.Callsign, "HP");
+
+        Assert.True(hold.Success, hold.Message);
+        Assert.Equal(PilotPendingRequestResponseState.None, request.ResponseState);
+        Assert.Equal(followUpDue, request.NextFollowUpDueSeconds);
+    }
+
+    /// <summary>An RPO-issued push inside its reaction delay is not the rule's to re-check: it leaves it alone.</summary>
+    [Fact]
+    public void PendingRpoPush_BrainDoesNothing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "PUSH B").Success);
+        DeferredDispatch pending = Assert.Single(aircraft.DeferredDispatches);
+        Assert.True(pending.IsReactionDelay);
+        Assert.False(pending.IsScenarioScripted);
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Empty(probe.Sink.Issued);
+        Assert.Same(pending, Assert.Single(aircraft.DeferredDispatches));
     }
 
     /// <summary>A piston is out of the rule's scope: a C172 on the same push-back stand asks to taxi and is never pushed.</summary>
@@ -1432,6 +1701,55 @@ public class GroundRulesTests
                 memo.Complete(success: true, engine.Scenario!.ElapsedSeconds);
             }
         }
+    }
+
+    /// <summary>Sets the fixed command-run delay used by tests that model a pending AI push.</summary>
+    private static void SetReactionDelay(SimulationEngine engine, int seconds)
+    {
+        engine.Scenario!.CommandRunDelayMinSeconds = seconds;
+        engine.Scenario.CommandRunDelayMaxSeconds = seconds;
+    }
+
+    /// <summary>Dispatches a rule-issued command as the AI position dispatches it, closing it on its memo.</summary>
+    private static void DispatchAi(SimulationEngine engine, AiPositionConfig ground, RuleProbe probe, AiCommandRequest request)
+    {
+        CommandResult result = engine.DispatchAiCommand(ground, request.Callsign, request.Canonical);
+        Assert.True(result.Success, $"{request.Canonical} was refused: {result.Message}");
+        probe.Memos[request.Callsign].Complete(success: true, engine.Scenario!.ElapsedSeconds);
+    }
+
+    /// <summary>A B738 holding after its push where <paramref name="command"/> ends, blocking that target alone.</summary>
+    private static AircraftState HeldAtTargetEnd(SimulationEngine engine, AircraftState aircraft, string command)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        PrecomputedPushTarget target = PushTargetOf(engine, aircraft, command);
+        PushMoveEntry last = target.Moves[^1];
+        var blocker = new AircraftState
+        {
+            Callsign = "N9BLK",
+            AircraftType = "B738",
+            Position = new LatLon(last.PlannedEndLatitude, last.PlannedEndLongitude),
+            TrueHeading = aircraft.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        blocker.Phases.Add(new HoldingAfterPushbackPhase());
+        blocker.Phases.Start(CommandDispatcher.BuildMinimalContext(blocker, ActiveRunways.Empty, layout));
+        return blocker;
+    }
+
+    private static PrecomputedPushTarget PushTargetOf(SimulationEngine engine, AircraftState aircraft, string command)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        string stand = aircraft.Ground.ParkingSpot!;
+        AirplaneDesignGroup group = AirplaneDesignGroups.GroupForType(aircraft.AircraftType);
+        if (!engine.World.PushPlans.TryGet(layout, stand, group, out PushTargetEntry? entry))
+        {
+            entry = engine.World.PushPlans.PlanStand(layout, stand, group);
+        }
+
+        return Assert.Single(entry!.Targets, t => string.Equals(t.Command, command, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

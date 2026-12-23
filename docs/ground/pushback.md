@@ -557,6 +557,8 @@ The stand-vs-surface rule is [phases.md](../phases.md)'s: only a stand parks. `H
   The handler returns the spoken form as `CommandResult.PilotReadback`, so the pilot says the RSP sentence without the RPO notes, which follow it on the terminal. A push read back before it is planned (queued behind a `WAIT`, a condition or an earlier block) uses the parse-only form of the same sentence.
 - A completed tow sets `Ground.CurrentTaxiway`: to the goal's taxiway after a push onto one, to null after any other; an interrupted tow leaves it alone (`PushbackPhase.IsLastMove` / `EndTaxiway`, snapshotted). A `TAXI` issued mid-push brakes the tug to rest (`TugReleasePhase`), then routes from where the aircraft stopped, planned from the live pose (`SfoPushRouteE2ETests.TaxiMidMove_DropsEveryQueuedLeg`).
 
+Every push releases a HOLD POSITION (`ReleaseHoldPosition`), as `TAXI`, `RES` and `FOLLOWG` do, and leaves a `GIVEWAY` alone: every new tow installed (`InstallTugMove`) and a mid-push facing amendment ([Mid-push face amendment](#mid-push-face-amendment-issue-167)) alike.
+
 ### RPO notes on the readback
 
 `GroundCommandHandler.WithPushNotes` appends the plan's notes to the command's readback (`CommandResult.Message`, the RPO terminal's text) as parentheticals, on `PUSH`, a mid-push `FACE`/`TAIL` amendment and `PUSHM`. They are never spoken: the pilot's spoken readback is verbalized from the command, not from this text (pin: `PushReadbackNotesTests`).
@@ -591,7 +593,7 @@ Two aircraft waiting for each other is possible only when each blocks the other'
 
 While it waits:
 
-- Every push form works as from the gate and replaces the `TAXI` (`TaxiingPhase.CanAcceptCommand`; `TryPushback`, `TryPushbackMulti`, the `PUSHP` check and `InstallTugMove` read `StandPresence`; `DropWaitingTaxi` drops the route and a `GIVEWAY`, while a `HOLD` stays and holds the tow until `RES`). A crew that had asked for pushback still calls ready to taxi after that push, as from the gate.
+- Every push form works as from the gate and replaces the `TAXI` (`TaxiingPhase.CanAcceptCommand`; `TryPushback`, `TryPushbackMulti`, the `PUSHP` check and `InstallTugMove` read `StandPresence`; `DropWaitingTaxi` drops the route and a `GIVEWAY`; the push releases a `HOLD`). A crew that had asked for pushback still calls ready to taxi after that push, as from the gate.
 - `RES` is refused, "Unable, waiting for SWA1905 at 27" (the stand named while that aircraft is still on it; `GroundCommandHandler.ResumeRefusedWhileWaitingOnStand`). Both refusals judge the turn when the command arrives (`FindStandTurnBlocker`, as a `TAXI` does), or, while a restored taxi has not rebuilt its turn, name the aircraft the wait last named. When nothing blocks the turn any more, `RES` is the ordinary `RES`. After a `HOLD` or `GIVEWAY`, `RES` releases that and the wait goes on, or ends if nothing blocks the turn any more.
 - A new `TAXI`, `TAXIAUTO` or `RTAXI` is judged as the first was, except that the aircraft waited for counts in any phase, so a blocker already under a tug still holds it; the note then names it without its stand (`(29 needs a push first: the turn is blocked by SWA1905)`) and the pilot has no clause. A route whose first turn is clear taxis at once.
 - The client treats it as at its stand (`AircraftCommandApplicability.IsOnItsStand`: At Parking, or Taxiing with a parking spot), so the Push back to… menu, Push route… and the push preview are offered as from the gate.

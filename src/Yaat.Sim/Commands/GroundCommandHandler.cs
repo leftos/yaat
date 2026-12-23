@@ -7583,7 +7583,7 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Re-plans the running stand push-off's goal on the amended facing and installs the re-plan behind the push-off,
-    /// which keeps running as the re-plan's first move.
+    /// which keeps running as the re-plan's first move. A fresh movement clearance like any push, it releases a HOLD POSITION.
     /// </summary>
     private static CommandResult BuildAndInstallAmendedPush(
         AircraftState aircraft,
@@ -7625,6 +7625,7 @@ public static partial class GroundCommandHandler
         }
 
         var terminus = TugTerminus.Holding(amended.Goal.TaxiwayName);
+        ReleaseHoldPosition(aircraft);
         phases.ReplaceUpcoming(TugMovePhases(plan, true, new TugTow(terminus, null, PushPlanKind.None, push.Forced), 1));
         MarkRunningPushOff(pushOff, plan, terminus.EndTaxiway);
         aircraft.Ground.ForcedTowIgnoresParked = push.Forced;
@@ -7950,6 +7951,7 @@ public static partial class GroundCommandHandler
             plan.Moves.Count > 0 ? new TugRowAnchor(TugReleasePhase.PredictedStopPose(aircraft), plan.Moves[0].Move.Kind) : null;
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, activeRunways, groundLayout);
         aircraft.Phases!.Clear(ctx);
+        ReleaseHoldPosition(aircraft);
         if (waitedToTaxi)
         {
             DropWaitingTaxi(aircraft);

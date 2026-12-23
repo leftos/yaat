@@ -82,6 +82,10 @@ would obscure v1 signal.
   The alley is the RAMP pavement the stand reaches, minus the junctions at its mouth, plus, when the lead-out lane is a ramp taxilane, the edges of the stand's ramp-taxilane family minus their mouth junctions. A stand with no lead-out lane uses `RampAreaRadiusFt` = 600 ft around the stand within the same horizon.
 
   A taxier under a hold, yielding to the asking aircraft, or bound for the asking aircraft's own stand never holds the push.
+
+  While the issued `PUSH` is still in the pilot's reaction delay, each AI tick re-checks it as it was issued: same-ramp-area pushers, inbound alley taxiers and the live target check. A blocked target with another one clear gets a new `PUSH` (usual think time and pacing), which replaces the pending one.
+
+  A same-ramp-area pusher, an inbound alley taxier or no clear target makes the rule send `HP`, which withdraws the pending push and returns the request to standby; it pushes once a target clears. A push from another issuer or a `WAIT` also pending on the aircraft leaves it alone. A pending AI push counts its aircraft as pushing in its ramp area, and a withdrawn one does not ([command-pipeline.md](../../command-pipeline.md), Deferred dispatch).
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ `TAXIAUTO <runway>`. The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else

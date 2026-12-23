@@ -212,7 +212,8 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Drops the taxi an aircraft waiting on its stand was cleared for, once a push has replaced it, and a GIVEWAY with it: the
-    /// give-way was for the taxi. A HOLD stays and holds the tow, as on any push.
+    /// give-way was for the taxi. A HOLD POSITION is released by the push itself (<see cref="InstallTugMove"/>), as on any new
+    /// movement clearance; a GIVEWAY on an aircraft not waiting to taxi survives the push.
     /// </summary>
     private static void DropWaitingTaxi(AircraftState aircraft)
     {

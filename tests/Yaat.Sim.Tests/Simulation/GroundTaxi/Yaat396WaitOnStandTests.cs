@@ -806,12 +806,13 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
     }
 
     /// <summary>
-    /// A PUSH under a GIVEWAY drops the give-way with the taxi it was for and the tow goes; under a HOLD the tow holds until the RES.
+    /// A PUSH under a GIVEWAY or a HOLD POSITION releases the hold with the taxi it was for and the tow goes: every push is a
+    /// new movement clearance.
     /// </summary>
     [Theory]
-    [InlineData("GIVEWAY SWA1391", true)]
-    [InlineData("HOLD", false)]
-    public void PushWhileWaitingUnderAHold_TheGiveWayGoesWithTheTaxi_AHoldHoldsTheTow(string hold, bool towGoes)
+    [InlineData("GIVEWAY SWA1391")]
+    [InlineData("HOLD")]
+    public void PushWhileWaitingUnderAHold_TheGiveWayOrHoldGoesWithThePush(string hold)
     {
         if (Build(TrainingFixtures.IdA) is not { } engine)
         {
@@ -823,15 +824,9 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
         SendWhileWaiting(engine, hold);
         Assert.NotNull(aircraft.Ground.Hold);
         Send(engine, Waiting, "PUSH TE");
-        Assert.Equal(towGoes, aircraft.Ground.Hold is null);
+        Assert.Null(aircraft.Ground.Hold);
         Tick(engine, 30);
-        Assert.Equal(towGoes, MovedFt(start, aircraft) > 0.0);
-        if (!towGoes)
-        {
-            Send(engine, Waiting, "RES");
-            Tick(engine, 30);
-            Assert.True(MovedFt(start, aircraft) > 0.0);
-        }
+        Assert.True(MovedFt(start, aircraft) > 0.0);
     }
 
     /// <summary>
@@ -970,7 +965,7 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
             { "stand", "", "PUSH TE", "towed" },
             { "stand", "HOLD", NewTaxi, "waits" },
             { "stand", "HOLD", "RES", "waits" },
-            { "stand", "HOLD", "PUSH TE", "tow held" },
+            { "stand", "HOLD", "PUSH TE", "towed" },
             { "stand", GiveWay, NewTaxi, "waits" },
             { "stand", GiveWay, "RES", "waits" },
             { "stand", GiveWay, "PUSH TE", "towed" },
@@ -979,13 +974,13 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
             { "tug", "", "PUSH TE", "towed" },
             { "tug", "HOLD", NewTaxi, "waits" },
             { "tug", "HOLD", "RES", "waits" },
-            { "tug", "HOLD", "PUSH TE", "tow held" },
+            { "tug", "HOLD", "PUSH TE", "towed" },
             { "tug", GiveWay, NewTaxi, "waits" },
             { "tug", GiveWay, "RES", "waits" },
             { "tug", GiveWay, "PUSH TE", "towed" },
             { "gone", "HOLD", NewTaxi, "taxis" },
             { "gone", "HOLD", "RES", "taxis" },
-            { "gone", "HOLD", "PUSH TE", "tow held" },
+            { "gone", "HOLD", "PUSH TE", "towed" },
             { "gone", GiveWay, NewTaxi, "taxis" },
             { "gone", GiveWay, "RES", "taxis" },
             { "gone", GiveWay, "PUSH TE", "towed" },
@@ -1153,11 +1148,7 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
                 Assert.True(!towCanMove || (MovedFt(start, aircraft) > 0.0));
                 break;
             default:
-                Tick(engine, 30);
-                Assert.Equal(start, aircraft.Position);
-                Assert.Equal(HoldKind.HoldPosition, aircraft.Ground.Hold?.Kind);
-                Assert.Contains(aircraft.Phases!.Phases, p => p is PushbackPhase);
-                break;
+                throw new InvalidOperationException($"Unknown outcome {outcome}");
         }
     }
 

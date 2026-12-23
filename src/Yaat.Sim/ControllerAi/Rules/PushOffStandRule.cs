@@ -4,6 +4,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.ControllerAi.Rules;
 
@@ -62,27 +63,9 @@ public sealed class PushOffStandRule : IDecisionRule
         var asking = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            AiAircraftMemo memo = scope.MemoFor(aircraft);
-            if ((scope.Tick.LayoutFor(aircraft) is not { } layout) || !Applies(aircraft, layout) || (aircraft.PendingPilotRequest is not { } request))
+            if (Visit(scope, aircraft))
             {
-                memo.ForgetObservation(Name);
-                continue;
-            }
-
-            asking.Add(aircraft.Callsign);
-            PushbackWait wait = WaitFor(aircraft.Callsign, request);
-            if (memo.CanAct(scope.Now))
-            {
-                Answer(
-                    new Ask
-                    {
-                        Scope = scope,
-                        Aircraft = aircraft,
-                        Memo = memo,
-                        Layout = layout,
-                        Wait = wait,
-                    }
-                );
+                asking.Add(aircraft.Callsign);
             }
         }
 
@@ -92,6 +75,198 @@ public sealed class PushOffStandRule : IDecisionRule
         }
 
         scope.CloseVanished(AiAnomalyKind.PushbackHeld, _waits.Where(kv => kv.Value.Flagged).Select(kv => kv.Key).ToHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>Answers <paramref name="aircraft"/>'s request or re-checks its pending AI push; true while the rule still holds it.</summary>
+    private bool Visit(AiRuleScope scope, AircraftState aircraft)
+    {
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        if (scope.Tick.LayoutFor(aircraft) is not { } layout)
+        {
+            memo.ForgetObservation(Name);
+            return false;
+        }
+
+        if (PendingPushToRecheck(aircraft, layout))
+        {
+            Recheck(scope, aircraft, memo, layout);
+            return true;
+        }
+
+        if (!Applies(aircraft, layout) || (aircraft.PendingPilotRequest is not { } request))
+        {
+            memo.ForgetObservation(Name);
+            return false;
+        }
+
+        PushbackWait wait = WaitFor(aircraft.Callsign, request);
+        if (memo.CanAct(scope.Now))
+        {
+            Answer(
+                new Ask
+                {
+                    Scope = scope,
+                    Aircraft = aircraft,
+                    Memo = memo,
+                    Layout = layout,
+                    Wait = wait,
+                }
+            );
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the rule re-checks a push already issued and still inside its reaction delay: at its push-back stand, holding a
+    /// pending AI push and a pushback request, with no other pending push (an RPO push or a WAIT's, which the re-check must
+    /// not override).
+    /// </summary>
+    private static bool PendingPushToRecheck(AircraftState aircraft, AirportGroundLayout layout) =>
+        aircraft.IsOnGround
+        && (aircraft.Phases?.CurrentPhase is AtParkingPhase)
+        && (ParkedStandDeparture.Of(aircraft, layout) == StandDeparture.PushBack)
+        && (aircraft.PendingPilotRequest is { Kind: PilotPendingRequestKind.Pushback })
+        && aircraft.DeferredDispatches.Exists(ActionArms.IsPendingAiPush)
+        && !aircraft.DeferredDispatches.Exists(IsOtherPendingPush);
+
+    private static bool IsOtherPendingPush(DeferredDispatch deferred) =>
+        !ActionArms.IsPendingAiPush(deferred) && ActionArms.HoldsPush(deferred.Payload);
+
+    /// <summary>
+    /// Re-grades a pending AI push's target (the check that issued it): a blocked target with another clear is pushed to again,
+    /// and one with no clear target withdrawn with hold position.
+    /// </summary>
+    private void Recheck(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, AirportGroundLayout layout)
+    {
+        if (aircraft.PendingPilotRequest is not { } request)
+        {
+            return;
+        }
+
+        PushbackWait wait = WaitFor(aircraft.Callsign, request);
+        if (!memo.CanAct(scope.Now) || (aircraft.Ground.ParkingSpot is not { } spot))
+        {
+            return;
+        }
+
+        if (layout.FindParkingByName(spot) is not { Name: { } stand } standNode)
+        {
+            return;
+        }
+
+        DeferredDispatch? pending = aircraft.DeferredDispatches.Find(ActionArms.IsPendingAiPush);
+        if (pending is null)
+        {
+            return;
+        }
+
+        var ask = new Ask
+        {
+            Scope = scope,
+            Aircraft = aircraft,
+            Memo = memo,
+            Layout = layout,
+            Wait = wait,
+        };
+        RecheckPending(ask, stand, standNode, pending);
+    }
+
+    private void RecheckPending(Ask ask, string stand, GroundNode standNode, DeferredDispatch pending)
+    {
+        List<AircraftState> pushers = [.. ask.Scope.Tick.Snapshot.Where(other => IsPusherHere(ask, other))];
+        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: true))
+        {
+            return;
+        }
+
+        if (PendingTargetStaysClear(ask, stand, pending))
+        {
+            return;
+        }
+
+        TargetPass pass = ClearTargetFor(ask, stand, pushers);
+        if (pass.Target is not { } target)
+        {
+            WithdrawPendingPush(ask, $"no push target clear ({pass.Outcomes})");
+            return;
+        }
+
+        IssuePush(ask, target);
+    }
+
+    private static bool PendingTargetStaysClear(Ask ask, string stand, DeferredDispatch pending)
+    {
+        if (PlanFor(ask, stand) is not { } entry)
+        {
+            return false;
+        }
+
+        PrecomputedPushTarget? target = entry.Targets.FirstOrDefault(t =>
+            string.Equals(t.Command, pending.SourceText, StringComparison.OrdinalIgnoreCase)
+        );
+        if (target is null)
+        {
+            return false;
+        }
+
+        return Grade(target, LiveCheckRequest(ask), ask.Wait).Outcome == PushTargetLiveOutcome.Clear;
+    }
+
+    /// <summary>
+    /// Answers standby for a same-ramp pusher or an inbound alley taxier holding the push; true when it answered. With
+    /// <paramref name="withdrawing"/> a pending AI push is withdrawn with hold position instead of answered standby.
+    /// </summary>
+    private bool HoldForRampOrAlley(Ask ask, string stand, GroundNode standNode, List<AircraftState> pushers, bool withdrawing)
+    {
+        List<string> sameArea = SameAreaHolders(ask, standNode, pushers);
+        if (sameArea.Count > 0)
+        {
+            Hold(ask, stand, $"{string.Join(", ", sameArea)} pushing in the same ramp area", hopeless: false, withdrawing);
+            return true;
+        }
+
+        List<string> inbound = InboundHolders(ask, standNode, stand, AlleyNodes(ask.Layout, standNode));
+        if (inbound.Count > 0)
+        {
+            Hold(ask, stand, $"{string.Join(", ", inbound)} taxiing into the same alley", hopeless: false, withdrawing);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void Hold(Ask ask, string stand, string reason, bool hopeless, bool withdrawing)
+    {
+        if (withdrawing)
+        {
+            WithdrawPendingPush(ask, reason);
+            return;
+        }
+
+        Standby(ask, stand, reason, hopeless);
+    }
+
+    private void IssuePush(Ask ask, PrecomputedPushTarget target)
+    {
+        var intent = new AiIntent(Name, $"pushback requested; {target.Command}");
+        if (ask.Scope.TryIssue(ask.Aircraft, ask.Memo, target.Command, intent))
+        {
+            ask.Memo.Intent = GroundIntent.PushIssued;
+        }
+    }
+
+    /// <summary>
+    /// Withdraws a pending AI push with hold position (not standby: a bare standby does not cancel an approval the crew has
+    /// read back) and clears the memo's push intent so the aircraft is not counted as a pusher.
+    /// </summary>
+    private void WithdrawPendingPush(Ask ask, string reason)
+    {
+        var intent = new AiIntent(Name, $"pushback requested; hold position: {reason}");
+        if (ask.Scope.TryIssue(ask.Aircraft, ask.Memo, "HP", intent))
+        {
+            ask.Memo.Intent = GroundIntent.None;
+        }
     }
 
     /// <summary>
@@ -147,18 +322,8 @@ public sealed class PushOffStandRule : IDecisionRule
         }
 
         List<AircraftState> pushers = [.. ask.Scope.Tick.Snapshot.Where(other => IsPusherHere(ask, other))];
-        List<string> sameArea = SameAreaHolders(ask, standNode, pushers);
-        if (sameArea.Count > 0)
+        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: false))
         {
-            Standby(ask, stand, $"{string.Join(", ", sameArea)} pushing in the same ramp area", hopeless: false);
-            return;
-        }
-
-        HashSet<int>? alley = AlleyNodes(ask.Layout, standNode);
-        List<string> inbound = InboundHolders(ask, standNode, stand, alley);
-        if (inbound.Count > 0)
-        {
-            Standby(ask, stand, $"{string.Join(", ", inbound)} taxiing into the same alley", hopeless: false);
             return;
         }
 
@@ -169,11 +334,7 @@ public sealed class PushOffStandRule : IDecisionRule
             return;
         }
 
-        var intent = new AiIntent(Name, $"pushback requested; {target.Command}");
-        if (ask.Scope.TryIssue(ask.Aircraft, ask.Memo, target.Command, intent))
-        {
-            ask.Memo.Intent = GroundIntent.PushIssued;
-        }
+        IssuePush(ask, target);
     }
 
     /// <summary>
@@ -415,14 +576,17 @@ public sealed class PushOffStandRule : IDecisionRule
 
     /// <summary>
     /// Whether <paramref name="other"/> is another aircraft pushing at this aircraft's airport: the same ground layout, and in
-    /// its <see cref="PushbackPhase"/> or issued a push by this brain it has not started yet (it is still parked; the
-    /// pilot's reaction delay has not run out). The issued push stops counting once its effect window
-    /// (the scenario's <c>CommandRunDelayMaxSeconds</c> plus <see cref="AiRuleScope.EffectGraceSeconds"/>) has passed.
+    /// its <see cref="PushbackPhase"/> or issued a push it has not started yet (it is still parked; the pilot's reaction delay
+    /// has not run out, whether the push is a pending AI deferral or one this brain issued inside its effect window — the
+    /// scenario's <c>CommandRunDelayMaxSeconds</c> plus <see cref="AiRuleScope.EffectGraceSeconds"/>).
     /// </summary>
     private static bool IsPusherHere(Ask ask, AircraftState other) =>
         !ReferenceEquals(other, ask.Aircraft) && IsPushing(ask.Scope, other) && ReferenceEquals(ask.Scope.Tick.LayoutFor(other), ask.Layout);
 
     private static bool IsPushing(AiRuleScope scope, AircraftState other) =>
+        other.DeferredDispatches.Exists(ActionArms.IsPendingAiPush) || IsPushingByPhase(scope, other);
+
+    private static bool IsPushingByPhase(AiRuleScope scope, AircraftState other) =>
         other.Phases?.CurrentPhase switch
         {
             PushbackPhase or TugReleasePhase => true,
@@ -531,14 +695,7 @@ public sealed class PushOffStandRule : IDecisionRule
             return new TargetPass(null, "the stand has no push plan", Hopeless: true);
         }
 
-        var request = new PushTargetLiveCheckRequest
-        {
-            Subject = NeighbourCandidate.From(ask.Aircraft),
-            Actual = AircraftFootprint.FromType(ask.Aircraft.AircraftType),
-            Layout = ask.Layout,
-            Others = NeighbourCandidate.OnGround(ask.Scope.Tick.Snapshot),
-            Replans = ask.Wait.Replans,
-        };
+        PushTargetLiveCheckRequest request = LiveCheckRequest(ask);
         List<TargetVerdict> verdicts = [.. entry.Targets.Select(target => Grade(target, request, ask.Wait))];
         string outcomes = string.Join(", ", verdicts.Select(v => $"{v.Target.Command} {v.Text}"));
         ask.Wait.Blockers = [.. verdicts.Select(v => v.Blocker).OfType<string>()];
@@ -554,6 +711,16 @@ public sealed class PushOffStandRule : IDecisionRule
         HashSet<string> busyLanes = BusyLanes(pushers);
         return new TargetPass(clear.FirstOrDefault(target => !busyLanes.Contains(target.Name)) ?? clear[0], outcomes, Hopeless: false);
     }
+
+    private static PushTargetLiveCheckRequest LiveCheckRequest(Ask ask) =>
+        new()
+        {
+            Subject = NeighbourCandidate.From(ask.Aircraft),
+            Actual = AircraftFootprint.FromType(ask.Aircraft.AircraftType),
+            Layout = ask.Layout,
+            Others = NeighbourCandidate.OnGround(ask.Scope.Tick.Snapshot),
+            Replans = ask.Wait.Replans,
+        };
 
     /// <summary>
     /// One target's outcome for the asking aircraft; a target whose push would wait on the stand for an aircraft is graded blocked
