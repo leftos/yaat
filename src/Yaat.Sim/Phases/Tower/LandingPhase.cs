@@ -400,14 +400,7 @@ public sealed class LandingPhase : Phase
         // candidate with an empty path, as before.
         if ((pathIds is { Count: > 0 }) && !IsDrivableExitPath(path, branchPointNode, holdShortNode))
         {
-            Log.LogWarning(
-                "[Landing] restored candidate exit {Taxiway} dropped: path [{Path}] is not a connected chain "
-                    + "from branch {Branch} to hold-short {HoldShort} on this layout",
-                taxiway,
-                string.Join("→", pathIds),
-                branchPointNode.Id,
-                holdShortNode.Id
-            );
+            Log.LandingRestoredCandidateExitDroppedPath(taxiway, string.Join("→", pathIds), branchPointNode.Id, holdShortNode.Id);
             return null;
         }
 
@@ -558,7 +551,7 @@ public sealed class LandingPhase : Phase
         if (ctx.Runway is null)
         {
             CurrentState = State.Faulted;
-            Log.LogWarning("[Landing] {Callsign}: no runway at OnStart, faulting", ctx.Aircraft.Callsign);
+            Log.LandingNoRunwayAtOnStartFaulting(ctx.Aircraft.Callsign);
             return;
         }
 
@@ -606,8 +599,7 @@ public sealed class LandingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Landing] {Callsign}: started, fieldElev={Elev:F0}ft, gs={Gs:F1}kts, state={State}{Lahso}",
+            Log.LandingStartedFieldElevFtGsKts(
                 ctx.Aircraft.Callsign,
                 _plan.FieldElevation,
                 ctx.Aircraft.GroundSpeed,
@@ -1016,7 +1008,7 @@ public sealed class LandingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Landing] {Callsign}: touchdown, gs={Gs:F1}kts", ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed);
+            Log.LandingTouchdownGsKts(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed);
         }
 
         CurrentState = State.Rollout;
@@ -1362,7 +1354,7 @@ public sealed class LandingPhase : Phase
         double pastEndFt = alongFt + noseOffsetFt - landingDistanceFt;
         if (pastEndFt > 0)
         {
-            Log.LogWarning("[Landing] {Callsign}: runway excursion: stopped {PastFt:F0} ft past the end", ctx.Aircraft.Callsign, pastEndFt);
+            Log.LandingRunwayExcursionStoppedFtPast(ctx.Aircraft.Callsign, pastEndFt);
         }
 
         LogStoppedWithNoExit(ctx, plan, stop, alongFt);
@@ -1374,13 +1366,7 @@ public sealed class LandingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Landing] {Callsign}: stopped on runway {Runway} with no exit, {AlongFt:F0} ft along (stop point {StopFt:F0} ft)",
-                ctx.Aircraft.Callsign,
-                plan.RunwayId ?? "?",
-                alongFt,
-                stop.StopAlongFt
-            );
+            Log.LandingStoppedOnRunwayWithNo(ctx.Aircraft.Callsign, plan.RunwayId ?? "?", alongFt, stop.StopAlongFt);
         }
     }
 
@@ -1496,8 +1482,7 @@ public sealed class LandingPhase : Phase
             _noExitStopLogged = true;
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[Landing] {Callsign}: no exit available, planning a stop at {StopFt:F0} ft along ({Datum}), {DistFt:F0} ft ahead at {Gs:F0} kts",
+                Log.LandingNoExitAvailablePlanningA(
                     ctx.Aircraft.Callsign,
                     stop.StopAlongFt,
                     stop.AtLastExit ? "short of the last exit" : "runway end less margin",
@@ -1510,12 +1495,7 @@ public sealed class LandingPhase : Phase
         if (stop.Excursion && !_noExitExcursionLogged)
         {
             _noExitExcursionLogged = true;
-            Log.LogWarning(
-                "[Landing] {Callsign}: runway excursion: max-effort braking cannot stop on the pavement, {AlongFt:F0} ft along at {Gs:F0} kts",
-                ctx.Aircraft.Callsign,
-                alongFt,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.LandingRunwayExcursionMaxEffortBraking(ctx.Aircraft.Callsign, alongFt, ctx.Aircraft.GroundSpeed);
         }
     }
 
@@ -1803,13 +1783,7 @@ public sealed class LandingPhase : Phase
         }
 
         string display = RunwayIdentifier.ToDisplayDesignator(crossing);
-        Log.LogWarning(
-            "[{Phase}] {Callsign}: LAHSO overrun predicted — unable to hold short of runway {Rwy} at {Gs:F0} kts; max-effort braking, clearance void",
-            phaseLogPrefix,
-            ctx.Aircraft.Callsign,
-            display,
-            ctx.Aircraft.GroundSpeed
-        );
+        Log.LAHSOOverrunPredictedUnableToHold(phaseLogPrefix, ctx.Aircraft.Callsign, display, ctx.Aircraft.GroundSpeed);
         Pilot.PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
             Pilot.PilotReportRouting.From(ctx),
@@ -1870,11 +1844,7 @@ public sealed class LandingPhase : Phase
 
         if (!IsNoseShortOfLahsoPoint(noseToHoldShortNm))
         {
-            Log.LogWarning(
-                "[Landing] {Callsign}: LAHSO overrun — nose stopped {OverrunFt:F0}ft past the hold-short point",
-                ctx.Aircraft.Callsign,
-                -noseToHoldShortNm * GeoMath.FeetPerNm
-            );
+            Log.LandingLAHSOOverrunNoseStoppedFt(ctx.Aircraft.Callsign, -noseToHoldShortNm * GeoMath.FeetPerNm);
             // With the limit already gone (a CROSS released it) there is nothing to void: the landing ends and the normal exit follows.
             if (ctx.Aircraft.Phases?.LahsoHoldShort is not { } target)
             {
@@ -1886,10 +1856,7 @@ public sealed class LandingPhase : Phase
         }
 
         StoppedForLahso = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Landing] {Callsign}: LAHSO stop", ctx.Aircraft.Callsign);
-        }
+        Log.LandingLAHSOStop(ctx.Aircraft.Callsign);
         return true;
     }
 
@@ -1976,8 +1943,7 @@ public sealed class LandingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Landing] {Callsign}: handoff at ({Lat:F6},{Lon:F6}) gs={Gs:F1}kts pref={Pref} candidate={Cand}",
+            Log.LandingHandoffAtGsKtsPref(
                 ctx.Aircraft.Callsign,
                 ctx.Aircraft.Position.Lat,
                 ctx.Aircraft.Position.Lon,
@@ -2070,10 +2036,7 @@ public sealed class LandingPhase : Phase
         // A taxi route stored behind the exit (a TAXI on the rollout) goes with it: the aircraft exits where it can and holds clear.
         if (phases.TaxiRoute is not null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Landing] {Callsign}: exit {Taxiway} given up; the stored taxi route is dropped", aircraft.Callsign, taxiway);
-            }
+            Log.LandingExitGivenUpTheStored(aircraft.Callsign, taxiway);
             phases.ClearStoredTaxiRoute();
             DropSideTowardTaxiRoute();
         }
@@ -2091,10 +2054,7 @@ public sealed class LandingPhase : Phase
 
         if (ctx.Aircraft.IndicatedAirspeed <= 0.5)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Landing] {Callsign}: full-stop rollout complete", ctx.Aircraft.Callsign);
-            }
+            Log.LandingFullStopRolloutComplete(ctx.Aircraft.Callsign);
             return true;
         }
 
@@ -2191,12 +2151,7 @@ public sealed class LandingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Landing] {Callsign}: forced landing stopped on runway {Runway}, {ToEndFt:F0} ft before its end, no exit usable",
-                ctx.Aircraft.Callsign,
-                plan.RunwayId ?? "?",
-                toEndFt
-            );
+            Log.LandingForcedLandingStoppedOnRunway(ctx.Aircraft.Callsign, plan.RunwayId ?? "?", toEndFt);
         }
         return true;
     }
@@ -2314,15 +2269,7 @@ public sealed class LandingPhase : Phase
         else
         {
             _candidateExit = last;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Landing] {Callsign}: forced rollout committing to the last usable exit {Taxiway}, turnOffSpeed={Speed:F0}kts",
-                    ctx.Aircraft.Callsign,
-                    last.TaxiwayName,
-                    last.TurnOffSpeed
-                );
-            }
+            Log.LandingForcedRolloutCommittingToThe(ctx.Aircraft.Callsign, last.TaxiwayName, last.TurnOffSpeed);
         }
     }
 
@@ -2449,13 +2396,7 @@ public sealed class LandingPhase : Phase
         string missedTaxiway = _candidateExit.TaxiwayName;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Landing] {Callsign}: missed exit {Taxiway} (gs={Gs:F1}kts > {TurnOff:F0}kts)",
-                ctx.Aircraft.Callsign,
-                missedTaxiway,
-                ctx.Aircraft.GroundSpeed,
-                _candidateExit.TurnOffSpeed
-            );
+            Log.LandingMissedExitGsKtsKts(ctx.Aircraft.Callsign, missedTaxiway, ctx.Aircraft.GroundSpeed, _candidateExit.TurnOffSpeed);
         }
 
         ReportUnableToExit(ctx, missedTaxiway);
@@ -3029,16 +2970,12 @@ public sealed class LandingPhase : Phase
         }
 
         _candidateExit = resolved;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Landing] {Callsign}: candidate exit {Taxiway}, turnOffSpeed={Speed:F0}kts, selected at {Rate:F2}kt/s",
-                ctx.Aircraft.Callsign,
-                resolved.TaxiwayName,
-                resolved.TurnOffSpeed,
-                resolved.SelectionDecelRate
-            );
-        }
+        Log.LandingCandidateExitTurnOffSpeedKtsSelected(
+            ctx.Aircraft.Callsign,
+            resolved.TaxiwayName,
+            resolved.TurnOffSpeed,
+            resolved.SelectionDecelRate
+        );
     }
 
     /// <summary>
@@ -3230,8 +3167,7 @@ public sealed class LandingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Landing] {Callsign}: instructed exit {Taxiway} needs more than {Limit:F1} kt/s; giving it up",
+            Log.LandingInstructedExitNeedsMoreThan(
                 ctx.Aircraft.Callsign,
                 taxiwayName,
                 RolloutBraking.NamedExitBrakingLimit(ctx.Category, ctx.Aircraft.Ground.IsExpeditingExit)
@@ -3373,19 +3309,14 @@ public sealed class LandingPhase : Phase
 
         if (reach == ExitReach.BeyondLimit)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Landing] {Callsign}: skipping exit {Taxiway} (angle={Angle:F0}, turnOff={Speed:F0}kts) — "
-                        + "required decel exceeds the {Limit:F2}kt/s limit at gs={Gs:F1}kts",
-                    aircraft.Callsign,
-                    candidate.Taxiway,
-                    candidate.ExitAngle,
-                    turnOffSpeed,
-                    brakingLimit,
-                    query.From.GroundSpeedKts
-                );
-            }
+            Log.LandingSkippingExitAngleTurnOffKts(
+                aircraft.Callsign,
+                candidate.Taxiway,
+                candidate.ExitAngle,
+                turnOffSpeed,
+                brakingLimit,
+                query.From.GroundSpeedKts
+            );
             return AirportGroundLayout.CandidateVerdict.Skip;
         }
 
@@ -3416,18 +3347,7 @@ public sealed class LandingPhase : Phase
             return true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Landing] {Callsign}: skipping exit {Taxiway} — branch point at {Branch:F3}nm plus a {RunOn:F3}nm "
-                    + "turn-off arc is past the LAHSO stop limit at {StopLimit:F2}nm",
-                query.Aircraft.Callsign,
-                candidate.Taxiway,
-                branchFromThresholdNm,
-                runOnNm,
-                stopLimitNm
-            );
-        }
+        Log.LandingSkippingExitBranchPointAt(query.Aircraft.Callsign, candidate.Taxiway, branchFromThresholdNm, runOnNm, stopLimitNm);
         return false;
     }
 
@@ -3515,4 +3435,153 @@ public sealed class LandingPhase : Phase
             _ => CommandAcceptance.Rejected("aircraft is rolling out after touchdown; only EL/ER/EXIT, TAXI or DEL apply"),
         };
     }
+}
+
+internal static partial class LandingPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Landing] restored candidate exit {Taxiway} dropped: path [{Path}] is not a connected chain "
+            + "from branch {Branch} to hold-short {HoldShort} on this layout"
+    )]
+    internal static partial void LandingRestoredCandidateExitDroppedPath(this ILogger logger, string taxiway, string path, int branch, int holdShort);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Landing] {Callsign}: no runway at OnStart, faulting")]
+    internal static partial void LandingNoRunwayAtOnStartFaulting(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: started, fieldElev={Elev:F0}ft, gs={Gs:F1}kts, state={State}{Lahso}")]
+    internal static partial void LandingStartedFieldElevFtGsKts(
+        this ILogger logger,
+        string callsign,
+        double elev,
+        double gs,
+        LandingPhase.State state,
+        string lahso
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: touchdown, gs={Gs:F1}kts")]
+    internal static partial void LandingTouchdownGsKts(this ILogger logger, string callsign, double gs);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Landing] {Callsign}: runway excursion: stopped {PastFt:F0} ft past the end")]
+    internal static partial void LandingRunwayExcursionStoppedFtPast(this ILogger logger, string callsign, double pastFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Landing] {Callsign}: stopped on runway {Runway} with no exit, {AlongFt:F0} ft along (stop point {StopFt:F0} ft)"
+    )]
+    internal static partial void LandingStoppedOnRunwayWithNo(this ILogger logger, string callsign, string runway, double alongFt, double stopFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Landing] {Callsign}: no exit available, planning a stop at {StopFt:F0} ft along ({Datum}), {DistFt:F0} ft ahead at {Gs:F0} kts"
+    )]
+    internal static partial void LandingNoExitAvailablePlanningA(
+        this ILogger logger,
+        string callsign,
+        double stopFt,
+        string datum,
+        double distFt,
+        double gs
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Landing] {Callsign}: runway excursion: max-effort braking cannot stop on the pavement, {AlongFt:F0} ft along at {Gs:F0} kts"
+    )]
+    internal static partial void LandingRunwayExcursionMaxEffortBraking(this ILogger logger, string callsign, double alongFt, double gs);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{Phase}] {Callsign}: LAHSO overrun predicted — unable to hold short of runway {Rwy} at {Gs:F0} kts; max-effort braking, "
+            + "clearance void"
+    )]
+    internal static partial void LAHSOOverrunPredictedUnableToHold(this ILogger logger, string phase, string callsign, string rwy, double gs);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Landing] {Callsign}: LAHSO overrun — nose stopped {OverrunFt:F0}ft past the hold-short point"
+    )]
+    internal static partial void LandingLAHSOOverrunNoseStoppedFt(this ILogger logger, string callsign, double overrunFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: LAHSO stop")]
+    internal static partial void LandingLAHSOStop(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Landing] {Callsign}: handoff at ({Lat:F6},{Lon:F6}) gs={Gs:F1}kts pref={Pref} candidate={Cand}"
+    )]
+    internal static partial void LandingHandoffAtGsKtsPref(
+        this ILogger logger,
+        string callsign,
+        double lat,
+        double lon,
+        double gs,
+        string pref,
+        string cand
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: exit {Taxiway} given up; the stored taxi route is dropped")]
+    internal static partial void LandingExitGivenUpTheStored(this ILogger logger, string callsign, string taxiway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: full-stop rollout complete")]
+    internal static partial void LandingFullStopRolloutComplete(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Landing] {Callsign}: forced landing stopped on runway {Runway}, {ToEndFt:F0} ft before its end, no exit usable"
+    )]
+    internal static partial void LandingForcedLandingStoppedOnRunway(this ILogger logger, string callsign, string runway, double toEndFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Landing] {Callsign}: forced rollout committing to the last usable exit {Taxiway}, turnOffSpeed={Speed:F0}kts"
+    )]
+    internal static partial void LandingForcedRolloutCommittingToThe(this ILogger logger, string callsign, string taxiway, double speed);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: missed exit {Taxiway} (gs={Gs:F1}kts > {TurnOff:F0}kts)")]
+    internal static partial void LandingMissedExitGsKtsKts(this ILogger logger, string callsign, string taxiway, double gs, double turnOff);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Landing] {Callsign}: candidate exit {Taxiway}, turnOffSpeed={Speed:F0}kts, selected at {Rate:F2}kt/s"
+    )]
+    internal static partial void LandingCandidateExitTurnOffSpeedKtsSelected(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        double speed,
+        double? rate
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing] {Callsign}: instructed exit {Taxiway} needs more than {Limit:F1} kt/s; giving it up")]
+    internal static partial void LandingInstructedExitNeedsMoreThan(this ILogger logger, string callsign, string taxiway, double limit);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Landing] {Callsign}: skipping exit {Taxiway} (angle={Angle:F0}, turnOff={Speed:F0}kts) — "
+            + "required decel exceeds the {Limit:F2}kt/s limit at gs={Gs:F1}kts"
+    )]
+    internal static partial void LandingSkippingExitAngleTurnOffKts(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        double angle,
+        double speed,
+        double limit,
+        double gs
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Landing] {Callsign}: skipping exit {Taxiway} — branch point at {Branch:F3}nm plus a {RunOn:F3}nm "
+            + "turn-off arc is past the LAHSO stop limit at {StopLimit:F2}nm"
+    )]
+    internal static partial void LandingSkippingExitBranchPointAt(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        double branch,
+        double runOn,
+        double stopLimit
+    );
 }

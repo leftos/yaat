@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -351,51 +352,18 @@ public sealed class LineUpPhase : Phase
     }
 
     /// <summary>Logs at Debug that the aircraft is already aligned and enters the rollout directly.</summary>
-    private static void LogAlreadyAligned(PhaseContext ctx)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[LineUp] {Callsign}: already aligned, entering Rollout directly", ctx.Aircraft.Callsign);
-        }
-    }
+    private static void LogAlreadyAligned(PhaseContext ctx) => Log.LineUpAlreadyAlignedEnteringRolloutDirectly(ctx.Aircraft.Callsign);
 
     /// <summary>Logs at Debug that the aligned path has no nose-out and enters the arc directly.</summary>
-    private static void LogZeroNoseOut(PhaseContext ctx)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[LineUp] {Callsign}: zero nose-out, entering Arc directly", ctx.Aircraft.Callsign);
-        }
-    }
+    private static void LogZeroNoseOut(PhaseContext ctx) => Log.LineUpZeroNoseOutEnteringArc(ctx.Aircraft.Callsign);
 
     /// <summary>Logs at Debug that the aligned path starts with its nose-out straight.</summary>
-    private static void LogAlignedNoseOut(PhaseContext ctx, LineUpPathPlan plan)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: aligned path NoseOut (len={Len:F1}ft, arcSpeed={Speed:F1}kt, turn={Turn:F1}°)",
-                ctx.Aircraft.Callsign,
-                plan.NoseOutLengthFt,
-                plan.ArcSpeedKts,
-                plan.TurnAngleDeg
-            );
-        }
-    }
+    private static void LogAlignedNoseOut(PhaseContext ctx, LineUpPathPlan plan) =>
+        Log.LineUpAlignedPathNoseOutLenFt(ctx.Aircraft.Callsign, plan.NoseOutLengthFt, plan.ArcSpeedKts, plan.TurnAngleDeg);
 
     /// <summary>Logs at Debug that the pivot path starts with its first turn.</summary>
-    private static void LogPivotTurn1(PhaseContext ctx, LineUpPathPlan plan)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: pivot path PivotTurn1 (turn={Turn:F1}°, straight={StraightLen:F1}ft)",
-                ctx.Aircraft.Callsign,
-                plan.TurnAngleDeg,
-                plan.PivotStraightLengthFt
-            );
-        }
-    }
+    private static void LogPivotTurn1(PhaseContext ctx, LineUpPathPlan plan) =>
+        Log.LineUpPivotPathPivotTurn1TurnStraight(ctx.Aircraft.Callsign, plan.TurnAngleDeg, plan.PivotStraightLengthFt);
 
     /// <summary>
     /// Try to line up by following the real taxiway graph onto the runway. Resolves
@@ -423,9 +391,7 @@ public sealed class LineUpPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: graph-taxi lineup onto {Rwy} — {Segs} segments, centerline node {Node}, maxSpeed={Speed:F1}kt "
-                    + "(rolling={Rolling})",
+            Log.LineUpGraphTaxiLineupOntoSegments(
                 ctx.Aircraft.Callsign,
                 rwy.Designator,
                 plan.Route.Segments.Count,
@@ -511,11 +477,7 @@ public sealed class LineUpPhase : Phase
                 ctx.Targets.TargetTrueHeading = new TrueHeading(_runwayHeadingDeg);
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[LineUp] {Callsign}: graph-taxi lineup complete at the fillet exit (rolling, gs={Gs:F1}kt)",
-                        ctx.Aircraft.Callsign,
-                        ctx.Aircraft.GroundSpeed
-                    );
+                    Log.LineUpGraphTaxiLineupCompleteAt(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed);
                 }
                 return true;
             }
@@ -532,12 +494,7 @@ public sealed class LineUpPhase : Phase
                 }
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[LineUp] {Callsign}: graph-taxi lineup complete (rolling={Rolling}, gs={Gs:F1}kt)",
-                        ctx.Aircraft.Callsign,
-                        RollingMode,
-                        ctx.Aircraft.GroundSpeed
-                    );
+                    Log.LineUpGraphTaxiLineupCompleteRolling(ctx.Aircraft.Callsign, RollingMode, ctx.Aircraft.GroundSpeed);
                 }
                 return true;
             }
@@ -745,16 +702,7 @@ public sealed class LineUpPhase : Phase
 
         if (alongRemainingFt <= StraightArrivalFt)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[LineUp] {Callsign}: {From} -> {To} (alongRem={D:F2}ft)",
-                    ctx.Aircraft.Callsign,
-                    CurrentState,
-                    onArrive,
-                    alongRemainingFt
-                );
-            }
+            Log.LineUpAlongRemFt(ctx.Aircraft.Callsign, CurrentState, onArrive, alongRemainingFt);
             switch (onArrive)
             {
                 case State.Arc:
@@ -800,10 +748,7 @@ public sealed class LineUpPhase : Phase
 
         if (_arcState.IsComplete)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[LineUp] {Callsign}: {From} -> {To} (arc complete)", ctx.Aircraft.Callsign, CurrentState, onComplete);
-            }
+            Log.LineUpArcComplete(ctx.Aircraft.Callsign, CurrentState, onComplete);
             CurrentState = onComplete switch
             {
                 State.PivotStraight => State.PivotStraight,
@@ -827,16 +772,14 @@ public sealed class LineUpPhase : Phase
         // the target as of tick entry (this tick's is published below), and the distance still to run.
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: Rollout tick (rolling={Rolling}, ias={Ias:F2}kt, targetIn={TargetIn}, distToStop={D:F1}ft, len={Len:F1}ft, "
-                    + "limit={Limit})",
+            Log.LineUpRolloutTickRollingIasKt(
                 ctx.Aircraft.Callsign,
                 RollingMode,
                 ctx.Aircraft.IndicatedAirspeed,
-                ctx.Targets.TargetSpeed,
+                ctx.Targets.TargetSpeed?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                 distToStopFt,
                 plan.RolloutLengthFt,
-                ctx.Aircraft.Ground.SpeedLimit
+                ctx.Aircraft.Ground.SpeedLimit?.ToString(CultureInfo.InvariantCulture) ?? "(null)"
             );
         }
 
@@ -852,15 +795,7 @@ public sealed class LineUpPhase : Phase
                 GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(plan.RolloutFromLat, plan.RolloutFromLon)) * GeoMath.FeetPerNm;
             if (distFromStartFt >= plan.RolloutLengthFt - RolloutArrivalFt)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[LineUp] {Callsign}: Rollout complete (rolling, distFromStart={D:F2}ft, gs={Gs:F2}kt)",
-                        ctx.Aircraft.Callsign,
-                        distFromStartFt,
-                        ctx.Aircraft.IndicatedAirspeed
-                    );
-                }
+                Log.LineUpRolloutCompleteRollingDistFromStartFt(ctx.Aircraft.Callsign, distFromStartFt, ctx.Aircraft.IndicatedAirspeed);
                 return true;
             }
             return false;
@@ -881,16 +816,7 @@ public sealed class LineUpPhase : Phase
         if ((distToStopFt < RolloutArrivalFt) || (distCoveredFt >= plan.RolloutLengthFt - RolloutArrivalFt))
         {
             CurrentState = State.Stop;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[LineUp] {Callsign}: Rollout -> Stop (distToStop={D:F2}ft, distCovered={S:F2}ft, gs={Gs:F2}kt)",
-                    ctx.Aircraft.Callsign,
-                    distToStopFt,
-                    distCoveredFt,
-                    ctx.Aircraft.IndicatedAirspeed
-                );
-            }
+            Log.LineUpRolloutStopDistToStopFtDistCovered(ctx.Aircraft.Callsign, distToStopFt, distCoveredFt, ctx.Aircraft.IndicatedAirspeed);
         }
 
         return false;
@@ -904,10 +830,7 @@ public sealed class LineUpPhase : Phase
         if (ctx.Aircraft.IndicatedAirspeed < StopSpeedFloorKts)
         {
             ctx.Aircraft.IndicatedAirspeed = 0;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[LineUp] {Callsign}: Stop complete, phase done", ctx.Aircraft.Callsign);
-            }
+            Log.LineUpStopCompletePhaseDone(ctx.Aircraft.Callsign);
             return true;
         }
 
@@ -925,7 +848,7 @@ public sealed class LineUpPhase : Phase
     {
         if (!_faultLogged)
         {
-            Log.LogWarning("[LineUp] {Callsign}: Faulted tick without prior Fault() call", ctx.Aircraft.Callsign);
+            Log.LineUpFaultedTickWithoutPriorFault(ctx.Aircraft.Callsign);
             _faultLogged = true;
         }
 
@@ -937,7 +860,7 @@ public sealed class LineUpPhase : Phase
     {
         if (!_faultLogged)
         {
-            Log.LogWarning("[LineUp] {Callsign}: Fault — {Reason}", ctx.Aircraft.Callsign, reason);
+            Log.LineUpFault(ctx.Aircraft.Callsign, reason);
             _faultLogged = true;
         }
         CurrentState = State.Faulted;
@@ -1041,14 +964,7 @@ public sealed class LineUpPhase : Phase
         }
         if (!IsAircraftEligibleForRollingTakeoff(ctx.Aircraft.AircraftType))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[LineUp] {Callsign}: rolling upgrade rejected — type {Type} is Super/Heavy (7110.65 §3-9-6c) or static-start",
-                    ctx.Aircraft.Callsign,
-                    ctx.Aircraft.AircraftType
-                );
-            }
+            Log.LineUpRollingUpgradeRejectedTypeIs(ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
             return false;
         }
         if (CurrentState == State.Rollout && PathPlan is { } plan)
@@ -1057,15 +973,7 @@ public sealed class LineUpPhase : Phase
                 GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(plan.RolloutFromLat, plan.RolloutFromLon)) * GeoMath.FeetPerNm;
             if (distFromStartFt > RollingUpgradeMaxRolloutFraction * plan.RolloutLengthFt)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[LineUp] {Callsign}: rolling upgrade rejected — past rollout fraction cap ({D:F1}ft / {L:F1}ft)",
-                        ctx.Aircraft.Callsign,
-                        distFromStartFt,
-                        plan.RolloutLengthFt
-                    );
-                }
+                Log.LineUpRollingUpgradeRejectedPastRollout(ctx.Aircraft.Callsign, distFromStartFt, plan.RolloutLengthFt);
                 return false;
             }
         }
@@ -1083,15 +991,7 @@ public sealed class LineUpPhase : Phase
             _navigator.MinSpeedKts = _graphFlowSpeedKts;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: upgraded to rolling mode mid-phase (state={State}, ias={Ias:F1}kt)",
-                ctx.Aircraft.Callsign,
-                CurrentState,
-                ctx.Aircraft.IndicatedAirspeed
-            );
-        }
+        Log.LineUpUpgradedToRollingModeMid(ctx.Aircraft.Callsign, CurrentState, ctx.Aircraft.IndicatedAirspeed);
         return true;
     }
 
@@ -1193,13 +1093,7 @@ public sealed class LineUpPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: restored already lined up on {Rwy} — completing (cross={Cross:F1}ft, rolling={Rolling})",
-                ctx.Aircraft.Callsign,
-                rwy.Designator,
-                crossFt,
-                RollingMode
-            );
+            Log.LineUpRestoredAlreadyLinedUpOn(ctx.Aircraft.Callsign, rwy.Designator, crossFt, RollingMode);
         }
     }
 
@@ -1219,12 +1113,7 @@ public sealed class LineUpPhase : Phase
             return true;
         }
 
-        Log.LogWarning(
-            "[LineUp] {Callsign}: saved {State} maneuver dropped after a restore ({Reason}); rebuilding from the aircraft's pose",
-            ctx.Aircraft.Callsign,
-            saved.State,
-            dropReason
-        );
+        Log.LineUpSavedManeuverDroppedAfterA(ctx.Aircraft.Callsign, saved.State, dropReason);
         return false;
     }
 
@@ -1247,16 +1136,7 @@ public sealed class LineUpPhase : Phase
         }
 
         _planStartPose = (saved.StartPosition, saved.StartHeading);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: restored maneuver resumed in {State} (planned from {Position} hdg {Heading:F1})",
-                ctx.Aircraft.Callsign,
-                CurrentState,
-                saved.StartPosition,
-                saved.StartHeading.Degrees
-            );
-        }
+        Log.LineUpRestoredManeuverResumedInPlanned(ctx.Aircraft.Callsign, CurrentState, saved.StartPosition, saved.StartHeading.Degrees);
         return true;
     }
 
@@ -1382,22 +1262,16 @@ public sealed class LineUpPhase : Phase
         ctx.Targets.TurnRateOverride = swingRateDegPerSec;
         ctx.Targets.TargetSpeed = PathPlan.ArcSpeedKts;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: restored mid-turn — rolling out to finish the swing "
-                    + "(cross={Cross:F1}ft, hdgOff={Hdg:F1}°, rollout={Len:F1}ft of {Swing:F1}ft wanted, yaw={Yaw:F1}°/s, "
-                    + "rolling={Rolling}, reason={Reason})",
-                ctx.Aircraft.Callsign,
-                crossFt,
-                headingOffDeg,
-                rolloutLengthFt,
-                swingLengthFt,
-                swingRateDegPerSec,
-                RollingMode,
-                reason
-            );
-        }
+        Log.LineUpRestoredMidTurnRollingOut(
+            ctx.Aircraft.Callsign,
+            crossFt,
+            headingOffDeg,
+            rolloutLengthFt,
+            swingLengthFt,
+            swingRateDegPerSec,
+            RollingMode,
+            reason
+        );
     }
 
     /// <summary>
@@ -1541,4 +1415,141 @@ public sealed class LineUpPhase : Phase
             ),
         };
     }
+}
+
+internal static partial class LineUpPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: already aligned, entering Rollout directly")]
+    internal static partial void LineUpAlreadyAlignedEnteringRolloutDirectly(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: zero nose-out, entering Arc directly")]
+    internal static partial void LineUpZeroNoseOutEnteringArc(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: aligned path NoseOut (len={Len:F1}ft, arcSpeed={Speed:F1}kt, turn={Turn:F1}°)"
+    )]
+    internal static partial void LineUpAlignedPathNoseOutLenFt(this ILogger logger, string callsign, double len, double speed, double turn);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: pivot path PivotTurn1 (turn={Turn:F1}°, straight={StraightLen:F1}ft)")]
+    internal static partial void LineUpPivotPathPivotTurn1TurnStraight(this ILogger logger, string callsign, double turn, double straightLen);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: graph-taxi lineup onto {Rwy} — {Segs} segments, centerline node {Node}, maxSpeed={Speed:F1}kt "
+            + "(rolling={Rolling})"
+    )]
+    internal static partial void LineUpGraphTaxiLineupOntoSegments(
+        this ILogger logger,
+        string callsign,
+        string rwy,
+        int segs,
+        int node,
+        double speed,
+        bool rolling
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: graph-taxi lineup complete at the fillet exit (rolling, gs={Gs:F1}kt)")]
+    internal static partial void LineUpGraphTaxiLineupCompleteAt(this ILogger logger, string callsign, double gs);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: graph-taxi lineup complete (rolling={Rolling}, gs={Gs:F1}kt)")]
+    internal static partial void LineUpGraphTaxiLineupCompleteRolling(this ILogger logger, string callsign, bool rolling, double gs);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: {From} -> {To} (alongRem={D:F2}ft)")]
+    internal static partial void LineUpAlongRemFt(this ILogger logger, string callsign, LineUpPhase.State from, LineUpPhase.State to, double d);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: {From} -> {To} (arc complete)")]
+    internal static partial void LineUpArcComplete(this ILogger logger, string callsign, LineUpPhase.State from, LineUpPhase.State to);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: Rollout complete (rolling, distFromStart={D:F2}ft, gs={Gs:F2}kt)")]
+    internal static partial void LineUpRolloutCompleteRollingDistFromStartFt(this ILogger logger, string callsign, double d, double gs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: Rollout -> Stop (distToStop={D:F2}ft, distCovered={S:F2}ft, gs={Gs:F2}kt)"
+    )]
+    internal static partial void LineUpRolloutStopDistToStopFtDistCovered(this ILogger logger, string callsign, double d, double s, double gs);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: Stop complete, phase done")]
+    internal static partial void LineUpStopCompletePhaseDone(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[LineUp] {Callsign}: Faulted tick without prior Fault() call")]
+    internal static partial void LineUpFaultedTickWithoutPriorFault(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[LineUp] {Callsign}: Fault — {Reason}")]
+    internal static partial void LineUpFault(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: rolling upgrade rejected — type {Type} is Super/Heavy (7110.65 §3-9-6c) or static-start"
+    )]
+    internal static partial void LineUpRollingUpgradeRejectedTypeIs(this ILogger logger, string callsign, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: rolling upgrade rejected — past rollout fraction cap ({D:F1}ft / {L:F1}ft)"
+    )]
+    internal static partial void LineUpRollingUpgradeRejectedPastRollout(this ILogger logger, string callsign, double d, double l);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: upgraded to rolling mode mid-phase (state={State}, ias={Ias:F1}kt)")]
+    internal static partial void LineUpUpgradedToRollingModeMid(this ILogger logger, string callsign, LineUpPhase.State state, double ias);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: restored already lined up on {Rwy} — completing (cross={Cross:F1}ft, rolling={Rolling})"
+    )]
+    internal static partial void LineUpRestoredAlreadyLinedUpOn(this ILogger logger, string callsign, string rwy, double cross, bool rolling);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[LineUp] {Callsign}: saved {State} maneuver dropped after a restore ({Reason}); rebuilding from the aircraft's pose"
+    )]
+    internal static partial void LineUpSavedManeuverDroppedAfterA(this ILogger logger, string callsign, LineUpPhase.State state, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: restored maneuver resumed in {State} (planned from {Position} hdg {Heading:F1})"
+    )]
+    internal static partial void LineUpRestoredManeuverResumedInPlanned(
+        this ILogger logger,
+        string callsign,
+        LineUpPhase.State state,
+        LatLon position,
+        double heading
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: restored mid-turn — rolling out to finish the swing "
+            + "(cross={Cross:F1}ft, hdgOff={Hdg:F1}°, rollout={Len:F1}ft of {Swing:F1}ft wanted, yaw={Yaw:F1}°/s, "
+            + "rolling={Rolling}, reason={Reason})"
+    )]
+    internal static partial void LineUpRestoredMidTurnRollingOut(
+        this ILogger logger,
+        string callsign,
+        double cross,
+        double hdg,
+        double len,
+        double swing,
+        double yaw,
+        bool rolling,
+        string reason
+    );
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUp] {Callsign}: Rollout tick (rolling={Rolling}, ias={Ias:F2}kt, targetIn={TargetIn}, distToStop={D:F1}ft, len={Len:F1}ft, "
+            + "limit={Limit})"
+    )]
+    internal static partial void LineUpRolloutTickRollingIasKt(
+        this ILogger logger,
+        string callsign,
+        bool rolling,
+        double ias,
+        string targetIn,
+        double d,
+        double len,
+        string limit
+    );
 }

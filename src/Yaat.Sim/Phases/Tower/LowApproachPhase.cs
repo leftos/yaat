@@ -156,8 +156,7 @@ public sealed class LowApproachPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LowApproach] {Callsign}: started, levelOffAgl={Agl:F0}ft, rwyHdg={Hdg:F0}",
+            Log.LowApproachStartedLevelOffAglFtRwyHdg(
                 ctx.Aircraft.Callsign,
                 CategoryPerformance.LowApproachLevelOffAgl(ctx.Category),
                 _runwayHeading.Degrees
@@ -210,15 +209,7 @@ public sealed class LowApproachPhase : Phase
                 );
                 if ((alongPastGate <= 0) || (ElapsedSeconds >= LevelHoldSeconds))
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(
-                            "[LowApproach] {Callsign}: handing off to runway-change turn at {Agl:F0}ft AGL (pastGate={Past:F2}nm)",
-                            ctx.Aircraft.Callsign,
-                            agl,
-                            alongPastGate
-                        );
-                    }
+                    Log.LowApproachHandingOffToRunwayChange(ctx.Aircraft.Callsign, agl, alongPastGate);
                     return true;
                 }
 
@@ -228,10 +219,7 @@ public sealed class LowApproachPhase : Phase
             if (ElapsedSeconds >= LevelHoldSeconds)
             {
                 _climbingOut = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[LowApproach] {Callsign}: climbing out at {Agl:F0}ft AGL", ctx.Aircraft.Callsign, agl);
-                }
+                Log.LowApproachClimbingOutAtFtAGL(ctx.Aircraft.Callsign, agl);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
                 double climbSpeed = AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category);
@@ -251,10 +239,7 @@ public sealed class LowApproachPhase : Phase
         // PatternEntryPhase(B) take over the turn to the new runway.
         if (_retargetToDifferentRunway)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[LowApproach] {Callsign}: retarget after climb-out began, handing off to runway-change turn", ctx.Aircraft.Callsign);
-            }
+            Log.LowApproachRetargetAfterClimbOutBegan(ctx.Aircraft.Callsign);
             return true;
         }
 
@@ -264,7 +249,7 @@ public sealed class LowApproachPhase : Phase
         bool complete = (agl >= SelfClearAgl) || GoAroundPhase.IsLevelAtCeilingBelowTarget(ctx, _fieldElevation + SelfClearAgl);
         if (complete && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[LowApproach] {Callsign}: complete at {Agl:F0}ft AGL", ctx.Aircraft.Callsign, agl);
+            Log.LowApproachCompleteAtFtAGL(ctx.Aircraft.Callsign, agl);
         }
 
         return complete;
@@ -273,4 +258,25 @@ public sealed class LowApproachPhase : Phase
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd) => CommandAcceptance.ClearsPhase;
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class LowApproachPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: started, levelOffAgl={Agl:F0}ft, rwyHdg={Hdg:F0}")]
+    internal static partial void LowApproachStartedLevelOffAglFtRwyHdg(this ILogger logger, string callsign, double agl, double hdg);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LowApproach] {Callsign}: handing off to runway-change turn at {Agl:F0}ft AGL (pastGate={Past:F2}nm)"
+    )]
+    internal static partial void LowApproachHandingOffToRunwayChange(this ILogger logger, string callsign, double agl, double past);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: climbing out at {Agl:F0}ft AGL")]
+    internal static partial void LowApproachClimbingOutAtFtAGL(this ILogger logger, string callsign, double agl);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: retarget after climb-out began, handing off to runway-change turn")]
+    internal static partial void LowApproachRetargetAfterClimbOutBegan(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: complete at {Agl:F0}ft AGL")]
+    internal static partial void LowApproachCompleteAtFtAGL(this ILogger logger, string callsign, double agl);
 }

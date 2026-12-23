@@ -119,13 +119,7 @@ internal static class RejectedTakeoff
             // "does not begin takeoff roll" rule; there is no maneuver to abort yet).
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[RejectedTakeoff] {Callsign}: declining takeoff clearance, {Occupant} on runway {Runway} {Distance:F0} ft ahead",
-                    dep.Callsign,
-                    occupant.Callsign,
-                    runway.Designator,
-                    distanceFt
-                );
+                Log.RejectedTakeoffDecliningTakeoffClearanceOnRunway(dep.Callsign, occupant.Callsign, runway.Designator, distanceFt);
             }
             Route(ctx, Pilot.PilotResponder.BuildUnable(dep, "traffic on the runway"));
             Install(ctx, rollElapsedSeconds);
@@ -134,14 +128,7 @@ internal static class RejectedTakeoff
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[RejectedTakeoff] {Callsign}: rejecting takeoff, {Occupant} on runway {Runway} {Distance:F0} ft ahead (gs={Gs:F0} kt)",
-                dep.Callsign,
-                occupant.Callsign,
-                runway.Designator,
-                distanceFt,
-                dep.GroundSpeed
-            );
+            Log.RejectedTakeoffRejectingTakeoffOnRunwayFt(dep.Callsign, occupant.Callsign, runway.Designator, distanceFt, dep.GroundSpeed);
         }
         Route(ctx, Pilot.PilotResponder.BuildRejectingTakeoffTrafficOnRunway(dep));
         RejectedTakeoffPhase? phase = Install(ctx, rollElapsedSeconds);
@@ -304,10 +291,7 @@ internal static class RejectedTakeoff
         departure.PendingWarnings.Add(
             $"{departure.Callsign} is rejecting the takeoff but cannot stop short of {occupant.Callsign} on the runway (7110.65 3-9-6.a)"
         );
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[RejectedTakeoff] {Callsign}: cannot stop short of {Occupant}", departure.Callsign, occupant.Callsign);
-        }
+        Log.RejectedTakeoffCannotStopShortOf(departure.Callsign, occupant.Callsign);
     }
 
     /// <summary>
@@ -418,4 +402,35 @@ internal static class RejectedTakeoff
         );
         return lateralFt > ClearOfRunwayStandoffFt;
     }
+}
+
+internal static partial class RejectedTakeoffLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[RejectedTakeoff] {Callsign}: declining takeoff clearance, {Occupant} on runway {Runway} {Distance:F0} ft ahead"
+    )]
+    internal static partial void RejectedTakeoffDecliningTakeoffClearanceOnRunway(
+        this ILogger logger,
+        string callsign,
+        string occupant,
+        string runway,
+        double distance
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[RejectedTakeoff] {Callsign}: rejecting takeoff, {Occupant} on runway {Runway} {Distance:F0} ft ahead (gs={Gs:F0} kt)"
+    )]
+    internal static partial void RejectedTakeoffRejectingTakeoffOnRunwayFt(
+        this ILogger logger,
+        string callsign,
+        string occupant,
+        string runway,
+        double distance,
+        double gs
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RejectedTakeoff] {Callsign}: cannot stop short of {Occupant}")]
+    internal static partial void RejectedTakeoffCannotStopShortOf(this ILogger logger, string callsign, string occupant);
 }

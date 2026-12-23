@@ -25,14 +25,7 @@ public sealed partial class VfrFollowPhase
         {
             if (requested)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[VfrFollow] {Callsign}: no turn-out, {Lead} is no longer on base or final in range",
-                        ctx.Aircraft.Callsign,
-                        TargetCallsign
-                    );
-                }
+                Log.VfrFollowNoTurnOutIsNo(ctx.Aircraft.Callsign, TargetCallsign);
             }
 
             return false;
@@ -167,13 +160,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: turning out to the {Rwy} downwind heading behind {Lead} ({Reason})",
-                ctx.Aircraft.Callsign,
-                circuit.Runway.Designator,
-                TargetCallsign,
-                reason
-            );
+            Log.VfrFollowTurningOutToTheDownwind(ctx.Aircraft.Callsign, circuit.Runway.Designator, TargetCallsign, reason);
         }
         SteerTurnOut(ctx, turnOut);
         ctx.Targets.TargetSpeed = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
@@ -213,17 +200,7 @@ public sealed partial class VfrFollowPhase
 
         _breakOffBank = new BreakOffBank(ctx.Targets.TurnRateOverride);
         ctx.Targets.TurnRateOverride = Math.Max(rateDegPerSec, BreakOffTurnRateDegPerSec(speedKt));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: break-off {Side:F2} nm to the pattern side, within the {Radius:F2} nm turn radius; "
-                    + "turning out at {Bank}° of bank",
-                aircraft.Callsign,
-                frame.PatternSideNm,
-                radiusNm,
-                BreakOffBankDegrees
-            );
-        }
+        Log.VfrFollowBreakOffNmToThe(aircraft.Callsign, frame.PatternSideNm, radiusNm, BreakOffBankDegrees);
     }
 
     /// <summary>The turn rate (deg/s) of a coordinated turn at <see cref="BreakOffBankDegrees"/> of bank at <paramref name="speedKt"/>.</summary>
@@ -267,12 +244,7 @@ public sealed partial class VfrFollowPhase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[VfrFollow] {Callsign}: {Lead} is no longer on base or final to {Rwy}, ending the turn-out",
-                    ctx.Aircraft.Callsign,
-                    TargetCallsign,
-                    turnOut.Circuit.Runway.Designator
-                );
+                Log.VfrFollowIsNoLongerOnBase(ctx.Aircraft.Callsign, TargetCallsign, turnOut.Circuit.Runway.Designator);
             }
             AirborneFollowHelper.ClearFollowState(ctx.Aircraft);
             ReturnToPattern(ctx, turnOut.Circuit, forwardJoins: true);
@@ -360,13 +332,7 @@ public sealed partial class VfrFollowPhase
         List<Phase> legs = BuildBaseFromHere(ctx, circuit, frame.AlongNm);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: {Lead} has passed, turning base to {Rwy} {Along:F2} nm out",
-                ctx.Aircraft.Callsign,
-                TargetCallsign,
-                circuit.Runway.Designator,
-                frame.AlongNm
-            );
+            Log.VfrFollowHasPassedTurningBaseTo(ctx.Aircraft.Callsign, TargetCallsign, circuit.Runway.Designator, frame.AlongNm);
         }
         InstallJoinedCircuit(ctx, circuit.Runway, circuit.Direction, legs, keepFollowing: true);
     }
@@ -410,15 +376,7 @@ public sealed partial class VfrFollowPhase
     private void HoldForBaseTurn(PhaseContext ctx, FollowTurnOut turnOut, FinalFramePosition frame)
     {
         RestoreBreakOffTurnRate(ctx.Targets);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: no room to turn base behind {Lead}, {Along:F2} nm out; holding the downwind heading",
-                ctx.Aircraft.Callsign,
-                TargetCallsign,
-                frame.AlongNm
-            );
-        }
+        Log.VfrFollowNoRoomToTurnBase(ctx.Aircraft.Callsign, TargetCallsign, frame.AlongNm);
         ctx.Aircraft.PendingWarnings.Add(
             $"{ctx.Aircraft.Callsign} turned out behind {TargetCallsign} with no room to turn base behind it, "
                 + "holding the downwind heading, awaiting a base turn"
@@ -603,4 +561,32 @@ public sealed partial class VfrFollowPhase
         double turnLeadNm = r * Math.Tan(interceptRad / 2.0);
         return Math.Max(0.0, legNm - turnLeadNm) + (r * interceptRad) + Math.Max(0.0, interceptAlongNm - turnLeadNm);
     }
+}
+
+internal static partial class VfrFollowPhaseTurnOutLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: no turn-out, {Lead} is no longer on base or final in range")]
+    internal static partial void VfrFollowNoTurnOutIsNo(this ILogger logger, string callsign, string lead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: turning out to the {Rwy} downwind heading behind {Lead} ({Reason})")]
+    internal static partial void VfrFollowTurningOutToTheDownwind(this ILogger logger, string callsign, string rwy, string lead, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: break-off {Side:F2} nm to the pattern side, within the {Radius:F2} nm turn radius; "
+            + "turning out at {Bank}° of bank"
+    )]
+    internal static partial void VfrFollowBreakOffNmToThe(this ILogger logger, string callsign, double side, double radius, double bank);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: {Lead} is no longer on base or final to {Rwy}, ending the turn-out")]
+    internal static partial void VfrFollowIsNoLongerOnBase(this ILogger logger, string callsign, string lead, string rwy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: {Lead} has passed, turning base to {Rwy} {Along:F2} nm out")]
+    internal static partial void VfrFollowHasPassedTurningBaseTo(this ILogger logger, string callsign, string lead, string rwy, double along);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: no room to turn base behind {Lead}, {Along:F2} nm out; holding the downwind heading"
+    )]
+    internal static partial void VfrFollowNoRoomToTurnBase(this ILogger logger, string callsign, string lead, double along);
 }

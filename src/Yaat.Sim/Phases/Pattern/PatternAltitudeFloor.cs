@@ -74,15 +74,7 @@ public static class PatternAltitudeFloor
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternFloor] {Callsign}: floor {Floor:F0}ft above the MAP check altitude {Check}ft, going around unable to descend",
-                ctx.Aircraft.Callsign,
-                floorFt,
-                checkAltitudeFt
-            );
-        }
+        Log.PatternFloorFloorFtAboveTheMAP(ctx.Aircraft.Callsign, floorFt, checkAltitudeFt);
 
         GoAroundHelper.Trigger(ctx, PilotResponder.BuildGoingAroundUnableToDescend(ctx.Aircraft));
         return true;
@@ -128,15 +120,7 @@ public static class PatternAltitudeFloor
         }
 
         phases.PatternAltitudeFloorAskedLower = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternFloor] {Callsign}: floor {Floor:F0}ft stops the descent to {Profile:F0}ft, requesting lower",
-                ctx.Aircraft.Callsign,
-                floorFt,
-                profileTargetFt
-            );
-        }
+        Log.PatternFloorFloorFtStopsTheDescent(ctx.Aircraft.Callsign, floorFt, profileTargetFt);
 
         PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildFloorRequestLower(ctx.Aircraft, floorFt));
     }
@@ -163,4 +147,19 @@ public static class PatternAltitudeFloor
 
         return altitudeFt < floorFt - snapFt ? floorFt : null;
     }
+}
+
+internal static partial class PatternAltitudeFloorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PatternFloor] {Callsign}: floor {Floor:F0}ft above the MAP check altitude {Check}ft, going around unable to descend"
+    )]
+    internal static partial void PatternFloorFloorFtAboveTheMAP(this ILogger logger, string callsign, double floor, int check);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PatternFloor] {Callsign}: floor {Floor:F0}ft stops the descent to {Profile:F0}ft, requesting lower"
+    )]
+    internal static partial void PatternFloorFloorFtStopsTheDescent(this ILogger logger, string callsign, double floor, double profile);
 }

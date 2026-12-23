@@ -249,10 +249,7 @@ public static class AirborneFollowHelper
 
         if (lead is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: target {Target} not found, ending follow", follower.Callsign, targetCallsign);
-            }
+            Log.FollowTargetNotFoundEndingFollow(follower.Callsign, targetCallsign);
             Tower.VisualApproachHelper.HandleTrafficContactLost(ctx, targetCallsign, false);
             return true;
         }
@@ -260,10 +257,7 @@ public static class AirborneFollowHelper
         if (lead.IsOnGround)
         {
             // The lead landing is the normal end of a follow, so the follower reports nothing.
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: target {Target} on ground, ending follow", follower.Callsign, targetCallsign);
-            }
+            Log.FollowTargetOnGroundEndingFollow(follower.Callsign, targetCallsign);
             ClearFollowState(follower);
             return true;
         }
@@ -285,15 +279,7 @@ public static class AirborneFollowHelper
         VisualAcquisitionResult contact = VisualAcquisition.TryMaintainTrafficContact(follower, lead, ctx.Weather);
         if (!contact.Acquired)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: lost visual on {Target} ({Reason}), ending follow",
-                    follower.Callsign,
-                    targetCallsign,
-                    contact.Reason
-                );
-            }
+            Log.FollowLostVisualOnEndingFollow(follower.Callsign, targetCallsign, contact.Reason);
             Tower.VisualApproachHelper.HandleTrafficContactLost(ctx, targetCallsign, false);
             return true;
         }
@@ -331,12 +317,7 @@ public static class AirborneFollowHelper
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: target {Target} now landing runway {Runway}, ending follow",
-                follower.Callsign,
-                lead.Callsign,
-                changedRunway.Designator
-            );
+            Log.FollowTargetNowLandingRunwayEnding(follower.Callsign, lead.Callsign, changedRunway.Designator);
         }
         EndFollowLeadChangedRunway(follower, lead.Callsign, changedRunway);
         return true;
@@ -355,10 +336,7 @@ public static class AirborneFollowHelper
 
         if (IsOnApproachBeforeFinal(follower.Phases?.EffectivePhase) && IsGoingAround(lead))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: target {Target} went around, ending follow on the approach", follower.Callsign, targetCallsign);
-            }
+            Log.FollowTargetWentAroundEndingFollow(follower.Callsign, targetCallsign);
             EndFollowLeadWentAround(follower, targetCallsign);
             return true;
         }
@@ -1155,24 +1133,14 @@ public static class AirborneFollowHelper
         if (target is null)
         {
             // Leader disappeared — clear follow state, continue with normal speed
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: target {Target} no longer found, clearing follow", ctx.Aircraft.Callsign, targetCallsign);
-            }
+            Log.FollowTargetNoLongerFoundClearing(ctx.Aircraft.Callsign, targetCallsign);
             CancelFollowHoldingLeg(ctx.Aircraft);
             return null;
         }
 
         if (IsLeadPatternFlowBehind(ctx.Aircraft, target))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: lead {Target} is pattern-flow-behind on same runway, holding baseline",
-                    ctx.Aircraft.Callsign,
-                    targetCallsign
-                );
-            }
+            Log.FollowLeadIsPatternFlowBehind(ctx.Aircraft.Callsign, targetCallsign);
             return null;
         }
 
@@ -1284,24 +1252,14 @@ public static class AirborneFollowHelper
         AircraftState? target = ctx.AircraftLookup?.Invoke(targetCallsign);
         if (target is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: target {Target} no longer found, clearing follow", ctx.Aircraft.Callsign, targetCallsign);
-            }
+            Log.FollowTargetNoLongerFoundClearing(ctx.Aircraft.Callsign, targetCallsign);
             CancelFollowHoldingLeg(ctx.Aircraft);
             return null;
         }
 
         if (IsLeadPatternFlowBehind(ctx.Aircraft, target))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: lead {Target} is pattern-flow-behind on same runway, holding baseline",
-                    ctx.Aircraft.Callsign,
-                    targetCallsign
-                );
-            }
+            Log.FollowLeadIsPatternFlowBehind(ctx.Aircraft.Callsign, targetCallsign);
             return null;
         }
 
@@ -1422,13 +1380,7 @@ public static class AirborneFollowHelper
             follower.PendingWarnings.Add(Tower.VisualApproachHelper.VisualSeparationTerminatedWarning(follower.Callsign));
         }
 
-        logger.LogWarning(
-            "[Follow] {Callsign}: cancelled follow on {Target}, at min speed with dist={Dist:F2}nm (desired={Desired:F1}nm)",
-            follower.Callsign,
-            lead.Callsign,
-            distance,
-            desired
-        );
+        logger.FollowCancelledFollowOnAtMin(follower.Callsign, lead.Callsign, distance, desired);
     }
 
     /// <summary>
@@ -1516,15 +1468,7 @@ public static class AirborneFollowHelper
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: extended {Limit:F1}nm past base behind {Target} without spacing, ending follow",
-                ctx.Aircraft.Callsign,
-                VfrFollowPhase.BaseExtensionLimitNm,
-                target
-            );
-        }
+        Log.FollowExtendedNmPastBaseBehind(ctx.Aircraft.Callsign, VfrFollowPhase.BaseExtensionLimitNm, target);
         EndFollowExtendingDownwind(ctx, target);
         return true;
     }
@@ -1582,16 +1526,7 @@ public static class AirborneFollowHelper
         bool shouldExtend = distance < (desired * ExtendDownwindThreshold);
         if (shouldExtend)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: extending downwind, dist={Dist:F2}nm to {Target} (desired={Desired:F1}nm)",
-                    ctx.Aircraft.Callsign,
-                    distance,
-                    targetCallsign,
-                    desired
-                );
-            }
+            Log.FollowExtendingDownwindDistNmTo(ctx.Aircraft.Callsign, distance, targetCallsign, desired);
         }
 
         return shouldExtend;
@@ -1676,17 +1611,7 @@ public static class AirborneFollowHelper
 
         if (followerEtaSec < leadEtaSec + clearanceSec)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: holding downwind to sequence behind {Target} (followerEta={FE:F0}s leadEta={LE:F0}s clearance={C:F0}s)",
-                    follower.Callsign,
-                    targetCallsign,
-                    followerEtaSec,
-                    leadEtaSec,
-                    clearanceSec
-                );
-            }
+            Log.FollowHoldingDownwindToSequenceBehind(follower.Callsign, targetCallsign, followerEtaSec, leadEtaSec, clearanceSec);
             return true;
         }
 
@@ -1703,18 +1628,7 @@ public static class AirborneFollowHelper
         bool hold = (leadRemainingAtRolloutNm > 0) && ((finalLengthNm - leadRemainingAtRolloutNm) < desired);
         if (hold)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: holding downwind to sequence behind {Target} (rollout final={F:F2}nm, "
-                        + "lead would be {L:F2}nm out, desired={D:F1})",
-                    follower.Callsign,
-                    targetCallsign,
-                    finalLengthNm,
-                    leadRemainingAtRolloutNm,
-                    desired
-                );
-            }
+            Log.FollowHoldingDownwindToSequenceBehind2(follower.Callsign, targetCallsign, finalLengthNm, leadRemainingAtRolloutNm, desired);
         }
 
         return hold;
@@ -1776,15 +1690,7 @@ public static class AirborneFollowHelper
         bool forward = Math.Abs(relativeBearing) <= LeadPassedRelativeBearingDeg;
         if (forward)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: holding downwind, {Target} still forward of the 3-9 line (relative bearing {Rb:F0})",
-                    follower.Callsign,
-                    lead.Callsign,
-                    relativeBearing
-                );
-            }
+            Log.FollowHoldingDownwindStillForwardOf(follower.Callsign, lead.Callsign, relativeBearing);
         }
 
         return forward;
@@ -2068,10 +1974,7 @@ public static class AirborneFollowHelper
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Follow] {Callsign}: past {Target}'s downwind join before it joined, ending follow", follower.Callsign, target);
-        }
+        Log.FollowPastSDownwindJoinBefore(follower.Callsign, target);
         EndFollowExtendingDownwind(ctx, target);
         return true;
     }
@@ -2217,8 +2120,7 @@ public static class AirborneFollowHelper
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: holding {Leg} to sequence behind {Target} (remFollower={RF:F2} remLead={RL:F2} desired={D:F1})",
+                Log.FollowHoldingToSequenceBehindRemFollower(
                     ctx.Aircraft.Callsign,
                     ctx.Aircraft.Phases?.CurrentPhase?.Name,
                     targetCallsign,
@@ -2290,19 +2192,7 @@ public static class AirborneFollowHelper
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: structural overtake of {Target} — gap={Gap:F2}nm (break-off floor {Floor:F1}nm), "
-                    + "Vref {Vref:F0}kt vs lead IAS {LeadIas:F0}kt; breaking off + going around",
-                ctx.Aircraft.Callsign,
-                targetCallsign,
-                gap,
-                FollowBreakOffGapNm,
-                followerVref,
-                lead.IndicatedAirspeed
-            );
-        }
+        Log.FollowStructuralOvertakeOfGapNm(ctx.Aircraft.Callsign, targetCallsign, gap, FollowBreakOffGapNm, followerVref, lead.IndicatedAirspeed);
         return true;
     }
 
@@ -2521,15 +2411,7 @@ public static class AirborneFollowHelper
         }
 
         widen.Active = false;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: spacing excursion ended, gap {Gap:F2} nm along the lead's path, {Off:F2} nm off it: level with or ahead of it",
-                follower.Callsign,
-                projection.GapNm,
-                projection.OffPathNm
-            );
-        }
+        Log.FollowSpacingExcursionEndedGapNm(follower.Callsign, projection.GapNm, projection.OffPathNm);
     }
 
     /// <summary>
@@ -2626,19 +2508,8 @@ public static class AirborneFollowHelper
     }
 
     /// <summary>One fall-in debug line, written when its state changes rather than every sub-tick.</summary>
-    private static void LogFallIn(AircraftState follower, LeadPathProjection projection, string what)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: ahead of the lead (gap {Gap:F2} nm, {Cross:F2} nm right of its track), {What}",
-                follower.Callsign,
-                projection.GapNm,
-                projection.CrossNm,
-                what
-            );
-        }
-    }
+    private static void LogFallIn(AircraftState follower, LeadPathProjection projection, string what) =>
+        Log.FollowAheadOfTheLeadGap(follower.Callsign, projection.GapNm, projection.CrossNm, what);
 
     /// <summary>
     /// The side (+1 right of the lead's track, -1 left) a follower ahead of its lead turns out to, or null when parallel finals
@@ -2680,10 +2551,7 @@ public static class AirborneFollowHelper
         widen.FallInEstablished = false;
         widen.FallInCalled = false;
         follower.Targets.PreferredTurnDirection = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Follow] {Callsign}: fall-in ended: {Why}", follower.Callsign, why);
-        }
+        Log.FollowFallInEnded(follower.Callsign, why);
     }
 
     /// <summary>
@@ -2721,27 +2589,13 @@ public static class AirborneFollowHelper
             widen.Active = true;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: spacing excursion {Side} of the lead's track, gap {Gap:F2} nm along its path, goal {Goal:F2} nm",
-                    follower.Callsign,
-                    widen.Side > 0 ? "right" : "left",
-                    reference.GapNm,
-                    goalNm
-                );
+                Log.FollowSpacingExcursionOfTheLead(follower.Callsign, widen.Side > 0 ? "right" : "left", reference.GapNm, goalNm);
             }
         }
         else if (widen.Active && (reference.GapNm >= goalNm))
         {
             widen.Active = false;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: spacing excursion ended, gap {Gap:F2} nm along the lead's path, {Off:F2} nm off it",
-                    follower.Callsign,
-                    reference.GapNm,
-                    offPathNm
-                );
-            }
+            Log.FollowSpacingExcursionEndedGapNm2(follower.Callsign, reference.GapNm, offPathNm);
         }
     }
 
@@ -3227,4 +3081,138 @@ public sealed class LeadPathTrail
             _points.Add(new LatLon(flat[i], flat[i + 1]));
         }
     }
+}
+
+internal static partial class AirborneFollowHelperLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} not found, ending follow")]
+    internal static partial void FollowTargetNotFoundEndingFollow(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} on ground, ending follow")]
+    internal static partial void FollowTargetOnGroundEndingFollow(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: lost visual on {Target} ({Reason}), ending follow")]
+    internal static partial void FollowLostVisualOnEndingFollow(this ILogger logger, string callsign, string target, VisualAcquisitionFailure reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} now landing runway {Runway}, ending follow")]
+    internal static partial void FollowTargetNowLandingRunwayEnding(this ILogger logger, string callsign, string target, string runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} went around, ending follow on the approach")]
+    internal static partial void FollowTargetWentAroundEndingFollow(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} no longer found, clearing follow")]
+    internal static partial void FollowTargetNoLongerFoundClearing(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: lead {Target} is pattern-flow-behind on same runway, holding baseline")]
+    internal static partial void FollowLeadIsPatternFlowBehind(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: cancelled follow on {Target}, at min speed with dist={Dist:F2}nm (desired={Desired:F1}nm)"
+    )]
+    internal static partial void FollowCancelledFollowOnAtMin(this ILogger logger, string callsign, string target, double dist, double desired);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: extended {Limit:F1}nm past base behind {Target} without spacing, ending follow"
+    )]
+    internal static partial void FollowExtendedNmPastBaseBehind(this ILogger logger, string callsign, double limit, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: extending downwind, dist={Dist:F2}nm to {Target} (desired={Desired:F1}nm)"
+    )]
+    internal static partial void FollowExtendingDownwindDistNmTo(this ILogger logger, string callsign, double dist, string target, double desired);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: holding downwind to sequence behind {Target} (followerEta={FE:F0}s leadEta={LE:F0}s clearance={C:F0}s)"
+    )]
+    internal static partial void FollowHoldingDownwindToSequenceBehind(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double fE,
+        double lE,
+        double c
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: holding downwind to sequence behind {Target} (rollout final={F:F2}nm, "
+            + "lead would be {L:F2}nm out, desired={D:F1})"
+    )]
+    internal static partial void FollowHoldingDownwindToSequenceBehind2(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double f,
+        double l,
+        double d
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: holding downwind, {Target} still forward of the 3-9 line (relative bearing {Rb:F0})"
+    )]
+    internal static partial void FollowHoldingDownwindStillForwardOf(this ILogger logger, string callsign, string target, double rb);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: past {Target}'s downwind join before it joined, ending follow")]
+    internal static partial void FollowPastSDownwindJoinBefore(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: holding {Leg} to sequence behind {Target} (remFollower={RF:F2} remLead={RL:F2} desired={D:F1})"
+    )]
+    internal static partial void FollowHoldingToSequenceBehindRemFollower(
+        this ILogger logger,
+        string callsign,
+        string? leg,
+        string target,
+        double rF,
+        double rL,
+        double d
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: structural overtake of {Target} — gap={Gap:F2}nm (break-off floor {Floor:F1}nm), "
+            + "Vref {Vref:F0}kt vs lead IAS {LeadIas:F0}kt; breaking off + going around"
+    )]
+    internal static partial void FollowStructuralOvertakeOfGapNm(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double gap,
+        double floor,
+        double vref,
+        double leadIas
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: spacing excursion ended, gap {Gap:F2} nm along the lead's path, {Off:F2} nm off it: level with or ahead of it"
+    )]
+    internal static partial void FollowSpacingExcursionEndedGapNm(this ILogger logger, string callsign, double gap, double off);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: ahead of the lead (gap {Gap:F2} nm, {Cross:F2} nm right of its track), {What}"
+    )]
+    internal static partial void FollowAheadOfTheLeadGap(this ILogger logger, string callsign, double gap, double cross, string what);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: fall-in ended: {Why}")]
+    internal static partial void FollowFallInEnded(this ILogger logger, string callsign, string why);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: spacing excursion {Side} of the lead's track, gap {Gap:F2} nm along its path, goal {Goal:F2} nm"
+    )]
+    internal static partial void FollowSpacingExcursionOfTheLead(this ILogger logger, string callsign, string side, double gap, double goal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: spacing excursion ended, gap {Gap:F2} nm along the lead's path, {Off:F2} nm off it"
+    )]
+    internal static partial void FollowSpacingExcursionEndedGapNm2(this ILogger logger, string callsign, double gap, double off);
 }

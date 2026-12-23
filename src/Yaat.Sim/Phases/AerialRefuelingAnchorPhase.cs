@@ -120,10 +120,7 @@ public sealed class AerialRefuelingAnchorPhase : Phase
             state.Status = MilitaryRouteStatus.Established;
             _laps++;
             LoadNames(ctx, PatternNames);
-            if (ctx.Logger.IsEnabled(LogLevel.Debug))
-            {
-                ctx.Logger.LogDebug("{Callsign}: {Route} anchor lap {Lap}", ctx.Aircraft.Callsign, Designator, _laps);
-            }
+            ctx.Logger.AnchorLap(ctx.Aircraft.Callsign, Designator, _laps);
         }
         else if (state.Status == MilitaryRouteStatus.ClearedIn && IsAtAnchor(ctx))
         {
@@ -244,4 +241,10 @@ public sealed class AerialRefuelingAnchorPhase : Phase
             (null, { } high) => high,
             _ => 0,
         };
+}
+
+internal static partial class AerialRefuelingAnchorPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Route} anchor lap {Lap}")]
+    internal static partial void AnchorLap(this ILogger logger, string callsign, string route, int lap);
 }

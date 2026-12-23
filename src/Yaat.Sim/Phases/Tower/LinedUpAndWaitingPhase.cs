@@ -90,13 +90,7 @@ public sealed class LinedUpAndWaitingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LineUp] {Callsign}: lined up and waiting, rwy={Rwy}, pos=({Lat:F6},{Lon:F6})",
-                ctx.Aircraft.Callsign,
-                rwy?.Designator ?? "?",
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon
-            );
+            Log.LineUpLinedUpAndWaitingRwy(ctx.Aircraft.Callsign, rwy?.Designator ?? "?", ctx.Aircraft.Position.Lat, ctx.Aircraft.Position.Lon);
         }
     }
 
@@ -190,4 +184,10 @@ public sealed class LinedUpAndWaitingPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [new ClearanceRequirement { Type = ClearanceType.ClearedForTakeoff }];
+}
+
+internal static partial class LinedUpAndWaitingPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LineUp] {Callsign}: lined up and waiting, rwy={Rwy}, pos=({Lat:F6},{Lon:F6})")]
+    internal static partial void LineUpLinedUpAndWaitingRwy(this ILogger logger, string callsign, string rwy, double lat, double lon);
 }

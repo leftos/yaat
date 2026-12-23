@@ -188,15 +188,7 @@ public sealed class BasePhase : Phase
             ctx.Targets.TargetSpeed = PatternCompression.BaseSpeed(Waypoints, ctx.AircraftType, ctx.Category);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Base] {Callsign}: started, hdg={Hdg:F0}, alt={Alt:F0}ft",
-                ctx.Aircraft.Callsign,
-                Waypoints.BaseHeading.Degrees,
-                ctx.Aircraft.Altitude
-            );
-        }
+        Log.BaseStartedHdgAltFt(ctx.Aircraft.Callsign, Waypoints.BaseHeading.Degrees, ctx.Aircraft.Altitude);
     }
 
     /// <summary>
@@ -335,16 +327,7 @@ public sealed class BasePhase : Phase
         bool complete = crossTrack <= turnRadiusNm + TurnLeadNm(ctx.Aircraft.GroundSpeed, ctx.Category, Waypoints, ctx.TurnModel);
         if (complete)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Base] {Callsign}: final turn point reached, alt={Alt:F0}ft, xtrack={XT:F2}nm, turnR={R:F2}nm",
-                    ctx.Aircraft.Callsign,
-                    ctx.Aircraft.Altitude,
-                    crossTrack,
-                    turnRadiusNm
-                );
-            }
+            Log.BaseFinalTurnPointReachedAlt(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, crossTrack, turnRadiusNm);
         }
 
         return complete;
@@ -357,14 +340,7 @@ public sealed class BasePhase : Phase
     /// </summary>
     private static void GoAroundForSpacing(PhaseContext ctx)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Base] {Callsign}: breaking off follow on {Lead}, going around (unable to maintain separation)",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Approach.FollowingCallsign
-            );
-        }
+        Log.BaseBreakingOffFollowOnGoing(ctx.Aircraft.Callsign, ctx.Aircraft.Approach.FollowingCallsign);
         AirborneFollowHelper.ClearFollowState(ctx.Aircraft);
         GoAroundHelper.Trigger(ctx, "unable to maintain separation");
     }
@@ -446,10 +422,7 @@ public sealed class BasePhase : Phase
         string lead = aircraft.Approach.FollowingCallsign!;
         RunwayInfo runway = aircraft.Phases!.AssignedRunway!;
         FollowPatternReturn patternReturn = VfrFollowPhase.BuildFollowPatternReturn(aircraft, runway, ctx.GroundLayout);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Base] {Callsign}: breaking off the base to turn out behind {Lead} for spacing", aircraft.Callsign, lead);
-        }
+        Log.BaseBreakingOffTheBaseTo(aircraft.Callsign, lead);
         CommandDispatcher.InstallVfrFollowPhase(aircraft, lead, patternReturn, climbOutGate: null).RequestTurnOut();
     }
 
@@ -522,4 +495,22 @@ public sealed class BasePhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class BasePhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Base] {Callsign}: started, hdg={Hdg:F0}, alt={Alt:F0}ft")]
+    internal static partial void BaseStartedHdgAltFt(this ILogger logger, string callsign, double hdg, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Base] {Callsign}: final turn point reached, alt={Alt:F0}ft, xtrack={XT:F2}nm, turnR={R:F2}nm")]
+    internal static partial void BaseFinalTurnPointReachedAlt(this ILogger logger, string callsign, double alt, double xT, double r);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Base] {Callsign}: breaking off follow on {Lead}, going around (unable to maintain separation)"
+    )]
+    internal static partial void BaseBreakingOffFollowOnGoing(this ILogger logger, string callsign, string? lead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Base] {Callsign}: breaking off the base to turn out behind {Lead} for spacing")]
+    internal static partial void BaseBreakingOffTheBaseTo(this ILogger logger, string callsign, string lead);
 }

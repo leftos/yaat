@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
@@ -165,9 +166,7 @@ public static class OccupiedRunwayGoAround
         AircraftState arrival = ctx.Aircraft;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign}: going around, {Occupant} on runway {Runway} — {Reason} "
-                    + "({Seconds:F0}s from threshold, {Agl:F0} ft AGL)",
+            Log.OccupiedRunwayGoAroundGoingAroundOnRunwayS(
                 arrival.Callsign,
                 blocker.Aircraft.Callsign,
                 runway.Designator,
@@ -198,9 +197,7 @@ public static class OccupiedRunwayGoAround
         bool committed = (now.Agl <= ProjectedOccupantCommitAglFt) || (nextAgl <= ProjectedOccupantCommitAglFt) || (now.Seconds <= deltaSeconds);
         if ((!committed) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign}: watching {Occupant} ({Reason}), {Seconds:F1}s from threshold at {Agl:F0} ft AGL, "
-                    + "commit at {Commit:F0} ft AGL",
+            Log.OccupiedRunwayGoAroundWatchingSFromThresholdAt(
                 arrival.Callsign,
                 blocker.Aircraft.Callsign,
                 blocker.Reason,
@@ -317,9 +314,7 @@ public static class OccupiedRunwayGoAround
         double clearSeconds = airbornePast ? 0.0 : SecondsToPassTheFarEdge(departure, across, edgeFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign} departing across {Runway}: airborne past the {Edge:F0} ft edge {Airborne}, "
-                    + "tail past it in {Clear:F1} s, threshold in {Threshold:F1} s (gs {Gs:F1} kt)",
+            Log.OccupiedRunwayGoAroundDepartingAcrossAirbornePastThe(
                 departure.Callsign,
                 runway.Designator,
                 edgeFt,
@@ -443,7 +438,7 @@ public static class OccupiedRunwayGoAround
         string? why = StandingOnThePavementBy(occupant, runway, layout);
         if ((why is not null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[OccupiedRunwayGoAround] {Callsign} will stand on {Runway}'s pavement: {Why}", occupant.Callsign, runway.Designator, why);
+            Log.OccupiedRunwayGoAroundWillStandOnSPavement(occupant.Callsign, runway.Designator, why);
         }
 
         return why is not null;
@@ -595,10 +590,7 @@ public static class OccupiedRunwayGoAround
         double clearSeconds = standing ? double.PositiveInfinity : SecondsToClearAcross(crosser, runway, farBar, edgeFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign} crossing {Runway}: tail past the {Edge:F0} ft edge in {Clear:F1} s, "
-                    + "threshold in {Threshold:F1} s (standing on the pavement {Standing}, gs {Gs:F1} kt, target {Target} kt, "
-                    + "{Lateral:F0} ft from the centreline, heading {Heading:F0})",
+            Log.OccupiedRunwayGoAroundCrossingTailPastTheFt(
                 crosser.Callsign,
                 runway.Designator,
                 edgeFt,
@@ -606,7 +598,7 @@ public static class OccupiedRunwayGoAround
                 secondsToThreshold,
                 standing,
                 crosser.GroundSpeed,
-                crosser.Targets.TargetSpeed,
+                crosser.Targets.TargetSpeed?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                 RunwayHoldBars.CentrelineFt(runway, crosser.Position),
                 crosser.TrueHeading.Degrees
             );
@@ -647,19 +639,14 @@ public static class OccupiedRunwayGoAround
             ? GeoMath.ProjectPoint(stop.Position, new TrueHeading(stop.HeadingDeg).ToReciprocal(), body.LengthFt / 2.0 / GeoMath.FeetPerNm)
             : stop.Position;
         bool onPavement = RunwayOccupancy.AnyPartOverStrictPavement(body, AircraftBody.AllParts, (gear, stop.HeadingDeg), runway);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign}: route stop {Lat:F6},{Lon:F6} heading {Heading:F0} (nose at it {Nose}), "
-                    + "a part over the pavement {OnPavement}",
-                occupant.Callsign,
-                stop.Position.Lat,
-                stop.Position.Lon,
-                stop.HeadingDeg,
-                stop.NoseAtStop,
-                onPavement
-            );
-        }
+        Log.OccupiedRunwayGoAroundRouteStopHeadingNoseAt(
+            occupant.Callsign,
+            stop.Position.Lat,
+            stop.Position.Lon,
+            stop.HeadingDeg,
+            stop.NoseAtStop,
+            onPavement
+        );
 
         return onPavement;
     }
@@ -941,15 +928,7 @@ public static class OccupiedRunwayGoAround
             double clearSeconds = SecondsToClearAcross(occupant, runway, bar, edgeFt);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[OccupiedRunwayGoAround] {Callsign} turning off {Runway}: tail past the {Edge:F0} ft edge in {Clear:F1} s, "
-                        + "threshold in {Threshold:F1} s",
-                    occupant.Callsign,
-                    runway.Designator,
-                    edgeFt,
-                    clearSeconds,
-                    secondsToThreshold
-                );
+                Log.OccupiedRunwayGoAroundTurningOffTailPastThe(occupant.Callsign, runway.Designator, edgeFt, clearSeconds, secondsToThreshold);
             }
 
             return (clearSeconds <= secondsToThreshold) || RolloutClearInTime(occupant, secondsToThreshold);
@@ -973,8 +952,7 @@ public static class OccupiedRunwayGoAround
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[OccupiedRunwayGoAround] {Callsign} not judged as turning off {Runway}: phase {Phase}, layout of the runway {OwnLayout}",
+            Log.OccupiedRunwayGoAroundNotJudgedAsTurningOff(
                 occupant.Callsign,
                 runway.Designator,
                 occupant.Phases?.CurrentPhase?.GetType().Name,
@@ -1079,4 +1057,118 @@ public static class OccupiedRunwayGoAround
         RunwayInfo? own = occupant.Phases?.CurrentPhaseRunway;
         return (own is not null) && Data.NavigationDatabase.AirportIdsMatch(own.AirportId, runway.AirportId) && own.Id.Overlaps(runway.Id);
     }
+}
+
+internal static partial class OccupiedRunwayGoAroundLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign}: going around, {Occupant} on runway {Runway} — {Reason} "
+            + "({Seconds:F0}s from threshold, {Agl:F0} ft AGL)"
+    )]
+    internal static partial void OccupiedRunwayGoAroundGoingAroundOnRunwayS(
+        this ILogger logger,
+        string callsign,
+        string occupant,
+        string runway,
+        string reason,
+        double seconds,
+        double agl
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign}: watching {Occupant} ({Reason}), {Seconds:F1}s from threshold at {Agl:F0} ft AGL, "
+            + "commit at {Commit:F0} ft AGL"
+    )]
+    internal static partial void OccupiedRunwayGoAroundWatchingSFromThresholdAt(
+        this ILogger logger,
+        string callsign,
+        string occupant,
+        string reason,
+        double seconds,
+        double agl,
+        double commit
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign} departing across {Runway}: airborne past the {Edge:F0} ft edge {Airborne}, "
+            + "tail past it in {Clear:F1} s, threshold in {Threshold:F1} s (gs {Gs:F1} kt)"
+    )]
+    internal static partial void OccupiedRunwayGoAroundDepartingAcrossAirbornePastThe(
+        this ILogger logger,
+        string callsign,
+        string runway,
+        double edge,
+        bool airborne,
+        double clear,
+        double threshold,
+        double gs
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[OccupiedRunwayGoAround] {Callsign} will stand on {Runway}'s pavement: {Why}")]
+    internal static partial void OccupiedRunwayGoAroundWillStandOnSPavement(this ILogger logger, string callsign, string runway, string why);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign}: route stop {Lat:F6},{Lon:F6} heading {Heading:F0} (nose at it {Nose}), "
+            + "a part over the pavement {OnPavement}"
+    )]
+    internal static partial void OccupiedRunwayGoAroundRouteStopHeadingNoseAt(
+        this ILogger logger,
+        string callsign,
+        double lat,
+        double lon,
+        double heading,
+        bool nose,
+        bool onPavement
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign} turning off {Runway}: tail past the {Edge:F0} ft edge in {Clear:F1} s, "
+            + "threshold in {Threshold:F1} s"
+    )]
+    internal static partial void OccupiedRunwayGoAroundTurningOffTailPastThe(
+        this ILogger logger,
+        string callsign,
+        string runway,
+        double edge,
+        double clear,
+        double threshold
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign} not judged as turning off {Runway}: phase {Phase}, layout of the runway {OwnLayout}"
+    )]
+    internal static partial void OccupiedRunwayGoAroundNotJudgedAsTurningOff(
+        this ILogger logger,
+        string callsign,
+        string runway,
+        string? phase,
+        bool ownLayout
+    );
+
+    // Ten placeholders: the generator's own formatting struct prints null as "", so the maybe-null target comes pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[OccupiedRunwayGoAround] {Callsign} crossing {Runway}: tail past the {Edge:F0} ft edge in {Clear:F1} s, "
+            + "threshold in {Threshold:F1} s (standing on the pavement {Standing}, gs {Gs:F1} kt, target {Target} kt, "
+            + "{Lateral:F0} ft from the centreline, heading {Heading:F0})"
+    )]
+    internal static partial void OccupiedRunwayGoAroundCrossingTailPastTheFt(
+        this ILogger logger,
+        string callsign,
+        string runway,
+        double edge,
+        double clear,
+        double threshold,
+        bool standing,
+        double gs,
+        string target,
+        double lateral,
+        double heading
+    );
 }

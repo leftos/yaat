@@ -94,9 +94,7 @@ public sealed class HelicopterApproachPhase(double targetLat, double targetLon, 
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Approach-H] {Callsign}: started → {Dest} at ({Lat:F6},{Lon:F6}), hold={Hold:F0}ft, field={Field:F0}ft, "
-                    + "tod={Tod:F2}nm, final={Final:F2}nm",
+            Log.ApproachHStartedAtHoldFt(
                 ctx.Aircraft.Callsign,
                 _destinationName ?? "direct",
                 _targetLat,
@@ -132,8 +130,7 @@ public sealed class HelicopterApproachPhase(double targetLat, double targetLon, 
             _timeSinceLastLog = 0;
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[Approach-H] {Callsign}: dist={Dist:F2}nm alt={Alt:F0} tgtAlt={TAlt:F0} vs={Vs:F0} gs={Gs:F0} tgtSpd={Tgt:F0}",
+                Log.ApproachHDistNmAltTgtAlt(
                     ctx.Aircraft.Callsign,
                     dist,
                     ctx.Aircraft.Altitude,
@@ -154,11 +151,7 @@ public sealed class HelicopterApproachPhase(double targetLat, double targetLon, 
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Approach-H] {Callsign}: over {Dest}, hovering for the landing",
-                    ctx.Aircraft.Callsign,
-                    _destinationName ?? "destination"
-                );
+                Log.ApproachHOverHoveringForThe(ctx.Aircraft.Callsign, _destinationName ?? "destination");
             }
             return true;
         }
@@ -280,10 +273,7 @@ public sealed class HelicopterApproachPhase(double targetLat, double targetLon, 
             ctx.Targets.TurnRateOverride = null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Approach-H] {Callsign}: ended ({Status})", ctx.Aircraft.Callsign, endStatus);
-        }
+        Log.ApproachHEnded(ctx.Aircraft.Callsign, endStatus);
     }
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd) =>
@@ -319,4 +309,45 @@ public sealed class HelicopterApproachPhase(double targetLat, double targetLon, 
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class HelicopterApproachPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Approach-H] {Callsign}: started → {Dest} at ({Lat:F6},{Lon:F6}), hold={Hold:F0}ft, field={Field:F0}ft, "
+            + "tod={Tod:F2}nm, final={Final:F2}nm"
+    )]
+    internal static partial void ApproachHStartedAtHoldFt(
+        this ILogger logger,
+        string callsign,
+        string dest,
+        double lat,
+        double lon,
+        double hold,
+        double field,
+        double tod,
+        double final
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[Approach-H] {Callsign}: dist={Dist:F2}nm alt={Alt:F0} tgtAlt={TAlt:F0} vs={Vs:F0} gs={Gs:F0} tgtSpd={Tgt:F0}"
+    )]
+    internal static partial void ApproachHDistNmAltTgtAlt(
+        this ILogger logger,
+        string callsign,
+        double dist,
+        double alt,
+        double tAlt,
+        double vs,
+        double gs,
+        double tgt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Approach-H] {Callsign}: over {Dest}, hovering for the landing")]
+    internal static partial void ApproachHOverHoveringForThe(this ILogger logger, string callsign, string dest);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Approach-H] {Callsign}: ended ({Status})")]
+    internal static partial void ApproachHEnded(this ILogger logger, string callsign, PhaseStatus status);
 }

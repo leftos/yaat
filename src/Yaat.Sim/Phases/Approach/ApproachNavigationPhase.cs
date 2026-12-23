@@ -129,10 +129,7 @@ public sealed class ApproachNavigationPhase : Phase
             return true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachNav] {Callsign}: inside the published FAF, no boundary hold", ctx.Aircraft.Callsign);
-        }
+        Log.ApproachNavInsideThePublishedFAFNo(ctx.Aircraft.Callsign);
 
         return false;
     }
@@ -162,13 +159,7 @@ public sealed class ApproachNavigationPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachNav] {Callsign}: started at fix {Index}, {Count} fixes [{Names}]",
-                ctx.Aircraft.Callsign,
-                _currentFixIndex,
-                Fixes.Count,
-                string.Join(" → ", Fixes.Select(f => f.Name))
-            );
+            Log.ApproachNavStartedAtFixFixes(ctx.Aircraft.Callsign, _currentFixIndex, Fixes.Count, string.Join(" → ", Fixes.Select(f => f.Name)));
         }
     }
 
@@ -386,8 +377,7 @@ public sealed class ApproachNavigationPhase : Phase
         ApproachFix fix = Fixes[_currentFixIndex];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachNav] {Callsign}: reached fix {Fix} ({Idx}/{Total}), alt={Alt:F0}ft, IAS={Ias:F0}kts",
+            Log.ApproachNavReachedFixAltFtIAS(
                 ctx.Aircraft.Callsign,
                 fix.Name,
                 _currentFixIndex + 1,
@@ -716,8 +706,7 @@ public sealed class ApproachNavigationPhase : Phase
 
         if ((mode != was) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachNav] {Callsign}: {Change} {Fix}",
+            Log.ApproachNav(
                 ctx.Aircraft.Callsign,
                 (mode == InterceptMode.Course) ? "intercepted the course into" : "abeam, the course never intercepted: direct",
                 Fixes[_currentFixIndex].Name
@@ -776,8 +765,7 @@ public sealed class ApproachNavigationPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachNav] {Callsign}: {Heading:F0} true never intercepts the course into {Fix} before it ({CrossTrack:F2} NM off): direct",
+            Log.ApproachNavTrueNeverInterceptsTheCourse(
                 ctx.Aircraft.Callsign,
                 leg.TrueDirection(ctx.Aircraft.Declination).Degrees,
                 Fixes[_currentFixIndex].Name,
@@ -1000,10 +988,7 @@ public sealed class ApproachNavigationPhase : Phase
         ctx.Targets.AssignedAltitude = crossed;
         ctx.Targets.TargetAltitude = crossed;
         clearance.AltitudeHeldUntilEstablished = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachNav] {Callsign}: crossed {Fix}, {Altitude} held to the approach", ctx.Aircraft.Callsign, fixName, crossed);
-        }
+        Log.ApproachNavCrossedHeldToTheApproach(ctx.Aircraft.Callsign, fixName, crossed);
     }
 
     /// <summary>
@@ -1580,14 +1565,7 @@ public sealed class ApproachNavigationPhase : Phase
         double target = (ctx.Aircraft.Altitude < floor) ? floor : NoClimbToProfile(ctx, profile);
         if ((ceiling < gsAltitude) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ApproachNav] {Callsign}: ceiling {Ceiling:F0} below the profile {Gs:F0}: descent target {Target:F0} (floor {Floor:F0})",
-                ctx.Aircraft.Callsign,
-                ceiling,
-                gsAltitude,
-                target,
-                floor
-            );
+            Log.ApproachNavCeilingBelowTheProfileDescent(ctx.Aircraft.Callsign, ceiling, gsAltitude, target, floor);
         }
 
         return target;
@@ -2009,4 +1987,55 @@ public sealed record MissedApproachInterceptLeg(double Degrees, bool IsCourse, T
 {
     /// <summary>The heading or course as true: a heading turned with <paramref name="declination"/>, a course as it is.</summary>
     public TrueHeading TrueDirection(double declination) => IsCourse ? new TrueHeading(Degrees) : new MagneticHeading(Degrees).ToTrue(declination);
+}
+
+internal static partial class ApproachNavigationPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachNav] {Callsign}: inside the published FAF, no boundary hold")]
+    internal static partial void ApproachNavInsideThePublishedFAFNo(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachNav] {Callsign}: started at fix {Index}, {Count} fixes [{Names}]")]
+    internal static partial void ApproachNavStartedAtFixFixes(this ILogger logger, string callsign, int index, int count, string names);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachNav] {Callsign}: reached fix {Fix} ({Idx}/{Total}), alt={Alt:F0}ft, IAS={Ias:F0}kts")]
+    internal static partial void ApproachNavReachedFixAltFtIAS(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        int idx,
+        int total,
+        double alt,
+        double ias
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachNav] {Callsign}: {Change} {Fix}")]
+    internal static partial void ApproachNav(this ILogger logger, string callsign, string change, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachNav] {Callsign}: {Heading:F0} true never intercepts the course into {Fix} before it ({CrossTrack:F2} NM off): direct"
+    )]
+    internal static partial void ApproachNavTrueNeverInterceptsTheCourse(
+        this ILogger logger,
+        string callsign,
+        double heading,
+        string fix,
+        double crossTrack
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachNav] {Callsign}: crossed {Fix}, {Altitude} held to the approach")]
+    internal static partial void ApproachNavCrossedHeldToTheApproach(this ILogger logger, string callsign, string fix, double altitude);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachNav] {Callsign}: ceiling {Ceiling:F0} below the profile {Gs:F0}: descent target {Target:F0} (floor {Floor:F0})"
+    )]
+    internal static partial void ApproachNavCeilingBelowTheProfileDescent(
+        this ILogger logger,
+        string callsign,
+        double ceiling,
+        double gs,
+        double target,
+        double floor
+    );
 }

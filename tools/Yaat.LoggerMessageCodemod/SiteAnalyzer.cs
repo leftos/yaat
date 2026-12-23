@@ -25,10 +25,15 @@ internal static class SiteAnalyzer
         ["LogCritical"] = "Critical",
     };
 
+    /// <summary>LoggerExtensions.Log(LogLevel, …): the level is an argument, so the generated method takes it as one.</summary>
+    private const string DynamicLevelMethod = "Log";
+
     private const int MaxPlaceholdersWithoutStruct = 6;
 
     public static bool MightBeSite(InvocationExpressionSyntax invocation) =>
-        invocation.Expression is MemberAccessExpressionSyntax access && Levels.ContainsKey(access.Name.Identifier.ValueText);
+        invocation.Expression is MemberAccessExpressionSyntax access && IsLogMethodName(access.Name.Identifier.ValueText);
+
+    private static bool IsLogMethodName(string name) => Levels.ContainsKey(name) || (name == DynamicLevelMethod);
 
     /// <param name="position">Where the generated class's scope starts; types are written as they read there.</param>
     public static SiteResult Analyze(InvocationExpressionSyntax invocation, SemanticModel model, int position)
@@ -44,18 +49,38 @@ internal static class SiteAnalyzer
             return SiteResult.Skip(shapeProblem);
         }
 
-        int messageIndex = method.Parameters.IndexOf(method.Parameters.First(p => p.Name == "message"));
-        ExpressionSyntax messageExpression = invocation.ArgumentList.Arguments[messageIndex].Expression;
+        var shape = new CallShape(
+            ParameterIndex(method, "message"),
+            ParameterIndex(method, "exception"),
+            method.Name == DynamicLevelMethod ? ParameterIndex(method, "logLevel") : null
+        );
+        ExpressionSyntax messageExpression = invocation.ArgumentList.Arguments[shape.MessageIndex].Expression;
         if (model.GetConstantValue(messageExpression).Value is not string template)
         {
             return SiteResult.Skip("message is not a constant string");
         }
 
-        return BuildSite(invocation, model, position, template, messageIndex);
+        return BuildSite(invocation, model, position, template, shape);
+    }
+
+    /// <summary>Where the call's message, exception (-1 when none) and level argument (null for a fixed-level call) are.</summary>
+    private sealed record CallShape(int MessageIndex, int ExceptionIndex, int? LevelIndex);
+
+    private static int ParameterIndex(IMethodSymbol method, string name)
+    {
+        for (int i = 0; i < method.Parameters.Length; i++)
+        {
+            if (method.Parameters[i].Name == name)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static bool IsLoggerExtension(IMethodSymbol method) =>
-        Levels.ContainsKey(method.Name) && (method.ContainingType?.ToDisplayString() == "Microsoft.Extensions.Logging.LoggerExtensions");
+        IsLogMethodName(method.Name) && (method.ContainingType?.ToDisplayString() == "Microsoft.Extensions.Logging.LoggerExtensions");
 
     private static string? ShapeProblem(InvocationExpressionSyntax invocation, SemanticModel model, IMethodSymbol method)
     {
@@ -83,8 +108,9 @@ internal static class SiteAnalyzer
         return (args is not null) && (args.ArgumentKind != ArgumentKind.ParamArray) ? "args passed as an array" : null;
     }
 
-    private static SiteResult BuildSite(InvocationExpressionSyntax invocation, SemanticModel model, int position, string template, int messageIndex)
+    private static SiteResult BuildSite(InvocationExpressionSyntax invocation, SemanticModel model, int position, string template, CallShape shape)
     {
+        int messageIndex = shape.MessageIndex;
         IReadOnlyList<string>? holes = Template.ReadHoles(template, out string? holeError);
         if (holes is null)
         {
@@ -119,7 +145,7 @@ internal static class SiteAnalyzer
             return SiteResult.Skip($"{holes.Count} placeholders with a nullable or collection argument (the generator formats them differently)");
         }
 
-        return Finish(invocation, model, position, template, (messageIndex, arguments));
+        return Finish(invocation, model, position, template, (shape, arguments));
     }
 
     private static SiteResult Finish(
@@ -127,19 +153,30 @@ internal static class SiteAnalyzer
         SemanticModel model,
         int position,
         string template,
-        (int MessageIndex, List<SiteArgument> Arguments) parts
+        (CallShape Shape, List<SiteArgument> Arguments) parts
     )
     {
+        CallShape shape = parts.Shape;
         if (parts.Arguments.Any(a => a.ParameterName is "logger" or "exception" or "@exception"))
         {
             return SiteResult.Skip("a placeholder is named logger or exception");
         }
 
+        if ((shape.LevelIndex is not null) && parts.Arguments.Any(a => a.ParameterName == "level"))
+        {
+            return SiteResult.Skip("a placeholder of a dynamic-level call is named level");
+        }
+
+        int exceptionIndex = shape.ExceptionIndex;
         SiteException? exception =
-            parts.MessageIndex == 0 ? null : ArgumentTypes.Exception(0, invocation.ArgumentList.Arguments[0].Expression, model, position);
-        ExpressionSyntax messageExpression = invocation.ArgumentList.Arguments[parts.MessageIndex].Expression;
+            exceptionIndex < 0
+                ? null
+                : ArgumentTypes.Exception(exceptionIndex, invocation.ArgumentList.Arguments[exceptionIndex].Expression, model, position);
+        ExpressionSyntax messageExpression = invocation.ArgumentList.Arguments[shape.MessageIndex].Expression;
         (string message, IFieldSymbol? exposed) = MessageText.For(messageExpression, model, position, template);
-        string level = Levels[((MemberAccessExpressionSyntax)invocation.Expression).Name.Identifier.ValueText];
-        return new SiteResult(new LogSite(invocation, level, template, message, exception, parts.Arguments, exposed), null);
+        string name = ((MemberAccessExpressionSyntax)invocation.Expression).Name.Identifier.ValueText;
+        string? level = shape.LevelIndex is null ? Levels[name] : null;
+        var site = new LogSite(invocation, level, template, message, exception, parts.Arguments, exposed, shape.LevelIndex);
+        return new SiteResult(site, null);
     }
 }

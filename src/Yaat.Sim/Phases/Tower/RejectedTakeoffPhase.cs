@@ -95,12 +95,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[RejectedTakeoff] {Callsign}: aborting at {Gs:F0} kt groundspeed, {Reaction:F1}s reaction",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.GroundSpeed,
-                _reactionRemainingSeconds
-            );
+            Log.RejectedTakeoffAbortingAtKtGroundspeedS(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed, _reactionRemainingSeconds);
         }
     }
 
@@ -139,10 +134,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         if (speed <= 0)
         {
             ctx.Aircraft.IndicatedAirspeed = 0;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RejectedTakeoff] {Callsign}: stopped on the runway", ctx.Aircraft.Callsign);
-            }
+            Log.RejectedTakeoffStoppedOnTheRunway(ctx.Aircraft.Callsign);
             Pilot.PilotResponder.RouteByTunedPosition(
                 ctx.Aircraft,
                 Pilot.PilotReportRouting.From(ctx),
@@ -180,7 +172,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         );
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[RejectedTakeoff] {Callsign}: overran the departure end at {Gs:F0} kt", ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed);
+            Log.RejectedTakeoffOverranTheDepartureEndAt(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed);
         }
     }
 
@@ -192,4 +184,16 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
             _ => CommandAcceptance.Rejected("aircraft is rejecting the takeoff — braking to a stop on the runway; only DEL applies"),
         };
     }
+}
+
+internal static partial class RejectedTakeoffPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RejectedTakeoff] {Callsign}: aborting at {Gs:F0} kt groundspeed, {Reaction:F1}s reaction")]
+    internal static partial void RejectedTakeoffAbortingAtKtGroundspeedS(this ILogger logger, string callsign, double gs, double reaction);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RejectedTakeoff] {Callsign}: stopped on the runway")]
+    internal static partial void RejectedTakeoffStoppedOnTheRunway(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[RejectedTakeoff] {Callsign}: overran the departure end at {Gs:F0} kt")]
+    internal static partial void RejectedTakeoffOverranTheDepartureEndAt(this ILogger logger, string callsign, double gs);
 }

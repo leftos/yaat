@@ -339,8 +339,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[InitialClimb] {Callsign}: started, targetAlt={Alt:F0}ft, speed={Spd:F0}kts, sid={Sid}, route={RouteCount} fixes",
+            Log.InitialClimbStartedTargetAltFtSpeedKts(
                 ctx.Aircraft.Callsign,
                 _targetAltitude,
                 initialSpeed,
@@ -465,8 +464,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[InitialClimb] {Callsign}: phase complete (hdg={Hdg}, alt={Alt:F0}ft, IAS={Ias:F0}kts)",
+                Log.InitialClimbPhaseCompleteHdgAltFt(
                     ctx.Aircraft.Callsign,
                     _departureHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "n/a",
                     ctx.Aircraft.Altitude,
@@ -655,14 +653,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         };
         _odpSpeedCeiling = new DepartureProcedurePhase.OdpSpeedCeiling();
         ctx.Aircraft.Phases?.InsertAfterCurrent(proc);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[InitialClimb] {Callsign}: TERPS gate reached, handing off to DepartureProcedurePhase ({Count} coded legs)",
-                ctx.Aircraft.Callsign,
-                DepartureProcedureLegs!.Count
-            );
-        }
+        Log.InitialClimbTERPSGateReachedHandingOff(ctx.Aircraft.Callsign, DepartureProcedureLegs!.Count);
     }
 
     /// <summary>
@@ -742,8 +733,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[InitialClimb] {Callsign}: departure turn applied (alt={Alt:F0}ft, hdg={Hdg}, vfr={IsVfr})",
+            Log.InitialClimbDepartureTurnAppliedAltFt(
                 ctx.Aircraft.Callsign,
                 ctx.Aircraft.Altitude,
                 _departureHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "nav",
@@ -779,14 +769,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
 
         if (_rvSidHandoffElapsed == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[InitialClimb] {Callsign}: RV SID comms handed off, starting {Delay}s delay before vectoring to route",
-                    ctx.Aircraft.Callsign,
-                    RvSidPostHandoffDelaySec
-                );
-            }
+            Log.InitialClimbRVSIDCommsHandedOff(ctx.Aircraft.Callsign, RvSidPostHandoffDelaySec);
         }
 
         _rvSidHandoffElapsed += ctx.DeltaSeconds;
@@ -796,14 +779,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             // Timer expired — load nav route and let FlightPhysics take over.
             _rvSidActive = false;
             SetupDepartureNavigation(ctx);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[InitialClimb] {Callsign}: RV SID vectored to first fix after {Elapsed:F1}s post-handoff",
-                    ctx.Aircraft.Callsign,
-                    _rvSidHandoffElapsed
-                );
-            }
+            Log.InitialClimbRVSIDVectoredToFirst(ctx.Aircraft.Callsign, _rvSidHandoffElapsed);
         }
         else
         {
@@ -919,4 +895,41 @@ public readonly record struct DepartureEnd(LatLon Point, TrueHeading Course)
         ((lat is { } la) && (lon is { } lo) && (courseDeg is { } course))
             ? new DepartureEnd(new LatLon(la, lo), TrueHeading.FromSnapshot(course))
             : null;
+}
+
+internal static partial class InitialClimbPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[InitialClimb] {Callsign}: started, targetAlt={Alt:F0}ft, speed={Spd:F0}kts, sid={Sid}, route={RouteCount} fixes"
+    )]
+    internal static partial void InitialClimbStartedTargetAltFtSpeedKts(
+        this ILogger logger,
+        string callsign,
+        double alt,
+        double spd,
+        string sid,
+        int routeCount
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[InitialClimb] {Callsign}: phase complete (hdg={Hdg}, alt={Alt:F0}ft, IAS={Ias:F0}kts)")]
+    internal static partial void InitialClimbPhaseCompleteHdgAltFt(this ILogger logger, string callsign, string hdg, double alt, double ias);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[InitialClimb] {Callsign}: TERPS gate reached, handing off to DepartureProcedurePhase ({Count} coded legs)"
+    )]
+    internal static partial void InitialClimbTERPSGateReachedHandingOff(this ILogger logger, string callsign, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[InitialClimb] {Callsign}: departure turn applied (alt={Alt:F0}ft, hdg={Hdg}, vfr={IsVfr})")]
+    internal static partial void InitialClimbDepartureTurnAppliedAltFt(this ILogger logger, string callsign, double alt, string hdg, bool isVfr);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[InitialClimb] {Callsign}: RV SID comms handed off, starting {Delay}s delay before vectoring to route"
+    )]
+    internal static partial void InitialClimbRVSIDCommsHandedOff(this ILogger logger, string callsign, double delay);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[InitialClimb] {Callsign}: RV SID vectored to first fix after {Elapsed:F1}s post-handoff")]
+    internal static partial void InitialClimbRVSIDVectoredToFirst(this ILogger logger, string callsign, double elapsed);
 }

@@ -177,15 +177,7 @@ public sealed class TeardropReentryPhase : Phase
             ctx.Targets.TargetSpeed = PatternCompression.DownwindSpeed(Waypoints, ctx.AircraftType, ctx.Category);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TeardropReentry] {Callsign}: descending to TPA via outbound+45° (cat={Cat}, leadIn={Lead:F2}nm)",
-                ctx.Aircraft.Callsign,
-                ctx.Category,
-                leadInNm
-            );
-        }
+        Log.TeardropReentryDescendingToTPAViaOutbound(ctx.Aircraft.Callsign, ctx.Category, leadInNm);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -265,10 +257,7 @@ public sealed class TeardropReentryPhase : Phase
             downwind.RejoinTrack = true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TeardropReentry] {Callsign}: past abeam after the boundary hold, teardrop complete", ctx.Aircraft.Callsign);
-        }
+        Log.TeardropReentryPastAbeamAfterTheBoundary(ctx.Aircraft.Callsign);
 
         return true;
     }
@@ -334,4 +323,16 @@ public sealed class TeardropReentryPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class TeardropReentryPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TeardropReentry] {Callsign}: descending to TPA via outbound+45° (cat={Cat}, leadIn={Lead:F2}nm)"
+    )]
+    internal static partial void TeardropReentryDescendingToTPAViaOutbound(this ILogger logger, string callsign, AircraftCategory cat, double lead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TeardropReentry] {Callsign}: past abeam after the boundary hold, teardrop complete")]
+    internal static partial void TeardropReentryPastAbeamAfterTheBoundary(this ILogger logger, string callsign);
 }

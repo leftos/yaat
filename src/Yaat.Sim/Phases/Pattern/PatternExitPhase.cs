@@ -58,10 +58,7 @@ public sealed class PatternExitPhase : Phase
         ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         ctx.Targets.TargetSpeed = null;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[PatternExit] {Callsign}: departing on hdg={Hdg:F0}, climbTo={Alt}ft", ctx.Aircraft.Callsign, ExitHeading.Degrees, climbTo);
-        }
+        Log.PatternExitDepartingOnHdgClimbToFt(ctx.Aircraft.Callsign, ExitHeading.Degrees, climbTo);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -71,10 +68,7 @@ public sealed class PatternExitPhase : Phase
         bool established = ctx.Aircraft.TrueHeading.AbsAngleTo(ExitHeading) < HeadingToleranceDeg;
         if (established)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[PatternExit] {Callsign}: established on exit heading, departing the pattern", ctx.Aircraft.Callsign);
-            }
+            Log.PatternExitEstablishedOnExitHeadingDeparting(ctx.Aircraft.Callsign);
         }
 
         return established;
@@ -122,4 +116,13 @@ public sealed class PatternExitPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class PatternExitPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternExit] {Callsign}: departing on hdg={Hdg:F0}, climbTo={Alt}ft")]
+    internal static partial void PatternExitDepartingOnHdgClimbToFt(this ILogger logger, string callsign, double hdg, int alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PatternExit] {Callsign}: established on exit heading, departing the pattern")]
+    internal static partial void PatternExitEstablishedOnExitHeadingDeparting(this ILogger logger, string callsign);
 }

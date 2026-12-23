@@ -94,13 +94,7 @@ public sealed class MakeTurnPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[MakeTurn] {Callsign}: started {Dir}{Deg}° from hdg {Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                Direction == TurnDirection.Left ? "L" : "R",
-                TargetDegrees,
-                _startHeading.Degrees
-            );
+            Log.MakeTurnStartedFromHdg(ctx.Aircraft.Callsign, Direction == TurnDirection.Left ? "L" : "R", TargetDegrees, _startHeading.Degrees);
         }
     }
 
@@ -143,7 +137,7 @@ public sealed class MakeTurnPhase : Phase
         bool complete = _cumulativeTurn >= TargetDegrees - CompletionToleranceDeg;
         if (complete && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[MakeTurn] {Callsign}: complete, turned {Turn:F0}°", ctx.Aircraft.Callsign, _cumulativeTurn);
+            Log.MakeTurnCompleteTurned(ctx.Aircraft.Callsign, _cumulativeTurn);
         }
 
         return complete;
@@ -196,4 +190,13 @@ public sealed class MakeTurnPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class MakeTurnPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[MakeTurn] {Callsign}: started {Dir}{Deg}° from hdg {Hdg:F0}")]
+    internal static partial void MakeTurnStartedFromHdg(this ILogger logger, string callsign, string dir, double deg, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[MakeTurn] {Callsign}: complete, turned {Turn:F0}°")]
+    internal static partial void MakeTurnCompleteTurned(this ILogger logger, string callsign, double turn);
 }

@@ -120,15 +120,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
         // Decelerate to zero — the approach speed floor/ceiling and the 5nm-final gate ceiling went with the assignment.
         ctx.Targets.TargetSpeed = 0;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[StopAndGo] {Callsign}: started, pause={Pause:F1}s, rwyHdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                _pauseDuration,
-                _runwayHeading.Degrees
-            );
-        }
+        Log.StopAndGoStartedPauseSRwyHdg(ctx.Aircraft.Callsign, _pauseDuration, _runwayHeading.Degrees);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -148,10 +140,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
                 _stopped = true;
                 ctx.Aircraft.IndicatedAirspeed = 0;
                 ctx.Targets.TargetSpeed = 0;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[StopAndGo] {Callsign}: full stop, pausing {Pause:F1}s", ctx.Aircraft.Callsign, _pauseDuration);
-                }
+                Log.StopAndGoFullStopPausingS(ctx.Aircraft.Callsign, _pauseDuration);
             }
             return false;
         }
@@ -162,10 +151,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (_pauseElapsed >= _pauseDuration || _goTriggered)
             {
                 _reaccelerating = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[StopAndGo] {Callsign}: pause complete, reaccelerating", ctx.Aircraft.Callsign);
-                }
+                Log.StopAndGoPauseCompleteReaccelerating(ctx.Aircraft.Callsign);
             }
             return false;
         }
@@ -189,10 +175,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             {
                 _airborne = true;
                 GroundFrame.LeaveGround(ctx.Aircraft, vr);
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[StopAndGo] {Callsign}: airborne at Vr={Vr:F0}kts", ctx.Aircraft.Callsign, vr);
-                }
+                Log.StopAndGoAirborneAtVrKts(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
                 double climbSpeed = AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category);
@@ -230,4 +213,19 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
     internal void TriggerGo() => _goTriggered = true;
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class StopAndGoPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[StopAndGo] {Callsign}: started, pause={Pause:F1}s, rwyHdg={Hdg:F0}")]
+    internal static partial void StopAndGoStartedPauseSRwyHdg(this ILogger logger, string callsign, double pause, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[StopAndGo] {Callsign}: full stop, pausing {Pause:F1}s")]
+    internal static partial void StopAndGoFullStopPausingS(this ILogger logger, string callsign, double pause);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[StopAndGo] {Callsign}: pause complete, reaccelerating")]
+    internal static partial void StopAndGoPauseCompleteReaccelerating(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[StopAndGo] {Callsign}: airborne at Vr={Vr:F0}kts")]
+    internal static partial void StopAndGoAirborneAtVrKts(this ILogger logger, string callsign, double vr);
 }

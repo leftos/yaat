@@ -401,10 +401,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
             ctx.Targets.DesiredVerticalRate = null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[VfrFollow] {Callsign}: following {Target}", ctx.Aircraft.Callsign, TargetCallsign);
-        }
+        Log.VfrFollowFollowing(ctx.Aircraft.Callsign, TargetCallsign);
     }
 
     /// <summary>Gives back the break-off bank's turn rate however the phase ends (<see cref="RestoreBreakOffTurnRate"/>).</summary>
@@ -539,15 +536,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
         )
         {
             _climbOutGate = null;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[VfrFollow] {Callsign}: past the departure end at {Alt:F0}ft, steering for {Target}",
-                    ctx.Aircraft.Callsign,
-                    ctx.Aircraft.Altitude,
-                    TargetCallsign
-                );
-            }
+            Log.VfrFollowPastTheDepartureEndAt(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, TargetCallsign);
             return false;
         }
 
@@ -717,17 +706,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
         AircraftState aircraft = ctx.Aircraft;
         string runwayDisplay = RunwayIdentifier.ToDisplayDesignator(patternReturn.Runway.Designator);
         string side = patternReturn.Direction == PatternDirection.Right ? "right" : "left";
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: follow of {Lead} ended, re-entering {Side} traffic runway {Rwy} by the {Leg}",
-                aircraft.Callsign,
-                TargetCallsign,
-                side,
-                runwayDisplay,
-                leg
-            );
-        }
+        Log.VfrFollowFollowOfEndedReEntering(aircraft.Callsign, TargetCallsign, side, runwayDisplay, leg);
         if (!leadChangedRunway)
         {
             aircraft.PendingWarnings.Add($"{aircraft.Callsign} follow ended, re-entering {side} traffic runway {runwayDisplay}");
@@ -743,13 +722,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
         List<Phase> legs = BuildFinalJoinLegs(ctx, circuit.Runway, circuit.Direction);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: follow of {Lead} ended on the {Rwy} final, joining it ({Dir})",
-                ctx.Aircraft.Callsign,
-                TargetCallsign,
-                circuit.Runway.Designator,
-                circuit.Direction
-            );
+            Log.VfrFollowFollowOfEndedOnThe(ctx.Aircraft.Callsign, TargetCallsign, circuit.Runway.Designator, circuit.Direction);
         }
         InstallJoinedCircuit(ctx, circuit.Runway, circuit.Direction, legs, keepFollowing: false);
     }
@@ -803,13 +776,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
 
         phases.AssignedRunway = previousRunway;
         string runwayDisplay = RunwayIdentifier.ToDisplayDesignator(patternReturn.Runway.Designator);
-        Log.LogWarning(
-            "[VfrFollow] {Callsign}: follow of {Lead} ended but re-entering runway {Rwy} failed: {Reason}",
-            aircraft.Callsign,
-            TargetCallsign,
-            runwayDisplay,
-            entry.Message
-        );
+        Log.VfrFollowFollowOfEndedButRe(aircraft.Callsign, TargetCallsign, runwayDisplay, entry.Message);
         aircraft.PendingWarnings.Add($"{aircraft.Callsign} follow ended, unable to re-enter the pattern for runway {runwayDisplay}: {entry.Message}");
         return false;
     }
@@ -1122,11 +1089,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
             || (dto.LateralOffsetDirection is not { } direction)
         )
         {
-            Log.LogWarning(
-                "[VfrFollow] climb-out gate snapshot has an offset of {TargetNm} nm but lacks {Missing}; restoring no offset",
-                targetNm,
-                MissingOffsetFields(dto)
-            );
+            Log.VfrFollowClimbOutGateSnapshotHas(targetNm, MissingOffsetFields(dto));
             return null;
         }
 
@@ -1295,3 +1258,40 @@ internal readonly record struct FinalFramePosition(double AlongNm, double Patter
 
 /// <summary>An open parallel-hold stall window (<see cref="VfrFollowPhase.AdvanceParallelHoldWindow"/>): the gap it opened at and its age.</summary>
 internal readonly record struct ParallelHoldWindow(double StartGapNm, double Seconds);
+
+internal static partial class VfrFollowPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: following {Target}")]
+    internal static partial void VfrFollowFollowing(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: past the departure end at {Alt:F0}ft, steering for {Target}")]
+    internal static partial void VfrFollowPastTheDepartureEndAt(this ILogger logger, string callsign, double alt, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: follow of {Lead} ended, re-entering {Side} traffic runway {Rwy} by the {Leg}"
+    )]
+    internal static partial void VfrFollowFollowOfEndedReEntering(
+        this ILogger logger,
+        string callsign,
+        string lead,
+        string side,
+        string rwy,
+        PatternEntryLeg leg
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: follow of {Lead} ended on the {Rwy} final, joining it ({Dir})")]
+    internal static partial void VfrFollowFollowOfEndedOnThe(this ILogger logger, string callsign, string lead, string rwy, PatternDirection dir);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[VfrFollow] {Callsign}: follow of {Lead} ended but re-entering runway {Rwy} failed: {Reason}"
+    )]
+    internal static partial void VfrFollowFollowOfEndedButRe(this ILogger logger, string callsign, string lead, string rwy, string? reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[VfrFollow] climb-out gate snapshot has an offset of {TargetNm} nm but lacks {Missing}; restoring no offset"
+    )]
+    internal static partial void VfrFollowClimbOutGateSnapshotHas(this ILogger logger, double targetNm, string missing);
+}

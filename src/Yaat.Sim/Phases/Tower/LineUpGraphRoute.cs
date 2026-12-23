@@ -165,15 +165,7 @@ public static class LineUpGraphRoute
         double startAlongFt = AlongNoseFt(acPos, acHeading, start, GeoMath.DistanceNm(acPos, start.Position) * GeoMath.FeetPerNm);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[LineUpGraphRoute] onto {Rwy}: start node {Start} ({Along:F1}ft ahead), junction {Junction}, centerline {Center}, {Segs} segments",
-                runway.Designator,
-                start.Id,
-                startAlongFt,
-                junction.Id,
-                centerlineNode.Id,
-                route.Segments.Count
-            );
+            Log.LineUpGraphRouteOntoStartNodeFtAhead(runway.Designator, start.Id, startAlongFt, junction.Id, centerlineNode.Id, route.Segments.Count);
         }
 
         return new LineUpArcFollowPlan
@@ -458,4 +450,21 @@ public static class LineUpGraphRoute
 
         return null;
     }
+}
+
+internal static partial class LineUpGraphRouteLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LineUpGraphRoute] onto {Rwy}: start node {Start} ({Along:F1}ft ahead), junction {Junction}, centerline {Center}, {Segs} segments"
+    )]
+    internal static partial void LineUpGraphRouteOntoStartNodeFtAhead(
+        this ILogger logger,
+        string rwy,
+        int start,
+        double along,
+        int junction,
+        int center,
+        int segs
+    );
 }

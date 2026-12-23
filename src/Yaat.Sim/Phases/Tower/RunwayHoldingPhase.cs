@@ -46,10 +46,7 @@ public sealed class RunwayHoldingPhase(string crossingRunwayId) : Phase
         ctx.Targets.TargetSpeed = 0;
         ctx.Targets.TargetTrueHeading = null;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[LAHSO] {Callsign}: holding short of runway {CrossRwy}", ctx.Aircraft.Callsign, _crossingRunwayId);
-        }
+        Log.LAHSOHoldingShortOfRunway(ctx.Aircraft.Callsign, _crossingRunwayId);
 
         Pilot.PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
@@ -69,10 +66,7 @@ public sealed class RunwayHoldingPhase(string crossingRunwayId) : Phase
         {
             if (req.IsSatisfied)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[LAHSO] {Callsign}: cleared past runway {CrossRwy}", ctx.Aircraft.Callsign, _crossingRunwayId);
-                }
+                Log.LAHSOClearedPastRunway(ctx.Aircraft.Callsign, _crossingRunwayId);
                 return true;
             }
         }
@@ -105,4 +99,13 @@ public sealed class RunwayHoldingPhase(string crossingRunwayId) : Phase
         $"holding short of runway {RunwayIdentifier.ToDisplayDesignator(_crossingRunwayId)} after a LAHSO landing";
 
     protected override List<ClearanceRequirement> CreateRequirements() => [new ClearanceRequirement { Type = ClearanceType.RunwayCrossing }];
+}
+
+internal static partial class RunwayHoldingPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LAHSO] {Callsign}: holding short of runway {CrossRwy}")]
+    internal static partial void LAHSOHoldingShortOfRunway(this ILogger logger, string callsign, string crossRwy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LAHSO] {Callsign}: cleared past runway {CrossRwy}")]
+    internal static partial void LAHSOClearedPastRunway(this ILogger logger, string callsign, string crossRwy);
 }

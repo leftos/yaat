@@ -24,11 +24,17 @@ internal static class GuardAnalyzer
         return verdict == "dropped" ? guard : null;
     }
 
-    /// <summary>The exception argument and the placeholder arguments: everything but the constant message.</summary>
-    public static IEnumerable<int> ArgumentIndexes(LogSite site) =>
-        site.Exception is null
-            ? site.Arguments.Select(a => a.ArgumentIndex)
-            : site.Arguments.Select(a => a.ArgumentIndex).Prepend(site.Exception.ArgumentIndex);
+    /// <summary>The level argument, the exception argument and the placeholder arguments: everything but the constant message.</summary>
+    public static IEnumerable<int> ArgumentIndexes(LogSite site)
+    {
+        IEnumerable<int> indexes = site.Arguments.Select(a => a.ArgumentIndex);
+        if (site.Exception is not null)
+        {
+            indexes = indexes.Prepend(site.Exception.ArgumentIndex);
+        }
+
+        return site.LevelArgumentIndex is int level ? indexes.Prepend(level) : indexes;
+    }
 
     private static string? KeptReason(LogSite site, IfStatementSyntax guard, SemanticModel model)
     {

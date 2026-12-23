@@ -9,8 +9,14 @@ internal sealed record ArgumentType(string Text, ITypeSymbol Type, bool MaybeNul
 /// <summary>The parameter type a placeholder argument gets: the argument expression's own type, as it reads at the generated class.</summary>
 internal static class ArgumentTypes
 {
-    private static readonly SymbolDisplayFormat Format = SymbolDisplayFormat.MinimallyQualifiedFormat.AddMiscellaneousOptions(
-        SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
+    // Containing types kept: a nested type (GroundStopBraking.StopBraking) is not in scope by its bare name at the generated class.
+    internal static readonly SymbolDisplayFormat Format = new(
+        globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Omitted,
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypes,
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
+            | SymbolDisplayMiscellaneousOptions.UseSpecialTypes
+            | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
     );
 
     public static ArgumentType? Describe(ExpressionSyntax expression, SemanticModel model, int position, out string? problem)

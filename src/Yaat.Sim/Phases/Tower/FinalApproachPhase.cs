@@ -660,23 +660,18 @@ public sealed class FinalApproachPhase : Phase
     {
         double configSpeed = fas * ConfigSpeedMultiplier;
         double startXte = GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, new LatLon(_anchorLat, _anchorLon), _finalApproachCourse);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FinalApproach] {Callsign}: started, fac={Fac:F0} (rwy {Rwy:F0}), dist={Dist:F1}nm, alt={Alt:F0}ft, apchSpd={Spd:F0}kts, "
-                    + "configSpd={Cfg:F0}kts, configSet={CfgSet}, fasSet={FasSet}, xte={Xte:F3}nm",
-                ctx.Aircraft.Callsign,
-                _finalApproachCourse.Degrees,
-                _runwayHeading.Degrees,
-                startDist,
-                ctx.Aircraft.Altitude,
-                fas,
-                configSpeed,
-                _configSet,
-                _fasSet,
-                startXte
-            );
-        }
+        Log.FinalApproachStartedFacRwyDistNm(
+            ctx.Aircraft.Callsign,
+            _finalApproachCourse.Degrees,
+            _runwayHeading.Degrees,
+            startDist,
+            ctx.Aircraft.Altitude,
+            fas,
+            configSpeed,
+            _configSet,
+            _fasSet,
+            startXte
+        );
     }
 
     /// <summary>
@@ -905,16 +900,7 @@ public sealed class FinalApproachPhase : Phase
                 _fasSet = true;
                 _configSet = true;
                 _flapSet = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[FinalApproach] {Callsign}: slowing to FAS {Fas:F0}kts at {Dist:F1}nm (trigger={Trigger:F2}nm)",
-                        ctx.Aircraft.Callsign,
-                        fas,
-                        distNm,
-                        fasTrigger
-                    );
-                }
+                Log.FinalApproachSlowingToFASKtsAt(ctx.Aircraft.Callsign, fas, distNm, fasTrigger);
             }
             else if (!_configSet)
             {
@@ -933,14 +919,7 @@ public sealed class FinalApproachPhase : Phase
         {
             _goAroundTriggered = true;
             string lead = ctx.Aircraft.Approach.FollowingCallsign!;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FinalApproach] {Callsign}: breaking off follow on {Lead}, going around (unable to maintain separation)",
-                    ctx.Aircraft.Callsign,
-                    lead
-                );
-            }
+            Log.FinalApproachBreakingOffFollowOnGoing(ctx.Aircraft.Callsign, lead);
             AirborneFollowHelper.ClearFollowState(ctx.Aircraft);
             TriggerGoAround(ctx, "unable to maintain separation");
             return false;
@@ -1001,15 +980,7 @@ public sealed class FinalApproachPhase : Phase
                 PilotReportRouting.From(ctx),
                 PilotResponder.BuildSTurnsForSpacing(ctx.Aircraft, leadCallsign)
             );
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FinalApproach] {Callsign}: S-turn for spacing behind {Lead} at {Dist:F1}nm",
-                    ctx.Aircraft.Callsign,
-                    leadCallsign,
-                    distNm
-                );
-            }
+            Log.FinalApproachSTurnForSpacingBehind(ctx.Aircraft.Callsign, leadCallsign, distNm);
             return true;
         }
 
@@ -1316,17 +1287,7 @@ public sealed class FinalApproachPhase : Phase
             if ((ctx.Aircraft.Altitude <= mapAltitudeFt) && !hasLandingClearance && !forceLanding)
             {
                 _goAroundTriggered = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at minimums: alt {Alt:F0}ft, minimums {MapAlt}ft, "
-                            + "{Dist:F2}nm)",
-                        ctx.Aircraft.Callsign,
-                        ctx.Aircraft.Altitude,
-                        mapAltitudeFt,
-                        distNm
-                    );
-                }
+                Log.FinalApproachGoAroundTriggeredNoLanding(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, mapAltitudeFt, distNm);
                 TriggerGoAround(ctx, "no landing clearance at minimums");
                 return false;
             }
@@ -1373,15 +1334,7 @@ public sealed class FinalApproachPhase : Phase
             if ((aglForClearance <= AutoGoAroundAgl) && !hasLandingClearance && !forceLanding)
             {
                 _goAroundTriggered = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at {Agl:F0}ft AGL, {Dist:F2}nm)",
-                        ctx.Aircraft.Callsign,
-                        aglForClearance,
-                        distNm
-                    );
-                }
+                Log.FinalApproachGoAroundTriggeredNoLanding2(ctx.Aircraft.Callsign, aglForClearance, distNm);
                 TriggerGoAround(ctx, "no landing clearance");
                 return false;
             }
@@ -1424,16 +1377,7 @@ public sealed class FinalApproachPhase : Phase
             if (IsTooHighAtMap(ctx, mapAlt))
             {
                 _goAroundTriggered = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[FinalApproach] {Callsign}: go-around triggered (too high at MAP: {Alt:F0}ft, minimums {MapAlt}ft, at {Dist:F2}nm)",
-                        ctx.Aircraft.Callsign,
-                        ctx.Aircraft.Altitude,
-                        mapAlt,
-                        distNm
-                    );
-                }
+                Log.FinalApproachGoAroundTriggeredTooHigh(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, mapAlt, distNm);
                 TriggerGoAround(ctx, "too high at missed approach point");
                 return false;
             }
@@ -1457,13 +1401,7 @@ public sealed class FinalApproachPhase : Phase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FinalApproach] {Callsign}: crossing threshold, dist={Dist:F3}nm, agl={Agl:F0}ft, gs={Gs:F0}kts",
-                    ctx.Aircraft.Callsign,
-                    distNm,
-                    agl,
-                    ctx.Aircraft.GroundSpeed
-                );
+                Log.FinalApproachCrossingThresholdDistNmAgl(ctx.Aircraft.Callsign, distNm, agl, ctx.Aircraft.GroundSpeed);
             }
         }
 
@@ -1518,16 +1456,7 @@ public sealed class FinalApproachPhase : Phase
             ctx.Targets.TargetSpeed = configSpeed;
             _spacingCeilingKts = configSpeed;
             _configSet = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FinalApproach] {Callsign}: slowing to config speed {Cfg:F0}kts at {Dist:F1}nm (trigger={Trigger:F2}nm)",
-                    ctx.Aircraft.Callsign,
-                    configSpeed,
-                    distNm,
-                    configTrigger
-                );
-            }
+            Log.FinalApproachSlowingToConfigSpeedKts(ctx.Aircraft.Callsign, configSpeed, distNm, configTrigger);
         }
     }
 
@@ -1568,15 +1497,7 @@ public sealed class FinalApproachPhase : Phase
             _flapSet = true;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FinalApproach] {Callsign}: slowing to approach-flap speed {Flap:F0}kts at {Dist:F1}nm (gate={Gate:F1}nm, "
-                        + "trigger={Trigger:F2}nm)",
-                    ctx.Aircraft.Callsign,
-                    flapSpeed,
-                    distNm,
-                    flapGate.Value,
-                    flapTrigger
-                );
+                Log.FinalApproachSlowingToApproachFlapSpeed(ctx.Aircraft.Callsign, flapSpeed, distNm, flapGate.Value, flapTrigger);
             }
         }
     }
@@ -2043,16 +1964,7 @@ public sealed class FinalApproachPhase : Phase
         {
             RpoTerminal = string.Create(CultureInfo.InvariantCulture, $"{said.Terminal.TrimEnd('.')} — {label}, {offsetFt} ft {side} of course."),
         };
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[FinalApproach] {Callsign}: overshoot {Offset} ft {Side} of course past full scale {Threshold:F0} ft: reported",
-                ctx.Aircraft.Callsign,
-                offsetFt,
-                side,
-                thresholdFt
-            );
-        }
+        Log.FinalApproachOvershootFtOfCoursePast(ctx.Aircraft.Callsign, offsetFt, side, thresholdFt);
 
         PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), text);
     }
@@ -2292,13 +2204,7 @@ public sealed class FinalApproachPhase : Phase
         _goAroundTriggered = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[FinalApproach] {Callsign}: go-around triggered (not aligned with {Runway}: {XteFt:F0} ft off centerline at {Dist:F2}nm)",
-                ctx.Aircraft.Callsign,
-                assignedRunway.Designator,
-                xteFt,
-                alongNm
-            );
+            Log.FinalApproachGoAroundTriggeredNotAligned(ctx.Aircraft.Callsign, assignedRunway.Designator, xteFt, alongNm);
         }
         GoAroundHelper.Trigger(ctx, PilotResponder.BuildGoingAroundNotAligned(ctx.Aircraft, assignedRunway.Designator, xteFt));
         return true;
@@ -2346,13 +2252,7 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>Logs at Debug that the glideslope capture was cleared so the aircraft flies its held altitude.</summary>
-    private static void LogGlideslopeCaptureCleared(PhaseContext ctx)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[FinalApproach] {Callsign}: glideslope capture cleared to fly the held altitude", ctx.Aircraft.Callsign);
-        }
-    }
+    private static void LogGlideslopeCaptureCleared(PhaseContext ctx) => Log.FinalApproachGlideslopeCaptureClearedToFly(ctx.Aircraft.Callsign);
 
     private static bool IsLevelAtHeldAltitude(PhaseContext ctx) =>
         (ctx.Targets.AssignedAltitude is not { } heldAltitude) || (Math.Abs(ctx.Aircraft.Altitude - heldAltitude) <= HeldAltitudeLevelToleranceFt);
@@ -2444,4 +2344,113 @@ public sealed class FinalApproachPhase : Phase
     protected override List<ClearanceRequirement> CreateRequirements() =>
         // No per-phase requirements — clearance is tracked at PhaseList level
         [];
+}
+
+internal static partial class FinalApproachPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: started, fac={Fac:F0} (rwy {Rwy:F0}), dist={Dist:F1}nm, alt={Alt:F0}ft, apchSpd={Spd:F0}kts, "
+            + "configSpd={Cfg:F0}kts, configSet={CfgSet}, fasSet={FasSet}, xte={Xte:F3}nm"
+    )]
+    internal static partial void FinalApproachStartedFacRwyDistNm(
+        this ILogger logger,
+        string callsign,
+        double fac,
+        double rwy,
+        double dist,
+        double alt,
+        double spd,
+        double cfg,
+        bool cfgSet,
+        bool fasSet,
+        double xte
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: slowing to FAS {Fas:F0}kts at {Dist:F1}nm (trigger={Trigger:F2}nm)"
+    )]
+    internal static partial void FinalApproachSlowingToFASKtsAt(this ILogger logger, string callsign, double fas, double dist, double trigger);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: breaking off follow on {Lead}, going around (unable to maintain separation)"
+    )]
+    internal static partial void FinalApproachBreakingOffFollowOnGoing(this ILogger logger, string callsign, string lead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FinalApproach] {Callsign}: S-turn for spacing behind {Lead} at {Dist:F1}nm")]
+    internal static partial void FinalApproachSTurnForSpacingBehind(this ILogger logger, string callsign, string lead, double dist);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at minimums: alt {Alt:F0}ft, minimums {MapAlt}ft, "
+            + "{Dist:F2}nm)"
+    )]
+    internal static partial void FinalApproachGoAroundTriggeredNoLanding(this ILogger logger, string callsign, double alt, int mapAlt, double dist);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: go-around triggered (no landing clearance at {Agl:F0}ft AGL, {Dist:F2}nm)"
+    )]
+    internal static partial void FinalApproachGoAroundTriggeredNoLanding2(this ILogger logger, string callsign, double agl, double dist);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: go-around triggered (too high at MAP: {Alt:F0}ft, minimums {MapAlt}ft, at {Dist:F2}nm)"
+    )]
+    internal static partial void FinalApproachGoAroundTriggeredTooHigh(this ILogger logger, string callsign, double alt, int mapAlt, double dist);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: crossing threshold, dist={Dist:F3}nm, agl={Agl:F0}ft, gs={Gs:F0}kts"
+    )]
+    internal static partial void FinalApproachCrossingThresholdDistNmAgl(this ILogger logger, string callsign, double dist, double agl, double gs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: slowing to config speed {Cfg:F0}kts at {Dist:F1}nm (trigger={Trigger:F2}nm)"
+    )]
+    internal static partial void FinalApproachSlowingToConfigSpeedKts(this ILogger logger, string callsign, double cfg, double dist, double trigger);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: slowing to approach-flap speed {Flap:F0}kts at {Dist:F1}nm (gate={Gate:F1}nm, "
+            + "trigger={Trigger:F2}nm)"
+    )]
+    internal static partial void FinalApproachSlowingToApproachFlapSpeed(
+        this ILogger logger,
+        string callsign,
+        double flap,
+        double dist,
+        double gate,
+        double trigger
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[FinalApproach] {Callsign}: overshoot {Offset} ft {Side} of course past full scale {Threshold:F0} ft: reported"
+    )]
+    internal static partial void FinalApproachOvershootFtOfCoursePast(
+        this ILogger logger,
+        string callsign,
+        int offset,
+        string side,
+        double threshold
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FinalApproach] {Callsign}: go-around triggered (not aligned with {Runway}: {XteFt:F0} ft off centerline at {Dist:F2}nm)"
+    )]
+    internal static partial void FinalApproachGoAroundTriggeredNotAligned(
+        this ILogger logger,
+        string callsign,
+        string runway,
+        double xteFt,
+        double dist
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FinalApproach] {Callsign}: glideslope capture cleared to fly the held altitude")]
+    internal static partial void FinalApproachGlideslopeCaptureClearedToFly(this ILogger logger, string callsign);
 }

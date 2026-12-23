@@ -259,31 +259,11 @@ internal static class VcoaClimbSteering
     internal static bool CrossesFix(AircraftState aircraft, ProcedureLeg leg, LatLon fix, double deltaSeconds) =>
         CrossesField(aircraft, leg, fix, null, deltaSeconds);
 
-    internal static void LogLeavingForTheFix(PhaseContext ctx, ProcedureLeg crossing)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: VCOA at {Alt:F0}ft, leaving the orbit for {Fix}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Altitude,
-                crossing.FixName
-            );
-        }
-    }
+    internal static void LogLeavingForTheFix(PhaseContext ctx, ProcedureLeg crossing) =>
+        Log.DepartureProcedureVCOAAtFtLeavingThe(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, crossing.FixName);
 
-    internal static void LogCrossedFix(PhaseContext ctx, ProcedureLeg crossing)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: VCOA crossed {Fix} at {Alt:F0}ft",
-                ctx.Aircraft.Callsign,
-                crossing.FixName,
-                ctx.Aircraft.Altitude
-            );
-        }
-    }
+    internal static void LogCrossedFix(PhaseContext ctx, ProcedureLeg crossing) =>
+        Log.DepartureProcedureVCOACrossedAtFt(ctx.Aircraft.Callsign, crossing.FixName, ctx.Aircraft.Altitude);
 
     internal static void LogClimbStart(PhaseContext ctx, string airport, ProcedureLeg leg, double radiusNm)
     {
@@ -291,30 +271,12 @@ internal static class VcoaClimbSteering
         {
             string fit =
                 (VcoaOrbitFit.CeilingKias(ctx, leg) is { } kias) ? string.Create(CultureInfo.InvariantCulture, $", fit ceiling {kias} KIAS") : "";
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: VCOA climb over {Airport}, {Dir} turns, radius {R:F1}nm, to {Alt:F0}ft{Fit}",
-                ctx.Aircraft.Callsign,
-                airport,
-                leg.Turn,
-                radiusNm,
-                leg.TargetAltitudeFt,
-                fit
-            );
+            Log.DepartureProcedureVCOAClimbOverTurnsRadius(ctx.Aircraft.Callsign, airport, leg.Turn, radiusNm, leg.TargetAltitudeFt, fit);
         }
     }
 
-    internal static void LogCrossing(PhaseContext ctx, string airport)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: VCOA at {Alt:F0}ft, crossing {Airport}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Altitude,
-                airport
-            );
-        }
-    }
+    internal static void LogCrossing(PhaseContext ctx, string airport) =>
+        Log.DepartureProcedureVCOAAtFtCrossing(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude, airport);
 
     /// <summary>
     /// Whether the aircraft is lined up to cross <paramref name="fix"/> on <paramref name="courseTrue"/>: the bearing to the fix within
@@ -422,4 +384,30 @@ internal static class VcoaClimbSteering
     private static double Side(TurnDirection turn) => (turn == TurnDirection.Right) ? 90.0 : -90.0;
 
     private static double Normalize(double degrees) => ((degrees % 360.0) + 360.0) % 360.0;
+}
+
+internal static partial class VcoaClimbSteeringLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DepartureProcedure] {Callsign}: VCOA at {Alt:F0}ft, leaving the orbit for {Fix}")]
+    internal static partial void DepartureProcedureVCOAAtFtLeavingThe(this ILogger logger, string callsign, double alt, string? fix);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DepartureProcedure] {Callsign}: VCOA crossed {Fix} at {Alt:F0}ft")]
+    internal static partial void DepartureProcedureVCOACrossedAtFt(this ILogger logger, string callsign, string? fix, double alt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: VCOA climb over {Airport}, {Dir} turns, radius {R:F1}nm, to {Alt:F0}ft{Fit}"
+    )]
+    internal static partial void DepartureProcedureVCOAClimbOverTurnsRadius(
+        this ILogger logger,
+        string callsign,
+        string airport,
+        TurnDirection? dir,
+        double r,
+        double? alt,
+        string fit
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DepartureProcedure] {Callsign}: VCOA at {Alt:F0}ft, crossing {Airport}")]
+    internal static partial void DepartureProcedureVCOAAtFtCrossing(this ILogger logger, string callsign, double alt, string airport);
 }

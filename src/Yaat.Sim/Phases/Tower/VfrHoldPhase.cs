@@ -139,7 +139,7 @@ public sealed class VfrHoldPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[VfrHold] {Callsign}: started, fix={Fix}, orbit={Dir}", callsign, fix, orbit?.ToString() ?? "hover");
+            Log.VfrHoldStartedFixOrbit(callsign, fix, orbit?.ToString() ?? "hover");
         }
     }
 
@@ -148,7 +148,7 @@ public sealed class VfrHoldPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[VfrHold] {Callsign}: started, orbit={Dir}, alt={Alt:F0}ft", callsign, orbit?.ToString() ?? "hover", altitude);
+            Log.VfrHoldStartedOrbitAltFt(callsign, orbit?.ToString() ?? "hover", altitude);
         }
     }
 
@@ -163,10 +163,7 @@ public sealed class VfrHoldPhase : Phase
             {
                 _atFix = true;
                 ctx.Targets.NavigationRoute.Clear();
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[VfrHold] {Callsign}: arrived at {Fix}, holding", ctx.Aircraft.Callsign, FixName);
-                }
+                Log.VfrHoldArrivedAtHolding(ctx.Aircraft.Callsign, FixName);
 
                 if (OrbitDirection is null)
                 {
@@ -236,4 +233,16 @@ public sealed class VfrHoldPhase : Phase
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus) => _speed.Resume(ctx);
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class VfrHoldPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrHold] {Callsign}: started, fix={Fix}, orbit={Dir}")]
+    internal static partial void VfrHoldStartedFixOrbit(this ILogger logger, string callsign, string fix, string dir);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrHold] {Callsign}: started, orbit={Dir}, alt={Alt:F0}ft")]
+    internal static partial void VfrHoldStartedOrbitAltFt(this ILogger logger, string callsign, string dir, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrHold] {Callsign}: arrived at {Fix}, holding")]
+    internal static partial void VfrHoldArrivedAtHolding(this ILogger logger, string callsign, string fix);
 }

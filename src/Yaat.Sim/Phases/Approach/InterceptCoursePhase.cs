@@ -168,21 +168,11 @@ public sealed class InterceptCoursePhase : Phase
             }
         );
 
-    public override void OnStart(PhaseContext ctx)
-    {
-        // Aircraft continues on its current heading — no target change.
-        // Approach speed set by the phase that follows: FinalApproachPhase, or, for a CAPP on a vector with a crossing still
-        // ahead, the approach navigation to those fixes.
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[InterceptCourse] {Callsign}: started, hdg={Hdg:F0}, course={Crs:F0}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.TrueHeading.Degrees,
-                FinalApproachCourse.Degrees
-            );
-        }
-    }
+    // Aircraft continues on its current heading — no target change.
+    // Approach speed set by the phase that follows: FinalApproachPhase, or, for a CAPP on a vector with a crossing still
+    // ahead, the approach navigation to those fixes.
+    public override void OnStart(PhaseContext ctx) =>
+        Log.InterceptCourseStartedHdgCourse(ctx.Aircraft.Callsign, ctx.Aircraft.TrueHeading.Degrees, FinalApproachCourse.Degrees);
 
     public override bool OnTick(PhaseContext ctx)
     {
@@ -248,8 +238,7 @@ public sealed class InterceptCoursePhase : Phase
             _approachSpeedSet = true;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[InterceptCourse] {Callsign}: {Action} {Spd:F0}kts (1.3×FAS {Anticipation:F0}, IAS {Ias:F0}, crossTrack={XT:F1}nm)",
+                Log.InterceptCourseKts13FASIAS(
                     ctx.Aircraft.Callsign,
                     interceptSpeed < ctx.Aircraft.IndicatedAirspeed ? "slowing to" : "holding",
                     interceptSpeed,
@@ -331,19 +320,14 @@ public sealed class InterceptCoursePhase : Phase
                 string runwayDiffText = AlignedRunwayNumberHeading(ctx) is { } rwyMag
                     ? $"{ctx.Aircraft.MagneticHeading.AbsAngleTo(rwyMag):F1}°"
                     : "n/a";
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(
-                        "[InterceptCourse] {Callsign}: bust-through detected — hdgDiff={HD:F1}° (fac={FacDiff:F1}°, rwy={RwyDiff}), "
-                            + "crossTrack flipped {Prev:F3}→{Now:F3}",
-                        ctx.Aircraft.Callsign,
-                        effectiveDiff,
-                        headingDiff,
-                        runwayDiffText,
-                        prev,
-                        signedCrossTrack
-                    );
-                }
+                Log.InterceptCourseBustThroughDetectedHdgDiffFac(
+                    ctx.Aircraft.Callsign,
+                    effectiveDiff,
+                    headingDiff,
+                    runwayDiffText,
+                    prev,
+                    signedCrossTrack
+                );
                 HandleBustThrough(ctx);
                 return true;
             }
@@ -354,14 +338,7 @@ public sealed class InterceptCoursePhase : Phase
         // Safety timeout
         if (ElapsedSeconds >= TimeoutSeconds)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[InterceptCourse] {Callsign}: timeout after {Elapsed:F0}s — never captured course",
-                    ctx.Aircraft.Callsign,
-                    ElapsedSeconds
-                );
-            }
+            Log.InterceptCourseTimeoutAfterSNeverCaptured(ctx.Aircraft.Callsign, ElapsedSeconds);
             HandleInterceptTimeout(ctx);
             return true;
         }
@@ -489,30 +466,11 @@ public sealed class InterceptCoursePhase : Phase
         double gateDeg = InterceptAngleLimits.BeyondGateAngleForCategory(ctx.Category);
         if ((ForcedIntercept || RelaxedJoin) && headingDiff > gateDeg)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[InterceptCourse] {Callsign}: forced capture ({Reason}) — hdgDiff={HD:F1}° > {Gate:F0}°, expect lateral overshoot "
-                        + "and S-turn recovery",
-                    ctx.Aircraft.Callsign,
-                    reason,
-                    headingDiff,
-                    gateDeg
-                );
-            }
+            Log.InterceptCourseForcedCaptureHdgDiffExpectLateral(ctx.Aircraft.Callsign, reason, headingDiff, gateDeg);
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[InterceptCourse] {Callsign}: captured ({Reason}) — hdgDiff={HD:F1}°, crossTrack={XT:F3}nm",
-                    ctx.Aircraft.Callsign,
-                    reason,
-                    headingDiff,
-                    crossTrack
-                );
-            }
+            Log.InterceptCourseCapturedHdgDiffCrossTrackNm(ctx.Aircraft.Callsign, reason, headingDiff, crossTrack);
         }
         return true;
     }
@@ -555,11 +513,7 @@ public sealed class InterceptCoursePhase : Phase
             && Log.IsEnabled(LogLevel.Debug)
         )
         {
-            Log.LogDebug(
-                "[InterceptCourse] {Callsign}: no glideslope intercept altitude for {Approach}; the intercept's below side is not graded",
-                ctx.Aircraft.Callsign,
-                clearance.ApproachId
-            );
+            Log.InterceptCourseNoGlideslopeInterceptAltitudeFor(ctx.Aircraft.Callsign, clearance.ApproachId);
         }
     }
 
@@ -776,4 +730,70 @@ public sealed class InterceptCoursePhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class InterceptCoursePhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[InterceptCourse] {Callsign}: started, hdg={Hdg:F0}, course={Crs:F0}")]
+    internal static partial void InterceptCourseStartedHdgCourse(this ILogger logger, string callsign, double hdg, double crs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[InterceptCourse] {Callsign}: {Action} {Spd:F0}kts (1.3×FAS {Anticipation:F0}, IAS {Ias:F0}, crossTrack={XT:F1}nm)"
+    )]
+    internal static partial void InterceptCourseKts13FASIAS(
+        this ILogger logger,
+        string callsign,
+        string action,
+        double spd,
+        double anticipation,
+        double ias,
+        double xT
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[InterceptCourse] {Callsign}: bust-through detected — hdgDiff={HD:F1}° (fac={FacDiff:F1}°, rwy={RwyDiff}), "
+            + "crossTrack flipped {Prev:F3}→{Now:F3}"
+    )]
+    internal static partial void InterceptCourseBustThroughDetectedHdgDiffFac(
+        this ILogger logger,
+        string callsign,
+        double hD,
+        double facDiff,
+        string rwyDiff,
+        double prev,
+        double now
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[InterceptCourse] {Callsign}: timeout after {Elapsed:F0}s — never captured course")]
+    internal static partial void InterceptCourseTimeoutAfterSNeverCaptured(this ILogger logger, string callsign, double elapsed);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[InterceptCourse] {Callsign}: forced capture ({Reason}) — hdgDiff={HD:F1}° > {Gate:F0}°, expect lateral overshoot "
+            + "and S-turn recovery"
+    )]
+    internal static partial void InterceptCourseForcedCaptureHdgDiffExpectLateral(
+        this ILogger logger,
+        string callsign,
+        string reason,
+        double hD,
+        double gate
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[InterceptCourse] {Callsign}: captured ({Reason}) — hdgDiff={HD:F1}°, crossTrack={XT:F3}nm")]
+    internal static partial void InterceptCourseCapturedHdgDiffCrossTrackNm(
+        this ILogger logger,
+        string callsign,
+        string reason,
+        double hD,
+        double xT
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[InterceptCourse] {Callsign}: no glideslope intercept altitude for {Approach}; the intercept's below side is not graded"
+    )]
+    internal static partial void InterceptCourseNoGlideslopeInterceptAltitudeFor(this ILogger logger, string callsign, string approach);
 }

@@ -39,10 +39,7 @@ internal static class ApproachAltitudeHold
     {
         if (aircraft.Phases?.AssignedRunway is not { } runway)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: no assigned runway to measure the final approach fix from; treated as inside", aircraft.Callsign);
-            }
+            Log.NoAssignedRunwayToMeasureThe(aircraft.Callsign);
             return false;
         }
 
@@ -68,12 +65,7 @@ internal static class ApproachAltitudeHold
         clearance.AltitudeHeldUntilEstablished = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign}: {Altitude} held until established on {Phase}",
-                aircraft.Callsign,
-                aircraft.Targets.AssignedAltitude,
-                phase.Name
-            );
+            Log.HeldUntilEstablishedOn(aircraft.Callsign, aircraft.Targets.AssignedAltitude, phase.Name);
         }
     }
 
@@ -90,10 +82,7 @@ internal static class ApproachAltitudeHold
 
         clearance.AltitudeHeldUntilEstablished = false;
         aircraft.Targets.AssignedAltitude = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: held altitude released ({Reason}); published altitudes resume", aircraft.Callsign, reason);
-        }
+        Log.HeldAltitudeReleasedPublishedAltitudesResume(aircraft.Callsign, reason);
     }
 
     /// <summary>
@@ -113,10 +102,7 @@ internal static class ApproachAltitudeHold
         aircraft.Targets.AssignedAltitude = held;
         aircraft.Targets.TargetAltitude = held;
         clearance.AltitudeHeldUntilEstablished = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix", aircraft.Callsign, held);
-        }
+        Log.ApproachAltitudeHoldHeldUntilTheFix(aircraft.Callsign, held);
     }
 
     /// <summary>
@@ -134,10 +120,7 @@ internal static class ApproachAltitudeHold
         aircraft.Targets.AssignedAltitude = altitudeFt;
         aircraft.Targets.TargetAltitude = altitudeFt;
         clearance.AltitudeHeldUntilEstablished = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until established", aircraft.Callsign, altitudeFt);
-        }
+        Log.ApproachAltitudeHoldHeldUntilEstablished(aircraft.Callsign, altitudeFt);
     }
 
     /// <summary>
@@ -176,10 +159,7 @@ internal static class ApproachAltitudeHold
 
         aircraft.Targets.TargetAltitude = assigned;
         clearance.AltitudeHeldUntilEstablished = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix", aircraft.Callsign, assigned);
-        }
+        Log.ApproachAltitudeHoldHeldUntilTheFix(aircraft.Callsign, assigned);
     }
 
     /// <summary>
@@ -190,4 +170,22 @@ internal static class ApproachAltitudeHold
     /// </summary>
     private static bool AssignedStillGoverns(AircraftState aircraft, double assigned) =>
         (aircraft.Targets.TargetAltitude == assigned) || (aircraft.Altitude >= assigned - AssignedGovernsFt);
+}
+
+internal static partial class ApproachAltitudeHoldLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no assigned runway to measure the final approach fix from; treated as inside")]
+    internal static partial void NoAssignedRunwayToMeasureThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Altitude} held until established on {Phase}")]
+    internal static partial void HeldUntilEstablishedOn(this ILogger logger, string callsign, double? altitude, string phase);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: held altitude released ({Reason}); published altitudes resume")]
+    internal static partial void HeldAltitudeReleasedPublishedAltitudesResume(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachAltitudeHold] {Callsign}: {Altitude} held until the fix")]
+    internal static partial void ApproachAltitudeHoldHeldUntilTheFix(this ILogger logger, string callsign, double altitude);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachAltitudeHold] {Callsign}: {Altitude} held until established")]
+    internal static partial void ApproachAltitudeHoldHeldUntilEstablished(this ILogger logger, string callsign, double altitude);
 }

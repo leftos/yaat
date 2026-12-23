@@ -327,12 +327,7 @@ public sealed partial class DepartureProcedurePhase
     {
         if ((ctx.Aircraft.IndicatedAirspeed > (kts + OvershootLogKts)) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: at {Ias:F0} KIAS entering the {Limit:F0} KIAS obstacle departure speed limit",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.IndicatedAirspeed,
-                kts
-            );
+            Log.DepartureProcedureAtKIASEnteringTheKIAS(ctx.Aircraft.Callsign, ctx.Aircraft.IndicatedAirspeed, kts);
         }
     }
 
@@ -516,4 +511,13 @@ public sealed partial class DepartureProcedurePhase
             );
         }
     }
+}
+
+internal static partial class DepartureProcedurePhaseSpeedLimitLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: at {Ias:F0} KIAS entering the {Limit:F0} KIAS obstacle departure speed limit"
+    )]
+    internal static partial void DepartureProcedureAtKIASEnteringTheKIAS(this ILogger logger, string callsign, double ias, double limit);
 }

@@ -206,12 +206,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         // solo training, and a controller's GA builds a context without the solo flag, so the record alone gates this.
         if (ctx.Aircraft.ReassertBravoCap(targetAlt) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[GoAround] {Callsign}: Class B cap re-asserted at {Cap}ft, go-around target {Alt:F0}ft kept for its release",
-                ctx.Aircraft.Callsign,
-                ctx.Targets.AltitudeCeiling,
-                targetAlt
-            );
+            Log.GoAroundClassBCapReAsserted(ctx.Aircraft.Callsign, ctx.Targets.AltitudeCeiling, targetAlt);
         }
 
         // A go-around off the rollout inherits the ground braking rate LandingPhase writes each tick, which only its
@@ -232,8 +227,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[GoAround] {Callsign}: started, rwyHdg={Hdg:F0}, targetAlt={Alt:F0}ft, assignedHdg={AssHdg}",
+            Log.GoAroundStartedRwyHdgTargetAltFtAssignedHdg(
                 ctx.Aircraft.Callsign,
                 _runwayTrueHeading.Degrees,
                 targetAlt,
@@ -260,12 +254,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             ctx.Targets.TargetTrueHeading = AssignedMagneticHeading.Value.ToTrue(ctx.Aircraft.Declination);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[GoAround] {Callsign}: turning to assigned heading {Hdg} at {Agl:F0}ft AGL",
-                    ctx.Aircraft.Callsign,
-                    AssignedMagneticHeading.Value.Degrees,
-                    agl
-                );
+                Log.GoAroundTurningToAssignedHeadingAt(ctx.Aircraft.Callsign, AssignedMagneticHeading.Value.Degrees, agl);
             }
         }
 
@@ -329,12 +318,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
     /// <summary>Logs at Warning that the go-around has no missed approach point to wait for, so it turns without the gate.</summary>
     private static void LogNoMapPosition(PhaseContext ctx, ApproachClearance? clearance) =>
-        Log.LogWarning(
-            "[GoAround] {Callsign}: no missed approach point position for {Airport} {Approach}; turning without the MAP gate",
-            ctx.Aircraft.Callsign,
-            clearance?.AirportCode,
-            clearance?.ApproachId
-        );
+        Log.GoAroundNoMissedApproachPointPosition(ctx.Aircraft.Callsign, clearance?.AirportCode, clearance?.ApproachId);
 
     /// <summary>
     /// Each tick, steers the course to and past the missed approach point (<see cref="GoAroundCourse"/>) while one is armed
@@ -429,18 +413,8 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         && (ctx.Aircraft.Altitude >= (ceiling - FlightPhysics.AltitudeSnapFt));
 
     /// <summary>Logs at Debug that the go-around reached its target altitude.</summary>
-    private static void LogComplete(PhaseContext ctx, double agl)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[GoAround] {Callsign}: complete at {Agl:F0}ft AGL, IAS={Ias:F0}kts",
-                ctx.Aircraft.Callsign,
-                agl,
-                ctx.Aircraft.IndicatedAirspeed
-            );
-        }
-    }
+    private static void LogComplete(PhaseContext ctx, double agl) =>
+        Log.GoAroundCompleteAtFtAGLIAS(ctx.Aircraft.Callsign, agl, ctx.Aircraft.IndicatedAirspeed);
 
     /// <summary>
     /// Convert an in-progress climb-out into a pattern go-around, as when MLT/MRT is issued after GA.
@@ -472,10 +446,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             ctx.Targets.TurnRateOverride = CategoryPerformance.PatternTurnRate(ctx.Category);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[GoAround] {Callsign}: retargeted as pattern climb-out, targetAlt={Alt}ft", ctx.Aircraft.Callsign, targetAltitude);
-        }
+        Log.GoAroundRetargetedAsPatternClimbOut(ctx.Aircraft.Callsign, targetAltitude);
     }
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
@@ -510,4 +481,37 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             _ => CommandAcceptance.ClearsPhase,
         };
     }
+}
+
+internal static partial class GoAroundPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[GoAround] {Callsign}: Class B cap re-asserted at {Cap}ft, go-around target {Alt:F0}ft kept for its release"
+    )]
+    internal static partial void GoAroundClassBCapReAsserted(this ILogger logger, string callsign, double? cap, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[GoAround] {Callsign}: started, rwyHdg={Hdg:F0}, targetAlt={Alt:F0}ft, assignedHdg={AssHdg}")]
+    internal static partial void GoAroundStartedRwyHdgTargetAltFtAssignedHdg(
+        this ILogger logger,
+        string callsign,
+        double hdg,
+        double alt,
+        string assHdg
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[GoAround] {Callsign}: turning to assigned heading {Hdg} at {Agl:F0}ft AGL")]
+    internal static partial void GoAroundTurningToAssignedHeadingAt(this ILogger logger, string callsign, double hdg, double agl);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[GoAround] {Callsign}: no missed approach point position for {Airport} {Approach}; turning without the MAP gate"
+    )]
+    internal static partial void GoAroundNoMissedApproachPointPosition(this ILogger logger, string callsign, string? airport, string? approach);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[GoAround] {Callsign}: complete at {Agl:F0}ft AGL, IAS={Ias:F0}kts")]
+    internal static partial void GoAroundCompleteAtFtAGLIAS(this ILogger logger, string callsign, double agl, double ias);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[GoAround] {Callsign}: retargeted as pattern climb-out, targetAlt={Alt}ft")]
+    internal static partial void GoAroundRetargetedAsPatternClimbOut(this ILogger logger, string callsign, int alt);
 }

@@ -168,13 +168,7 @@ public sealed class HoldingPatternPhase : Phase
         ctx.Targets.PreferredTurnDirection = turn ?? Direction;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldingPattern] {Callsign}: direct {Fix} from the outbound side, re-entering via {Entry}, turning {Turn}",
-                ctx.Aircraft.Callsign,
-                FixName,
-                _entry,
-                turn ?? Direction
-            );
+            Log.HoldingPatternDirectFromTheOutboundSide(ctx.Aircraft.Callsign, FixName, _entry, turn ?? Direction);
         }
     }
 
@@ -227,8 +221,7 @@ public sealed class HoldingPatternPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldingPattern] {Callsign}: started at {Fix}, inbound={Crs:000}, {Dir}, entry={Entry}, maxCircuits={Max}",
+            Log.HoldingPatternStartedAtInboundEntryMaxCircuits(
                 ctx.Aircraft.Callsign,
                 FixName,
                 InboundCourse,
@@ -341,10 +334,7 @@ public sealed class HoldingPatternPhase : Phase
 
         EnterAtHoldingSpeed(ctx);
         ctx.Targets.NavigationRoute.Clear();
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[HoldingPattern] {Callsign}: at fix, entering via {Entry}", ctx.Aircraft.Callsign, _entry);
-        }
+        Log.HoldingPatternAtFixEnteringVia(ctx.Aircraft.Callsign, _entry);
 
         switch (_entry)
         {
@@ -406,15 +396,7 @@ public sealed class HoldingPatternPhase : Phase
 
         ctx.Targets.NavigationRoute.Clear();
         SequenceFix(ctx.Aircraft);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[HoldingPattern] {Callsign}: reached {Fix} at or above {Alt:F0}ft, no hold",
-                ctx.Aircraft.Callsign,
-                FixName,
-                ClimbToAltitudeFt
-            );
-        }
+        Log.HoldingPatternReachedAtOrAboveFt(ctx.Aircraft.Callsign, FixName, ClimbToAltitudeFt);
 
         return true;
     }
@@ -428,15 +410,7 @@ public sealed class HoldingPatternPhase : Phase
         }
 
         ctx.Targets.NavigationRoute.Clear();
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[HoldingPattern] {Callsign}: crossed {Fix} at {Alt:F0}ft, leaving the hold",
-                ctx.Aircraft.Callsign,
-                FixName,
-                ctx.Aircraft.Altitude
-            );
-        }
+        Log.HoldingPatternCrossedAtFtLeavingThe(ctx.Aircraft.Callsign, FixName, ctx.Aircraft.Altitude);
 
         return true;
     }
@@ -567,10 +541,7 @@ public sealed class HoldingPatternPhase : Phase
         if (FlightPhysics.PassedFixAlongCourse(ctx.Aircraft, new LatLon(FixLat, FixLon), new TrueHeading(InboundCourse)))
         {
             _circuitsCompleted++;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[HoldingPattern] {Callsign}: circuit {N} complete", ctx.Aircraft.Callsign, _circuitsCompleted);
-            }
+            Log.HoldingPatternCircuitComplete(ctx.Aircraft.Callsign, _circuitsCompleted);
 
             if (LeavesAfterCircuit(ctx))
             {
@@ -598,10 +569,7 @@ public sealed class HoldingPatternPhase : Phase
         }
 
         ctx.Targets.NavigationRoute.Clear();
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[HoldingPattern] {Callsign}: max circuits reached, exiting", ctx.Aircraft.Callsign);
-        }
+        Log.HoldingPatternMaxCircuitsReachedExiting(ctx.Aircraft.Callsign);
 
         return true;
     }
@@ -818,15 +786,7 @@ public sealed class HoldingPatternPhase : Phase
 
         _holdingSpeedReductionStarted = true;
         Commands.FlightCommandHandler.EndMachHoldAndSpeedMax(ctx.Aircraft);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[HoldingPattern] {Callsign}: {Minutes:F1} min to {Fix}, reducing to the holding speed",
-                ctx.Aircraft.Callsign,
-                minutesToFix,
-                FixName
-            );
-        }
+        Log.HoldingPatternMinToReducingToThe(ctx.Aircraft.Callsign, minutesToFix, FixName);
 
         return true;
     }
@@ -977,4 +937,51 @@ public sealed class HoldingPatternPhase : Phase
         TurnToInbound,
         Inbound,
     }
+}
+
+internal static partial class HoldingPatternPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldingPattern] {Callsign}: direct {Fix} from the outbound side, re-entering via {Entry}, turning {Turn}"
+    )]
+    internal static partial void HoldingPatternDirectFromTheOutboundSide(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        HoldingEntry entry,
+        TurnDirection turn
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[HoldingPattern] {Callsign}: started at {Fix}, inbound={Crs:000}, {Dir}, entry={Entry}, maxCircuits={Max}"
+    )]
+    internal static partial void HoldingPatternStartedAtInboundEntryMaxCircuits(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        int crs,
+        TurnDirection dir,
+        HoldingEntry entry,
+        string max
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: at fix, entering via {Entry}")]
+    internal static partial void HoldingPatternAtFixEnteringVia(this ILogger logger, string callsign, HoldingEntry entry);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: reached {Fix} at or above {Alt:F0}ft, no hold")]
+    internal static partial void HoldingPatternReachedAtOrAboveFt(this ILogger logger, string callsign, string fix, double? alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: crossed {Fix} at {Alt:F0}ft, leaving the hold")]
+    internal static partial void HoldingPatternCrossedAtFtLeavingThe(this ILogger logger, string callsign, string fix, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: circuit {N} complete")]
+    internal static partial void HoldingPatternCircuitComplete(this ILogger logger, string callsign, int n);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: max circuits reached, exiting")]
+    internal static partial void HoldingPatternMaxCircuitsReachedExiting(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldingPattern] {Callsign}: {Minutes:F1} min to {Fix}, reducing to the holding speed")]
+    internal static partial void HoldingPatternMinToReducingToThe(this ILogger logger, string callsign, double minutes, string fix);
 }

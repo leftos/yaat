@@ -108,18 +108,14 @@ public sealed class ProcedureTurnPhase : Phase
         ctx.Targets.NavigationRoute.Clear();
         ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = FixName, Position = new LatLon(FixLat, FixLon) });
         ClampPtSpeed(ctx);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: navigating to {Fix} (inbound={Crs:000}T, ptOut={Pt:000}T, 180°{Dir}, ≥{Alt}ft)",
-                ctx.Aircraft.Callsign,
-                FixName,
-                InboundCourseDeg,
-                PtOutboundCourseDeg,
-                OneEightyTurnDirection,
-                MinAltitudeFt
-            );
-        }
+        Log.ProcedureTurnNavigatingToInboundTPtOut(
+            ctx.Aircraft.Callsign,
+            FixName,
+            InboundCourseDeg,
+            PtOutboundCourseDeg,
+            OneEightyTurnDirection,
+            MinAltitudeFt
+        );
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -183,15 +179,7 @@ public sealed class ProcedureTurnPhase : Phase
         ctx.Targets.PreferredTurnDirection = null;
         _state = PtState.Outbound;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: at {Fix}, flying outbound heading {Hdg:000}T",
-                ctx.Aircraft.Callsign,
-                FixName,
-                outboundHeading.Degrees
-            );
-        }
+        Log.ProcedureTurnAtFlyingOutboundHeadingT(ctx.Aircraft.Callsign, FixName, outboundHeading.Degrees);
     }
 
     private void TickOutbound(PhaseContext ctx)
@@ -222,14 +210,7 @@ public sealed class ProcedureTurnPhase : Phase
         ctx.Targets.PreferredTurnDirection = BarbTurnDirection;
         _state = PtState.TurnToPtOutbound;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: outbound established, turning to PT heading {Hdg:000}T",
-                ctx.Aircraft.Callsign,
-                PtOutboundCourseDeg
-            );
-        }
+        Log.ProcedureTurnOutboundEstablishedTurningToPT(ctx.Aircraft.Callsign, PtOutboundCourseDeg);
     }
 
     private void TickTurnToPtOutbound(PhaseContext ctx)
@@ -246,10 +227,7 @@ public sealed class ProcedureTurnPhase : Phase
         _ptOutboundTimerSeconds = DefaultPtOutboundSeconds;
         _state = PtState.PtOutbound;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ProcedureTurn] {Callsign}: PT outbound established, holding for {Sec}s", ctx.Aircraft.Callsign, _ptOutboundTimerSeconds);
-        }
+        Log.ProcedureTurnPTOutboundEstablishedHoldingFor(ctx.Aircraft.Callsign, _ptOutboundTimerSeconds);
     }
 
     private void TickPtOutbound(PhaseContext ctx)
@@ -309,8 +287,7 @@ public sealed class ProcedureTurnPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: starting {Dir} turn to {Hdg:000}T ({Reason}, dist={Dist:F1}nm, alt={Alt:F0})",
+            Log.ProcedureTurnStartingTurnToTDist(
                 ctx.Aircraft.Callsign,
                 direction,
                 TurnBackHeading.Degrees,
@@ -334,10 +311,7 @@ public sealed class ProcedureTurnPhase : Phase
         ctx.Targets.PreferredTurnDirection = null;
         _state = PtState.InterceptInbound;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[ProcedureTurn] {Callsign}: turn complete, intercepting inbound", ctx.Aircraft.Callsign);
-        }
+        Log.ProcedureTurnTurnCompleteInterceptingInbound(ctx.Aircraft.Callsign);
     }
 
     private bool TickInterceptInbound(PhaseContext ctx)
@@ -369,15 +343,7 @@ public sealed class ProcedureTurnPhase : Phase
 
         // Hand off to the next phase (ApproachNavigation / FinalApproach) — clear our nav.
         ctx.Targets.NavigationRoute.Clear();
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ProcedureTurn] {Callsign}: established inbound (xtrack={XT:F2}nm, deviation={Dev:F1}°), exiting",
-                ctx.Aircraft.Callsign,
-                crossTrackNm,
-                angularDeviationDeg
-            );
-        }
+        Log.ProcedureTurnEstablishedInboundXtrackNmDeviation(ctx.Aircraft.Callsign, crossTrackNm, angularDeviationDeg);
         return true;
     }
 
@@ -521,4 +487,53 @@ public sealed class ProcedureTurnPhase : Phase
         TurnToInbound,
         InterceptInbound,
     }
+}
+
+internal static partial class ProcedureTurnPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ProcedureTurn] {Callsign}: navigating to {Fix} (inbound={Crs:000}T, ptOut={Pt:000}T, 180°{Dir}, ≥{Alt}ft)"
+    )]
+    internal static partial void ProcedureTurnNavigatingToInboundTPtOut(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        double crs,
+        double pt,
+        TurnDirection dir,
+        int alt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ProcedureTurn] {Callsign}: at {Fix}, flying outbound heading {Hdg:000}T")]
+    internal static partial void ProcedureTurnAtFlyingOutboundHeadingT(this ILogger logger, string callsign, string fix, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ProcedureTurn] {Callsign}: outbound established, turning to PT heading {Hdg:000}T")]
+    internal static partial void ProcedureTurnOutboundEstablishedTurningToPT(this ILogger logger, string callsign, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ProcedureTurn] {Callsign}: PT outbound established, holding for {Sec}s")]
+    internal static partial void ProcedureTurnPTOutboundEstablishedHoldingFor(this ILogger logger, string callsign, double sec);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ProcedureTurn] {Callsign}: starting {Dir} turn to {Hdg:000}T ({Reason}, dist={Dist:F1}nm, alt={Alt:F0})"
+    )]
+    internal static partial void ProcedureTurnStartingTurnToTDist(
+        this ILogger logger,
+        string callsign,
+        TurnDirection dir,
+        double hdg,
+        string reason,
+        double dist,
+        double alt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ProcedureTurn] {Callsign}: turn complete, intercepting inbound")]
+    internal static partial void ProcedureTurnTurnCompleteInterceptingInbound(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ProcedureTurn] {Callsign}: established inbound (xtrack={XT:F2}nm, deviation={Dev:F1}°), exiting"
+    )]
+    internal static partial void ProcedureTurnEstablishedInboundXtrackNmDeviation(this ILogger logger, string callsign, double xT, double dev);
 }

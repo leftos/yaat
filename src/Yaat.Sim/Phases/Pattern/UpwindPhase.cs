@@ -118,16 +118,7 @@ public sealed class UpwindPhase : Phase
             ctx.Targets.TargetSpeed = PatternCompression.DownwindSpeed(Waypoints, ctx.AircraftType, ctx.Category);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Upwind] {Callsign}: started, hdg={Hdg:F0}, patternAlt={Alt:F0}ft, extended={Ext}",
-                ctx.Aircraft.Callsign,
-                Waypoints.UpwindHeading.Degrees,
-                Waypoints.PatternAltitude,
-                IsExtended
-            );
-        }
+        Log.UpwindStartedHdgPatternAltFtExtended(ctx.Aircraft.Callsign, Waypoints.UpwindHeading.Degrees, Waypoints.PatternAltitude, IsExtended);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -139,10 +130,7 @@ public sealed class UpwindPhase : Phase
         if (TurnCrosswindArmed)
         {
             TurnCrosswindArmed = false; // one-shot; clear so a snapshot restore / re-entry won't re-fire
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Upwind] {Callsign}: early crosswind turn (armed by TC during takeoff/climb)", ctx.Aircraft.Callsign);
-            }
+            Log.UpwindEarlyCrosswindTurnArmedBy(ctx.Aircraft.Callsign);
             return true;
         }
 
@@ -186,10 +174,7 @@ public sealed class UpwindPhase : Phase
             PastDepartureEnd(ctx.Aircraft.Position, new LatLon(_targetLat, _targetLon), _upwindHeading) && AtLegalTurnAltitude(ctx, _minTurnAltitude);
         if (complete)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Upwind] {Callsign}: crosswind turn at departure end, alt={Alt:F0}ft", ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
-            }
+            Log.UpwindCrosswindTurnAtDepartureEnd(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
         }
 
         // Follow-aware spacing: slow the climbing-out follower when it's bearing
@@ -396,4 +381,16 @@ public sealed class UpwindPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class UpwindPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Upwind] {Callsign}: started, hdg={Hdg:F0}, patternAlt={Alt:F0}ft, extended={Ext}")]
+    internal static partial void UpwindStartedHdgPatternAltFtExtended(this ILogger logger, string callsign, double hdg, double alt, bool ext);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Upwind] {Callsign}: early crosswind turn (armed by TC during takeoff/climb)")]
+    internal static partial void UpwindEarlyCrosswindTurnArmedBy(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Upwind] {Callsign}: crosswind turn at departure end, alt={Alt:F0}ft")]
+    internal static partial void UpwindCrosswindTurnAtDepartureEnd(this ILogger logger, string callsign, double alt);
 }

@@ -345,16 +345,7 @@ public sealed class MilitaryRoutePhase : Phase
 
         if (state.AppliedFloorFt != floor || state.AppliedCeilingFt != ceiling)
         {
-            if (ctx.Logger.IsEnabled(LogLevel.Debug))
-            {
-                ctx.Logger.LogDebug(
-                    "{Callsign}: {Route} refueling block {Floor} - {Ceiling} ft MSL",
-                    ctx.Aircraft.Callsign,
-                    Designator,
-                    floor,
-                    ceiling
-                );
-            }
+            ctx.Logger.RefuelingBlockFtMSL(ctx.Aircraft.Callsign, Designator, floor, ceiling);
         }
 
         state.AppliedFloorFt = floor;
@@ -372,12 +363,7 @@ public sealed class MilitaryRoutePhase : Phase
         double? reference = block.HasAglBound ? ResolveGroundReference(point) : null;
         if (block.HasAglBound && reference is null)
         {
-            ctx.Logger.LogWarning(
-                "{Callsign}: no terrain reference near {Route} point {Point}; leaving its AGL bound unenforced",
-                ctx.Aircraft.Callsign,
-                Designator,
-                point.Id
-            );
+            ctx.Logger.NoTerrainReferenceNearPointLeaving(ctx.Aircraft.Callsign, Designator, point.Id);
         }
 
         double? floor = ResolveBound(block.FloorFt, block.FloorReference, reference);
@@ -409,17 +395,7 @@ public sealed class MilitaryRoutePhase : Phase
 
         if (state.AppliedFloorFt != floor || state.AppliedCeilingFt != ceiling)
         {
-            if (ctx.Logger.IsEnabled(LogLevel.Debug))
-            {
-                ctx.Logger.LogDebug(
-                    "{Callsign}: {Route} segment to {Point} block {Floor} - {Ceiling} ft MSL",
-                    ctx.Aircraft.Callsign,
-                    Designator,
-                    point.Id,
-                    floor,
-                    ceiling
-                );
-            }
+            ctx.Logger.SegmentToBlockFtMSL(ctx.Aircraft.Callsign, Designator, point.Id, floor, ceiling);
         }
 
         state.AppliedFloorFt = floor;
@@ -547,4 +523,26 @@ public sealed class MilitaryRoutePhase : Phase
 
     /// <summary>Beacon code 4000, the MTR-mission code listed in FAA JO 7110.65 §5-2-5.</summary>
     private const uint MilitaryRouteSquawk = 4000;
+}
+
+internal static partial class MilitaryRoutePhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Route} refueling block {Floor} - {Ceiling} ft MSL")]
+    internal static partial void RefuelingBlockFtMSL(this ILogger logger, string callsign, string route, double? floor, double? ceiling);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: no terrain reference near {Route} point {Point}; leaving its AGL bound unenforced"
+    )]
+    internal static partial void NoTerrainReferenceNearPointLeaving(this ILogger logger, string callsign, string route, string point);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Route} segment to {Point} block {Floor} - {Ceiling} ft MSL")]
+    internal static partial void SegmentToBlockFtMSL(
+        this ILogger logger,
+        string callsign,
+        string route,
+        string point,
+        double? floor,
+        double? ceiling
+    );
 }

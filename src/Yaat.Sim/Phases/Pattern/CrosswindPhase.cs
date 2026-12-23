@@ -154,15 +154,7 @@ public sealed class CrosswindPhase : Phase
 
         StartLegOrResume(ctx);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Crosswind] {Callsign}: started, hdg={Hdg:F0}, alt={Alt:F0}ft",
-                ctx.Aircraft.Callsign,
-                Waypoints.CrosswindHeading.Degrees,
-                ctx.Aircraft.Altitude
-            );
-        }
+        Log.CrosswindStartedHdgAltFt(ctx.Aircraft.Callsign, Waypoints.CrosswindHeading.Degrees, ctx.Aircraft.Altitude);
     }
 
     /// <summary>
@@ -225,8 +217,7 @@ public sealed class CrosswindPhase : Phase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Crosswind] {Callsign}: downwind start {Reason}, alt={Alt:F0}ft",
+                Log.CrosswindDownwindStartAltFt(
                     ctx.Aircraft.Callsign,
                     targetIsBehind ? "passed (behind aircraft)" : "reached",
                     ctx.Aircraft.Altitude
@@ -355,4 +346,13 @@ public sealed class CrosswindPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class CrosswindPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crosswind] {Callsign}: started, hdg={Hdg:F0}, alt={Alt:F0}ft")]
+    internal static partial void CrosswindStartedHdgAltFt(this ILogger logger, string callsign, double hdg, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crosswind] {Callsign}: downwind start {Reason}, alt={Alt:F0}ft")]
+    internal static partial void CrosswindDownwindStartAltFt(this ILogger logger, string callsign, string reason, double alt);
 }

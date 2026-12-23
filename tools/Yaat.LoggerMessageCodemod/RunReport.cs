@@ -7,11 +7,17 @@ internal sealed class RunReport
     private int _converted;
     private int _skipped;
     private int _guardsDropped;
+    private int _dynamicLevel;
     private int _files;
 
-    public void Convert(string location, string detail, string guard)
+    public void Convert(string location, string detail, string guard, bool dynamicLevel)
     {
         _converted++;
+        if (dynamicLevel)
+        {
+            _dynamicLevel++;
+        }
+
         if (guard == "dropped")
         {
             _guardsDropped++;
@@ -36,6 +42,9 @@ internal sealed class RunReport
         }
 
         string mode = dryRun ? "dry run, nothing written" : "written";
-        writer.WriteLine($"TOTAL converted {_converted}, skipped {_skipped}, guards dropped {_guardsDropped}, files {_files} ({mode})");
+        writer.WriteLine(
+            $"TOTAL converted {_converted}, skipped {_skipped}, guards dropped {_guardsDropped}, "
+                + $"dynamic level {_dynamicLevel}, files {_files} ({mode})"
+        );
     }
 }

@@ -400,14 +400,7 @@ public sealed class AirspaceBoundaryHoldPhase : Phase
             ctx.Aircraft.StartBravoCap(handedOver);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign}: level-off below {Area} ended {Status}, Class B cap {Cap} handed to the cap record (ceiling {Ceiling})",
-                    ctx.Aircraft.Callsign,
-                    Ident,
-                    endStatus,
-                    cap,
-                    handedOver.Ceiling
-                );
+                Log.LevelOffBelowEndedClassB(ctx.Aircraft.Callsign, Ident, endStatus, cap, handedOver.Ceiling);
             }
 
             return;
@@ -735,12 +728,7 @@ public sealed class AirspaceBoundaryHoldPhase : Phase
         SelfReleases.AddOrUpdate(ctx.Aircraft, new StrongBox<double>(ctx.ScenarioElapsedSeconds));
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[BoundaryHold] {Callsign}: {Held} path clears the {Area} Class B, the hold ends by itself",
-                ctx.Aircraft.Callsign,
-                held.Name,
-                Ident
-            );
+            Log.BoundaryHoldPathClearsTheClassB(ctx.Aircraft.Callsign, held.Name, Ident);
         }
 
         return true;
@@ -785,4 +773,23 @@ public sealed class AirspaceBoundaryHoldPhase : Phase
     }
 
     private static NavigationTarget CloneNavigationTarget(NavigationTarget target) => NavigationTarget.FromSnapshot(target.ToSnapshot());
+}
+
+internal static partial class AirspaceBoundaryHoldPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: level-off below {Area} ended {Status}, Class B cap {Cap} handed to the cap record (ceiling {Ceiling})"
+    )]
+    internal static partial void LevelOffBelowEndedClassB(
+        this ILogger logger,
+        string callsign,
+        string area,
+        PhaseStatus status,
+        int cap,
+        double ceiling
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[BoundaryHold] {Callsign}: {Held} path clears the {Area} Class B, the hold ends by itself")]
+    internal static partial void BoundaryHoldPathClearsTheClassB(this ILogger logger, string callsign, string held, string area);
 }

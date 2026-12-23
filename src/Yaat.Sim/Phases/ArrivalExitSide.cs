@@ -84,13 +84,7 @@ public static class ArrivalExitSide
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign}: {Class} arrival on {Runway} exits {Side} by the sidecar",
-                    aircraft.Callsign,
-                    arrivalClass,
-                    runway.Designator,
-                    side
-                );
+                Log.ArrivalOnExitsByTheSidecar(aircraft.Callsign, arrivalClass, runway.Designator, side);
             }
         }
 
@@ -164,16 +158,7 @@ public static class ArrivalExitSide
         List<LatLon> stands = StandPositions(remark, layout, sidecars.GetParkingAreas(layout.AirportId));
         if (stands.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: parking remark {Area}/{Stand} names no stand of {Airport}",
-                    aircraft.Callsign,
-                    remark.Area,
-                    remark.Stand,
-                    layout.AirportId
-                );
-            }
+            Log.ParkingRemarkNamesNoStandOf(aircraft.Callsign, remark.Area, remark.Stand, layout.AirportId);
             return null;
         }
 
@@ -186,11 +171,10 @@ public static class ArrivalExitSide
             : ExitSide.Left;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign}: parking remark {Area}/{Stand} lies {CrossTrackFt:F0} ft right of {Runway}'s centreline ({Count} stands): {Side}",
+            Log.ParkingRemarkLiesFtRightOf(
                 aircraft.Callsign,
-                remark.Area,
-                remark.Stand,
+                remark.Area ?? "(null)",
+                remark.Stand ?? "(null)",
                 crossTrackFt,
                 runway.Designator,
                 stands.Count,
@@ -376,4 +360,29 @@ public static class ArrivalExitSide
         pattern.EndsWith('*')
             ? name.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase)
             : string.Equals(pattern, name, StringComparison.OrdinalIgnoreCase);
+}
+
+internal static partial class ArrivalExitSideLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Class} arrival on {Runway} exits {Side} by the sidecar")]
+    internal static partial void ArrivalOnExitsByTheSidecar(this ILogger logger, string callsign, ArrivalClass @class, string runway, ExitSide? side);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: parking remark {Area}/{Stand} names no stand of {Airport}")]
+    internal static partial void ParkingRemarkNamesNoStandOf(this ILogger logger, string callsign, string? area, string? stand, string airport);
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null parts come pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: parking remark {Area}/{Stand} lies {CrossTrackFt:F0} ft right of {Runway}'s centreline ({Count} stands): {Side}"
+    )]
+    internal static partial void ParkingRemarkLiesFtRightOf(
+        this ILogger logger,
+        string callsign,
+        string area,
+        string stand,
+        double crossTrackFt,
+        string runway,
+        int count,
+        string side
+    );
 }

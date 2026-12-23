@@ -107,15 +107,7 @@ public sealed class MidfieldCrossingPhase : Phase
             ctx.Targets.TargetSpeed = PatternCompression.DownwindSpeed(Waypoints, ctx.AircraftType, ctx.Category);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[MidfieldCrossing] {Callsign}: started, cat={Cat}, crossingAlt={Alt:F0}ft",
-                ctx.Aircraft.Callsign,
-                ctx.Category,
-                crossingAlt
-            );
-        }
+        Log.MidfieldCrossingStartedCatCrossingAltFt(ctx.Aircraft.Callsign, ctx.Category, crossingAlt);
     }
 
     /// <summary>
@@ -224,10 +216,7 @@ public sealed class MidfieldCrossingPhase : Phase
         bool complete = dist < ArrivalNm;
         if (complete)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[MidfieldCrossing] {Callsign}: midfield reached, transitioning to downwind", ctx.Aircraft.Callsign);
-            }
+            Log.MidfieldCrossingMidfieldReachedTransitioningToDownwind(ctx.Aircraft.Callsign);
         }
 
         return complete;
@@ -286,4 +275,13 @@ public sealed class MidfieldCrossingPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class MidfieldCrossingPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[MidfieldCrossing] {Callsign}: started, cat={Cat}, crossingAlt={Alt:F0}ft")]
+    internal static partial void MidfieldCrossingStartedCatCrossingAltFt(this ILogger logger, string callsign, AircraftCategory cat, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[MidfieldCrossing] {Callsign}: midfield reached, transitioning to downwind")]
+    internal static partial void MidfieldCrossingMidfieldReachedTransitioningToDownwind(this ILogger logger, string callsign);
 }

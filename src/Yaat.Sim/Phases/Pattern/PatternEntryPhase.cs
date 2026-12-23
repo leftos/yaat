@@ -160,16 +160,7 @@ public sealed class PatternEntryPhase : Phase
         }
 
         double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(EntryLat, EntryLon));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[PatternEntry] {Callsign}: navigating to entry, dist={Dist:F1}nm, alt={Alt:F0}ft, tgtAlt={TgtAlt:F0}ft",
-                ctx.Aircraft.Callsign,
-                dist,
-                ctx.Aircraft.Altitude,
-                PatternAltitude
-            );
-        }
+        Log.PatternEntryNavigatingToEntryDistNm(ctx.Aircraft.Callsign, dist, ctx.Aircraft.Altitude, PatternAltitude);
 
         // Initial-contact closed-traffic request for VFR pattern aircraft. Anchors distance/bearing
         // to the runway threshold (closest stable airport reference available to the phase).
@@ -386,4 +377,13 @@ public sealed class PatternEntryPhase : Phase
             _ => CommandAcceptance.ClearsPhase,
         };
     }
+}
+
+internal static partial class PatternEntryPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PatternEntry] {Callsign}: navigating to entry, dist={Dist:F1}nm, alt={Alt:F0}ft, tgtAlt={TgtAlt:F0}ft"
+    )]
+    internal static partial void PatternEntryNavigatingToEntryDistNm(this ILogger logger, string callsign, double dist, double alt, double tgtAlt);
 }

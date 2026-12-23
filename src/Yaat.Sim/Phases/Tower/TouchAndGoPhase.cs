@@ -124,13 +124,8 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
     }
 
     /// <summary>Logs at Debug that the touch-and-go started, with its rollout time and runway heading.</summary>
-    private static void LogStarted(string callsign, double rolloutSeconds, TrueHeading runwayHeading)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TouchAndGo] {Callsign}: started, rollout={Roll:F1}s, rwyHdg={Hdg:F0}", callsign, rolloutSeconds, runwayHeading.Degrees);
-        }
-    }
+    private static void LogStarted(string callsign, double rolloutSeconds, TrueHeading runwayHeading) =>
+        Log.TouchAndGoStartedRolloutSRwyHdg(callsign, rolloutSeconds, runwayHeading.Degrees);
 
     public override bool OnTick(PhaseContext ctx)
     {
@@ -197,22 +192,10 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
     }
 
     /// <summary>Logs at Debug that the rollout is complete and the aircraft is reaccelerating.</summary>
-    private static void LogReaccelerating(string callsign)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TouchAndGo] {Callsign}: rollout complete, reaccelerating", callsign);
-        }
-    }
+    private static void LogReaccelerating(string callsign) => Log.TouchAndGoRolloutCompleteReaccelerating(callsign);
 
     /// <summary>Logs at Debug that the aircraft lifted off at <paramref name="vr"/>.</summary>
-    private static void LogAirborne(string callsign, double vr)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TouchAndGo] {Callsign}: airborne at Vr={Vr:F0}kts", callsign, vr);
-        }
-    }
+    private static void LogAirborne(string callsign, double vr) => Log.TouchAndGoAirborneAtVrKts(callsign, vr);
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
@@ -225,4 +208,16 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class TouchAndGoPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TouchAndGo] {Callsign}: started, rollout={Roll:F1}s, rwyHdg={Hdg:F0}")]
+    internal static partial void TouchAndGoStartedRolloutSRwyHdg(this ILogger logger, string callsign, double roll, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TouchAndGo] {Callsign}: rollout complete, reaccelerating")]
+    internal static partial void TouchAndGoRolloutCompleteReaccelerating(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TouchAndGo] {Callsign}: airborne at Vr={Vr:F0}kts")]
+    internal static partial void TouchAndGoAirborneAtVrKts(this ILogger logger, string callsign, double vr);
 }

@@ -47,10 +47,7 @@ public sealed class HelicopterLandingPhase : Phase
         ctx.Targets.TargetAltitude = _fieldElevation;
         ctx.Targets.TargetSpeed = 0;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Landing-H] {Callsign}: started descent, fieldElev={Elev:F0}ft", ctx.Aircraft.Callsign, _fieldElevation);
-        }
+        Log.LandingHStartedDescentFieldElevFt(ctx.Aircraft.Callsign, _fieldElevation);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -78,10 +75,7 @@ public sealed class HelicopterLandingPhase : Phase
         if (agl <= 0)
         {
             _touchedDown = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Landing-H] {Callsign}: touchdown", ctx.Aircraft.Callsign);
-            }
+            Log.LandingHTouchdown(ctx.Aircraft.Callsign);
             ctx.Aircraft.IsOnGround = true;
             // A loss of visual reference kept from going around ends with the landing.
             ctx.Aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
@@ -128,4 +122,13 @@ public sealed class HelicopterLandingPhase : Phase
             _ => CommandAcceptance.ClearsPhase,
         };
     }
+}
+
+internal static partial class HelicopterLandingPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing-H] {Callsign}: started descent, fieldElev={Elev:F0}ft")]
+    internal static partial void LandingHStartedDescentFieldElevFt(this ILogger logger, string callsign, double elev);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Landing-H] {Callsign}: touchdown")]
+    internal static partial void LandingHTouchdown(this ILogger logger, string callsign);
 }

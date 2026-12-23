@@ -99,12 +99,7 @@ public sealed class STurnPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[STurn] {Callsign}: started, {Count} S-turns, initial {Dir}",
-                ctx.Aircraft.Callsign,
-                Count,
-                InitialDirection == TurnDirection.Left ? "left" : "right"
-            );
+            Log.STurnStartedSTurnsInitial(ctx.Aircraft.Callsign, Count, InitialDirection == TurnDirection.Left ? "left" : "right");
         }
     }
 
@@ -138,10 +133,7 @@ public sealed class STurnPhase : Phase
                 {
                     ctx.Targets.TurnRateOverride = null;
                 }
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[STurn] {Callsign}: complete after {Count} S-turns", ctx.Aircraft.Callsign, _turnsCompleted);
-                }
+                Log.STurnCompleteAfterSTurns(ctx.Aircraft.Callsign, _turnsCompleted);
                 return true;
             }
 
@@ -218,4 +210,13 @@ public sealed class STurnPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class STurnPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[STurn] {Callsign}: started, {Count} S-turns, initial {Dir}")]
+    internal static partial void STurnStartedSTurnsInitial(this ILogger logger, string callsign, int count, string dir);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[STurn] {Callsign}: complete after {Count} S-turns")]
+    internal static partial void STurnCompleteAfterSTurns(this ILogger logger, string callsign, int count);
 }

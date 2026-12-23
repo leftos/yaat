@@ -206,16 +206,7 @@ public sealed class DownwindPhase : Phase
         ApplyStartAltitudeTargets(ctx, Waypoints, startAlongTrack);
         StartLegSpeed(ctx, Waypoints);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Downwind] {Callsign}: started, hdg={Hdg:F0}, patternAlt={Alt:F0}ft, extended={Ext}",
-                ctx.Aircraft.Callsign,
-                Waypoints.DownwindHeading.Degrees,
-                Waypoints.PatternAltitude,
-                IsExtended
-            );
-        }
+        Log.DownwindStartedHdgPatternAltFtExtended(ctx.Aircraft.Callsign, Waypoints.DownwindHeading.Degrees, Waypoints.PatternAltitude, IsExtended);
     }
 
     /// <summary>
@@ -315,10 +306,7 @@ public sealed class DownwindPhase : Phase
         // starts the past-abeam descent toward a base turn it will not fly.
         if (ExitAtMidfield && (aircraftAlongTrack >= _midfieldAlongTrack - MidfieldLeadNm))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Downwind] {Callsign}: midfield reached, exiting downwind for the crossover", ctx.Aircraft.Callsign);
-            }
+            Log.DownwindMidfieldReachedExitingDownwindFor(ctx.Aircraft.Callsign);
             return true;
         }
 
@@ -340,10 +328,7 @@ public sealed class DownwindPhase : Phase
 
         if (baseTriggerReached)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Downwind] {Callsign}: base turn point reached, alt={Alt:F0}ft", ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
-            }
+            Log.DownwindBaseTurnPointReachedAlt(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
         }
 
         return baseTriggerReached;
@@ -461,10 +446,7 @@ public sealed class DownwindPhase : Phase
         }
 
         _pastAbeam = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Downwind] {Callsign}: abeam threshold", ctx.Aircraft.Callsign);
-        }
+        Log.DownwindAbeamThreshold(ctx.Aircraft.Callsign);
 
         // Begin decelerating toward base speed, unless the controller assigned a speed
         // (7110.65 §5-7-4).
@@ -550,10 +532,7 @@ public sealed class DownwindPhase : Phase
             _holdLevelFt = null;
             if (!baseTriggerReached && (_controllerAltitudeFt is null))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Downwind] {Callsign}: beginning descent, alt={Alt:F0}ft", ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
-                }
+                Log.DownwindBeginningDescentAltFt(ctx.Aircraft.Callsign, ctx.Aircraft.Altitude);
                 ApplyPastAbeamDescentTargets(ctx, aircraftAlongTrack);
             }
         }
@@ -614,10 +593,7 @@ public sealed class DownwindPhase : Phase
             aircraftAlongTrack < _midfieldAlongTrack + MidfieldReportBandNm ? MidfieldReportPosition.Midfield
             : aircraftAlongTrack < _abeamAlongTrack ? MidfieldReportPosition.PastMidfield
             : MidfieldReportPosition.AbeamNumbers;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Downwind] {Callsign}: midfield report ({Position})", ctx.Aircraft.Callsign, position);
-        }
+        Log.DownwindMidfieldReport(ctx.Aircraft.Callsign, position);
         PatternReportHelper.EmitMidfieldDownwind(ctx, side, position);
     }
 
@@ -775,10 +751,7 @@ public sealed class DownwindPhase : Phase
             _holdLevelFt = controllerAltitudeFt;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Downwind] {Callsign}: controller altitude {Alt:F0}ft owns the leg", ctx.Aircraft.Callsign, controllerAltitudeFt);
-        }
+        Log.DownwindControllerAltitudeFtOwnsThe(ctx.Aircraft.Callsign, controllerAltitudeFt);
     }
 
     /// <summary>
@@ -802,10 +775,7 @@ public sealed class DownwindPhase : Phase
                 ctx.Aircraft.Phases,
                 _controllerAltitudeFt ?? Math.Min(ctx.Aircraft.Altitude, Waypoints.PatternAltitude)
             );
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Downwind] {Callsign}: downwind held, level at {Alt:F0}ft", ctx.Aircraft.Callsign, _holdLevelFt);
-            }
+            Log.DownwindDownwindHeldLevelAtFt(ctx.Aircraft.Callsign, _holdLevelFt);
         }
 
         _descentTargetFt = null;
@@ -1189,4 +1159,31 @@ public sealed class DownwindPhase : Phase
     }
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
+}
+
+internal static partial class DownwindPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: started, hdg={Hdg:F0}, patternAlt={Alt:F0}ft, extended={Ext}")]
+    internal static partial void DownwindStartedHdgPatternAltFtExtended(this ILogger logger, string callsign, double hdg, double alt, bool ext);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: midfield reached, exiting downwind for the crossover")]
+    internal static partial void DownwindMidfieldReachedExitingDownwindFor(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: base turn point reached, alt={Alt:F0}ft")]
+    internal static partial void DownwindBaseTurnPointReachedAlt(this ILogger logger, string callsign, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: abeam threshold")]
+    internal static partial void DownwindAbeamThreshold(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: beginning descent, alt={Alt:F0}ft")]
+    internal static partial void DownwindBeginningDescentAltFt(this ILogger logger, string callsign, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: midfield report ({Position})")]
+    internal static partial void DownwindMidfieldReport(this ILogger logger, string callsign, MidfieldReportPosition position);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: controller altitude {Alt:F0}ft owns the leg")]
+    internal static partial void DownwindControllerAltitudeFtOwnsThe(this ILogger logger, string callsign, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Downwind] {Callsign}: downwind held, level at {Alt:F0}ft")]
+    internal static partial void DownwindDownwindHeldLevelAtFt(this ILogger logger, string callsign, double? alt);
 }

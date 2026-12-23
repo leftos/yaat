@@ -48,16 +48,7 @@ public sealed partial class DepartureProcedurePhase
                 OnCourseTurn = left.OnCourseTurn,
             }
         );
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: reached {Fix} at {Alt:F0}ft, below the crossing {Crossing}ft; climbing in a hold there",
-                ctx.Aircraft.Callsign,
-                fixName,
-                ctx.Aircraft.Altitude,
-                crossingFt
-            );
-        }
+        Log.DepartureProcedureReachedAtFtBelowThe(ctx.Aircraft.Callsign, fixName, ctx.Aircraft.Altitude, crossingFt);
 
         PilotSpeechText call = PilotResponder.BuildUnableCrossingEnteringHold(
             ctx.Aircraft,
@@ -109,4 +100,13 @@ public sealed partial class DepartureProcedurePhase
         PilotSpeechText call = PilotResponder.BuildLeavingCrossingHold(ctx.Aircraft, fixName, ctx.Aircraft.Altitude, next);
         PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), call);
     }
+}
+
+internal static partial class DepartureProcedurePhaseCrossingHoldLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: reached {Fix} at {Alt:F0}ft, below the crossing {Crossing}ft; climbing in a hold there"
+    )]
+    internal static partial void DepartureProcedureReachedAtFtBelowThe(this ILogger logger, string callsign, string fix, double alt, int crossing);
 }

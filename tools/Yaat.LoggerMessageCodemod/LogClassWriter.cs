@@ -8,9 +8,7 @@ namespace Yaat.LoggerMessageCodemod;
 /// <summary>Writes the generated [LoggerMessage] methods: into the file's {FileStem}Log class, or a {FileStem}.Log.cs beside it.</summary>
 internal static class LogClassWriter
 {
-    private static readonly SymbolDisplayFormat SeparateFileFormat = SymbolDisplayFormat.MinimallyQualifiedFormat.AddMiscellaneousOptions(
-        SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
-    );
+    private static readonly SymbolDisplayFormat SeparateFileFormat = ArgumentTypes.Format;
 
     public static string Parameters(LogMethod method) => string.Join(", ", ParameterList(method, separateFile: false));
 
@@ -62,12 +60,21 @@ internal static class LogClassWriter
     private static string MethodText(LogMethod method, string nl, bool separateFile)
     {
         string parameters = string.Join(", ", ParameterList(method, separateFile).Prepend("this ILogger logger"));
-        return $"    [LoggerMessage(Level = LogLevel.{method.Level}, Message = {method.MessageLiteral})]{nl}"
-            + $"    internal static partial void {method.Name}({parameters});{nl}";
+        IReadOnlyList<string>? parts = MessageLines.Split(method.MessageLiteral);
+        string level = method.Level is null ? "" : $"Level = LogLevel.{method.Level}, ";
+        string attribute = parts is null
+            ? $"    [LoggerMessage({level}Message = {method.MessageLiteral})]{nl}"
+            : MessageLines.BrokenAttribute(method.Level, parts, nl);
+        return attribute + $"    internal static partial void {method.Name}({parameters});{nl}";
     }
 
     private static IEnumerable<string> ParameterList(LogMethod method, bool separateFile)
     {
+        if (method.Level is null)
+        {
+            yield return "LogLevel level";
+        }
+
         if (method.Exception is not null)
         {
             string type = separateFile

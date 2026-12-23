@@ -87,19 +87,15 @@ internal static class BaseFollowSpacing
         }
 
         Projection projection = Project(ctx, scope, new LatLon(waypoints.ThresholdLat, waypoints.ThresholdLon), waypoints.FinalHeading);
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace(
-                "[BaseSpacing] {Callsign}: behind {Lead} gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2}",
-                ctx.Aircraft.Callsign,
-                scope.Lead.Callsign,
-                projection.GapNm,
-                projection.RunwayGapNm,
-                projection.RequiredNm,
-                projection.CrossTrackNm,
-                projection.FloorNm
-            );
-        }
+        Log.BaseSpacingBehindGapRunwayGapRequiredXt(
+            ctx.Aircraft.Callsign,
+            scope.Lead.Callsign,
+            projection.GapNm,
+            projection.RunwayGapNm,
+            projection.RequiredNm,
+            projection.CrossTrackNm,
+            projection.FloorNm
+        );
 
         return widening ? ContinueWiden(ctx, scope.Lead, runway, waypoints, projection) : Decide(ctx, scope.Lead, runway, waypoints, projection);
     }
@@ -287,20 +283,15 @@ internal static class BaseFollowSpacing
         }
 
         TrueHeading heading = WidenHeading(ctx.Aircraft.Position, runway, waypoints);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[BaseSpacing] {Callsign}: widening the base to {Hdg:F0} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} "
-                    + "xt={Xt:F2} floor={Floor:F2})",
-                ctx.Aircraft.Callsign,
-                heading.Degrees,
-                projection.GapNm,
-                projection.RunwayGapNm,
-                projection.RequiredNm,
-                projection.CrossTrackNm,
-                projection.FloorNm
-            );
-        }
+        Log.BaseSpacingWideningTheBaseToGap(
+            ctx.Aircraft.Callsign,
+            heading.Degrees,
+            projection.GapNm,
+            projection.RunwayGapNm,
+            projection.RequiredNm,
+            projection.CrossTrackNm,
+            projection.FloorNm
+        );
         return new BaseFollowSpacingDecision(BaseFollowSpacingAction.Widen, heading);
     }
 
@@ -321,8 +312,7 @@ internal static class BaseFollowSpacing
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[BaseSpacing] {Callsign}: widen done, {Why} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})",
+                Log.BaseSpacingWidenDoneGapRunwayGapRequired(
                     ctx.Aircraft.Callsign,
                     gapMet ? "spacing met" : "at the floor",
                     projection.GapNm,
@@ -355,10 +345,7 @@ internal static class BaseFollowSpacing
     {
         if (AirborneFollowHelper.IsStructuralOvertake(ctx, lead))
         {
-            if (Log.IsEnabled(LogLevel.Trace))
-            {
-                Log.LogTrace("[BaseSpacing] {Callsign}: {Reason}, but the overtake is structural: no break-off", ctx.Aircraft.Callsign, reason);
-            }
+            Log.BaseSpacingButTheOvertakeIsStructural(ctx.Aircraft.Callsign, reason);
             return whenStructural;
         }
 
@@ -392,12 +379,7 @@ internal static class BaseFollowSpacing
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[BaseSpacing] {Callsign}: too late to turn out, {Reason}, but automatic go-arounds leave out {Gate}: keeping the base",
-                ctx.Aircraft.Callsign,
-                reason,
-                LateGoAroundReason(projection)
-            );
+            Log.BaseSpacingTooLateToTurnOut(ctx.Aircraft.Callsign, reason, LateGoAroundReason(projection));
         }
         return withoutBreakOff;
     }
@@ -409,8 +391,7 @@ internal static class BaseFollowSpacing
             return;
         }
 
-        Log.LogDebug(
-            "[BaseSpacing] {Callsign}: {Action}, {Reason} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})",
+        Log.BaseSpacingGapRunwayGapRequiredXtFloor(
             ctx.Aircraft.Callsign,
             late ? "too late to turn out, going around" : "breaking off the base",
             reason,
@@ -453,4 +434,78 @@ internal static class BaseFollowSpacing
         int side = AirborneFollowHelper.PatternOutsideWidenSide(position, waypoints.BaseHeading, runway, waypoints.Direction);
         return waypoints.BaseHeading + (side * WidenOffBaseDeg);
     }
+}
+
+internal static partial class BaseFollowSpacingLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[BaseSpacing] {Callsign}: behind {Lead} gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2}"
+    )]
+    internal static partial void BaseSpacingBehindGapRunwayGapRequiredXt(
+        this ILogger logger,
+        string callsign,
+        string lead,
+        double gap,
+        double rwy,
+        double req,
+        double xt,
+        double floor
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BaseSpacing] {Callsign}: widening the base to {Hdg:F0} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} "
+            + "xt={Xt:F2} floor={Floor:F2})"
+    )]
+    internal static partial void BaseSpacingWideningTheBaseToGap(
+        this ILogger logger,
+        string callsign,
+        double hdg,
+        double gap,
+        double rwy,
+        double req,
+        double xt,
+        double floor
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BaseSpacing] {Callsign}: widen done, {Why} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})"
+    )]
+    internal static partial void BaseSpacingWidenDoneGapRunwayGapRequired(
+        this ILogger logger,
+        string callsign,
+        string why,
+        double gap,
+        double rwy,
+        double req,
+        double xt,
+        double floor
+    );
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[BaseSpacing] {Callsign}: {Reason}, but the overtake is structural: no break-off")]
+    internal static partial void BaseSpacingButTheOvertakeIsStructural(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BaseSpacing] {Callsign}: too late to turn out, {Reason}, but automatic go-arounds leave out {Gate}: keeping the base"
+    )]
+    internal static partial void BaseSpacingTooLateToTurnOut(this ILogger logger, string callsign, string reason, AutoGoAroundReasons gate);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BaseSpacing] {Callsign}: {Action}, {Reason} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})"
+    )]
+    internal static partial void BaseSpacingGapRunwayGapRequiredXtFloor(
+        this ILogger logger,
+        string callsign,
+        string action,
+        string reason,
+        double gap,
+        double rwy,
+        double req,
+        double xt,
+        double floor
+    );
 }

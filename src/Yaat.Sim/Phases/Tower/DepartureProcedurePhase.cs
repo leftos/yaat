@@ -171,15 +171,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         _legEntryPosition = ctx.Aircraft.Position;
         ApplyActiveLegHeading(ctx);
         ApplyLegSpeedLimit(ctx);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: started with {Count} coded legs, ceiling={Ceil:F0}ft",
-                ctx.Aircraft.Callsign,
-                Legs.Count,
-                ctx.Targets.TargetAltitude
-            );
-        }
+        Log.DepartureProcedureStartedWithCodedLegsCeiling(ctx.Aircraft.Callsign, Legs.Count, ctx.Targets.TargetAltitude);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -372,13 +364,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     }
 
     private void WarnAirwayNotEstablished(PhaseContext ctx, int legIndex, double crossTrackNm) =>
-        Log.LogWarning(
-            "[DepartureProcedure] {Callsign}: airway leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
-            ctx.Aircraft.Callsign,
-            legIndex,
-            _legElapsedSeconds,
-            crossTrackNm
-        );
+        Log.DepartureProcedureAirwayLegDidNotEstablish(ctx.Aircraft.Callsign, legIndex, _legElapsedSeconds, crossTrackNm);
 
     /// <summary>
     /// Whether a navaid-anchored CA leg (<see cref="NavaidAnchored"/>) that has reached its altitude stays active: while its
@@ -401,13 +387,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             return true;
         }
 
-        Log.LogWarning(
-            "[DepartureProcedure] {Callsign}: radial leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
-            ctx.Aircraft.Callsign,
-            _legIndex,
-            _legElapsedSeconds,
-            RadialCrossTrackNm(ctx, leg)
-        );
+        Log.DepartureProcedureRadialLegDidNotEstablish(ctx.Aircraft.Callsign, _legIndex, _legElapsedSeconds, RadialCrossTrackNm(ctx, leg));
         return false;
     }
 
@@ -470,13 +450,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
         if ((!NavaidAnchored(next)) || (!closing))
         {
-            Log.LogWarning(
-                "[DepartureProcedure] {Callsign}: intercept leg {Idx} did not capture in {Sec:F0}s (xt={Xt:F1}nm) — sequencing",
-                ctx.Aircraft.Callsign,
-                _legIndex,
-                _legElapsedSeconds,
-                signed
-            );
+            Log.DepartureProcedureInterceptLegDidNotCapture(ctx.Aircraft.Callsign, _legIndex, _legElapsedSeconds, signed);
             return true;
         }
 
@@ -549,12 +523,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         // Guard against bad CIFP data (a course that never crosses the radial): give up and sequence.
         if (_legElapsedSeconds >= MaxInterceptSeconds)
         {
-            Log.LogWarning(
-                "[DepartureProcedure] {Callsign}: radial leg {Idx} did not cross in {Sec:F0}s — sequencing",
-                ctx.Aircraft.Callsign,
-                _legIndex,
-                _legElapsedSeconds
-            );
+            Log.DepartureProcedureRadialLegDidNotCross(ctx.Aircraft.Callsign, _legIndex, _legElapsedSeconds);
             return true;
         }
 
@@ -581,9 +550,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             _radialFallbackLoggedLeg = _legIndex;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[DepartureProcedure] {Callsign}: radial leg {Idx} ({Radial:F1}°) carries no recorded declination "
-                        + "(restored from an older snapshot) — converting with the live {Decl:F1}°",
+                Log.DepartureProcedureRadialLegCarriesNoRecorded(
                     ctx.Aircraft.Callsign,
                     _legIndex,
                     (NavaidAnchored(leg) ? leg.CourseMagnetic : leg.TerminationRadialMagnetic) ?? double.NaN,
@@ -776,13 +743,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         NavigationCommandHandler.ClearSpeedReverts(holder);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: crossing speed at {Fix} reverted as its leg sequenced, target {Target}kt assigned {Assigned}kt",
-                ctx.Aircraft.Callsign,
-                holder.Name,
-                ctx.Targets.TargetSpeed,
-                ctx.Targets.AssignedSpeed
-            );
+            Log.DepartureProcedureCrossingSpeedAtRevertedAs(ctx.Aircraft.Callsign, holder.Name, ctx.Targets.TargetSpeed, ctx.Targets.AssignedSpeed);
         }
     }
 
@@ -803,15 +764,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         ctx.Targets.TargetAltitude = ResolveReleaseAltitude(ctx);
         holder.RevertAltitude = null;
         holder.RevertAssignedAltitude = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: crossing at {Fix} ended as its leg sequenced, target {Target:F0}ft",
-                ctx.Aircraft.Callsign,
-                holder.Name,
-                ctx.Targets.TargetAltitude
-            );
-        }
+        Log.DepartureProcedureCrossingAtEndedAsIts(ctx.Aircraft.Callsign, holder.Name, ctx.Targets.TargetAltitude);
     }
 
     /// <summary>
@@ -923,20 +876,8 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         return string.Join(", ", fields.Where(f => f.Missing).Select(f => f.Field));
     }
 
-    private static void LogClimbHoldStart(PhaseContext ctx, HoldingPatternPhase hold)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: climbing in the {Fix} hold to {Alt:F0}ft (inbound {Crs:000}, {Dir})",
-                ctx.Aircraft.Callsign,
-                hold.FixName,
-                hold.ClimbToAltitudeFt,
-                hold.InboundCourse,
-                hold.Direction
-            );
-        }
-    }
+    private static void LogClimbHoldStart(PhaseContext ctx, HoldingPatternPhase hold) =>
+        Log.DepartureProcedureClimbingInTheHoldTo(ctx.Aircraft.Callsign, hold.FixName, hold.ClimbToAltitudeFt, hold.InboundCourse, hold.Direction);
 
     /// <summary>
     /// Ends a running climb hold as skipped (a lateral instruction, or this phase ending before the hold is left): the fix it has
@@ -1084,17 +1025,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         }
 
         _vcoaExcursionLogged = true;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[DepartureProcedure] {Callsign}: VCOA climb {Dist:F2}nm from {Airport}, "
-                    + "outside its {Limit:F2}nm limit at no more than 30 degrees of bank",
-                ctx.Aircraft.Callsign,
-                distanceNm,
-                leg.AirportId,
-                limitNm
-            );
-        }
+        Log.DepartureProcedureVCOAClimbNmFromOutside(ctx.Aircraft.Callsign, distanceNm, leg.AirportId, limitNm);
     }
 
     private static bool FlyToFix(PhaseContext ctx, ProcedureLeg leg)
@@ -1198,14 +1129,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         NavigationCommandHandler.ApplyTakenSpeedReverts(ctx.Aircraft, holders);
         _handedOver = true;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[DepartureProcedure] {Callsign}: coded legs complete, loaded {Count} route fixes",
-                ctx.Aircraft.Callsign,
-                ctx.Targets.NavigationRoute.Count
-            );
-        }
+        Log.DepartureProcedureCodedLegsCompleteLoadedRoute(ctx.Aircraft.Callsign, ctx.Targets.NavigationRoute.Count);
         return true;
     }
 
@@ -1594,4 +1518,91 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
         phase._climbCeiling = phase.ResolveClimbCeiling();
         return phase;
     }
+}
+
+internal static partial class DepartureProcedurePhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DepartureProcedure] {Callsign}: started with {Count} coded legs, ceiling={Ceil:F0}ft")]
+    internal static partial void DepartureProcedureStartedWithCodedLegsCeiling(this ILogger logger, string callsign, int count, double? ceil);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[DepartureProcedure] {Callsign}: airway leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing"
+    )]
+    internal static partial void DepartureProcedureAirwayLegDidNotEstablish(this ILogger logger, string callsign, int idx, double sec, double xt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[DepartureProcedure] {Callsign}: radial leg {Idx} did not establish in {Sec:F0}s (xt={Xt:F1}nm) — sequencing"
+    )]
+    internal static partial void DepartureProcedureRadialLegDidNotEstablish(this ILogger logger, string callsign, int idx, double sec, double xt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[DepartureProcedure] {Callsign}: intercept leg {Idx} did not capture in {Sec:F0}s (xt={Xt:F1}nm) — sequencing"
+    )]
+    internal static partial void DepartureProcedureInterceptLegDidNotCapture(this ILogger logger, string callsign, int idx, double sec, double xt);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[DepartureProcedure] {Callsign}: radial leg {Idx} did not cross in {Sec:F0}s — sequencing")]
+    internal static partial void DepartureProcedureRadialLegDidNotCross(this ILogger logger, string callsign, int idx, double sec);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: radial leg {Idx} ({Radial:F1}°) carries no recorded declination "
+            + "(restored from an older snapshot) — converting with the live {Decl:F1}°"
+    )]
+    internal static partial void DepartureProcedureRadialLegCarriesNoRecorded(
+        this ILogger logger,
+        string callsign,
+        int idx,
+        double radial,
+        double decl
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: crossing speed at {Fix} reverted as its leg sequenced, target {Target}kt assigned {Assigned}kt"
+    )]
+    internal static partial void DepartureProcedureCrossingSpeedAtRevertedAs(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        double? target,
+        double? assigned
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: crossing at {Fix} ended as its leg sequenced, target {Target:F0}ft"
+    )]
+    internal static partial void DepartureProcedureCrossingAtEndedAsIts(this ILogger logger, string callsign, string fix, double? target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[DepartureProcedure] {Callsign}: climbing in the {Fix} hold to {Alt:F0}ft (inbound {Crs:000}, {Dir})"
+    )]
+    internal static partial void DepartureProcedureClimbingInTheHoldTo(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        double? alt,
+        int crs,
+        TurnDirection dir
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[DepartureProcedure] {Callsign}: VCOA climb {Dist:F2}nm from {Airport}, "
+            + "outside its {Limit:F2}nm limit at no more than 30 degrees of bank"
+    )]
+    internal static partial void DepartureProcedureVCOAClimbNmFromOutside(
+        this ILogger logger,
+        string callsign,
+        double dist,
+        string? airport,
+        double limit
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DepartureProcedure] {Callsign}: coded legs complete, loaded {Count} route fixes")]
+    internal static partial void DepartureProcedureCodedLegsCompleteLoadedRoute(this ILogger logger, string callsign, int count);
 }

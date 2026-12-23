@@ -677,14 +677,7 @@ public static class PatternGeometry
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Pattern for {Runway} widened from {Requested:F2} nm to the {Type} flyability floor {Floor:F2} nm (wind {Wind:F0} kt)",
-                    request.Runway.Designator,
-                    requestedSize,
-                    request.AircraftType,
-                    resolved.SizeNm,
-                    request.WindSpeedKt
-                );
+                Log.PatternForWidenedFromNmTo(request.Runway.Designator, requestedSize, request.AircraftType, resolved.SizeNm, request.WindSpeedKt);
             }
         }
 
@@ -813,4 +806,20 @@ public static class PatternGeometry
     /// </summary>
     private static double CrossProduct(double ax, double ay, double bx, double by, double cx, double cy) =>
         ((bx - ax) * (cy - ay)) - ((by - ay) * (cx - ax));
+}
+
+internal static partial class PatternGeometryLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Pattern for {Runway} widened from {Requested:F2} nm to the {Type} flyability floor {Floor:F2} nm (wind {Wind:F0} kt)"
+    )]
+    internal static partial void PatternForWidenedFromNmTo(
+        this ILogger logger,
+        string runway,
+        double requested,
+        string type,
+        double floor,
+        double wind
+    );
 }

@@ -30,12 +30,7 @@ public sealed partial class VfrFollowPhase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[VfrFollow] {Callsign}: {Lead} landed, but no sane join of the {Rwy} final from here; re-entering the pattern",
-                    ctx.Aircraft.Callsign,
-                    TargetCallsign,
-                    landedRunway.Designator
-                );
+                Log.VfrFollowLandedButNoSaneJoin(ctx.Aircraft.Callsign, TargetCallsign, landedRunway.Designator);
             }
             return false;
         }
@@ -89,8 +84,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: joining pattern copied from {Lead} on runway {Rwy}, direction {Dir}, dist={Dist:F2}nm",
+            Log.VfrFollowJoiningPatternCopiedFromOn(
                 ctx.Aircraft.Callsign,
                 TargetCallsign,
                 leadRunway.Designator,
@@ -167,10 +161,7 @@ public sealed partial class VfrFollowPhase
         double projectedGapNm = _leadPath.Project(ctx.Aircraft.Position, lead.Position, lead.TrueTrack).GapNm;
         if (PatternJoinRefusal(ctx.Aircraft, lead, leadWaypoints, projectedGapNm) is { } refusal)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[VfrFollow] {Callsign}: no pattern join behind {Lead}: {Reason}", ctx.Aircraft.Callsign, TargetCallsign, refusal);
-            }
+            Log.VfrFollowNoPatternJoinBehind(ctx.Aircraft.Callsign, TargetCallsign, refusal);
             return null;
         }
 
@@ -365,8 +356,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: joining {Lead}'s {Dir} base to {Rwy} at {Lat:F5},{Lon:F5}, {Dist:F2}nm away",
+            Log.VfrFollowJoiningSBaseToAt(
                 ctx.Aircraft.Callsign,
                 TargetCallsign,
                 waypoints.Direction,
@@ -444,8 +434,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: spaced {Gap:F2} nm behind {Lead}, turning base to {Rwy} {Ext:F2} nm past its base turn point",
+            Log.VfrFollowSpacedNmBehindTurningBase(
                 ctx.Aircraft.Callsign,
                 pathGapNm,
                 TargetCallsign,
@@ -669,13 +658,7 @@ public sealed partial class VfrFollowPhase
         List<Phase> legs = BuildFinalJoinLegs(ctx, runway, direction);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: sequenced onto {Rwy} final behind {Lead} ({Dir}) — awaiting landing clearance",
-                ctx.Aircraft.Callsign,
-                runway.Designator,
-                TargetCallsign,
-                direction
-            );
+            Log.VfrFollowSequencedOntoFinalBehindAwaiting(ctx.Aircraft.Callsign, runway.Designator, TargetCallsign, direction);
         }
 
         InstallJoinedCircuit(ctx, runway, direction, legs, keepFollowing: true);
@@ -757,8 +740,7 @@ public sealed partial class VfrFollowPhase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[VfrFollow] {Callsign}: join onto {Rwy} drops the deferred altitude {Altitude} armed for {Armed}, which no join claimed",
+                Log.VfrFollowJoinOntoDropsTheDeferred(
                     ctx.Aircraft.Callsign,
                     runway.Designator,
                     droppedDeferral.AltitudeFt,
@@ -808,12 +790,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: join onto armed runway {Rwy} satisfies the arming; flying its deferred altitude {Altitude}",
-                ctx.Aircraft.Callsign,
-                joinRunway.Designator,
-                deferred.AltitudeFt
-            );
+            Log.VfrFollowJoinOntoArmedRunwaySatisfies(ctx.Aircraft.Callsign, joinRunway.Designator, deferred.AltitudeFt);
         }
         ctx.Aircraft.Pattern.SetAltitudeOverride(deferred.AltitudeFt, phases, ctx.Category, joinRunway);
         phases.TransitionPatternAltitude = null;
@@ -856,12 +833,7 @@ public sealed partial class VfrFollowPhase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: carrying the armed pattern runway {Armed} onto the {Join} follow circuit",
-                aircraft.Callsign,
-                armed.Designator,
-                joinRunway.Designator
-            );
+            Log.VfrFollowCarryingTheArmedPatternRunway(aircraft.Callsign, armed.Designator, joinRunway.Designator);
         }
         string directionWord = direction == PatternDirection.Right ? "right" : "left";
         aircraft.PendingWarnings.Add(
@@ -917,26 +889,14 @@ public sealed partial class VfrFollowPhase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[VfrFollow] {Callsign}: armed to land {Armed} but joining {Actual} behind {Lead}; awaiting explicit clearance",
-                    aircraft.Callsign,
-                    armedRunwayId,
-                    runway.Designator,
-                    TargetCallsign
-                );
+                Log.VfrFollowArmedToLandButJoining(aircraft.Callsign, armedRunwayId, runway.Designator, TargetCallsign);
             }
             return;
         }
 
         if ((terminal is not null) && !CommandDispatcher.ReplaceApproachEnding(aircraft.Phases, terminal))
         {
-            Log.LogWarning(
-                "[VfrFollow] {Callsign}: armed {Clearance} not carried onto {Rwy} behind {Lead}: the joined circuit has no landing to replace",
-                aircraft.Callsign,
-                clearance,
-                runway.Designator,
-                TargetCallsign
-            );
+            Log.VfrFollowArmedNotCarriedOntoBehind(aircraft.Callsign, clearance, runway.Designator, TargetCallsign);
             return;
         }
 
@@ -944,13 +904,7 @@ public sealed partial class VfrFollowPhase
         aircraft.Phases.ClearedRunwayId = runway.Designator;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[VfrFollow] {Callsign}: applied armed {Clearance} on {Rwy} behind {Lead}",
-                aircraft.Callsign,
-                clearance,
-                runway.Designator,
-                TargetCallsign
-            );
+            Log.VfrFollowAppliedArmedOnBehind(aircraft.Callsign, clearance, runway.Designator, TargetCallsign);
         }
     }
 
@@ -1037,4 +991,114 @@ public sealed partial class VfrFollowPhase
             UpwindPhase u => u.Waypoints,
             _ => null,
         };
+}
+
+internal static partial class VfrFollowPhaseJoinsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: {Lead} landed, but no sane join of the {Rwy} final from here; re-entering the pattern"
+    )]
+    internal static partial void VfrFollowLandedButNoSaneJoin(this ILogger logger, string callsign, string lead, string rwy);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: joining pattern copied from {Lead} on runway {Rwy}, direction {Dir}, dist={Dist:F2}nm"
+    )]
+    internal static partial void VfrFollowJoiningPatternCopiedFromOn(
+        this ILogger logger,
+        string callsign,
+        string lead,
+        string rwy,
+        PatternDirection dir,
+        double dist
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: no pattern join behind {Lead}: {Reason}")]
+    internal static partial void VfrFollowNoPatternJoinBehind(this ILogger logger, string callsign, string lead, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: joining {Lead}'s {Dir} base to {Rwy} at {Lat:F5},{Lon:F5}, {Dist:F2}nm away"
+    )]
+    internal static partial void VfrFollowJoiningSBaseToAt(
+        this ILogger logger,
+        string callsign,
+        string lead,
+        PatternDirection dir,
+        string rwy,
+        double lat,
+        double lon,
+        double dist
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: spaced {Gap:F2} nm behind {Lead}, turning base to {Rwy} {Ext:F2} nm past its base turn point"
+    )]
+    internal static partial void VfrFollowSpacedNmBehindTurningBase(
+        this ILogger logger,
+        string callsign,
+        double gap,
+        string lead,
+        string rwy,
+        double ext
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: sequenced onto {Rwy} final behind {Lead} ({Dir}) — awaiting landing clearance"
+    )]
+    internal static partial void VfrFollowSequencedOntoFinalBehindAwaiting(
+        this ILogger logger,
+        string callsign,
+        string rwy,
+        string lead,
+        PatternDirection dir
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: join onto {Rwy} drops the deferred altitude {Altitude} armed for {Armed}, which no join claimed"
+    )]
+    internal static partial void VfrFollowJoinOntoDropsTheDeferred(this ILogger logger, string callsign, string rwy, double? altitude, string? armed);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: join onto armed runway {Rwy} satisfies the arming; flying its deferred altitude {Altitude}"
+    )]
+    internal static partial void VfrFollowJoinOntoArmedRunwaySatisfies(this ILogger logger, string callsign, string rwy, double? altitude);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: carrying the armed pattern runway {Armed} onto the {Join} follow circuit"
+    )]
+    internal static partial void VfrFollowCarryingTheArmedPatternRunway(this ILogger logger, string callsign, string armed, string join);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[VfrFollow] {Callsign}: armed to land {Armed} but joining {Actual} behind {Lead}; awaiting explicit clearance"
+    )]
+    internal static partial void VfrFollowArmedToLandButJoining(this ILogger logger, string callsign, string armed, string actual, string lead);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[VfrFollow] {Callsign}: armed {Clearance} not carried onto {Rwy} behind {Lead}: the joined circuit has no landing to replace"
+    )]
+    internal static partial void VfrFollowArmedNotCarriedOntoBehind(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string rwy,
+        string lead
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[VfrFollow] {Callsign}: applied armed {Clearance} on {Rwy} behind {Lead}")]
+    internal static partial void VfrFollowAppliedArmedOnBehind(
+        this ILogger logger,
+        string callsign,
+        ClearanceType clearance,
+        string rwy,
+        string lead
+    );
 }

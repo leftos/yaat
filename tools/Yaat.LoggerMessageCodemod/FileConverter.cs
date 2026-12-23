@@ -87,7 +87,13 @@ internal static class FileConverter
             }
 
             IfStatementSyntax? guard = GuardAnalyzer.FindDroppable(site, model, out string verdict);
-            report.Convert(context.Location(site.Invocation), $"{site.Level} {method.Name}({LogClassWriter.Parameters(method)})", verdict);
+            string level = site.Level ?? "Dynamic";
+            report.Convert(
+                context.Location(site.Invocation),
+                $"{level} {method.Name}({LogClassWriter.Parameters(method)})",
+                verdict,
+                site.Level is null
+            );
             planned.Add(new PlannedSite(site, guard, method));
         }
 

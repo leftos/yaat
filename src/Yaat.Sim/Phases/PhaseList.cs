@@ -110,12 +110,7 @@ internal sealed class HoldLift
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldLift] lifted {Hold} discarded ({Started}): {Held} did not survive the command",
-                Hold.Name,
-                started ? "started" : "never started",
-                Held.Name
-            );
+            Log.HoldLiftLiftedDiscardedDidNotSurvive(Hold.Name, started ? "started" : "never started", Held.Name);
         }
     }
 }
@@ -684,7 +679,7 @@ public sealed class PhaseList
         Phases.Insert(CurrentIndex, hold);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[PhaseList] {Hold} inserted in front of {Held} at index {Index}", hold.Name, running.Name, CurrentIndex);
+            Log.PhaseListInsertedInFrontOfAt(hold.Name, running.Name, CurrentIndex);
         }
     }
 
@@ -716,7 +711,7 @@ public sealed class PhaseList
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[PhaseList] {Hold} ended, {Held} resumes {Kind}", hold.Name, held.Name, resume.Kind);
+            Log.PhaseListEndedResumes(hold.Name, held.Name, resume.Kind);
         }
     }
 
@@ -842,7 +837,7 @@ public sealed class PhaseList
         Phase next = Phases[CurrentIndex];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[PhaseList] skipped ahead past {Dropped} phase(s) to {Next}", dropped, next.Name);
+            Log.PhaseListSkippedAheadPastPhaseS(dropped, next.Name);
         }
 
         next.Status = PhaseStatus.Active;
@@ -946,10 +941,7 @@ public sealed class PhaseList
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[PhaseList] stored taxi route dropped on restore: {Reason}",
-                    groundLayout is null ? "no ground layout" : "its nodes are not in the layout"
-                );
+                Log.PhaseListStoredTaxiRouteDroppedOn(groundLayout is null ? "no ground layout" : "its nodes are not in the layout");
             }
         }
 
@@ -1058,13 +1050,7 @@ public sealed class PhaseList
         }
         else
         {
-            Log.LogWarning(
-                "[Restore] A pre-#233 spot pushback names destination node {NodeId}, which this ground layout does not have; the "
-                    + "restored push stops at its current segment's end ({Lat:F6},{Lon:F6}) instead of the spot",
-                spotNodeId?.ToString(CultureInfo.InvariantCulture) ?? "none",
-                target.Lat,
-                target.Lon
-            );
+            Log.RestoreAPre233SpotPushback(spotNodeId?.ToString(CultureInfo.InvariantCulture) ?? "none", target.Lat, target.Lon);
         }
 
         return new PushbackPhaseDto
@@ -1116,4 +1102,29 @@ public sealed class PhaseList
             CurrentIndex = CurrentIndex,
             Phases = [.. Phases.Select(p => p is LandingPhase landing ? landing.ToSnapshot(RequestedExit) : p.ToSnapshot())],
         };
+}
+
+internal static partial class PhaseListLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldLift] lifted {Hold} discarded ({Started}): {Held} did not survive the command")]
+    internal static partial void HoldLiftLiftedDiscardedDidNotSurvive(this ILogger logger, string hold, string started, string held);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PhaseList] {Hold} inserted in front of {Held} at index {Index}")]
+    internal static partial void PhaseListInsertedInFrontOfAt(this ILogger logger, string hold, string held, int index);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PhaseList] {Hold} ended, {Held} resumes {Kind}")]
+    internal static partial void PhaseListEndedResumes(this ILogger logger, string hold, string held, HoldResumeKind kind);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PhaseList] skipped ahead past {Dropped} phase(s) to {Next}")]
+    internal static partial void PhaseListSkippedAheadPastPhaseS(this ILogger logger, int dropped, string next);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[PhaseList] stored taxi route dropped on restore: {Reason}")]
+    internal static partial void PhaseListStoredTaxiRouteDroppedOn(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Restore] A pre-#233 spot pushback names destination node {NodeId}, which this ground layout does not have; the "
+            + "restored push stops at its current segment's end ({Lat:F6},{Lon:F6}) instead of the spot"
+    )]
+    internal static partial void RestoreAPre233SpotPushback(this ILogger logger, string nodeId, double lat, double lon);
 }

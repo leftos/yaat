@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation.Snapshots;
@@ -150,16 +151,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             ctx.Aircraft.Ground.TakeoffRollStartedAtSeconds ??= ctx.ScenarioElapsedSeconds;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Takeoff] {Callsign}: started, rwy hdg={Hdg:F0}, fieldElev={Elev:F0}ft, runUp={RunUp:F1}s",
-                ctx.Aircraft.Callsign,
-                _runwayHeading.Degrees,
-                _fieldElevation,
-                _runUpRemainingSeconds
-            );
-        }
+        Log.TakeoffStartedRwyHdgFieldElevFt(ctx.Aircraft.Callsign, _runwayHeading.Degrees, _fieldElevation, _runUpRemainingSeconds);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -195,14 +187,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         if (_runUpRemainingSeconds < 1e-9)
         {
             _runUpRemainingSeconds = 0;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Takeoff] t={Time:F2} {Callsign}: run-up complete, releasing brakes",
-                    ctx.ScenarioElapsedSeconds,
-                    ctx.Aircraft.Callsign
-                );
-            }
+            Log.TakeoffTRunUpCompleteReleasing(ctx.ScenarioElapsedSeconds, ctx.Aircraft.Callsign);
         }
 
         return false;
@@ -247,15 +232,14 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Takeoff.Roll] t={Time:F2} {Callsign}: rollClock={Roll:F2}s, ias {Before:F2}->{After:F2}kt (+{Increment:F3}), groundLimit={Limit}",
+            Log.TakeoffRollTRollClockSIas(
                 ctx.ScenarioElapsedSeconds,
                 ctx.Aircraft.Callsign,
                 _rollElapsedSeconds,
                 ctx.Aircraft.IndicatedAirspeed,
                 groundSpeed,
                 increment,
-                ctx.Aircraft.Ground.SpeedLimit
+                ctx.Aircraft.Ground.SpeedLimit?.ToString(CultureInfo.InvariantCulture) ?? "(null)"
             );
         }
 
@@ -266,7 +250,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             GroundFrame.LeaveGround(ctx.Aircraft, vr);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Takeoff] {Callsign}: airborne at Vr={Vr:F0}kts (gs={Gs:F0}kts)", ctx.Aircraft.Callsign, vr, ctx.Aircraft.GroundSpeed);
+                Log.TakeoffAirborneAtVrKtsGs(ctx.Aircraft.Callsign, vr, ctx.Aircraft.GroundSpeed);
             }
             SetInitialClimbTargets(ctx);
             return false;
@@ -370,4 +354,32 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             _ => CommandAcceptance.ClearsPhase,
         };
     }
+}
+
+internal static partial class TakeoffPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Takeoff] {Callsign}: started, rwy hdg={Hdg:F0}, fieldElev={Elev:F0}ft, runUp={RunUp:F1}s")]
+    internal static partial void TakeoffStartedRwyHdgFieldElevFt(this ILogger logger, string callsign, double hdg, double elev, double runUp);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Takeoff] t={Time:F2} {Callsign}: run-up complete, releasing brakes")]
+    internal static partial void TakeoffTRunUpCompleteReleasing(this ILogger logger, double time, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Takeoff] {Callsign}: airborne at Vr={Vr:F0}kts (gs={Gs:F0}kts)")]
+    internal static partial void TakeoffAirborneAtVrKtsGs(this ILogger logger, string callsign, double vr, double gs);
+
+    // Seven placeholders: the generator's own formatting struct prints null as "", so the maybe-null limit comes pre-formatted.
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Takeoff.Roll] t={Time:F2} {Callsign}: rollClock={Roll:F2}s, ias {Before:F2}->{After:F2}kt (+{Increment:F3}), groundLimit={Limit}"
+    )]
+    internal static partial void TakeoffRollTRollClockSIas(
+        this ILogger logger,
+        double time,
+        string callsign,
+        double roll,
+        double before,
+        double after,
+        double increment,
+        string limit
+    );
 }

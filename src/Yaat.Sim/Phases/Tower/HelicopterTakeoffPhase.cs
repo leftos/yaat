@@ -97,10 +97,7 @@ public sealed class HelicopterTakeoffPhase : Phase
         // The lineup is complete — any brisk "immediate"/"without delay" lineup is done.
         ctx.Aircraft.Ground.IsExpeditingLineup = false;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Takeoff-H] {Callsign}: vertical liftoff, targetAlt={Alt:F0}ft AGL", ctx.Aircraft.Callsign, _completionAgl);
-        }
+        Log.TakeoffHVerticalLiftoffTargetAltFt(ctx.Aircraft.Callsign, _completionAgl);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -115,10 +112,7 @@ public sealed class HelicopterTakeoffPhase : Phase
         bool complete = agl >= _completionAgl;
         if (complete)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Takeoff-H] {Callsign}: complete at {Agl:F0}ft AGL", ctx.Aircraft.Callsign, agl);
-            }
+            Log.TakeoffHCompleteAtFtAGL(ctx.Aircraft.Callsign, agl);
         }
 
         return complete;
@@ -134,4 +128,13 @@ public sealed class HelicopterTakeoffPhase : Phase
             _ => CommandAcceptance.ClearsPhase,
         };
     }
+}
+
+internal static partial class HelicopterTakeoffPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Takeoff-H] {Callsign}: vertical liftoff, targetAlt={Alt:F0}ft AGL")]
+    internal static partial void TakeoffHVerticalLiftoffTargetAltFt(this ILogger logger, string callsign, double alt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Takeoff-H] {Callsign}: complete at {Agl:F0}ft AGL")]
+    internal static partial void TakeoffHCompleteAtFtAGL(this ILogger logger, string callsign, double agl);
 }
