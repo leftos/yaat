@@ -66,13 +66,7 @@ internal static class AltitudeRestrictionInForce
 
         if (!inForce && Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace(
-                "{Callsign}: {Source} {Type} {Altitude} not in force",
-                aircraft.Callsign,
-                restriction.Source,
-                restriction.Type,
-                restriction.Altitude1Ft
-            );
+            Log.NotInForce(aircraft.Callsign, restriction.Source, restriction.Type, restriction.Altitude1Ft);
         }
 
         return inForce;
@@ -143,4 +137,16 @@ internal static class AltitudeRestrictionInForce
 
         return !aircraft.Targets.NavigationRoute.Exists(t => t.Name.Equals(connectingFix, StringComparison.OrdinalIgnoreCase));
     }
+}
+
+internal static partial class AltitudeRestrictionInForceLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{Callsign}: {Source} {Type} {Altitude} not in force")]
+    internal static partial void NotInForce(
+        this ILogger logger,
+        string callsign,
+        CifpAltitudeRestrictionSource source,
+        CifpAltitudeRestrictionType type,
+        int altitude
+    );
 }

@@ -87,13 +87,8 @@ public static class StarsPositionSymbol
         return entry.HandoffNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)[0];
     }
 
-    private static void LogNoHandoffNumber(string ownerFacilityId, TrackOwner viewer)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("No STARS handoff number for {Owner} in {Viewer}'s list; symbol C", ownerFacilityId, viewer.FacilityId);
-        }
-    }
+    private static void LogNoHandoffNumber(string ownerFacilityId, TrackOwner viewer) =>
+        Log.NoSTARSHandoffNumberForIn(ownerFacilityId, viewer.FacilityId);
 
     private static char CentreSymbol(string centreId, TrackOwner viewer, ArtccConfigRoot? config)
     {
@@ -105,10 +100,7 @@ public static class StarsPositionSymbol
         string? nasId = CentreNasId(centreId, config);
         if (string.IsNullOrEmpty(nasId))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("No NAS ID for centre {Centre}; symbol C", centreId);
-            }
+            Log.NoNASIDForCentreSymbol(centreId);
             return 'C';
         }
 
@@ -129,4 +121,13 @@ public static class StarsPositionSymbol
 
         return config.NeighborCenterNasIds.TryGetValue(centreId, out string? nasId) ? nasId : null;
     }
+}
+
+internal static partial class StarsPositionSymbolLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No STARS handoff number for {Owner} in {Viewer}'s list; symbol C")]
+    internal static partial void NoSTARSHandoffNumberForIn(this ILogger logger, string owner, string? viewer);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No NAS ID for centre {Centre}; symbol C")]
+    internal static partial void NoNASIDForCentreSymbol(this ILogger logger, string centre);
 }

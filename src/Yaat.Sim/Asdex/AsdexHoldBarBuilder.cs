@@ -83,14 +83,7 @@ public static class AsdexHoldBarBuilder
         RunwayInfo? nav = navRunways.FirstOrDefault(runway => NamesRunway(config.Id, runway));
         if (nav is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "ASDE-X runway {RunwayId} at {FacilityId} gets no hold bars and no runway users: navdata does not have it",
-                    config.Id,
-                    facilityId
-                );
-            }
+            Log.ASDEXRunwayAtGetsNo(config.Id, facilityId);
 
             return null;
         }
@@ -247,10 +240,7 @@ public static class AsdexHoldBarBuilder
             current = edge.Edge.OtherNode(current);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("No hold bar for hold-short node {NodeId}: its taxiway never reaches runway {Runway}'s edge", hold.Id, runway.Id);
-        }
+        Log.NoHoldBarForHoldShort(hold.Id, runway.Id);
 
         return null;
     }
@@ -395,4 +385,16 @@ public static class AsdexHoldBarBuilder
                 (RunwayIdentifier.NormalizeDesignator(end) is var normalized) && ((normalized == runway.Id.End1) || (normalized == runway.Id.End2))
             );
     }
+}
+
+internal static partial class AsdexHoldBarBuilderLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "ASDE-X runway {RunwayId} at {FacilityId} gets no hold bars and no runway users: navdata does not have it"
+    )]
+    internal static partial void ASDEXRunwayAtGetsNo(this ILogger logger, string runwayId, string facilityId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No hold bar for hold-short node {NodeId}: its taxiway never reaches runway {Runway}'s edge")]
+    internal static partial void NoHoldBarForHoldShort(this ILogger logger, int nodeId, RunwayIdentifier runway);
 }

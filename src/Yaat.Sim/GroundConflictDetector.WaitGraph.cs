@@ -350,7 +350,7 @@ public static partial class GroundConflictDetector
         members[0].PendingWarnings.Add(line);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[WaitGraph] {Callsign}: warned \"{Warning}\" for cycle {Cycle}", members[0].Callsign, line, cycle.Signature);
+            Log.WaitGraphWarnedForCycle(members[0].Callsign, line, cycle.Signature);
         }
     }
 
@@ -497,4 +497,10 @@ public static partial class GroundConflictDetector
             }
         }
     }
+}
+
+internal static partial class GroundConflictDetectorWaitGraphLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[WaitGraph] {Callsign}: warned \"{Warning}\" for cycle {Cycle}")]
+    internal static partial void WaitGraphWarnedForCycle(this ILogger logger, string callsign, string warning, string cycle);
 }

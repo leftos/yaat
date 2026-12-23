@@ -125,27 +125,12 @@ public static class PilotObservationUpdater
     }
 
     /// <summary>Logs at Debug that the follower acquired the observed traffic, with the distance it was acquired at.</summary>
-    private static void LogTrafficAcquired(AircraftState aircraft, TrafficAcquisitionObservation obs, VisualAcquisitionResult result)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Traffic observation acquired: {Follower} has {Target} in sight at {Distance:F1} nm",
-                aircraft.Callsign,
-                obs.TargetCallsign,
-                result.DistanceNm
-            );
-        }
-    }
+    private static void LogTrafficAcquired(AircraftState aircraft, TrafficAcquisitionObservation obs, VisualAcquisitionResult result) =>
+        Log.TrafficObservationAcquiredHasInSight(aircraft.Callsign, obs.TargetCallsign, result.DistanceNm);
 
     /// <summary>Logs at Debug that the follower's traffic-in-sight readback is queued.</summary>
-    private static void LogTrafficInSightQueued(AircraftState aircraft, TrafficAcquisitionObservation obs)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Traffic in sight readback queued for {Follower}, reporting {Target}", aircraft.Callsign, obs.TargetCallsign);
-        }
-    }
+    private static void LogTrafficInSightQueued(AircraftState aircraft, TrafficAcquisitionObservation obs) =>
+        Log.TrafficInSightReadbackQueuedFor(aircraft.Callsign, obs.TargetCallsign);
 
     /// <summary>
     /// Ends a lookout that ran its course or landed with the traffic still unseen, the pilot keying up once with
@@ -155,16 +140,7 @@ public static class PilotObservationUpdater
     /// </summary>
     private static void EndLookout(AircraftState aircraft, TrafficAcquisitionObservation obs, string reason, TickContext tick)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Traffic observation ended: {Follower} never acquired {Target} — {Reason} at {SimTime:F1}s",
-                aircraft.Callsign,
-                obs.TargetCallsign,
-                reason,
-                tick.SimTimeSeconds
-            );
-        }
+        Log.TrafficObservationEndedNeverAcquiredAt(aircraft.Callsign, obs.TargetCallsign, reason, tick.SimTimeSeconds);
         Pilot.PilotResponder.ReportNegativeContact(
             aircraft,
             tick.Options.SoloTrainingMode,
@@ -186,7 +162,7 @@ public static class PilotObservationUpdater
 
         if (LoggedRejections.GetOrCreateValue(obs).Add(gate))
         {
-            Log.LogDebug("Traffic observation: {Follower} cannot yet acquire {Target} — {Gate}", aircraft.Callsign, obs.TargetCallsign, gate);
+            Log.TrafficObservationCannotYetAcquire(aircraft.Callsign, obs.TargetCallsign, gate);
         }
     }
 
@@ -219,4 +195,30 @@ public static class PilotObservationUpdater
         );
         return true;
     }
+}
+
+internal static partial class PilotObservationUpdaterLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Traffic observation acquired: {Follower} has {Target} in sight at {Distance:F1} nm")]
+    internal static partial void TrafficObservationAcquiredHasInSight(this ILogger logger, string follower, string target, double distance);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Traffic in sight readback queued for {Follower}, reporting {Target}")]
+    internal static partial void TrafficInSightReadbackQueuedFor(this ILogger logger, string follower, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Traffic observation ended: {Follower} never acquired {Target} — {Reason} at {SimTime:F1}s")]
+    internal static partial void TrafficObservationEndedNeverAcquiredAt(
+        this ILogger logger,
+        string follower,
+        string target,
+        string reason,
+        double simTime
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Traffic observation: {Follower} cannot yet acquire {Target} — {Gate}")]
+    internal static partial void TrafficObservationCannotYetAcquire(
+        this ILogger logger,
+        string follower,
+        string target,
+        VisualAcquisitionFailure gate
+    );
 }

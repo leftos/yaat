@@ -239,12 +239,7 @@ public sealed class TowerListTracker
                         {
                             // One facility declaring a list id twice: the second would share the first's dwell
                             // entries and evict them every tick, which is the bug this key exists to prevent.
-                            Log.LogWarning(
-                                "Facility {FacilityId} declares tower list '{ListId}' more than once; the airport {AirportId} is ignored",
-                                facility.Id,
-                                listConfig.Id,
-                                towerListConfig.AirportId
-                            );
+                            Log.FacilityDeclaresTowerListMoreThan(facility.Id, listConfig.Id, towerListConfig.AirportId);
                             continue;
                         }
 
@@ -259,4 +254,13 @@ public sealed class TowerListTracker
             CollectTowerListAirports(child);
         }
     }
+}
+
+internal static partial class TowerListTrackerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Facility {FacilityId} declares tower list '{ListId}' more than once; the airport {AirportId} is ignored"
+    )]
+    internal static partial void FacilityDeclaresTowerListMoreThan(this ILogger logger, string facilityId, string listId, string airportId);
 }

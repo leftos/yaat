@@ -780,10 +780,7 @@ public static partial class FlightPhysics
         double? target = PlanClimbScan(aircraft, cat, route, 0).TargetFt ?? ClimbClearedOrTopAltitude(aircraft, route, 0);
         if ((target is { } climbTo) && (climbTo > aircraft.Altitude))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: past {Fix}, climb resumes to {Target}", aircraft.Callsign, sequenced.Name, climbTo);
-            }
+            Log.PastClimbResumesTo(aircraft.Callsign, sequenced.Name, climbTo);
             aircraft.Targets.TargetAltitude = climbTo;
         }
     }
@@ -1093,10 +1090,7 @@ public static partial class FlightPhysics
         double? target = PlanDescentScan(aircraft, cat, route, 0).TargetFt ?? aircraft.Targets.AssignedAltitude;
         if ((target is { } descendTo) && (descendTo < aircraft.Altitude))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: past {Fix}, descent resumes to {Target}", aircraft.Callsign, sequenced.Name, descendTo);
-            }
+            Log.PastDescentResumesTo(aircraft.Callsign, sequenced.Name, descendTo);
             aircraft.Targets.TargetAltitude = descendTo;
         }
     }
@@ -1112,4 +1106,13 @@ public static partial class FlightPhysics
         && (passed.Source is CifpAltitudeRestrictionSource.Atc or CifpAltitudeRestrictionSource.Procedure)
         && (passed.Type != CifpAltitudeRestrictionType.AtOrBelow)
         && AltitudeRestrictionInForce.IsInForce(aircraft, passed);
+}
+
+internal static partial class FlightPhysicsVerticalPlanningLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: past {Fix}, climb resumes to {Target}")]
+    internal static partial void PastClimbResumesTo(this ILogger logger, string callsign, string fix, double target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: past {Fix}, descent resumes to {Target}")]
+    internal static partial void PastDescentResumesTo(this ILogger logger, string callsign, string fix, double target);
 }

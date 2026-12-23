@@ -141,31 +141,9 @@ public static partial class GroundConflictDetector
         return null;
     }
 
-    private static void LogFinishShort(AircraftState ac, string blocker)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside, within {WithinFt} ft of its end "
-                    + "with its taxi out clear: finishes short",
-                ac.Callsign,
-                blocker,
-                FinishShortWithinFt
-            );
-        }
-    }
+    private static void LogFinishShort(AircraftState ac, string blocker) => Log.OutlineAtRestHeldForWhich(ac.Callsign, blocker, FinishShortWithinFt);
 
-    private static void LogHolding(AircraftState ac, string blocker)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside; may not finish short: holds",
-                ac.Callsign,
-                blocker
-            );
-        }
-    }
+    private static void LogHolding(AircraftState ac, string blocker) => Log.OutlineAtRestHeldForWhich2(ac.Callsign, blocker);
 
     /// <summary>
     /// Whether a push at rest held for an aircraft that finished its own push alongside finishes short where it rests: the move
@@ -283,4 +261,20 @@ public static partial class GroundConflictDetector
     /// <summary>The aircraft the pass in flight offers <paramref name="ac"/>'s push to hold beside, as its end would read it.</summary>
     internal static string? TugFinishShortOffer(AircraftState ac) =>
         (StopNoteOf(_tugFinishShortNotes, ac) is { Vetoed: false, Beside: { } blocker }) ? blocker : null;
+}
+
+internal static partial class GroundConflictDetectorTugFinishShortLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside, within {WithinFt} ft of its end "
+            + "with its taxi out clear: finishes short"
+    )]
+    internal static partial void OutlineAtRestHeldForWhich(this ILogger logger, string callsign, string blocker, double withinFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Outline] {Callsign}: at rest held for {Blocker}, which finished its own push alongside; may not finish short: holds"
+    )]
+    internal static partial void OutlineAtRestHeldForWhich2(this ILogger logger, string callsign, string blocker);
 }

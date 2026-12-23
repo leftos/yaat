@@ -516,17 +516,7 @@ public static partial class FlightPhysics
         bool met = verdict?.Clear ?? (DrivesGiveWayTrafficRoute(target) && IsGiveWayMet(aircraft, trigger, aircraftLookup));
         if (LatchGiveWayJudgement(trigger, met, verdict?.Junction.NodeId))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Queued GIVEWAY for {Callsign} behind {Target}: met={Met}, deciding node {Node}, tail past {TailPast:F0} ft",
-                    aircraft.Callsign,
-                    targetCallsign,
-                    met,
-                    verdict?.Junction.NodeId,
-                    verdict?.Junction.TailPastFt
-                );
-            }
+            Log.QueuedGIVEWAYForBehindMetDeciding(aircraft.Callsign, targetCallsign, met, verdict?.Junction.NodeId, verdict?.Junction.TailPastFt);
         }
 
         return met;
@@ -690,4 +680,20 @@ public static partial class FlightPhysics
             aircraft.PendingWarnings.Add($"Missed condition at {fixName} R{radial} D{distNm} " + $"(closest: {block.TriggerClosestApproach:F1} NM)");
         }
     }
+}
+
+internal static partial class FlightPhysicsTriggersLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Queued GIVEWAY for {Callsign} behind {Target}: met={Met}, deciding node {Node}, tail past {TailPast:F0} ft"
+    )]
+    internal static partial void QueuedGIVEWAYForBehindMetDeciding(
+        this ILogger logger,
+        string callsign,
+        string target,
+        bool met,
+        int? node,
+        double? tailPast
+    );
 }

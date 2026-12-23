@@ -26,7 +26,7 @@ public static partial class ScenarioFacility
         Match match = NamePrefixRegex().Match(name ?? "");
         if ((!match.Success) && (Log.IsEnabled(LogLevel.Trace)))
         {
-            Log.LogTrace("Scenario name {Name} carries no facility prefix", name);
+            Log.ScenarioNameCarriesNoFacilityPrefix(name);
         }
 
         return match.Success ? match.Groups[2].Value : Unknown;
@@ -40,4 +40,10 @@ public static partial class ScenarioFacility
         Match match = NamePrefixRegex().Match(name ?? "");
         return match.Success ? $"{match.Groups[1].Value}-{match.Groups[2].Value}" : Unknown;
     }
+}
+
+internal static partial class ScenarioFacilityLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Scenario name {Name} carries no facility prefix")]
+    internal static partial void ScenarioNameCarriesNoFacilityPrefix(this ILogger logger, string? name);
 }

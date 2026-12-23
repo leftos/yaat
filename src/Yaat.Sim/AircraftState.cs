@@ -644,13 +644,7 @@ public class AircraftState
 
         if ((dto.BravoCapVolumeId is not { } volumeId) || (dto.BravoCapFtMsl is not { } capFt))
         {
-            Log.LogWarning(
-                "{Callsign}: snapshot holds a partial Class B cap record (area {Area}, volume {Volume}, cap {Cap}); no cap restored",
-                dto.Callsign,
-                area,
-                dto.BravoCapVolumeId,
-                dto.BravoCapFtMsl
-            );
+            Log.SnapshotHoldsAPartialClassB(dto.Callsign, area, dto.BravoCapVolumeId, dto.BravoCapFtMsl);
             return null;
         }
 
@@ -1208,3 +1202,12 @@ public class AircraftState
 /// created, or a preset's WAIT deferral) or an AI-controller dispatch (<see cref="Commands.DispatchOrigin.ControllerAi"/>).
 /// </summary>
 public sealed record PendingStripDispatch(ParsedCommand Command, bool IsScenarioScripted);
+
+internal static partial class AircraftStateLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: snapshot holds a partial Class B cap record (area {Area}, volume {Volume}, cap {Cap}); no cap restored"
+    )]
+    internal static partial void SnapshotHoldsAPartialClassB(this ILogger logger, string callsign, string area, string? volume, int? cap);
+}

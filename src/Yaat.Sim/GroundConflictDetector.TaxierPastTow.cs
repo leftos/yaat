@@ -464,10 +464,7 @@ public static partial class GroundConflictDetector
     {
         taxier.Ground.SetTowHeldWarnings([.. taxier.Ground.TowHeldWarnings, tow.Callsign]);
         taxier.PendingWarnings.Add(warning);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TaxierPastTow] {Callsign}: warned \"{Warning}\" for {Tow}", taxier.Callsign, warning, tow.Callsign);
-        }
+        Log.TaxierPastTowWarnedFor(taxier.Callsign, warning, tow.Callsign);
     }
 
     /// <summary>
@@ -490,15 +487,27 @@ public static partial class GroundConflictDetector
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxierPastTow] {Callsign}: path fouls {Tow} at sample {Sample}, turn begins {TurnFt:F1} ft ahead, gs {Gs:F1} kt: {Outcome}",
-                taxier.Callsign,
-                tow.Callsign,
-                foulIndex,
-                turnFt,
-                taxier.GroundSpeed,
-                outcome
-            );
+            Log.TaxierPastTowPathFoulsAtSampleTurn(taxier.Callsign, tow.Callsign, foulIndex, turnFt, taxier.GroundSpeed, outcome);
         }
     }
+}
+
+internal static partial class GroundConflictDetectorTaxierPastTowLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxierPastTow] {Callsign}: warned \"{Warning}\" for {Tow}")]
+    internal static partial void TaxierPastTowWarnedFor(this ILogger logger, string callsign, string warning, string tow);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TaxierPastTow] {Callsign}: path fouls {Tow} at sample {Sample}, turn begins {TurnFt:F1} ft ahead, gs {Gs:F1} kt: {Outcome}"
+    )]
+    internal static partial void TaxierPastTowPathFoulsAtSampleTurn(
+        this ILogger logger,
+        string callsign,
+        string tow,
+        int sample,
+        double turnFt,
+        double gs,
+        string outcome
+    );
 }

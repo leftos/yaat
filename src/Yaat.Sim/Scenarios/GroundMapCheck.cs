@@ -49,7 +49,7 @@ public static class GroundMapCheck
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "The vNAS ground map for {Airport} could not be parsed", faaId);
+            Log.TheVNASGroundMapForCould(ex, faaId);
             return new GroundMapCheckResult(faaId, GroundMapOutcome.ParseFailed, $"{ex.GetType().Name}: {ex.Message}", Issues: [], ex);
         }
     }
@@ -87,3 +87,9 @@ public sealed record GroundMapCheckResult(
     IReadOnlyList<GroundMapIssue> Issues,
     [property: JsonIgnore] Exception? Exception
 );
+
+internal static partial class GroundMapCheckLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The vNAS ground map for {Airport} could not be parsed")]
+    internal static partial void TheVNASGroundMapForCould(this ILogger logger, Exception ex, string airport);
+}

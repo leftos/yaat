@@ -53,10 +53,7 @@ public static class FacilityOpsDatabase
     {
         if (!Directory.Exists(directory))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("No facility knowledge directory at {Directory}; brains run their generic rules everywhere", directory);
-            }
+            Log.NoFacilityKnowledgeDirectoryAtBrains(directory);
             return [];
         }
 
@@ -68,7 +65,7 @@ public static class FacilityOpsDatabase
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Loaded facility knowledge for {Airports}", string.Join(", ", files.Select(f => f.AirportId)));
+            Log.LoadedFacilityKnowledgeFor(string.Join(", ", files.Select(f => f.AirportId)));
         }
         return files;
     }
@@ -260,4 +257,16 @@ public static class FacilityOpsValidator
             errors.Add($"{where} is missing");
         }
     }
+}
+
+internal static partial class FacilityOpsDatabaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "No facility knowledge directory at {Directory}; brains run their generic rules everywhere"
+    )]
+    internal static partial void NoFacilityKnowledgeDirectoryAtBrains(this ILogger logger, string directory);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded facility knowledge for {Airports}")]
+    internal static partial void LoadedFacilityKnowledgeFor(this ILogger logger, string airports);
 }

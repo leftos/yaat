@@ -219,10 +219,7 @@ public static class LiveTrafficAssumer
             aircraft.PendingWarnings.Add(note);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("{Callsign} assumed: {Summary}", aircraft.Callsign, summary);
-        }
+        Log.Assumed(aircraft.Callsign, summary);
         return new CommandResult(true, $"{aircraft.Callsign} assumed — {summary}");
     }
 
@@ -276,10 +273,7 @@ public static class LiveTrafficAssumer
         aircraft.PendingObservations.AddRange(undo.PendingObservations);
         RestoreUnknownRules(aircraft.FlightPlan, undo);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("{Callsign}: assume rolled back — the aircraft is live traffic again", aircraft.Callsign);
-        }
+        Log.AssumeRolledBackTheAircraftIs(aircraft.Callsign);
     }
 
     /// <summary>
@@ -684,10 +678,7 @@ public static class LiveTrafficAssumer
                     return $"established on final runway {display}";
                 }
 
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: no coded approach for runway {Runway}: {Reason}", ac.Callsign, display, result.Message);
-                }
+                Log.NoCodedApproachForRunway(ac.Callsign, display, result.Message);
             }
 
             if (distNm <= gateNm && IsFieldVmc(ctx, runway.AirportId))
@@ -704,10 +695,7 @@ public static class LiveTrafficAssumer
                     return $"visual approach runway {display}";
                 }
 
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: visual approach to {Runway} not installed: {Reason}", ac.Callsign, display, visual.Message);
-                }
+                Log.VisualApproachToNotInstalled(ac.Callsign, display, visual.Message);
             }
 
             ac.Targets.TargetTrueHeading = ac.TrueHeading;
@@ -1135,4 +1123,19 @@ public static class LiveTrafficAssumer
 
         return d;
     }
+}
+
+internal static partial class LiveTrafficAssumerLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Callsign} assumed: {Summary}")]
+    internal static partial void Assumed(this ILogger logger, string callsign, string summary);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Callsign}: assume rolled back — the aircraft is live traffic again")]
+    internal static partial void AssumeRolledBackTheAircraftIs(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no coded approach for runway {Runway}: {Reason}")]
+    internal static partial void NoCodedApproachForRunway(this ILogger logger, string callsign, string runway, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: visual approach to {Runway} not installed: {Reason}")]
+    internal static partial void VisualApproachToNotInstalled(this ILogger logger, string callsign, string runway, string? reason);
 }

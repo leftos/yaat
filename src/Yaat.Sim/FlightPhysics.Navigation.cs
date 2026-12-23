@@ -474,17 +474,7 @@ public static partial class FlightPhysics
         if (RestoredMachHandsOver(aircraft, mach))
         {
             double ias = RestoredMachIas(aircraft.AircraftType, mach, aircraft.Altitude);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: Mach {Mach:F2} restored past {Fix} as {Speed:F0} kt at {Altitude:F0} ft",
-                    aircraft.Callsign,
-                    mach,
-                    sequenced.Name,
-                    ias,
-                    aircraft.Altitude
-                );
-            }
+            Log.MachRestoredPastAsKtAt(aircraft.Callsign, mach, sequenced.Name, ias, aircraft.Altitude);
             // A Mach nobody assigned (live traffic) resumes as a target speed only, as the handover gives it.
             aircraft.Targets.TargetMach = null;
             aircraft.Targets.AssignedSpeed = aircraft.Targets.HasExplicitSpeedCommand ? ias : null;
@@ -962,16 +952,7 @@ public static partial class FlightPhysics
             Entry = null,
             IsClearanceLimitHold = true,
         };
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: holding over {Airport} at the clearance limit, inbound {Course:000} true, {Leg} min legs",
-                aircraft.Callsign,
-                clearanceLimit.Name,
-                phase.InboundCourse,
-                phase.LegLength
-            );
-        }
+        Log.HoldingOverAtTheClearanceLimit(aircraft.Callsign, clearanceLimit.Name, phase.InboundCourse, phase.LegLength);
         Commands.NavigationCommandHandler.InstallHoldingPhase(aircraft, phase);
     }
 
@@ -1006,13 +987,7 @@ public static partial class FlightPhysics
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign}: route ended at {Fix}, no direct to cleared destination '{Destination}': {Reason}",
-                aircraft.Callsign,
-                sequenced.Name,
-                aircraft.ClearedDestination,
-                refusal ?? "no airport position"
-            );
+            Log.RouteEndedAtNoDirectTo(aircraft.Callsign, sequenced.Name, aircraft.ClearedDestination, refusal ?? "no airport position");
         }
     }
 
@@ -1114,4 +1089,19 @@ public static partial class FlightPhysics
         aircraft.Procedure.LastProcedureSpeedKts = null;
         aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
     }
+}
+
+internal static partial class FlightPhysicsNavigationLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: Mach {Mach:F2} restored past {Fix} as {Speed:F0} kt at {Altitude:F0} ft")]
+    internal static partial void MachRestoredPastAsKtAt(this ILogger logger, string callsign, double mach, string fix, double speed, double altitude);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: holding over {Airport} at the clearance limit, inbound {Course:000} true, {Leg} min legs"
+    )]
+    internal static partial void HoldingOverAtTheClearanceLimit(this ILogger logger, string callsign, string airport, int course, double leg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: route ended at {Fix}, no direct to cleared destination '{Destination}': {Reason}")]
+    internal static partial void RouteEndedAtNoDirectTo(this ILogger logger, string callsign, string fix, string destination, string reason);
 }

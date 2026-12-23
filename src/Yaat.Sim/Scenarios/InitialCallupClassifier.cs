@@ -164,18 +164,13 @@ public static class InitialCallupClassifier
         catch (InvalidOperationException ex)
         {
             // A fix-bearing preset reaches the navigation database, which a pre-load reader may not have yet.
-            Log.LogWarning(ex, "{Callsign}: preset '{Preset}' could not be parsed; skipped for the initial call-up plan", callsign, text);
+            Log.PresetCouldNotBeParsedSkipped(ex, callsign, text);
             return null;
         }
 
         if (parsed.Value is null)
         {
-            Log.LogWarning(
-                "{Callsign}: preset '{Preset}' does not parse ({Reason}); skipped for the initial call-up plan",
-                callsign,
-                text,
-                parsed.Reason
-            );
+            Log.PresetDoesNotParseSkippedFor(callsign, text, parsed.Reason);
         }
 
         return parsed.Value;
@@ -264,4 +259,16 @@ public static class InitialCallupClassifier
             }
         }
     }
+}
+
+internal static partial class InitialCallupClassifierLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: preset '{Preset}' could not be parsed; skipped for the initial call-up plan")]
+    internal static partial void PresetCouldNotBeParsedSkipped(this ILogger logger, Exception ex, string callsign, string preset);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: preset '{Preset}' does not parse ({Reason}); skipped for the initial call-up plan"
+    )]
+    internal static partial void PresetDoesNotParseSkippedFor(this ILogger logger, string callsign, string preset, string? reason);
 }

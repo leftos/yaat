@@ -167,14 +167,7 @@ public sealed class PushOffStandRule : IDecisionRule
         {
             if (TowStoppedFor(pusher, ask.Aircraft))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "{Callsign}: {Pusher}'s tow is stopped for it; not held for the same ramp area",
-                        ask.Aircraft.Callsign,
-                        pusher.Callsign
-                    );
-                }
+                Log.STowIsStoppedForIt(ask.Aircraft.Callsign, pusher.Callsign);
 
                 continue;
             }
@@ -227,10 +220,7 @@ public sealed class PushOffStandRule : IDecisionRule
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: pushback held, {Reason}", aircraft.Callsign, reason);
-        }
+        Log.PushbackHeld(aircraft.Callsign, reason);
         if (!ask.Scope.TryIssue(aircraft, ask.Memo, "STBY", new AiIntent(Name, $"pushback requested; standby: {reason}")))
         {
             return;
@@ -319,16 +309,7 @@ public sealed class PushOffStandRule : IDecisionRule
         ask.Wait.AnyClear = clear.Count > 0;
         if (clear.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: no push target of stand {Stand} at {Airport} is clear: {Outcomes}",
-                    ask.Aircraft.Callsign,
-                    stand,
-                    ask.Layout.AirportId,
-                    outcomes
-                );
-            }
+            Log.NoPushTargetOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId, outcomes);
             bool hopeless = !verdicts.Any(v => (v.Blocker is { } blocker) && !WaitsOn(blocker, ask.Aircraft.Callsign));
             return new TargetPass(null, outcomes, hopeless);
         }
@@ -411,12 +392,7 @@ public sealed class PushOffStandRule : IDecisionRule
             return stored;
         }
 
-        Log.LogWarning(
-            "{Callsign}: the push plan of stand {Stand} at {Airport} was not made before the tick; planning it on the tick",
-            ask.Aircraft.Callsign,
-            stand,
-            ask.Layout.AirportId
-        );
+        Log.ThePushPlanOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId);
         return store.PlanStand(ask.Layout, stand, group);
     }
 
@@ -461,4 +437,22 @@ public sealed class PushOffStandRule : IDecisionRule
 
         public bool Flagged { get; set; }
     }
+}
+
+internal static partial class PushOffStandRuleLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Pusher}'s tow is stopped for it; not held for the same ramp area")]
+    internal static partial void STowIsStoppedForIt(this ILogger logger, string callsign, string pusher);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: pushback held, {Reason}")]
+    internal static partial void PushbackHeld(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no push target of stand {Stand} at {Airport} is clear: {Outcomes}")]
+    internal static partial void NoPushTargetOfStandAt(this ILogger logger, string callsign, string stand, string airport, string outcomes);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: the push plan of stand {Stand} at {Airport} was not made before the tick; planning it on the tick"
+    )]
+    internal static partial void ThePushPlanOfStandAt(this ILogger logger, string callsign, string stand, string airport);
 }

@@ -128,11 +128,7 @@ public static class SituationFlagCalculator
         bool established = ExpectedFinalGeometry.IsEstablished(ac, clearedForDescent);
         if (established && (!Had(previous, SituationFlags.EstablishedOnExpectedFinal)) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ExpectedFinal] {Callsign} established on the final of its expected approach {Expected}",
-                ac.Callsign,
-                ac.Approach.Expected
-            );
+            Log.ExpectedFinalEstablishedOnTheFinalOf(ac.Callsign, ac.Approach.Expected);
         }
 
         return established;
@@ -477,4 +473,10 @@ public static class SituationFlagCalculator
     private static SituationFlags ReportedInSight(AircraftState ac) =>
         When(SituationFlags.HasReportedTrafficInSight, ac.Approach.HasReportedTrafficInSight)
         | When(SituationFlags.HasReportedFieldInSight, (!ac.FlightPlan.IsVfr) && ac.Approach.HasReportedFieldInSight);
+}
+
+internal static partial class SituationFlagCalculatorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ExpectedFinal] {Callsign} established on the final of its expected approach {Expected}")]
+    internal static partial void ExpectedFinalEstablishedOnTheFinalOf(this ILogger logger, string callsign, string? expected);
 }

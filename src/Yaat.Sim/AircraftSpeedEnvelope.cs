@@ -64,10 +64,7 @@ public static class AircraftSpeedEnvelope
 
         _typeClasses = lookup;
         AircraftPerformance.ClearSpeedEnvelopeCache();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Aircraft speed envelope classes loaded: {Count} types", _typeClasses.Count);
-        }
+        Log.AircraftSpeedEnvelopeClassesLoadedTypes(_typeClasses.Count);
     }
 
     /// <summary>
@@ -103,4 +100,10 @@ public static class AircraftSpeedEnvelope
             ?? throw new InvalidOperationException($"Failed to deserialize aircraft speed envelope classes from {path}");
         return new Dictionary<string, string>(table, StringComparer.OrdinalIgnoreCase);
     }
+}
+
+internal static partial class AircraftSpeedEnvelopeLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aircraft speed envelope classes loaded: {Count} types")]
+    internal static partial void AircraftSpeedEnvelopeClassesLoadedTypes(this ILogger logger, int count);
 }

@@ -172,10 +172,7 @@ internal static partial class StoreFiles
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                }
+                Log.ReplacingFailedOnAttemptRetrying(ex, path, attempt);
 
                 Thread.Sleep(MoveRetryStepMs * attempt);
             }
@@ -194,10 +191,7 @@ internal static partial class StoreFiles
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Could not delete the temporary file {Path}", tmpPath);
-            }
+            Log.CouldNotDeleteTheTemporaryFile(ex, tmpPath);
         }
     }
 
@@ -206,4 +200,13 @@ internal static partial class StoreFiles
 
     [GeneratedRegex(@"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ReservedNamePattern();
+}
+
+internal static partial class StoreFilesLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the temporary file {Path}")]
+    internal static partial void CouldNotDeleteTheTemporaryFile(this ILogger logger, Exception ex, string path);
 }

@@ -41,10 +41,7 @@ public static class HeldRunwaySpawnBuilder
         state.Ground.ReleasedForDeparture = false;
         if ((FindDepartureBar(state) is not { } bar) || (state.Phases?.AssignedRunway is not { } runway))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: no hold-short bar for its runway; it spawns lined up, held", state.Callsign);
-            }
+            Log.NoHoldShortBarForIts(state.Callsign);
 
             return;
         }
@@ -77,7 +74,7 @@ public static class HeldRunwaySpawnBuilder
         state.IsOnGround = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Callsign}: spawns held at the bar of {Runway}, node {NodeId}", state.Callsign, runway.Designator, bar.Id);
+            Log.SpawnsHeldAtTheBarOf(state.Callsign, runway.Designator, bar.Id);
         }
     }
 
@@ -89,4 +86,13 @@ public static class HeldRunwaySpawnBuilder
         LatLon foot = GeoMath.ProjectPoint(threshold, runway.TrueHeading, along);
         return new TrueHeading(GeoMath.BearingTo(bar, foot));
     }
+}
+
+internal static partial class HeldRunwaySpawnBuilderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no hold-short bar for its runway; it spawns lined up, held")]
+    internal static partial void NoHoldShortBarForIts(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: spawns held at the bar of {Runway}, node {NodeId}")]
+    internal static partial void SpawnsHeldAtTheBarOf(this ILogger logger, string callsign, string runway, int nodeId);
 }

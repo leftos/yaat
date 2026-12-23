@@ -63,10 +63,7 @@ public static class MinimumSeparation
     {
         if (!IsValid(a) || !IsValid(b))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Min sep invalid: {A} / {B}", a, b);
-            }
+            Log.MinSepInvalid(a, b);
             return MinSepInvalid.Instance;
         }
 
@@ -119,4 +116,10 @@ public static class MinimumSeparation
         double rad = bearingDeg * Math.PI / 180.0;
         return new LatLon(p.Lat + (distanceDeg * Math.Cos(rad)), p.Lon + (distanceDeg * Math.Sin(rad) / scale));
     }
+}
+
+internal static partial class MinimumSeparationLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Min sep invalid: {A} / {B}")]
+    internal static partial void MinSepInvalid(this ILogger logger, MinSepTrack a, MinSepTrack b);
 }

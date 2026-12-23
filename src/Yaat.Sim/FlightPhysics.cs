@@ -155,8 +155,7 @@ public static partial class FlightPhysics
                 || Math.Abs(aircraft.Position.Lon) > 180
             )
             {
-                Log.LogError(
-                    "Aircraft position out of range, skipping declination update: callsign={CS} pos=({Lat},{Lon}) phase={Phase}",
+                Log.AircraftPositionOutOfRangeSkipping(
                     aircraft.Callsign,
                     aircraft.Position.Lat,
                     aircraft.Position.Lon,
@@ -217,4 +216,13 @@ public static partial class FlightPhysics
         double normalized = ((bearing % 360.0) + 360.0) % 360.0;
         return normalized < 0.5 ? 360 : (int)Math.Round(normalized);
     }
+}
+
+internal static partial class FlightPhysicsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Aircraft position out of range, skipping declination update: callsign={CS} pos=({Lat},{Lon}) phase={Phase}"
+    )]
+    internal static partial void AircraftPositionOutOfRangeSkipping(this ILogger logger, string cS, double lat, double lon, string phase);
 }

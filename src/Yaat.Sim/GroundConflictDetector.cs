@@ -2731,10 +2731,7 @@ public static partial class GroundConflictDetector
         );
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Outline] {Callsign}: {Kind} move comes within {ClearanceFt:F1} ft of {Other} (started {StartFt:F1} ft off, "
-                    + "floor {FloorFt:F1} ft) at sample {Sample} of {Samples}, {AlongFt:F1} ft along, crossing the floor "
-                    + "{CrossingFt:F1} ft along",
+            Log.OutlineMoveComesWithinFtOf(
                 mover.Callsign,
                 tugMove.Kind,
                 foul.ClearanceFt,
@@ -3613,17 +3610,7 @@ public static partial class GroundConflictDetector
 
         if (existing is null || maxSpeed < existing)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Conflict] {Callsign}: limit={Limit:F0}kts, reason={Reason}, other={Other}, dist={Dist:F0}ft",
-                    aircraft.Callsign,
-                    maxSpeed,
-                    cause.Reason,
-                    cause.Other.Callsign,
-                    cause.DistFt
-                );
-            }
+            Log.ConflictLimitKtsReasonOtherDist(aircraft.Callsign, maxSpeed, cause.Reason, cause.Other.Callsign, cause.DistFt);
             DebugSink?.Invoke(
                 $"    [ApplyMinLimit] {aircraft.Callsign}: limit={maxSpeed:F1} "
                     + $"(was {existing?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}) "
@@ -5008,4 +4995,37 @@ public static partial class GroundConflictDetector
 
         return (moverSpanFt / 2) + (obstacleSpanFt / 2) + GroundOutlineSweep.WingtipBufferFt;
     }
+}
+
+internal static partial class GroundConflictDetectorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Outline] {Callsign}: {Kind} move comes within {ClearanceFt:F1} ft of {Other} (started {StartFt:F1} ft off, "
+            + "floor {FloorFt:F1} ft) at sample {Sample} of {Samples}, {AlongFt:F1} ft along, crossing the floor "
+            + "{CrossingFt:F1} ft along"
+    )]
+    internal static partial void OutlineMoveComesWithinFtOf(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        double clearanceFt,
+        string other,
+        double startFt,
+        double floorFt,
+        int sample,
+        int samples,
+        double alongFt,
+        double crossingFt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Conflict] {Callsign}: limit={Limit:F0}kts, reason={Reason}, other={Other}, dist={Dist:F0}ft")]
+    internal static partial void ConflictLimitKtsReasonOtherDist(
+        this ILogger logger,
+        string callsign,
+        double limit,
+        string reason,
+        string other,
+        double dist
+    );
 }

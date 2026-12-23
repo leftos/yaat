@@ -67,10 +67,7 @@ public static class Grib2Reader
             offset += length;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Decoded {Count} GRIB2 messages from {Bytes} bytes", messages.Count, data.Length);
-        }
+        Log.DecodedGRIB2MessagesFromBytes(messages.Count, data.Length);
         return messages;
     }
 
@@ -574,4 +571,10 @@ public static class Grib2Reader
             }
         }
     }
+}
+
+internal static partial class Grib2ReaderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Decoded {Count} GRIB2 messages from {Bytes} bytes")]
+    internal static partial void DecodedGRIB2MessagesFromBytes(this ILogger logger, int count, int bytes);
 }

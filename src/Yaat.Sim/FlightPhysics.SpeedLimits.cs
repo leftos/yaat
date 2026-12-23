@@ -524,14 +524,7 @@ public static partial class FlightPhysics
         // The lead does not change while the cap holds the target short, and the time to 10,000 ft falls by a tick's worth.
         if (lead.SecondsToTenThousand + deltaSeconds > lead.LeadSeconds)
         {
-            Log.LogDebug(
-                "{Callsign}: slowing to {Cap:F0} KIAS for 10,000 ft from {Altitude:F0} ft (IAS {Ias:F1}, {Rate:F0} fpm)",
-                aircraft.Callsign,
-                lead.CapKts,
-                aircraft.Altitude,
-                aircraft.IndicatedAirspeed,
-                lead.RateFpm
-            );
+            Log.SlowingToKIASFor10000(aircraft.Callsign, lead.CapKts, aircraft.Altitude, aircraft.IndicatedAirspeed, lead.RateFpm);
         }
     }
 
@@ -607,10 +600,7 @@ public static partial class FlightPhysics
         {
             if (aircraft.Targets.TargetMach != smaxMach)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: SMAX holds Mach {Mach:F2} at {Altitude:F0} ft", aircraft.Callsign, smaxMach, aircraft.Altitude);
-                }
+                Log.SMAXHoldsMachAtFt(aircraft.Callsign, smaxMach, aircraft.Altitude);
                 aircraft.Targets.TargetMach = smaxMach;
                 aircraft.Targets.AssignedSpeed = null;
             }
@@ -625,10 +615,7 @@ public static partial class FlightPhysics
 
         if ((aircraft.Targets.TargetMach is not null) || (aircraft.Targets.AssignedSpeed != assigned))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: SMAX holds {Speed:F0} kt at {Altitude:F0} ft", aircraft.Callsign, assigned, aircraft.Altitude);
-            }
+            Log.SMAXHoldsKtAtFt(aircraft.Callsign, assigned, aircraft.Altitude);
             aircraft.Targets.TargetMach = null;
             aircraft.Targets.AssignedSpeed = assigned;
             aircraft.Targets.TargetSpeed = assigned;
@@ -726,19 +713,8 @@ public static partial class FlightPhysics
         }
     }
 
-    private static void LogMachHandedOver(AircraftState aircraft, double mach, double handOverKts)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: Mach {Mach:F2} handed over to {Speed:F0} kt at {Altitude:F0} ft",
-                aircraft.Callsign,
-                mach,
-                handOverKts,
-                aircraft.Altitude
-            );
-        }
-    }
+    private static void LogMachHandedOver(AircraftState aircraft, double mach, double handOverKts) =>
+        Log.MachHandedOverToKtAt(aircraft.Callsign, mach, handOverKts, aircraft.Altitude);
 
     /// <summary>
     /// True when <paramref name="aircraft"/> holds a Mach that ATC or live traffic set, on an altitude a handover can end:
@@ -805,4 +781,22 @@ public static partial class FlightPhysics
         bool helicopter = AircraftCategorization.Categorize(aircraftType) == AircraftCategory.Helicopter;
         return Math.Round(helicopter ? vmo * HelicopterSpeedMaxFractionOfVne : vmo - SpeedMaxMarginKts);
     }
+}
+
+internal static partial class FlightPhysicsSpeedLimitsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: slowing to {Cap:F0} KIAS for 10,000 ft from {Altitude:F0} ft (IAS {Ias:F1}, {Rate:F0} fpm)"
+    )]
+    internal static partial void SlowingToKIASFor10000(this ILogger logger, string callsign, double cap, double altitude, double ias, double rate);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: SMAX holds Mach {Mach:F2} at {Altitude:F0} ft")]
+    internal static partial void SMAXHoldsMachAtFt(this ILogger logger, string callsign, double mach, double altitude);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: SMAX holds {Speed:F0} kt at {Altitude:F0} ft")]
+    internal static partial void SMAXHoldsKtAtFt(this ILogger logger, string callsign, double speed, double altitude);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: Mach {Mach:F2} handed over to {Speed:F0} kt at {Altitude:F0} ft")]
+    internal static partial void MachHandedOverToKtAt(this ILogger logger, string callsign, double mach, double speed, double altitude);
 }

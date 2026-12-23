@@ -139,17 +139,13 @@ public static class WindGridRegistry
 
         if (!IsLiveWeather(profile))
         {
-            Log.LogWarning(
-                "GFS wind grid {Hash} on weather '{Name}' ignored: only live weather (METARs and a surface wind layer at 0 ft) carries a grid",
-                hash,
-                profile.Name
-            );
+            Log.GFSWindGridOnWeatherIgnored(hash, profile.Name);
             return;
         }
 
         if (!TryGetField(hash, out GriddedWindField? field))
         {
-            Log.LogWarning("GFS wind grid {Hash} not available; flying the FD wind layers", hash);
+            Log.GFSWindGridNotAvailableFlying(hash);
             return;
         }
 
@@ -290,17 +286,7 @@ public static class WindGridRegistry
 
                 var entry = new Entry(copy, field);
                 _entries[hash] = entry;
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(
-                        "Registered GFS wind grid {Hash}: {Bytes} bytes, run {ReferenceTimeUtc:u} f{ForecastHours:D3}, {Levels} levels",
-                        hash,
-                        copy.Length,
-                        field.ReferenceTimeUtc,
-                        field.ForecastHours,
-                        field.LevelsHpa.Count
-                    );
-                }
+                Log.RegisteredGFSWindGridBytesRun(hash, copy.Length, field.ReferenceTimeUtc, field.ForecastHours, field.LevelsHpa.Count);
                 PinHandle? handle = UseAndPin(hash, entry, pin);
                 EvictUnpinned();
                 return handle;
@@ -341,11 +327,7 @@ public static class WindGridRegistry
                 _entries.Remove(unpinned[i].Key);
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.LogInformation(
-                        "Evicted GFS wind grid {Hash}, the least recently used of {Count} unpinned grids",
-                        unpinned[i].Key,
-                        unpinned.Count
-                    );
+                    Log.EvictedGFSWindGridTheLeast(unpinned[i].Key, unpinned.Count);
                 }
             }
         }
@@ -385,4 +367,32 @@ public static class WindGridRegistry
             }
         }
     }
+}
+
+internal static partial class WindGridRegistryLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "GFS wind grid {Hash} on weather '{Name}' ignored: only live weather (METARs and a surface wind layer at 0 ft) carries a grid"
+    )]
+    internal static partial void GFSWindGridOnWeatherIgnored(this ILogger logger, string hash, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid {Hash} not available; flying the FD wind layers")]
+    internal static partial void GFSWindGridNotAvailableFlying(this ILogger logger, string hash);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Registered GFS wind grid {Hash}: {Bytes} bytes, run {ReferenceTimeUtc:u} f{ForecastHours:D3}, {Levels} levels"
+    )]
+    internal static partial void RegisteredGFSWindGridBytesRun(
+        this ILogger logger,
+        string hash,
+        int bytes,
+        DateTime referenceTimeUtc,
+        int forecastHours,
+        int levels
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Evicted GFS wind grid {Hash}, the least recently used of {Count} unpinned grids")]
+    internal static partial void EvictedGFSWindGridTheLeast(this ILogger logger, string hash, int count);
 }

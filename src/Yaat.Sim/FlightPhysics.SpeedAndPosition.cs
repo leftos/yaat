@@ -389,8 +389,7 @@ public static partial class FlightPhysics
 
             if ((aircraft.Ground.SpeedLimit is { } activeLimit) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Ground.Limit] t={Time:F2} {Callsign}: phase={Phase}, ias {Before:F2}->{After:F2}kt, limit={Limit:F2}kt, moved {MovedFt:F2}ft in {Delta:F2}s",
+                Log.GroundLimitTPhaseIasKt(
                     simTimeSeconds,
                     aircraft.Callsign,
                     aircraft.Phases?.CurrentPhase?.Name ?? "(none)",
@@ -426,4 +425,23 @@ public static partial class FlightPhysics
             aircraft.Position = new LatLon(pos.Lat + dLat, pos.Lon + dLon);
         }
     }
+}
+
+internal static partial class FlightPhysicsSpeedAndPositionLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Ground.Limit] t={Time:F2} {Callsign}: phase={Phase}, ias {Before:F2}->{After:F2}kt, limit={Limit:F2}kt, moved {MovedFt:F2}ft in {Delta:F2}s"
+    )]
+    internal static partial void GroundLimitTPhaseIasKt(
+        this ILogger logger,
+        double time,
+        string callsign,
+        string phase,
+        double before,
+        double after,
+        double limit,
+        double movedFt,
+        double delta
+    );
 }

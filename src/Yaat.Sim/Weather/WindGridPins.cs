@@ -34,7 +34,7 @@ public sealed class WindGridPins(IReadOnlyList<string> hashes, IReadOnlyList<IDi
             }
             else
             {
-                Log.LogWarning("GFS wind grid {Hash} is no longer registered; the weather naming it flies the FD wind layers", hash);
+                Log.GFSWindGridIsNoLonger(hash);
             }
         }
 
@@ -53,4 +53,13 @@ public sealed class WindGridPins(IReadOnlyList<string> hashes, IReadOnlyList<IDi
             pin.Dispose();
         }
     }
+}
+
+internal static partial class WindGridPinsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "GFS wind grid {Hash} is no longer registered; the weather naming it flies the FD wind layers"
+    )]
+    internal static partial void GFSWindGridIsNoLonger(this ILogger logger, string hash);
 }

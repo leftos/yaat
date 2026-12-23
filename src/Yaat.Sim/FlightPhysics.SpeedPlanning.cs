@@ -410,10 +410,7 @@ public static partial class FlightPhysics
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: {Fix} is off the route; its {Speed:F0} kt applies at once", aircraft.Callsign, fix.Name, targetKts);
-        }
+        Log.IsOffTheRouteItsKt(aircraft.Callsign, fix.Name, targetKts);
 
         return true;
     }
@@ -478,20 +475,8 @@ public static partial class FlightPhysics
         }
     }
 
-    private static void LogMachHandOverEnding(AircraftState aircraft, double mach, double constraintSpeed, double target)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: Mach {Mach:F2} ends for the {Speed:F0} kt crossing at {Altitude:F0} ft, targeting {Target:F0} kt",
-                aircraft.Callsign,
-                mach,
-                constraintSpeed,
-                aircraft.Altitude,
-                target
-            );
-        }
-    }
+    private static void LogMachHandOverEnding(AircraftState aircraft, double mach, double constraintSpeed, double target) =>
+        Log.MachEndsForTheKtCrossing(aircraft.Callsign, mach, constraintSpeed, aircraft.Altitude, target);
 
     /// <summary>
     /// The speed the planner flies to cross a fix's <paramref name="restriction"/>: its published speed under 14 CFR 91.117,
@@ -547,4 +532,23 @@ public static partial class FlightPhysics
 
         aircraft.Targets.TargetSpeed = speed;
     }
+}
+
+internal static partial class FlightPhysicsSpeedPlanningLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Fix} is off the route; its {Speed:F0} kt applies at once")]
+    internal static partial void IsOffTheRouteItsKt(this ILogger logger, string callsign, string fix, double speed);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: Mach {Mach:F2} ends for the {Speed:F0} kt crossing at {Altitude:F0} ft, targeting {Target:F0} kt"
+    )]
+    internal static partial void MachEndsForTheKtCrossing(
+        this ILogger logger,
+        string callsign,
+        double mach,
+        double speed,
+        double altitude,
+        double target
+    );
 }

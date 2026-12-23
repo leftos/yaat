@@ -118,12 +118,7 @@ public static class AircraftGenerator
         }
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "AircraftGenerator type table validated: {Count} types across {Buckets} buckets, {Airlines} airlines",
-                TypeTable.Sum(kv => kv.Value.Length),
-                TypeTable.Count,
-                Airlines.Length
-            );
+            Log.AircraftGeneratorTypeTableValidatedTypesAcross(TypeTable.Sum(kv => kv.Value.Length), TypeTable.Count, Airlines.Length);
         }
     }
 
@@ -188,14 +183,7 @@ public static class AircraftGenerator
         (AircraftState? State, string? Error) result = GenerateCore(request, primaryAirportId, existingAircraft, groundLayout, rng, beaconPool);
         if (result.State is null)
         {
-            Log.LogWarning(
-                "[ArrivalGen] spawn FAILED ({Weight}/{Engine} {Position} rwy={Runway}): {Error}",
-                request.Weight,
-                request.Engine,
-                request.PositionType,
-                request.RunwayId ?? "-",
-                result.Error ?? "(unknown)"
-            );
+            Log.ArrivalGenSpawnFAILEDRwy(request.Weight, request.Engine, request.PositionType, request.RunwayId ?? "-", result.Error ?? "(unknown)");
         }
         else
         {
@@ -203,9 +191,7 @@ public static class AircraftGenerator
             AircraftCategory cat = AircraftCategorization.Categorize(s.AircraftType);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[ArrivalGen] spawned {Callsign} type={Type} cat={Cat} (req={Weight}/{Engine}) on {Position} "
-                        + "rwy={Runway} alt={Alt:F0}ft ias={Ias:F0}kts",
+                Log.ArrivalGenSpawnedTypeCatReqOn(
                     s.Callsign,
                     s.AircraftType,
                     cat,
@@ -278,7 +264,7 @@ public static class AircraftGenerator
             uint code = beaconPool.AssignNextCode(isVfr);
             if (code == 0)
             {
-                Log.LogWarning("Beacon code pool exhausted; spawning {Callsign} on 1200 without a discrete code", callsign);
+                Log.BeaconCodePoolExhaustedSpawningOn(callsign);
             }
 
             assignedCode = code;
@@ -568,7 +554,7 @@ public static class AircraftGenerator
 
         foreach (string warning in warnings)
         {
-            Log.LogWarning("[ArrivalGen] {Callsign} OnStar {Star}: {Warning}", callsign, starId, warning);
+            Log.ArrivalGenOnStar(callsign, starId, warning);
         }
 
         return (state, null);
@@ -914,13 +900,7 @@ public static class AircraftGenerator
                 return compatible[rng.Next(compatible.Length)];
             }
 
-            Log.LogWarning(
-                "[ArrivalGen] {Airline} fleet has no overlap with TypeTable[{Weight}+{Engine}]={Types}; using bucket pool",
-                airline,
-                request.Weight,
-                request.Engine,
-                string.Join(",", exactBucket)
-            );
+            Log.ArrivalGenFleetHasNoOverlapWith(airline, request.Weight, request.Engine, string.Join(",", exactBucket));
             return exactBucket[rng.Next(exactBucket.Length)];
         }
 
@@ -948,16 +928,7 @@ public static class AircraftGenerator
         {
             return;
         }
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[ArrivalGen] bucket fallback: requested {ReqWeight}/{ReqEngine} resolved via {ResWeight}/{ResEngine}",
-                requested.Weight,
-                requested.Engine,
-                resolved.Weight,
-                resolved.Engine
-            );
-        }
+        Log.ArrivalGenBucketFallbackRequestedResolvedVia(requested.Weight, requested.Engine, resolved.Weight, resolved.Engine);
     }
 
     /// <summary>
@@ -1324,4 +1295,71 @@ public static class AircraftGenerator
         double bearing = Math.Atan2(y, x) * 180.0 / Math.PI;
         return ((bearing % 360.0) + 360.0) % 360.0;
     }
+}
+
+internal static partial class AircraftGeneratorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "AircraftGenerator type table validated: {Count} types across {Buckets} buckets, {Airlines} airlines"
+    )]
+    internal static partial void AircraftGeneratorTypeTableValidatedTypesAcross(this ILogger logger, int count, int buckets, int airlines);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[ArrivalGen] spawn FAILED ({Weight}/{Engine} {Position} rwy={Runway}): {Error}")]
+    internal static partial void ArrivalGenSpawnFAILEDRwy(
+        this ILogger logger,
+        WeightClass weight,
+        EngineKind engine,
+        SpawnPositionType position,
+        string runway,
+        string error
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[ArrivalGen] spawned {Callsign} type={Type} cat={Cat} (req={Weight}/{Engine}) on {Position} "
+            + "rwy={Runway} alt={Alt:F0}ft ias={Ias:F0}kts"
+    )]
+    internal static partial void ArrivalGenSpawnedTypeCatReqOn(
+        this ILogger logger,
+        string callsign,
+        string type,
+        AircraftCategory cat,
+        WeightClass weight,
+        EngineKind engine,
+        SpawnPositionType position,
+        string runway,
+        double alt,
+        double ias
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; spawning {Callsign} on 1200 without a discrete code")]
+    internal static partial void BeaconCodePoolExhaustedSpawningOn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[ArrivalGen] {Callsign} OnStar {Star}: {Warning}")]
+    internal static partial void ArrivalGenOnStar(this ILogger logger, string callsign, string star, string warning);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[ArrivalGen] {Airline} fleet has no overlap with TypeTable[{Weight}+{Engine}]={Types}; using bucket pool"
+    )]
+    internal static partial void ArrivalGenFleetHasNoOverlapWith(
+        this ILogger logger,
+        string airline,
+        WeightClass weight,
+        EngineKind engine,
+        string types
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[ArrivalGen] bucket fallback: requested {ReqWeight}/{ReqEngine} resolved via {ResWeight}/{ResEngine}"
+    )]
+    internal static partial void ArrivalGenBucketFallbackRequestedResolvedVia(
+        this ILogger logger,
+        WeightClass reqWeight,
+        EngineKind reqEngine,
+        WeightClass resWeight,
+        EngineKind resEngine
+    );
 }

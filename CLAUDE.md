@@ -122,11 +122,12 @@ Tests: writing or debugging one, read tests/CLAUDE.md and docs/test-harness.md f
 
 ### Debugging
 
-- **Add logging freely**: When investigating a bug, always add `Log.LogDebug` statements to trace execution rather than guessing from the code. This is always allowed and encouraged — logging is the primary debugging tool for graph/geometry issues.
+- **Add logging freely**: When investigating a bug, always add `Log.LogDebug` statements (a `[LoggerMessage]` method in a converted folder, see Error Handling) to trace execution rather than guessing from the code. This is always allowed and encouraged — logging is the primary debugging tool for graph/geometry issues.
 
 ### Error Handling
 
 - Yaat.Sim static classes: `private static readonly ILogger Log = SimLog.CreateLogger("ClassName");` — never optional.
+- In a folder converted to LoggerMessage, a log call goes through a `[LoggerMessage]` method in the file's `<Stem>Log` class (CA1848 is an error there; `docs/logging.md`).
 
 ### Build & Format
 

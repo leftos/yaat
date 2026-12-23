@@ -40,7 +40,7 @@ public static class AsdexSafetyLogicSeed
     {
         if ((config is null) || (navDb is null))
         {
-            Log.LogDebug("No ASDE-X safety-logic seed: the ARTCC config or the navdata is missing");
+            Log.NoASDEXSafetyLogicSeed();
             return Empty;
         }
 
@@ -55,10 +55,7 @@ public static class AsdexSafetyLogicSeed
             IReadOnlyList<RunwayInfo> navRunways = FacilityRunways(facility.Id, navDb);
             if (navRunways.Count == 0)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("No ASDE-X safety-logic seed for {FacilityId}: navdata has no runways for it", facility.Id);
-                }
+                Log.NoASDEXSafetyLogicSeed2(facility.Id);
 
                 continue;
             }
@@ -154,10 +151,7 @@ public static class AsdexSafetyLogicSeed
             string id = SelectRunwayConfigurationId(asdex, after.For(facilityId));
             if (id != current.RunwayConfigurationId)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("ASDE-X facility {FacilityId} re-picks runway configuration {ConfigurationId}", facilityId, id);
-                }
+                Log.ASDEXFacilityRePicksRunway(facilityId, id);
 
                 IReadOnlyDictionary<string, double> superseded = recordSuperseded
                     ? AsdexSafetyLogicConfig.Seconds(
@@ -257,10 +251,7 @@ public static class AsdexSafetyLogicSeed
             RunwayInfo? nav = navRunways.FirstOrDefault(runway => NamesRunway(id, runway));
             if (nav is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("ASDE-X safety-logic seed for {FacilityId} leaves out runway {RunwayId}: navdata does not have it", facilityId, id);
-                }
+                Log.ASDEXSafetyLogicSeedFor(facilityId, id);
 
                 continue;
             }
@@ -313,4 +304,22 @@ public static class AsdexSafetyLogicSeed
             GeoMath.ProjectPoint(end2, left, halfWidthNm),
         ];
     }
+}
+
+internal static partial class AsdexSafetyLogicSeedLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No ASDE-X safety-logic seed: the ARTCC config or the navdata is missing")]
+    internal static partial void NoASDEXSafetyLogicSeed(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No ASDE-X safety-logic seed for {FacilityId}: navdata has no runways for it")]
+    internal static partial void NoASDEXSafetyLogicSeed2(this ILogger logger, string facilityId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ASDE-X facility {FacilityId} re-picks runway configuration {ConfigurationId}")]
+    internal static partial void ASDEXFacilityRePicksRunway(this ILogger logger, string facilityId, string configurationId);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "ASDE-X safety-logic seed for {FacilityId} leaves out runway {RunwayId}: navdata does not have it"
+    )]
+    internal static partial void ASDEXSafetyLogicSeedFor(this ILogger logger, string facilityId, string runwayId);
 }

@@ -67,10 +67,7 @@ public sealed class AnswerTaxiInRule : IDecisionRule
     {
         if (_leftForInstructor.Add(callsign))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: {Requested} is taken and no other spot fits; left for the instructor", callsign, requested);
-            }
+            Log.IsTakenAndNoOtherSpot(callsign, requested);
         }
     }
 
@@ -79,4 +76,10 @@ public sealed class AnswerTaxiInRule : IDecisionRule
         && aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi, TaxiIn: true, ParkingName: not null }
         // A taxiway spawn bound for its own field asks for parking from where it spawned (AtParkingPhase).
         && aircraft.Phases?.CurrentPhase is HoldingAfterExitPhase or HoldingInPositionPhase or AtParkingPhase;
+}
+
+internal static partial class AnswerTaxiInRuleLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Requested} is taken and no other spot fits; left for the instructor")]
+    internal static partial void IsTakenAndNoOtherSpot(this ILogger logger, string callsign, string requested);
 }

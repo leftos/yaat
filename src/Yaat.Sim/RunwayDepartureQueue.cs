@@ -89,8 +89,7 @@ public static class RunwayDepartureQueue
             members[i].Aircraft.Ground.RunwayQueueIntersection = intersection;
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[RunwayQueue] {Callsign}: #{Position} for {Runway}{Intersection} at node {NodeId} ({Airport}), tier={Tier}, dist={Dist:F2}nm",
+                Log.RunwayQueueForAtNodeTierDist(
                     members[i].Aircraft.Callsign,
                     i + 1,
                     runway,
@@ -261,22 +260,8 @@ public static class RunwayDepartureQueue
     }
 
     /// <summary>Logs at Trace that the follower joins its leader's runway line, with its tier and its own distance to the bar.</summary>
-    private static void LogFollowerJoinsLine(AircraftState ac, string leaderCallsign, Member leader, int tier, double ownDistanceNm)
-    {
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace(
-                "[RunwayQueue] {Callsign}: following {Leader}, joins the {Runway} line at node {NodeId} ({Airport}), tier={Tier}, dist={Dist:F2}nm",
-                ac.Callsign,
-                leaderCallsign,
-                leader.Runway,
-                leader.NodeId,
-                leader.AirportId,
-                tier,
-                ownDistanceNm
-            );
-        }
-    }
+    private static void LogFollowerJoinsLine(AircraftState ac, string leaderCallsign, Member leader, int tier, double ownDistanceNm) =>
+        Log.RunwayQueueFollowingJoinsTheLineAt(ac.Callsign, leaderCallsign, leader.Runway, leader.NodeId, leader.AirportId, tier, ownDistanceNm);
 
     /// <summary>
     /// A candidate in a departure line: which hold-short node it queues at, a phase tier (holding short
@@ -445,4 +430,38 @@ public static class RunwayDepartureQueue
 
         return string.CompareOrdinal(a.Aircraft.Callsign, b.Aircraft.Callsign);
     }
+}
+
+internal static partial class RunwayDepartureQueueLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[RunwayQueue] {Callsign}: #{Position} for {Runway}{Intersection} at node {NodeId} ({Airport}), tier={Tier}, dist={Dist:F2}nm"
+    )]
+    internal static partial void RunwayQueueForAtNodeTierDist(
+        this ILogger logger,
+        string callsign,
+        int position,
+        string runway,
+        string intersection,
+        int nodeId,
+        string airport,
+        int tier,
+        double dist
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[RunwayQueue] {Callsign}: following {Leader}, joins the {Runway} line at node {NodeId} ({Airport}), tier={Tier}, dist={Dist:F2}nm"
+    )]
+    internal static partial void RunwayQueueFollowingJoinsTheLineAt(
+        this ILogger logger,
+        string callsign,
+        string leader,
+        string runway,
+        int nodeId,
+        string airport,
+        int tier,
+        double dist
+    );
 }

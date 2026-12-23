@@ -127,12 +127,7 @@ public sealed class SimulationWorld
             int removed = _aircraft.RemoveAll(a => string.Equals(a.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase));
             if (removed > 0)
             {
-                Log.LogWarning(
-                    "AddAircraft({Callsign}): replaced {Count} pre-existing entry/entries with the same callsign "
-                        + "(likely a user-typed FP ghost colliding with a scenario or runtime spawn).",
-                    aircraft.Callsign,
-                    removed
-                );
+                Log.AddAircraftReplacedPreExistingEntryEntries(aircraft.Callsign, removed);
                 // The replaced entry's awaited read-backs can never arrive either; drop them instead of holding the
                 // frequency for them.
                 ActiveFrequency.ForgetAircraft(aircraft.Callsign);
@@ -705,4 +700,14 @@ public sealed class SimulationWorld
 
         return "000";
     }
+}
+
+internal static partial class SimulationWorldLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "AddAircraft({Callsign}): replaced {Count} pre-existing entry/entries with the same callsign "
+            + "(likely a user-typed FP ghost colliding with a scenario or runtime spawn)."
+    )]
+    internal static partial void AddAircraftReplacedPreExistingEntryEntries(this ILogger logger, string callsign, int count);
 }

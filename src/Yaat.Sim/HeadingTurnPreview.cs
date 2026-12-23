@@ -29,10 +29,7 @@ public static class HeadingTurnPreview
         }
 
         int side = (int)FlightPhysics.ResolveDirection(diff, ac.Targets.PreferredTurnDirection);
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("[HeadingTurnPreview] {Callsign} turns {Side} by {Diff:F1} deg toward its assigned heading", ac.Callsign, side, diff);
-        }
+        Log.HeadingTurnPreviewTurnsByDegTowardIts(ac.Callsign, side, diff);
 
         return side;
     }
@@ -42,4 +39,10 @@ public static class HeadingTurnPreview
     /// override (TRATE, a phase's pattern rate) when one is set, else its type's standard rate.
     /// </summary>
     public static double TurnRateDegPerSec(AircraftState ac) => FlightPhysics.TurnRateFor(ac, AircraftCategorization.Categorize(ac.AircraftType));
+}
+
+internal static partial class HeadingTurnPreviewLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[HeadingTurnPreview] {Callsign} turns {Side} by {Diff:F1} deg toward its assigned heading")]
+    internal static partial void HeadingTurnPreviewTurnsByDegTowardIts(this ILogger logger, string callsign, int side, double diff);
 }

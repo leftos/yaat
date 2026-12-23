@@ -550,8 +550,7 @@ public static partial class FlightPhysics
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Callsign}: levelling at {Altitude:F0} ft until slowed to {Release} KIAS (IAS {Ias:F1}, was {Rate:F0} fpm)",
+                Log.LevellingAtFtUntilSlowedTo(
                     aircraft.Callsign,
                     goal,
                     SpeedHoldReleaseKts(aircraft),
@@ -575,16 +574,7 @@ public static partial class FlightPhysics
             && (Math.Abs(aircraft.Altitude - TenThousandFt) < AltitudeSnapFt)
         )
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: descending below {Altitude:F0} ft to {Goal:F0} ft at IAS {Ias:F1}",
-                    aircraft.Callsign,
-                    aircraft.Altitude,
-                    clearedGoal,
-                    aircraft.IndicatedAirspeed
-                );
-            }
+            Log.DescendingBelowFtToFtAt(aircraft.Callsign, aircraft.Altitude, clearedGoal, aircraft.IndicatedAirspeed);
         }
     }
 
@@ -612,4 +602,23 @@ public static partial class FlightPhysics
 
         return goal;
     }
+}
+
+internal static partial class FlightPhysicsHeadingAltitudeLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: levelling at {Altitude:F0} ft until slowed to {Release} KIAS (IAS {Ias:F1}, was {Rate:F0} fpm)"
+    )]
+    internal static partial void LevellingAtFtUntilSlowedTo(
+        this ILogger logger,
+        string callsign,
+        double altitude,
+        double release,
+        double ias,
+        double rate
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: descending below {Altitude:F0} ft to {Goal:F0} ft at IAS {Ias:F1}")]
+    internal static partial void DescendingBelowFtToFtAt(this ILogger logger, string callsign, double altitude, double goal, double ias);
 }

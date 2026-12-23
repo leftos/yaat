@@ -41,7 +41,7 @@ public static class TrackCoordinationView
 
         if (sameCallsign && Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace("{Callsign}: facility {Facility} is not the acting facility {ActingFacility}", callsign, facilityId, acting.FacilityId);
+            Log.FacilityIsNotTheActingFacility(callsign, facilityId, acting.FacilityId);
         }
 
         return (facilityId is not null)
@@ -79,4 +79,10 @@ public static class TrackCoordinationView
 
     // A STARS code is "{subset}{sector}" and opens with the subset digit; an ERAM code opens with "C".
     private static bool IsStarsSectorCode(string? sectorCode) => !string.IsNullOrEmpty(sectorCode) && char.IsAsciiDigit(sectorCode[0]);
+}
+
+internal static partial class TrackCoordinationViewLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{Callsign}: facility {Facility} is not the acting facility {ActingFacility}")]
+    internal static partial void FacilityIsNotTheActingFacility(this ILogger logger, string? callsign, string? facility, string? actingFacility);
 }

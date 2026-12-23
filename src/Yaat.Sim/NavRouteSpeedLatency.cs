@@ -37,7 +37,7 @@ internal static class NavRouteSpeedLatency
 
         if (Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace("{Callsign}: {Count} of {Total} route speeds latent", aircraft.Callsign, latent.Count(l => l), route.Count);
+            Log.OfRouteSpeedsLatent(aircraft.Callsign, latent.Count(l => l), route.Count);
         }
         return latent;
     }
@@ -69,4 +69,10 @@ internal static class NavRouteSpeedLatency
             _ => (explicitSpeed, deleted),
         };
     }
+}
+
+internal static partial class NavRouteSpeedLatencyLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{Callsign}: {Count} of {Total} route speeds latent")]
+    internal static partial void OfRouteSpeedsLatent(this ILogger logger, string callsign, int count, int total);
 }

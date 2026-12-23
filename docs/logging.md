@@ -32,12 +32,38 @@ This is **not optional** (CLAUDE.md, Error Handling). Real examples: `FlightPhys
 - **The category is a string literal, not `typeof(T).Name`.** Most loggers live in `static` classes (`FlightPhysics`, `GroundConflictDetector`)
   where there is no instance type `T` to reflect on, so the category is written out by hand: `SimLog.CreateLogger("FlightPhysics")`. The category
   string is what the test-capture filter and `LayoutInspector`'s `--debug-*` flags match against, so keep it equal to the class name.
-- **`SimLog.CreateLogger<T>()` exists** (it returns a logger whose category is `typeof(T).Name`, `SimLog.cs:37`) but the string overload is the
+- **`SimLog.CreateLogger<T>()` exists** (it returns a logger whose category is `typeof(T).Name`) but the string overload is the
   convention for the static-class case so the category is visible at the call site.
 
 `AppLog` follows the same shape in `Yaat.Client`: `private static readonly ILogger Log = AppLog.CreateLogger<MyWindow>();`
 (`ArrivalGeneratorsEditorWindow.axaml.cs:12`) or the string overload (`FlightPlanEditorManager.cs:12`). See the footguns section for why static
 `AppLog` fields are safe in the client but would not be in Sim.
+
+## LoggerMessage
+
+In a folder converted to LoggerMessage, a log call goes through a `[LoggerMessage]` source-generated extension method on `ILogger`, not `LogDebug`, `LogInformation`, `LogWarning` and the like. The `Log` field above stays as it is. Each file's methods sit in a class at the end of that file:
+
+```csharp
+Log.CouldNotDeleteTheTemporaryFile(ex, tmpPath);
+
+internal static partial class StoreFilesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the temporary file {Path}")]
+    internal static partial void CouldNotDeleteTheTemporaryFile(this ILogger logger, Exception ex, string path);
+}
+```
+
+- **Class name**: the file stem without its non-alphanumerics, plus `Log` (`FlightPhysics.CommandQueue.cs` → `FlightPhysicsCommandQueueLog`).
+- **Adding a log call**: add a method to the file's `<Stem>Log` class (create the class if the file has none) and call it as `Log.<Name>(args)`. Give the method a name no other log method in the namespace has. No event ids.
+- **`IsEnabled` guards**: the generated method checks the level itself, so do not guard a call whose arguments are cheap (locals, fields, properties). Keep the guard when building an argument costs something (a method call, LINQ, string formatting).
+- **Where it is enforced**: CA1848 is `warning`, so an error under `TreatWarningsAsErrors`, in the folders with their own CA1848 section in `.editorconfig`: at present the files directly in `src/Yaat.Sim/` and its `Asdex`, `Weather`, `Situation`, `LiveTraffic`, `ControllerAi` and `Scenarios` folders. It is off under `tests/` and for `build/sherpa/EnsureSherpaNatives.cs`, and a `suggestion` elsewhere.
+- **Converting a folder**: `tools/Yaat.LoggerMessageCodemod`, a throwaway Roslyn tool outside `yaat.slnx`, rewrites the calls; run it from the repo root with `--dry-run` first. It may put a large file's log class in a sibling `<Stem>.Log.cs`. Add the folder's `.editorconfig` section with the conversion.
+
+```bash
+dotnet run --project tools/Yaat.LoggerMessageCodemod -c Release -- --project <csproj> --include <repo-relative glob> [--include <glob>...] [--dry-run]
+```
+
+It prints a `CONVERT` or `SKIP` line per call and a `TOTAL`, and exits 3 when the restore fails or the project does not compile.
 
 ## SimLog's deferred-resolution model
 
@@ -45,8 +71,8 @@ The subtle part of `SimLog` is that those `static readonly Log` fields are const
 *before* any `Initialize` call has run (a test references `FlightPhysics`, triggering its static ctor, before the test wires up its factory). A
 naive facade would capture whatever factory existed at that moment (none) and log to nothing forever.
 
-`SimLog.CreateLogger` dodges this by returning a `DeferredLogger` (`SimLog.cs:49`) that holds only the **category string**, not a resolved logger.
-Every `Log(...)`, `IsEnabled(...)`, and `BeginScope(...)` call re-resolves the current factory at call time via `Resolve()` (`SimLog.cs:51`):
+`SimLog.CreateLogger` dodges this by returning a `DeferredLogger` (`SimLog.DeferredLogger`) that holds only the **category string**, not a resolved logger.
+Every `Log(...)`, `IsEnabled(...)`, and `BeginScope(...)` call re-resolves the current factory at call time via `DeferredLogger.Resolve`:
 
 ```csharp
 var factory = _scopedFactory.Value ?? _staticFactory ?? NullLoggerFactory.Instance;
@@ -58,7 +84,7 @@ factory as soon as one is installed, because it never cached anything.
 
 ## The AsyncLocal-vs-static split
 
-`SimLog` keeps **two** factory slots (`SimLog.cs:16-17`):
+`SimLog` keeps **two** factory slots:
 
 ```csharp
 private static ILoggerFactory? _staticFactory;
@@ -69,10 +95,10 @@ The two `Initialize` entry points set them differently:
 
 | Method | Sets `_staticFactory` | Sets `_scopedFactory` (AsyncLocal) | Used by |
 |---|---|---|---|
-| `Initialize(factory)` (`SimLog.cs:19`) | yes | yes | Production startup (server, client, tools) |
-| `InitializeForTest(factory)` (`SimLog.cs:32`) | **no** | yes | Tests only (via `SimLogBuilder`) |
+| `Initialize(factory)` | yes | yes | Production startup (server, client, tools) |
+| `InitializeForTest(factory)` | **no** | yes | Tests only (via `SimLogBuilder`) |
 
-The reason for the split is spelled out in the source comments (`SimLog.cs:8-15`, `25-31`):
+The reason for the split is spelled out in the source comments (above the factory fields and on `SimLog.InitializeForTest`):
 
 - **Tests run in parallel** (xUnit). Each test wires its own `ITestOutputHelper`. If a test set the process-wide static factory, it would leak its
   output helper into unrelated parallel tests — and when that helper is disposed at the test's end, the others get NREs writing to it.

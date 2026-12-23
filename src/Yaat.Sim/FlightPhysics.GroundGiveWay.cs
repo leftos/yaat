@@ -74,10 +74,7 @@ public static partial class FlightPhysics
         AircraftState? target = aircraftLookup(yieldTarget);
         if ((target is null) || !target.IsOnGround)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("GIVEWAY released for {Callsign}: {Target} is gone or airborne", aircraft.Callsign, yieldTarget);
-            }
+            Log.GIVEWAYReleasedForIsGoneOr(aircraft.Callsign, yieldTarget);
             ClearGiveWayHold(aircraft);
             return;
         }
@@ -151,7 +148,7 @@ public static partial class FlightPhysics
 
         if (LatchGiveWayKept(aircraft, KeptNoRoute, nodeId: null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(KeptNoRoute, aircraft.Callsign, yieldTarget);
+            Log.GIVEWAYKeptForARouteIs(aircraft.Callsign, yieldTarget);
         }
     }
 
@@ -241,19 +238,13 @@ public static partial class FlightPhysics
             {
                 if (LatchGiveWayKept(aircraft, KeptPastButRoutesMeetAhead, nodeId: null))
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(KeptPastButRoutesMeetAhead, aircraft.Callsign, yieldTarget);
-                    }
+                    Log.GIVEWAYKeptForIsPastBut(aircraft.Callsign, yieldTarget);
                 }
 
                 return;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("GIVEWAY released for {Callsign}: no shared node with {Target}, and it is past", aircraft.Callsign, yieldTarget);
-            }
+            Log.GIVEWAYReleasedForNoSharedNode(aircraft.Callsign, yieldTarget);
             ClearGiveWayHold(aircraft);
             return;
         }
@@ -274,25 +265,14 @@ public static partial class FlightPhysics
             || (GeoMath.DistanceNm(aircraft.Position, target.Position) > GiveWayConstants.SafetyTimeoutClearDistanceNm);
         if (clearToProceed)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "GIVEWAY safety timeout fired for {Callsign} after {Seconds:F0}s waiting on {Target}",
-                    aircraft.Callsign,
-                    aircraft.Ground.HoldElapsedSeconds,
-                    yieldTarget
-                );
-            }
+            Log.GIVEWAYSafetyTimeoutFiredForAfter(aircraft.Callsign, aircraft.Ground.HoldElapsedSeconds, yieldTarget);
             ClearGiveWayHold(aircraft);
             return;
         }
 
         if (LatchGiveWayKept(aircraft, KeptPastSafetyTimeout, nodeId: null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(KeptPastSafetyTimeout, aircraft.Callsign, yieldTarget);
-            }
+            Log.GIVEWAYKeptForPastItsSafety(aircraft.Callsign, yieldTarget);
         }
     }
 
@@ -374,97 +354,38 @@ public static partial class FlightPhysics
         }
     }
 
-    private static void LogGiveWayKeptStillInTheWay(AircraftState aircraft, string yieldTarget)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(KeptStillInTheWay, aircraft.Callsign, yieldTarget);
-        }
-    }
+    private static void LogGiveWayKeptStillInTheWay(AircraftState aircraft, string yieldTarget) =>
+        Log.GIVEWAYKeptForNoSharedNode(aircraft.Callsign, yieldTarget);
 
-    private static void LogGiveWayKeptLowerCallsignFirst(AircraftState aircraft, string yieldTarget)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(KeptLowerCallsignFirst, aircraft.Callsign, yieldTarget);
-        }
-    }
+    private static void LogGiveWayKeptLowerCallsignFirst(AircraftState aircraft, string yieldTarget) =>
+        Log.GIVEWAYKeptForGivesWayTo(aircraft.Callsign, yieldTarget);
 
-    private static void LogGiveWayKeptNoRoomToPass(AircraftState aircraft, string yieldTarget)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(KeptNoRoomToPass, aircraft.Callsign, yieldTarget);
-        }
-    }
+    private static void LogGiveWayKeptNoRoomToPass(AircraftState aircraft, string yieldTarget) =>
+        Log.GIVEWAYKeptForIsStationaryBut(aircraft.Callsign, yieldTarget);
 
-    private static void LogStationaryBypassFired(AircraftState aircraft, string yieldTarget, AircraftState target)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "GIVEWAY target-stationary fallback fired for {Callsign} bypassing {Target} (stationary {Seconds:F0}s)",
-                aircraft.Callsign,
-                yieldTarget,
-                target.Ground.StationarySeconds
-            );
-        }
-    }
+    private static void LogStationaryBypassFired(AircraftState aircraft, string yieldTarget, AircraftState target) =>
+        Log.GIVEWAYTargetStationaryFallbackFiredFor(aircraft.Callsign, yieldTarget, target.Ground.StationarySeconds);
 
-    private static void LogSharedNodeReleased(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "GIVEWAY released for {Callsign}: {Target}'s tail is {TailPast:F0} ft past shared node {Node} (needs {Required:F0} ft)",
-                aircraft.Callsign,
-                target.Callsign,
-                junction.TailPastFt,
-                junction.NodeId,
-                junction.RequiredPastFt
-            );
-        }
-    }
+    private static void LogSharedNodeReleased(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction) =>
+        Log.GIVEWAYReleasedForSTailIs(aircraft.Callsign, target.Callsign, junction.TailPastFt, junction.NodeId, junction.RequiredPastFt);
 
-    private static void LogMutualGiveWayReleased(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "GIVEWAY released for {Callsign}: {Target} gives way to it too at shared node {Node}, and the lower callsign goes first",
-                aircraft.Callsign,
-                target.Callsign,
-                junction.NodeId
-            );
-        }
-    }
+    private static void LogMutualGiveWayReleased(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction) =>
+        Log.GIVEWAYReleasedForGivesWayTo(aircraft.Callsign, target.Callsign, junction.NodeId);
 
-    private static void LogKeptShortOfSharedNode(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "GIVEWAY kept for {Callsign}: {Target}'s tail is {TailPast:F0} ft past shared node {Node}, short of the {Required:F0} ft it needs",
-                aircraft.Callsign,
-                target.Callsign,
-                junction.TailPastFt,
-                junction.NodeId,
-                junction.RequiredPastFt
-            );
-        }
-    }
+    private static void LogKeptShortOfSharedNode(AircraftState aircraft, AircraftState target, GroundConflictDetector.GiveWayJunction junction) =>
+        Log.GIVEWAYKeptForSTailIs(aircraft.Callsign, target.Callsign, junction.TailPastFt, junction.NodeId, junction.RequiredPastFt);
 
-    private const string KeptPastButRoutesMeetAhead = "GIVEWAY kept for {Callsign}: {Target} is past, but their routes still meet ahead";
+    internal const string KeptPastButRoutesMeetAhead = "GIVEWAY kept for {Callsign}: {Target} is past, but their routes still meet ahead";
 
-    private const string KeptPastSafetyTimeout = "GIVEWAY kept for {Callsign} past its safety timeout: {Target} is close and dead ahead";
+    internal const string KeptPastSafetyTimeout = "GIVEWAY kept for {Callsign} past its safety timeout: {Target} is close and dead ahead";
 
-    private const string KeptStillInTheWay = "GIVEWAY kept for {Callsign}: no shared node with {Target}, and it is still in the way";
+    internal const string KeptStillInTheWay = "GIVEWAY kept for {Callsign}: no shared node with {Target}, and it is still in the way";
 
-    private const string KeptNoRoute = "GIVEWAY kept for {Callsign}: a route is missing, so nothing shows {Target} has passed";
+    internal const string KeptNoRoute = "GIVEWAY kept for {Callsign}: a route is missing, so nothing shows {Target} has passed";
 
-    private const string KeptLowerCallsignFirst = "GIVEWAY kept for {Callsign}: {Target} gives way to it too, and the lower callsign goes first";
+    internal const string KeptLowerCallsignFirst = "GIVEWAY kept for {Callsign}: {Target} gives way to it too, and the lower callsign goes first";
 
-    private const string KeptNoRoomToPass = "GIVEWAY kept for {Callsign}: {Target} is stationary, but there is no room to pass it";
+    internal const string KeptNoRoomToPass = "GIVEWAY kept for {Callsign}: {Target} is stationary, but there is no room to pass it";
 
     private const string KeptShortOfSharedNode =
         "GIVEWAY kept for {Callsign}: {Target}'s tail is {TailPast:F0} ft past shared node {Node}, short of the {Required:F0} ft it needs";
@@ -570,4 +491,72 @@ public static partial class FlightPhysics
             }
         }
     }
+}
+
+internal static partial class FlightPhysicsGroundGiveWayLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "GIVEWAY released for {Callsign}: {Target} is gone or airborne")]
+    internal static partial void GIVEWAYReleasedForIsGoneOr(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptNoRoute)]
+    internal static partial void GIVEWAYKeptForARouteIs(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptPastButRoutesMeetAhead)]
+    internal static partial void GIVEWAYKeptForIsPastBut(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "GIVEWAY released for {Callsign}: no shared node with {Target}, and it is past")]
+    internal static partial void GIVEWAYReleasedForNoSharedNode(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "GIVEWAY safety timeout fired for {Callsign} after {Seconds:F0}s waiting on {Target}")]
+    internal static partial void GIVEWAYSafetyTimeoutFiredForAfter(this ILogger logger, string callsign, double seconds, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptPastSafetyTimeout)]
+    internal static partial void GIVEWAYKeptForPastItsSafety(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptStillInTheWay)]
+    internal static partial void GIVEWAYKeptForNoSharedNode(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptLowerCallsignFirst)]
+    internal static partial void GIVEWAYKeptForGivesWayTo(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = FlightPhysics.KeptNoRoomToPass)]
+    internal static partial void GIVEWAYKeptForIsStationaryBut(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "GIVEWAY target-stationary fallback fired for {Callsign} bypassing {Target} (stationary {Seconds:F0}s)"
+    )]
+    internal static partial void GIVEWAYTargetStationaryFallbackFiredFor(this ILogger logger, string callsign, string target, double seconds);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "GIVEWAY released for {Callsign}: {Target}'s tail is {TailPast:F0} ft past shared node {Node} (needs {Required:F0} ft)"
+    )]
+    internal static partial void GIVEWAYReleasedForSTailIs(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double tailPast,
+        int node,
+        double required
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "GIVEWAY released for {Callsign}: {Target} gives way to it too at shared node {Node}, and the lower callsign goes first"
+    )]
+    internal static partial void GIVEWAYReleasedForGivesWayTo(this ILogger logger, string callsign, string target, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "GIVEWAY kept for {Callsign}: {Target}'s tail is {TailPast:F0} ft past shared node {Node}, short of the {Required:F0} ft it needs"
+    )]
+    internal static partial void GIVEWAYKeptForSTailIs(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double tailPast,
+        int node,
+        double required
+    );
 }

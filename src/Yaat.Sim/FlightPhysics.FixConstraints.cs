@@ -23,12 +23,7 @@ public static partial class FlightPhysics
             return restrictionKts;
         }
 
-        Log.LogWarning(
-            "[Speed] {Callsign}: fix speed restriction {Restr:F0}kt is below final-approach speed {Fas:F0}kt — clamping (check CIFP data)",
-            aircraft.Callsign,
-            restrictionKts,
-            fas
-        );
+        Log.SpeedFixSpeedRestrictionKtIs(aircraft.Callsign, restrictionKts, fas);
         return fas;
     }
 
@@ -703,4 +698,13 @@ public static partial class FlightPhysics
     /// </summary>
     private static bool ClimbViaInForceBelowTop(AircraftState aircraft) =>
         (aircraft.Procedure.ClimbViaTargetFt is { } top) && (aircraft.Altitude < top - ClimbViaTopReachedToleranceFt);
+}
+
+internal static partial class FlightPhysicsFixConstraintsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Speed] {Callsign}: fix speed restriction {Restr:F0}kt is below final-approach speed {Fas:F0}kt — clamping (check CIFP data)"
+    )]
+    internal static partial void SpeedFixSpeedRestrictionKtIs(this ILogger logger, string callsign, double restr, double fas);
 }

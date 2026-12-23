@@ -131,10 +131,7 @@ public static class ExpectedFinalGeometry
 
         if (FafOutNm(procedure, frame, navDb) is not { } fafOutNm)
         {
-            if (Log.IsEnabled(LogLevel.Trace))
-            {
-                Log.LogTrace("[ExpectedFinal] {ApproachId}: no coded final approach fix, skipped", procedure.ApproachId);
-            }
+            Log.ExpectedFinalNoCodedFinalApproachFix(procedure.ApproachId);
             return false;
         }
 
@@ -285,4 +282,10 @@ public static class ExpectedFinalGeometry
         /// <summary>How far <paramref name="point"/> is right of the course, measured from the anchor.</summary>
         public double CrossTrackNm(LatLon point) => GeoMath.SignedCrossTrackDistanceNm(point, Anchor, Course);
     }
+}
+
+internal static partial class ExpectedFinalGeometryLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[ExpectedFinal] {ApproachId}: no coded final approach fix, skipped")]
+    internal static partial void ExpectedFinalNoCodedFinalApproachFix(this ILogger logger, string approachId);
 }

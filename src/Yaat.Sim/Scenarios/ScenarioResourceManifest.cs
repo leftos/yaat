@@ -71,7 +71,7 @@ public sealed class ScenarioResourceManifest
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Scenario JSON could not be read for its resource manifest");
+            Log.ScenarioJSONCouldNotBeRead(ex);
             return Unreadable(ex.Message);
         }
 
@@ -242,4 +242,10 @@ public sealed class ScenarioResourceManifest
 
     /// <summary>Every airport the scenario names, and the subset whose full ground map it needs.</summary>
     private sealed record AirportLists(List<string> All, List<string> MapRequired);
+}
+
+internal static partial class ScenarioResourceManifestLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario JSON could not be read for its resource manifest")]
+    internal static partial void ScenarioJSONCouldNotBeRead(this ILogger logger, Exception ex);
 }

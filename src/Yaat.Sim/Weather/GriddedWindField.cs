@@ -266,10 +266,7 @@ public sealed class GriddedWindField
             throw new InvalidOperationException($"None of the {messages.Count} GRIB2 messages is UGRD, VGRD or TMP on an isobaric surface");
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Gridded wind field: {Used} of {Total} GRIB2 messages used", relevant.Count, messages.Count);
-        }
+        Log.GriddedWindFieldOfGRIB2Messages(relevant.Count, messages.Count);
         return relevant;
     }
 
@@ -385,4 +382,10 @@ public sealed class GriddedWindField
 
     /// <summary>One isobaric level's grids, values indexed as <see cref="Grib2Message.Values"/>; T in kelvin, U and V in m/s.</summary>
     private sealed record Level(double PressureHpa, double AltitudeFt, float[] U, float[] V, float[] T);
+}
+
+internal static partial class GriddedWindFieldLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Gridded wind field: {Used} of {Total} GRIB2 messages used")]
+    internal static partial void GriddedWindFieldOfGRIB2Messages(this ILogger logger, int used, int total);
 }

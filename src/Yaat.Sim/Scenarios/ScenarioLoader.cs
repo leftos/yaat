@@ -324,7 +324,7 @@ public static class ScenarioLoader
                 uint code = beaconPool.AssignNextCode(state.FlightPlan.IsVfr);
                 if (code == 0)
                 {
-                    Log.LogWarning("Beacon code pool exhausted; loading {Callsign} on 1200 without a discrete code", state.Callsign);
+                    Log.BeaconCodePoolExhaustedLoadingOn(state.Callsign);
                 }
 
                 state.Transponder.AssignedCode = code;
@@ -1280,4 +1280,10 @@ public static class ScenarioLoader
 
         return -1;
     }
+}
+
+internal static partial class ScenarioLoaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; loading {Callsign} on 1200 without a discrete code")]
+    internal static partial void BeaconCodePoolExhaustedLoadingOn(this ILogger logger, string callsign);
 }

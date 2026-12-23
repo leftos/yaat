@@ -185,15 +185,7 @@ public static class LiveTrafficKinematics
         AircraftLiveTraffic lt = ac.LiveTraffic ?? throw new InvalidOperationException($"{ac.Callsign} is not a shadow aircraft");
         if (sample.ObservedAtSimSeconds <= lt.ObservedAtSimSeconds)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Ignoring stale live sample for {Callsign}: observed {Observed}s ≤ stored {Stored}s",
-                    ac.Callsign,
-                    sample.ObservedAtSimSeconds,
-                    lt.ObservedAtSimSeconds
-                );
-            }
+            Log.IgnoringStaleLiveSampleForObserved(ac.Callsign, sample.ObservedAtSimSeconds, lt.ObservedAtSimSeconds);
             return false;
         }
 
@@ -203,10 +195,7 @@ public static class LiveTrafficKinematics
             double jumpNm = GeoMath.DistanceNm(ac.Position, sample.Position);
             if (jumpNm > JumpLogThresholdNm)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Live sample for {Callsign} jumps {Jump:F2} nm from the dead-reckoned position", ac.Callsign, jumpNm);
-                }
+                Log.LiveSampleForJumpsNmFrom(ac.Callsign, jumpNm);
             }
         }
 
@@ -400,4 +389,13 @@ public static class LiveTrafficKinematics
         ac.TrueHeading = new TrueHeading(headingDeg);
         ac.IndicatedAirspeed = WindInterpolator.TasToIas(tas, ac.Altitude);
     }
+}
+
+internal static partial class LiveTrafficKinematicsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Ignoring stale live sample for {Callsign}: observed {Observed}s ≤ stored {Stored}s")]
+    internal static partial void IgnoringStaleLiveSampleForObserved(this ILogger logger, string callsign, double observed, double stored);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Live sample for {Callsign} jumps {Jump:F2} nm from the dead-reckoned position")]
+    internal static partial void LiveSampleForJumpsNmFrom(this ILogger logger, string callsign, double jump);
 }

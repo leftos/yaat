@@ -48,7 +48,7 @@ public static class TurnShape
         double omega = turn.TurnRateDegPerSec;
         if (omega <= 0)
         {
-            Log.LogWarning("[TurnShape] lead asked for a non-positive turn rate {Rate:F3} deg/s; no lead", omega);
+            Log.TurnShapeLeadAskedForANon(omega);
             return 0;
         }
 
@@ -116,4 +116,10 @@ public readonly record struct TurnLeadInput(
         {
             AppliedTurnRateDegPerSec = aircraft.AppliedTurnRateDegPerSec ?? 0,
         };
+}
+
+internal static partial class TurnShapeLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TurnShape] lead asked for a non-positive turn rate {Rate:F3} deg/s; no lead")]
+    internal static partial void TurnShapeLeadAskedForANon(this ILogger logger, double rate);
 }

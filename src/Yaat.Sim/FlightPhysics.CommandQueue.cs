@@ -670,7 +670,7 @@ public static partial class FlightPhysics
     /// <summary>Discards what stood behind a block whose apply failed with <paramref name="result"/>, and warns of both.</summary>
     private static void AbortChain(AircraftState aircraft, CommandBlock block, CommandResult result)
     {
-        Log.LogWarning("Triggered block failed during apply: {Message}", result.Message);
+        Log.TriggeredBlockFailedDuringApply(result.Message);
 
         // CommandDispatcher.DryRunValidate only validates the first
         // immediately-applied block — deferred blocks reach their handler
@@ -763,14 +763,7 @@ public static partial class FlightPhysics
             {
                 // The wait goes unnamed only on a block whose description was already rewritten (a restore, or a
                 // handler that replaced the message): worth a trace, since the line then reads like the plain case.
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Wait message '{WaitMessage}' not found in the applied block's description '{Description}'",
-                        message,
-                        block.Description
-                    );
-                }
+                Log.WaitMessageNotFoundInThe(message, block.Description);
 
                 continue;
             }
@@ -870,10 +863,7 @@ public static partial class FlightPhysics
                 block.WaitingForRelease = true;
                 string desc = RunwayIdentifier.ToDisplayDesignator(block.Description);
                 aircraft.PendingNotifications.Add($"{aircraft.Callsign} {desc} waits for the release");
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: queued {Block} waits for the release", aircraft.Callsign, block.Description);
-                }
+                Log.QueuedWaitsForTheRelease(aircraft.Callsign, block.Description);
             }
 
             return true;
@@ -882,10 +872,7 @@ public static partial class FlightPhysics
         if (block.WaitingForRelease)
         {
             block.WaitingForRelease = false;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: released, queued {Block} resumes", aircraft.Callsign, block.Description);
-            }
+            Log.ReleasedQueuedResumes(aircraft.Callsign, block.Description);
         }
 
         return false;
@@ -951,10 +938,7 @@ public static partial class FlightPhysics
                 continue;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[AtFix] {Callsign}: fix {Fix} sequenced from route, firing block {Idx}", aircraft.Callsign, fixName, i);
-            }
+            Log.AtFixFixSequencedFromRouteFiring(aircraft.Callsign, fixName, i);
 
             if (FireEventTriggeredBlock(aircraft, block, ref held))
             {
@@ -1017,17 +1001,7 @@ public static partial class FlightPhysics
                 continue;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[AtGround] {Callsign}: ground entity reached (kind={Kind}, node={Node}, taxiway={Taxi}), firing block {Idx}",
-                    aircraft.Callsign,
-                    block.Trigger?.GroundKind,
-                    arrivedNodeId,
-                    newTaxiwayName,
-                    i
-                );
-            }
+            Log.AtGroundGroundEntityReachedKindNode(aircraft.Callsign, block.Trigger?.GroundKind, arrivedNodeId, newTaxiwayName, i);
 
             if (FireEventTriggeredBlock(aircraft, block, ref held))
             {
@@ -1140,13 +1114,7 @@ public static partial class FlightPhysics
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[PhaseAdvanced] {Callsign}: phase {Phase} accepts queued block {Idx} ({Desc}); firing",
-                    aircraft.Callsign,
-                    currentPhase.GetType().Name,
-                    i,
-                    block.Description
-                );
+                Log.PhaseAdvancedPhaseAcceptsQueuedBlockFiring(aircraft.Callsign, currentPhase.GetType().Name, i, block.Description);
             }
 
             // A failed apply discards the chain remainder inside ApplyBlock, and a block deferred for its departure's
@@ -1185,4 +1153,38 @@ public static partial class FlightPhysics
 
         return true;
     }
+}
+
+internal static partial class FlightPhysicsCommandQueueLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Triggered block failed during apply: {Message}")]
+    internal static partial void TriggeredBlockFailedDuringApply(this ILogger logger, string? message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Wait message '{WaitMessage}' not found in the applied block's description '{Description}'")]
+    internal static partial void WaitMessageNotFoundInThe(this ILogger logger, string waitMessage, string description);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: queued {Block} waits for the release")]
+    internal static partial void QueuedWaitsForTheRelease(this ILogger logger, string callsign, string block);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: released, queued {Block} resumes")]
+    internal static partial void ReleasedQueuedResumes(this ILogger logger, string callsign, string block);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[AtFix] {Callsign}: fix {Fix} sequenced from route, firing block {Idx}")]
+    internal static partial void AtFixFixSequencedFromRouteFiring(this ILogger logger, string callsign, string fix, int idx);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[AtGround] {Callsign}: ground entity reached (kind={Kind}, node={Node}, taxiway={Taxi}), firing block {Idx}"
+    )]
+    internal static partial void AtGroundGroundEntityReachedKindNode(
+        this ILogger logger,
+        string callsign,
+        GroundEntityKind? kind,
+        int? node,
+        string? taxi,
+        int idx
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PhaseAdvanced] {Callsign}: phase {Phase} accepts queued block {Idx} ({Desc}); firing")]
+    internal static partial void PhaseAdvancedPhaseAcceptsQueuedBlockFiring(this ILogger logger, string callsign, string phase, int idx, string desc);
 }
