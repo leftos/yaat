@@ -110,8 +110,7 @@ public sealed partial class GroundNavigator
         HoldLineCrossing? mirroredCrossing = (mirrored is { } other) ? PlanCrossing(footprint, seg, other, null) : null;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: from rest, {Part} would pass runway {Runway} hold line turning about {Sense}; the other way {Other}",
+            Log.NavFromRestWouldPassRunway(
                 ctx.Aircraft.Callsign,
                 AircraftBody.Describe(crossing.Part),
                 crossing.Runway.Id,
@@ -311,9 +310,7 @@ public sealed partial class GroundNavigator
         string aim = reAimed ? "re-aimed past the bend" : "rolled out on the edge's bearing";
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: turn about on {Taxiway} edge {A}-{B}: r={R:F0}ft at {Speed:F2}kt, jog {Jog:F0}° then reversal {Sweep:F0}° {Sense} "
-                    + "({Aim}, aimed at segment {AimSegment}'s node, holding the edge's bearing after it: {AlongEdge})",
+            Log.NavTurnAboutOnEdgeR(
                 ctx.Aircraft.Callsign,
                 plan.Edge.TaxiwayName,
                 plan.Edge.Nodes[0].Id,
@@ -578,16 +575,7 @@ public sealed partial class GroundNavigator
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[Nav] {Callsign}: rolling at {Speed:F1} kt into a turn about on {Taxiway}; "
-                            + "brakes {Brake:F0} ft at {Rate:F1} kt/s to {Pivot:F2} kt first",
-                        ctx.Aircraft.Callsign,
-                        speedKts,
-                        rolling.Edge.TaxiwayName,
-                        brakeFt,
-                        rate,
-                        rolling.PivotKts
-                    );
+                    Log.NavRollingAtKtIntoA(ctx.Aircraft.Callsign, speedKts, rolling.Edge.TaxiwayName, brakeFt, rate, rolling.PivotKts);
                 }
                 return (plan, brake);
             }
@@ -597,15 +585,7 @@ public sealed partial class GroundNavigator
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: rolling at {Speed:F1} kt: no room to brake to {Pivot:F2} kt and turn about with its {Part} short of "
-                        + "runway {Runway} hold line",
-                    ctx.Aircraft.Callsign,
-                    speedKts,
-                    rolling.PivotKts,
-                    AircraftBody.Describe(crossing.Part),
-                    crossing.Runway.Id
-                );
+                Log.NavRollingAtKtNoRoom(ctx.Aircraft.Callsign, speedKts, rolling.PivotKts, AircraftBody.Describe(crossing.Part), crossing.Runway.Id);
             }
             return null;
         }
@@ -695,18 +675,7 @@ public sealed partial class GroundNavigator
         var brake = new TurnAboutBrakeLeg(nodeAhead.Position, forwardDeg, pivotKts, rate);
         if ((SolveTurnAboutAt(route, seg, ctx, atNode) is { } plan) && rolling.Clears(seg, plan, brake))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: rolling at {Speed:F1} kt, {ToNode:F0} ft short of node {Node}: no room to turn about before it; "
-                        + "rolls on to it at {Rate:F1} kt/s and turns about there",
-                    ctx.Aircraft.Callsign,
-                    speedKts,
-                    toNodeFt,
-                    nodeAhead.Id,
-                    rate
-                );
-            }
+            Log.NavRollingAtKtFtShort(ctx.Aircraft.Callsign, speedKts, toNodeFt, nodeAhead.Id, rate);
             return (plan, brake);
         }
 
@@ -715,15 +684,7 @@ public sealed partial class GroundNavigator
             return onContinuation;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Nav] {Callsign}: no room to turn about before node {Node} on {Taxiway}, at it on its pavement, or on a straight edge beyond it",
-                ctx.Aircraft.Callsign,
-                nodeAhead.Id,
-                edge.TaxiwayName
-            );
-        }
+        Log.NavNoRoomToTurnAbout(ctx.Aircraft.Callsign, nodeAhead.Id, edge.TaxiwayName);
         return null;
     }
 
@@ -794,9 +755,7 @@ public sealed partial class GroundNavigator
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: no turn about at node {Node}; rolls on {Past:F0} ft past it onto {Taxiway} edge {A}-{B} "
-                        + "at {Rate:F1} kt/s and turns about there",
+                Log.NavNoTurnAboutAtNode(
                     ctx.Aircraft.Callsign,
                     nodeAhead.Id,
                     PastNodeFt(rate),
@@ -849,9 +808,7 @@ public sealed partial class GroundNavigator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: no turn about past node {Node}: the brake leg's chord onto the edge beyond leaves its pavement ({Bound:F1} ft), "
-                    + "from {Offset:F1} ft off it",
+            Log.NavNoTurnAboutPastNode(
                 ctx.Aircraft.Callsign,
                 nodeAhead.Id,
                 boundFt,
@@ -888,9 +845,7 @@ public sealed partial class GroundNavigator
             (stop.Overrun is null) ? HoldingShortOf(route, seg, ctx, rolling, (stop.Point, forwardDeg), stop.TaxiStopCrossing) : null;
         string? runway = (governing is { } bar) ? RunwayNamed(ctx, bar.Runway) : null;
         _turnAboutHold = new TurnAboutHold(stop.Point, forwardDeg, stop.Rate, edge.TaxiwayName, runway, UnableSaid: false);
-        Log.LogWarning(
-            "[Nav] {Callsign}: no room to turn about on {Taxiway} rolling at {Speed:F1} kt; stops in {Stop:F0} ft at {Rate:F1} kt/s "
-                + "with {Room:F0} ft of room to node {Node} (runway hold line: {Runway}), holds and says unable",
+        Log.NavNoRoomToTurnAbout2(
             ctx.Aircraft.Callsign,
             edge.TaxiwayName,
             ctx.Aircraft.IndicatedAirspeed,
@@ -967,12 +922,7 @@ public sealed partial class GroundNavigator
     {
         if (stop.Overrun is { } past)
         {
-            Log.LogWarning(
-                "[Nav] {Callsign}: overrun: even at the firm rate its {Part} stops past runway {Runway} hold line",
-                ctx.Aircraft.Callsign,
-                AircraftBody.Describe(past.Part),
-                past.Runway.Id
-            );
+            Log.NavOverrunEvenAtTheFirm(ctx.Aircraft.Callsign, AircraftBody.Describe(past.Part), past.Runway.Id);
         }
     }
 
@@ -1019,9 +969,7 @@ public sealed partial class GroundNavigator
         RunwayInfo? governing = (stop.Overrun is null) ? (stop.TaxiStopCrossing ?? crossing).Runway : null;
         string? runway = (governing is not null) ? RunwayNamed(ctx, governing) : null;
         _turnAboutHold = new TurnAboutHold(stop.Point, headingDeg, stop.Rate, taxiway, runway, UnableSaid: false);
-        Log.LogWarning(
-            "[Nav] {Callsign}: from rest, {Part} would pass runway {Runway} hold line turning about on {Taxiway}; stops in {Stop:F1} ft "
-                + "at {Rate:F1} kt/s (runway hold line: {Named}), holds and says unable",
+        Log.NavFromRestWouldPassRunway2(
             ctx.Aircraft.Callsign,
             AircraftBody.Describe(crossing.Part),
             RunwayNamed(ctx, crossing.Runway),
@@ -1050,10 +998,7 @@ public sealed partial class GroundNavigator
         _currentPrimitive = reversal;
         BeginPrimitive(reversal);
         PrevDistToTarget = double.MaxValue;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Nav] {Callsign}: turn-about jog complete; engaging the {Sweep:F0}° reversal", ctx.Aircraft.Callsign, reversal.SweepDeg);
-        }
+        Log.NavTurnAboutJogCompleteEngaging(ctx.Aircraft.Callsign, reversal.SweepDeg);
         return true;
     }
 
@@ -1074,15 +1019,7 @@ public sealed partial class GroundNavigator
         if ((speedKts <= (brake.PivotKts + TurnSpeedOvershootKts)) && (toEndFt <= Math.Max(BrakeEndToleranceFt, thisTickFt)))
         {
             _turnAboutBrake = null;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: brake leg done at {Speed:F2} kt, {ToEnd:F1} ft from its end point; turning about",
-                    ctx.Aircraft.Callsign,
-                    speedKts,
-                    toEndFt
-                );
-            }
+            Log.NavBrakeLegDoneAtKt(ctx.Aircraft.Callsign, speedKts, toEndFt);
             return _currentPrimitive is PathPrimitiveSlowTurn arc ? TickSlowTurn(ctx, arc) : NavigatorResult.Navigating;
         }
 
@@ -1164,17 +1101,7 @@ public sealed partial class GroundNavigator
         if (_currentNodeRequiredSpeed <= 0.0)
         {
             TrueHeading centreline = (_currentPrimitive is PathPrimitiveStraight edgeLine) ? new TrueHeading(edgeLine.BearingDeg) : bearing;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: turn about rolled out toward a stop at node {Node}; re-centring on the centreline {Centreline:F1}° "
-                        + "through it instead of holding {Bearing:F1}°",
-                    ctx.Aircraft.Callsign,
-                    TargetNodeId,
-                    centreline.Degrees,
-                    bearing.Degrees
-                );
-            }
+            Log.NavTurnAboutRolledOutToward(ctx.Aircraft.Callsign, TargetNodeId, centreline.Degrees, bearing.Degrees);
             return LayStraightSquareToStop(new LatLon(TargetLat, TargetLon), from, centreline);
         }
 
@@ -1186,15 +1113,7 @@ public sealed partial class GroundNavigator
         double aheadNm = GeoMath.AlongTrackDistanceNm(new LatLon(TargetLat, TargetLon), from, bearing);
         if (aheadNm <= 0.0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: turn about rolled out past abeam node {Node}; re-centring instead of holding {Bearing:F1}°",
-                    ctx.Aircraft.Callsign,
-                    TargetNodeId,
-                    bearing.Degrees
-                );
-            }
+            Log.NavTurnAboutRolledOutPast(ctx.Aircraft.Callsign, TargetNodeId, bearing.Degrees);
             return false;
         }
 
@@ -1206,16 +1125,179 @@ public sealed partial class GroundNavigator
         TargetLon = abeam.Lon;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: turn about rolled out on {Bearing:F1}°; holding it {Ahead:F0} ft to abeam node {Node}, "
-                    + "{Offset:F1} ft inside the turn there",
-                ctx.Aircraft.Callsign,
-                bearing.Degrees,
-                aheadNm * GeoMath.FeetPerNm,
-                TargetNodeId,
-                _turnAboutRollOutOffsetFt
-            );
+            Log.NavTurnAboutRolledOutOn(ctx.Aircraft.Callsign, bearing.Degrees, aheadNm * GeoMath.FeetPerNm, TargetNodeId, _turnAboutRollOutOffsetFt);
         }
         return true;
     }
+}
+
+internal static partial class GroundNavigatorTurnAboutLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: from rest, {Part} would pass runway {Runway} hold line turning about {Sense}; the other way {Other}"
+    )]
+    internal static partial void NavFromRestWouldPassRunway(
+        this ILogger logger,
+        string callsign,
+        string part,
+        RunwayIdentifier runway,
+        string sense,
+        string other
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about on {Taxiway} edge {A}-{B}: r={R:F0}ft at {Speed:F2}kt, "
+            + "jog {Jog:F0}° then reversal {Sweep:F0}° {Sense} "
+            + "({Aim}, aimed at segment {AimSegment}'s node, holding the edge's bearing after it: {AlongEdge})"
+    )]
+    internal static partial void NavTurnAboutOnEdgeR(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        int a,
+        int b,
+        double r,
+        double speed,
+        double jog,
+        double sweep,
+        string sense,
+        string aim,
+        int aimSegment,
+        bool alongEdge
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: rolling at {Speed:F1} kt into a turn about on {Taxiway}; "
+            + "brakes {Brake:F0} ft at {Rate:F1} kt/s to {Pivot:F2} kt first"
+    )]
+    internal static partial void NavRollingAtKtIntoA(
+        this ILogger logger,
+        string callsign,
+        double speed,
+        string taxiway,
+        double brake,
+        double rate,
+        double pivot
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: rolling at {Speed:F1} kt: no room to brake to {Pivot:F2} kt and turn about with its {Part} short of "
+            + "runway {Runway} hold line"
+    )]
+    internal static partial void NavRollingAtKtNoRoom(
+        this ILogger logger,
+        string callsign,
+        double speed,
+        double pivot,
+        string part,
+        RunwayIdentifier runway
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: rolling at {Speed:F1} kt, {ToNode:F0} ft short of node {Node}: no room to turn about before it; "
+            + "rolls on to it at {Rate:F1} kt/s and turns about there"
+    )]
+    internal static partial void NavRollingAtKtFtShort(this ILogger logger, string callsign, double speed, double toNode, int node, double rate);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: no room to turn about before node {Node} on {Taxiway}, at it on its pavement, or on a straight edge beyond it"
+    )]
+    internal static partial void NavNoRoomToTurnAbout(this ILogger logger, string callsign, int node, string taxiway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: no turn about at node {Node}; rolls on {Past:F0} ft past it onto {Taxiway} edge {A}-{B} "
+            + "at {Rate:F1} kt/s and turns about there"
+    )]
+    internal static partial void NavNoTurnAboutAtNode(
+        this ILogger logger,
+        string callsign,
+        int node,
+        double past,
+        string taxiway,
+        int a,
+        int b,
+        double rate
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: no turn about past node {Node}: the brake leg's chord onto the edge beyond leaves its pavement ({Bound:F1} ft), "
+            + "from {Offset:F1} ft off it"
+    )]
+    internal static partial void NavNoTurnAboutPastNode(this ILogger logger, string callsign, int node, double bound, double offset);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Nav] {Callsign}: no room to turn about on {Taxiway} rolling at {Speed:F1} kt; stops in {Stop:F0} ft at {Rate:F1} kt/s "
+            + "with {Room:F0} ft of room to node {Node} (runway hold line: {Runway}), holds and says unable"
+    )]
+    internal static partial void NavNoRoomToTurnAbout2(
+        this ILogger logger,
+        string callsign,
+        string taxiway,
+        double speed,
+        double stop,
+        double rate,
+        double room,
+        int node,
+        string runway
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Nav] {Callsign}: overrun: even at the firm rate its {Part} stops past runway {Runway} hold line"
+    )]
+    internal static partial void NavOverrunEvenAtTheFirm(this ILogger logger, string callsign, string part, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Nav] {Callsign}: from rest, {Part} would pass runway {Runway} hold line turning about on {Taxiway}; stops in {Stop:F1} ft "
+            + "at {Rate:F1} kt/s (runway hold line: {Named}), holds and says unable"
+    )]
+    internal static partial void NavFromRestWouldPassRunway2(
+        this ILogger logger,
+        string callsign,
+        string part,
+        string runway,
+        string taxiway,
+        double stop,
+        double rate,
+        string named
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: turn-about jog complete; engaging the {Sweep:F0}° reversal")]
+    internal static partial void NavTurnAboutJogCompleteEngaging(this ILogger logger, string callsign, double sweep);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: brake leg done at {Speed:F2} kt, {ToEnd:F1} ft from its end point; turning about"
+    )]
+    internal static partial void NavBrakeLegDoneAtKt(this ILogger logger, string callsign, double speed, double toEnd);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about rolled out toward a stop at node {Node}; re-centring on the centreline {Centreline:F1}° "
+            + "through it instead of holding {Bearing:F1}°"
+    )]
+    internal static partial void NavTurnAboutRolledOutToward(this ILogger logger, string callsign, int node, double centreline, double bearing);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about rolled out past abeam node {Node}; re-centring instead of holding {Bearing:F1}°"
+    )]
+    internal static partial void NavTurnAboutRolledOutPast(this ILogger logger, string callsign, int node, double bearing);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about rolled out on {Bearing:F1}°; holding it {Ahead:F0} ft to abeam node {Node}, "
+            + "{Offset:F1} ft inside the turn there"
+    )]
+    internal static partial void NavTurnAboutRolledOutOn(this ILogger logger, string callsign, double bearing, double ahead, int node, double offset);
 }

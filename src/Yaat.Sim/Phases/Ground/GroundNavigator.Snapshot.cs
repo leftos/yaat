@@ -40,19 +40,15 @@ public sealed partial class GroundNavigator
         _restoredForReplan = false;
         if (!WasPlaybackSavedOnSegment(seg, saved))
         {
-            if (Log.IsEnabled(forReplan ? LogLevel.Debug : LogLevel.Warning))
-            {
-                Log.Log(
-                    forReplan ? LogLevel.Debug : LogLevel.Warning,
-                    "[Nav] {Callsign}: restored playback dropped after a {Cause} — saved on segment {SavedFrom}→{SavedTo}, set-up is for {From}→{To}",
-                    ctx.Aircraft.Callsign,
-                    forReplan ? "re-plan" : "restore",
-                    saved.FromNodeId,
-                    TargetNodeId,
-                    seg.FromNodeId,
-                    seg.ToNodeId
-                );
-            }
+            Log.NavRestoredPlaybackDroppedAfter(
+                forReplan ? LogLevel.Debug : LogLevel.Warning,
+                ctx.Aircraft.Callsign,
+                forReplan ? "re-plan" : "restore",
+                saved.FromNodeId,
+                TargetNodeId,
+                seg.FromNodeId,
+                seg.ToNodeId
+            );
             return false;
         }
 
@@ -74,8 +70,7 @@ public sealed partial class GroundNavigator
         BuildSpeedConstraints(route, ctx, isHoldShortCleared);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] seg={SegIdx}/{Total}: resumed the restored {Kind} toward node {NodeId} (pendingSeg={Pending})",
+            Log.NavSegResumedTheRestoredToward(
                 route.CurrentSegmentIndex,
                 route.Segments.Count,
                 _currentPrimitive.Kind,
@@ -369,4 +364,34 @@ public sealed partial class GroundNavigator
             SlowTurnPrimitiveDto t => FromSlowTurnDto(t),
             _ => throw new InvalidOperationException($"[Nav] snapshot restore: unknown path primitive DTO {dto.GetType().Name}"),
         };
+}
+
+internal static partial class GroundNavigatorSnapshotLog
+{
+    [LoggerMessage(
+        Message = "[Nav] {Callsign}: restored playback dropped after a {Cause} — saved on segment {SavedFrom}→{SavedTo}, set-up is for {From}→{To}"
+    )]
+    internal static partial void NavRestoredPlaybackDroppedAfter(
+        this ILogger logger,
+        LogLevel level,
+        string callsign,
+        string cause,
+        int savedFrom,
+        int savedTo,
+        int from,
+        int to
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] seg={SegIdx}/{Total}: resumed the restored {Kind} toward node {NodeId} (pendingSeg={Pending})"
+    )]
+    internal static partial void NavSegResumedTheRestoredToward(
+        this ILogger logger,
+        int segIdx,
+        int total,
+        PathPrimitiveKind kind,
+        int nodeId,
+        bool pending
+    );
 }

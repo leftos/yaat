@@ -89,16 +89,7 @@ public sealed class HoldingInPositionPhase : Phase
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Aircraft.IsOnGround = true;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Hold] {Callsign}: holding in position at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon,
-                ctx.Aircraft.TrueHeading.Degrees
-            );
-        }
+        Log.HoldHoldingInPositionAtHdg(ctx.Aircraft.Callsign, ctx.Aircraft.Position.Lat, ctx.Aircraft.Position.Lon, ctx.Aircraft.TrueHeading.Degrees);
 
         if (TailInsideRunway is { } cleared)
         {
@@ -117,8 +108,7 @@ public sealed class HoldingInPositionPhase : Phase
         string taxiway = ctx.Aircraft.Ground.CurrentTaxiway ?? "taxiway";
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Hold] {Callsign}: nose {Where} on {Twy}, tail inside {Runway}'s line — reporting not clear",
+            Log.HoldNoseOnTailInsideS(
                 ctx.Aircraft.Callsign,
                 other is null ? "past another runway's line" : $"at runway {other}'s line",
                 taxiway,
@@ -227,4 +217,13 @@ public sealed class HoldingInPositionPhase : Phase
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class HoldingInPositionPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Hold] {Callsign}: holding in position at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}")]
+    internal static partial void HoldHoldingInPositionAtHdg(this ILogger logger, string callsign, double lat, double lon, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Hold] {Callsign}: nose {Where} on {Twy}, tail inside {Runway}'s line — reporting not clear")]
+    internal static partial void HoldNoseOnTailInsideS(this ILogger logger, string callsign, string where, string twy, string runway);
 }

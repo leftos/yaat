@@ -164,17 +164,7 @@ internal readonly struct LoneBendArc
         double offsetFt = SignedOffsetFt(position, footFt);
         double correctionDeg = Math.Atan2(offsetFt, Math.Max(lookAheadFt, 1.0)) * 180.0 / Math.PI;
         double steerDeg = (TangentDegAt(footFt + anticipateFt) - correctionDeg + 360.0) % 360.0;
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace(
-                "[LoneBend] R {Radius:F0} ft foot {Foot:F0} ft off {Offset:F1} ft anticipate {Anticipate:F0} ft steer {Steer:F1}",
-                RadiusFt,
-                footFt,
-                offsetFt,
-                anticipateFt,
-                steerDeg
-            );
-        }
+        Log.LoneBendRFtFootFtOff(RadiusFt, footFt, offsetFt, anticipateFt, steerDeg);
 
         return steerDeg;
     }
@@ -256,4 +246,20 @@ internal readonly struct LoneBendArc
     }
 
     private static double BearingOf(double x, double y) => ((Math.Atan2(x, y) * 180.0 / Math.PI) + 360.0) % 360.0;
+}
+
+internal static partial class LoneBendArcLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[LoneBend] R {Radius:F0} ft foot {Foot:F0} ft off {Offset:F1} ft anticipate {Anticipate:F0} ft steer {Steer:F1}"
+    )]
+    internal static partial void LoneBendRFtFootFtOff(
+        this ILogger logger,
+        double radius,
+        double foot,
+        double offset,
+        double anticipate,
+        double steer
+    );
 }

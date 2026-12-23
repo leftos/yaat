@@ -86,23 +86,11 @@ public sealed class HoldingAfterExitPhase : Phase
         // runway itself, so the pilot has nothing to report clear of.
         if ((_exitTaxiway is null) && (ctx.GroundLayout is not { HasTaxiGraph: true }))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Exit] {Callsign}: no taxi graph, holding on the runway — no clear-of-runway call", ctx.Aircraft.Callsign);
-            }
+            Log.ExitNoTaxiGraphHoldingOn(ctx.Aircraft.Callsign);
         }
         else if (_heldShortOfRunway is { } otherRunway)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: nose at runway {Other}'s line on {Twy}, tail inside {Runway}'s — reporting not clear",
-                    ctx.Aircraft.Callsign,
-                    otherRunway,
-                    twy,
-                    rwy
-                );
-            }
+            Log.ExitNoseAtRunwaySLine(ctx.Aircraft.Callsign, otherRunway, twy, rwy);
             Pilot.PilotResponder.RouteByTunedPosition(
                 ctx.Aircraft,
                 Pilot.PilotReportRouting.From(ctx),
@@ -111,15 +99,7 @@ public sealed class HoldingAfterExitPhase : Phase
         }
         else if (_stoppedInsideHoldingDistance)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: holding at bar #{Bar} inside the {Runway} holding distance — no clear-of-runway call",
-                    ctx.Aircraft.Callsign,
-                    _holdShortNodeId,
-                    _runwayId
-                );
-            }
+            Log.ExitHoldingAtBarInsideThe(ctx.Aircraft.Callsign, _holdShortNodeId, _runwayId);
         }
         else
         {
@@ -129,16 +109,7 @@ public sealed class HoldingAfterExitPhase : Phase
             Pilot.PilotResponder.RouteByTunedPosition(ctx.Aircraft, Pilot.PilotReportRouting.From(ctx), text);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Exit] {Callsign}: holding after exit at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon,
-                ctx.Aircraft.TrueHeading.Degrees
-            );
-        }
+        Log.ExitHoldingAfterExitAtHdg(ctx.Aircraft.Callsign, ctx.Aircraft.Position.Lat, ctx.Aircraft.Position.Lon, ctx.Aircraft.TrueHeading.Degrees);
     }
 
     private bool IsStopInsideHoldingDistance(PhaseContext ctx)
@@ -203,4 +174,25 @@ public sealed class HoldingAfterExitPhase : Phase
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class HoldingAfterExitPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: no taxi graph, holding on the runway — no clear-of-runway call")]
+    internal static partial void ExitNoTaxiGraphHoldingOn(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: nose at runway {Other}'s line on {Twy}, tail inside {Runway}'s — reporting not clear"
+    )]
+    internal static partial void ExitNoseAtRunwaySLine(this ILogger logger, string callsign, string other, string twy, string runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: holding at bar #{Bar} inside the {Runway} holding distance — no clear-of-runway call"
+    )]
+    internal static partial void ExitHoldingAtBarInsideThe(this ILogger logger, string callsign, int? bar, string? runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: holding after exit at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}")]
+    internal static partial void ExitHoldingAfterExitAtHdg(this ILogger logger, string callsign, double lat, double lon, double hdg);
 }

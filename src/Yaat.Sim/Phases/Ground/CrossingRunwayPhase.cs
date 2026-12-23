@@ -178,8 +178,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Crossing] {Callsign}: crossing runway {Rwy}, approach={Approach}, target={Target}, initialized={Init}",
+            Log.CrossingCrossingRunwayApproachTargetInitialized(
                 ctx.Aircraft.Callsign,
                 _runwayId ?? "?",
                 _approachNodeId,
@@ -248,10 +247,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
                     return CompletesAtRest(ctx);
                 }
 
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Crossing] {Callsign}: at a crawl at the slice end, handing the route back", ctx.Aircraft.Callsign);
-                }
+                Log.CrossingAtACrawlAtThe(ctx.Aircraft.Callsign);
 
                 HandRouteBack(ctx);
                 return true;
@@ -291,8 +287,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             _timeSinceLastLog = 0;
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[Crossing] {Callsign}: seg={Idx}/{Count} gs={Gs:F1}kts",
+                Log.CrossingSegGsKts(
                     ctx.Aircraft.Callsign,
                     _crossingRoute.CurrentSegmentIndex,
                     _crossingRoute.Segments.Count,
@@ -342,10 +337,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
         _saidNotClear = true;
         string runway = RunwayCrossingEnd.Spoken(ctx.Aircraft, _runwayId, ctx.GroundLayout, ctx.ActiveRunways);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Crossing] {Callsign}: at rest not clear of runway {Rwy}, traffic ahead", ctx.Aircraft.Callsign, runway);
-        }
+        Log.CrossingAtRestNotClearOf(ctx.Aircraft.Callsign, runway);
 
         PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
@@ -428,15 +420,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         RunwayInfo? runway = db?.GetRunway(layout.AirportId, id.End1) ?? db?.GetRunway(layout.AirportId, id.End2);
         if (runway is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Crossing] {Callsign}: runway {Rwy} not found at {Airport}; judging the far marking square to the near-to-far bearing",
-                    aircraft.Callsign,
-                    runwayId,
-                    layout.AirportId
-                );
-            }
+            Log.CrossingRunwayNotFoundAtJudging(aircraft.Callsign, runwayId, layout.AirportId);
         }
 
         return runway;
@@ -530,18 +514,10 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
         if ((FollowingPhase.ShortOfBarFt(ctx.GroundLayout, _targetNodeId, ctx.Aircraft) is { } shortFt) && (shortFt >= 0.0))
         {
-            Log.LogWarning(
-                "[Crossing] {Callsign}: the crossing's slice ends {Short:F1} ft short of clearing the far bar #{Bar}; stopped at its end",
-                ctx.Aircraft.Callsign,
-                shortFt,
-                _targetNodeId
-            );
+            Log.CrossingTheCrossingSSliceEnds(ctx.Aircraft.Callsign, shortFt, _targetNodeId);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Crossing] {Callsign}: at rest at the slice end, handing over to the hold", ctx.Aircraft.Callsign);
-        }
+        Log.CrossingAtRestAtTheSlice(ctx.Aircraft.Callsign);
 
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Targets.TargetSpeed = 0;
@@ -584,12 +560,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
                 : null;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Crossing] {Callsign}: at rest holding short of {HeldShort}, tail inside {TailInside}",
-                ctx.Aircraft.Callsign,
-                heldShort ?? "no runway",
-                tailEnd ?? "no runway"
-            );
+            Log.CrossingAtRestHoldingShortOf(ctx.Aircraft.Callsign, heldShort ?? "no runway", tailEnd ?? "no runway");
         }
         phases.Phases[next] = HoldingInPositionPhase.AfterFollowBreakOff(heldShort, tailEnd);
     }
@@ -603,19 +574,14 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     {
         if (!layout.Nodes.TryGetValue(_targetNodeId, out GroundNode? far))
         {
-            Log.LogWarning(
-                "[Crossing] {Callsign}: far bar #{Bar} not in the layout; not holding short of #{Other}",
-                aircraft.Callsign,
-                _targetNodeId,
-                bar.Id
-            );
+            Log.CrossingFarBarNotInThe(aircraft.Callsign, _targetNodeId, bar.Id);
             return false;
         }
 
         bool past = ClearRunwayPhase.IsNosePastBar(aircraft, far, bar);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Crossing] {Callsign}: at rest with the nose {Where} bar #{Other}", aircraft.Callsign, past ? "past" : "short of", bar.Id);
+            Log.CrossingAtRestWithTheNose(aircraft.Callsign, past ? "past" : "short of", bar.Id);
         }
 
         return !past;
@@ -743,10 +709,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     // / AtParkingPhase will brake to zero on its own.
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Crossing] {Callsign}: OnEnd ({Status})", ctx.Aircraft.Callsign, endStatus);
-        }
+        Log.CrossingOnEnd(ctx.Aircraft.Callsign, endStatus);
 
         // The crossing's expedite acceleration ends with the crossing.
         ctx.Targets.DesiredAccelRate = null;
@@ -951,9 +914,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         _loggedStopCap = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Crossing] {Callsign}: braking onto the stop past the crossing: gap={Gap:F1}ft toStop={ToStop:F1}ft "
-                    + "floor={Floor:F1}kt curve={Curve:F1}kt target={Target:F1}kt",
+            Log.CrossingBrakingOntoTheStopPast(
                 ctx.Aircraft.Callsign,
                 cap.Distances.GapFt,
                 cap.Distances.ToStopFt,
@@ -1054,20 +1015,13 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         if (!_initialized)
         {
             PutBackBuiltSlice(kept);
-            Log.LogWarning(
-                "[Crossing] {Callsign}: could not re-plan the crossing of runway {Rwy} to end at rest; it brakes to rest on the slice it had",
-                ctx.Aircraft.Callsign,
-                _runwayId ?? "?"
-            );
+            Log.CrossingCouldNotRePlanThe(ctx.Aircraft.Callsign, _runwayId ?? "?");
             return;
         }
 
         if ((_crossingRoute is { IsComplete: false } slice) && (StopCapRemainingFt(ctx.Aircraft.Position) is < 0.0))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Crossing] {Callsign}: already past the re-planned slice end; braking to rest", ctx.Aircraft.Callsign);
-            }
+            Log.CrossingAlreadyPastTheRePlanned(ctx.Aircraft.Callsign);
             slice.CurrentSegmentIndex = slice.Segments.Count;
         }
     }
@@ -1188,13 +1142,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         var spec = new SliceSpec(_approachNodeId, _targetNodeId, _endsAtRest, crossedRunway);
         if (BuildSlice(ctx, route, spec, _restoredTailDecision, _restoredHeldShortBarId) is not { } plan)
         {
-            Log.LogWarning(
-                "[Crossing] {Callsign}: could not slice crossing segments from route (approach={Approach}, target={Target}, segments={Count})",
-                ctx.Aircraft.Callsign,
-                _approachNodeId,
-                _targetNodeId,
-                route.Segments.Count
-            );
+            Log.CrossingCouldNotSliceCrossingSegments(ctx.Aircraft.Callsign, _approachNodeId, _targetNodeId, route.Segments.Count);
             return;
         }
 
@@ -1271,28 +1219,15 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     }
 
     /// <summary>Logs at Debug the slice segment a restored crossing applied, and the segment the slice now stands on.</summary>
-    private static void LogRestoredSliceSegment(PhaseContext ctx, int restoredIndex, TaxiRoute crossingRoute, int segmentCount)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Crossing] {Callsign}: restored slice segment {Index} applied (slice segment {Applied} of {Count})",
-                ctx.Aircraft.Callsign,
-                restoredIndex,
-                crossingRoute.CurrentSegmentIndex,
-                segmentCount
-            );
-        }
-    }
+    private static void LogRestoredSliceSegment(PhaseContext ctx, int restoredIndex, TaxiRoute crossingRoute, int segmentCount) =>
+        Log.CrossingRestoredSliceSegmentAppliedSlice(ctx.Aircraft.Callsign, restoredIndex, crossingRoute.CurrentSegmentIndex, segmentCount);
 
     /// <summary>Logs at Debug the crossing slice just built: its segments, exit index, tail clearance and speed caps.</summary>
     private void LogCrossingRouteBuilt(PhaseContext ctx, int segmentCount, GroundNavigator navigator)
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Crossing] {Callsign}: crossing route built, {SegCount} segments, exitRouteIdx={ExitIdx}, "
-                    + "tailClear={TailFull} full segment(s){Partial}, maxSpeed={Max:F0}kts floor={Floor:F0}kts",
+            Log.CrossingCrossingRouteBuiltSegmentsExitRouteIdx(
                 ctx.Aircraft.Callsign,
                 segmentCount,
                 _exitRouteIndex,
@@ -1322,13 +1257,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             return;
         }
 
-        Log.LogWarning(
-            "[Crossing] {Callsign}: the crossing slice ends {Over:F1} ft past the stop for {Target} (#{Node}); it should end at or before it",
-            ctx.Aircraft.Callsign,
-            -gapFt,
-            bar.TargetName ?? "?",
-            bar.NodeId
-        );
+        Log.CrossingTheCrossingSliceEndsFt(ctx.Aircraft.Callsign, -gapFt, bar.TargetName ?? "?", bar.NodeId);
     }
 
     /// <summary>Set up the slice segment the crossing is on from the aircraft's pose, and remember that pose for a snapshot.</summary>
@@ -1490,7 +1419,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             return bar;
         }
 
-        Log.LogWarning("[Crossing] {Callsign}: the stored held-short bar #{Bar} is not in the layout; planning with none", ctx.Aircraft.Callsign, id);
+        Log.CrossingTheStoredHeldShortBar(ctx.Aircraft.Callsign, id);
         return null;
     }
 
@@ -1543,13 +1472,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
                 return (storedSegments, stored, storedWalkBar, true);
             }
 
-            Log.LogWarning(
-                "[Crossing] {Callsign}: the restored tail clearance ({Full} whole segment(s), cut {Cut:F1} ft) no longer fits the route; "
-                    + "deciding it again",
-                ctx.Aircraft.Callsign,
-                stored.FullSegments,
-                stored.CutFt
-            );
+            Log.CrossingTheRestoredTailClearanceWhole(ctx.Aircraft.Callsign, stored.FullSegments, stored.CutFt);
         }
 
         TailDecision decision = DecideTail(ctx, route, exitIdx, spec);
@@ -1990,21 +1913,10 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     }
 
     private static void LogTailWalkStop(PhaseContext ctx, GroundNode node, double remainingNm, string reason) =>
-        Log.LogWarning(
-            "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short at node #{Node}: {Reason}",
-            ctx.Aircraft.Callsign,
-            remainingNm * GeoMath.FeetPerNm,
-            node.Id,
-            reason
-        );
+        Log.CrossingTailClearanceWalkPastThe(ctx.Aircraft.Callsign, remainingNm * GeoMath.FeetPerNm, node.Id, reason);
 
     private static void LogTailWalkBarStop(PhaseContext ctx, GroundNode bar, double remainingNm) =>
-        Log.LogWarning(
-            "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short of another runway's bar #{BarId}",
-            ctx.Aircraft.Callsign,
-            remainingNm * GeoMath.FeetPerNm,
-            bar.Id
-        );
+        Log.CrossingTailClearanceWalkPastThe2(ctx.Aircraft.Callsign, remainingNm * GeoMath.FeetPerNm, bar.Id);
 
     /// <summary>
     /// Whether the ½-length tail-clearance extension must be suppressed, so the crossing ends at the exit
@@ -2221,4 +2133,139 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         _ = dto.Initialized;
         return phase;
     }
+}
+
+internal static partial class CrossingRunwayPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Crossing] {Callsign}: crossing runway {Rwy}, approach={Approach}, target={Target}, initialized={Init}"
+    )]
+    internal static partial void CrossingCrossingRunwayApproachTargetInitialized(
+        this ILogger logger,
+        string callsign,
+        string rwy,
+        int approach,
+        int target,
+        bool init
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: at a crawl at the slice end, handing the route back")]
+    internal static partial void CrossingAtACrawlAtThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[Crossing] {Callsign}: seg={Idx}/{Count} gs={Gs:F1}kts")]
+    internal static partial void CrossingSegGsKts(this ILogger logger, string callsign, int idx, int count, double gs);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: at rest not clear of runway {Rwy}, traffic ahead")]
+    internal static partial void CrossingAtRestNotClearOf(this ILogger logger, string callsign, string rwy);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Crossing] {Callsign}: runway {Rwy} not found at {Airport}; judging the far marking square to the near-to-far bearing"
+    )]
+    internal static partial void CrossingRunwayNotFoundAtJudging(this ILogger logger, string callsign, string rwy, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: the crossing's slice ends {Short:F1} ft short of clearing the far bar #{Bar}; stopped at its end"
+    )]
+    internal static partial void CrossingTheCrossingSSliceEnds(this ILogger logger, string callsign, double @short, int bar);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: at rest at the slice end, handing over to the hold")]
+    internal static partial void CrossingAtRestAtTheSlice(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: at rest holding short of {HeldShort}, tail inside {TailInside}")]
+    internal static partial void CrossingAtRestHoldingShortOf(this ILogger logger, string callsign, string heldShort, string tailInside);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Crossing] {Callsign}: far bar #{Bar} not in the layout; not holding short of #{Other}")]
+    internal static partial void CrossingFarBarNotInThe(this ILogger logger, string callsign, int bar, int other);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: at rest with the nose {Where} bar #{Other}")]
+    internal static partial void CrossingAtRestWithTheNose(this ILogger logger, string callsign, string where, int other);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: OnEnd ({Status})")]
+    internal static partial void CrossingOnEnd(this ILogger logger, string callsign, PhaseStatus status);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Crossing] {Callsign}: braking onto the stop past the crossing: gap={Gap:F1}ft toStop={ToStop:F1}ft "
+            + "floor={Floor:F1}kt curve={Curve:F1}kt target={Target:F1}kt"
+    )]
+    internal static partial void CrossingBrakingOntoTheStopPast(
+        this ILogger logger,
+        string callsign,
+        double gap,
+        double toStop,
+        double floor,
+        double curve,
+        double? target
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: could not re-plan the crossing of runway {Rwy} to end at rest; it brakes to rest on the slice it had"
+    )]
+    internal static partial void CrossingCouldNotRePlanThe(this ILogger logger, string callsign, string rwy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Crossing] {Callsign}: already past the re-planned slice end; braking to rest")]
+    internal static partial void CrossingAlreadyPastTheRePlanned(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: could not slice crossing segments from route (approach={Approach}, target={Target}, segments={Count})"
+    )]
+    internal static partial void CrossingCouldNotSliceCrossingSegments(this ILogger logger, string callsign, int approach, int target, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Crossing] {Callsign}: restored slice segment {Index} applied (slice segment {Applied} of {Count})"
+    )]
+    internal static partial void CrossingRestoredSliceSegmentAppliedSlice(this ILogger logger, string callsign, int index, int applied, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Crossing] {Callsign}: crossing route built, {SegCount} segments, exitRouteIdx={ExitIdx}, "
+            + "tailClear={TailFull} full segment(s){Partial}, maxSpeed={Max:F0}kts floor={Floor:F0}kts"
+    )]
+    internal static partial void CrossingCrossingRouteBuiltSegmentsExitRouteIdx(
+        this ILogger logger,
+        string callsign,
+        int segCount,
+        int exitIdx,
+        int tailFull,
+        string partial,
+        double max,
+        double floor
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: the crossing slice ends {Over:F1} ft past the stop for {Target} (#{Node}); it should end at or before it"
+    )]
+    internal static partial void CrossingTheCrossingSliceEndsFt(this ILogger logger, string callsign, double over, string target, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: the stored held-short bar #{Bar} is not in the layout; planning with none"
+    )]
+    internal static partial void CrossingTheStoredHeldShortBar(this ILogger logger, string callsign, int bar);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: the restored tail clearance ({Full} whole segment(s), cut {Cut:F1} ft) no longer fits the route; "
+            + "deciding it again"
+    )]
+    internal static partial void CrossingTheRestoredTailClearanceWhole(this ILogger logger, string callsign, int full, double cut);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short at node #{Node}: {Reason}"
+    )]
+    internal static partial void CrossingTailClearanceWalkPastThe(this ILogger logger, string callsign, double @short, int node, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short of another runway's bar #{BarId}"
+    )]
+    internal static partial void CrossingTailClearanceWalkPastThe2(this ILogger logger, string callsign, double @short, int barId);
 }

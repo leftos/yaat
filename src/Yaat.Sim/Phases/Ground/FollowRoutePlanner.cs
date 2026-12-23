@@ -155,35 +155,16 @@ public static class FollowRoutePlanner
     }
 
     /// <summary>Logs at Debug that the lead is not on a taxiway yet, so the plan waits for it.</summary>
-    private static void LogLeadNotOnTaxiway(AircraftState follower, AircraftState lead)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[FollowPlan] {Follower}: {Lead} is not on a taxiway yet; wait for it", follower.Callsign, lead.Callsign);
-        }
-    }
+    private static void LogLeadNotOnTaxiway(AircraftState follower, AircraftState lead) =>
+        Log.FollowPlanIsNotOnATaxiway(follower.Callsign, lead.Callsign);
 
     /// <summary>Logs at Debug that the follower is ahead of its lead on the lead's path.</summary>
-    private static void LogFollowerAheadOfLead(AircraftState follower, AircraftState lead)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[FollowPlan] {Follower}: ahead of {Lead} on its path", follower.Callsign, lead.Callsign);
-        }
-    }
+    private static void LogFollowerAheadOfLead(AircraftState follower, AircraftState lead) =>
+        Log.FollowPlanAheadOfOnItsPath(follower.Callsign, lead.Callsign);
 
     /// <summary>Logs at Debug that the lead rounds an arc the follower cannot drive and has no path behind it yet.</summary>
-    private static void LogRoundingArcWithNoPath(AircraftState follower, AircraftState lead)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: {Lead} is rounding an arc the follower cannot drive and has no path behind it yet; wait for it",
-                follower.Callsign,
-                lead.Callsign
-            );
-        }
-    }
+    private static void LogRoundingArcWithNoPath(AircraftState follower, AircraftState lead) =>
+        Log.FollowPlanIsRoundingAnArcThe(follower.Callsign, lead.Callsign);
 
     /// <summary>
     /// How a plan starts: whether its start node must lie ahead (a first plan), whether a follower standing on the lead's route
@@ -214,12 +195,7 @@ public static class FollowRoutePlanner
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FollowPlan] {Follower}: {Lead} drives its edge back toward node {Node}, behind the follower; no join without turning about",
-                    follower.Callsign,
-                    lead.Callsign,
-                    current.ToNodeId
-                );
+                Log.FollowPlanDrivesItsEdgeBackToward(follower.Callsign, lead.Callsign, current.ToNodeId);
             }
 
             return new FollowRoutePlan.NoPath();
@@ -227,12 +203,7 @@ public static class FollowRoutePlanner
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: behind {Lead} on the edge it is on; joins at node {Merge}",
-                follower.Callsign,
-                lead.Callsign,
-                current.FromNodeId
-            );
+            Log.FollowPlanBehindOnTheEdgeIt(follower.Callsign, lead.Callsign, current.FromNodeId);
         }
 
         int sharedIndex = path.AheadIndex - 1;
@@ -318,48 +289,16 @@ public static class FollowRoutePlanner
     }
 
     /// <summary>Logs at Debug that the lead's path leaves the merge node back the way the follower came.</summary>
-    private static void LogLeadPathLeavesBack(AircraftState follower, AircraftState lead, int mergeNodeId)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: {Lead}'s path leaves node {Merge} back the way the follower came; no join without turning about",
-                follower.Callsign,
-                lead.Callsign,
-                mergeNodeId
-            );
-        }
-    }
+    private static void LogLeadPathLeavesBack(AircraftState follower, AircraftState lead, int mergeNodeId) =>
+        Log.FollowPlanSPathLeavesNodeBack(follower.Callsign, lead.Callsign, mergeNodeId);
 
     /// <summary>Logs at Debug that the follower stands on the lead's route ahead of it, away from a runway bar.</summary>
-    private static void LogStandsAheadOfLead(AircraftState follower, int nodeId, AircraftState lead)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: stands at node {Merge} of {Lead}'s route ahead of it, away from a runway bar; ahead of it",
-                follower.Callsign,
-                nodeId,
-                lead.Callsign
-            );
-        }
-    }
+    private static void LogStandsAheadOfLead(AircraftState follower, int nodeId, AircraftState lead) =>
+        Log.FollowPlanStandsAtNodeOfS(follower.Callsign, nodeId, lead.Callsign);
 
     /// <summary>Logs at Debug where the follower joins its lead's path, and how much route it drives to the merge.</summary>
-    private static void LogJoinsLeadPath(AircraftState follower, AircraftState lead, int mergeNodeId, bool mergeAhead, int segmentCount)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: joins {Lead}'s path at node {Merge} (ahead of the lead: {MergeAhead}), {Segs} segments to the merge",
-                follower.Callsign,
-                lead.Callsign,
-                mergeNodeId,
-                mergeAhead,
-                segmentCount
-            );
-        }
-    }
+    private static void LogJoinsLeadPath(AircraftState follower, AircraftState lead, int mergeNodeId, bool mergeAhead, int segmentCount) =>
+        Log.FollowPlanJoinsSPathAtNode(follower.Callsign, lead.Callsign, mergeNodeId, mergeAhead, segmentCount);
 
     /// <summary>
     /// The moves a route to the merge never takes: along an edge of the lead's path against the lead's direction, head-on down
@@ -396,25 +335,13 @@ public static class FollowRoutePlanner
             .FindRoute(layout, startId, request with { ForbiddenMoves = NearestGoalRequest.NoForbiddenMoves });
         if ((unrestricted is not null) && RunsOnTheLeadsEdgeOrRouteAhead(unrestricted.Route, path.Edges, path.AheadIndex - 1))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FollowPlan] {Follower}: reaches its lead's path from node {Start} only on the lead's edge or route ahead; ahead of it",
-                    follower.Callsign,
-                    startId
-                );
-            }
+            Log.FollowPlanReachesItsLeadSPath(follower.Callsign, startId);
             return new FollowRoutePlan.FollowerAhead();
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[FollowPlan] {Follower}: no taxi route from node {Start} to its lead's path (one with no move forbidden: {Route})",
-                follower.Callsign,
-                startId,
-                unrestricted?.Route.ToSummary() ?? "none"
-            );
+            Log.FollowPlanNoTaxiRouteFromNode(follower.Callsign, startId, unrestricted?.Route.ToSummary() ?? "none");
         }
         return new FollowRoutePlan.NoPath();
     }
@@ -736,36 +663,17 @@ public static class FollowRoutePlanner
         double offArcFt = OffArcFt(arc, aircraft.Position);
         if (ArcRejection(aircraft, arc, shared, DrivenTowardOf(newest, aircraft), offArcFt) is { } rejection)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[FollowPlan] {Callsign}: {Rejection}; starting from its trail", aircraft.Callsign, rejection);
-            }
+            Log.FollowPlanStartingFromItsTrail(aircraft.Callsign, rejection);
             return null;
         }
 
         if (requireAhead && !LiesAhead(aircraft, far))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FollowPlan] {Callsign}: the far node {Node} of the fillet it is on lies behind it; starting from the taxi start pick",
-                    aircraft.Callsign,
-                    far.Id
-                );
-            }
+            Log.FollowPlanTheFarNodeOfThe(aircraft.Callsign, far.Id);
             return null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[FollowPlan] {Callsign}: starts partway round the fillet {Shared}-{Far}, {Off:F1} ft off its curve",
-                aircraft.Callsign,
-                shared.Id,
-                far.Id,
-                offArcFt
-            );
-        }
+        Log.FollowPlanStartsPartwayRoundTheFillet(aircraft.Callsign, shared.Id, far.Id, offArcFt);
         return new RouteStart(far, new TaxiRouteSegment { Edge = arc.Directed(shared, far), TaxiwayName = arc.TaxiwayName });
     }
 
@@ -879,12 +787,7 @@ public static class FollowRoutePlanner
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FollowPlan] {Callsign}: off its newest trail edge {A}-{B}; starting from the taxi start pick",
-                    aircraft.Callsign,
-                    newest.Nodes[0].Id,
-                    newest.Nodes[1].Id
-                );
+                Log.FollowPlanOffItsNewestTrailEdge(aircraft.Callsign, newest.Nodes[0].Id, newest.Nodes[1].Id);
             }
             return null;
         }
@@ -892,14 +795,7 @@ public static class FollowRoutePlanner
         double towardDeg = GeoMath.BearingTo(aircraft.Position, end.Position);
         if (requireAhead && (Math.Abs(GeoMath.SignedBearingDifference(aircraft.TrueHeading.Degrees, towardDeg)) > 90.0))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[FollowPlan] {Callsign}: trail start node {Node} lies behind it; starting from the taxi start pick",
-                    aircraft.Callsign,
-                    end.Id
-                );
-            }
+            Log.FollowPlanTrailStartNodeLiesBehind(aircraft.Callsign, end.Id);
             return null;
         }
 
@@ -1425,14 +1321,7 @@ public static class FollowRoutePlanner
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[FollowPlan] {Lead}: trail edge {A}-{B} joins no new path to node {Cursor} (within one edge past a drop); "
-                            + "older trail dropped",
-                        lead.Callsign,
-                        trail[i].NodeA,
-                        trail[i].NodeB,
-                        cursor.Id
-                    );
+                    Log.FollowPlanTrailEdgeJoinsNoNew(lead.Callsign, trail[i].NodeA, trail[i].NodeB, cursor.Id);
                 }
                 break;
             }
@@ -1441,13 +1330,7 @@ public static class FollowRoutePlanner
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[FollowPlan] {Lead}: trail edge {A}-{B} fills back to node {Cursor} past the turn limit (a fillet turn-off); dropped",
-                        lead.Callsign,
-                        trail[i].NodeA,
-                        trail[i].NodeB,
-                        cursor.Id
-                    );
+                    Log.FollowPlanTrailEdgeFillsBackTo(lead.Callsign, trail[i].NodeA, trail[i].NodeB, cursor.Id);
                 }
                 afterDrop = true;
                 continue;
@@ -1568,14 +1451,7 @@ public static class FollowRoutePlanner
             reversed.Add(arcBack);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FollowPlan] {Lead}: {Run} edges node {From} to {To} are a {Arc:F0} ft fillet arc's stubs; lead path takes the arc",
-                    callsign,
-                    run,
-                    tangent.Id,
-                    far.Id,
-                    arc.DistanceNm * GeoMath.FeetPerNm
-                );
+                Log.FollowPlanEdgesNodeToAreA(callsign, run, tangent.Id, far.Id, arc.DistanceNm * GeoMath.FeetPerNm);
             }
             return replaced;
         }
@@ -1773,7 +1649,7 @@ public static class FollowRoutePlanner
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[FollowPlan] no path from node {From} to route node {To}; rest of the route dropped", edges[^1].ToNodeId, toNodeId);
+                Log.FollowPlanNoPathFromNodeTo(edges[^1].ToNodeId, toNodeId);
             }
             return false;
         }
@@ -1826,15 +1702,7 @@ public static class FollowRoutePlanner
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective) is too tight for a {Category} follower; "
-                        + "lead path takes the square way round, {Edges} edges",
-                    edge.FromNodeId,
-                    edge.ToNodeId,
-                    EffectiveArcRadiusFt(arc),
-                    followerClass.Category,
-                    round.Count
-                );
+                Log.FollowPlanFilletArcNodeToFt(edge.FromNodeId, edge.ToNodeId, EffectiveArcRadiusFt(arc), followerClass.Category, round.Count);
             }
             edges.AddRange(round);
             return true;
@@ -1844,9 +1712,7 @@ public static class FollowRoutePlanner
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective) is too tight for a {Category} follower and has no "
-                        + "acceptable square way round; lead path keeps the arc, rounded at the {Floor:F0} ft tight-turn floor",
+                Log.FollowPlanFilletArcNodeToFt2(
                     edge.FromNodeId,
                     edge.ToNodeId,
                     EffectiveArcRadiusFt(arc),
@@ -1860,9 +1726,7 @@ public static class FollowRoutePlanner
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective, {Tightest:F1} ft tightest radius) is too tight for "
-                    + "a {Category} follower even at its tight-turn floor and has no acceptable square way round; {Dropped}",
+            Log.FollowPlanFilletArcNodeToFt3(
                 edge.FromNodeId,
                 edge.ToNodeId,
                 EffectiveArcRadiusFt(arc),
@@ -1972,4 +1836,146 @@ public static class FollowRoutePlanner
             FromNode = from,
             ToNode = to,
         };
+}
+
+internal static partial class FollowRoutePlannerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] {Follower}: {Lead} is not on a taxiway yet; wait for it")]
+    internal static partial void FollowPlanIsNotOnATaxiway(this ILogger logger, string follower, string lead);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] {Follower}: ahead of {Lead} on its path")]
+    internal static partial void FollowPlanAheadOfOnItsPath(this ILogger logger, string follower, string lead);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: {Lead} is rounding an arc the follower cannot drive and has no path behind it yet; wait for it"
+    )]
+    internal static partial void FollowPlanIsRoundingAnArcThe(this ILogger logger, string follower, string lead);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: {Lead} drives its edge back toward node {Node}, behind the follower; no join without turning about"
+    )]
+    internal static partial void FollowPlanDrivesItsEdgeBackToward(this ILogger logger, string follower, string lead, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] {Follower}: behind {Lead} on the edge it is on; joins at node {Merge}")]
+    internal static partial void FollowPlanBehindOnTheEdgeIt(this ILogger logger, string follower, string lead, int merge);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: {Lead}'s path leaves node {Merge} back the way the follower came; no join without turning about"
+    )]
+    internal static partial void FollowPlanSPathLeavesNodeBack(this ILogger logger, string follower, string lead, int merge);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: stands at node {Merge} of {Lead}'s route ahead of it, away from a runway bar; ahead of it"
+    )]
+    internal static partial void FollowPlanStandsAtNodeOfS(this ILogger logger, string follower, int merge, string lead);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: joins {Lead}'s path at node {Merge} (ahead of the lead: {MergeAhead}), {Segs} segments to the merge"
+    )]
+    internal static partial void FollowPlanJoinsSPathAtNode(this ILogger logger, string follower, string lead, int merge, bool mergeAhead, int segs);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: reaches its lead's path from node {Start} only on the lead's edge or route ahead; ahead of it"
+    )]
+    internal static partial void FollowPlanReachesItsLeadSPath(this ILogger logger, string follower, int start);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Follower}: no taxi route from node {Start} to its lead's path (one with no move forbidden: {Route})"
+    )]
+    internal static partial void FollowPlanNoTaxiRouteFromNode(this ILogger logger, string follower, int start, string route);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] {Callsign}: {Rejection}; starting from its trail")]
+    internal static partial void FollowPlanStartingFromItsTrail(this ILogger logger, string callsign, string rejection);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Callsign}: the far node {Node} of the fillet it is on lies behind it; starting from the taxi start pick"
+    )]
+    internal static partial void FollowPlanTheFarNodeOfThe(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Callsign}: starts partway round the fillet {Shared}-{Far}, {Off:F1} ft off its curve"
+    )]
+    internal static partial void FollowPlanStartsPartwayRoundTheFillet(this ILogger logger, string callsign, int shared, int far, double off);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] {Callsign}: off its newest trail edge {A}-{B}; starting from the taxi start pick")]
+    internal static partial void FollowPlanOffItsNewestTrailEdge(this ILogger logger, string callsign, int a, int b);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Callsign}: trail start node {Node} lies behind it; starting from the taxi start pick"
+    )]
+    internal static partial void FollowPlanTrailStartNodeLiesBehind(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Lead}: trail edge {A}-{B} joins no new path to node {Cursor} (within one edge past a drop); " + "older trail dropped"
+    )]
+    internal static partial void FollowPlanTrailEdgeJoinsNoNew(this ILogger logger, string lead, int a, int b, int cursor);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Lead}: trail edge {A}-{B} fills back to node {Cursor} past the turn limit (a fillet turn-off); dropped"
+    )]
+    internal static partial void FollowPlanTrailEdgeFillsBackTo(this ILogger logger, string lead, int a, int b, int cursor);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] {Lead}: {Run} edges node {From} to {To} are a {Arc:F0} ft fillet arc's stubs; lead path takes the arc"
+    )]
+    internal static partial void FollowPlanEdgesNodeToAreA(this ILogger logger, string lead, int run, int from, int to, double arc);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[FollowPlan] no path from node {From} to route node {To}; rest of the route dropped")]
+    internal static partial void FollowPlanNoPathFromNodeTo(this ILogger logger, int from, int to);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective) is too tight for a {Category} follower; "
+            + "lead path takes the square way round, {Edges} edges"
+    )]
+    internal static partial void FollowPlanFilletArcNodeToFt(
+        this ILogger logger,
+        int from,
+        int to,
+        double radius,
+        AircraftCategory category,
+        int edges
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective) is too tight for a {Category} follower and has no "
+            + "acceptable square way round; lead path keeps the arc, rounded at the {Floor:F0} ft tight-turn floor"
+    )]
+    internal static partial void FollowPlanFilletArcNodeToFt2(
+        this ILogger logger,
+        int from,
+        int to,
+        double radius,
+        AircraftCategory category,
+        double floor
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[FollowPlan] fillet arc node {From} to {To} ({Radius:F1} ft effective, {Tightest:F1} ft tightest radius) is too tight for "
+            + "a {Category} follower even at its tight-turn floor and has no acceptable square way round; {Dropped}"
+    )]
+    internal static partial void FollowPlanFilletArcNodeToFt3(
+        this ILogger logger,
+        int from,
+        int to,
+        double radius,
+        double tightest,
+        AircraftCategory category,
+        string dropped
+    );
 }

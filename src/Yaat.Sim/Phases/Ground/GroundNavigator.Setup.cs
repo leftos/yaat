@@ -202,10 +202,7 @@ public sealed partial class GroundNavigator
         double segDepartureBearing = seg.Edge.DepartureBearing;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] SetupSegment seg={SegIdx}/{Total}: entry-align slow-turn "
-                    + "(hdgFrom={From:F0} -> hdgTo={To:F0}, delta={Delta:F0}, r={R:F0}ft, sweep={Sweep:F0}, "
-                    + "sense={Sense}, reversalFlip={Flip}, aim={Aim})",
+            Log.NavSetupSegmentSegEntryAlignSlow(
                 route.CurrentSegmentIndex,
                 route.Segments.Count,
                 ctx.Aircraft.TrueHeading.Degrees,
@@ -232,14 +229,12 @@ public sealed partial class GroundNavigator
         double segDepartureBearing = seg.Edge.DepartureBearing;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] SetupSegment seg={SegIdx}/{Total} target={NodeId} kind={Kind} dist={Dist:F4}nm "
-                    + "fromNode={FromId}@({FromLat:F6},{FromLon:F6}) toNode={ToId}@({ToLat:F6},{ToLon:F6}) "
-                    + "twy={Twy} segBrg={SegBrg:F1} acHdg={Hdg:F1} hdgDelta={HdgDelta:F1} entryAlign={EntryAlign} pendingSeg={Pending}",
+            // Kind is pre-formatted: the generator would print a null as empty, and the log text reads "(null)" with no current primitive.
+            Log.NavSetupSegmentSegTargetKind(
                 route.CurrentSegmentIndex,
                 route.Segments.Count,
                 TargetNodeId,
-                _currentPrimitive?.Kind,
+                _currentPrimitive?.Kind.ToString() ?? "(null)",
                 seg.Edge.DistanceNm,
                 seg.FromNodeId,
                 from.Position.Lat,
@@ -256,4 +251,54 @@ public sealed partial class GroundNavigator
             );
         }
     }
+}
+
+internal static partial class GroundNavigatorSetupLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] SetupSegment seg={SegIdx}/{Total} target={NodeId} kind={Kind} dist={Dist:F4}nm "
+            + "fromNode={FromId}@({FromLat:F6},{FromLon:F6}) toNode={ToId}@({ToLat:F6},{ToLon:F6}) "
+            + "twy={Twy} segBrg={SegBrg:F1} acHdg={Hdg:F1} hdgDelta={HdgDelta:F1} entryAlign={EntryAlign} pendingSeg={Pending}"
+    )]
+    internal static partial void NavSetupSegmentSegTargetKind(
+        this ILogger logger,
+        int segIdx,
+        int total,
+        int nodeId,
+        string kind,
+        double dist,
+        int fromId,
+        double fromLat,
+        double fromLon,
+        int toId,
+        double toLat,
+        double toLon,
+        string twy,
+        double segBrg,
+        double hdg,
+        double hdgDelta,
+        bool entryAlign,
+        string pending
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] SetupSegment seg={SegIdx}/{Total}: entry-align slow-turn "
+            + "(hdgFrom={From:F0} -> hdgTo={To:F0}, delta={Delta:F0}, r={R:F0}ft, sweep={Sweep:F0}, "
+            + "sense={Sense}, reversalFlip={Flip}, aim={Aim})"
+    )]
+    internal static partial void NavSetupSegmentSegEntryAlignSlow(
+        this ILogger logger,
+        int segIdx,
+        int total,
+        double from,
+        double to,
+        double delta,
+        double r,
+        double sweep,
+        string sense,
+        bool flip,
+        string aim
+    );
 }

@@ -46,12 +46,7 @@ internal static class TaxiPathTraffic
         ];
         if ((standing.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxiPathTraffic] {Callsign}: {Other} stands {Along:F0} ft along the path",
-                self.Callsign,
-                standing[0].Aircraft.Callsign,
-                standing[0].AlongFt
-            );
+            Log.TaxiPathTrafficStandsFtAlongThePath(self.Callsign, standing[0].Aircraft.Callsign, standing[0].AlongFt);
         }
 
         return standing;
@@ -120,4 +115,10 @@ internal static class TaxiPathTraffic
 
         return best?.AlongFt;
     }
+}
+
+internal static partial class TaxiPathTrafficLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiPathTraffic] {Callsign}: {Other} stands {Along:F0} ft along the path")]
+    internal static partial void TaxiPathTrafficStandsFtAlongThePath(this ILogger logger, string callsign, string other, double along);
 }

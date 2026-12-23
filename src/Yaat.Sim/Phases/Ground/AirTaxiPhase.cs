@@ -65,8 +65,7 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[AirTaxi] {Callsign}: started → {Dest} at ({Lat:F6},{Lon:F6}), targetAlt={Alt:F0}, speed={Spd:F0}",
+            Log.AirTaxiStartedAtTargetAltSpeed(
                 ctx.Aircraft.Callsign,
                 _destinationName ?? "direct",
                 _targetLat,
@@ -126,8 +125,7 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
             _timeSinceLastLog = 0;
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[AirTaxi] {Callsign}: dist={Dist:F3}nm, hdg={Hdg:F0}, brg={Brg:F0}, alt={Alt:F0}, gs={Gs:F0}, tgtSpd={Tgt:F0}",
+                Log.AirTaxiDistNmHdgBrgAlt(
                     ctx.Aircraft.Callsign,
                     dist,
                     ctx.Aircraft.TrueHeading.Degrees,
@@ -147,7 +145,7 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
                 _descending = true;
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("[AirTaxi] {Callsign}: arrived over {Dest}, hovering", ctx.Aircraft.Callsign, _destinationName ?? "destination");
+                    Log.AirTaxiArrivedOverHovering(ctx.Aircraft.Callsign, _destinationName ?? "destination");
                 }
             }
             return true;
@@ -165,10 +163,7 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
             ctx.Targets.TurnRateOverride = null;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[AirTaxi] {Callsign}: ended ({Status})", ctx.Aircraft.Callsign, endStatus);
-        }
+        Log.AirTaxiEnded(ctx.Aircraft.Callsign, endStatus);
     }
 
     /// <summary>
@@ -238,4 +233,42 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class AirTaxiPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[AirTaxi] {Callsign}: started → {Dest} at ({Lat:F6},{Lon:F6}), targetAlt={Alt:F0}, speed={Spd:F0}"
+    )]
+    internal static partial void AirTaxiStartedAtTargetAltSpeed(
+        this ILogger logger,
+        string callsign,
+        string dest,
+        double lat,
+        double lon,
+        double alt,
+        double spd
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[AirTaxi] {Callsign}: dist={Dist:F3}nm, hdg={Hdg:F0}, brg={Brg:F0}, alt={Alt:F0}, gs={Gs:F0}, tgtSpd={Tgt:F0}"
+    )]
+    internal static partial void AirTaxiDistNmHdgBrgAlt(
+        this ILogger logger,
+        string callsign,
+        double dist,
+        double hdg,
+        double brg,
+        double alt,
+        double gs,
+        double tgt
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[AirTaxi] {Callsign}: arrived over {Dest}, hovering")]
+    internal static partial void AirTaxiArrivedOverHovering(this ILogger logger, string callsign, string dest);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[AirTaxi] {Callsign}: ended ({Status})")]
+    internal static partial void AirTaxiEnded(this ILogger logger, string callsign, PhaseStatus status);
 }

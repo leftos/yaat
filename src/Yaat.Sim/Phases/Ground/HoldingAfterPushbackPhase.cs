@@ -26,16 +26,12 @@ public sealed class HoldingAfterPushbackPhase : Phase
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Aircraft.IsOnGround = true;
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Push] {Callsign}: holding after pushback at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon,
-                ctx.Aircraft.TrueHeading.Degrees
-            );
-        }
+        Log.PushHoldingAfterPushbackAtHdg(
+            ctx.Aircraft.Callsign,
+            ctx.Aircraft.Position.Lat,
+            ctx.Aircraft.Position.Lon,
+            ctx.Aircraft.TrueHeading.Degrees
+        );
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -78,10 +74,7 @@ public sealed class HoldingAfterPushbackPhase : Phase
         AircraftGroundOps ground = ctx.Aircraft.Ground;
         if ((ground.InitialCallup == InitialCallupPlan.AfterPush) && !ground.InitialCallupDecisionProcessed)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[PostPush] {Callsign}: left the post-push hold with its after-push call unmade; plan dropped", ctx.Aircraft.Callsign);
-            }
+            Log.PostPushLeftThePostPushHold(ctx.Aircraft.Callsign);
             ground.InitialCallup = InitialCallupPlan.None;
         }
     }
@@ -123,4 +116,13 @@ public sealed class HoldingAfterPushbackPhase : Phase
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class HoldingAfterPushbackPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Push] {Callsign}: holding after pushback at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}")]
+    internal static partial void PushHoldingAfterPushbackAtHdg(this ILogger logger, string callsign, double lat, double lon, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[PostPush] {Callsign}: left the post-push hold with its after-push call unmade; plan dropped")]
+    internal static partial void PostPushLeftThePostPushHold(this ILogger logger, string callsign);
 }

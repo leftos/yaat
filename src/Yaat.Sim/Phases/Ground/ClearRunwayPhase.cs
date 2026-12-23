@@ -120,12 +120,7 @@ public sealed class ClearRunwayPhase(int runwayNodeId, int approachNodeId) : Pha
             || !layout.Nodes.TryGetValue(_approachNodeId, out GroundNode? approachNode)
         )
         {
-            Log.LogWarning(
-                "[ClearRunway] {Callsign}: missing geometry (runway={Rwy}, approach={App}) — cannot build clearance route",
-                ctx.Aircraft.Callsign,
-                _runwayNodeId,
-                _approachNodeId
-            );
+            Log.ClearRunwayMissingGeometryRunwayApproachCannot(ctx.Aircraft.Callsign, _runwayNodeId, _approachNodeId);
 
             // A restored navigator has no route to resume on; drop it so a later snapshot does not carry it on.
             _restoredNavigator = null;
@@ -151,8 +146,7 @@ public sealed class ClearRunwayPhase(int runwayNodeId, int approachNodeId) : Pha
         _initialized = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[ClearRunway] {Callsign}: pulling forward {PastBar:F0}ft past RWY node {Rwy}, nose held short of bar {Bar}{AtStop}",
+            Log.ClearRunwayPullingForwardFtPastRWY(
                 ctx.Aircraft.Callsign,
                 _stop.PastBarFt,
                 _runwayNodeId,
@@ -223,12 +217,7 @@ public sealed class ClearRunwayPhase(int runwayNodeId, int approachNodeId) : Pha
             );
         if (clearedInfo is null)
         {
-            Log.LogWarning(
-                "[ClearRunway] {Callsign}: no navdata for runway {Runway} at {Airport}; holding not clear of it with no runway assigned",
-                ctx.Aircraft.Callsign,
-                clearedRunway.ToString(),
-                layout.AirportId
-            );
+            Log.ClearRunwayNoNavdataForRunwayAt(ctx.Aircraft.Callsign, clearedRunway.ToString(), layout.AirportId);
         }
 
         phases.AssignedRunway = clearedInfo;
@@ -244,8 +233,7 @@ public sealed class ClearRunwayPhase(int runwayNodeId, int approachNodeId) : Pha
                 : RunwayTailClearance.HeldShortRunwayEnd(layout, otherBar, clearedInfo, ctx.Aircraft, ctx.ActiveRunways);
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[ClearRunway] {Callsign}: nose {Where} on {Twy}, tail still inside {Runway}'s line — holding, not clear",
+            Log.ClearRunwayNoseOnTailStillInside(
                 ctx.Aircraft.Callsign,
                 otherEnd is null ? $"already past bar {otherBar.Id}" : $"at runway {otherEnd}'s line",
                 ctx.Aircraft.Ground.CurrentTaxiway ?? "taxiway",
@@ -310,4 +298,38 @@ public sealed class ClearRunwayPhase(int runwayNodeId, int approachNodeId) : Pha
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class ClearRunwayPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[ClearRunway] {Callsign}: missing geometry (runway={Rwy}, approach={App}) — cannot build clearance route"
+    )]
+    internal static partial void ClearRunwayMissingGeometryRunwayApproachCannot(this ILogger logger, string callsign, int rwy, int app);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ClearRunway] {Callsign}: pulling forward {PastBar:F0}ft past RWY node {Rwy}, nose held short of bar {Bar}{AtStop}"
+    )]
+    internal static partial void ClearRunwayPullingForwardFtPastRWY(
+        this ILogger logger,
+        string callsign,
+        double pastBar,
+        int rwy,
+        string bar,
+        string atStop
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[ClearRunway] {Callsign}: no navdata for runway {Runway} at {Airport}; holding not clear of it with no runway assigned"
+    )]
+    internal static partial void ClearRunwayNoNavdataForRunwayAt(this ILogger logger, string callsign, string runway, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[ClearRunway] {Callsign}: nose {Where} on {Twy}, tail still inside {Runway}'s line — holding, not clear"
+    )]
+    internal static partial void ClearRunwayNoseOnTailStillInside(this ILogger logger, string callsign, string where, string twy, string runway);
 }

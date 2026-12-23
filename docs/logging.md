@@ -56,7 +56,7 @@ internal static partial class StoreFilesLog
 - **Class name**: the file stem without its non-alphanumerics, plus `Log` (`FlightPhysics.CommandQueue.cs` → `FlightPhysicsCommandQueueLog`).
 - **Adding a log call**: add a method to the file's `<Stem>Log` class (create the class if the file has none) and call it as `Log.<Name>(args)`. Give the method a name no other log method in the namespace has. No event ids.
 - **`IsEnabled` guards**: the generated method checks the level itself, so do not guard a call whose arguments are cheap (locals, fields, properties). Keep the guard when building an argument costs something (a method call, LINQ, string formatting).
-- **Where it is enforced**: CA1848 is `warning`, so an error under `TreatWarningsAsErrors`, in the folders with their own CA1848 section in `.editorconfig`: at present the files directly in `src/Yaat.Sim/` and its `Asdex`, `Weather`, `Situation`, `LiveTraffic`, `ControllerAi` and `Scenarios` folders. It is off under `tests/` and for `build/sherpa/EnsureSherpaNatives.cs`, and a `suggestion` elsewhere.
+- **Where it is enforced**: CA1848 is `warning`, so an error under `TreatWarningsAsErrors`, in the folders with their own CA1848 section in `.editorconfig` (each converted folder gets its own section, so `.editorconfig` is the list). It is off under `tests/` and for `build/sherpa/EnsureSherpaNatives.cs`, and a `suggestion` elsewhere.
 - **Converting a folder**: `tools/Yaat.LoggerMessageCodemod`, a throwaway Roslyn tool outside `yaat.slnx`, rewrites the calls; run it from the repo root with `--dry-run` first. It may put a large file's log class in a sibling `<Stem>.Log.cs`. Add the folder's `.editorconfig` section with the conversion.
 
 ```bash

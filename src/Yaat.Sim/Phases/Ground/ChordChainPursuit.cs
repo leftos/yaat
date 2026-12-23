@@ -173,10 +173,7 @@ internal static class ChordChainPursuit
 
         double radiusFt = CircumradiusFt(from, node, to);
         double capKts = double.IsPositiveInfinity(radiusFt) ? double.MaxValue : CurveSpeedCapKts(radiusFt);
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("[ChordChain] node turn {Turn:F1} deg, R {Radius:F0} ft, cap {Cap:F1} kt", turnDeg, radiusFt, capKts);
-        }
+        Log.ChordChainNodeTurnDegRFt(turnDeg, radiusFt, capKts);
 
         return capKts;
     }
@@ -271,4 +268,10 @@ internal static class ChordChainPursuit
         double ftPerDeg = 60.0 * GeoMath.FeetPerNm;
         return ((p.Lon - origin.Lon) * Math.Cos(origin.Lat * Math.PI / 180.0) * ftPerDeg, (p.Lat - origin.Lat) * ftPerDeg);
     }
+}
+
+internal static partial class ChordChainPursuitLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[ChordChain] node turn {Turn:F1} deg, R {Radius:F0} ft, cap {Cap:F1} kt")]
+    internal static partial void ChordChainNodeTurnDegRFt(this ILogger logger, double turn, double radius, double cap);
 }

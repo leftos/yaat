@@ -64,13 +64,7 @@ public sealed class TugReleasePhase : Phase
         Brake(ctx);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Push] {Callsign}: tow cleared at {Gs:F2} kt, braking {Kind} to rest at {Decel:F1} kt/s",
-                ctx.Aircraft.Callsign,
-                ctx.Aircraft.GroundSpeed,
-                Kind,
-                CategoryPerformance.TugDecelRate(ctx.Category)
-            );
+            Log.PushTowClearedAtKtBraking(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed, Kind, CategoryPerformance.TugDecelRate(ctx.Category));
         }
     }
 
@@ -95,10 +89,7 @@ public sealed class TugReleasePhase : Phase
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Push] {Callsign}: cleared tow at rest ({Status}), tug released", ctx.Aircraft.Callsign, endStatus);
-        }
+        Log.PushClearedTowAtRestTug(ctx.Aircraft.Callsign, endStatus);
         StopDead(ctx.Aircraft);
     }
 
@@ -199,4 +190,13 @@ public sealed class TugReleasePhase : Phase
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class TugReleasePhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Push] {Callsign}: tow cleared at {Gs:F2} kt, braking {Kind} to rest at {Decel:F1} kt/s")]
+    internal static partial void PushTowClearedAtKtBraking(this ILogger logger, string callsign, double gs, PushbackLegKind kind, double decel);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Push] {Callsign}: cleared tow at rest ({Status}), tug released")]
+    internal static partial void PushClearedTowAtRestTug(this ILogger logger, string callsign, PhaseStatus status);
 }

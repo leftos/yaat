@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -346,10 +347,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     {
         ctx.Aircraft.IsOnGround = true;
         _loggedTailOnly = false;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Follow] {Callsign}: following {Target}", ctx.Aircraft.Callsign, _targetCallsign);
-        }
+        Log.FollowFollowing(ctx.Aircraft.Callsign, _targetCallsign);
     }
 
     /// <summary>The follow route while one is planned, else null. Never the aircraft's assigned route.</summary>
@@ -482,11 +480,11 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         {
             if (IsAtRest(ctx))
             {
-                Log.LogDebug("[Follow] {Callsign}: at rest on the follow route it lost; dropping it", ctx.Aircraft.Callsign);
+                Log.FollowAtRestOnTheFollow(ctx.Aircraft.Callsign);
             }
             else
             {
-                Log.LogDebug("[Follow] {Callsign}: follow route it lost ran out while carrying on across", ctx.Aircraft.Callsign);
+                Log.FollowFollowRouteItLostRan(ctx.Aircraft.Callsign);
             }
         }
 
@@ -613,14 +611,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
                 return true;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: follow route it lost ran out at node {Node} while moving; holding its heading to rest",
-                    ctx.Aircraft.Callsign,
-                    _nav.TargetNodeId
-                );
-            }
+            Log.FollowFollowRouteItLostRan2(ctx.Aircraft.Callsign, _nav.TargetNodeId);
         }
 
         ctx.Targets.TargetTrueHeading = new TrueHeading(route.Segments[^1].Edge.ArrivalBearing);
@@ -767,14 +758,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// </summary>
     private void HandOverToClearingRoute(PhaseContext ctx, RunwayInfo runway, SpeedCap? barCap)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: on runway {Runway} carrying on across it along the follow route it lost; clearing it",
-                ctx.Aircraft.Callsign,
-                runway.Id
-            );
-        }
+        Log.FollowOnRunwayCarryingOnAcross(ctx.Aircraft.Callsign, runway.Id);
         DropFollowRoute();
         TickWithoutFollowRoute(ctx, barCap);
     }
@@ -822,12 +806,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         string? tailInside = TailInsideRunwayEnd(ctx);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: follow of {Target} broken off; stopped, tail inside {Runway}",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                tailInside ?? "no runway"
-            );
+            Log.FollowFollowOfBrokenOffStopped(ctx.Aircraft.Callsign, _targetCallsign, tailInside ?? "no runway");
         }
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Targets.TargetSpeed = 0;
@@ -982,7 +961,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Follow] {Callsign}: target {Target} {Reason}; stopped", ctx.Aircraft.Callsign, _targetCallsign, LeadGoneReason(lead));
+            Log.FollowTargetStopped(ctx.Aircraft.Callsign, _targetCallsign, LeadGoneReason(lead));
         }
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Targets.TargetSpeed = 0;
@@ -1072,13 +1051,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: {Target} departed; taxiing on to its departure bar at node {Node}: {Route}",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                bar.Id,
-                toBar.ToSummary()
-            );
+            Log.FollowDepartedTaxiingOnToIts(ctx.Aircraft.Callsign, _targetCallsign, bar.Id, toBar.ToSummary());
         }
         _nav = new GroundNavigator();
         SetFollowRoute(toBar, toBar.Segments.Count, null, givingWay: false);
@@ -1139,13 +1112,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         var toBar = new TaxiRoute { Segments = onto.Segments, HoldShortPoints = [] };
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Follow] {Callsign}: {Target} departed and its path is gone; taking the taxi route to its departure bar at node {Node}: {Route}",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                bar.Id,
-                toBar.ToSummary()
-            );
+            Log.FollowDepartedAndItsPathIs(ctx.Aircraft.Callsign, _targetCallsign, bar.Id, toBar.ToSummary());
         }
         return toBar;
     }
@@ -1181,13 +1148,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: target {Target} {Reason}; resuming its assigned route: {Route}",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                LeadGoneReason(lead),
-                resumed.ToSummary()
-            );
+            Log.FollowTargetResumingItsAssignedRoute(ctx.Aircraft.Callsign, _targetCallsign, LeadGoneReason(lead), resumed.ToSummary());
         }
         ctx.Aircraft.Ground.AssignedTaxiRoute = resumed;
         // A follow begun on a stand keeps the stand's name; the taxi it goes back to has left the stand, as any TAXI has.
@@ -1379,13 +1340,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: tail and wingtips past the hold line at runway bar node {NodeId}; clear of that runway, "
-                        + "{Speed:F1} kt on its clearing route",
-                    ctx.Aircraft.Callsign,
-                    _clearingBarNodeId,
-                    ctx.Aircraft.GroundSpeed
-                );
+                Log.FollowTailAndWingtipsPastThe(ctx.Aircraft.Callsign, _clearingBarNodeId, ctx.Aircraft.GroundSpeed);
             }
             EndClearingRoute();
         }
@@ -1400,12 +1355,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return true;
         }
 
-        Log.LogWarning(
-            "[Follow] {Callsign}: clearing route ran out at node {Node} before the tail passed the hold line at runway bar node {NodeId}; holding",
-            ctx.Aircraft.Callsign,
-            _nav.TargetNodeId,
-            _clearingBarNodeId
-        );
+        Log.FollowClearingRouteRanOutAt(ctx.Aircraft.Callsign, _nav.TargetNodeId, _clearingBarNodeId);
         SayHoldingShortNotClear(ctx, clearing);
         EndClearingRoute();
         return false;
@@ -1487,12 +1437,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         bool onPavement = RunwayOccupancy.IsOnPavement(ctx.Aircraft, runway);
         if (!onPavement && !IsHeadingAwayFrom(ctx.Aircraft, runway))
         {
-            Log.LogWarning(
-                "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line facing it: "
-                    + "no clearing route toward or across the runway",
-                ctx.Aircraft.Callsign,
-                runway.Id
-            );
+            Log.FollowHoldingInPositionInsideRunway(ctx.Aircraft.Callsign, runway.Id);
             return null;
         }
 
@@ -1510,13 +1455,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         _navSetUp = false;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: no follow route inside runway {Runway}'s hold line; clearing it past bar node {NodeId}: {Route}",
-                ctx.Aircraft.Callsign,
-                runway.Id,
-                clearing.BarNodeId,
-                clearing.Route.ToSummary()
-            );
+            Log.FollowNoFollowRouteInsideRunway(ctx.Aircraft.Callsign, runway.Id, clearing.BarNodeId, clearing.Route.ToSummary());
         }
         return clearing.Route;
     }
@@ -1677,15 +1616,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: {Target} can be followed again while braking past runway bar node {NodeId}; following it",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                _clearingBarNodeId
-            );
-        }
+        Log.FollowCanBeFollowedAgainWhile(ctx.Aircraft.Callsign, _targetCallsign, _clearingBarNodeId);
         EndClearingRoute();
         InstallPlan(ctx, layout, joinable, lead, 0);
         return true;
@@ -1745,11 +1676,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         HashSet<int> goals = ClearingGoals(ctx, layout, runway, onPavement);
         if (goals.Count == 0)
         {
-            Log.LogWarning(
-                "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line: no hold-short bar of it ahead to clear to",
-                ctx.Aircraft.Callsign,
-                runway.Id
-            );
+            Log.FollowHoldingInPositionInsideRunway2(ctx.Aircraft.Callsign, runway.Id);
             return null;
         }
 
@@ -1768,11 +1695,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             }
         }
 
-        Log.LogWarning(
-            "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line: no taxi route out past any of its bars ahead",
-            ctx.Aircraft.Callsign,
-            runway.Id
-        );
+        Log.FollowHoldingInPositionInsideRunway3(ctx.Aircraft.Callsign, runway.Id);
         return null;
     }
 
@@ -2089,14 +2012,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         }
 
         _loggedTailOnly = true;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: no wingspan for {Type}; judging the hold line by its tail alone",
-                aircraft.Callsign,
-                aircraft.AircraftType
-            );
-        }
+        Log.FollowNoWingspanForJudgingThe(aircraft.Callsign, aircraft.AircraftType);
     }
 
     private static LatLon NoseOf(AircraftState aircraft) =>
@@ -2244,13 +2160,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: {Target} {Why}; following the new plan {How}",
-                ctx.Aircraft.Callsign,
-                _targetCallsign,
-                why,
-                (at >= 0) ? $"from segment {at}" : "from its start"
-            );
+            Log.FollowFollowingTheNewPlan(ctx.Aircraft.Callsign, _targetCallsign, why, (at >= 0) ? $"from segment {at}" : "from its start");
         }
         InstallPlan(ctx, layout, joinable, lead, Math.Max(at, 0));
         return true;
@@ -2267,13 +2177,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: {Target} {Why}, but the new plan leaves node {Node} back across the heading; keeping the route",
-                    ctx.Aircraft.Callsign,
-                    _targetCallsign,
-                    why,
-                    segments[0].FromNodeId
-                );
+                Log.FollowButTheNewPlanLeaves(ctx.Aircraft.Callsign, _targetCallsign, why, segments[0].FromNodeId);
             }
             return true;
         }
@@ -2328,14 +2232,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return true;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Follow] {Callsign}: reached the end of the follow route at node {Node}; planning again",
-                ctx.Aircraft.Callsign,
-                _nav.TargetNodeId
-            );
-        }
+        Log.FollowReachedTheEndOfThe(ctx.Aircraft.Callsign, _nav.TargetNodeId);
         DropFollowRoute();
         return false;
     }
@@ -2595,9 +2492,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         _saidHeldShortNotClear = false;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: following {Target} on the taxi graph: {Route}, joining its path at node {Merge} (segment {MergeIndex}), "
-                    + "giving way: {GiveWay}",
+            Log.FollowFollowingOnTheTaxiGraph(
                 ctx.Aircraft.Callsign,
                 _targetCallsign,
                 route.ToSummary(),
@@ -2647,10 +2542,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         }
 
         _loggedHoldReason = reason;
-        if (Log.IsEnabled(level))
-        {
-            Log.Log(level, "[Follow] {Callsign}: holding in position, {Reason}", ctx.Aircraft.Callsign, reason);
-        }
+        Log.FollowHoldingInPosition(level, ctx.Aircraft.Callsign, reason);
     }
 
     private static TaxiRouteSegment ToSegment(DirectionalEdge edge) => new() { Edge = edge, TaxiwayName = edge.Edge.TaxiwayName ?? "" };
@@ -3073,16 +2965,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         if (IsGiveWayOver(leadAt, lead.AircraftType, gapFt, stopGapFt))
         {
             _givingWay = false;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: {Target}'s tail is past the merge at node {Merge} and the gap is {Gap:F0} ft; falling in behind",
-                    ctx.Aircraft.Callsign,
-                    _targetCallsign,
-                    plan.MergeNode,
-                    gapFt
-                );
-            }
+            Log.FollowSTailIsPastThe(ctx.Aircraft.Callsign, _targetCallsign, plan.MergeNode, gapFt);
             return null;
         }
 
@@ -3153,15 +3036,14 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         _timeSinceLastLog = 0;
         if (Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace(
-                "[Follow] {Callsign}: nose {Gap:F0} ft from the tail of {Target} (stop gap {StopGap:F0} ft), segment {Seg}/{Segs}, gs={Gs:F1}kts, "
-                    + "targetGs={TGs:F1}kts, giving way: {GiveWay}",
+            // Pre-formatted: the generator would print a null as empty, and the log text reads "(null)" with no follow route.
+            Log.FollowNoseFromTailOf(
                 ctx.Aircraft.Callsign,
                 gapFt,
                 _targetCallsign,
                 stopGapFt,
-                _followRoute?.CurrentSegmentIndex,
-                _followRoute?.Segments.Count,
+                _followRoute?.CurrentSegmentIndex.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                _followRoute?.Segments.Count.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                 ctx.Aircraft.GroundSpeed,
                 lead.GroundSpeed,
                 _givingWay
@@ -3472,15 +3354,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: {Kind} node {NodeId} ({Target}) ahead, {ToStop:F1} ft to roll to its hold line at {Speed:F1} kt",
-                ctx.Aircraft.Callsign,
-                BarKind(bar),
-                bar.Node.Id,
-                BarName(bar),
-                bar.ToStopFt,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.FollowNodeAheadFtToRoll(ctx.Aircraft.Callsign, BarKind(bar), bar.Node.Id, BarName(bar), bar.ToStopFt, ctx.Aircraft.GroundSpeed);
         }
     }
 
@@ -3500,10 +3374,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return bar;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Follow] {Callsign}: latched node {NodeId} no longer ahead; released", ctx.Aircraft.Callsign, nodeId);
-        }
+        Log.FollowLatchedNodeNoLongerAhead(ctx.Aircraft.Callsign, nodeId);
         ReleaseLatchedBar();
         return null;
     }
@@ -3726,9 +3597,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         GroundNode node = bar.Node;
         if (lastResort)
         {
-            Log.LogWarning(
-                "[Follow] {Callsign}: stopped dead at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line "
-                    + "at {Speed:F1} kt: no brake rate made the line",
+            Log.FollowStoppedDeadAtNodeReason(
                 ctx.Aircraft.Callsign,
                 BarKind(bar),
                 node.Id,
@@ -3742,9 +3611,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Follow] {Callsign}: holding short at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line, "
-                        + "{Speed:F1} kt at rest",
+                Log.FollowHoldingShortAtNodeReason(
                     ctx.Aircraft.Callsign,
                     BarKind(bar),
                     node.Id,
@@ -4051,14 +3918,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             }
             else if (remembered && IsClearOfBars(ctx, layout, runway))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[Follow] {Callsign}: tail and wingtips clear of runway {Runway}'s bars; they stop the follow again",
-                        ctx.Aircraft.Callsign,
-                        runway.Id
-                    );
-                }
+                Log.FollowTailAndWingtipsClearOf(ctx.Aircraft.Callsign, runway.Id);
                 _exitingRunways = [.. _exitingRunways.Where(r => !r.Overlaps(runway.Id))];
             }
         }
@@ -4167,10 +4027,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         foreach (RunwayIdentifier runway in spent)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Follow] {Callsign}: clear of runway {Runway} its crossing clearance covered; spent", ctx.Aircraft.Callsign, runway);
-            }
+            Log.FollowClearOfRunwayItsCrossing(ctx.Aircraft.Callsign, runway);
             _crossingClearedRunways = [.. _crossingClearedRunways.Where(cleared => !cleared.Overlaps(runway))];
             _beenOnClearedRunways.RemoveAll(been => been.Overlaps(runway));
         }
@@ -4305,8 +4162,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Follow] {Callsign}: {Target}'s departure bar {Bar}",
+            Log.FollowSDepartureBar(
                 ctx.Aircraft.Callsign,
                 _targetCallsign,
                 bar is null ? "dropped" : $"node {bar.NodeId} for runway {bar.RunwayEnd}"
@@ -4389,4 +4245,224 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// </summary>
     private bool IsRollingForTakeoffFromKnownBar(PhaseContext ctx, AircraftState lead) =>
         (_leadDepartureBar is { } latch) && (lead.Phases?.CurrentPhase is TakeoffPhase) && TakesLeadDepartureBar(ctx, latch.NodeId);
+}
+
+internal static partial class FollowingPhaseLog
+{
+    [LoggerMessage(Message = "[Follow] {Callsign}: holding in position, {Reason}")]
+    internal static partial void FollowHoldingInPosition(this ILogger logger, LogLevel level, string callsign, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[Follow] {Callsign}: nose {Gap:F0} ft from the tail of {Target} (stop gap {StopGap:F0} ft), segment {Seg}/{Segs}, gs={Gs:F1}kts, "
+            + "targetGs={TGs:F1}kts, giving way: {GiveWay}"
+    )]
+    internal static partial void FollowNoseFromTailOf(
+        this ILogger logger,
+        string callsign,
+        double gap,
+        string target,
+        double stopGap,
+        string seg,
+        string segs,
+        double gs,
+        double tGs,
+        bool giveWay
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: following {Target}")]
+    internal static partial void FollowFollowing(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: at rest on the follow route it lost; dropping it")]
+    internal static partial void FollowAtRestOnTheFollow(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: follow route it lost ran out while carrying on across")]
+    internal static partial void FollowFollowRouteItLostRan(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: follow route it lost ran out at node {Node} while moving; holding its heading to rest"
+    )]
+    internal static partial void FollowFollowRouteItLostRan2(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: on runway {Runway} carrying on across it along the follow route it lost; clearing it"
+    )]
+    internal static partial void FollowOnRunwayCarryingOnAcross(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: follow of {Target} broken off; stopped, tail inside {Runway}")]
+    internal static partial void FollowFollowOfBrokenOffStopped(this ILogger logger, string callsign, string target, string runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} {Reason}; stopped")]
+    internal static partial void FollowTargetStopped(this ILogger logger, string callsign, string target, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: {Target} departed; taxiing on to its departure bar at node {Node}: {Route}"
+    )]
+    internal static partial void FollowDepartedTaxiingOnToIts(this ILogger logger, string callsign, string target, int node, string route);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Follow] {Callsign}: {Target} departed and its path is gone; taking the taxi route to its departure bar at node {Node}: {Route}"
+    )]
+    internal static partial void FollowDepartedAndItsPathIs(this ILogger logger, string callsign, string target, int node, string route);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: target {Target} {Reason}; resuming its assigned route: {Route}")]
+    internal static partial void FollowTargetResumingItsAssignedRoute(
+        this ILogger logger,
+        string callsign,
+        string target,
+        string reason,
+        string route
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: tail and wingtips past the hold line at runway bar node {NodeId}; clear of that runway, "
+            + "{Speed:F1} kt on its clearing route"
+    )]
+    internal static partial void FollowTailAndWingtipsPastThe(this ILogger logger, string callsign, int? nodeId, double speed);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: clearing route ran out at node {Node} before the tail passed the hold line "
+            + "at runway bar node {NodeId}; holding"
+    )]
+    internal static partial void FollowClearingRouteRanOutAt(this ILogger logger, string callsign, int node, int? nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line facing it: "
+            + "no clearing route toward or across the runway"
+    )]
+    internal static partial void FollowHoldingInPositionInsideRunway(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: no follow route inside runway {Runway}'s hold line; clearing it past bar node {NodeId}: {Route}"
+    )]
+    internal static partial void FollowNoFollowRouteInsideRunway(
+        this ILogger logger,
+        string callsign,
+        RunwayIdentifier runway,
+        int nodeId,
+        string route
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: {Target} can be followed again while braking past runway bar node {NodeId}; following it"
+    )]
+    internal static partial void FollowCanBeFollowedAgainWhile(this ILogger logger, string callsign, string target, int? nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line: no hold-short bar of it ahead to clear to"
+    )]
+    internal static partial void FollowHoldingInPositionInsideRunway2(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: holding in position inside runway {Runway}'s hold line: no taxi route out past any of its bars ahead"
+    )]
+    internal static partial void FollowHoldingInPositionInsideRunway3(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: no wingspan for {Type}; judging the hold line by its tail alone")]
+    internal static partial void FollowNoWingspanForJudgingThe(this ILogger logger, string callsign, string type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: {Target} {Why}; following the new plan {How}")]
+    internal static partial void FollowFollowingTheNewPlan(this ILogger logger, string callsign, string target, string why, string how);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: {Target} {Why}, but the new plan leaves node {Node} back across the heading; keeping the route"
+    )]
+    internal static partial void FollowButTheNewPlanLeaves(this ILogger logger, string callsign, string target, string why, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: reached the end of the follow route at node {Node}; planning again")]
+    internal static partial void FollowReachedTheEndOfThe(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: following {Target} on the taxi graph: {Route}, joining its path at node {Merge} (segment {MergeIndex}), "
+            + "giving way: {GiveWay}"
+    )]
+    internal static partial void FollowFollowingOnTheTaxiGraph(
+        this ILogger logger,
+        string callsign,
+        string target,
+        string route,
+        int merge,
+        int mergeIndex,
+        bool giveWay
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: {Target}'s tail is past the merge at node {Merge} and the gap is {Gap:F0} ft; falling in behind"
+    )]
+    internal static partial void FollowSTailIsPastThe(this ILogger logger, string callsign, string target, int merge, double gap);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: {Kind} node {NodeId} ({Target}) ahead, {ToStop:F1} ft to roll to its hold line at {Speed:F1} kt"
+    )]
+    internal static partial void FollowNodeAheadFtToRoll(
+        this ILogger logger,
+        string callsign,
+        string kind,
+        int nodeId,
+        string target,
+        double toStop,
+        double speed
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: latched node {NodeId} no longer ahead; released")]
+    internal static partial void FollowLatchedNodeNoLongerAhead(this ILogger logger, string callsign, int nodeId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Follow] {Callsign}: stopped dead at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line "
+            + "at {Speed:F1} kt: no brake rate made the line"
+    )]
+    internal static partial void FollowStoppedDeadAtNodeReason(
+        this ILogger logger,
+        string callsign,
+        string kind,
+        int nodeId,
+        string target,
+        HoldShortReason reason,
+        double toStop,
+        double speed
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: holding short at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line, "
+            + "{Speed:F1} kt at rest"
+    )]
+    internal static partial void FollowHoldingShortAtNodeReason(
+        this ILogger logger,
+        string callsign,
+        string kind,
+        int nodeId,
+        string target,
+        HoldShortReason reason,
+        double toStop,
+        double speed
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Follow] {Callsign}: tail and wingtips clear of runway {Runway}'s bars; they stop the follow again"
+    )]
+    internal static partial void FollowTailAndWingtipsClearOf(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: clear of runway {Runway} its crossing clearance covered; spent")]
+    internal static partial void FollowClearOfRunwayItsCrossing(this ILogger logger, string callsign, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Follow] {Callsign}: {Target}'s departure bar {Bar}")]
+    internal static partial void FollowSDepartureBar(this ILogger logger, string callsign, string target, string bar);
 }

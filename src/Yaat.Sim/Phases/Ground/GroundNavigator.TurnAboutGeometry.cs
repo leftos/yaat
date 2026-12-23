@@ -19,31 +19,11 @@ public sealed partial class GroundNavigator
         _turnAboutRollOutOffsetFt = 0.0;
         if (LayStraightSquareToStop(stop, new LatLon(_segmentFromLat, _segmentFromLon), centreline))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: stop at node {Node} on the offset line held {Offset:F1} ft inside the turn; re-laid the straight on "
-                        + "the centreline through it on {Bearing:F1}°",
-                    ctx.Aircraft.Callsign,
-                    TargetNodeId,
-                    offsetFt,
-                    centreline.Degrees
-                );
-            }
+            Log.NavStopAtNodeOnThe(ctx.Aircraft.Callsign, TargetNodeId, offsetFt, centreline.Degrees);
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Nav] {Callsign}: stop at node {Node} on the offset line held {Offset:F1} ft inside the turn is not ahead on the "
-                    + "centreline {Bearing:F1}°; the offset is dropped and the straight left on its line",
-                ctx.Aircraft.Callsign,
-                TargetNodeId,
-                offsetFt,
-                centreline.Degrees
-            );
-        }
+        Log.NavStopAtNodeOnThe2(ctx.Aircraft.Callsign, TargetNodeId, offsetFt, centreline.Degrees);
     }
 
     /// <summary>
@@ -166,20 +146,7 @@ public sealed partial class GroundNavigator
             && StopStaysOnJunctionPavement(nodeAhead, ctx.Aircraft.Position, stopPoint, boundFt, TurnAboutFitOf(ctx).RadiusFt);
         if (!stays)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: a taxi-rate stop {Overrun:F0} ft past node {Node} does not end on {Taxiway} edge {A}-{B} beyond it "
-                        + "({Length:F0} ft) or on the junction's pavement",
-                    ctx.Aircraft.Callsign,
-                    overrunFt,
-                    nodeAhead.Id,
-                    next.TaxiwayName,
-                    nodeAhead.Id,
-                    farNode.Id,
-                    continuationFt
-                );
-            }
+            Log.NavATaxiRateStopFt(ctx.Aircraft.Callsign, overrunFt, nodeAhead.Id, next.TaxiwayName, nodeAhead.Id, farNode.Id, continuationFt);
         }
 
         return stays;
@@ -325,12 +292,7 @@ public sealed partial class GroundNavigator
         bool stays = SamplesStayOnPavement(samples, pavement, boundFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: turn about at a junction {Stays} within {Bound:F1} ft of its centrelines and corner fillets",
-                ctx.Aircraft.Callsign,
-                stays ? "stays" : "does not stay",
-                boundFt
-            );
+            Log.NavTurnAboutAtAJunction(ctx.Aircraft.Callsign, stays ? "stays" : "does not stay", boundFt);
         }
         return stays;
     }
@@ -360,13 +322,7 @@ public sealed partial class GroundNavigator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: no turn about on {Taxiway} at r={R:F0}ft (jog {Jog:F0}°): the reversal has no tangent to its aim node",
-                ctx.Aircraft.Callsign,
-                start.Edge.TaxiwayName,
-                start.RadiusFt,
-                start.Jog?.SweepDeg ?? 0.0
-            );
+            Log.NavNoTurnAboutOnAt(ctx.Aircraft.Callsign, start.Edge.TaxiwayName, start.RadiusFt, start.Jog?.SweepDeg ?? 0.0);
         }
         return false;
     }
@@ -434,25 +390,14 @@ public sealed partial class GroundNavigator
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: turn about ends at the bar at node {Node}; it re-centres after its reversal to stop on the centreline",
-                    ctx.Aircraft.Callsign,
-                    seg.ToNodeId
-                );
+                Log.NavTurnAboutEndsAtThe(ctx.Aircraft.Callsign, seg.ToNodeId);
             }
             return false;
         }
 
         if (MainGearWidthFt(ctx.Aircraft.AircraftType) is not { } gearWidthFt)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: no FAA main-gear width for {Type}; the turn about re-centres after its reversal",
-                    ctx.Aircraft.Callsign,
-                    ctx.Aircraft.AircraftType
-                );
-            }
+            Log.NavNoFAAMainGearWidth(ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
             return false;
         }
 
@@ -482,17 +427,7 @@ public sealed partial class GroundNavigator
         bool shortEnough = straightFt <= maxFt;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: turn about ends {Offset:F0} ft inside the turn at node {Node}, {Straight:F0} ft short of it: "
-                    + "gear fits {GearFits}, short enough {Short} (hold up to {Max:F0} ft)",
-                ctx.Aircraft.Callsign,
-                offsetFt,
-                seg.ToNodeId,
-                straightFt,
-                gearFits,
-                shortEnough,
-                maxFt
-            );
+            Log.NavTurnAboutEndsFtInside(ctx.Aircraft.Callsign, offsetFt, seg.ToNodeId, straightFt, gearFits, shortEnough, maxFt);
         }
         return gearFits && shortEnough;
     }
@@ -582,14 +517,7 @@ public sealed partial class GroundNavigator
         bool fits = CutStaysOnPavement(arc, aimNode, centrelines, boundFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: bend at segment {Seg}'s node against the reversal; cut to segment {Aim}'s node {Fits} within {Bound:F1} ft",
-                ctx.Aircraft.Callsign,
-                bendSegmentIndex,
-                aim.SegmentIndex,
-                fits ? "stays" : "does not stay",
-                boundFt
-            );
+            Log.NavBendAtSegmentSNode(ctx.Aircraft.Callsign, bendSegmentIndex, aim.SegmentIndex, fits ? "stays" : "does not stay", boundFt);
         }
         return fits ? (arc, aim.SegmentIndex) : null;
     }
@@ -609,14 +537,7 @@ public sealed partial class GroundNavigator
         int bendNodeId = route.Segments[bendSegmentIndex].ToNodeId;
         if ((outgoingIndex >= route.Segments.Count) || IsBarNode(route, ctx, bendNodeId))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: no re-aim past node {Node}: the route ends there or holds short of it",
-                    ctx.Aircraft.Callsign,
-                    bendNodeId
-                );
-            }
+            Log.NavNoReAimPastNode(ctx.Aircraft.Callsign, bendNodeId);
             return null;
         }
 
@@ -631,39 +552,21 @@ public sealed partial class GroundNavigator
 
         if (MainGearWidthFt(ctx.Aircraft.AircraftType) is not { } gearWidthFt)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Nav] {Callsign}: no re-aim: no FAA main-gear width for {Type}", ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
-            }
+            Log.NavNoReAimNoFAA(ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
             return null;
         }
 
         if (FaaAircraftDatabase.Get(ctx.Aircraft.AircraftType)?.WheelbaseFt is not { } wheelbaseFt)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Nav] {Callsign}: no re-aim: no FAA wheelbase for {Type}", ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
-            }
+            Log.NavNoReAimNoFAA2(ctx.Aircraft.Callsign, ctx.Aircraft.AircraftType);
             return null;
         }
 
         double boundFt = ReAimCutBoundFt(TurnAboutFitOf(ctx), gearWidthFt, wheelbaseFt);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Nav] {Callsign}: bend {Bend:F0}° at node {Node} against the reversal; cut bound {Bound:F1} ft",
-                ctx.Aircraft.Callsign,
-                bendDeg,
-                bendNodeId,
-                boundFt
-            );
-        }
+        Log.NavBendAtNodeAgainstThe(ctx.Aircraft.Callsign, bendDeg, bendNodeId, boundFt);
         if (boundFt <= 0.0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Nav] {Callsign}: no re-aim: gear reaches past the type's taxiway half-width", ctx.Aircraft.Callsign);
-            }
+            Log.NavNoReAimGearReaches(ctx.Aircraft.Callsign);
             return null;
         }
 
@@ -991,9 +894,7 @@ public sealed partial class GroundNavigator
         bool right = rightRoomFt > leftRoomFt;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign} reversal back over ramp lane {Lane}: {RightRoom:F0} ft to the nearest other centreline on the right, "
-                    + "{LeftRoom:F0} ft on the left, a {Radius:F0} ft turning radius out; {Verdict}",
+            Log.NavReversalBackOverRampLane(
                 ctx.Aircraft.Callsign,
                 seg.TaxiwayName,
                 rightRoomFt,
@@ -1054,9 +955,7 @@ public sealed partial class GroundNavigator
         bool fits = onEdge && (roomFt >= reachFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign} reversal at ramp-lane node {Node} on {Lane}: {Room:F0} ft to the nearest other centreline, wingtip circle "
-                    + "{Reach:F1} ft, {ToNode:F0} ft from the node, {Where} the edge: {Verdict}",
+            Log.NavReversalAtRampLaneNode(
                 ctx.Aircraft.Callsign,
                 seg.FromNodeId,
                 edge.TaxiwayName,
@@ -1103,18 +1002,7 @@ public sealed partial class GroundNavigator
                 return true;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: {ToNode:F1} ft from ramp-lane node {Node} at {Speed:F1} kt, pivot {Pivot:F2} kt: "
-                        + "overrun or above pivot speed at the ramp-lane node: comfortable-radius arc",
-                    ctx.Aircraft.Callsign,
-                    toNodeFt,
-                    node.Id,
-                    ctx.Aircraft.IndicatedAirspeed,
-                    pivotKts
-                );
-            }
+            Log.NavFtFromRampLaneNode(ctx.Aircraft.Callsign, toNodeFt, node.Id, ctx.Aircraft.IndicatedAirspeed, pivotKts);
             return false;
         }
 
@@ -1122,17 +1010,7 @@ public sealed partial class GroundNavigator
         double[] byTheNode = [.. RollingTurnAboutBrakeRates(ctx.Category).Where(r => BrakeToPivotFt(speedKts, pivotKts, r) <= toNodeFt)];
         if (byTheNode.Length == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: at {Speed:F1} kt, {ToNode:F0} ft short of ramp-lane node {Node}, no brake rate reaches {Pivot:F2} kt by it",
-                    ctx.Aircraft.Callsign,
-                    speedKts,
-                    toNodeFt,
-                    node.Id,
-                    pivotKts
-                );
-            }
+            Log.NavAtKtFtShortOf(ctx.Aircraft.Callsign, speedKts, toNodeFt, node.Id, pivotKts);
             return false;
         }
 
@@ -1150,4 +1028,146 @@ public sealed partial class GroundNavigator
             GeoMath.ProjectPoint(position, new TrueHeading(sideDeg % 360.0), radiusFt / GeoMath.FeetPerNm),
             lane
         );
+}
+
+internal static partial class GroundNavigatorTurnAboutGeometryLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: stop at node {Node} on the offset line held {Offset:F1} ft inside the turn; re-laid the straight on "
+            + "the centreline through it on {Bearing:F1}°"
+    )]
+    internal static partial void NavStopAtNodeOnThe(this ILogger logger, string callsign, int node, double offset, double bearing);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: stop at node {Node} on the offset line held {Offset:F1} ft inside the turn is not ahead on the "
+            + "centreline {Bearing:F1}°; the offset is dropped and the straight left on its line"
+    )]
+    internal static partial void NavStopAtNodeOnThe2(this ILogger logger, string callsign, int node, double offset, double bearing);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: a taxi-rate stop {Overrun:F0} ft past node {Node} does not end on {Taxiway} edge {A}-{B} beyond it "
+            + "({Length:F0} ft) or on the junction's pavement"
+    )]
+    internal static partial void NavATaxiRateStopFt(
+        this ILogger logger,
+        string callsign,
+        double overrun,
+        int node,
+        string taxiway,
+        int a,
+        int b,
+        double length
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about at a junction {Stays} within {Bound:F1} ft of its centrelines and corner fillets"
+    )]
+    internal static partial void NavTurnAboutAtAJunction(this ILogger logger, string callsign, string stays, double bound);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: no turn about on {Taxiway} at r={R:F0}ft (jog {Jog:F0}°): the reversal has no tangent to its aim node"
+    )]
+    internal static partial void NavNoTurnAboutOnAt(this ILogger logger, string callsign, string taxiway, double r, double jog);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about ends at the bar at node {Node}; it re-centres after its reversal to stop on the centreline"
+    )]
+    internal static partial void NavTurnAboutEndsAtThe(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: no FAA main-gear width for {Type}; the turn about re-centres after its reversal"
+    )]
+    internal static partial void NavNoFAAMainGearWidth(this ILogger logger, string callsign, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: turn about ends {Offset:F0} ft inside the turn at node {Node}, {Straight:F0} ft short of it: "
+            + "gear fits {GearFits}, short enough {Short} (hold up to {Max:F0} ft)"
+    )]
+    internal static partial void NavTurnAboutEndsFtInside(
+        this ILogger logger,
+        string callsign,
+        double offset,
+        int node,
+        double straight,
+        bool gearFits,
+        bool @short,
+        double max
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: bend at segment {Seg}'s node against the reversal; cut to segment {Aim}'s node {Fits} within {Bound:F1} ft"
+    )]
+    internal static partial void NavBendAtSegmentSNode(this ILogger logger, string callsign, int seg, int aim, string fits, double bound);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: no re-aim past node {Node}: the route ends there or holds short of it")]
+    internal static partial void NavNoReAimPastNode(this ILogger logger, string callsign, int node);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: no re-aim: no FAA main-gear width for {Type}")]
+    internal static partial void NavNoReAimNoFAA(this ILogger logger, string callsign, string type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: no re-aim: no FAA wheelbase for {Type}")]
+    internal static partial void NavNoReAimNoFAA2(this ILogger logger, string callsign, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: bend {Bend:F0}° at node {Node} against the reversal; cut bound {Bound:F1} ft"
+    )]
+    internal static partial void NavBendAtNodeAgainstThe(this ILogger logger, string callsign, double bend, int node, double bound);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: no re-aim: gear reaches past the type's taxiway half-width")]
+    internal static partial void NavNoReAimGearReaches(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign} reversal back over ramp lane {Lane}: {RightRoom:F0} ft to the nearest other centreline on the right, "
+            + "{LeftRoom:F0} ft on the left, a {Radius:F0} ft turning radius out; {Verdict}"
+    )]
+    internal static partial void NavReversalBackOverRampLane(
+        this ILogger logger,
+        string callsign,
+        string lane,
+        double rightRoom,
+        double leftRoom,
+        double radius,
+        string verdict
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign} reversal at ramp-lane node {Node} on {Lane}: {Room:F0} ft to the nearest other centreline, wingtip circle "
+            + "{Reach:F1} ft, {ToNode:F0} ft from the node, {Where} the edge: {Verdict}"
+    )]
+    internal static partial void NavReversalAtRampLaneNode(
+        this ILogger logger,
+        string callsign,
+        int node,
+        string lane,
+        double room,
+        double reach,
+        double toNode,
+        string where,
+        string verdict
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: {ToNode:F1} ft from ramp-lane node {Node} at {Speed:F1} kt, pivot {Pivot:F2} kt: "
+            + "overrun or above pivot speed at the ramp-lane node: comfortable-radius arc"
+    )]
+    internal static partial void NavFtFromRampLaneNode(this ILogger logger, string callsign, double toNode, int node, double speed, double pivot);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: at {Speed:F1} kt, {ToNode:F0} ft short of ramp-lane node {Node}, no brake rate reaches {Pivot:F2} kt by it"
+    )]
+    internal static partial void NavAtKtFtShortOf(this ILogger logger, string callsign, double speed, double toNode, int node, double pivot);
 }

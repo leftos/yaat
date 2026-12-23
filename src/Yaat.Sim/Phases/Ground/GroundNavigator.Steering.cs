@@ -356,7 +356,7 @@ public sealed partial class GroundNavigator
         // Shipping app: never crash a live session. Log the invariant breach and recover by
         // advancing past the node the navigator cannot converge on (the advance-on-pass guard in
         // TickStraight should already prevent reaching here; this is the belt-and-suspenders path).
-        Log.LogError("{OrbitMessage}", message);
+        Log.Log2(message);
         _cumulativeTurnSinceAdvanceDeg = 0.0;
         return true;
     }
@@ -731,8 +731,7 @@ public sealed partial class GroundNavigator
         _loneBendBehind = LoneBendArc.At(route, route.CurrentSegmentIndex - 1);
         if (Log.IsEnabled(LogLevel.Debug) && ((_loneBendAhead is not null) || (_loneBendBehind is not null)))
         {
-            Log.LogDebug(
-                "[Nav] seg={SegIdx}: lone bend ahead R={AheadR} ft, behind R={BehindR} ft",
+            Log.NavSegLoneBendAheadR(
                 route.CurrentSegmentIndex,
                 _loneBendAhead?.RadiusFt.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)",
                 _loneBendBehind?.RadiusFt.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"
@@ -803,4 +802,13 @@ public sealed partial class GroundNavigator
 
         return bearingDeg;
     }
+}
+
+internal static partial class GroundNavigatorSteeringLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "{OrbitMessage}")]
+    internal static partial void Log2(this ILogger logger, string orbitMessage);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] seg={SegIdx}: lone bend ahead R={AheadR} ft, behind R={BehindR} ft")]
+    internal static partial void NavSegLoneBendAheadR(this ILogger logger, int segIdx, string aheadR, string behindR);
 }

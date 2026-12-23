@@ -246,10 +246,7 @@ public sealed partial class GroundNavigator
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign} t={Elapsed:F2}: node={Node} dist={DistFt:F0}ft target={Target:F1} bind={Bind} "
-                    + "heading={HeadingCap:F1} (max={Max:F1} err={AngleDiff:F0}deg frac={Frac:F2}) "
-                    + "braking={Braking:F1} (nodeReq={NodeReq:F1}) connector={Connector} arc={Arc}",
+            Log.NavTNodeDistFtTarget(
                 ctx.Aircraft.Callsign,
                 ctx.ScenarioElapsedSeconds,
                 TargetNodeId,
@@ -377,16 +374,7 @@ public sealed partial class GroundNavigator
         _onShortConnector = true;
         _connectorFlowSpeedKts = Math.Max(behindSpeed.Value, aheadSpeed.Value);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Nav] short-connector transit seg={SegIdx}/{Total} runFt={Run:F0} flowKts={Flow:F1}",
-                route.CurrentSegmentIndex,
-                route.Segments.Count,
-                runFt,
-                _connectorFlowSpeedKts
-            );
-        }
+        Log.NavShortConnectorTransitSegRunFt(route.CurrentSegmentIndex, route.Segments.Count, runFt, _connectorFlowSpeedKts);
     }
 
     /// <summary>
@@ -612,10 +600,7 @@ public sealed partial class GroundNavigator
         // this guards against could ever bind.
         if (stopsAtTarget)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Nav] {Callsign}: target node {Node} is a stop; no constraint past it is planned", ctx.Aircraft.Callsign, TargetNodeId);
-            }
+            Log.NavTargetNodeIsAStop(ctx.Aircraft.Callsign, TargetNodeId);
         }
         else
         {
@@ -972,4 +957,37 @@ public sealed partial class GroundNavigator
         LastTickDiag = diag;
         ctx.Aircraft.Ground.LastNavDiag = diag;
     }
+}
+
+internal static partial class GroundNavigatorSpeedLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign} t={Elapsed:F2}: node={Node} dist={DistFt:F0}ft target={Target:F1} bind={Bind} "
+            + "heading={HeadingCap:F1} (max={Max:F1} err={AngleDiff:F0}deg frac={Frac:F2}) "
+            + "braking={Braking:F1} (nodeReq={NodeReq:F1}) connector={Connector} arc={Arc}"
+    )]
+    internal static partial void NavTNodeDistFtTarget(
+        this ILogger logger,
+        string callsign,
+        double elapsed,
+        int node,
+        double distFt,
+        double target,
+        string bind,
+        double headingCap,
+        double max,
+        double angleDiff,
+        double frac,
+        double braking,
+        double nodeReq,
+        string connector,
+        string arc
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] short-connector transit seg={SegIdx}/{Total} runFt={Run:F0} flowKts={Flow:F1}")]
+    internal static partial void NavShortConnectorTransitSegRunFt(this ILogger logger, int segIdx, int total, double run, double flow);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] {Callsign}: target node {Node} is a stop; no constraint past it is planned")]
+    internal static partial void NavTargetNodeIsAStop(this ILogger logger, string callsign, int node);
 }

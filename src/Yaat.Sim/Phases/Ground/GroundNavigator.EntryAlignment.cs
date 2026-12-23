@@ -70,8 +70,7 @@ public sealed partial class GroundNavigator
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Nav] {Callsign}: entry arc aim moved past a straight it cannot fly, {OldNode} → {NewNode} ({Delta:F0}° off it)",
+                Log.NavEntryArcAimMovedPast(
                     ctx.Aircraft.Callsign,
                     route.Segments[aim.SegmentIndex].ToNodeId,
                     route.Segments[candidate.SegmentIndex].ToNodeId,
@@ -394,9 +393,7 @@ public sealed partial class GroundNavigator
         double radiusFt = Math.Clamp(fitFt, CategoryPerformance.TightTurnFloorRadiusFt(ctx.Category), plannedRadiusFt);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] {Callsign}: node turn from the offset line: node {Node} {Ahead:F1} ft ahead, {Offset:F1} ft inside; "
-                    + "tangent {Tangent:F1} ft, r={R:F1}ft (planned {Planned:F0}ft)",
+            Log.NavNodeTurnFromTheOffset(
                 ctx.Aircraft.Callsign,
                 seg.FromNodeId,
                 aheadFt,
@@ -441,10 +438,7 @@ public sealed partial class GroundNavigator
         // A new primitive begins — give it its own full-circle budget so a legitimate
         // entry-alignment turn plus the segment's own turn don't sum across the swap.
         _cumulativeTurnSinceAdvanceDeg = 0.0;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Nav] Entry alignment complete; engaging real segment primitive {Kind}", seg.Kind);
-        }
+        Log.NavEntryAlignmentCompleteEngagingReal(seg.Kind);
     }
 
     /// <summary>
@@ -490,11 +484,7 @@ public sealed partial class GroundNavigator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] Entry alignment complete; retiring segments {From}..{To} the aimed arc rolled out past",
-                route.CurrentSegmentIndex,
-                _aimedPastThroughSegmentIndex - 1
-            );
+            Log.NavEntryAlignmentCompleteRetiringSegments(route.CurrentSegmentIndex, _aimedPastThroughSegmentIndex - 1);
         }
 
         _pendingSegmentPrimitive = null;
@@ -568,8 +558,7 @@ public sealed partial class GroundNavigator
         BuildSpeedConstraints(route, ctx, isHoldShortCleared);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] seg={SegIdx}/{Total}: fillet {FromId}->{ToId} flown as the aimed line ({LengthFt:F0} ft from ({Lat:F6},{Lon:F6}))",
+            Log.NavSegFilletFlownAsThe(
                 route.CurrentSegmentIndex,
                 route.Segments.Count,
                 fillet.FromNodeId,
@@ -580,4 +569,50 @@ public sealed partial class GroundNavigator
             );
         }
     }
+}
+
+internal static partial class GroundNavigatorEntryAlignmentLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: entry arc aim moved past a straight it cannot fly, {OldNode} → {NewNode} ({Delta:F0}° off it)"
+    )]
+    internal static partial void NavEntryArcAimMovedPast(this ILogger logger, string callsign, int oldNode, int newNode, double delta);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] {Callsign}: node turn from the offset line: node {Node} {Ahead:F1} ft ahead, {Offset:F1} ft inside; "
+            + "tangent {Tangent:F1} ft, r={R:F1}ft (planned {Planned:F0}ft)"
+    )]
+    internal static partial void NavNodeTurnFromTheOffset(
+        this ILogger logger,
+        string callsign,
+        int node,
+        double ahead,
+        double offset,
+        double tangent,
+        double r,
+        double planned
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] Entry alignment complete; engaging real segment primitive {Kind}")]
+    internal static partial void NavEntryAlignmentCompleteEngagingReal(this ILogger logger, PathPrimitiveKind kind);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Nav] Entry alignment complete; retiring segments {From}..{To} the aimed arc rolled out past")]
+    internal static partial void NavEntryAlignmentCompleteRetiringSegments(this ILogger logger, int from, int to);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] seg={SegIdx}/{Total}: fillet {FromId}->{ToId} flown as the aimed line ({LengthFt:F0} ft from ({Lat:F6},{Lon:F6}))"
+    )]
+    internal static partial void NavSegFilletFlownAsThe(
+        this ILogger logger,
+        int segIdx,
+        int total,
+        int fromId,
+        int toId,
+        double lengthFt,
+        double lat,
+        double lon
+    );
 }

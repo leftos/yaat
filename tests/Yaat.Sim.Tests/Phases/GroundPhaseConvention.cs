@@ -55,10 +55,12 @@ public sealed class GroundPhaseConvention
         {
             string name = Path.GetFileName(file);
             // Every partial-class part of GroundNavigator (GroundNavigator.*.cs) is a non-phase helper too.
+            // A {Stem}.Log.cs sibling holds only a generated LoggerMessage class, never a phase.
             if (
                 stationaryWhitelist.Contains(name)
                 || nonPhaseHelpers.Contains(name)
                 || name.StartsWith("GroundNavigator.", System.StringComparison.Ordinal)
+                || name.EndsWith(".Log.cs", System.StringComparison.Ordinal)
             )
             {
                 continue;

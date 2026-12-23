@@ -93,18 +93,7 @@ public sealed partial class GroundNavigator
 
         if ((fromStartFt > AirportGroundLayout.AtNodeToleranceFt) || (_bezierLeadInRemainingFt > 0.0))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Nav] Bezier entry: cs={Callsign} t={T:F3} traveled={Trav:F1}ft leadIn={LeadIn:F1}ft "
-                        + "(aircraft {Dist:F1}ft from the curve start)",
-                    ctx.Aircraft.Callsign,
-                    _bezierT,
-                    _bezierTraveledFt,
-                    _bezierLeadInRemainingFt,
-                    fromStartFt
-                );
-            }
+            Log.NavBezierEntryCsTTraveled(ctx.Aircraft.Callsign, _bezierT, _bezierTraveledFt, _bezierLeadInRemainingFt, fromStartFt);
         }
     }
 
@@ -163,7 +152,7 @@ public sealed partial class GroundNavigator
             throw new InvalidOperationException(message);
         }
 
-        Log.LogError("{ArcEntryMessage}", message);
+        Log.Log3(message);
     }
 
     /// <summary>
@@ -199,7 +188,7 @@ public sealed partial class GroundNavigator
             throw new InvalidOperationException(message);
         }
 
-        Log.LogError("{TeleportMessage}", message);
+        Log.Log4(message);
     }
 
     public NavigatorResult Tick(PhaseContext ctx, bool isLastSegment, Func<int, bool> isHoldShortCleared)
@@ -498,11 +487,7 @@ public sealed partial class GroundNavigator
         {
             double hdgErr = GeoMath.SignedBearingDifference(ctx.Aircraft.TrueHeading.Degrees, bearingToSteerDeg);
             double segBearingDeg = GeoMath.BearingTo(new LatLon(_segmentFromLat, _segmentFromLon), new LatLon(TargetLat, TargetLon));
-            Log.LogDebug(
-                "[Nav] TickStraight cs={Callsign} seg→{Target} pos=({Lat:F6},{Lon:F6}) hdg={Hdg:F1} steer={Steer:F1} hdgErr={HdgErr:F1} "
-                    + "distFt={DistFt:F1} edgeFt={EdgeFt:F1} segBrg={SegBrg:F1} ias={Ias:F1} tgt={Tgt:F1} xTrkFt={XTrk:F1} lineOffFt={LineOff:F1} "
-                    + "extLimit={ExtLimit} "
-                    + "thrArrNm={ThrArr:F4} preTurnBlendDeg={Preturn:F2} stalledThr={Stalled} nextBrg={NextBrg}",
+            Log.NavTickStraightCsSegPosHdg(
                 ctx.Aircraft.Callsign,
                 TargetNodeId,
                 ctx.Aircraft.Position.Lat,
@@ -765,9 +750,7 @@ public sealed partial class GroundNavigator
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Nav] TickBezier cs={Callsign} seg→{Target} pos=({Lat:F6},{Lon:F6}) tan={Tan:F1} t={T:F3} "
-                    + "ds={Ds:F2}ft v={V:F1}kt traveledFt={Trav:F1} distFt={Dist:F1}",
+            Log.NavTickBezierCsSegPosTan(
                 ctx.Aircraft.Callsign,
                 TargetNodeId,
                 ctx.Aircraft.Position.Lat,
@@ -943,4 +926,69 @@ public sealed partial class GroundNavigator
     /// that offset line.
     /// </summary>
     private bool TakesEndOfArcNudge() => (_pendingTurnAboutArc is null) && !_turnAboutRollsOutAlongEdge && (_turnAboutRollOutOffsetFt <= 0.0);
+}
+
+internal static partial class GroundNavigatorTickLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] Bezier entry: cs={Callsign} t={T:F3} traveled={Trav:F1}ft leadIn={LeadIn:F1}ft "
+            + "(aircraft {Dist:F1}ft from the curve start)"
+    )]
+    internal static partial void NavBezierEntryCsTTraveled(this ILogger logger, string callsign, double t, double trav, double leadIn, double dist);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{ArcEntryMessage}")]
+    internal static partial void Log3(this ILogger logger, string arcEntryMessage);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{TeleportMessage}")]
+    internal static partial void Log4(this ILogger logger, string teleportMessage);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] TickStraight cs={Callsign} seg→{Target} pos=({Lat:F6},{Lon:F6}) hdg={Hdg:F1} steer={Steer:F1} hdgErr={HdgErr:F1} "
+            + "distFt={DistFt:F1} edgeFt={EdgeFt:F1} segBrg={SegBrg:F1} ias={Ias:F1} tgt={Tgt:F1} xTrkFt={XTrk:F1} lineOffFt={LineOff:F1} "
+            + "extLimit={ExtLimit} "
+            + "thrArrNm={ThrArr:F4} preTurnBlendDeg={Preturn:F2} stalledThr={Stalled} nextBrg={NextBrg}"
+    )]
+    internal static partial void NavTickStraightCsSegPosHdg(
+        this ILogger logger,
+        string callsign,
+        int target,
+        double lat,
+        double lon,
+        double hdg,
+        double steer,
+        double hdgErr,
+        double distFt,
+        double edgeFt,
+        double segBrg,
+        double ias,
+        double tgt,
+        double xTrk,
+        double lineOff,
+        string extLimit,
+        double thrArr,
+        double preturn,
+        bool stalled,
+        string nextBrg
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Nav] TickBezier cs={Callsign} seg→{Target} pos=({Lat:F6},{Lon:F6}) tan={Tan:F1} t={T:F3} "
+            + "ds={Ds:F2}ft v={V:F1}kt traveledFt={Trav:F1} distFt={Dist:F1}"
+    )]
+    internal static partial void NavTickBezierCsSegPosTan(
+        this ILogger logger,
+        string callsign,
+        int target,
+        double lat,
+        double lon,
+        double tan,
+        double t,
+        double ds,
+        double v,
+        double trav,
+        double dist
+    );
 }

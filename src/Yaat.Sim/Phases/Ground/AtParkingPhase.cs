@@ -39,7 +39,7 @@ public sealed class AtParkingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Parking] {Callsign}: at parking, spot={Spot}", ctx.Aircraft.Callsign, ctx.Aircraft.Ground.ParkingSpot ?? "unknown");
+            Log.ParkingAtParkingSpot(ctx.Aircraft.Callsign, ctx.Aircraft.Ground.ParkingSpot ?? "unknown");
         }
     }
 
@@ -93,14 +93,7 @@ public sealed class AtParkingPhase : Phase
         bool owedHere = (ground.InitialCallup == InitialCallupPlan.StandCall) || OwesAfterPushCall(ground);
         if (owedHere)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Parking] {Callsign}: left the stand with its {Plan} call unmade; plan dropped",
-                    ctx.Aircraft.Callsign,
-                    ground.InitialCallup
-                );
-            }
+            Log.ParkingLeftTheStandWithIts(ctx.Aircraft.Callsign, ground.InitialCallup);
             ground.InitialCallup = InitialCallupPlan.None;
         }
     }
@@ -147,4 +140,13 @@ public sealed class AtParkingPhase : Phase
         phase.RestoreRequirements(dto.Requirements);
         return phase;
     }
+}
+
+internal static partial class AtParkingPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Parking] {Callsign}: at parking, spot={Spot}")]
+    internal static partial void ParkingAtParkingSpot(this ILogger logger, string callsign, string spot);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Parking] {Callsign}: left the stand with its {Plan} call unmade; plan dropped")]
+    internal static partial void ParkingLeftTheStandWithIts(this ILogger logger, string callsign, InitialCallupPlan plan);
 }

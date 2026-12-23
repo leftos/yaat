@@ -319,8 +319,7 @@ public sealed class PushbackPhase : Phase
         HandOver(ctx, PoseOf(aircraft));
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Push] {Callsign}: {Kind} {Shape} finished short beside {Blocker} after {DistanceFt:F1} ft, {OffEndFt:F2} ft off the planned end",
+            Log.PushFinishedShortBesideAfterFt(
                 aircraft.Callsign,
                 Move.Kind,
                 Move.Shape,
@@ -550,15 +549,7 @@ public sealed class PushbackPhase : Phase
         cache.PendingAnchor = null;
         if (!anchor.Continuation.SequenceEqual(continuation))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Push] {Callsign}: restored path anchor dropped, continuation changed ({Stored} vs {Live} moves)",
-                    aircraft.Callsign,
-                    anchor.Continuation.Count,
-                    continuation.Count
-                );
-            }
+            Log.PushRestoredPathAnchorDroppedContinuation(aircraft.Callsign, anchor.Continuation.Count, continuation.Count);
 
             return;
         }
@@ -721,9 +712,7 @@ public sealed class PushbackPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Push] {Callsign}: started {Kind} {Shape} (tight={Tight}, creep={Creep}, dwell={Dwell}, stand={Stand}), nose={Nose:F1}, "
-                    + "plannedEnd=({EndLat:F6},{EndLon:F6}), pos=({Lat:F6},{Lon:F6})",
+            Log.PushStartedTightCreepDwellStand(
                 aircraft.Callsign,
                 Move.Kind,
                 Move.Shape,
@@ -806,8 +795,7 @@ public sealed class PushbackPhase : Phase
             HandOver(ctx, pose);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Push] {Callsign}: {Kind} {Shape} complete after {DistanceFt:F1} ft, {OffEndFt:F2} ft off the planned end, nose={Nose:F1}",
+                Log.PushCompleteAfterFtFtOff(
                     aircraft.Callsign,
                     Move.Kind,
                     Move.Shape,
@@ -849,16 +837,7 @@ public sealed class PushbackPhase : Phase
 
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Push] {Callsign}: OnEnd ({Status}), moved {DistanceFt:F1} ft, hdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                endStatus,
-                _progress.DistanceFt,
-                ctx.Aircraft.TrueHeading.Degrees
-            );
-        }
+        Log.PushOnEndMovedFtHdg(ctx.Aircraft.Callsign, endStatus, _progress.DistanceFt, ctx.Aircraft.TrueHeading.Degrees);
 
         // Only a move that ran to completion hands its speed to the move behind it. Every other end is a command clearing
         // the move — a TAXI, TAXIAUTO, AIRTAXI, LAND, DEL or PUSHM — or an abort. One that finds the aircraft still moving
@@ -1441,16 +1420,7 @@ public sealed class PushbackPhase : Phase
         _progressPending = false;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Push] {Callsign}: resumed a pre-tug-move pushback as {Kind} {Shape} (straight {DistanceFt:F1} ft), "
-                    + "plannedEnd=({EndLat:F6},{EndLon:F6})",
-                aircraft.Callsign,
-                Move.Kind,
-                Move.Shape,
-                Move.StraightDistanceFt,
-                PlannedEnd.Lat,
-                PlannedEnd.Lon
-            );
+            Log.PushResumedAPreTugMove(aircraft.Callsign, Move.Kind, Move.Shape, Move.StraightDistanceFt, PlannedEnd.Lat, PlannedEnd.Lon);
         }
     }
 
@@ -1466,8 +1436,7 @@ public sealed class PushbackPhase : Phase
         AircraftState aircraft = ctx.Aircraft;
         if (Log.IsEnabled(LogLevel.Trace))
         {
-            Log.LogTrace(
-                "[Push] {Callsign}: {Kind} {Shape} moved={Moved:F1}ft, gs={Gs:F1}kts, pushHdg={PushHdg:F0}, noseHdg={NoseHdg:F0}, toEnd={ToEnd:F1}ft",
+            Log.PushMovedFtGsKtsPushHdg(
                 aircraft.Callsign,
                 Move.Kind,
                 Move.Shape,
@@ -1766,12 +1735,7 @@ public sealed class PushbackPhase : Phase
 
         if (pullForward is not null)
         {
-            Log.LogWarning(
-                "[Push] Restoring a pre-tug-move spot pushback that had not reached its staging point: the pull forward onto the "
-                    + "spot is dropped, and the aircraft stops at the staging point ({Lat:F6},{Lon:F6})",
-                target.Lat,
-                target.Lon
-            );
+            Log.PushRestoringAPreTugMove(target.Lat, target.Lon);
         }
 
         return (LegacyMoveOnto(kind, target, dto.LegacyTargetHeading), target);
@@ -1816,3 +1780,103 @@ public enum PushPlanKind
 /// </summary>
 /// <param name="StandName">The stand's name, or null for none.</param>
 public sealed record ParkingSpotChange(string? StandName);
+
+internal static partial class PushbackPhaseLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Push] {Callsign}: {Kind} {Shape} finished short beside {Blocker} after {DistanceFt:F1} ft, {OffEndFt:F2} ft off the planned end"
+    )]
+    internal static partial void PushFinishedShortBesideAfterFt(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        string blocker,
+        double distanceFt,
+        double offEndFt
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Push] {Callsign}: restored path anchor dropped, continuation changed ({Stored} vs {Live} moves)"
+    )]
+    internal static partial void PushRestoredPathAnchorDroppedContinuation(this ILogger logger, string callsign, int stored, int live);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Push] {Callsign}: started {Kind} {Shape} (tight={Tight}, creep={Creep}, dwell={Dwell}, stand={Stand}), nose={Nose:F1}, "
+            + "plannedEnd=({EndLat:F6},{EndLon:F6}), pos=({Lat:F6},{Lon:F6})"
+    )]
+    internal static partial void PushStartedTightCreepDwellStand(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        bool tight,
+        bool creep,
+        bool dwell,
+        bool stand,
+        double nose,
+        double endLat,
+        double endLon,
+        double lat,
+        double lon
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Push] {Callsign}: {Kind} {Shape} complete after {DistanceFt:F1} ft, {OffEndFt:F2} ft off the planned end, nose={Nose:F1}"
+    )]
+    internal static partial void PushCompleteAfterFtFtOff(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        double distanceFt,
+        double offEndFt,
+        double nose
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Push] {Callsign}: OnEnd ({Status}), moved {DistanceFt:F1} ft, hdg={Hdg:F0}")]
+    internal static partial void PushOnEndMovedFtHdg(this ILogger logger, string callsign, PhaseStatus status, double distanceFt, double hdg);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Push] {Callsign}: resumed a pre-tug-move pushback as {Kind} {Shape} (straight {DistanceFt:F1} ft), "
+            + "plannedEnd=({EndLat:F6},{EndLon:F6})"
+    )]
+    internal static partial void PushResumedAPreTugMove(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        double distanceFt,
+        double endLat,
+        double endLon
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Trace,
+        Message = "[Push] {Callsign}: {Kind} {Shape} moved={Moved:F1}ft, gs={Gs:F1}kts, "
+            + "pushHdg={PushHdg:F0}, noseHdg={NoseHdg:F0}, toEnd={ToEnd:F1}ft"
+    )]
+    internal static partial void PushMovedFtGsKtsPushHdg(
+        this ILogger logger,
+        string callsign,
+        PushbackLegKind kind,
+        TugMoveShape shape,
+        double moved,
+        double gs,
+        double pushHdg,
+        double noseHdg,
+        double toEnd
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Push] Restoring a pre-tug-move spot pushback that had not reached its staging point: the pull forward onto the "
+            + "spot is dropped, and the aircraft stops at the staging point ({Lat:F6},{Lon:F6})"
+    )]
+    internal static partial void PushRestoringAPreTugMove(this ILogger logger, double lat, double lon);
+}

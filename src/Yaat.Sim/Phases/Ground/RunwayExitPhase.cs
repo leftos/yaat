@@ -308,22 +308,14 @@ public sealed class RunwayExitPhase : Phase
             _inferredSide = InferredSearchSide(ctx.Aircraft, ctx.GroundLayout, _runwayHeading);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: inferred exit side for {Rwy} = {Side}",
-                    ctx.Aircraft.Callsign,
-                    _runwayId,
-                    _inferredSide?.ToString() ?? "none"
-                );
+                Log.ExitInferredExitSideFor(ctx.Aircraft.Callsign, _runwayId, _inferredSide?.ToString() ?? "none");
             }
             _lastResolvedPreference = WithInferredSide(_lastResolvedPreference, _inferredSide);
         }
 
         if (ctx.GroundLayout is not { HasTaxiGraph: true })
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Exit] {Callsign}: no taxi graph, rolling out to a stop on the runway", ctx.Aircraft.Callsign);
-            }
+            Log.ExitNoTaxiGraphRollingOut(ctx.Aircraft.Callsign);
             return;
         }
 
@@ -340,8 +332,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: rwy {Rwy}, hdg={Hdg:F0}, holdShort={HS}",
+            Log.ExitRwyHdgHoldShort(
                 ctx.Aircraft.Callsign,
                 _runwayId ?? "?",
                 _runwayHeading.Degrees,
@@ -371,14 +362,7 @@ public sealed class RunwayExitPhase : Phase
         bool pastLahsoLimit = !occupied && !CommittedExitFitsLahsoLimit(ctx, committed);
         if (pastLahsoLimit)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: committed exit {Twy} turns off past the LAHSO stop limit, falling back to the search",
-                    ctx.Aircraft.Callsign,
-                    committed.TaxiwayName
-                );
-            }
+            Log.ExitCommittedExitTurnsOffPast(ctx.Aircraft.Callsign, committed.TaxiwayName);
         }
         else if (!occupied)
         {
@@ -390,24 +374,12 @@ public sealed class RunwayExitPhase : Phase
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: using committed exit {Twy}, path=[{Path}]",
-                    ctx.Aircraft.Callsign,
-                    _exitTaxiway,
-                    string.Join("→", _exitPath.Select(n => n.Id))
-                );
+                Log.ExitUsingCommittedExitPath(ctx.Aircraft.Callsign, _exitTaxiway, string.Join("→", _exitPath.Select(n => n.Id)));
             }
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: committed exit {Twy} is now occupied, falling back to analog search",
-                    ctx.Aircraft.Callsign,
-                    committed.TaxiwayName
-                );
-            }
+            Log.ExitCommittedExitIsNowOccupied(ctx.Aircraft.Callsign, committed.TaxiwayName);
         }
     }
 
@@ -526,9 +498,7 @@ public sealed class RunwayExitPhase : Phase
         // a later exit build starts a fresh one and a later snapshot does not carry it on.
         if (_restoredNavigator is { } staleNavigator)
         {
-            Log.LogWarning(
-                "[Exit] {Callsign}: exit route could not be rebuilt after a restore (stored path {Path}); dropping the "
-                    + "restored navigator toward node {NodeId} and falling back to the centerline",
+            Log.ExitExitRouteCouldNotBe(
                 ctx.Aircraft.Callsign,
                 string.Join("→", _exitPath?.Select(node => node.Id) ?? []),
                 staleNavigator.TargetNodeId
@@ -592,7 +562,7 @@ public sealed class RunwayExitPhase : Phase
             return;
         }
 
-        Log.LogWarning("[Exit] {Callsign}: restored exit path rejected — {Reason}; falling back to the centerline", ctx.Aircraft.Callsign, reason);
+        Log.ExitRestoredExitPathRejectedFalling(ctx.Aircraft.Callsign, reason);
         _restorePathRejectedReason = null;
     }
 
@@ -646,10 +616,7 @@ public sealed class RunwayExitPhase : Phase
             if (IsStoppedShortOfLahsoPoint(ctx))
             {
                 StoppedForLahso = true;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Exit] {Callsign}: stopped short of the LAHSO hold-short point with no exit before it", ctx.Aircraft.Callsign);
-                }
+                Log.ExitStoppedShortOfTheLAHSO(ctx.Aircraft.Callsign);
                 return true;
             }
 
@@ -667,12 +634,7 @@ public sealed class RunwayExitPhase : Phase
             _timeSinceLastLog = 0;
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[Exit] {Callsign}: rolling, gs={Gs:F1}kts, hdg={Hdg:F0}",
-                    ctx.Aircraft.Callsign,
-                    ctx.Aircraft.GroundSpeed,
-                    ctx.Aircraft.TrueHeading.Degrees
-                );
+                Log.ExitRollingGsKtsHdg(ctx.Aircraft.Callsign, ctx.Aircraft.GroundSpeed, ctx.Aircraft.TrueHeading.Degrees);
             }
         }
 
@@ -1291,8 +1253,7 @@ public sealed class RunwayExitPhase : Phase
             _noExitStopLogged = true;
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[Exit] {Callsign}: no exit available, planning a stop at {StopFt:F0} ft along ({Datum}), {DistFt:F0} ft ahead at {Gs:F0} kts",
+                Log.ExitNoExitAvailablePlanningA(
                     ctx.Aircraft.Callsign,
                     stop.StopAlongFt,
                     stop.AtLahsoPoint ? "short of the LAHSO hold-short point"
@@ -1307,12 +1268,7 @@ public sealed class RunwayExitPhase : Phase
         if (stop.Excursion && !_excursionLogged)
         {
             _excursionLogged = true;
-            Log.LogWarning(
-                "[Exit] {Callsign}: runway excursion: max-effort braking cannot stop on the pavement, {AlongFt:F0} ft along at {Gs:F0} kts",
-                ctx.Aircraft.Callsign,
-                alongFt,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.ExitRunwayExcursionMaxEffortBraking(ctx.Aircraft.Callsign, alongFt, ctx.Aircraft.GroundSpeed);
         }
     }
 
@@ -1338,10 +1294,7 @@ public sealed class RunwayExitPhase : Phase
         // CROSS no longer amends it and the TAXI or EXIT the aircraft now waits for is the plan.
         if (phaseList.TaxiRoute is not null)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("[Exit] {Callsign}: no exit ahead; the stored taxi route is dropped", ctx.Aircraft.Callsign);
-            }
+            Log.ExitNoExitAheadTheStored(ctx.Aircraft.Callsign);
             phaseList.ClearStoredTaxiRoute();
         }
 
@@ -1350,8 +1303,7 @@ public sealed class RunwayExitPhase : Phase
         string verb = stopped ? "stopped" : "stopping";
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Exit] {Callsign}: {Verb} on runway {Rwy} with {Reason}, requesting back-taxi to {Twy}",
+            Log.ExitOnRunwayWithRequestingBack(
                 ctx.Aircraft.Callsign,
                 verb,
                 runway,
@@ -1383,15 +1335,7 @@ public sealed class RunwayExitPhase : Phase
     {
         if (FindExitBehind(ctx, _runwayId, _runwayHeading) is { } behind)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[Exit] {Callsign}: stopped on runway {Rwy} with no exit ahead — backtracking to exit {Twy}",
-                    ctx.Aircraft.Callsign,
-                    _runwayId,
-                    behind.Taxiway
-                );
-            }
+            Log.ExitStoppedOnRunwayWithNo(ctx.Aircraft.Callsign, _runwayId, behind.Taxiway);
             CommitFoundExit(ctx, behind.HoldShort, behind.Taxiway, behind.Path, behind.ExitAngle, _lastResolvedPreference);
             _backtrackPending = true;
             return true;
@@ -1399,7 +1343,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (_timeSinceLastLog >= LogIntervalSeconds)
         {
-            Log.LogWarning("[Exit] {Callsign}: stopped on runway {Rwy} with no exit ahead or behind", ctx.Aircraft.Callsign, _runwayId);
+            Log.ExitStoppedOnRunwayWithNo2(ctx.Aircraft.Callsign, _runwayId);
         }
 
         return false;
@@ -1471,10 +1415,7 @@ public sealed class RunwayExitPhase : Phase
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Exit] {Callsign}: {Twy} is only off the instructed side, exiting at {Actual}", ctx.Aircraft.Callsign, named, _exitTaxiway);
-        }
+        Log.ExitIsOnlyOffTheInstructed(ctx.Aircraft.Callsign, named, _exitTaxiway);
         Pilot.PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
             Pilot.PilotReportRouting.From(ctx),
@@ -1657,15 +1598,7 @@ public sealed class RunwayExitPhase : Phase
     {
         if ((preference != _lastResolvedPreference) && (_lastResolvedPreference?.Taxiway is not null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: preferred exit {Twy} not ahead, relaxed to {Actual}",
-                    ctx.Aircraft.Callsign,
-                    _lastResolvedPreference.Taxiway,
-                    taxiway
-                );
-            }
+            Log.ExitPreferredExitNotAheadRelaxed(ctx.Aircraft.Callsign, _lastResolvedPreference.Taxiway, taxiway);
         }
 
         _holdShortNode = holdShort;
@@ -1676,13 +1609,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: found exit {Twy}, angle={Angle:F0}°, path=[{Path}]",
-                ctx.Aircraft.Callsign,
-                _exitTaxiway,
-                exitAngle,
-                string.Join("→", _exitPath.Select(n => n.Id))
-            );
+            Log.ExitFoundExitAnglePath(ctx.Aircraft.Callsign, _exitTaxiway, exitAngle, string.Join("→", _exitPath.Select(n => n.Id)));
         }
     }
 
@@ -1991,10 +1918,7 @@ public sealed class RunwayExitPhase : Phase
         {
             // The command handler already refused this, so reaching here means the aircraft crossed into the
             // turn between dispatch and this tick. Keep the committed exit and the resolution behind it.
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Exit] {Callsign}: late exit change not honored — {Reason}", ctx.Aircraft.Callsign, verdict.UnableReason);
-            }
+            Log.ExitLateExitChangeNotHonored(ctx.Aircraft.Callsign, verdict.UnableReason);
             return false;
         }
 
@@ -2021,12 +1945,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: re-targeting from {Old} to {New} before the turn-off",
-                ctx.Aircraft.Callsign,
-                _exitTaxiway,
-                found.Value.Taxiway
-            );
+            Log.ExitReTargetingFromToBefore(ctx.Aircraft.Callsign, _exitTaxiway, found.Value.Taxiway);
         }
 
         // Drop the navigator and its route, then load the new exit. The aircraft is still on the runway
@@ -2083,7 +2002,7 @@ public sealed class RunwayExitPhase : Phase
     {
         if (_exitPath is null || _exitPath.Count < 2 || _exitTaxiway is null || ctx.GroundLayout is null)
         {
-            Log.LogWarning("[Exit] {Callsign}: cannot build exit route", ctx.Aircraft.Callsign);
+            Log.ExitCannotBuildExitRoute(ctx.Aircraft.Callsign);
             return false;
         }
 
@@ -2099,7 +2018,7 @@ public sealed class RunwayExitPhase : Phase
             IGroundEdge? edge = FindEdgeBetween(fromNode, toNode.Id);
             if (edge is null)
             {
-                Log.LogWarning("[Exit] {Callsign}: no edge between nodes {From} and {To}", ctx.Aircraft.Callsign, fromNode.Id, toNode.Id);
+                Log.ExitNoEdgeBetweenNodesAnd(ctx.Aircraft.Callsign, fromNode.Id, toNode.Id);
                 return false;
             }
 
@@ -2207,9 +2126,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: following exit path, {SegCount} segments on {Twy}, maxSpeed={Speed:F0}kts, pull-up reach {Reach}, "
-                    + "path=[virtual→{Path}]",
+            Log.ExitFollowingExitPathSegmentsOn(
                 ctx.Aircraft.Callsign,
                 exitRoute.Segments.Count,
                 exitTaxiway,
@@ -2378,10 +2295,7 @@ public sealed class RunwayExitPhase : Phase
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Exit] {Callsign}: automatic pull-up turned off mid-exit; stopping past the bar instead", ctx.Aircraft.Callsign);
-        }
+        Log.ExitAutomaticPullUpTurnedOff(ctx.Aircraft.Callsign);
         _pullUpReachKts = null;
     }
 
@@ -2433,15 +2347,7 @@ public sealed class RunwayExitPhase : Phase
         double roomFt = BarStopAlongFt(plan, ctx.Aircraft.AircraftType) - exitStopFt - PullUpStopBufferFt;
         if (roomFt <= 0.0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Exit] {Callsign}: no room to pull up to {Rwy} at speed ({Room:F0} ft); stopping first",
-                    ctx.Aircraft.Callsign,
-                    plan.ParallelRunwayId,
-                    roomFt
-                );
-            }
+            Log.ExitNoRoomToPullUp(ctx.Aircraft.Callsign, plan.ParallelRunwayId, roomFt);
             return null;
         }
 
@@ -2513,10 +2419,7 @@ public sealed class RunwayExitPhase : Phase
             return true;
         }
 
-        Log.LogWarning(
-            "[Exit] {Callsign}: pull-up to the parallel runway could not start at the hand-off; stopping at the exit instead",
-            ctx.Aircraft.Callsign
-        );
+        Log.ExitPullUpToTheParallel(ctx.Aircraft.Callsign);
         _pullUpReachKts = null;
         return false;
     }
@@ -2549,8 +2452,7 @@ public sealed class RunwayExitPhase : Phase
         RunVacateSideEffects(ctx);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: tail past {Rwy}'s holding position marking on {Twy} at {Gs:F1} kts, runway vacated",
+            Log.ExitTailPastSHoldingPosition(
                 ctx.Aircraft.Callsign,
                 _runwayId,
                 ctx.Aircraft.Ground.CurrentTaxiway ?? _exitTaxiway,
@@ -2635,10 +2537,7 @@ public sealed class RunwayExitPhase : Phase
         // does not reach is dropped with the crew's "unable" and the aircraft holds clear below.
         if ((ctx.Aircraft.Phases?.TaxiRoute is not null) && Commands.GroundCommandHandler.TryStartStoredTaxiRoute(ctx, StoredRouteJoin()))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Exit] {Callsign}: exit complete on {Twy}, rolling on into the stored taxi route", ctx.Aircraft.Callsign, _exitTaxiway);
-            }
+            Log.ExitExitCompleteOnRollingOn(ctx.Aircraft.Callsign, _exitTaxiway);
 
             return true;
         }
@@ -2730,17 +2629,13 @@ public sealed class RunwayExitPhase : Phase
                 : null;
         ctx.Aircraft.Phases?.InsertAfterCurrent(new HoldingAfterExitPhase(_runwayId, _exitTaxiway, _holdShortNode?.Id, heldShortOfRunway));
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Exit] {Callsign}: exit complete on {Twy}, holding at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}",
-                ctx.Aircraft.Callsign,
-                _exitTaxiway,
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon,
-                ctx.Aircraft.TrueHeading.Degrees
-            );
-        }
+        Log.ExitExitCompleteOnHoldingAt(
+            ctx.Aircraft.Callsign,
+            _exitTaxiway,
+            ctx.Aircraft.Position.Lat,
+            ctx.Aircraft.Position.Lon,
+            ctx.Aircraft.TrueHeading.Degrees
+        );
     }
 
     /// <summary>Where this exit ends, for joining a stored taxi route from it; null before the exit path is known.</summary>
@@ -2818,8 +2713,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Exit] {Callsign}: auto pull-up between parallels — {Land} exit → hold short {Parallel} via {Twy} at {Gs:F1} kts, route=[{Path}]",
+            Log.ExitAutoPullUpBetweenParallels(
                 ctx.Aircraft.Callsign,
                 _runwayId,
                 plan.ParallelRunwayId,
@@ -2867,7 +2761,7 @@ public sealed class RunwayExitPhase : Phase
         fullPath.AddRange(xing.CrossingPath.Skip(1));
         if (BuildRouteSegments(fullPath, holdTaxiway) is not { } segments)
         {
-            Log.LogWarning("[Exit] {Callsign}: could not build parallel-crossing route, holding after exit instead", ctx.Aircraft.Callsign);
+            Log.ExitCouldNotBuildParallelCrossing(ctx.Aircraft.Callsign);
             return null;
         }
 
@@ -2914,15 +2808,7 @@ public sealed class RunwayExitPhase : Phase
         }
 
         Commands.GroundCommandHandler.ClearCrossingAt(route, nearBar.Id);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Exit] {Callsign}: pre-cleared to cross {Rwy}; bar #{Bar} cleared on the route",
-                ctx.Aircraft.Callsign,
-                cleared,
-                nearBar.Id
-            );
-        }
+        Log.ExitPreClearedToCrossBar(ctx.Aircraft.Callsign, cleared, nearBar.Id);
     }
 
     /// <summary>The instructor's warning that the pre-cleared crossing of <paramref name="cleared"/> is dropped: the exit leads elsewhere.</summary>
@@ -2932,7 +2818,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Aircraft.PendingWarnings.Add($"CROSS {display} dropped: exit {HoldTaxiway ?? "?"} does not lead to runway {display}");
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Exit] {Callsign}: pre-cleared crossing of {Rwy} dropped, exit {Twy}", ctx.Aircraft.Callsign, cleared, HoldTaxiway);
+            Log.ExitPreClearedCrossingOfDropped(ctx.Aircraft.Callsign, cleared, HoldTaxiway);
         }
     }
 
@@ -2966,16 +2852,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Aircraft.Ground.CurrentTaxiway = taxiway;
         ctx.Aircraft.Ground.AwaitingTaxiInCall = true;
         phases.InsertAfterCurrent(Commands.GroundCommandHandler.CrossingPhasesFrom(route, bar));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Exit] {Callsign}: nose at {Rwy}'s bar #{Bar} on {Twy}, pre-cleared: crossing",
-                ctx.Aircraft.Callsign,
-                cleared,
-                bar.Id,
-                taxiway
-            );
-        }
+        Log.ExitNoseAtSBarOn(ctx.Aircraft.Callsign, cleared, bar.Id, taxiway);
         return true;
     }
 
@@ -3051,7 +2928,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Aircraft.Phases?.ForcedRollout = false;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Exit] {Callsign}: OnEnd ({Status}), taxiway={Twy}", ctx.Aircraft.Callsign, endStatus, _exitTaxiway ?? "none");
+            Log.ExitOnEndTaxiway(ctx.Aircraft.Callsign, endStatus, _exitTaxiway ?? "none");
         }
     }
 
@@ -3200,4 +3077,174 @@ public sealed class RunwayExitPhase : Phase
 
         return phase;
     }
+}
+
+internal static partial class RunwayExitPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: inferred exit side for {Rwy} = {Side}")]
+    internal static partial void ExitInferredExitSideFor(this ILogger logger, string callsign, string? rwy, string side);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: no taxi graph, rolling out to a stop on the runway")]
+    internal static partial void ExitNoTaxiGraphRollingOut(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: rwy {Rwy}, hdg={Hdg:F0}, holdShort={HS}")]
+    internal static partial void ExitRwyHdgHoldShort(this ILogger logger, string callsign, string rwy, double hdg, string hS);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: committed exit {Twy} turns off past the LAHSO stop limit, falling back to the search"
+    )]
+    internal static partial void ExitCommittedExitTurnsOffPast(this ILogger logger, string callsign, string twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: using committed exit {Twy}, path=[{Path}]")]
+    internal static partial void ExitUsingCommittedExitPath(this ILogger logger, string callsign, string twy, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: committed exit {Twy} is now occupied, falling back to analog search")]
+    internal static partial void ExitCommittedExitIsNowOccupied(this ILogger logger, string callsign, string twy);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Exit] {Callsign}: exit route could not be rebuilt after a restore (stored path {Path}); dropping the "
+            + "restored navigator toward node {NodeId} and falling back to the centerline"
+    )]
+    internal static partial void ExitExitRouteCouldNotBe(this ILogger logger, string callsign, string path, int nodeId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Exit] {Callsign}: restored exit path rejected — {Reason}; falling back to the centerline")]
+    internal static partial void ExitRestoredExitPathRejectedFalling(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: stopped short of the LAHSO hold-short point with no exit before it")]
+    internal static partial void ExitStoppedShortOfTheLAHSO(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "[Exit] {Callsign}: rolling, gs={Gs:F1}kts, hdg={Hdg:F0}")]
+    internal static partial void ExitRollingGsKtsHdg(this ILogger logger, string callsign, double gs, double hdg);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Exit] {Callsign}: no exit available, planning a stop at {StopFt:F0} ft along ({Datum}), {DistFt:F0} ft ahead at {Gs:F0} kts"
+    )]
+    internal static partial void ExitNoExitAvailablePlanningA(
+        this ILogger logger,
+        string callsign,
+        double stopFt,
+        string datum,
+        double distFt,
+        double gs
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Exit] {Callsign}: runway excursion: max-effort braking cannot stop on the pavement, {AlongFt:F0} ft along at {Gs:F0} kts"
+    )]
+    internal static partial void ExitRunwayExcursionMaxEffortBraking(this ILogger logger, string callsign, double alongFt, double gs);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Exit] {Callsign}: no exit ahead; the stored taxi route is dropped")]
+    internal static partial void ExitNoExitAheadTheStored(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Exit] {Callsign}: {Verb} on runway {Rwy} with {Reason}, requesting back-taxi to {Twy}")]
+    internal static partial void ExitOnRunwayWithRequestingBack(
+        this ILogger logger,
+        string callsign,
+        string verb,
+        string rwy,
+        string reason,
+        string twy
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Exit] {Callsign}: stopped on runway {Rwy} with no exit ahead — backtracking to exit {Twy}"
+    )]
+    internal static partial void ExitStoppedOnRunwayWithNo(this ILogger logger, string callsign, string? rwy, string twy);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Exit] {Callsign}: stopped on runway {Rwy} with no exit ahead or behind")]
+    internal static partial void ExitStoppedOnRunwayWithNo2(this ILogger logger, string callsign, string? rwy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: {Twy} is only off the instructed side, exiting at {Actual}")]
+    internal static partial void ExitIsOnlyOffTheInstructed(this ILogger logger, string callsign, string twy, string? actual);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: preferred exit {Twy} not ahead, relaxed to {Actual}")]
+    internal static partial void ExitPreferredExitNotAheadRelaxed(this ILogger logger, string callsign, string twy, string actual);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: found exit {Twy}, angle={Angle:F0}°, path=[{Path}]")]
+    internal static partial void ExitFoundExitAnglePath(this ILogger logger, string callsign, string twy, double angle, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: late exit change not honored — {Reason}")]
+    internal static partial void ExitLateExitChangeNotHonored(this ILogger logger, string callsign, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: re-targeting from {Old} to {New} before the turn-off")]
+    internal static partial void ExitReTargetingFromToBefore(this ILogger logger, string callsign, string? old, string @new);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Exit] {Callsign}: cannot build exit route")]
+    internal static partial void ExitCannotBuildExitRoute(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Exit] {Callsign}: no edge between nodes {From} and {To}")]
+    internal static partial void ExitNoEdgeBetweenNodesAnd(this ILogger logger, string callsign, int from, int to);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: following exit path, {SegCount} segments on {Twy}, maxSpeed={Speed:F0}kts, pull-up reach {Reach}, "
+            + "path=[virtual→{Path}]"
+    )]
+    internal static partial void ExitFollowingExitPathSegmentsOn(
+        this ILogger logger,
+        string callsign,
+        int segCount,
+        string twy,
+        double speed,
+        double? reach,
+        string path
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: automatic pull-up turned off mid-exit; stopping past the bar instead")]
+    internal static partial void ExitAutomaticPullUpTurnedOff(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: no room to pull up to {Rwy} at speed ({Room:F0} ft); stopping first")]
+    internal static partial void ExitNoRoomToPullUp(this ILogger logger, string callsign, string rwy, double room);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Exit] {Callsign}: pull-up to the parallel runway could not start at the hand-off; stopping at the exit instead"
+    )]
+    internal static partial void ExitPullUpToTheParallel(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: tail past {Rwy}'s holding position marking on {Twy} at {Gs:F1} kts, runway vacated"
+    )]
+    internal static partial void ExitTailPastSHoldingPosition(this ILogger logger, string callsign, string? rwy, string? twy, double gs);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: exit complete on {Twy}, rolling on into the stored taxi route")]
+    internal static partial void ExitExitCompleteOnRollingOn(this ILogger logger, string callsign, string? twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: exit complete on {Twy}, holding at ({Lat:F6},{Lon:F6}), hdg={Hdg:F0}")]
+    internal static partial void ExitExitCompleteOnHoldingAt(this ILogger logger, string callsign, string? twy, double lat, double lon, double hdg);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Exit] {Callsign}: auto pull-up between parallels — {Land} exit → hold short {Parallel} via {Twy} at {Gs:F1} kts, route=[{Path}]"
+    )]
+    internal static partial void ExitAutoPullUpBetweenParallels(
+        this ILogger logger,
+        string callsign,
+        string land,
+        string parallel,
+        string twy,
+        double gs,
+        string path
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Exit] {Callsign}: could not build parallel-crossing route, holding after exit instead")]
+    internal static partial void ExitCouldNotBuildParallelCrossing(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: pre-cleared to cross {Rwy}; bar #{Bar} cleared on the route")]
+    internal static partial void ExitPreClearedToCrossBar(this ILogger logger, string callsign, string rwy, int bar);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: pre-cleared crossing of {Rwy} dropped, exit {Twy}")]
+    internal static partial void ExitPreClearedCrossingOfDropped(this ILogger logger, string callsign, string rwy, string? twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: nose at {Rwy}'s bar #{Bar} on {Twy}, pre-cleared: crossing")]
+    internal static partial void ExitNoseAtSBarOn(this ILogger logger, string callsign, string rwy, int bar, string twy);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Exit] {Callsign}: OnEnd ({Status}), taxiway={Twy}")]
+    internal static partial void ExitOnEndTaxiway(this ILogger logger, string callsign, PhaseStatus status, string twy);
 }

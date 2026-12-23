@@ -141,10 +141,7 @@ public sealed class TaxiingPhase : Phase
         StandWaitFor = blocker;
         aircraft.Ground.ParkingSpot = stand;
         aircraft.Targets.TargetSpeed = 0;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("[Taxi] {Callsign}: waits on the stand {Stand}, its first turn is blocked", aircraft.Callsign, stand);
-        }
+        Log.TaxiWaitsOnTheStandIts(aircraft.Callsign, stand);
     }
 
     /// <summary>Makes the wait one for <paramref name="blocker"/>, once the aircraft it was for is out of the turn.</summary>
@@ -153,10 +150,7 @@ public sealed class TaxiingPhase : Phase
     /// <summary>Ends the wait for good: the aircraft leaves its stand and taxis as any other, with no push to call after.</summary>
     internal void EndStandWait(AircraftState aircraft)
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("[Taxi] {Callsign}: wait on the stand {Stand} over", aircraft.Callsign, aircraft.Ground.ParkingSpot);
-        }
+        Log.TaxiWaitOnTheStandOver(aircraft.Callsign, aircraft.Ground.ParkingSpot);
 
         WaitsOnStand = false;
         StandWaitFor = null;
@@ -176,10 +170,7 @@ public sealed class TaxiingPhase : Phase
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Taxi] {Callsign}: left the stand with its after-push call unmade; plan dropped", aircraft.Callsign);
-        }
+        Log.TaxiLeftTheStandWithIts(aircraft.Callsign);
 
         aircraft.Ground.InitialCallup = InitialCallupPlan.None;
     }
@@ -220,30 +211,20 @@ public sealed class TaxiingPhase : Phase
         if (route is not null && IsHoldAtStartOnly(route))
         {
             ctx.Aircraft.IsOnGround = true;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Taxi] {Callsign}: started at the destination hold-short, nothing to taxi", ctx.Aircraft.Callsign);
-            }
+            Log.TaxiStartedAtTheDestinationHold(ctx.Aircraft.Callsign);
             return;
         }
 
         // A full parking area's ramp-edge hold from where the aircraft already stands is an empty route by design.
         if (route is { Segments.Count: 0, DestinationParkingArea: not null })
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: held where it stands at the {Area} ramp edge, nothing to taxi",
-                    ctx.Aircraft.Callsign,
-                    route.DestinationParkingArea
-                );
-            }
+            Log.TaxiHeldWhereItStandsAt(ctx.Aircraft.Callsign, route.DestinationParkingArea);
             return;
         }
 
         if (route is null || route.IsComplete)
         {
-            Log.LogWarning("[Taxi] {Callsign}: OnStart but route is {State}", ctx.Aircraft.Callsign, route is null ? "null" : "already complete");
+            Log.TaxiOnStartButRouteIs(ctx.Aircraft.Callsign, route is null ? "null" : "already complete");
             return;
         }
 
@@ -253,17 +234,7 @@ public sealed class TaxiingPhase : Phase
         BrakeFromPullUpHandOff(ctx, route);
         SetupCurrentSegment(ctx, route);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: started, {SegCount} segments, first target node {NodeId} at ({Lat:F6}, {Lon:F6})",
-                ctx.Aircraft.Callsign,
-                route.Segments.Count,
-                _nav.TargetNodeId,
-                _nav.TargetLat,
-                _nav.TargetLon
-            );
-        }
+        Log.TaxiStartedSegmentsFirstTargetNode(ctx.Aircraft.Callsign, route.Segments.Count, _nav.TargetNodeId, _nav.TargetLat, _nav.TargetLon);
     }
 
     public override bool OnTick(PhaseContext ctx) =>
@@ -287,11 +258,7 @@ public sealed class TaxiingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: late init in OnTick (groundLayout {HasLayout})",
-                ctx.Aircraft.Callsign,
-                ctx.GroundLayout is not null ? "present" : "NULL"
-            );
+            Log.TaxiLateInitInOnTickGroundLayout(ctx.Aircraft.Callsign, ctx.GroundLayout is not null ? "present" : "NULL");
         }
 
         _nav.MaxSpeedKts = ctx.Aircraft.Ground.CommandedTaxiSpeedKts ?? CategoryPerformance.TaxiSpeed(ctx.Category);
@@ -359,10 +326,7 @@ public sealed class TaxiingPhase : Phase
         {
             _nav.RouteEndSpeedKts = routeEndSpeed;
             _nav.RefreshSpeedConstraints(route, ctx, nodeId => IsHoldShortCleared(route, nodeId));
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[Taxi] {Callsign}: route-end speed re-planned to {Speed:F1}kt", ctx.Aircraft.Callsign, routeEndSpeed);
-            }
+            Log.TaxiRouteEndSpeedRePlanned(ctx.Aircraft.Callsign, routeEndSpeed);
         }
 
         // A hold-short armed mid-segment (standalone HS, RES HS) after this segment's speed profile was
@@ -492,10 +456,7 @@ public sealed class TaxiingPhase : Phase
 
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Taxi] {Callsign}: OnEnd ({Status})", ctx.Aircraft.Callsign, endStatus);
-        }
+        Log.TaxiOnEnd(ctx.Aircraft.Callsign, endStatus);
 
         // GroundNavigator republishes DesiredDecelRate every tick (null when it has no override), so a
         // running taxi never inherits a stale rate. Clearing on exit is what keeps a rate from crossing
@@ -587,15 +548,7 @@ public sealed class TaxiingPhase : Phase
 
         if (IsHoldShortCleared(route, barNodeId) || !IsNodeAhead(route, barNodeId))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: pull-up bar {NodeId} cleared or passed, speed cap {Cap:F1}kt lifted",
-                    ctx.Aircraft.Callsign,
-                    barNodeId,
-                    capKts
-                );
-            }
+            Log.TaxiPullUpBarClearedOr(ctx.Aircraft.Callsign, barNodeId, capKts);
             _pullUpCapKts = null;
             _pullUpCapBarNodeId = null;
             return;
@@ -622,30 +575,14 @@ public sealed class TaxiingPhase : Phase
         AdvancePastPassedNodes(ctx, route);
         if (PullUpStopCapKts(ctx, route) is not { } targetKts)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: pull-up bar {NodeId} not ahead and uncleared, or no layout; no braking at the hand-off",
-                    ctx.Aircraft.Callsign,
-                    barNodeId
-                );
-            }
+            Log.TaxiPullUpBarNotAhead(ctx.Aircraft.Callsign, barNodeId);
             return;
         }
 
         double rate = RunwayExitPhase.PullUpBrakeRate(ctx.Category);
         ctx.Targets.TargetSpeed = targetKts;
         ctx.Targets.DesiredDecelRate = rate;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: pull-up hand-off brakes to {Target:F2}kt at {Rate:F1}kt/s for bar {NodeId}'s stop",
-                ctx.Aircraft.Callsign,
-                targetKts,
-                rate,
-                barNodeId
-            );
-        }
+        Log.TaxiPullUpHandOffBrakes(ctx.Aircraft.Callsign, targetKts, rate, barNodeId);
     }
 
     /// <summary>
@@ -663,13 +600,7 @@ public sealed class TaxiingPhase : Phase
             route.CurrentSegmentIndex += 1;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: pull-up hand-off already past node {NodeId}, advance to segment {Next}/{Total}",
-                    ctx.Aircraft.Callsign,
-                    seg.ToNodeId,
-                    route.CurrentSegmentIndex,
-                    route.Segments.Count
-                );
+                Log.TaxiPullUpHandOffAlready(ctx.Aircraft.Callsign, seg.ToNodeId, route.CurrentSegmentIndex, route.Segments.Count);
             }
         }
     }
@@ -877,15 +808,7 @@ public sealed class TaxiingPhase : Phase
         if (RunwayOccupancy.AirportRunways(layout.AirportId).FirstOrDefault(r => r.Id.Overlaps(runwayId)) is not { } runway)
         {
             // Static, so it cannot reach a phase instance to log this once: every miss is logged at Debug.
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] no navdata runway for the bar #{NodeId} at {Airport} ({RunwayId}); its nose depth past the marking is not read",
-                    bar.Id,
-                    layout.AirportId,
-                    runwayId
-                );
-            }
+            Log.TaxiNoNavdataRunwayForThe(bar.Id, layout.AirportId, runwayId);
 
             return null;
         }
@@ -1105,23 +1028,14 @@ public sealed class TaxiingPhase : Phase
             ?? (string.IsNullOrWhiteSpace(bar.TargetName) ? (HoldShortTarget?)null : new HoldShortTarget(bar.TargetName.Trim(), null, false));
         if (target is not { } named)
         {
-            Log.LogWarning(
-                "[Taxi] {Callsign}: no nameable target for hold short {Target}; unable call not made",
-                ctx.Aircraft.Callsign,
-                bar.TargetName
-            );
+            Log.TaxiNoNameableTargetForHold(ctx.Aircraft.Callsign, bar.TargetName);
             return;
         }
 
         bar.Unable = true;
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Taxi] {Callsign}: hold short of {Target} is inside the firm stopping distance at {Gs:F1} kt as the crossing hands over — unable",
-                ctx.Aircraft.Callsign,
-                bar.TargetName,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.TaxiHoldShortOfIsInside(ctx.Aircraft.Callsign, bar.TargetName, ctx.Aircraft.GroundSpeed);
         }
         PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
@@ -1230,12 +1144,7 @@ public sealed class TaxiingPhase : Phase
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[Taxi] {Callsign}: hold short of {Target} flagged unable is makeable now at {Gs:F1}kt — keeping its painted stop",
-                    ctx.Aircraft.Callsign,
-                    unmakeable.Bar.TargetName,
-                    ctx.Aircraft.GroundSpeed
-                );
+                Log.TaxiHoldShortOfFlaggedUnable(ctx.Aircraft.Callsign, unmakeable.Bar.TargetName, ctx.Aircraft.GroundSpeed);
             }
             unmakeable.Bar.Unable = false;
             return false;
@@ -1284,16 +1193,7 @@ public sealed class TaxiingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Taxi] {Callsign}: hold short of {Target} at {Gs:F1}kt — its set-back stop {ToStop:F1}ft ahead lies inside the {Flown:F1}ft "
-                    + "flown stop, the wingtip envelope {ToEnvelope:F1}ft ahead does not; moving the stop to the firm-rate stop",
-                ctx.Aircraft.Callsign,
-                bar.TargetName,
-                ctx.Aircraft.GroundSpeed,
-                reach.ToStopFt,
-                reach.FlownStopFt,
-                toEnvelopeFt
-            );
+            Log.TaxiHoldShortOfAtKt(ctx.Aircraft.Callsign, bar.TargetName, ctx.Aircraft.GroundSpeed, reach.ToStopFt, reach.FlownStopFt, toEnvelopeFt);
         }
         MoveBarToBrakingDistance(ctx, layout, route, new BarAhead(barSegmentIndex, bar), toEnvelopeFt);
         bar.StopMoved = true;
@@ -1480,15 +1380,7 @@ public sealed class TaxiingPhase : Phase
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[Taxi] {Callsign}: hold short of {Target} unmakeable or window at {Gs:F1}kt — its painted stop {Painted:F1}ft "
-                        + "ahead lies past the {Flown:F1}ft flown stop, so it is kept",
-                    ctx.Aircraft.Callsign,
-                    bar.TargetName,
-                    ctx.Aircraft.GroundSpeed,
-                    paintedFt,
-                    brakingFt
-                );
+                Log.TaxiHoldShortOfUnmakeableOr(ctx.Aircraft.Callsign, bar.TargetName, ctx.Aircraft.GroundSpeed, paintedFt, brakingFt);
             }
             return;
         }
@@ -1501,9 +1393,7 @@ public sealed class TaxiingPhase : Phase
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[Taxi] {Callsign}: hold short of {Target} unmakeable or window at {Gs:F1}kt — stopping {Ahead:F0}ft ahead, "
-                    + "{ToNode:F0}ft short of node {NodeId}",
+            Log.TaxiHoldShortOfUnmakeableOr2(
                 ctx.Aircraft.Callsign,
                 bar.TargetName,
                 ctx.Aircraft.GroundSpeed,
@@ -1521,11 +1411,7 @@ public sealed class TaxiingPhase : Phase
     {
         if (route.CurrentSegment is null)
         {
-            Log.LogWarning(
-                "[Taxi] {Callsign}: SetupCurrentSegment — no current segment (index={Idx})",
-                ctx.Aircraft.Callsign,
-                route.CurrentSegmentIndex
-            );
+            Log.TaxiSetupCurrentSegmentNoCurrentSegmentIndex(ctx.Aircraft.Callsign, route.CurrentSegmentIndex);
             return;
         }
 
@@ -1862,9 +1748,7 @@ public sealed class TaxiingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: holding short of {Target} at its set-back stop, segment {SegIdx}, "
-                    + "{Segs} segment(s) short of node {NodeId} (reason {Reason})",
+            Log.TaxiHoldingShortOfAtIts(
                 ctx.Aircraft.Callsign,
                 bar.TargetName,
                 route.CurrentSegmentIndex,
@@ -2074,14 +1958,7 @@ public sealed class TaxiingPhase : Phase
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: firm braking at {Rate:F1}kt/s for bar {NodeId}, {Gs:F2}kt with {ToStopFt:F1}ft to its stop",
-                    ctx.Aircraft.Callsign,
-                    firmRate,
-                    bar.NodeId,
-                    ctx.Aircraft.GroundSpeed,
-                    toStopFt
-                );
+                Log.TaxiFirmBrakingAtKtS(ctx.Aircraft.Callsign, firmRate, bar.NodeId, ctx.Aircraft.GroundSpeed, toStopFt);
             }
         }
 
@@ -2343,15 +2220,7 @@ public sealed class TaxiingPhase : Phase
             && (!startBar.IsCleared || NeedsRunwayCrossing(startBar, layout))
         )
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] route starts at hold-short node {NodeId} ({Target}, cleared={Cleared})",
-                    startBar.NodeId,
-                    startBar.TargetName,
-                    startBar.IsCleared
-                );
-            }
+            Log.TaxiRouteStartsAtHoldShort(startBar.NodeId, startBar.TargetName, startBar.IsCleared);
             return (startBar, -1);
         }
 
@@ -2509,15 +2378,7 @@ public sealed class TaxiingPhase : Phase
 
         if ((ctx.Aircraft.IndicatedAirspeed > 0) && (toStopFt <= (GroundStopBraking.MaxEffortBrakingTravelThisTickFt(ctx) + SetBackStopTakeFt)))
         {
-            Log.LogWarning(
-                "[Taxi] {Callsign}: stopped dead short of {Target} at node {NodeId}, nose {ToStop:F1} ft from the holding position marking "
-                    + "at {Speed:F1} kt: no brake rate made the line",
-                ctx.Aircraft.Callsign,
-                bar.TargetName,
-                bar.NodeId,
-                toStopFt,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.TaxiStoppedDeadShortOfAt(ctx.Aircraft.Callsign, bar.TargetName, bar.NodeId, toStopFt, ctx.Aircraft.GroundSpeed);
             ctx.Aircraft.IndicatedAirspeed = 0;
         }
     }
@@ -2527,25 +2388,14 @@ public sealed class TaxiingPhase : Phase
     /// <paramref name="bar"/> while it is still braking.
     /// </summary>
     private static void WarnNosePastHoldLineBraking(PhaseContext ctx, HoldShortPoint bar, double pastFt) =>
-        Log.LogWarning(
-            "[Taxi] {Callsign}: nose {PastFt:F0} ft past the hold line for {Target}, braking from {Speed:F1} kt",
-            ctx.Aircraft.Callsign,
-            pastFt,
-            bar.TargetName,
-            ctx.Aircraft.GroundSpeed
-        );
+        Log.TaxiNoseFtPastTheHold(ctx.Aircraft.Callsign, pastFt, bar.TargetName, ctx.Aircraft.GroundSpeed);
 
     /// <summary>
     /// Warns that the aircraft's nose is <paramref name="pastFt"/> past the holding position marking of the uncleared runway bar
     /// <paramref name="bar"/> with the aircraft standing still.
     /// </summary>
     private static void WarnNosePastHoldLineStationary(PhaseContext ctx, HoldShortPoint bar, double pastFt) =>
-        Log.LogWarning(
-            "[Taxi] {Callsign}: nose {PastFt:F0} ft past the hold line for {Target}, stationary",
-            ctx.Aircraft.Callsign,
-            pastFt,
-            bar.TargetName
-        );
+        Log.TaxiNoseFtPastTheHold2(ctx.Aircraft.Callsign, pastFt, bar.TargetName);
 
     /// <summary>
     /// Brakes an aircraft whose nose is over the marking of the uncleared runway bar its route starts on at the firm rate
@@ -2581,27 +2431,13 @@ public sealed class TaxiingPhase : Phase
 
         if (ElapsedSeconds <= (ctx.DeltaSeconds + FirstTickSlackSeconds))
         {
-            Log.LogWarning(
-                "[Taxi] {Callsign}: route starts on the uncleared hold-short of {Target} at node {NodeId} with the nose already past its "
-                    + "marking at {Speed:F1} kt: stopping at the firm rate",
-                ctx.Aircraft.Callsign,
-                startBar.TargetName,
-                startBar.NodeId,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.TaxiRouteStartsOnTheUncleared(ctx.Aircraft.Callsign, startBar.TargetName, startBar.NodeId, ctx.Aircraft.GroundSpeed);
             return;
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: nose over the marking of the start-node bar of {Target} at node {NodeId} at {Speed:F1} kt: "
-                    + "stopping at the firm rate",
-                ctx.Aircraft.Callsign,
-                startBar.TargetName,
-                startBar.NodeId,
-                ctx.Aircraft.GroundSpeed
-            );
+            Log.TaxiNoseOverTheMarkingOf(ctx.Aircraft.Callsign, startBar.TargetName, startBar.NodeId, ctx.Aircraft.GroundSpeed);
         }
     }
 
@@ -2718,11 +2554,7 @@ public sealed class TaxiingPhase : Phase
         route.TurnAboutTargetNodeId = null;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: turned about and reached node {NodeId} on segment 0, turn about done",
-                ctx.Aircraft.Callsign,
-                first.FromNodeId
-            );
+            Log.TaxiTurnedAboutAndReachedNode(ctx.Aircraft.Callsign, first.FromNodeId);
         }
     }
 
@@ -2758,15 +2590,7 @@ public sealed class TaxiingPhase : Phase
             if (_loggedGiveWayTarget != yieldTarget)
             {
                 _loggedGiveWayTarget = yieldTarget;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[Taxi] {Callsign}: no give-way point for {Target} ({Reason}): stopping where it is",
-                        ctx.Aircraft.Callsign,
-                        yieldTarget,
-                        noStopReason
-                    );
-                }
+                Log.TaxiNoGiveWayPointFor(ctx.Aircraft.Callsign, yieldTarget, noStopReason);
             }
 
             return 0.0;
@@ -2781,9 +2605,7 @@ public sealed class TaxiingPhase : Phase
             _loggedGiveWayTarget = yieldTarget;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: giving way to {Target} at node {NodeId}, {ToStop:F1} ft from its stop (the give-way point clear of "
-                        + "its track {GiveWay:F1} ft, the next node a held arrival stops at {NodeStop:F1} ft), {Speed:F1} kt, {Braking} braking",
+                Log.TaxiGivingWayToAtNode(
                     ctx.Aircraft.Callsign,
                     yieldTarget,
                     stop.NodeId,
@@ -2836,15 +2658,7 @@ public sealed class TaxiingPhase : Phase
             PilotReportRouting.From(ctx),
             PilotResponder.BuildHoldingForStoppedTraffic(ctx.Aircraft, target.Callsign)
         );
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: giving way to {Target}, stopped {Seconds:F0} s: asking for instructions",
-                ctx.Aircraft.Callsign,
-                target.Callsign,
-                target.Ground.StationarySeconds
-            );
-        }
+        Log.TaxiGivingWayToStoppedS(ctx.Aircraft.Callsign, target.Callsign, target.Ground.StationarySeconds);
     }
 
     /// <summary>
@@ -2901,8 +2715,7 @@ public sealed class TaxiingPhase : Phase
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: arrived at node {NodeId} (seg {SegIdx}/{SegCount}) gs={Gs:F2}",
+            Log.TaxiArrivedAtNodeSegGs(
                 ctx.Aircraft.Callsign,
                 _nav.TargetNodeId,
                 route.CurrentSegmentIndex,
@@ -2932,21 +2745,13 @@ public sealed class TaxiingPhase : Phase
             {
                 ctx.Aircraft.IndicatedAirspeed = 0;
                 ctx.Targets.TargetSpeed = 0;
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[Taxi] {Callsign}: hold-short node {NodeId} occupied by another aircraft, waiting",
-                        ctx.Aircraft.Callsign,
-                        _nav.TargetNodeId
-                    );
-                }
+                Log.TaxiHoldShortNodeOccupiedBy(ctx.Aircraft.Callsign, _nav.TargetNodeId);
                 return false;
             }
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: hold short at node {NodeId} (target {Target}, reason {Reason}) gsAtArrival={Gs:F2}",
+                Log.TaxiHoldShortAtNodeTarget(
                     ctx.Aircraft.Callsign,
                     _nav.TargetNodeId,
                     holdShort.TargetName,
@@ -3001,20 +2806,16 @@ public sealed class TaxiingPhase : Phase
         {
             route.CurrentSegmentIndex = route.Segments.Count;
         }
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: advance segment {Prev}→{Next}/{Total} pos=({Lat:F6},{Lon:F6}) hdg={Hdg:F1} ias={Ias:F1}",
-                ctx.Aircraft.Callsign,
-                prevIdx,
-                route.CurrentSegmentIndex,
-                route.Segments.Count,
-                ctx.Aircraft.Position.Lat,
-                ctx.Aircraft.Position.Lon,
-                ctx.Aircraft.TrueHeading.Degrees,
-                ctx.Aircraft.IndicatedAirspeed
-            );
-        }
+        Log.TaxiAdvanceSegmentPosHdgIas(
+            ctx.Aircraft.Callsign,
+            prevIdx,
+            route.CurrentSegmentIndex,
+            route.Segments.Count,
+            ctx.Aircraft.Position.Lat,
+            ctx.Aircraft.Position.Lon,
+            ctx.Aircraft.TrueHeading.Degrees,
+            ctx.Aircraft.IndicatedAirspeed
+        );
 
         if (route.IsComplete)
         {
@@ -3036,10 +2837,7 @@ public sealed class TaxiingPhase : Phase
     /// </summary>
     private static bool CompleteRoute(PhaseContext ctx, TaxiRoute route)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Taxi] {Callsign}: route complete after {SegCount} segments", ctx.Aircraft.Callsign, route.Segments.Count);
-        }
+        Log.TaxiRouteCompleteAfterSegments(ctx.Aircraft.Callsign, route.Segments.Count);
 
         PhaseList? phases = ctx.Aircraft.Phases;
         if (
@@ -3135,23 +2933,11 @@ public sealed class TaxiingPhase : Phase
         }
         else
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: {Stand} in {Area} freed, but the taxi to it was refused: {Reason}",
-                    aircraft.Callsign,
-                    stand,
-                    area,
-                    result.Message
-                );
-            }
+            Log.TaxiInFreedButTheTaxi(aircraft.Callsign, stand, area, result.Message);
             return false;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Taxi] {Callsign}: {Stand} in {Area} freed during the taxi; continuing to it", aircraft.Callsign, stand, area);
-        }
+        Log.TaxiInFreedDuringTheTaxi(aircraft.Callsign, stand, area);
         return true;
     }
 
@@ -3164,10 +2950,7 @@ public sealed class TaxiingPhase : Phase
     {
         string? lastName = (route.Segments.Count > 0) ? route.Segments[^1].TaxiwayName : null;
         string? lane = ReportableLane(lastName) ?? ReportableLane(ctx.Aircraft.Ground.CurrentTaxiway);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Taxi] {Callsign}: holding on {Lane} at the {Area} ramp, no stand free — reporting", ctx.Aircraft.Callsign, lane, area);
-        }
+        Log.TaxiHoldingOnAtTheRamp(ctx.Aircraft.Callsign, lane, area);
         PilotResponder.RouteByTunedPosition(
             ctx.Aircraft,
             PilotReportRouting.From(ctx),
@@ -3205,20 +2988,11 @@ public sealed class TaxiingPhase : Phase
         PhaseList? phases = ctx.Aircraft.Phases;
         if ((phases is not null) && (phases.Phases.Count > phases.CurrentIndex + 1))
         {
-            Log.LogWarning(
-                "[Taxi] {Callsign}: taxi route lost (it could not be rebuilt on restore); stopped{Where}, {NextPhase} next",
-                ctx.Aircraft.Callsign,
-                where,
-                phases.Phases[phases.CurrentIndex + 1].Name
-            );
+            Log.TaxiTaxiRouteLostItCould(ctx.Aircraft.Callsign, where, phases.Phases[phases.CurrentIndex + 1].Name);
             return true;
         }
 
-        Log.LogWarning(
-            "[Taxi] {Callsign}: taxi route lost (it could not be rebuilt on restore); holding in position{Where}",
-            ctx.Aircraft.Callsign,
-            where
-        );
+        Log.TaxiTaxiRouteLostItCould2(ctx.Aircraft.Callsign, where);
         phases?.InsertAfterCurrent(new HoldingInPositionPhase());
         return true;
     }
@@ -3293,9 +3067,7 @@ public sealed class TaxiingPhase : Phase
             TaxiRouteSegment lastLeg = route.Segments[^1];
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: nose-at-spot stop at {Spot} — centroid {Along:F0}ft along the route from spot node "
-                        + "({Dist:F0}ft straight, half-length {Half:F0}ft), hdg {Hdg:F0} against last leg {Leg} bearing {LegBrg:F0}",
+                Log.TaxiNoseAtSpotStopAt(
                     ctx.Aircraft.Callsign,
                     route.DestinationSpot,
                     alongToSpotFt,
@@ -3446,16 +3218,7 @@ public sealed class TaxiingPhase : Phase
     /// <summary>Stop on <paramref name="holdShort"/> (a bar no segment leads to) and queue the hold + resume phases.</summary>
     private static void TakeHoldShort(PhaseContext ctx, TaxiRoute route, HoldShortPoint holdShort)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: holding short at route start node {NodeId} (target {Target}, reason {Reason})",
-                ctx.Aircraft.Callsign,
-                holdShort.NodeId,
-                holdShort.TargetName,
-                holdShort.Reason
-            );
-        }
+        Log.TaxiHoldingShortAtRouteStart(ctx.Aircraft.Callsign, holdShort.NodeId, holdShort.TargetName, holdShort.Reason);
 
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Targets.TargetSpeed = 0;
@@ -3766,8 +3529,7 @@ public sealed class TaxiingPhase : Phase
             double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(_nav.TargetLat, _nav.TargetLon));
             if (Log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace(
-                    "[Taxi] {Callsign}: seg {SegIdx}/{SegCount} on {Taxiway}, target node {NodeId}, dist={Dist:F4}nm, gs={Gs:F1}kts, hdg={Hdg:F0}",
+                Log.TaxiSegOnTargetNodeDist(
                     ctx.Aircraft.Callsign,
                     route.CurrentSegmentIndex,
                     route.Segments.Count,
@@ -3891,14 +3653,6 @@ public sealed class TaxiingPhase : Phase
         }
 
         phases.DepartureClearance = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[Taxi] {Callsign}: departure clearance {Type} applied at route end (rolling={Rolling})",
-                ctx.Aircraft.Callsign,
-                dep.Type,
-                rolling
-            );
-        }
+        Log.TaxiDepartureClearanceAppliedAtRoute(ctx.Aircraft.Callsign, dep.Type, rolling);
     }
 }

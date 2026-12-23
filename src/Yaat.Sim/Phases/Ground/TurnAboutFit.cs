@@ -259,19 +259,11 @@ public static class TurnAboutFit
 
         if (string.IsNullOrWhiteSpace(record.Tdg))
         {
-            Log.LogWarning(
-                "{Type}: has no taxiway design group in the FAA aircraft characteristics database; " + "its turn-about fit is judged by category",
-                record.IcaoCode
-            );
+            Log.HasNoTaxiwayDesignGroupIn(record.IcaoCode);
             return;
         }
 
-        Log.LogWarning(
-            "{Type}: unrecognised taxiway design group '{Tdg}' in the FAA aircraft characteristics database; "
-                + "its turn-about fit is judged by category",
-            record.IcaoCode,
-            record.Tdg
-        );
+        Log.UnrecognisedTaxiwayDesignGroupInThe(record.IcaoCode, record.Tdg);
     }
 
     private static void WarnBrokenRow(FaaAircraftRecord record)
@@ -281,12 +273,7 @@ public static class TurnAboutFit
             return;
         }
 
-        Log.LogWarning(
-            "{Type}: wheelbase is at least {Ratio} of its length in the FAA aircraft characteristics database; "
-                + "its row is unusable and its turn-about fit is judged by category",
-            record.IcaoCode,
-            BrokenRowWheelbaseRatio
-        );
+        Log.WheelbaseIsAtLeastOfIts(record.IcaoCode, BrokenRowWheelbaseRatio);
     }
 }
 
@@ -295,3 +282,26 @@ public static class TurnAboutFit
 /// <param name="RadiusFt">The pivot radius (ft), turn centre to main-gear axle midpoint, its turn about is drawn on.</param>
 /// <param name="HalfWidthFt">The taxiway half-width (ft) its turn about's pavement checks are made against.</param>
 public readonly record struct TurnAboutFitResult(bool Fits, double RadiusFt, double HalfWidthFt);
+
+internal static partial class TurnAboutFitLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Type}: has no taxiway design group in the FAA aircraft characteristics database; " + "its turn-about fit is judged by category"
+    )]
+    internal static partial void HasNoTaxiwayDesignGroupIn(this ILogger logger, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Type}: unrecognised taxiway design group '{Tdg}' in the FAA aircraft characteristics database; "
+            + "its turn-about fit is judged by category"
+    )]
+    internal static partial void UnrecognisedTaxiwayDesignGroupInThe(this ILogger logger, string type, string tdg);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Type}: wheelbase is at least {Ratio} of its length in the FAA aircraft characteristics database; "
+            + "its row is unusable and its turn-about fit is judged by category"
+    )]
+    internal static partial void WheelbaseIsAtLeastOfIts(this ILogger logger, string type, double ratio);
+}

@@ -201,14 +201,7 @@ public static class PathPrimitiveBuilder
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[PathPrimitive] SlowTurnToPointDirected: no {Sense} tangent to ({TargetLat:F6},{TargetLon:F6}) at r={R:F0}ft from hdg {Hdg:F0}",
-                    rightTurn ? "right" : "left",
-                    targetLat,
-                    targetLon,
-                    radiusFt,
-                    fromHdgDeg
-                );
+                Log.PathPrimitiveSlowTurnToPointDirectedNoTangentToAt(rightTurn ? "right" : "left", targetLat, targetLon, radiusFt, fromHdgDeg);
             }
             return null;
         }
@@ -425,4 +418,20 @@ public static class PathPrimitiveBuilder
             MaxSpeedKts = maxSpeedKts,
         };
     }
+}
+
+internal static partial class PathPrimitiveBuilderLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[PathPrimitive] SlowTurnToPointDirected: no {Sense} tangent to ({TargetLat:F6},{TargetLon:F6}) at r={R:F0}ft from hdg {Hdg:F0}"
+    )]
+    internal static partial void PathPrimitiveSlowTurnToPointDirectedNoTangentToAt(
+        this ILogger logger,
+        string sense,
+        double targetLat,
+        double targetLon,
+        double r,
+        double hdg
+    );
 }

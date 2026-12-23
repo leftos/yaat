@@ -79,13 +79,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[HoldShort] {Callsign}: holding short of {Target}, nodeId={NodeId}, reason={Reason}",
-                ctx.Aircraft.Callsign,
-                _holdShort.TargetName ?? "unknown",
-                _holdShort.NodeId,
-                _holdShort.Reason
-            );
+            Log.HoldShortHoldingShortOfNodeIdReason(ctx.Aircraft.Callsign, _holdShort.TargetName ?? "unknown", _holdShort.NodeId, _holdShort.Reason);
         }
 
         _displayEnd = RunwayCrossingEnd.ActiveEndOf(ctx.Aircraft, _holdShort.TargetName, ctx.GroundLayout, ctx.ActiveRunways);
@@ -266,7 +260,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
 
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("[HoldShort] {Callsign}: cleared at {Target}", ctx.Aircraft.Callsign, _holdShort.TargetName ?? "unknown");
+                    Log.HoldShortClearedAt(ctx.Aircraft.Callsign, _holdShort.TargetName ?? "unknown");
                 }
 
                 return true;
@@ -310,8 +304,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             _saidWaitForLead = false;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[HoldShort] {Callsign}: {State} at {Target}",
+                Log.HoldShortAt(
                     ctx.Aircraft.Callsign,
                     waiting
                         ? "released at the bar, holding for the follow's lead to be ahead on the shared route"
@@ -667,4 +660,22 @@ public enum HoldShortArrival
     /// runway bar, the runway it is not clear of).
     /// </summary>
     BeyondAfterUnableCall,
+}
+
+internal static partial class HoldingShortPhaseLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShort] {Callsign}: holding short of {Target}, nodeId={NodeId}, reason={Reason}")]
+    internal static partial void HoldShortHoldingShortOfNodeIdReason(
+        this ILogger logger,
+        string callsign,
+        string target,
+        int nodeId,
+        HoldShortReason reason
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShort] {Callsign}: cleared at {Target}")]
+    internal static partial void HoldShortClearedAt(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShort] {Callsign}: {State} at {Target}")]
+    internal static partial void HoldShortAt(this ILogger logger, string callsign, string state, string target);
 }
