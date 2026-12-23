@@ -955,6 +955,9 @@ _Avoid_: window profile (its old name); Profile (a Radar display file)
 **Alert cones (Radar)**:
 The DB menu's ALERT CONES toggle (`.scope db alertcones`): whether an ATPA pair in the Warning or Alert state draws its cone on the Scope; on at open. The Monitor state has its own toggle, **Monitor cones**, and ATPA DIST gates only the in-trail distance text.
 
+**Altitude limits (ERAM)**:
+The two altitude blocks, one for targets and one for limited data blocks, outside which the Radar hides them (CRC's ALT LIM menu and `QD` entry). A full data block is never hidden by them.
+
 **Altitude-mismatch mark**:
 The `≠` cell after the altitude on an ERAM block's line 2 in Radar while the ERAM plan altitude and the filed altitude are both set and differ (never on a VFR or OTP plan); YAAT-only, CRC has no such marker. The dwelled block names the other side's altitude on an extra line (`TrackPresenter.EramAltitudeDiffers`).
 

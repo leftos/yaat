@@ -177,6 +177,20 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     public int? NexradLevels { get; init; }
 
     /// <summary>
+    /// ERAM's target altitude limits as CRC prints them (<c>ScopeViewModel.EramTargetAltitudeLimits</c>, <c>100B230</c>), or
+    /// null while at CRC's default <c>000B999</c>; a null value is left out of the file, and a file without one loads the default.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EramTargetAltitudeLimits { get; init; }
+
+    /// <summary>
+    /// ERAM's LDB altitude limits as CRC prints them (<c>ScopeViewModel.EramLdbAltitudeLimits</c>), or null while at CRC's
+    /// default <c>000B999</c>; a null value is left out of the file, and a file without one loads the default.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EramLdbAltitudeLimits { get; init; }
+
+    /// <summary>
     /// ERAM's FONT sizes (<c>ScopeViewModel.EramFontSizes</c>), or null while at CRC's defaults; a null value is left out of the
     /// file, and a file without one loads the defaults.
     /// </summary>

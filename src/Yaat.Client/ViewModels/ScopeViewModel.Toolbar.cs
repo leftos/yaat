@@ -43,8 +43,23 @@ public sealed partial class ScopeViewModel
     private EramFontSizes _eramFontSizes = Views.Scope.EramFontSizes.Default;
 
     /// <summary>
-    /// Whether a spinner on the Scope's STARS DCB holds the pointer, so Esc goes to the spinner to cancel it before the Scope
-    /// view's own Esc chain runs. Set by the bar as the latch begins and cleared as it is accepted or cancelled.
+    /// ERAM's target altitude limits (CRC's ALT LIM TARGETS, set by the menu and QD): a target outside them, with no full data
+    /// block or conflict, is not drawn. Opens at CRC's <c>000B999</c> and is kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private EramAltitudeLimits _eramTargetAltitudeLimits = EramAltitudeLimits.Default;
+
+    /// <summary>
+    /// ERAM's limited data block altitude limits (CRC's ALT LIM LDBS, set by the menu and QD): an LDB outside them is not drawn.
+    /// Opens at CRC's <c>000B999</c> and is kept in pref sets.
+    /// </summary>
+    [ObservableProperty]
+    private EramAltitudeLimits _eramLdbAltitudeLimits = EramAltitudeLimits.Default;
+
+    /// <summary>
+    /// Whether a spinner on the Scope's STARS DCB holds the pointer, or an ERAM ALT LIM input is being edited, so Esc goes to
+    /// the spinner or the edit to cancel it before the Scope view's own Esc chain runs. Set by the bar as the latch or edit
+    /// begins and cleared as it is accepted or cancelled.
     /// </summary>
     internal bool IsBarSpinnerLatched { get; set; }
 

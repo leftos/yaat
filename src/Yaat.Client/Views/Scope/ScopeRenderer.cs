@@ -168,6 +168,12 @@ public sealed record ScopeFrameInput(
     ScopeTextMetrics? EramRdbMetrics = null
 )
 {
+    /// <summary>ERAM's target altitude limits (CRC's ALT LIM TARGETS) the frame filters ERAM targets by.</summary>
+    public EramAltitudeLimits EramTargetAltitudeLimits { get; init; } = EramAltitudeLimits.Default;
+
+    /// <summary>ERAM's limited data block altitude limits (CRC's ALT LIM LDBS) the frame filters ERAM LDBs by.</summary>
+    public EramAltitudeLimits EramLdbAltitudeLimits { get; init; } = EramAltitudeLimits.Default;
+
     /// <summary>
     /// The text metrics a track resolved to <paramref name="templateId"/> lays out its block at <paramref name="level"/> with:
     /// for an ERAM-template track its FONT kind's (<see cref="EramFontSizes.KindOf"/>), <see cref="EramMetrics"/> for an FDB and
@@ -278,6 +284,18 @@ public sealed record ScopeTrack(
     /// Whether the track is a live-traffic shadow — a target the sim does not own — whose symbol outline draws dashed.
     /// </summary>
     public bool IsShadow { get; init; }
+
+    /// <summary>
+    /// Whether ERAM's target altitude limits hide the track's target (<see cref="EramAltitudeFilter.ShowsTarget"/>): its glyph is
+    /// not drawn and no hit finds it, and it carries no history, vector, rings, intent path, queue badge or check-in tag.
+    /// </summary>
+    public bool TargetHidden { get; init; }
+
+    /// <summary>
+    /// Whether ERAM's LDB altitude limits hide the track's limited data block (<see cref="EramAltitudeFilter.ShowsLdb"/>): it
+    /// lays out no block, as a hidden block does, and joins no deconfliction.
+    /// </summary>
+    public bool LdbHidden { get; init; }
 
     /// <summary>
     /// The track's range data block (<see cref="ScopeCrrReadout"/>), or null when its block is no FDB-level ERAM block or its
@@ -587,7 +605,8 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         string templateId = ScopeOwnerKind.Resolve(input.TemplateId, ac, input.UnownedTemplateId);
         string symbolTemplateId = ScopeOwnerKind.Resolve(input.SymbolTemplateId, ac, input.UnownedTemplateId);
         AircraftModel? atpaLead = Peer(byCallsign, ac.AtpaLeadCallsign);
-        bool hidden = IsBlockHidden(input, ac, isSelected);
+        EramAltitudeVerdict altitudeLimits = EramAltitudeVerdictFor(ac, templateId, symbolTemplateId, input, conflicts);
+        bool hidden = (altitudeLimits.LdbHidden) || IsBlockHidden(input, ac, isSelected);
         bool locked = IsDwellLockedTrack(ac, templateId, input);
         bool dwelled = (IsHovered(ac, input) || locked) && !hidden;
         bool inEramConflict = conflicts.EramFlashing.Contains(ac.Callsign);
@@ -613,24 +632,16 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         (float sx, float sy) = input.Viewport.LatLonToScreen(ac.Position.Lat, ac.Position.Lon);
         var seed = new ScopeBlockSeed(input, ac, atOrigin, new SKPoint(sx, sy), hidden, templateId) { Level = presentation.Level };
         (ScopeBlockLayout placed, SKPoint offset) = PlaceBlock(seed);
-        if (!EramDwellLock.HasEramSector(input.Display.Viewer))
-        {
-            // With no viewer ERAM sector the VCI can never light, so its cell takes no hover.
-            placed = placed with
-            {
-                VciCell = null,
-            };
-        }
         var track = new ScopeTrack(
             ac,
             new SKPoint(sx, sy),
-            placed,
+            WithVciCellForViewer(placed, input.Display.Viewer),
             isSelected,
             presentation.BlockColor,
             ac.LiveTrafficStale,
             presentation.Tint,
             VectorEndFor(ac, input),
-            ScopeTrackLayers.HistoryDots(ac, input.HistoryCount, input.Viewport),
+            HistoryFor(ac, input, altitudeLimits),
             RingsFor(ac, input, AtpaConeLead(ac, input.Alerts, atpaLead), offset) with
             {
                 ConflictRing = ConflictRingFor(ac, symbolTemplateId, input, conflicts),
@@ -645,13 +656,70 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         {
             IsDwellLocked = locked,
             IsShadow = ac.IsLiveTraffic,
+            TargetHidden = altitudeLimits.TargetHidden,
+            LdbHidden = altitudeLimits.LdbHidden,
             BlockOffset = offset,
             CrrReadout =
                 (!hidden) && (CrrReadoutFor(ac, templateId, presentation.Level, input) is { } crr)
                     ? ScopeCrrReadout.Place(crr, new SKPoint(sx, sy), offset, input.RdbMetricsFor(templateId), input.RdbOffset)
                     : null,
         };
-        return WithEramLook(track, templateId, symbolTemplateId, input);
+        return WithEramLook(WithoutHiddenTarget(track), templateId, symbolTemplateId, input);
+    }
+
+    // With no viewer ERAM sector the VCI can never light, so its cell takes no hover.
+    private static ScopeBlockLayout WithVciCellForViewer(ScopeBlockLayout placed, ScopeViewer viewer) =>
+        EramDwellLock.HasEramSector(viewer) ? placed : placed with { VciCell = null };
+
+    // The track's history samples, none while ERAM's altitude limits hide its history.
+    private static IReadOnlyList<SKPoint>? HistoryFor(AircraftModel ac, ScopeFrameInput input, EramAltitudeVerdict altitudeLimits) =>
+        altitudeLimits.HistoryHidden ? null : ScopeTrackLayers.HistoryDots(ac, input.HistoryCount, input.Viewport);
+
+    // A target ERAM's altitude limits hide takes its vector, rings, conflict ring and pilot-lens layers with it.
+    private static ScopeTrack WithoutHiddenTarget(ScopeTrack track) =>
+        track.TargetHidden
+            ? track with
+            {
+                VectorEnd = null,
+                Rings = ScopeRingShapes.None,
+                IntentPath = null,
+                QueueBadge = null,
+                CheckInTag = null,
+            }
+            : track;
+
+    /// <summary>
+    /// What ERAM's altitude limits (<see cref="ScopeFrameInput.EramTargetAltitudeLimits"/>,
+    /// <see cref="ScopeFrameInput.EramLdbAltitudeLimits"/>) hide of <paramref name="ac"/> (<see cref="EramAltitudeFilter"/>):
+    /// nothing for the selected track or with no viewer. A track counts as having a full data block when it draws one at its
+    /// undwelled level, or a handoff or point-out coordinates it with the viewer; it is in conflict when its ERAM block flashes
+    /// or the viewer is shown its ERAM pair.
+    /// </summary>
+    private static EramAltitudeVerdict EramAltitudeVerdictFor(
+        AircraftModel ac,
+        string templateId,
+        string symbolTemplateId,
+        ScopeFrameInput input,
+        ScopeConflictSets conflicts
+    )
+    {
+        ScopeViewer viewer = input.Display.Viewer;
+        if (ReferenceEquals(ac, input.Selected) || (!EramColumn0.HasViewer(viewer)))
+        {
+            return default;
+        }
+
+        ScopeBlockLevel level = LevelFor(ac, templateId, input, dwelled: false, conflicts);
+        bool hasFdb = (level is not (ScopeBlockLevel.Limited or ScopeBlockLevel.Partial)) || EramAltitudeFilter.IsCoordinatedWithViewer(ac, viewer);
+        bool inConflict = conflicts.EramFlashing.Contains(ac.Callsign) || conflicts.EramRingNm.ContainsKey(ac.Callsign);
+        var subject = new EramFilterSubject(EramAltitudeInput.EramReportedAltitude(ac), hasFdb, inConflict);
+        return EramAltitudeFilter.Verdict(
+            subject,
+            symbolTemplateId == ScopeTemplates.EramId,
+            templateId == ScopeTemplates.EramId,
+            input.EramTargetAltitudeLimits,
+            input.EramLdbAltitudeLimits
+        );
     }
 
     /// <summary>
@@ -895,7 +963,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     private AircraftModel? SymbolAt(float x, float y)
     {
         var point = new SKPoint(x, y);
-        return Topmost(t => SKPoint.Distance(t.Symbol, point) <= DwellSymbolRadiusPx);
+        return Topmost(t => (!t.TargetHidden) && (SKPoint.Distance(t.Symbol, point) <= DwellSymbolRadiusPx));
     }
 
     private AircraftModel? QueueBadgeAt(float x, float y) => Topmost(t => (t.QueueBadge is { } badge) && QueueHoverBox(badge.Rect).Contains(x, y));
@@ -1002,7 +1070,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     {
         AircraftModel? nearest = null;
         float best = TargetHitRadiusPx;
-        foreach (ScopeTrack track in Tracks)
+        foreach (ScopeTrack track in Tracks.Where(t => !t.TargetHidden))
         {
             float dist = SKPoint.Distance(track.Symbol, new SKPoint(x, y));
             if (dist < best)
@@ -1919,21 +1987,29 @@ public sealed partial class ScopeRenderer : IDisposable
     // A live-traffic shadow's symbol draws dashed; every other track's draws solid.
     private SKPaint SymbolPaintFor(ScopeTrack track) => track.IsShadow ? _shadowSymbolPaint : _symbolPaint;
 
+    // The track's symbol: the ERAM glyphs in the ERAM look, else the round symbol.
+    private void DrawSymbol(SKCanvas canvas, ScopeTrack track, ScopePalette palette, ScopeBrightness brightness)
+    {
+        if (track.EramSymbolLook)
+        {
+            DrawEramSymbols(canvas, track, palette, brightness);
+            return;
+        }
+
+        SKPaint symbolPaint = SymbolPaintFor(track);
+        symbolPaint.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
+        canvas.DrawCircle(track.Symbol.X, track.Symbol.Y, SymbolRadius, symbolPaint);
+    }
+
     /// <summary>
     /// Draws <paramref name="track"/>: its symbol at TARGETS, its leader, dwell box and fields at their groups (see
     /// <see cref="FieldPercent"/>), each lifted by DWELL when the track is dwelled; the selection border never dims.
     /// </summary>
     private void DrawTrack(SKCanvas canvas, ScopeTrack track, SKFont font, ScopePalette palette, ScopeBrightness brightness)
     {
-        if (track.EramSymbolLook)
+        if (!track.TargetHidden)
         {
-            DrawEramSymbols(canvas, track, palette, brightness);
-        }
-        else
-        {
-            SKPaint symbolPaint = SymbolPaintFor(track);
-            symbolPaint.Color = ScopeBrightness.Apply(SymbolColorOf(track, palette), Lifted(track, brightness.Targets, brightness.Dwell));
-            canvas.DrawCircle(track.Symbol.X, track.Symbol.Y, SymbolRadius, symbolPaint);
+            DrawSymbol(canvas, track, palette, brightness);
         }
 
         if (track.IsSelected)

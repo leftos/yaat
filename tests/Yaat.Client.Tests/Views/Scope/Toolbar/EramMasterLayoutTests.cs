@@ -112,7 +112,6 @@ public class EramMasterLayoutTests
             EramButtonType.SdSettingMenu,
             EramButtonType.CursorMenu,
             EramButtonType.CategoryMenus,
-            EramButtonType.AltitudeLimitsMenu,
         ];
 
         EramButtonType[] unbuilt = [.. All().Where(type => !type.IsBuilt()).OrderBy(type => type)];

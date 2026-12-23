@@ -326,7 +326,6 @@ public class ScopeEntryClassifierTests
     {
         AssertReads(Read(entry, ScopeProfileKind.Eram), ScopeEntryKind.Eram, label);
         Assert.True(ScopeEntryClassifier.IsLocalEramEntry(entry));
-        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry(entry));
     }
 
     // Any other QB, bare or with a FLID, an equipment suffix or a voice type, stays the server's assign.
@@ -339,15 +338,17 @@ public class ScopeEntryClassifierTests
     {
         AssertReads(Read(entry, ScopeProfileKind.Eram), ScopeEntryKind.Eram, "ERAM QB");
         Assert.False(ScopeEntryClassifier.IsLocalEramEntry(entry));
-        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry(entry));
     }
 
-    // QD stays unsupported (YAAT-4058); WR no longer is.
-    [Fact]
-    public void Qd_IsStillUnsupported_AndWrIsNot()
+    // QD, CRC's altitude limit entry and an AR (YAAT-4058), is answered on the Scope: it reads as an ERAM entry Enter runs locally.
+    [Theory]
+    [InlineData("QD")]
+    [InlineData("QD 100B230")]
+    [InlineData("QD KOAK")]
+    public void Qd_ReadsAsEram_AndRunsOnTheScope(string entry)
     {
-        Assert.True(ScopeEntryClassifier.IsUnsupportedEramEntry("QD KOAK"));
-        Assert.False(ScopeEntryClassifier.IsUnsupportedEramEntry("WR KOAK"));
+        AssertReads(Read(entry, ScopeProfileKind.Eram), ScopeEntryKind.Eram, "ERAM QD");
+        Assert.True(ScopeEntryClassifier.IsLocalEramEntry(entry));
     }
 
     // The bare-FLID entries: a lone FLID, or a sector then a FLID (an implied handoff), reads as ERAM; a FLID then other words does not.

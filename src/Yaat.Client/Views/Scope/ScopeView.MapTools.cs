@@ -86,7 +86,7 @@ public partial class ScopeView
         vm.PropertyChanged += OnHoldKeysPropertyChanged;
         vm.Main.PropertyChanged += OnNexradMainPropertyChanged;
         SyncNexrad(vm);
-        Canvas.EramFontSizes = vm.EramFontSizes;
+        SyncEramFrameSettings(vm);
         Canvas.DeconflictMode = vm.DeconflictMode;
         SyncPanZoomLock(vm);
         SyncRangeRing(vm);
@@ -152,8 +152,10 @@ public partial class ScopeView
             case nameof(ScopeViewModel.NexradLevels):
                 SyncNexrad(vm);
                 break;
-            case nameof(ScopeViewModel.EramFontSizes):
-                Canvas.EramFontSizes = vm.EramFontSizes;
+            case nameof(ScopeViewModel.EramFontSizes)
+            or nameof(ScopeViewModel.EramTargetAltitudeLimits)
+            or nameof(ScopeViewModel.EramLdbAltitudeLimits):
+                SyncEramFrameSettings(vm);
                 break;
             case nameof(ScopeViewModel.IsPanZoomLocked):
                 SyncPanZoomLock(vm);
@@ -189,6 +191,14 @@ public partial class ScopeView
     {
         Canvas.Nexrad = vm.Main.Nexrad;
         Canvas.NexradLevels = vm.NexradLevels;
+    }
+
+    // ERAM's FONT sizes and altitude limits, which the frame lays out by.
+    private void SyncEramFrameSettings(ScopeViewModel vm)
+    {
+        Canvas.EramFontSizes = vm.EramFontSizes;
+        Canvas.EramTargetAltitudeLimits = vm.EramTargetAltitudeLimits;
+        Canvas.EramLdbAltitudeLimits = vm.EramLdbAltitudeLimits;
     }
 
     private void SyncPanZoomLock(ScopeViewModel vm) => Canvas.IsPanZoomEnabled = !vm.IsPanZoomLocked;

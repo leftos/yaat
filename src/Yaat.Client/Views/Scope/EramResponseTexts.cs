@@ -27,6 +27,9 @@ internal static class EramResponseTexts
     /// <summary>CRC's answer to a beacon code that is not four octal digits (InputManager's <c>BCN CODE FORMAT</c>).</summary>
     internal const string BcnCodeFormat = "BCN CODE FORMAT";
 
+    /// <summary>CRC's answer to a QD altitude limit whose low is not below its high (InputManager's <c>INVALID ALTITUDE LIMITS</c>).</summary>
+    internal const string InvalidAltitudeLimits = "INVALID ALTITUDE LIMITS";
+
     /// <summary>
     /// CRC's format refusal naming <paramref name="entry"/>'s first word (a leading <c>$</c> is the YAAT command marker, not
     /// part of the word): CRC's <c>&lt;field&gt; FORMAT</c> (<c>MsgCofieFormat</c>).

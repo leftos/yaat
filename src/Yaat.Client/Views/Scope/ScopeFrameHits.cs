@@ -25,14 +25,14 @@ public static class ScopeFrameHits
     }
 
     /// <summary>
-    /// Every aircraft whose symbol is within <see cref="ScopeFrame.TargetHitRadiusPx"/> of (<paramref name="x"/>,
-    /// <paramref name="y"/>), nearest first.
+    /// Every aircraft whose shown symbol is within <see cref="ScopeFrame.TargetHitRadiusPx"/> of (<paramref name="x"/>,
+    /// <paramref name="y"/>), nearest first; a target the ERAM altitude limits hide is skipped, as <see cref="ScopeFrame.TargetAt"/> skips it.
     /// </summary>
     public static IReadOnlyList<AircraftModel> TargetsNear(this ScopeFrame frame, float x, float y)
     {
         var point = new SKPoint(x, y);
         var hits = new List<(AircraftModel Aircraft, float Distance)>();
-        foreach (ScopeTrack track in frame.Tracks)
+        foreach (ScopeTrack track in frame.Tracks.Where(t => !t.TargetHidden))
         {
             float distance = SKPoint.Distance(track.Symbol, point);
             if (distance < ScopeFrame.TargetHitRadiusPx)

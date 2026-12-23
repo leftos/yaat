@@ -137,6 +137,7 @@ public class EramMenusTests
         EramButtonType.CheckListsMenu,
         EramButtonType.GeomapMenu,
         EramButtonType.RadarFilterMenu,
+        EramButtonType.AltitudeLimitsMenu,
         EramButtonType.PrefsetMenu,
         EramButtonType.HideToolbar,
         EramButtonType.ShowToolbar,

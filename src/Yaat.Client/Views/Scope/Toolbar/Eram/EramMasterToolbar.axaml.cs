@@ -36,6 +36,7 @@ public partial class EramMasterToolbar : UserControl
     private EramToolbarButton? _menuOwner;
     private EramToolbarButton? _submenuOwner;
     private Func<EramButtonType, IReadOnlyList<EramMenuButton>?> _menuSource = EramMenus.Fixed;
+    private bool _openIsPanel;
     private EramBrightness _brightness = EramBrightness.Default;
 
     /// <summary>The bar with its buttons in CRC's order.</summary>
@@ -95,6 +96,12 @@ public partial class EramMasterToolbar : UserControl
             RefreshMenu();
         }
     }
+
+    /// <summary>
+    /// The panel a button with no menu buttons hangs beside it instead (ALT LIM's), or null for a button with none. The toolbar
+    /// expands it as it does a menu, but leaves the other Master Toolbar buttons shown and the button out of BurntCoral.
+    /// </summary>
+    public Func<EramButtonType, Control?>? PanelSource { get; set; }
 
     /// <summary>
     /// The Master Toolbar menu button whose menu is open, drawn in CRC's BurntCoral with its menu expanded and every other
@@ -159,6 +166,7 @@ public partial class EramMasterToolbar : UserControl
     private EramToolbarButton? ExpandOpenMenus()
     {
         EramToolbarButton? owner = (_openMenu is { } menu) ? _buttons.Find(button => button.Type == menu) : null;
+        _openIsPanel = IsPanel(_openMenu);
         Expansion = (owner is not null) ? Expand(owner, Cells, isSecondRow: (Grid.GetRow(owner) > 0)) : null;
         EramToolbarButton? subOwner = (_openSubmenu is { } sub) ? _menuButtons.Find(button => button.Type == sub) : null;
         SubmenuExpansion = (subOwner?.Parent is Panel parent) ? Expand(subOwner, parent, isSecondRow: (subOwner.CellRow > 0)) : null;
@@ -180,12 +188,12 @@ public partial class EramMasterToolbar : UserControl
 
         foreach (EramToolbarButton button in AllButtons)
         {
-            button.IsOpenMenu = (button.Type == _openMenu) || (button.Type == _openSubmenu);
+            button.IsOpenMenu = ((button.Type == _openMenu) && (!_openIsPanel)) || (button.Type == _openSubmenu);
         }
 
         foreach (EramToolbarButton button in _buttons)
         {
-            button.IsSuppressed = (owner is not null) && (button != owner);
+            button.IsSuppressed = (owner is not null) && (!_openIsPanel) && (button != owner);
         }
     }
 
@@ -290,6 +298,9 @@ public partial class EramMasterToolbar : UserControl
 
     private void ClearExpansions()
     {
+        // A panel is kept by its owner across rebuilds, so it leaves its old expansion before it joins the next.
+        Expansion?.Child = null;
+        SubmenuExpansion?.Child = null;
         foreach ((Panel parent, Canvas anchor) in _anchors)
         {
             parent.Children.Remove(anchor);
@@ -314,15 +325,9 @@ public partial class EramMasterToolbar : UserControl
     /// </summary>
     private Border? Expand(EramToolbarButton owner, Panel parent, bool isSecondRow)
     {
-        if (_menuSource(owner.Type) is not { Count: > 0 } items)
+        if (ExpansionContent(owner.Type) is not { } content)
         {
             return null;
-        }
-
-        var columns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ExpansionGap };
-        foreach (IGrouping<int, EramMenuButton> column in items.GroupBy(item => item.Column))
-        {
-            columns.Children.Add(BuildColumn(column));
         }
 
         var expansion = new Border
@@ -330,9 +335,9 @@ public partial class EramMasterToolbar : UserControl
             Background = ToolbarFill(),
             BorderBrush = EramColors.Solid(EramColors.BurntCoral),
             BorderThickness = new Thickness(ExpansionOutline),
-            Child = columns,
+            Child = content.Control,
         };
-        bool rises = isSecondRow && items.Any(item => item.Row > 0);
+        bool rises = isSecondRow && content.HasSecondRow;
         Canvas.SetTop(expansion, -ExpansionOutline + (rises ? SecondRowRiseGap - (EramMasterLayout.BarHeight / 2) : 0));
         var anchor = new ExpansionAnchor(() => FitExpansions(Bounds.Width))
         {
@@ -355,6 +360,30 @@ public partial class EramMasterToolbar : UserControl
         }
 
         return expansion;
+    }
+
+    // Whether the open menu's button hangs a panel rather than menu buttons (ALT LIM's).
+    private bool IsPanel(EramButtonType? type) =>
+        (type is { } open) && (_menuSource(open) is not { Count: > 0 }) && (PanelSource?.Invoke(open) is not null);
+
+    /// <summary>
+    /// What <paramref name="type"/>'s expansion holds: its menu's buttons in columns, and whether any sits in a second row; else
+    /// its panel (<see cref="PanelSource"/>); null when it has neither.
+    /// </summary>
+    private (Control Control, bool HasSecondRow)? ExpansionContent(EramButtonType type)
+    {
+        if (_menuSource(type) is { Count: > 0 } items)
+        {
+            var columns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ExpansionGap };
+            foreach (IGrouping<int, EramMenuButton> column in items.GroupBy(item => item.Column))
+            {
+                columns.Children.Add(BuildColumn(column));
+            }
+
+            return (columns, items.Any(item => item.Row > 0));
+        }
+
+        return (PanelSource?.Invoke(type) is { } panel) ? (panel, false) : null;
     }
 
     /// <summary>

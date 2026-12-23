@@ -125,6 +125,8 @@ public sealed partial class ScopeViewModel
             EramBcgBrightness = CaptureEramBcgBrightness(),
             EramDisplayBrightness = EramBrightness.ToSaved(),
             NexradLevels = (NexradLevels == NexradPicture.DefaultLevels) ? null : NexradLevels,
+            EramTargetAltitudeLimits = SavedLimits(EramTargetAltitudeLimits),
+            EramLdbAltitudeLimits = SavedLimits(EramLdbAltitudeLimits),
             EramFontSizes = EramFontSizes.ToSaved(),
             EramWeatherReports = NullIfEmpty(EramWeatherReports),
             EramAltimeters = NullIfEmpty(EramAltimeters),
@@ -180,6 +182,8 @@ public sealed partial class ScopeViewModel
         ApplyEramBcgBrightness(set.Name, set.EramBcgBrightness);
         EramBrightness = EramBrightness.FromSaved(set.EramDisplayBrightness, set.Name);
         ApplyNexradLevels(set.NexradLevels ?? NexradPicture.DefaultLevels);
+        EramTargetAltitudeLimits = LoadedLimits(set.EramTargetAltitudeLimits, EramTargetAltitudeLimits, set.Name);
+        EramLdbAltitudeLimits = LoadedLimits(set.EramLdbAltitudeLimits, EramLdbAltitudeLimits, set.Name);
         EramFontSizes = Views.Scope.EramFontSizes.FromSaved(set.EramFontSizes, EramFontSizes, set.Name, Log);
         ApplyEramLists(set);
         return hold ? 0 : ApplySeededParts(set);
@@ -200,6 +204,27 @@ public sealed partial class ScopeViewModel
             NexradPicture.MaxLevels,
             NexradLevels
         );
+    }
+
+    // An ERAM altitude limit block as a pref set saves it: null at CRC's default 000B999, so the file leaves it out.
+    private static string? SavedLimits(EramAltitudeLimits limits) => (limits == EramAltitudeLimits.Default) ? null : limits.ToString();
+
+    // A saved ERAM altitude limit block: CRC's default when the set holds none, else the block the ALT LIM menu reads from it;
+    // one the menu would refuse keeps the current block, with a warning.
+    private static EramAltitudeLimits LoadedLimits(string? saved, EramAltitudeLimits current, string? setName)
+    {
+        if (saved is null)
+        {
+            return EramAltitudeLimits.Default;
+        }
+
+        if (EramAltitudeLimits.ParseMenu(saved) is { } limits)
+        {
+            return limits;
+        }
+
+        Log.LogWarning("Altitude limits {Value} in pref set {Set} are not ones the scope takes; keeping {Current}", saved, setName, current);
+        return current;
     }
 
     // One of ERAM's lists as a pref set saves it: null while empty, so the file leaves it out.

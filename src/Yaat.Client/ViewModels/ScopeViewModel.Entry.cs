@@ -1506,7 +1506,7 @@ public sealed partial class ScopeViewModel
         return run;
     }
 
-    // An ERAM entry the Scope answers itself (ScopeEntryClassifier.IsLocalEramEntry): MR, WR, AR, or a QB of codes only.
+    // An ERAM entry the Scope answers itself (ScopeEntryClassifier.IsLocalEramEntry): MR, WR, AR, QD, or a QB of codes only.
     private ScopeEntryResponse RunLocalEramEntry(string entry)
     {
         string[] words = entry.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -1514,6 +1514,7 @@ public sealed partial class ScopeViewModel
         {
             "WR" => RunWr(entry, words[1..]),
             "AR" => RunAr(entry, words[1..]),
+            "QD" => RunQd(entry, words[1..]),
             ScopeEntryClassifier.BeaconCodeVerb => RunQb(entry, words[1..]),
             "MR" => RunMr(entry),
             _ => throw new UnreachableException($"No local ERAM entry for the verb '{words[0]}'."),
@@ -1555,6 +1556,31 @@ public sealed partial class ScopeViewModel
 
         EramAltimeters = Toggled(EramAltimeters, MetarParser.ToIcao(parameters[0]));
         return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["ALTIMETER REQ"]);
+    }
+
+    // QD, CRC's altitude limit entry (InputManager.ProcessQD), answered here with nothing sent: three digits, B, three digits
+    // with the low below the high sets the target and LDB limits both, ACCEPT MODIFIED ALT LIMITS, else INVALID ALTITUDE LIMITS;
+    // any other argument is an AR (so QD 1B99 is a station). CRC's own refusals: MESSAGE TOO SHORT or TOO LONG.
+    private ScopeEntryResponse RunQd(string entry, string[] parameters)
+    {
+        if (ParameterCountError(parameters, 1, 1) is { } error)
+        {
+            return KeyError(error, entry);
+        }
+
+        if (!EramAltitudeLimits.IsQdShape(parameters[0]))
+        {
+            return RunAr(entry, parameters);
+        }
+
+        if (EramAltitudeLimits.ParseQd(parameters[0]) is not { } limits)
+        {
+            return KeyError(EramResponseTexts.InvalidAltitudeLimits, entry);
+        }
+
+        EramTargetAltitudeLimits = limits;
+        EramLdbAltitudeLimits = limits;
+        return new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, ["MODIFIED ALT LIMITS"]);
     }
 
     // QB of four-digit codes only, CRC's beacon code list update (InputManager.ProcessBeaconCodeSelectionListUpdate): the entry's
@@ -1637,12 +1663,6 @@ public sealed partial class ScopeViewModel
         if (ScopeEntryClassifier.IsLocalEramEntry(entry))
         {
             Answer(seq, RunLocalEramEntry(entry));
-            return;
-        }
-
-        if (ScopeEntryClassifier.IsUnsupportedEramEntry(entry))
-        {
-            Answer(seq, KeyError(EramResponseTexts.NotAdapted, entry));
             return;
         }
 

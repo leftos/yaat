@@ -18,8 +18,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// make CRC's command pending with its prompt: RR sets the range ring spacing (2, 5, 10 or 20), WX A and C turn the weather on
 /// and off, PREF loads a pref set by name, and what YAAT has no function for answers NOT SUPPORTED. Home and Ctrl+F6 type
 /// <c>.CONTACTME </c> and <c>.FP </c> on STARS and ERAM: .CONTACTME answers NOT SUPPORTED, .FP opens the flight plan editor.
-/// ERAM's Shift+F2 and Shift+F7 type QD and WR: QD answers NOT ADAPTED, WR runs CRC's weather request (YAAT-4056), and Ctrl+PgUp
-/// and Ctrl+PgDn move the caret to the previous and next field.
+/// ERAM's Shift+F2 and Shift+F7 type QD and WR: QD runs CRC's altitude limits or altimeter request (YAAT-4058), WR runs
+/// CRC's weather request (YAAT-4056), and Ctrl+PgUp and Ctrl+PgDn move the caret to the previous and next field.
 /// </summary>
 public class Yaat3814ScopeKeyParityTests : IDisposable
 {
@@ -354,21 +354,26 @@ public class Yaat3814ScopeKeyParityTests : IDisposable
         }
     }
 
-    /// <summary>ERAM's Shift+F2 types QD; YAAT has no QD, so Enter answers CRC's NOT ADAPTED and sends nothing.</summary>
+    /// <summary>
+    /// ERAM's Shift+F2 types QD, which Enter runs on the Scope (YAAT-4058): altitude limits set both blocks, and a station-shaped
+    /// argument such as UAL1 is CRC's altimeter request.
+    /// </summary>
     [AvaloniaTheory]
-    [InlineData(Key.F2, "QD ")]
-    public async Task OnEram_ShiftF2_TypesItsWord_AndEnterAnswersNotAdapted(Key key, string word)
+    [InlineData("100B230", "MODIFIED ALT LIMITS")]
+    [InlineData("UAL1", "ALTIMETER REQ")]
+    public async Task OnEram_ShiftF2_TypesQd_AndEnterRunsIt(string typed, string detail)
     {
         (_, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Eram);
         using (scope)
         {
-            Assert.True(scope.StartKeyEntry(key, KeyModifiers.Shift));
-            Assert.Equal(word, scope.EntryText);
-            Assert.True(scope.TypeEntryText("UAL1"));
+            Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.Shift));
+            Assert.Equal("QD ", scope.EntryText);
+            Assert.True(scope.TypeEntryText(typed));
 
             await EnterAsync(scope);
 
-            AssertError(scope, "NOT ADAPTED", word + "UAL1");
+            Assert.Equal(ScopeResponseKind.Accept, scope.EntryResponse?.Kind);
+            Assert.Equal([detail], scope.EntryResponse!.Detail);
         }
     }
 

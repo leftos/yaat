@@ -181,11 +181,14 @@ public sealed partial class ScopeCanvas
 
     private static bool IsBubbleActive(AircraftSpeechBubble? bubble, DateTime nowUtc) => (bubble is not null) && (bubble.ExpiresAt > nowUtc);
 
+    // The frame's tracks whose target is drawn: a target ERAM's altitude limits hide takes its bubbles with it.
+    private static List<ScopeTrack> ShownTargets(ScopeFrame frame) => [.. frame.Tracks.Where(t => !t.TargetHidden)];
+
     private IReadOnlyList<ScopeBubble> PlaceBubbles(ScopeFrame frame) =>
-        ScopeBubbles.Place(frame.Tracks, BubbleOptions(), DateTime.UtcNow, MeasureFont(DatablockFontSize()));
+        ScopeBubbles.Place(ShownTargets(frame), BubbleOptions(), DateTime.UtcNow, MeasureFont(DatablockFontSize()));
 
     private IReadOnlyList<ScopeReplayBubble> PlaceReplayBubbles(ScopeFrame frame) =>
-        ScopeReplayBubbles.Place(frame.Tracks, _replayBubbles, MeasureFont(DatablockFontSize()));
+        ScopeReplayBubbles.Place(ShownTargets(frame), _replayBubbles, MeasureFont(DatablockFontSize()));
 
     private void OnReplayBubblesChanged()
     {

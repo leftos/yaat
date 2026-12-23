@@ -47,7 +47,10 @@ public enum EramButtonType
     /// <summary>CRC's GeoMap menu, labelled GEOMAP until the active geomap's two lines replace it.</summary>
     GeomapMenu,
 
-    /// <summary>CRC's altitude limits menu; YAAT has no feature behind it yet.</summary>
+    /// <summary>
+    /// CRC's ALT LIM toggle, which hangs the altitude limits panel beside it (<see cref="EramAltitudeLimitsPanel"/>) and shows
+    /// the limits, or <c>XXXXXXX</c> while the target and LDB limits differ.
+    /// </summary>
     AltitudeLimitsMenu,
 
     /// <summary>CRC's RADAR FILTER menu.</summary>
@@ -917,6 +920,7 @@ public static class EramButtonTypeExtensions
             or EramButtonType.ViewsMenu
             or EramButtonType.GeomapMenu
             or EramButtonType.RadarFilterMenu
+            or EramButtonType.AltitudeLimitsMenu
             or EramButtonType.PrefsetMenu
             or EramButtonType.HideToolbar
             or EramButtonType.ShowToolbar => true,

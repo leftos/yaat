@@ -176,9 +176,15 @@ public sealed record EramAltitudeInput
             IsAbove = ac.IsAbove,
             IsVfr = ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase),
             IsVfrOnTop = ac.IsVfrOnTop,
-            ReportedAltitude = ReportsModeC(ac) ? (int)ac.Altitude / 100 : null,
+            ReportedAltitude = EramReportedAltitude(ac),
             ModeCPreviouslyReceived = ac.TransponderHasReportedModeC,
         };
+
+    /// <summary>
+    /// The altitude ERAM reads for <paramref name="ac"/>, in hundreds of feet (CRC's <c>AdjustedAltitude</c>), or null when it
+    /// reports no Mode C.
+    /// </summary>
+    internal static int? EramReportedAltitude(AircraftModel ac) => ReportsModeC(ac) ? (int)ac.Altitude / 100 : null;
 
     // CRC GetReportedAltitude: a coasting track (QT coast or lost coverage) reports no Mode C, nor does a transponder on standby or off.
     private static bool ReportsModeC(AircraftModel ac) =>

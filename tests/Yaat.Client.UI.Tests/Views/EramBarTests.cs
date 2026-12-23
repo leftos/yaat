@@ -1441,6 +1441,208 @@ public class EramBarTests : IDisposable
     private static bool InView(EramBar bar, Control control) =>
         (LeftIn(bar, control) >= 0) && ((LeftIn(bar, control) + control.Bounds.Width) <= bar.Bounds.Width);
 
+    // YAAT-4058: ALT LIM, CRC's altitude limits panel.
+
+    private static EramAltitudeLimitsPanel AltitudePanel(Opened scope) => Assert.IsType<EramAltitudeLimitsPanel>(scope.Toolbar.Expansion?.Child);
+
+    /// <summary>Presses and releases the centre of <paramref name="target"/>, a control of the open panel, with <paramref name="button"/>.</summary>
+    private static void ClickOn(Opened scope, Control target, MouseButton button = MouseButton.Left)
+    {
+        scope.Window.UpdateLayout();
+        Point? centre = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), scope.Window);
+        Assert.NotNull(centre);
+        scope.Window.MouseDown(centre.Value, button);
+        scope.Window.MouseUp(centre.Value, button);
+        Dispatcher.UIThread.RunJobs();
+        scope.Window.UpdateLayout();
+    }
+
+    /// <summary>Starts an edit of <paramref name="row"/>'s input, types <paramref name="text"/> and presses Enter.</summary>
+    private static void Enter(Opened scope, EramLimitRow row, string text)
+    {
+        ClickOn(scope, row.Input);
+        scope.Window.KeyTextInput(text);
+        Dispatcher.UIThread.RunJobs();
+        scope.Press(Key.Enter);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_OpensItsPanelBesideIt_LeavingTheOtherButtonsShown_AndASecondPressClosesIt()
+    {
+        await using Opened scope = await OpenAsync();
+
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+
+        EramAltitudeLimitsPanel panel = AltitudePanel(scope);
+        Assert.Equal(EramButtonType.AltitudeLimitsMenu, scope.Toolbar.OpenMenu);
+        Assert.True(scope.Toolbar.Find(EramButtonType.AltitudeLimitsMenu)!.IsOn);
+        Assert.All(scope.Toolbar.Buttons, button => Assert.False(button.IsSuppressed));
+        Assert.False(panel.IsSplit);
+        Assert.Equal(["ALTITUDE LIMITS"], panel.Rows.Select(row => row.LabelText));
+        Assert.Equal("000B999", panel.Rows[0].Input.Text);
+
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+
+        AssertAllMenusClosed(scope.Toolbar);
+        Assert.False(scope.Toolbar.Find(EramButtonType.AltitudeLimitsMenu)!.IsOn);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_ValueLine_ShowsTheLimits_OrXxxxxxxWhileTheyDiffer()
+    {
+        await using Opened scope = await OpenAsync();
+        Assert.Equal(("ALT LIM", "000B999"), LinesOf(scope, EramButtonType.AltitudeLimitsMenu));
+
+        scope.Scope.EramTargetAltitudeLimits = new EramAltitudeLimits(100, 230);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("ALT LIM", "XXXXXXX"), LinesOf(scope, EramButtonType.AltitudeLimitsMenu));
+
+        scope.Scope.EramLdbAltitudeLimits = new EramAltitudeLimits(100, 230);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("ALT LIM", "100B230"), LinesOf(scope, EramButtonType.AltitudeLimitsMenu));
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_EnterInTheCombinedInput_SetsBothBlocks()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+        EramLimitRow row = AltitudePanel(scope).Rows[0];
+
+        ClickOn(scope, row.Input);
+        Assert.True(row.Input.IsEditing);
+        Assert.Equal("", row.Input.Text);
+        scope.Window.KeyTextInput("100b230");
+        Dispatcher.UIThread.RunJobs();
+        scope.Press(Key.Enter);
+
+        Assert.Equal(new EramAltitudeLimits(100, 230), scope.Scope.EramTargetAltitudeLimits);
+        Assert.Equal(new EramAltitudeLimits(100, 230), scope.Scope.EramLdbAltitudeLimits);
+        Assert.False(row.Input.IsEditing);
+        Assert.Equal("100B230", row.Input.Text);
+        Assert.False(scope.Scope.IsBarSpinnerLatched);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_SplitRowsSetOneBlockEach_AndCombiningIsRefusedWhileTheyDiffer()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+        EramAltitudeLimitsPanel panel = AltitudePanel(scope);
+
+        ClickOn(scope, panel.Rows[0].Label);
+        Assert.True(panel.IsSplit);
+        Assert.Equal(["TARGETS", "LDBS"], panel.Rows.Select(row => row.LabelText));
+
+        Enter(scope, panel.Rows[1], "50B180");
+        Assert.Equal(EramAltitudeLimits.Default, scope.Scope.EramTargetAltitudeLimits);
+        Assert.Equal(new EramAltitudeLimits(50, 180), scope.Scope.EramLdbAltitudeLimits);
+        Assert.Equal("050B180", panel.Rows[1].Input.Text);
+
+        ClickOn(scope, panel.Rows[0].Label);
+        Assert.True(panel.IsSplit);
+
+        Enter(scope, panel.Rows[0], "50B180");
+        ClickOn(scope, panel.Rows[0].Label);
+        Assert.False(panel.IsSplit);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_OpeningWhileTheBlocksDiffer_OpensSplit()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Scope.EramTargetAltitudeLimits = new EramAltitudeLimits(100, 230);
+
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+
+        Assert.True(AltitudePanel(scope).IsSplit);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_ARefusedEntry_ShowsInvalid_AndKeepsTheEdit()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+        EramLimitRow row = AltitudePanel(scope).Rows[0];
+
+        Enter(scope, row, "230B100");
+
+        Assert.True(row.IsInvalidShown);
+        Assert.True(row.Input.IsEditing);
+        Assert.Equal("230B100", row.Input.Text);
+        Assert.Equal(EramAltitudeLimits.Default, scope.Scope.EramTargetAltitudeLimits);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_EscCancelsOnlyTheEdit_AndTheNextEscClosesThePanel()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.FocusCanvas();
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+        EramLimitRow row = AltitudePanel(scope).Rows[0];
+        ClickOn(scope, row.Input);
+        scope.Window.KeyTextInput("1");
+        Dispatcher.UIThread.RunJobs();
+
+        scope.Press(Key.Escape);
+
+        Assert.Equal(EramButtonType.AltitudeLimitsMenu, scope.Toolbar.OpenMenu);
+        Assert.False(row.Input.IsEditing);
+        Assert.Equal("000B999", row.Input.Text);
+        Assert.False(scope.Scope.IsBarSpinnerLatched);
+
+        scope.Press(Key.Escape);
+
+        AssertAllMenusClosed(scope.Toolbar);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_AMiddlePressOnTheOtherRowMidEdit_HoldsEscOnlyWhileARowEdits()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.FocusCanvas();
+        scope.Click(EramButtonType.AltitudeLimitsMenu);
+        EramAltitudeLimitsPanel panel = AltitudePanel(scope);
+        ClickOn(scope, panel.Rows[0].Label);
+        ClickOn(scope, panel.Rows[0].Input);
+        Assert.True(panel.Rows[0].Input.IsEditing);
+
+        ClickOn(scope, panel.Rows[1].Input, MouseButton.Middle);
+
+        bool editing = panel.Rows.Any(row => row.Input.IsEditing);
+        Assert.Equal(editing, scope.Scope.IsBarSpinnerLatched);
+        if (editing)
+        {
+            scope.Press(Key.Escape);
+        }
+
+        Assert.DoesNotContain(panel.Rows, row => row.Input.IsEditing);
+        Assert.False(scope.Scope.IsBarSpinnerLatched);
+        Assert.Equal(EramButtonType.AltitudeLimitsMenu, scope.Toolbar.OpenMenu);
+
+        scope.Press(Key.Escape);
+
+        AssertAllMenusClosed(scope.Toolbar);
+    }
+
+    [AvaloniaFact]
+    public async Task AltLim_APrefSetLoad_RestoresTheLimits()
+    {
+        await using Opened scope = await OpenOnSector44Async(ScopeStoreFixture.Store(_root));
+        scope.Scope.EramTargetAltitudeLimits = new EramAltitudeLimits(100, 230);
+        scope.Scope.EramLdbAltitudeLimits = new EramAltitudeLimits(100, 230);
+        scope.Main.RunScopeCommand(".scope pref saveas A");
+        scope.Scope.EramTargetAltitudeLimits = EramAltitudeLimits.Default;
+        scope.Scope.EramLdbAltitudeLimits = EramAltitudeLimits.Default;
+
+        scope.Main.RunScopeCommand(".scope pref load A");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new EramAltitudeLimits(100, 230), scope.Scope.EramTargetAltitudeLimits);
+        Assert.Equal(new EramAltitudeLimits(100, 230), scope.Scope.EramLdbAltitudeLimits);
+        Assert.Equal(("ALT LIM", "100B230"), LinesOf(scope, EramButtonType.AltitudeLimitsMenu));
+    }
+
     [Fact]
     public void EveryButton_HasAnAction_ExactlyWhenItIsBuilt() =>
         Assert.All(Enum.GetValues<EramButtonType>(), type => Assert.Equal(type.IsBuilt(), EramBar.HasAction(type)));

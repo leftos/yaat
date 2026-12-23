@@ -5396,6 +5396,56 @@ public class ScopeEntryTests
         }
     }
 
+    // YAAT-4058: QD, CRC's altitude limit entry (InputManager.ProcessQD), answered on the Scope with nothing sent: three digits,
+    // B, three digits with the low below the high sets both blocks; any other station-shaped argument is an AR.
+
+    [AvaloniaFact]
+    public async Task Qd_WithLimits_SetsBothBlocks_AndAnswersModifiedAltLimits()
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, "QD 100B230"), ScopeResponseKind.Accept, "ACCEPT", "QD 100B230", "MODIFIED ALT LIMITS");
+            Assert.Equal(new EramAltitudeLimits(100, 230), scope.EramTargetAltitudeLimits);
+            Assert.Equal(new EramAltitudeLimits(100, 230), scope.EramLdbAltitudeLimits);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("QD", "MESSAGE TOO SHORT")]
+    [InlineData("QD 100B230 200B300", "MESSAGE TOO LONG")]
+    [InlineData("QD 230B230", "INVALID ALTITUDE LIMITS")]
+    [InlineData("QD 230B100", "INVALID ALTITUDE LIMITS")]
+    [InlineData("QD 10B230", "10B230 FORMAT")]
+    public async Task Qd_Refusals_LeaveTheLimits_AndSendNothing(string entry, string answer)
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, entry), ScopeResponseKind.Error, answer, entry);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramTargetAltitudeLimits);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramLdbAltitudeLimits);
+            Assert.Empty(scope.EramAltimeters);
+            Assert.Empty(sent);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("QD OAK", "KOAK")]
+    [InlineData("QD 1B99", "1B99")]
+    public async Task Qd_WithAStation_TogglesTheAltimeterList(string entry, string station)
+    {
+        (_, ScopeViewModel scope, List<ScopeEramEntryDto> sent) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            AssertAnswer(await RunListEntryAsync(scope, entry), ScopeResponseKind.Accept, "ACCEPT", entry, "ALTIMETER REQ");
+            Assert.Equal([station], scope.EramAltimeters);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramTargetAltitudeLimits);
+            Assert.Empty(sent);
+        }
+    }
+
     [AvaloniaFact]
     public async Task QbCodes_UpdateTheBeaconCodeList_AndAnswerBcListUpdate()
     {
@@ -5472,6 +5522,34 @@ public class ScopeEntryTests
             Assert.Equal(["KOAK"], saved.EramWeatherReports);
             Assert.Equal(["KSFO"], saved.EramAltimeters);
             Assert.Equal(["1234"], saved.EramBeaconCodes);
+        }
+    }
+
+    // YAAT-4058: the ALT LIM blocks are saved with the pref set as CRC saves them with its display settings, left out at 000B999.
+    [AvaloniaFact]
+    public async Task TheAltitudeLimits_AreSavedWithThePrefSet_LeftOutAtDefault_AndRestoredOnLoad()
+    {
+        (_, ScopeViewModel scope, _) = await OpenEramListScopeAsync();
+        using (scope)
+        {
+            ScopePrefSet empty = scope.CapturePrefSet(null);
+            Assert.Null(empty.EramTargetAltitudeLimits);
+            Assert.Null(empty.EramLdbAltitudeLimits);
+
+            scope.EramTargetAltitudeLimits = new EramAltitudeLimits(100, 230);
+            scope.EramLdbAltitudeLimits = new EramAltitudeLimits(50, 180);
+            ScopePrefSet saved = scope.CapturePrefSet(null);
+            Assert.Equal("100B230", saved.EramTargetAltitudeLimits);
+            Assert.Equal("050B180", saved.EramLdbAltitudeLimits);
+
+            scope.ApplyPrefSet(empty);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramTargetAltitudeLimits);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramLdbAltitudeLimits);
+
+            // A block the file holds that the menu would refuse keeps the current one.
+            scope.ApplyPrefSet(saved with { EramLdbAltitudeLimits = "230B100" });
+            Assert.Equal(new EramAltitudeLimits(100, 230), scope.EramTargetAltitudeLimits);
+            Assert.Equal(EramAltitudeLimits.Default, scope.EramLdbAltitudeLimits);
         }
     }
 

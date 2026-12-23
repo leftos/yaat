@@ -22,6 +22,7 @@
 - The ERAM Radar's WR, AR and codes-only QB entries fill the WX REPORT, ALTIM SET and CODE views, as in CRC.
 - The ERAM Radar's FONT menu sets the FDB, LDB and RDB text sizes on their own, as CRC does, instead of stepping the STARS character size.
 - The ERAM Radar's CHECK LISTS menu opens the ARTCC's position relief and emergency check lists in a Check List view, as CRC does.
+- The ERAM Radar's ALT LIM menu and the QD entry set target and LDB altitude limits that hide targets and limited data blocks outside them, as CRC does.
 - The ERAM Radar's WX button opens CRC's Weather menu, whose NX LVL picks the NEXRAD levels drawn, instead of toggling the STARS weather lines.
 - A pushback tug turns through smooth arcs and stops exactly where its planned push ends, so a planned push no longer stalls short of a neighbour.
 

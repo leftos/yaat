@@ -278,6 +278,18 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         EramFontSizes.Default
     );
 
+    /// <summary>ERAM's target altitude limits (<c>ScopeViewModel.EramTargetAltitudeLimits</c>) the frame filters ERAM targets by.</summary>
+    public static readonly StyledProperty<EramAltitudeLimits> EramTargetAltitudeLimitsProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        EramAltitudeLimits
+    >(nameof(EramTargetAltitudeLimits), EramAltitudeLimits.Default);
+
+    /// <summary>ERAM's LDB altitude limits (<c>ScopeViewModel.EramLdbAltitudeLimits</c>) the frame filters ERAM LDBs by.</summary>
+    public static readonly StyledProperty<EramAltitudeLimits> EramLdbAltitudeLimitsProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        EramAltitudeLimits
+    >(nameof(EramLdbAltitudeLimits), EramAltitudeLimits.Default);
+
     /// <summary>Whether the distance measuring tool is armed (it is global: armed on one surface, armed on all).</summary>
     public static readonly StyledProperty<bool> IsMeasuringProperty = AvaloniaProperty.Register<ScopeCanvas, bool>(nameof(IsMeasuring));
 
@@ -612,6 +624,20 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         set => SetValue(EramFontSizesProperty, value);
     }
 
+    /// <summary>ERAM's target altitude limits the frame filters ERAM targets by.</summary>
+    public EramAltitudeLimits EramTargetAltitudeLimits
+    {
+        get => GetValue(EramTargetAltitudeLimitsProperty);
+        set => SetValue(EramTargetAltitudeLimitsProperty, value);
+    }
+
+    /// <summary>ERAM's LDB altitude limits the frame filters ERAM LDBs by.</summary>
+    public EramAltitudeLimits EramLdbAltitudeLimits
+    {
+        get => GetValue(EramLdbAltitudeLimitsProperty);
+        set => SetValue(EramLdbAltitudeLimitsProperty, value);
+    }
+
     /// <summary>Brightness category ("A" or "B") by video map id.</summary>
     public IReadOnlyDictionary<string, string> BrightnessLookup { get; set; } = new Dictionary<string, string>();
 
@@ -929,7 +955,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     /// <summary>
     /// The properties whose change drops the kept frame: the selection, the MVA tint, and every template and layer the frame
-    /// lays out (the vector, history, ring, PTL, pilot lens, CRR, RUNDOWN or top-down layer, its TDM-only maps among them).
+    /// lays out (the vector, history, ring, PTL, pilot lens, CRR, RUNDOWN or top-down layer, its TDM-only maps among them, and
+    /// ERAM's altitude limits).
     /// </summary>
     private static readonly HashSet<AvaloniaProperty> FrameInvalidatingProperties =
     [
@@ -958,6 +985,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         ShowTopDownProperty,
         TdmOnlyMapIdsProperty,
         EramFontSizesProperty,
+        EramTargetAltitudeLimitsProperty,
+        EramLdbAltitudeLimitsProperty,
     ];
 
     /// <summary>
@@ -1564,7 +1593,11 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     SymbolTemplateId: SymbolTemplateId ?? TemplateId,
                     EramLdbMetrics: EramTextMetrics(EramFontKind.Ldb),
                     EramRdbMetrics: EramTextMetrics(EramFontKind.Rdb)
-                ),
+                )
+                {
+                    EramTargetAltitudeLimits = EramTargetAltitudeLimits,
+                    EramLdbAltitudeLimits = EramLdbAltitudeLimits,
+                },
                 stepDeconfliction
             )
         );

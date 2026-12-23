@@ -35,11 +35,12 @@ public sealed class EramBar : UserControl
     private TopLevel? _escapeOn;
     private TopLevel? _altOn;
     private bool _altHeld;
+    private EramAltitudeLimitsPanel? _altitudeLimitsPanel;
 
     /// <summary>The bar, with no Scope until its DataContext is one.</summary>
     public EramBar()
     {
-        Toolbar = new EramMasterToolbar { MenuSource = MenuFor };
+        Toolbar = new EramMasterToolbar { MenuSource = MenuFor, PanelSource = PanelFor };
         Toolbar.Menu += OnMenu;
         Toolbar.Toggle += OnPress;
         Toolbar.Command += OnPress;
@@ -83,7 +84,7 @@ public sealed class EramBar : UserControl
         || (SpinnerOf(type) is not null)
         || (EramDisplayBcgOf(type) is not null)
         || (EramFontKindOf(type) is not null)
-        || (type == EramButtonType.NexradIntensity)
+        || (type is EramButtonType.NexradIntensity or EramButtonType.AltitudeLimitsMenu)
         || (PressIdOf(type) is not null);
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -98,6 +99,7 @@ public sealed class EramBar : UserControl
         }
 
         _viewModel = DataContext as ScopeViewModel;
+        _altitudeLimitsPanel = null;
         if (_viewModel is { } viewModel)
         {
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -428,8 +430,17 @@ public sealed class EramBar : UserControl
             return viewModel.EramFontSizes[kind].ToString(CultureInfo.InvariantCulture);
         }
 
+        if (type == EramButtonType.AltitudeLimitsMenu)
+        {
+            return AltitudeLimitsLabel(viewModel);
+        }
+
         return (type == EramButtonType.NexradIntensity) ? NexradLevelsLabel(viewModel.NexradLevels) : null;
     }
+
+    /// <summary>ALT LIM's value line, as CRC's: the limits, or <c>XXXXXXX</c> while the target and LDB limits differ.</summary>
+    private static string AltitudeLimitsLabel(ScopeViewModel viewModel) =>
+        (viewModel.EramTargetAltitudeLimits == viewModel.EramLdbAltitudeLimits) ? viewModel.EramTargetAltitudeLimits.ToString() : "XXXXXXX";
 
     /// <summary>
     /// NX LVL's label for <paramref name="levels"/>, as CRC's <c>GetNexradLevelsLabel</c>: the NEXRAD levels drawn, OFF for
@@ -595,7 +606,7 @@ public sealed class EramBar : UserControl
     // is open to take it, or the keyboard focus is outside the Scope (an Esc typed in the command box or a grid stays theirs).
     private void OnTopLevelKeyDown(object? sender, KeyEventArgs e)
     {
-        if ((e.Key != Key.Escape) || e.Handled || (Toolbar.OpenMenu is null) || !ScopeBarEscape.IsBarsEscape(this))
+        if ((e.Key != Key.Escape) || e.Handled || (Toolbar.OpenMenu is null) || IsEscapeHeld() || !ScopeBarEscape.IsBarsEscape(this))
         {
             return;
         }
@@ -604,6 +615,29 @@ public sealed class EramBar : UserControl
         Refresh();
         e.Handled = true;
     }
+
+    // An ALT LIM input mid-edit holds Esc, which cancels its edit only.
+    private bool IsEscapeHeld() => _viewModel is { IsBarSpinnerLatched: true };
+
+    /// <summary>
+    /// ALT LIM opens its panel beside it, or closes it when it is open, as a menu button does its menu; the panel opens split
+    /// when the target and LDB limits differ.
+    /// </summary>
+    private void ToggleAltitudeLimits()
+    {
+        bool opening = Toolbar.OpenMenu != EramButtonType.AltitudeLimitsMenu;
+        _altitudeLimitsPanel?.Open();
+        Toolbar.OpenMenu = opening ? EramButtonType.AltitudeLimitsMenu : null;
+        MirrorTray();
+        FollowEscape();
+        Refresh();
+    }
+
+    // ALT LIM's panel, kept for the Scope so an edit survives the toolbar rebuilding its expansion.
+    private EramAltitudeLimitsPanel? PanelFor(EramButtonType type) =>
+        ((type == EramButtonType.AltitudeLimitsMenu) && (_viewModel is { } viewModel))
+            ? (_altitudeLimitsPanel ??= new EramAltitudeLimitsPanel(viewModel))
+            : null;
 
     /// <summary>Closes the open submenu and the tray it stands for, or the open menu and its trays when no submenu is open.</summary>
     private void CloseInnermostMenu()
@@ -694,6 +728,12 @@ public sealed class EramBar : UserControl
     {
         if (_viewModel is not { } viewModel)
         {
+            return;
+        }
+
+        if (e.Type == EramButtonType.AltitudeLimitsMenu)
+        {
+            ToggleAltitudeLimits();
             return;
         }
 
@@ -827,6 +867,8 @@ public sealed class EramBar : UserControl
         }
 
         Toolbar.Brightness = viewModel.EramBrightness;
+        // ALT LIM is lit while its panel is open, as CRC's ToggleButton is while it expands.
+        Toolbar.Find(EramButtonType.AltitudeLimitsMenu)?.IsOn = Toolbar.OpenMenu == EramButtonType.AltitudeLimitsMenu;
         foreach (EramToolbarButton button in Toolbar.AllButtons)
         {
             if (GeoMapFilterOf(button.Type, viewModel) is { } filter)

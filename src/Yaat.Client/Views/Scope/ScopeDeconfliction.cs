@@ -104,14 +104,14 @@ public sealed class ScopeDeconfliction
     /// <summary>
     /// The engine's items for <paramref name="frame"/>'s blocks, laid out from <paramref name="input"/> as without
     /// deconfliction: each at its symbol and the offset it took, pinned when the instructor dragged it, placed first when
-    /// its track is selected; a hidden block is left out.
+    /// its track is selected; a hidden block, or an LDB ERAM's altitude limits hide, is left out.
     /// </summary>
     public static List<DatablockDeconfliction.Item> BuildItems(ScopeFrame frame, ScopeFrameInput input)
     {
         var items = new List<DatablockDeconfliction.Item>(frame.Tracks.Count);
         foreach (ScopeTrack track in frame.Tracks)
         {
-            if (!ScopeFrame.IsBlockHidden(input, track.Aircraft, track.IsSelected))
+            if ((!track.LdbHidden) && (!ScopeFrame.IsBlockHidden(input, track.Aircraft, track.IsSelected)))
             {
                 items.Add(ItemOf(track, input.ManualOffsets.ContainsKey(track.Aircraft.Callsign)));
             }

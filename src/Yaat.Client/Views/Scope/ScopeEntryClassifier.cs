@@ -160,34 +160,24 @@ internal static class ScopeEntryClassifier
         string upperVerb = verb.ToUpperInvariant();
         bool eram =
             EramEntryVerbs.All.Contains(upperVerb)
-            || UnsupportedEramVerbs.Contains(upperVerb)
             || LocalEramVerbs.Contains(upperVerb)
             || IsImpliedEramShape(trimmed, verb)
             || IsImpliedFlidEntry(trimmed);
         return eram ? ReadEram(trimmed, verb) : Nothing;
     }
 
-    // The ERAM verbs CRC's keys type that YAAT has no function for (IsUnsupportedEramEntry).
-    private static readonly string[] UnsupportedEramVerbs = ["QD"];
-
-    /// <summary>
-    /// Whether <paramref name="entry"/> is led by an ERAM verb CRC's keys type that YAAT has no function for (Shift+F2's QD): it
-    /// reads as an ERAM entry, which Enter answers NOT ADAPTED without sending.
-    /// </summary>
-    internal static bool IsUnsupportedEramEntry(string entry) => UnsupportedEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
-
     // The ERAM verbs the Scope answers itself, sending nothing (IsLocalEramEntry); kept out of EramEntryVerbs.All, which the
     // server dispatches.
-    private static readonly string[] LocalEramVerbs = ["MR", "WR", "AR"];
+    private static readonly string[] LocalEramVerbs = ["MR", "WR", "AR", "QD"];
 
     /// <summary>The ERAM verb that assigns a beacon code on the server, or updates the beacon code list when every argument is a code.</summary>
     internal const string BeaconCodeVerb = "QB";
 
     /// <summary>
     /// Whether <paramref name="entry"/> is led by an ERAM verb the Scope answers itself without sending (MR, CRC's GeoMap
-    /// request; WR and AR, its weather and altimeter requests), or is a QB whose every argument is four digits (CRC's beacon
-    /// code list update, InputManager.ProcessQB): it reads as an ERAM entry, which Enter runs on the Scope. Any other QB is
-    /// the server's assign.
+    /// request; WR and AR, its weather and altimeter requests; QD, its altitude limits or an AR), or is a QB whose every
+    /// argument is four digits (CRC's beacon code list update, InputManager.ProcessQB): it reads as an ERAM entry, which Enter
+    /// runs on the Scope. Any other QB is the server's assign.
     /// </summary>
     internal static bool IsLocalEramEntry(string entry)
     {
