@@ -377,7 +377,7 @@ public class ObserverRulesTests
     }
 
     [Fact]
-    public void HandoffUnaccepted_OpensAfterTheAutoAcceptDelayPlusGrace_ForTheRadarPositionInvolved()
+    public void HandoffUnaccepted_NonStudentPair_OpensAfterTheMinimumAutoAcceptPlusGrace_ForTheRadarPositionInvolved()
     {
         if (_zoa is null)
         {
@@ -392,10 +392,10 @@ public class ObserverRulesTests
         aircraft.Track.OnHandoff = true;
         aircraft.Track.HandoffInitiatedAt = 100;
         var rule = new HandoffUnacceptedRule();
-        double horizon = engine.Scenario!.AutoAcceptDelay.TotalSeconds + HandoffUnacceptedRule.GraceSeconds;
+        double horizon = SimScenarioState.MinimumAutoAcceptSeconds + HandoffUnacceptedRule.GraceSeconds;
 
         rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon - 1, []));
-        Assert.Empty(engine.Scenario.AiAnomalies.Drain());
+        Assert.Empty(engine.Scenario!.AiAnomalies.Drain());
 
         rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon + 1, []));
         AiAnomalyEvent opened = Assert.Single(engine.Scenario.AiAnomalies.Drain());
@@ -412,8 +412,99 @@ public class ObserverRulesTests
         Assert.Empty(engine.Scenario.AiAnomalies.Drain());
     }
 
+    [Theory]
+    [InlineData(60, false)]
+    [InlineData(0, false)]
+    [InlineData(60, true)]
+    public void HandoffUnaccepted_NonStudentPair_OpensPastTheMinimumAutoAcceptPlusGrace(double delaySeconds, bool soloTrainingMode)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.SoloTrainingMode = soloTrainingMode;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(delaySeconds);
+        AircraftState aircraft = PendingHandoff(approach.Identity, TrackOwner.CreateEram("OAK_14_CTR", "ZOA", "14"));
+
+        // Auto-accept takes a handoff between two non-student positions after the minimum, whatever the room's delay.
+        AssertHandoffOpensPast(engine, approach, aircraft, SimScenarioState.MinimumAutoAcceptSeconds + HandoffUnacceptedRule.GraceSeconds);
+    }
+
     [Fact]
-    public void HandoffUnaccepted_InSoloMode_WaitsForTheFlooredDelayPlusGrace()
+    public void HandoffUnaccepted_ToTheStudent_WaitsForTheRoomDelayPlusGrace()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = NctEngine(_zoa);
+        engine.Scenario!.AutoAcceptDelay = TimeSpan.FromSeconds(60);
+        AircraftState aircraft = PendingHandoff(approach.Identity, Nct2B);
+
+        AssertHandoffQuietAtTheMinimum(engine, approach, aircraft);
+        AssertHandoffOpensPast(engine, approach, aircraft, 60 + HandoffUnacceptedRule.GraceSeconds);
+    }
+
+    [Fact]
+    public void HandoffUnaccepted_FromTheStudent_WaitsForTheRoomDelayPlusGrace()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = NctEngine(_zoa);
+        engine.Scenario!.AutoAcceptDelay = TimeSpan.FromSeconds(60);
+        AircraftState aircraft = PendingHandoff(Nct2B, approach.Identity);
+
+        AssertHandoffQuietAtTheMinimum(engine, approach, aircraft);
+        AssertHandoffOpensPast(engine, approach, aircraft, 60 + HandoffUnacceptedRule.GraceSeconds);
+    }
+
+    /// <summary>An airborne track 8,000 ft up whose handoff from <paramref name="owner"/> to <paramref name="peer"/> began at t=100.</summary>
+    private static AircraftState PendingHandoff(TrackOwner owner, TrackOwner peer)
+    {
+        AircraftState aircraft = AiTestFixture.Airborne("AAL1", 37.9, -122.0, 8000);
+        aircraft.Track.Owner = owner;
+        aircraft.Track.HandoffPeer = peer;
+        aircraft.Track.OnHandoff = true;
+        aircraft.Track.HandoffInitiatedAt = 100;
+        return aircraft;
+    }
+
+    /// <summary>The watchdog for <paramref name="approach"/> stays quiet one second past the minimum auto-accept plus grace.</summary>
+    private static void AssertHandoffQuietAtTheMinimum(SimulationEngine engine, AiPositionConfig approach, AircraftState aircraft)
+    {
+        double minimum = SimScenarioState.MinimumAutoAcceptSeconds + HandoffUnacceptedRule.GraceSeconds;
+        new HandoffUnacceptedRule().Evaluate(ConflictScope(engine, [aircraft], approach, 100 + minimum + 1, []));
+        Assert.Empty(engine.Scenario!.AiAnomalies.Drain());
+    }
+
+    /// <summary>
+    /// The watchdog for <paramref name="approach"/> stays quiet one second before <paramref name="horizon"/> past the
+    /// handoff's start and opens one HandoffUnaccepted anomaly one second after it.
+    /// </summary>
+    private static void AssertHandoffOpensPast(SimulationEngine engine, AiPositionConfig approach, AircraftState aircraft, double horizon)
+    {
+        var rule = new HandoffUnacceptedRule();
+        SimScenarioState scenario = engine.Scenario!;
+
+        rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon - 1, []));
+        Assert.Empty(scenario.AiAnomalies.Drain());
+
+        rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon + 1, []));
+        Assert.Equal(AiAnomalyKind.HandoffUnaccepted, Assert.Single(scenario.AiAnomalies.Drain()).Kind);
+    }
+
+    [Fact]
+    public void HandoffUnaccepted_InSoloMode_NonStudentPair_WaitsForTheMinimumAutoAcceptPlusGrace()
     {
         if (_zoa is null)
         {
@@ -431,7 +522,7 @@ public class ObserverRulesTests
         aircraft.Track.OnHandoff = true;
         aircraft.Track.HandoffInitiatedAt = 100;
         var rule = new HandoffUnacceptedRule();
-        double horizon = 5 + HandoffUnacceptedRule.GraceSeconds;
+        double horizon = SimScenarioState.MinimumAutoAcceptSeconds + HandoffUnacceptedRule.GraceSeconds;
 
         rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon - 1, []));
         Assert.Empty(scenario.AiAnomalies.Drain());
@@ -605,8 +696,9 @@ public class ObserverRulesTests
 
     /// <summary>
     /// A handoff from <paramref name="approach"/> to <paramref name="peer"/> of a track 500 ft above the field, below
-    /// the ERAM coverage floor, so auto-accept withholds it; the watchdog stays quiet up to the auto-accept delay plus
-    /// grace and opens the anomaly past it.
+    /// the ERAM coverage floor, so auto-accept withholds it; the watchdog stays quiet up to its horizon (the room's
+    /// effective auto-accept delay plus grace when the peer is the student, the minimum auto-accept plus grace otherwise)
+    /// and opens the anomaly past it.
     /// </summary>
     private static void AssertLowHandoffOpensPastTheHorizon(SimulationEngine engine, AiPositionConfig approach, TrackOwner peer)
     {
@@ -619,7 +711,9 @@ public class ObserverRulesTests
         Assert.True(TrackEngine.IsAutoAcceptWithheld(aircraft, NavigationDatabase.Instance));
         var rule = new HandoffUnacceptedRule();
         SimScenarioState scenario = engine.Scenario!;
-        double horizon = scenario.EffectiveAutoAcceptDelaySeconds + HandoffUnacceptedRule.GraceSeconds;
+        bool studentPeer = scenario.StudentPosition is { } student && peer.MatchesPosition(student);
+        double delay = studentPeer ? scenario.EffectiveAutoAcceptDelaySeconds : SimScenarioState.MinimumAutoAcceptSeconds;
+        double horizon = delay + HandoffUnacceptedRule.GraceSeconds;
 
         rule.Evaluate(ConflictScope(engine, [aircraft], approach, 100 + horizon - 1, []));
         Assert.Empty(scenario.AiAnomalies.Drain());

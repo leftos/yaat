@@ -808,7 +808,7 @@ public sealed partial class SimulationEngine
     /// Whether <paramref name="recipient"/> addresses the student's own position — either the room's student TCP, or,
     /// when that never resolved, a TCP code that resolves back to <see cref="SimScenarioState.StudentPosition"/>. The
     /// point-out gates read it; handoff auto-accept decides a student-worked position with
-    /// <see cref="IsStudentWorkedPosition"/>.
+    /// <see cref="TrackEngine.IsStudentWorkedPosition"/>.
     /// </summary>
     private static bool IsStudentRecipient(Tcp recipient, SimScenarioState scenario)
     {
@@ -922,13 +922,13 @@ public sealed partial class SimulationEngine
     /// </summary>
     private double? AutoAcceptDelayFor(AircraftState aircraft, SimScenarioState scenario)
     {
-        if (IsStudentWorkedPosition(aircraft.Track.HandoffPeer, scenario))
+        if (TrackEngine.IsStudentWorkedPosition(aircraft.Track.HandoffPeer, scenario, Attendance, ConsolidationState))
         {
             LogAutoAcceptLeftForStudent(aircraft.Callsign);
             return null;
         }
 
-        if (!IsStudentWorkedPosition(aircraft.Track.Owner, scenario))
+        if (!TrackEngine.IsStudentWorkedPosition(aircraft.Track.Owner, scenario, Attendance, ConsolidationState))
         {
             return SimScenarioState.MinimumAutoAcceptSeconds;
         }
@@ -941,67 +941,6 @@ public sealed partial class SimulationEngine
         }
 
         return delaySeconds;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="position"/> is one the student works: the room's student position when that resolved,
-    /// its student TCP when only the TCP did, or a sector whose airspace consolidates onto the student's TCP whether
-    /// or not the student is connected.
-    /// </summary>
-    private bool IsStudentWorkedPosition(TrackOwner? position, SimScenarioState scenario)
-    {
-        if (position is not { } owner)
-        {
-            return false;
-        }
-
-        if (scenario.StudentPosition is { } student)
-        {
-            if (owner.MatchesPosition(student))
-            {
-                return true;
-            }
-        }
-        else if (
-            (scenario.StudentTcp is { } studentTcp)
-            && (owner.Subset == studentTcp.Subset)
-            && string.Equals(owner.SectorId, studentTcp.SectorId, StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return true;
-        }
-
-        return ConsolidatesOntoTheStudent(owner, scenario);
-    }
-
-    /// <summary>
-    /// Whether <paramref name="owner"/>'s airspace consolidates onto the student's TCP: the student's own TCP counts as
-    /// attended here whether or not a CRC client is connected to it, so a sector folded under an unconnected student is
-    /// still one the student works.
-    /// </summary>
-    private bool ConsolidatesOntoTheStudent(TrackOwner owner, SimScenarioState scenario)
-    {
-        if (
-            (scenario.StudentPosition is not { FacilityId: { } facilityId })
-            || (scenario.StudentTcp is not { } studentTcp)
-            || (scenario.ArtccConfig is not { } config)
-        )
-        {
-            return false;
-        }
-
-        if (TrackResolver.FindTcpForOwner(owner, scenario) is not { } tcp)
-        {
-            return false;
-        }
-
-        Tcp? resolved = config.GetConsolidationOwner(
-            facilityId,
-            tcp,
-            t => Attendance.IsTcpAttended(t) || (t.Id == studentTcp.Id),
-            ConsolidationState
-        );
-        return (resolved is { } consolidationOwner) && (consolidationOwner.Id == studentTcp.Id);
     }
 
     /// <summary>

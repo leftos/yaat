@@ -251,6 +251,73 @@ public static partial class TrackEngine
     ) => TrackResolver.FindTcpForOwner(peer, scenario) is { } tcp && attendance.IsTcpControlledByCrc(tcp, scenario, consolidation);
 
     /// <summary>
+    /// Whether <paramref name="position"/> is one the student works: the room's student position when that resolved,
+    /// its student TCP when only the TCP did, or a sector whose airspace consolidates onto the student's TCP whether
+    /// or not the student is connected. Shared by the auto-accept timer and the controller-AI handoff watchdog so they
+    /// cannot drift.
+    /// </summary>
+    public static bool IsStudentWorkedPosition(
+        TrackOwner? position,
+        SimScenarioState scenario,
+        Attendance attendance,
+        ConsolidationState consolidation
+    )
+    {
+        if (position is not { } owner)
+        {
+            return false;
+        }
+
+        if (scenario.StudentPosition is { } student)
+        {
+            if (owner.MatchesPosition(student))
+            {
+                return true;
+            }
+        }
+        else if (
+            (scenario.StudentTcp is { } studentTcp)
+            && (owner.Subset == studentTcp.Subset)
+            && string.Equals(owner.SectorId, studentTcp.SectorId, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        return ConsolidatesOntoTheStudent(owner, scenario, attendance, consolidation);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="owner"/>'s airspace consolidates onto the student's TCP: the student's own TCP counts as
+    /// attended here whether or not a CRC client is connected to it, so a sector folded under an unconnected student is
+    /// still one the student works.
+    /// </summary>
+    private static bool ConsolidatesOntoTheStudent(
+        TrackOwner owner,
+        SimScenarioState scenario,
+        Attendance attendance,
+        ConsolidationState consolidation
+    )
+    {
+        if (
+            (scenario.StudentPosition is not { FacilityId: { } facilityId })
+            || (scenario.StudentTcp is not { } studentTcp)
+            || (scenario.ArtccConfig is not { } config)
+        )
+        {
+            return false;
+        }
+
+        if (TrackResolver.FindTcpForOwner(owner, scenario) is not { } tcp)
+        {
+            return false;
+        }
+
+        Tcp? resolved = config.GetConsolidationOwner(facilityId, tcp, t => attendance.IsTcpAttended(t) || (t.Id == studentTcp.Id), consolidation);
+        return (resolved is { } consolidationOwner) && (consolidationOwner.Id == studentTcp.Id);
+    }
+
+    /// <summary>
     /// Flags the previous owner's STARS <c>SharedState</c> entry as previously-owned so that, after a
     /// handoff is accepted, that controller's datablock stays a white FDB (CRC's <c>WasPreviouslyOwned</c>
     /// semantics) until they slew to acknowledge — instead of dropping straight to an unowned green PDB.
