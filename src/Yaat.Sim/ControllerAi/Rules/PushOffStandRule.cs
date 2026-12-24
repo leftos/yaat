@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -17,11 +18,13 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// <para>One push at a time per ramp area: while another aircraft at the same airport pushes in the same area (in its
 /// <see cref="PushbackPhase"/> at any speed, a tow from a non-stand origin included, or issued a push it has not started;
 /// <see cref="HoldingAfterPushbackPhase"/> does not count), and while every target of the stand is blocked, Ground
-/// answers "standby" — once, and again whenever the crew asks again — and pushes as soon as the way is free. The area is
-/// the lane family of the stand's lead-out lane; a stand with no lead-out lane, or a pusher with no lane, is compared by
-/// distance instead (<see cref="RampAreaRadiusFt"/>). Among the clear targets, one whose lane no other tug is pushing
-/// onto is preferred. It never pushes to a blocked target (<c>PUSHF</c>) and never taxis the aircraft off a push-back
-/// stand. An aircraft an RPO already pushed is left alone.</para>
+/// answers "standby" — once, and again whenever the crew asks again — and pushes as soon as the way is free. A standby
+/// says its reason when a pusher or an inbound taxier holds the push (the traffic by operator and type with its stand,
+/// or the traffic taxiing in the alley); a blocked target leaves it bare. The area is the lane family of the stand's
+/// lead-out lane; a stand with no lead-out lane, or a pusher with no lane, is compared by distance instead
+/// (<see cref="RampAreaRadiusFt"/>). Among the clear targets, one whose lane no other tug is pushing onto is preferred.
+/// It never pushes to a blocked target (<c>PUSHF</c>) and never taxis the aircraft off a push-back stand. An aircraft an
+/// RPO already pushed is left alone.</para>
 ///
 /// <para>A tow stopped for the asking aircraft itself (the ground conflict detector holds it for that aircraft,
 /// <see cref="AircraftGroundOps.AutoYieldTarget"/>) waits on it, so it does not hold the push for the ramp area; it still
@@ -32,9 +35,9 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// alley (<see cref="AlleyNodes"/>) within <see cref="InboundHorizonFt"/> feet along the route from its current position; a
 /// stand with no lead-out lane compares remaining route nodes with <see cref="RampAreaRadiusFt"/> instead. The alley is the
 /// RAMP pavement the stand's lead-out walks, without the named-taxiway mouth junctions, plus the nodes of the stand's
-/// ramp-taxilane family when the lead-out lane is a ramp taxilane. Ground answers "standby" naming the taxiers. A stopped
-/// taxier still counts; one under a hold, one yielding to the asking aircraft (<see cref="AircraftGroundOps.AutoYieldTarget"/>),
-/// and one bound for the asking aircraft's own stand do not.</para>
+/// ramp-taxilane family when the lead-out lane is a ramp taxilane. Ground answers "standby" naming the traffic in the
+/// alley behind it. A stopped taxier still counts; one under a hold, one yielding to the asking aircraft
+/// (<see cref="AircraftGroundOps.AutoYieldTarget"/>), and one bound for the asking aircraft's own stand do not.</para>
 ///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on this
@@ -219,28 +222,30 @@ public sealed class PushOffStandRule : IDecisionRule
     /// </summary>
     private bool HoldForRampOrAlley(Ask ask, string stand, GroundNode standNode, List<AircraftState> pushers, bool withdrawing)
     {
-        List<string> sameArea = SameAreaHolders(ask, standNode, pushers);
+        List<AircraftState> sameArea = SameAreaHolders(ask, standNode, pushers);
         if (sameArea.Count > 0)
         {
-            Hold(ask, stand, $"{string.Join(", ", sameArea)} pushing in the same ramp area", hopeless: false, withdrawing);
+            string logged = $"{string.Join(", ", sameArea.Select(holder => holder.Callsign))} pushing in the same ramp area";
+            Hold(ask, stand, new HoldReason(logged, PushersSaid(ask.Aircraft, sameArea)), hopeless: false, withdrawing);
             return true;
         }
 
-        List<string> inbound = InboundHolders(ask, standNode, stand, AlleyNodes(ask.Layout, standNode));
+        List<AircraftState> inbound = InboundHolders(ask, standNode, stand, AlleyNodes(ask.Layout, standNode));
         if (inbound.Count > 0)
         {
-            Hold(ask, stand, $"{string.Join(", ", inbound)} taxiing into the same alley", hopeless: false, withdrawing);
+            string logged = $"{string.Join(", ", inbound.Select(holder => holder.Callsign))} taxiing into the same alley";
+            Hold(ask, stand, new HoldReason(logged, InboundSaid(ask.Aircraft, inbound)), hopeless: false, withdrawing);
             return true;
         }
 
         return false;
     }
 
-    private void Hold(Ask ask, string stand, string reason, bool hopeless, bool withdrawing)
+    private void Hold(Ask ask, string stand, HoldReason reason, bool hopeless, bool withdrawing)
     {
         if (withdrawing)
         {
-            WithdrawPendingPush(ask, reason);
+            WithdrawPendingPush(ask, reason.Logged);
             return;
         }
 
@@ -330,7 +335,7 @@ public sealed class PushOffStandRule : IDecisionRule
         TargetPass pass = ClearTargetFor(ask, stand, pushers);
         if (pass.Target is not { } target)
         {
-            Standby(ask, stand, $"no push target clear ({pass.Outcomes})", pass.Hopeless);
+            Standby(ask, stand, new HoldReason($"no push target clear ({pass.Outcomes})", Said: null), pass.Hopeless);
             return;
         }
 
@@ -338,12 +343,12 @@ public sealed class PushOffStandRule : IDecisionRule
     }
 
     /// <summary>
-    /// The callsigns of the pushers in the ramp area of <paramref name="standNode"/> that hold the asking aircraft: every one
-    /// but a tow stopped for the asking aircraft itself (<see cref="TowStoppedFor"/>), which waits on it.
+    /// The pushers in the ramp area of <paramref name="standNode"/> that hold the asking aircraft: every one but a tow
+    /// stopped for the asking aircraft itself (<see cref="TowStoppedFor"/>), which waits on it.
     /// </summary>
-    private static List<string> SameAreaHolders(Ask ask, GroundNode standNode, List<AircraftState> pushers)
+    private static List<AircraftState> SameAreaHolders(Ask ask, GroundNode standNode, List<AircraftState> pushers)
     {
-        var holders = new List<string>();
+        List<AircraftState> holders = [];
         foreach (AircraftState pusher in pushers.Where(pusher => InRampArea(ask.Layout, standNode, pusher)))
         {
             if (TowStoppedFor(pusher, ask.Aircraft))
@@ -353,26 +358,26 @@ public sealed class PushOffStandRule : IDecisionRule
                 continue;
             }
 
-            holders.Add(pusher.Callsign);
+            holders.Add(pusher);
         }
 
         return holders;
     }
 
     /// <summary>
-    /// The callsigns of the ground taxiers at this airport whose remaining route reaches a node of the stand's alley within
+    /// The ground taxiers at this airport whose remaining route reaches a node of the stand's alley within
     /// <see cref="InboundHorizonFt"/> feet along the route (with no lead-out lane, a remaining route node within
     /// <see cref="RampAreaRadiusFt"/> of the stand), excluding one under a hold, one yielding to the asking aircraft, and one
     /// bound for the asking aircraft's own stand.
     /// </summary>
-    private static List<string> InboundHolders(Ask ask, GroundNode standNode, string stand, HashSet<int>? alley)
+    private static List<AircraftState> InboundHolders(Ask ask, GroundNode standNode, string stand, HashSet<int>? alley)
     {
-        var holders = new List<string>();
+        List<AircraftState> holders = [];
         foreach (AircraftState other in ask.Scope.Tick.Snapshot)
         {
             if (IsInboundHolder(ask, standNode, stand, other, alley))
             {
-                holders.Add(other.Callsign);
+                holders.Add(other);
             }
         }
 
@@ -600,10 +605,11 @@ public sealed class PushOffStandRule : IDecisionRule
     /// <summary>
     /// "Standby" (<c>STBY</c>) while the push must wait, once per asking: the request goes to standby and the crew asks
     /// again later (<see cref="PilotRequestTracker.StandbyFollowUpDelaySeconds"/>), when it is answered again. The standby
-    /// that finds the wait <paramref name="hopeless"/>, and the <see cref="StandbysBeforeAnomaly"/>th for the request,
-    /// opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly naming the stand and why it waits.
+    /// carries <paramref name="reason"/>'s said text after <c>STBY</c> when it has one. The standby that finds the wait
+    /// <paramref name="hopeless"/>, and the <see cref="StandbysBeforeAnomaly"/>th for the request, opens a
+    /// <see cref="AiAnomalyKind.PushbackHeld"/> anomaly naming the stand and why it waits.
     /// </summary>
-    private void Standby(Ask ask, string stand, string reason, bool hopeless)
+    private void Standby(Ask ask, string stand, HoldReason reason, bool hopeless)
     {
         AircraftState aircraft = ask.Aircraft;
         if (aircraft.PendingPilotRequest is not { ResponseState: PilotPendingRequestResponseState.None })
@@ -611,8 +617,9 @@ public sealed class PushOffStandRule : IDecisionRule
             return;
         }
 
-        Log.PushbackHeld(aircraft.Callsign, reason);
-        if (!ask.Scope.TryIssue(aircraft, ask.Memo, "STBY", new AiIntent(Name, $"pushback requested; standby: {reason}")))
+        Log.PushbackHeld(aircraft.Callsign, reason.Logged);
+        string canonical = reason.Said is { } said ? $"STBY {said}" : "STBY";
+        if (!ask.Scope.TryIssue(aircraft, ask.Memo, canonical, new AiIntent(Name, $"pushback requested; standby: {reason.Logged}")))
         {
             return;
         }
@@ -631,9 +638,78 @@ public sealed class PushOffStandRule : IDecisionRule
             ask.Scope.Position.PositionId,
             aircraft.Callsign,
             ask.Scope.Now,
-            $"pushback from stand {stand} held, {why}: {reason}"
+            $"pushback from stand {stand} held, {why}: {reason.Logged}"
         );
     }
+
+    /// <summary>
+    /// The text said after <c>STBY</c> for <paramref name="holders"/> pushing in the same ramp area: one names the traffic
+    /// and its stand, two name both stands, three or more speak of multiple aircraft; null when there are none.
+    /// </summary>
+    internal static string? PushersSaid(AircraftState asker, IReadOnlyList<AircraftState> holders)
+    {
+        if (holders.Count == 0)
+        {
+            return null;
+        }
+
+        if (holders.Count >= 3)
+        {
+            return "multiple aircraft pushing in your area";
+        }
+
+        if (holders.Count == 2)
+        {
+            return TwoPushersSaid(holders[0], holders[1]);
+        }
+
+        AircraftState pusher = holders[0];
+        string traffic = Traffic(asker, pusher);
+        return StandOf(pusher) is { } stand ? $"{traffic} pushing off {stand}" : $"{traffic} pushing in your area";
+    }
+
+    private static string TwoPushersSaid(AircraftState first, AircraftState second) =>
+        (StandOf(first) is { } firstStand) && (StandOf(second) is { } secondStand)
+            ? $"traffic pushing off {firstStand} and {secondStand}"
+            : "traffic pushing in your area";
+
+    /// <summary>
+    /// The text said after <c>STBY</c> for <paramref name="holders"/> taxiing into the alley behind the asking aircraft:
+    /// one names the traffic, two or more say traffic; null when there are none.
+    /// </summary>
+    internal static string? InboundSaid(AircraftState asker, IReadOnlyList<AircraftState> holders) =>
+        holders.Count switch
+        {
+            0 => null,
+            1 => $"{Traffic(asker, holders[0])} taxiing into the alley behind you",
+            _ => "traffic taxiing into the alley behind you",
+        };
+
+    /// <summary>
+    /// The traffic called by <paramref name="other"/> for <paramref name="asker"/>: the operator then the type, where the
+    /// operator is "company" for the asking aircraft's own airline, else the other aircraft's airline code, and is left out
+    /// for a non-airline callsign; "traffic" alone when the type is blank.
+    /// </summary>
+    internal static string Traffic(AircraftState asker, AircraftState other)
+    {
+        string type = ScenarioFleetRealism.BaseType(other.AircraftType);
+        if (type.Length == 0)
+        {
+            return "traffic";
+        }
+
+        string? askerAirline = ScenarioFleetRealism.AirlineOf(asker.Callsign);
+        string? otherAirline = ScenarioFleetRealism.AirlineOf(other.Callsign);
+        if ((askerAirline is not null) && string.Equals(askerAirline, otherAirline, StringComparison.Ordinal))
+        {
+            return $"company {type}";
+        }
+
+        return otherAirline is not null ? $"{otherAirline} {type}" : type;
+    }
+
+    private static string? StandOf(AircraftState pusher) =>
+        pusher.Ground.PushedBackFrom ?? ((pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : null);
 
     /// <summary>
     /// Whether <paramref name="pusher"/> is pushing in the ramp area of <paramref name="standNode"/>: its lane (the lead-out
@@ -673,7 +749,7 @@ public sealed class PushOffStandRule : IDecisionRule
     /// </summary>
     private static string? PusherLane(AirportGroundLayout layout, AircraftState pusher)
     {
-        string? origin = pusher.Ground.PushedBackFrom ?? ((pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : null);
+        string? origin = StandOf(pusher);
         if ((origin is { Length: > 0 }) && (layout.FindParkingByName(origin) is { } originNode))
         {
             return RampLaneReposition.LeadOutLane(originNode);
@@ -799,6 +875,12 @@ public sealed class PushOffStandRule : IDecisionRule
         Log.ThePushPlanOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId);
         return store.PlanStand(ask.Layout, stand, group);
     }
+
+    /// <summary>
+    /// A standby's internal reason for the log, intent rationale and anomaly, and the text said after <c>STBY</c> (null for a
+    /// bare standby).
+    /// </summary>
+    private readonly record struct HoldReason(string Logged, string? Said);
 
     /// <summary>One answer's inputs: the evaluation, the asking aircraft, its memo, its layout and its wait.</summary>
     private readonly record struct Ask

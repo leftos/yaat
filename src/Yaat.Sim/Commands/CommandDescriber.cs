@@ -811,7 +811,7 @@ public static class CommandDescriber
             FrequencyChangeApprovedCommand => "FCA",
             ClearedBravoAirspaceCommand => "CLBRV",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes ? $"RMOB {minutes}" : "RMOB",
-            AcknowledgePilotContactCommand => "STBY",
+            AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "STBY" : $"STBY {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "AGAIN CS" : "AGAIN",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "AGAINU CS" : "AGAINU",
             ClearedApproachCommand cmd => FormatCappCanonical(cmd),
@@ -1358,7 +1358,7 @@ public static class CommandDescriber
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
                 ? $"Remain outside the Bravo, expect clearance in {minutes} {(minutes == 1 ? "minute" : "minutes")}"
                 : "Remain outside the Bravo",
-            AcknowledgePilotContactCommand => "Standby",
+            AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "Standby" : $"Standby, {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "Say again callsign" : "Say again",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "Aircraft calling, say again your call sign" : "Aircraft calling, say again",
             UnsupportedCommand cmd => cmd.RawText,

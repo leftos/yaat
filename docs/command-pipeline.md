@@ -392,7 +392,7 @@ Scripted commands that never reach the gate (`SN`, squawk, strip ops) fire on ti
 
 **Replacing and withdrawing a pending AI push.** A pending AI push is a reaction-delayed, scenario-scripted deferral holding a `PUSH`, `PUSHM` or `PUSHP` (`ActionArms.IsPendingAiPush`).
 
-After a command dispatches successfully, `ActionArms.RemoveSupersededAiPushes` removes the ones that were pending before it: an accepted push from any origin replaces them, and an accepted `HP` from an AI position withdraws them. A refused command, a bare `STBY` and an RPO's `HP` remove none, and RPO-issued deferrals are never removed.
+After a command dispatches successfully, `ActionArms.RemoveSupersededAiPushes` removes the ones that were pending before it: an accepted push from any origin replaces them, and an accepted `HP` from an AI position withdraws them. A refused command, a `STBY` and an RPO's `HP` remove none, and RPO-issued deferrals are never removed.
 
 A withdrawal also returns the satisfied pushback request to standby with the usual follow-up. Both log at debug level: `[AiPush] {Callsign}: pending AI push '{Old}' replaced by '{New}'` and `... withdrawn by HP`. Which pushes AI Ground re-checks is in [plans/controller-ai/04-ground-brain.md](plans/controller-ai/04-ground-brain.md) (Rule 0).
 

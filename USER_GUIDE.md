@@ -3067,7 +3067,7 @@ YAAT has a comprehensive command system for controlling aircraft. Commands are t
 | `CAPP ILS28R` | Cleared ILS Runway 28R approach |
 | `CLBRV` | Cleared through/to enter/out of Bravo airspace |
 | `RMOB [minutes]` | Remain outside Bravo airspace, expect clearance in `minutes` (solo training) |
-| `STBY` | Acknowledge pilot contact without issuing a maneuver |
+| `STBY [reason]` | Acknowledge pilot contact without issuing a maneuver; the optional free-text reason runs to the end of the line, so type other commands before `STBY` |
 | `ATXI @H1` | Helicopter air-taxi to helipad H1 |
 
 Commands support chaining (`;` sequential, `,` parallel), conditional triggers (`LV` at altitude, `AT` at fix), and aliases from both ATCTrainer and VICE.

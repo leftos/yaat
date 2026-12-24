@@ -431,7 +431,7 @@ public class GroundRulesTests
         Assert.StartsWith("PUSH ", secondPush.Canonical, StringComparison.Ordinal);
         Assert.DoesNotContain(
             probe.Sink.Issued,
-            issued => (issued.Canonical == "STBY") && issued.Intent.Rationale.Contains(AiTestFixture.Callsign, StringComparison.Ordinal)
+            issued => IsStandby(issued.Canonical) && issued.Intent.Rationale.Contains(AiTestFixture.Callsign, StringComparison.Ordinal)
         );
     }
 
@@ -683,7 +683,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([first, second], now + (2 * AiPacing.ThinkMaxSeconds) + 1));
         AiCommandRequest standby = probe.Sink.Issued[^1];
         Assert.Equal(SecondCallsign, standby.Callsign);
-        Assert.Equal("STBY", standby.Canonical);
+        Assert.Equal("STBY B738 pushing off RON9", standby.Canonical);
         Assert.Contains(AiTestFixture.Callsign, standby.Intent.Rationale, StringComparison.Ordinal);
         DispatchStandby(engine, probe);
 
@@ -696,7 +696,7 @@ public class GroundRulesTests
         for (int elapsed = 0; (first.Phases?.CurrentPhase is PushbackPhase) && (elapsed < 600); elapsed++)
         {
             rule.Evaluate(probe.Scope([first, second], engine.Scenario!.ElapsedSeconds + (2 * AiPacing.ThinkMaxSeconds)));
-            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY", issued.Canonical));
+            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY B738 pushing off RON9", issued.Canonical));
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
@@ -739,7 +739,7 @@ public class GroundRulesTests
         for (double t = 0; (t <= 60) && (standbys == 0); t += 1)
         {
             rule.Evaluate(probe.Scope([first, second], now + t));
-            standbys = probe.Sink.Issued.Count(issued => (issued.Callsign == AiTestFixture.Callsign) && (issued.Canonical == "STBY"));
+            standbys = probe.Sink.Issued.Count(issued => (issued.Callsign == AiTestFixture.Callsign) && IsStandby(issued.Canonical));
             if (standbys == 0)
             {
                 Assert.False(Flagged(engine, ground, AiTestFixture.Callsign), "flagged before any standby");
@@ -782,7 +782,7 @@ public class GroundRulesTests
         for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
         {
             rule.Evaluate(probe.Scope([aircraft, pusher], engine.Scenario!.ElapsedSeconds));
-            int now = probe.Sink.Issued.Count(issued => issued.Canonical == "STBY");
+            int now = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
             if (now > standbys)
             {
                 standbys = now;
@@ -797,8 +797,36 @@ public class GroundRulesTests
         }
 
         Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
-        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY", issued.Canonical));
+        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY B738 pushing off 26", issued.Canonical));
         Assert.Contains("same ramp area", probe.Sink.Issued[^1].Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two pushers in the asking jet's ramp area hold the push with the standby that names both stands with "and"; that
+    /// exact canonical text dispatches and the request goes to standby.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoPushersInTheSameRamp_IssuesReasonWithAndThatDispatchesToStandby()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt(AskingStand), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        AircraftState first = Pusher(layout, "OAK", StandPosition(layout, "RON9"), pushedBackFrom: "RON9");
+        AircraftState second = Pusher(layout, "OAK", StandPosition(layout, "RON10"), pushedBackFrom: "RON10");
+        second.Callsign = "N9PSH";
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, first, second]);
+
+        Assert.Equal("STBY traffic pushing off RON9 and RON10", issued.Canonical);
+        CommandResult result = engine.SendCommand(aircraft.Callsign, issued.Canonical);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
     }
 
     /// <summary>
@@ -826,7 +854,7 @@ public class GroundRulesTests
         for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
         {
             rule.Evaluate(probe.Scope([aircraft, held], engine.Scenario!.ElapsedSeconds));
-            standbys = probe.Sink.Issued.Count(issued => issued.Canonical == "STBY");
+            standbys = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
@@ -887,7 +915,7 @@ public class GroundRulesTests
         AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
         AircraftState pusher = Pusher(layout, "OAK", StandPosition(layout, "26"), pushedBackFrom: "26");
         var probe = new RuleProbe(engine, ground);
-        Assert.Equal("STBY", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
+        Assert.Equal("STBY B738 pushing off 26", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
         DispatchStandby(engine, probe);
         Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
 
@@ -967,7 +995,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -996,7 +1024,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
         Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
         // Lift the asker from the world for the taxi-in: the taxier would otherwise yield to the parked RON10 jet,
         // which the rule excludes by design.
@@ -1132,7 +1160,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
         Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1182,7 +1210,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
         Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1274,7 +1302,7 @@ public class GroundRulesTests
 
         if (standsBy)
         {
-            Assert.Equal("STBY", issued.Canonical);
+            Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
             Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
         }
         else
@@ -1330,7 +1358,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, moving]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
         Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1358,7 +1386,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
         Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1564,7 +1592,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1690,14 +1718,17 @@ public class GroundRulesTests
         Assert.Empty(probe.Sink.Issued);
     }
 
+    /// <summary>Whether <paramref name="canonical"/> is a bare standby or one carrying AI Ground's reason text.</summary>
+    private static bool IsStandby(string canonical) => (canonical == "STBY") || canonical.StartsWith("STBY ", StringComparison.Ordinal);
+
     /// <summary>Dispatches every standby still in flight, as the host would, and closes it on its memo.</summary>
     private static void DispatchStandby(SimulationEngine engine, RuleProbe probe)
     {
         foreach ((string callsign, AiAircraftMemo memo) in probe.Memos)
         {
-            if (memo.InFlight is { Canonical: "STBY" })
+            if ((memo.InFlight is { } issued) && IsStandby(issued.Canonical))
             {
-                Assert.True(engine.SendCommand(callsign, "STBY").Success);
+                Assert.True(engine.SendCommand(callsign, issued.Canonical).Success);
                 memo.Complete(success: true, engine.Scenario!.ElapsedSeconds);
             }
         }

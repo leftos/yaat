@@ -56,6 +56,20 @@ public class CommandSchemeParserOverloadMismatchTests : IDisposable
             .All.Values.Where(d => d.ArgMode == ArgMode.None && d.DefaultAliases.Length > 0 && !ConditionPrefixVerbs.Contains(d.Type))
             .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
 
+    public static IEnumerable<object[]> OptionalArgVerbs() =>
+        CommandRegistry
+            .All.Values.Where(d => d.ArgMode == ArgMode.Optional && d.DefaultAliases.Length > 0)
+            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+
+    [Theory]
+    [MemberData(nameof(OptionalArgVerbs))]
+    public void OptionalArgVerb_WithoutArgument_ParsesBare(CanonicalCommandType type, string alias)
+    {
+        CompoundParseResult? result = CommandSchemeParser.ParseCompound(alias, Scheme, out ParseFailure? failure);
+
+        Assert.True(result is not null, $"{type}: bare '{alias}' failed: {failure?.Reason}");
+    }
+
     [Theory]
     [MemberData(nameof(RequiredArgVerbs))]
     public void RequiredArgVerb_WithoutArgument_ProducesDescriptiveFailure(CanonicalCommandType type, string alias)

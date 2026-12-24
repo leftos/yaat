@@ -662,14 +662,16 @@ public static partial class CommandSchemeParser
     private static string? ParseCommandList(string remaining, CommandScheme scheme, FixResolutionContext ctx, out ParseFailure? failure)
     {
         failure = null;
-        // SAY, TIMER and BM consume their entire remainder as literal text, and ARWY's runway list may be
-        // comma-separated — don't split on comma
+        // SAY, TIMER and BM consume their entire remainder as literal text, ARWY's runway list may be
+        // comma-separated, and STBY/STANDBY absorb the rest of the line as their reason — don't split on comma
         string trimmedRemaining = remaining.TrimStart();
         if (
             StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Say)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Timer)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Bookmark)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.ActiveRunways)
+            || StartsWithSchemeAlias(trimmedRemaining, "STBY")
+            || StartsWithSchemeAlias(trimmedRemaining, "STANDBY")
         )
         {
             ParsedInput? parsed = Parse(remaining.Trim(), scheme, out failure);
@@ -928,6 +930,13 @@ public static partial class CommandSchemeParser
                 continue;
             }
 
+            if ((type == CanonicalCommandType.AcknowledgePilotContact) && (arg is not null) && !CommandParser.TakesStandbyReason(verb))
+            {
+                verbMatchReason = "does not accept arguments";
+                verbMatchType = type;
+                continue;
+            }
+
             ArgMode argMode = CommandRegistry.Get(type)?.ArgMode ?? ArgMode.None;
 
             if (argMode == ArgMode.Required && arg is null)
@@ -1111,7 +1120,7 @@ public static partial class CommandSchemeParser
                 blockStart = blockStart || (separator == ';');
                 subCommandStart = true;
             }
-            else if (subCommandStart && IsFreeTextArgVerb(token))
+            else if (subCommandStart && IsFreeTextArgVerb(token) && (i < input.Length) && char.IsWhiteSpace(input[i]))
             {
                 sb.Append(token);
                 inSayArg = true;
@@ -1154,10 +1163,11 @@ public static partial class CommandSchemeParser
 
     /// <summary>
     /// A verb whose argument is a free-text message running to the end of its block: SAY/SAYF, the labelled
-    /// TIMER/BOOKMARK verbs, and the coordination message RDTXT. The words THEN and AND inside one are message
-    /// content, so the substitution is suspended until the block ends. <c>RDH</c> is deliberately absent: its text is
-    /// optional, so <c>RDH 1 THEN SQVFR</c> stays the chain <c>RDH 1; SQVFR</c> is, and an alias word typed inside an
-    /// RDH message fails loudly on the unknown tail rather than silently minting a hold whose text is "THEN SQVFR".
+    /// TIMER/BOOKMARK verbs, the coordination message RDTXT, and STBY/STANDBY, whose optional reason is free text. The
+    /// words THEN and AND inside one are message content, so the substitution is suspended until the block ends.
+    /// <c>RDH</c> is deliberately absent: its text is optional, so <c>RDH 1 THEN SQVFR</c> stays the chain
+    /// <c>RDH 1; SQVFR</c> is, and an alias word typed inside an RDH message fails loudly on the unknown tail rather
+    /// than silently minting a hold whose text is "THEN SQVFR".
     /// </summary>
     private static bool IsFreeTextArgVerb(ReadOnlySpan<char> token) =>
         token.Equals("SAY", StringComparison.OrdinalIgnoreCase)
@@ -1166,7 +1176,9 @@ public static partial class CommandSchemeParser
         || token.Equals("TMR", StringComparison.OrdinalIgnoreCase)
         || token.Equals("BM", StringComparison.OrdinalIgnoreCase)
         || token.Equals("BOOKMARK", StringComparison.OrdinalIgnoreCase)
-        || token.Equals("RDTXT", StringComparison.OrdinalIgnoreCase);
+        || token.Equals("RDTXT", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("STBY", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("STANDBY", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Number of argument tokens a transparent prefix consumes at a command start, or null when the
@@ -1491,12 +1503,7 @@ public static partial class CommandSchemeParser
     {
         foreach (string alias in GetAliases(scheme, type))
         {
-            if (input.Length <= alias.Length)
-            {
-                continue;
-            }
-
-            if ((input[alias.Length] == ' ') && (input.StartsWith(alias, StringComparison.OrdinalIgnoreCase)))
+            if (StartsWithSchemeAlias(input, alias))
             {
                 return true;
             }
@@ -1504,6 +1511,9 @@ public static partial class CommandSchemeParser
 
         return false;
     }
+
+    private static bool StartsWithSchemeAlias(string input, string alias) =>
+        (input.Length > alias.Length) && (input[alias.Length] == ' ') && input.StartsWith(alias, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSchemeAlias(string token, IReadOnlyList<string> aliases)
     {
