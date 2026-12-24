@@ -2230,7 +2230,7 @@ public sealed class LandingPhase : Phase
 
                     GroundNode branch = candidate.Path[0];
                     double distNm = GeoMath.AlongTrackDistanceNm(branch.Position, ctx.Aircraft.Position, plan.RunwayHeading);
-                    double turnOff = CategoryPerformance.ExitTurnOffSpeed(ctx.Category, candidate.ExitAngle);
+                    double turnOff = candidate.TurnOffSpeed(ctx.Category);
                     var info = new ResolvedExitInfo
                     {
                         HoldShortNode = candidate.HoldShort,
@@ -3195,7 +3195,7 @@ public sealed class LandingPhase : Phase
     private static ResolvedExitInfo ResolveCandidate(ExitCandidateQuery query, AirportGroundLayout.CenterlineExitResult found)
     {
         GroundNode branch = found.Path[0];
-        double turnOff = CategoryPerformance.ExitTurnOffSpeed(query.Category, found.ExitAngle);
+        double turnOff = found.TurnOffSpeed(query.Category);
         return new ResolvedExitInfo
         {
             HoldShortNode = found.HoldShort,
@@ -3278,7 +3278,7 @@ public sealed class LandingPhase : Phase
 
         AircraftState aircraft = query.Aircraft;
         GroundNode branchNode = candidate.Path[0];
-        double turnOffSpeed = CategoryPerformance.ExitTurnOffSpeed(query.Category, candidate.ExitAngle);
+        double turnOffSpeed = candidate.TurnOffSpeed(query.Category);
         double brakingLimit = query.BrakingLimitForTurnOffSpeed(turnOffSpeed);
         double turnEntryLeadNm = RolloutBraking.TurnEntryLeadNm(query.Category, turnOffSpeed, candidate.ExitAngle);
         ExitReach reach = JudgeExitReach(

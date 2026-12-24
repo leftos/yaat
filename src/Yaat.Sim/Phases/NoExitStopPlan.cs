@@ -255,7 +255,7 @@ public static class NoExitStopPlan
                 break;
             }
 
-            double turnOff = CategoryPerformance.ExitTurnOffSpeed(category, hit.ExitAngle);
+            double turnOff = hit.TurnOffSpeed(category);
             double leadFt = RolloutBraking.TurnEntryLeadNm(category, turnOff, hit.ExitAngle) * GeoMath.FeetPerNm;
             double turnEntryFt = (GeoMath.AlongTrackDistanceNm(hit.Path[0].Position, threshold, runwayHeading) * GeoMath.FeetPerNm) - leadFt;
             lastFt = Math.Max(lastFt ?? double.MinValue, turnEntryFt);

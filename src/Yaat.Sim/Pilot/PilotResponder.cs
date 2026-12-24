@@ -3680,12 +3680,23 @@ public static partial class PilotResponder
     /// Reports the runway just vacated and the taxiway used. Returns terminal + TTS forms
     /// independently — terminal uses the digit runway designator, TTS uses the spelled form.
     /// </summary>
+    /// <summary>
+    /// Where the aircraft is after its exit, as the pilot names it, terminal and spoken: "at E" (<paramref name="taxiwaySpoken"/>
+    /// spoken), or, for an exit onto another runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the
+    /// aircraft's layout), "on runway 1L" / "on runway one left".
+    /// </summary>
+    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken) =>
+        (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _)
+            ? ($"on runway {PhraseologyVerbalizer.CompactRunway(taxiway)}", $"on runway {PhraseologyVerbalizer.SpellRunway(taxiway)}")
+            : ($"at {taxiway}", $"at {taxiwaySpoken}");
+
     public static PilotSpeechText BuildClearOfRunwayText(AircraftState aircraft, string runwayId, string taxiway)
     {
         string spoken = SpokenOwnCallsign(aircraft);
         string runwaySpoken = PhraseologyVerbalizer.SpellRunway(runwayId);
-        string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} at {taxiway}.";
-        string tts = $"{spoken}, clear of runway {runwaySpoken} at {taxiway}.";
+        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway, taxiway);
+        string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} {place}.";
+        string tts = $"{spoken}, clear of runway {runwaySpoken} {placeSpoken}.";
         return new PilotSpeechText(terminal, tts);
     }
 
@@ -3706,8 +3717,9 @@ public static partial class PilotResponder
         string clearingCompact = PhraseologyVerbalizer.CompactRunway(clearingRunway);
         string otherSpelled = PhraseologyVerbalizer.SpellRunway(otherRunway);
         string clearingSpelled = PhraseologyVerbalizer.SpellRunway(clearingRunway);
-        string terminal = $"holding short of runway {otherCompact} at {taxiway}, not clear of runway {clearingCompact}.";
-        string tts = $"{spoken}, holding short of runway {otherSpelled} at {taxiway}, not clear of runway {clearingSpelled}.";
+        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway, taxiway);
+        string terminal = $"holding short of runway {otherCompact} {place}, not clear of runway {clearingCompact}.";
+        string tts = $"{spoken}, holding short of runway {otherSpelled} {placeSpoken}, not clear of runway {clearingSpelled}.";
         return new PilotSpeechText(terminal, tts);
     }
 
@@ -3732,8 +3744,11 @@ public static partial class PilotResponder
         string facility = CleanFacilityCallName(facilityCallName, "ground");
         string runwayTerminal = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.CompactRunway(runwayId)}" : "the runway";
         string runwaySpoken = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.SpellRunway(runwayId)}" : "the runway";
-        string at = taxiway is { Length: > 0 } ? $" at {taxiway}" : "";
-        string atSpoken = taxiway is { Length: > 0 } ? $" at {PhraseologyVerbalizer.SpellTaxiway(taxiway)}" : "";
+        (string at, string atSpoken) = taxiway is { Length: > 0 }
+            ? ExitPlace(aircraft, runwayId, taxiway, PhraseologyVerbalizer.SpellTaxiway(taxiway)) is var (place, placeSpoken)
+                ? ($" {place}", $" {placeSpoken}")
+                : ("", "")
+            : ("", "");
         (string destination, string destinationSpoken) = TaxiInDestination(parking);
         return new PilotSpeechText(
             $"{facility}, clear of {runwayTerminal}{at}, taxi to {destination}.",

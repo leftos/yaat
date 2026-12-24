@@ -3,6 +3,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
@@ -437,8 +438,15 @@ public class ParallelRunwayCrossingAfterExitTests(ITestOutputHelper output)
         Assert.True(finishedClear, "Aircraft should finish holding clear on the far side of the parallel");
     }
 
-    [Fact]
-    public void AutoPullUpDisabled_HoldsAtLandingExit_AndCrossIsRejected()
+    /// <summary>
+    /// SFO 19L, EXIT G, auto pull-up off: the aircraft holds after the exit more than a length short of 19R's bar on G. The first
+    /// runway bar ahead along G is 19R's, so CROSS 19R and a bare CROSS are taken (owner ruling, 2026-12-24): the aircraft taxis
+    /// along G to the bar, staying on G's centreline, crosses, and comes to rest with its tail past the far bar.
+    /// </summary>
+    [Theory]
+    [InlineData("CROSS 19R")]
+    [InlineData("CROSS")]
+    public void AutoPullUpDisabled_HoldsAtLandingExit_AndCrossIsAccepted(string crossCommand)
     {
         (SimulationEngine Engine, AircraftState Aircraft)? setup = SetupLanding("SFO", "19L", "EXIT G", autoPullUp: false);
         if (setup is null)
@@ -447,26 +455,108 @@ public class ParallelRunwayCrossingAfterExitTests(ITestOutputHelper output)
         }
 
         (SimulationEngine? engine, AircraftState? ac) = setup.Value;
+        HoldingAfterExitPhase? holding = HoldAfterExitWithoutPullUp(engine, ac);
+        Assert.NotNull(holding);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
 
-        HoldingAfterExitPhase? holding = null;
+        AirportGroundLayout? layout = ac.Ground.Layout;
+        Assert.NotNull(layout);
+        List<GroundNode> bars19R = [.. layout.Nodes.Values.Where(n => IsBarOnTaxiway(n, "19R", "G"))];
+        Assert.Equal(2, bars19R.Count);
+        GroundNode? nearBar = bars19R.MinBy(n => DistanceFt(ac.Position, n.Position));
+        Assert.NotNull(nearBar);
+        GroundNode farBar = bars19R.First(n => n.Id != nearBar.Id);
+        double lengthFt = AircraftLength.ResolveFt(ac.AircraftType);
+        output.WriteLine($"held {DistanceFt(ac.Position, nearBar.Position):F0} ft from 19R's bar #{nearBar.Id} (length {lengthFt:F0} ft)");
+
+        CommandResult crossResult = engine.SendCommand("TST738", crossCommand);
+        output.WriteLine($"{crossCommand}: {crossResult.Success} '{crossResult.Message}'");
+        Assert.True(crossResult.Success, $"{crossCommand} holding after the G exit was refused: {crossResult.Message}");
+
+        bool sawCrossing = false;
+        bool finished = false;
+        double worstOffGFt = 0.0;
+        for (int t = 1; (t <= 300) && !finished; t++)
+        {
+            engine.TickOneSecond();
+            Phase? phase = ac.Phases?.CurrentPhase;
+            sawCrossing |= phase is CrossingRunwayPhase;
+            if (!sawCrossing)
+            {
+                worstOffGFt = Math.Max(worstOffGFt, DistanceToTaxiwayFt(layout, "G", ac.Position));
+            }
+
+            finished = sawCrossing && (phase is HoldingInPositionPhase or HoldingAfterExitPhase) && (ac.GroundSpeed < 1.0);
+        }
+
+        output.WriteLine($"after {crossCommand}: phase={ac.Phases?.CurrentPhase?.Name}, worst {worstOffGFt:F1} ft off G before the bar");
+        Assert.True(sawCrossing, $"never entered CrossingRunwayPhase after {crossCommand}");
+        Assert.True(finished, $"did not come to rest past 19R; phase {ac.Phases?.CurrentPhase?.Name}");
+        Assert.True(worstOffGFt <= 15.0, $"the aircraft strayed {worstOffGFt:F1} ft off G's centreline on its way to 19R's bar");
+        LatLon tail = GeoMath.ProjectPoint(ac.Position, ac.TrueHeading, -(lengthFt / 2.0) / GeoMath.FeetPerNm);
+        Assert.True(
+            DistanceFt(tail, nearBar.Position) > DistanceFt(farBar.Position, nearBar.Position),
+            $"the tail is not past 19R's far bar #{farBar.Id}"
+        );
+    }
+
+    /// <summary>
+    /// SFO 28R, ER E, auto pull-up off: walking forward along E from the hold, the first runway bar reached is 19R's (#250), with
+    /// 19L's bars beyond 19R. CROSS 19L is refused (never across an uncleared runway, owner ruling 2026-12-24), as today.
+    /// </summary>
+    [Fact]
+    public void AutoPullUpDisabled_ExitE_CrossOfTheRunwayBeyondTheFirstBarIsRefused()
+    {
+        (SimulationEngine Engine, AircraftState Aircraft)? setup = SetupLanding("SFO", "28R", "ER E", autoPullUp: false);
+        if (setup is null)
+        {
+            return;
+        }
+
+        (SimulationEngine? engine, AircraftState? ac) = setup.Value;
+        HoldingAfterExitPhase? holding = HoldAfterExitWithoutPullUp(engine, ac);
+        Assert.NotNull(holding);
+        output.WriteLine($"holding after exit on {ac.Ground.CurrentTaxiway} at ({ac.Position.Lat:F6},{ac.Position.Lon:F6})");
+        Assert.Equal("E", ac.Ground.CurrentTaxiway);
+
+        CommandResult crossResult = engine.SendCommand("TST738", "CROSS 19L");
+        output.WriteLine($"CROSS 19L: {crossResult.Success} '{crossResult.Message}'");
+        Assert.False(crossResult.Success, "CROSS 19L was accepted with 19R's bar the first ahead on E");
+        Assert.Equal("CROSS 19L: not holding short of runway 19L", crossResult.Message);
+        Assert.IsType<HoldingAfterExitPhase>(ac.Phases?.CurrentPhase);
+    }
+
+    /// <summary>Ticks until the aircraft holds after its exit, never pulling up to a parallel's bar (the setting is off).</summary>
+    private static HoldingAfterExitPhase? HoldAfterExitWithoutPullUp(SimulationEngine engine, AircraftState ac)
+    {
         for (int t = 1; t <= 500; t++)
         {
             engine.TickOneSecond();
             if (ac.Phases?.CurrentPhase is HoldingAfterExitPhase h)
             {
-                holding = h;
-                break;
+                return h;
             }
 
             // It must never auto-advance into a HoldingShortPhase when the setting is off.
             Assert.IsNotType<HoldingShortPhase>(ac.Phases?.CurrentPhase);
         }
 
-        Assert.NotNull(holding);
-        Assert.Null(ac.Ground.AssignedTaxiRoute);
-
-        // Bare CROSS without a prior TAXI is rejected (current behavior preserved).
-        CommandResult crossResult = engine.SendCommand("TST738", "CROSS");
-        Assert.False(crossResult.Success, "CROSS should be rejected when holding after exit with no taxi route");
+        return null;
     }
+
+    private static bool IsBarOnTaxiway(GroundNode node, string runway, string taxiway) =>
+        (node.Type == GroundNodeType.RunwayHoldShort)
+        && (node.RunwayId is { } id)
+        && id.Contains(runway)
+        && node.Edges.Any(e => e.MatchesTaxiway(taxiway));
+
+    private static double DistanceFt(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
+
+    /// <summary>How far (ft) <paramref name="point"/> lies from the nearest straight edge of <paramref name="taxiway"/>.</summary>
+    private static double DistanceToTaxiwayFt(AirportGroundLayout layout, string taxiway, LatLon point) =>
+        layout
+            .Nodes.Values.SelectMany(n => n.Edges)
+            .OfType<GroundEdge>()
+            .Where(e => !e.IsRunwayCenterline && e.MatchesTaxiway(taxiway))
+            .Min(e => DistanceFt(point, GeoMath.FootOfPerpendicular(point, e.Nodes[0].Position, e.Nodes[1].Position).Foot));
 }

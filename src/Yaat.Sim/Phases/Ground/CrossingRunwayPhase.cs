@@ -1658,7 +1658,9 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// Extend <paramref name="slice"/> from the end of <paramref name="arrivedOn"/> along the layout straight ahead for
     /// <paramref name="remainingNm"/>, so the tail ends <see cref="RunwayTailClearance.MarginFt"/> past the far bar
     /// (the YAAT-905 bare-crossing end's distance). Each step takes the edge whose whole heading change (to its start and
-    /// to its end bearing) from the one arrived along is least, up to <see cref="MaxTailWalkTurnDeg"/>, never a runway edge.
+    /// to its end bearing) from the one arrived along is least, up to <see cref="MaxTailWalkTurnDeg"/>, never a runway edge
+    /// except, for a crossing along the runway an exit put the aircraft onto, that runway's centreline
+    /// (<see cref="ExitRunwayCentrelineWalked"/>).
     /// A straight the remaining distance falls inside is cut at it: a plain straight at the exact distance, a straight
     /// with shape points along its shape points (measured along them); an arc is taken whole. The walk stops short, leaving
     /// the aircraft where it is, rather than drive to a runway centerline node, or where no edge qualifies. It never ends with
@@ -1713,11 +1715,12 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     {
         List<DirectionalEdge> path = [];
         double alongNm = 0.0;
+        string? exitRunway = ExitRunwayCentrelineWalked(ctx, arrivedOn);
         while (alongNm < (remainingNm + halfLengthNm))
         {
             GroundNode node = arrivedOn.ToNode;
-            DirectionalEdge? next = StraightestContinuation(node, arrivedOn);
-            if ((next is null) || IsOnRunwayCenterline(next.ToNode))
+            DirectionalEdge? next = StraightestContinuation(node, arrivedOn, exitRunway);
+            if ((next is null) || StopsAtRunwayCentreline(next, exitRunway))
             {
                 if (alongNm < remainingNm)
                 {
@@ -1781,19 +1784,20 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
     /// <summary>
     /// The edge out of <paramref name="node"/> whose whole heading change from <paramref name="arrivedOn"/>'s arrival bearing is
-    /// least, if that change is at most <see cref="MaxTailWalkTurnDeg"/>; never the edge arrived along, never a runway edge. An
+    /// least, if that change is at most <see cref="MaxTailWalkTurnDeg"/>; never the edge arrived along, never a runway edge
+    /// except <paramref name="exitRunway"/>'s centreline (<see cref="ExitRunwayCentrelineWalked"/>). An
     /// edge's change is the larger of the turns to its departure and to its arrival bearing: a fillet starts tangent to its
     /// taxiway, so its initial bearing alone ties it with the straight edge it leaves and hides the turn it ends in. An exact
     /// tie goes to the edge whose far node has the lower id, so the choice never depends on edge order between different end
     /// nodes.
     /// </summary>
-    private static DirectionalEdge? StraightestContinuation(GroundNode node, DirectionalEdge arrivedOn)
+    private static DirectionalEdge? StraightestContinuation(GroundNode node, DirectionalEdge arrivedOn, string? exitRunway)
     {
         DirectionalEdge? best = null;
         double bestTurnDeg = MaxTailWalkTurnDeg;
         foreach (IGroundEdge edge in node.Edges)
         {
-            if (ReferenceEquals(edge, arrivedOn.Edge) || IsRunwayEdge(edge))
+            if (ReferenceEquals(edge, arrivedOn.Edge) || !MayFollow(edge, exitRunway))
             {
                 continue;
             }
@@ -1813,6 +1817,41 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
         return best;
     }
+
+    /// <summary>
+    /// The centreline of the runway an exit put the aircraft onto (<c>EXIT 1L</c>: <c>RWY01L/19R</c>, from
+    /// <see cref="PhaseList.RequestedExit"/>), when the crossing reached its far bar along that centreline: a crossing from a hold
+    /// on that runway after the exit, whose tail walk goes on along it. Null for every other crossing, whose tail walk never takes
+    /// a runway edge.
+    /// </summary>
+    private static string? ExitRunwayCentrelineWalked(PhaseContext ctx, DirectionalEdge arrivedOn) =>
+        (arrivedOn.Edge is GroundEdge { IsRunwayCenterline: true } arrived)
+        && (ctx.GroundLayout is { } layout)
+        && layout.TryGetExitRunwayCenterline(
+            ctx.Aircraft.Phases?.RequestedExit?.Taxiway,
+            ctx.Aircraft.Phases?.AssignedRunway?.Designator,
+            out string? centreline
+        )
+        && arrived.MatchesTaxiway(centreline)
+            ? centreline
+            : null;
+
+    /// <summary>
+    /// Whether the tail walk may take <paramref name="edge"/>: any non-runway edge, and a centreline edge of
+    /// <paramref name="exitRunway"/> (<see cref="ExitRunwayCentrelineWalked"/>).
+    /// </summary>
+    private static bool MayFollow(IGroundEdge edge, string? exitRunway) => !IsRunwayEdge(edge) || OnCentrelineOf(edge, exitRunway);
+
+    /// <summary>
+    /// Whether the walk stops at <paramref name="next"/>: a node on a runway centreline, unless it walks along
+    /// <paramref name="exitRunway"/>.
+    /// </summary>
+    private static bool StopsAtRunwayCentreline(DirectionalEdge next, string? exitRunway) =>
+        IsOnRunwayCenterline(next.ToNode) && !OnCentrelineOf(next.Edge, exitRunway);
+
+    /// <summary>Whether <paramref name="edge"/> is a centreline edge of <paramref name="centreline"/>; false with none.</summary>
+    private static bool OnCentrelineOf(IGroundEdge edge, string? centreline) =>
+        (centreline is not null) && (edge is GroundEdge { IsRunwayCenterline: true } runwayEdge) && runwayEdge.MatchesTaxiway(centreline);
 
     /// <summary>An edge on a runway: a centerline segment, a <c>RWY…:link</c> crossing connector, or an arc onto either.</summary>
     private static bool IsRunwayEdge(IGroundEdge edge) =>

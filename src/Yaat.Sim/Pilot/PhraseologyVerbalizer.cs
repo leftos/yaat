@@ -819,7 +819,7 @@ public static class PhraseologyVerbalizer
             HoldShortCommand h => HoldShortCommandArgs(h, fmt),
             AssignRunwayCommand a => Map("rwy", fmt.Runway(a.RunwayId)),
             TaxiCommand taxi => TaxiArgs(taxi, fmt),
-            ExitTaxiwayCommand e => Map("taxiway", fmt.Taxiway(e.Taxiway)),
+            ExitTaxiwayCommand e => Map("taxiway", ExitTarget(e.Taxiway, fmt)),
             ExitLeftCommand e when e.Taxiway is { } t => Map("taxiway", fmt.Taxiway(t)),
             ExitRightCommand e when e.Taxiway is { } t => Map("taxiway", fmt.Taxiway(t)),
 
@@ -1757,6 +1757,15 @@ public static class PhraseologyVerbalizer
     }
 
     private static Dictionary<string, string> Map(string k, string v) => new() { [k] = v };
+
+    /// <summary>
+    /// The exit an <c>EXIT</c> names, as the pilot says it: a runway designator (<c>EXIT 1L</c>, starting with a digit) as that
+    /// runway ("runway one left"), anything else as a taxiway.
+    /// </summary>
+    private static string ExitTarget(string target, CaptureFormatter fmt) =>
+        (target.Length > 0) && char.IsAsciiDigit(target[0]) && CommandParser.IsRunwayDesignator(target)
+            ? $"runway {fmt.Runway(target)}"
+            : fmt.Taxiway(target);
 
     private static Dictionary<string, string> Empty() => [];
 

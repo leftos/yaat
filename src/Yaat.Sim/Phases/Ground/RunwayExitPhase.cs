@@ -1569,7 +1569,7 @@ public sealed class RunwayExitPhase : Phase
     /// </summary>
     private static bool CanReachExit(PhaseContext ctx, AirportGroundLayout.CenterlineExitResult candidate, TrueHeading runwayHeading)
     {
-        double turnOff = CategoryPerformance.ExitTurnOffSpeed(ctx.Category, candidate.ExitAngle);
+        double turnOff = candidate.TurnOffSpeed(ctx.Category);
         double distToBranchNm = GeoMath.AlongTrackDistanceNm(candidate.Path[0].Position, ctx.Aircraft.Position, runwayHeading);
         if (distToBranchNm <= 0)
         {
@@ -1805,7 +1805,7 @@ public sealed class RunwayExitPhase : Phase
                 // above would be silently doubling as the braking floor, and re-targeting a jet still at
                 // coast speed could send it to an exit it can only arrive at hot.
                 // The braking is measured to the exit's turn-entry point, where a standard exit's turn begins.
-                double turnOffSpeed = CategoryPerformance.ExitTurnOffSpeed(category, candidate.ExitAngle);
+                double turnOffSpeed = candidate.TurnOffSpeed(category);
                 double distToTurnEntryNm = distToBranchNm - RolloutBraking.TurnEntryLeadNm(category, turnOffSpeed, candidate.ExitAngle);
                 bool alreadySlowEnough = aircraft.GroundSpeed <= turnOffSpeed + RolloutBraking.TurnOffSpeedToleranceKts;
                 if (

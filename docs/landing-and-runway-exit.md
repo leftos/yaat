@@ -201,6 +201,20 @@ An exit with no side on KOAK 28R (`EXIT J`) prefers the right (back) turn-off on
 - If the exit is far enough that normal braking would reach coast too early, use a gentler rate (floored at 0.5 kts/s) to avoid a long pointless coast
 - If the exit requires more than the firm rate (the max-effort rate under `EXP`), the crew says "unable {twy}." and gives the taxiway up for the landing (§ Unable and replan)
 
+### Exit onto another runway (EXIT 1L)
+
+`AirportGroundLayout.TryGetExitRunwayCenterline` decides what the `EXIT` argument names: a runway only when it starts with a digit, is a designator some runway centreline at the airport carries, and is not the landing runway (either end). Anything else stays a taxiway.
+
+For a runway, `FindAdjacentHoldShort` takes `FindRunwayExit` instead of the taxiway walk. From the node where the two centrelines cross it follows that runway's centreline edges, either way, to the landing runway's runway-edge bar on it. The requested side wins, else the only side there is, and a name on the forbidden list is no exit. The exit keeps the instruction's token (`1L`) as its name.
+
+The reach judgement and "unable" are the taxiway exit's. The angle is measured from the landing runway heading to the line from the crossing node to the bar, and `CenterlineExitResult.TurnOffSpeed` gives `CategoryPerformance.StandardExitSpeed` at any angle.
+
+With no side given, the phase's search applies its inferred side (`ArrivalExitSide.Resolve`). `GroundCommandHandler.TryExitCommand` resolves the same side for the readback only (`Left on runway 1L`) and never writes it to `RequestedExit.Side`, so a later `EXIT` inherits no side.
+
+The stop is the ordinary exit stop (`RunwayTailClearance.StopPastBar`): tail past the landing runway's marking, nose no farther than the next runway's bar, as in *Crossovers too short to clear*. The pilot reports name the place in the runway form ("clear of runway 28R on runway 1L").
+
+A `CROSS` from that hold follows the exit runway's centreline (§ Crossovers too short to clear), and `CrossingRunwayPhase`'s tail walk past the far bar goes on along it (`ExitRunwayCentrelineWalked`); no other crossing's tail walk takes a runway edge.
+
 ### Expedited exits (EXP — "without delay")
 
 `EXP` (the standalone command on a just-landed aircraft, or the `ER`/`EL`/`EXIT` modifier) clears the runway as fast as possible. It sets `AircraftGroundOps.IsExpeditingExit`, which raises the braking limit from the category's firm rate to its max-effort rate (`CategoryPerformance.ExpediteExitDecelRate` — jet 7.5, turboprop 6.0, piston 4.5, helicopter 4.0 kts/s).
@@ -392,7 +406,11 @@ A crossover between parallel runways (SFO 28R-28L) can be shorter than the aircr
 - **Explicit exit or `CLRWY`.** The aircraft stops with the nose short of the other runway's bar and stays a runway occupant. An exit ends in `HoldingAfterExitPhase` with `HeldShortOfRunway`; the pilot says "holding short of runway 28L at K, not clear of runway 28R" (`PilotResponder.BuildHoldingShortNotClearOfRunwayText`), makes no taxi-in call, and the status line reads `holding short of 28L on K, not clear of 28R`. `CLRWY` ends in `HoldingInPositionPhase` with `HeldShortOfRunway` and `TailInsideRunway`, keeping the runway it is still on as its assigned runway until the stop clears it. A `CLRWY` given to an aircraft already at its stop, with the nose more than `ClearRunwayPhase.NosePastBarSlackFt` (about 3.8 ft: the set-back margin plus the navigator's arrival threshold) past the other runway's bar, says "Holding position, not clear of runway 28R" (`BuildHoldingPositionNotClear`) and its status reads `On K, not clear of 28R`.
 - **Consumers.** `RunwayOccupancy.IsTailInsideRunwayState` makes such an exit or hold `OnSurface` (moving or stopped); `SameRunwayArrivalProtection` never projects it clear; `RunwaySafetyAdvisor` warns a landing clearance with one on the runway; `GroundConflictDetector` ranks the `CLRWY` hold, and a `HOLD`-ended crossing's with its tail inside, as vacating ([runway-fouling.md](runway-fouling.md)).
 
-- **`CROSS` from the hold.** A `CROSS` of that parallel (bare or named) after the exit, with no taxi route, is `GroundCommandHandler.CrossRouteless.cs`: a crossover held short of the parallel, or an aircraft held after the exit at the near bar, crosses along the exit taxiway (`BuildCrossingFromBar`) and holds past the far bar, read back "cross runway 19R at M", and arms the taxi-in call when the tail was still inside the landing runway. It is refused when the exit does not lead to that runway, the aircraft is not holding short of it, or the taxiway does not cross it.
+- **`CROSS` from the hold.** `CROSS` after any exit, onto a taxiway or a runway, with no taxi route, is `GroundCommandHandler.CrossRouteless.cs` (`TryCrossAfterExit`). It is accepted when the first runway bar reached walking forward along that taxiway or runway (`AirportGroundLayout.WalkToFirstBarAhead`, no distance cap) is the named runway's. A bare `CROSS` takes the runway of `HeldShortOfRunway`, else of the first bar ahead.
+
+  Within the aircraft's length of the bar the crossing starts at once; farther, the aircraft taxis the walked edges to the bar and across (`StartTaxiToCrossing`). Either way it holds past the far bar, and the taxi-in call is armed when the tail was still inside the landing runway.
+
+  The readback is "cross runway 19R at M", or "cross runway 28L at runway 1L" when held on a runway (`CrossAtHoldReadback`). A first bar of another runway, or none, refuses: "not holding short of runway 19R" when the taxiway has a bar of it, else "taxiway M does not cross runway 19R".
 
 A controller's side (`EL`/`ER`, `Phases.RequestedExit.Side`) is never overridden: when the named taxiway is available only on the other side, the aircraft takes the next exit ahead on the instructed side and the pilot says "unable P." (`RunwayExitPhase.ReportNamedExitOnlyOffSide` → `PilotResponder.BuildUnableToExit`).
 
@@ -657,7 +675,7 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
   `SimulationEngine.Tick` counts each segment's occupants in both directions and marks a full one's exit bar occupied for the arrival's exit choice (`ExitSegmentRefusal`: sidecar ceiling plus free length against the arrival's length, the stop gap and `RunwayTailClearance.MarginFt`).
 
 - `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` and its `GroundNavigator.*.cs` parts — steering (`.Steering.cs`), turn anticipation and the entry-alignment arc (`.EntryAlignment.cs`), backward-propagated braking (`.Speed.cs`)
-- `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` — FindExitFromCenterline, FindAdjacentHoldShort, InferPreferredExitSide, exit scoring
+- `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` — FindExitFromCenterline, FindAdjacentHoldShort, FindRunwayExit / TryGetExitRunwayCenterline (exit onto another runway), WalkToFirstBarAhead (`CROSS` after an exit), InferPreferredExitSide, exit scoring
 - `src/Yaat.Sim/AircraftCategory.cs` — All category-specific performance constants
 - `src/Yaat.Sim/Phases/Tower/FinalApproachPhase.cs` — FAC tracking and the visual-alignment ramp onto the centerline.
   - glideslope: captured, it targets the path a fixed lead ahead along the closure toward the threshold, capped below the aircraft, and flies a descent rate; below the path it shallows, never climbs

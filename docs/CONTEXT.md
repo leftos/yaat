@@ -402,6 +402,9 @@ _Avoid_: bridge (the start bridge is the short hop-limited search tried first), 
 **Ramp edge**:
 Where a parking area's ramp begins on an arrival's route: the end of the route's last movement-area segment. An `@GATE` taxi to a full parking area holds at the first ramp-lane node from there whose tail clears every movement-area centreline by the wingtip floor, never deeper (`GroundCommandHandler.CutAtAreaRampEdge`, docs/architecture.md Task Index).
 
+**Ramp side**:
+The side of the landing runway an arrival's own parking or class puts it on; a bare `EXIT {runway}` turns that way where the runway goes there (`ArrivalExitSide.Resolve`, docs/landing-and-runway-exit.md).
+
 **Ramp-confined route**:
 The route of a plain TAXI naming only a gate or spot, issued inside the ramp: ramp taxilanes, at most one cut across the apron and one implied one-way lane, no other movement-area taxiway; with none the TAXI is refused and TAXIAUTO suggested (`RampLaneReposition.TryPlanRampConfinedRoute`, docs/ground/pathfinder.md).
 

@@ -210,7 +210,7 @@
         { "verb": "FOLLOWG", "aliases": ["folg"], "description": "Follow traffic (ground)" },
         { "verb": "GIVEWAY", "aliases": ["behind", "gw"], "description": "Give way to traffic" },
         { "verb": "EL / ER", "aliases": ["exitl", "exitr"], "description": "Exit runway L/R [twy] (NODEL/EXP); EXP = without delay, earliest exit" },
-        { "verb": "EXIT", "aliases": [], "description": "Exit onto taxiway (NODEL/EXP)" },
+        { "verb": "EXIT", "aliases": [], "description": "Exit onto taxiway or runway (NODEL/EXP)" },
         { "verb": "TAXIALL", "aliases": [], "description": "Taxi all parked aircraft to destination, each auto-routed", "global": true },
         { "verb": "BREAK", "aliases": [], "description": "Break conflict" }
       ],

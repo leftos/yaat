@@ -161,7 +161,8 @@ public class LateExitChangeTests(ITestOutputHelper output)
             aircraft,
             new ExitPreference { Side = ExitSide.Left },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         output.WriteLine($"result={result.Success} msg={result.Message}");
@@ -184,7 +185,8 @@ public class LateExitChangeTests(ITestOutputHelper output)
             aircraft,
             new ExitPreference { Side = ExitSide.Left },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         output.WriteLine($"result={result.Success} msg={result.Message}");
@@ -208,7 +210,8 @@ public class LateExitChangeTests(ITestOutputHelper output)
             aircraft,
             new ExitPreference { Side = ExitSide.Left },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         output.WriteLine($"result={result.Success} msg={result.Message}");
@@ -231,7 +234,8 @@ public class LateExitChangeTests(ITestOutputHelper output)
             aircraft,
             new ExitPreference { Taxiway = "ZZ9" },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         output.WriteLine($"result={result.Success} msg={result.Message}");
@@ -303,13 +307,15 @@ public class LateExitChangeTests(ITestOutputHelper output)
             slow,
             new ExitPreference { Side = ExitSide.Left },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
         CommandResult atHighEnergy = GroundCommandHandler.TryExitCommand(
             fast,
             new ExitPreference { Side = ExitSide.Left },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         output.WriteLine($"25kt -> {atTaxiSpeed.Success} ({atTaxiSpeed.Message}); 150kt -> {atHighEnergy.Success} ({atHighEnergy.Message})");
@@ -338,7 +344,7 @@ public class LateExitChangeTests(ITestOutputHelper output)
         }
 
         ExitPreference preference = taxiway is null ? new ExitPreference { Side = ExitSide.Left } : new ExitPreference { Taxiway = taxiway };
-        CommandResult result = GroundCommandHandler.TryExitCommand(aircraft, preference, noDelete: false, expedite: false);
+        CommandResult result = GroundCommandHandler.TryExitCommand(aircraft, preference, noDelete: false, expedite: false, dispatchLayout: null);
         Assert.False(result.Success);
 
         PilotSpeechText speech = PilotResponder.BuildUnable(aircraft, result.Message);
@@ -396,7 +402,13 @@ public class LateExitChangeTests(ITestOutputHelper output)
             return;
         }
 
-        CommandResult result = GroundCommandHandler.TryExitCommand(aircraft, new ExitPreference { Taxiway = "B" }, noDelete: false, expedite: false);
+        CommandResult result = GroundCommandHandler.TryExitCommand(
+            aircraft,
+            new ExitPreference { Taxiway = "B" },
+            noDelete: false,
+            expedite: false,
+            dispatchLayout: null
+        );
 
         output.WriteLine($"result={result.Success} msg={result.Message}");
 

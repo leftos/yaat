@@ -11864,7 +11864,13 @@ public static partial class GroundCommandHandler
         && (preference.Taxiway is not null)
         && string.Equals(preference.Taxiway, aircraft.Phases?.RequestedExit?.Taxiway, StringComparison.OrdinalIgnoreCase);
 
-    internal static CommandResult TryExitCommand(AircraftState aircraft, ExitPreference preference, bool noDelete, bool expedite)
+    internal static CommandResult TryExitCommand(
+        AircraftState aircraft,
+        ExitPreference preference,
+        bool noDelete,
+        bool expedite,
+        AirportGroundLayout? dispatchLayout
+    )
     {
         if (aircraft.Phases is null)
         {
@@ -11951,7 +11957,7 @@ public static partial class GroundCommandHandler
         CommandResult result = CommandDispatcher.Ok(ExitResultText(aircraft.Phases, spoken, expedite));
         if (aircraft.Phases.CurrentPhase is not RunwayHoldingPhase runwayHold)
         {
-            return result;
+            return WithRunwayExitReadback(aircraft, result, spoken, expedite, dispatchLayout);
         }
 
         // Held on the runway after a LAHSO stop, the exit is stored, not flown now, so the pilot reads it back with the hold it
@@ -11967,6 +11973,83 @@ public static partial class GroundCommandHandler
                     $"{PhraseologyVerbalizer.Verbalize(instruction)}, holding short of runway {PhraseologyVerbalizer.SpellRunway(display)}"
                 )
             ),
+        };
+    }
+
+    /// <summary>
+    /// The runway an exit instruction turns off onto (<c>EXIT 1L</c>), with the layout and the landing runway it is judged on;
+    /// null when its argument names a taxiway, or there is no layout (the aircraft's, else the dispatch context's) or assigned
+    /// runway to tell (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>).
+    /// </summary>
+    private static (AirportGroundLayout Layout, RunwayInfo Runway)? RunwayExitTarget(
+        AircraftState aircraft,
+        ExitPreference preference,
+        AirportGroundLayout? dispatchLayout
+    ) =>
+        (ResolvedLayout(aircraft, dispatchLayout) is { } layout)
+        && (aircraft.Phases?.AssignedRunway is { } runway)
+        && layout.TryGetExitRunwayCenterline(preference.Taxiway, runway.Designator, out _)
+            ? (layout, runway)
+            : null;
+
+    /// <summary>
+    /// The side a bare exit onto another runway (<c>EXIT 1L</c>) takes, for its readback only: never asked and never stored as
+    /// the controller's, the ramp side the arrival's own parking or class gives
+    /// (<see cref="ArrivalExitSide.Resolve(AircraftState, RunwayInfo, AirportGroundLayout, TrueHeading)"/>, so it holds before
+    /// touchdown too) where the runway meets the landing runway on that side ahead, else the one side it meets it on: the side
+    /// the phase's own exit search takes with its inferred side. Null when the runway is not ahead.
+    /// </summary>
+    private static ExitSide? RunwayExitReadbackSide(AircraftState aircraft, string taxiway, AirportGroundLayout layout, RunwayInfo runway)
+    {
+        ExitSide? ramp = ArrivalExitSide.Resolve(aircraft, runway, layout, runway.TrueHeading);
+        return layout
+            .FindOnSidePreferredExit(
+                aircraft.Position.Lat,
+                aircraft.Position.Lon,
+                runway.TrueHeading,
+                runway.Designator,
+                new ExitPreference { Taxiway = taxiway, Side = ramp },
+                ramp,
+                excludeBranchPoints: null,
+                excludeHoldShortNodes: null,
+                filter: null,
+                maxIterations: AirportGroundLayout.DefaultMaxIterations
+            )
+            ?.Side;
+    }
+
+    /// <summary>
+    /// The accepted exit onto another runway read back with the side it takes, the controller's or else the ramp side
+    /// (<see cref="RunwayExitReadbackSide"/>): "left on runway one left" (terminal "Left on runway 1L"), with "without delay"
+    /// under <c>EXP</c>. Any other result is returned as it is.
+    /// </summary>
+    private static CommandResult WithRunwayExitReadback(
+        AircraftState aircraft,
+        CommandResult result,
+        ExitPreference spoken,
+        bool expedite,
+        AirportGroundLayout? dispatchLayout
+    )
+    {
+        if (
+            (spoken.Taxiway is not { } taxiway)
+            || (RunwayExitTarget(aircraft, spoken, dispatchLayout) is not { } target)
+            || ((spoken.Side ?? RunwayExitReadbackSide(aircraft, taxiway, target.Layout, target.Runway)) is not { } side)
+        )
+        {
+            return result;
+        }
+
+        string display = RunwayIdentifier.ToDisplayDesignator(taxiway);
+        string suffix = expedite ? CommandDescriber.WithoutDelaySuffix : "";
+        (string terminalSide, string spokenSide) = (side == ExitSide.Left) ? ("Left", "left") : ("Right", "right");
+        string terminal = $"{terminalSide} on runway {display}{suffix}";
+        string tts = $"{spokenSide} on runway {PhraseologyVerbalizer.SpellRunway(display)}{suffix}";
+        ParsedCommand instruction = new ExitTaxiwayCommand(taxiway, false, expedite);
+        return result with
+        {
+            Message = terminal,
+            PilotReadback = new HandlerReadback(CommandDescriber.ToCanonicalType(instruction), new PilotSpeechText(terminal, tts)),
         };
     }
 
