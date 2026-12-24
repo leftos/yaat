@@ -19,11 +19,11 @@ namespace Yaat.Sim;
 public static partial class GroundConflictDetector
 {
     /// <summary>
-    /// The (waiter, blocker) stops the <see cref="ApplySpeedLimits"/> pass in flight set, in the order set. Thread-static and
-    /// pooled: cleared when the pass opens and closes, so a pass with no stop allocates nothing.
+    /// The stops the <see cref="ApplySpeedLimits"/> pass in flight set (<see cref="WaitEdge"/>: waiter, blocker and kind), in the
+    /// order set. Thread-static and pooled: cleared when the pass opens and closes, so a pass with no stop allocates nothing.
     /// </summary>
     [ThreadStatic]
-    private static List<(AircraftState Waiter, AircraftState Blocker)>? _waitEdges;
+    private static List<WaitEdge>? _waitEdges;
 
     /// <summary>The callsign edges of <see cref="_waitEdges"/> between aircraft at rest, pooled like it.</summary>
     [ThreadStatic]
@@ -59,17 +59,18 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// Notes the edge <paramref name="waiter"/> to <paramref name="blocker"/> when <paramref name="limitKts"/> stops the waiter
-    /// (at or under 0), inside a pass.
+    /// Notes the edge <paramref name="waiter"/> to <paramref name="blocker"/>, of <paramref name="kind"/>, when
+    /// <paramref name="limitKts"/> stops the waiter (at or under 0), inside a pass. The kind is carried only: the cycle search
+    /// reads every edge alike.
     /// </summary>
-    private static void NoteWaitEdge(AircraftState waiter, double limitKts, AircraftState blocker)
+    private static void NoteWaitEdge(AircraftState waiter, double limitKts, AircraftState blocker, EdgeKind kind)
     {
         if (!_waitGraphOpen || (limitKts > 0.0))
         {
             return;
         }
 
-        (_waitEdges ??= []).Add((waiter, blocker));
+        (_waitEdges ??= []).Add(new WaitEdge(waiter, blocker, kind));
     }
 
     /// <summary>
@@ -106,7 +107,7 @@ public static partial class GroundConflictDetector
     /// (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>), and forgets the cycle of every aircraft that has been in no stopped
     /// cycle of that signature for <see cref="WaitCycleClearPasses"/> passes. Allocates nothing when no cycle is found.
     /// </summary>
-    internal static void JudgeWaitGraph(List<AircraftState> aircraft, List<(AircraftState Waiter, AircraftState Blocker)>? edges)
+    internal static void JudgeWaitGraph(List<AircraftState> aircraft, List<WaitEdge>? edges)
     {
         IReadOnlyList<WaitCycle> cycles = StoppedWaitCycles(aircraft, edges);
         CarryWaitEdges(aircraft, edges);
@@ -163,7 +164,7 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>Replaces every aircraft's carried edges with the blockers this pass stopped it for.</summary>
-    private static void CarryWaitEdges(List<AircraftState> aircraft, List<(AircraftState Waiter, AircraftState Blocker)>? edges)
+    private static void CarryWaitEdges(List<AircraftState> aircraft, List<WaitEdge>? edges)
     {
         foreach (AircraftState ac in aircraft)
         {
@@ -175,7 +176,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        foreach ((AircraftState waiter, AircraftState blocker) in edges)
+        foreach ((AircraftState waiter, AircraftState blocker, _) in edges)
         {
             (waiter.Ground.WaitBlockersLastPass ??= []).Add(blocker.Callsign);
         }
@@ -186,16 +187,13 @@ public static partial class GroundConflictDetector
     /// kept between aircraft at rest and not told to break (<see cref="IsAtRestInWaitGraph"/>): none, allocating nothing, when no
     /// edge is left once every edge into a sink or out of a source is pruned (<see cref="PruneToCycleEdges"/>).
     /// </summary>
-    private static IReadOnlyList<WaitCycle> StoppedWaitCycles(
-        List<AircraftState> aircraft,
-        List<(AircraftState Waiter, AircraftState Blocker)>? edges
-    )
+    private static IReadOnlyList<WaitCycle> StoppedWaitCycles(List<AircraftState> aircraft, List<WaitEdge>? edges)
     {
         List<(string Waiter, string Blocker)> rest = _restWaitEdges ??= [];
         rest.Clear();
         if (edges is not null)
         {
-            foreach ((AircraftState waiter, AircraftState blocker) in edges)
+            foreach ((AircraftState waiter, AircraftState blocker, _) in edges)
             {
                 AddRestWaitEdge(rest, waiter, blocker);
             }

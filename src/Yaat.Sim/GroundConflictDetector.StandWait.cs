@@ -92,7 +92,7 @@ public static partial class GroundConflictDetector
         AircraftState blocker = blocked.Blocker;
         taxi.WaitOnStandFor(blocked.WaitFor);
         double distFt = GeoMath.DistanceNm(ac.Position, blocker.Position) * FtPerNm;
-        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", blocker, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", blocker, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
         ac.Ground.AutoYieldTarget = blocker.Callsign;
         ac.Ground.AutoYieldIsFollowing = false;
     }

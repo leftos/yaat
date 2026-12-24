@@ -21,10 +21,41 @@ namespace Yaat.Sim;
 /// says it for <paramref name="Traces"/>.
 /// </param>
 /// <param name="RemainingFt">The length of path left, feet: the last sample's distance along; 0 for a resting pose or traces.</param>
+/// <param name="Kind">Which adapter built the sweep, so which source its path was read from.</param>
+/// <param name="Started">
+/// Whether the aircraft has moved since its current clearance, read from the state its adapter already has (a tug move's
+/// progress); false where the adapter has no such state (a taxier, a resting pose).
+/// </param>
+/// <param name="Frozen">Whether a controller hold is in force on the aircraft (<see cref="AircraftGroundOps.IsImmobile"/>).</param>
 internal readonly record struct RemainingSweep(
     IReadOnlyList<(PushbackPose Pose, double AlongFt)> Path,
     IReadOnlyList<PushbackPose> Poses,
     IReadOnlyList<TugMoveTrace> Traces,
     bool TowedNoseFirst,
-    double RemainingFt
+    double RemainingFt,
+    SweepKind Kind,
+    bool Started,
+    bool Frozen
 );
+
+/// <summary>Which adapter built a <see cref="RemainingSweep"/>, one member per adapter of <c>GroundConflictDetector.Sweeps.cs</c>.</summary>
+internal enum SweepKind
+{
+    /// <summary>A taxier's path ahead (<c>TaxierAheadSweep</c>).</summary>
+    Taxi,
+
+    /// <summary>A taxier turning about (<c>TaxierTurnAboutSweep</c>).</summary>
+    TurnAbout,
+
+    /// <summary>A running tug move's remaining run (<c>TugMoveRemainingSweep</c>).</summary>
+    TugMove,
+
+    /// <summary>A tow a taxier is judged against, under way (<c>TowSweep</c>).</summary>
+    Tow,
+
+    /// <summary>An aircraft at rest, its one pose (<c>RestingSweep</c>).</summary>
+    Rest,
+
+    /// <summary>A push waiting on its stand, its traces (<c>PushStandWaitSweep</c>).</summary>
+    PushStandWait,
+}

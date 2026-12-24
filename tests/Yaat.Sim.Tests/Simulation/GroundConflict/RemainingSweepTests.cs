@@ -92,6 +92,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal<(PushbackPose Pose, double AlongFt)>(expected, sweep.Path);
         Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
         Assert.Equal(expected[^1].AlongFt, sweep.RemainingFt);
+        Assert.Equal(SweepKind.TugMove, sweep.Kind);
     }
 
     [Fact]
@@ -122,6 +123,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal<(PushbackPose Pose, double AlongFt)>(remaining, sweep.Path);
         Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
         Assert.Equal(remaining[^1].AlongFt, sweep.RemainingFt);
+        Assert.Equal(SweepKind.Tow, sweep.Kind);
     }
 
     [Fact]
@@ -146,6 +148,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Empty(sweep.Path);
         Assert.False(sweep.TowedNoseFirst, "a resting aircraft has no tug ahead of its nose");
         Assert.Equal(0.0, sweep.RemainingFt);
+        Assert.Equal(SweepKind.Rest, sweep.Kind);
     }
 
     [Fact]
@@ -172,8 +175,10 @@ public class RemainingSweepTests(ITestOutputHelper output)
 
         (TaxiingPhase phase, TaxiRoute route) = TaxiOf(taxier);
         PathPrimitiveSlowTurn turn = phase.Navigator.CurrentSlowTurn ?? throw new InvalidOperationException("no slow turn");
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierAheadSweep(taxier, phase, route).Path;
+        RemainingSweep sweep = GroundConflictDetector.TaxierAheadSweep(taxier, phase, route);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = sweep.Path;
         Assert.Equal((new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0), path[0]);
+        Assert.Equal(SweepKind.Taxi, sweep.Kind);
         int turnSamples = AssertSlowTurn(path, 1, turn, SweptSoFarDeg(turn, taxier.Position));
         AssertRouteToHorizon(path, 1 + turnSamples, route);
     }
@@ -256,6 +261,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         }
 
         Assert.Same(sweep.Traces, GroundConflictDetector.PushStandWaitSweep(pusher, push, moves).Traces);
+        Assert.Equal(SweepKind.PushStandWait, sweep.Kind);
     }
 
     [Fact]
@@ -287,8 +293,10 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal(expectBrake, navigator.TurnAboutBrake is not null);
         Assert.Equal(expectPendingArc, navigator.PendingTurnAboutArc is not null);
         PathPrimitiveSlowTurn current = navigator.CurrentSlowTurn ?? throw new InvalidOperationException($"{aircraft.Callsign} has no slow turn");
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route).Path;
+        RemainingSweep sweep = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = sweep.Path;
         Assert.Equal((new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees), 0.0), path[0]);
+        Assert.Equal(SweepKind.TurnAbout, sweep.Kind);
         int index = 1;
         if (navigator.TurnAboutBrake is { } brake)
         {

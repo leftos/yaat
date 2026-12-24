@@ -307,6 +307,9 @@ A `HOLD` given to a `FOLLOWG` follower ends the follow: the aircraft brakes to r
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
+**Edge kind**:
+What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
+
 **Fillet report**:
 What one fillet pass did at each corner (built, chord-degraded or skipped, with the reason and the radii) and how it matched each corner fillet override (matched, orphaned when no corner fits, ambiguous when several do) and what effect it had (an override effect); returned on `FilletStatistics.Report`, never stored on the layout (docs/ground/fillet-generator.md, "The fillet report").
 
@@ -344,6 +347,9 @@ An aircraft that parks at a stand inside a waiting push's path after the push wa
 
 **Override effect**:
 What a matched corner fillet override did to the layout, one per override in the fillet report (`FilletOverrideEffect`): `Applied` (the edits shaped the corner), `NotReachable` (the junction has fewer than two edges, is a runway centerline projection, or is one the pass does not fillet and the override does not force) or `Rejected` (a force or pin was refused and the pass planned again without it).
+
+**Path cross**:
+The first zone two aircraft's remaining paths share, where their outlines come under the pair's floor, as entry and exit along each path (`GroundOutlineSweep.PathCrossPath`).
 
 **Pinned tangent**:
 A corner fillet override's `tangentFt`: the two distances, one per arm, from the corner's apex at which the arc's tangent points are fixed, so the arc's radius is the one the pins allow; refused, and the override `Rejected`, when the geometry cannot honour them (docs/ground/fillet-generator.md, "The pinned-tangent pass").

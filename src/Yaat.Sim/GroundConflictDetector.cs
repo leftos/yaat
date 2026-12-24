@@ -1177,7 +1177,8 @@ public static partial class GroundConflictDetector
                 ApplyMinLimit(
                     Lead,
                     leadKts,
-                    new LimitCause("closing on its follower", Follower, distFt, distFt - DefaultStopDistanceFt, StopClosure.None)
+                    new LimitCause("closing on its follower", Follower, distFt, distFt - DefaultStopDistanceFt, StopClosure.None),
+                    EdgeKind.Hard
                 );
                 Lead.Ground.AutoYieldTarget = Follower.Callsign;
                 Lead.Ground.AutoYieldIsFollowing = false;
@@ -1237,44 +1238,67 @@ public static partial class GroundConflictDetector
         }
     }
 
+    /// <summary>
+    /// The pair's kind, in order: both stationary, then either pushing (<see cref="PairKind.Pushback"/>), then a taxiing pair on a
+    /// layout (<see cref="ClassifyTaxiingPair"/>), else <see cref="PairKind.Crossing"/>.
+    /// </summary>
     private static PairKind ClassifyPair(AircraftState a, MovementState stateA, AircraftState b, MovementState stateB, AirportGroundLayout? layout)
     {
-        if (stateA == MovementState.Stationary && stateB == MovementState.Stationary)
+        if ((stateA == MovementState.Stationary) && (stateB == MovementState.Stationary))
         {
             return PairKind.Stationary;
         }
 
-        if (stateA == MovementState.Pushing || stateB == MovementState.Pushing)
+        if ((stateA == MovementState.Pushing) || (stateB == MovementState.Pushing))
         {
             return PairKind.Pushback;
         }
 
-        if (layout is not null && stateA == MovementState.Taxiing && stateB == MovementState.Taxiing)
+        return IsTaxiingPairOnLayout(stateA, stateB, layout) ? ClassifyTaxiingPair(a, b) : PairKind.Crossing;
+    }
+
+    /// <summary>Whether both aircraft are taxiing and there is a layout to judge their routes on.</summary>
+    private static bool IsTaxiingPairOnLayout(MovementState stateA, MovementState stateB, AirportGroundLayout? layout) =>
+        (layout is not null) && (stateA == MovementState.Taxiing) && (stateB == MovementState.Taxiing);
+
+    /// <summary>
+    /// A taxiing pair's kind: on the same edge, trailing or head-on (<see cref="SameEdgeKind"/>); else converging when their
+    /// driven routes share an upcoming node; else <see cref="PairKind.Crossing"/>.
+    /// </summary>
+    private static PairKind ClassifyTaxiingPair(AircraftState a, AircraftState b)
+    {
+        if (SameEdgeKind(a, b) is { } sameEdge)
         {
-            TaxiRouteSegment? segA = FollowingPhase.DrivenRouteOf(a)?.CurrentSegment;
-            TaxiRouteSegment? segB = FollowingPhase.DrivenRouteOf(b)?.CurrentSegment;
-            if (segA is not null && segB is not null)
-            {
-                bool sameEdge =
-                    (segA.FromNodeId == segB.FromNodeId && segA.ToNodeId == segB.ToNodeId)
-                    || (segA.FromNodeId == segB.ToNodeId && segA.ToNodeId == segB.FromNodeId);
-
-                if (sameEdge)
-                {
-                    return segA.ToNodeId == segB.ToNodeId ? PairKind.SameEdgeTrailing : PairKind.SameEdgeHeadOn;
-                }
-            }
-
-            TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
-            TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
-            if (routeA is not null && routeB is not null && FindSharedUpcomingNode(routeA, routeB) is not null)
-            {
-                return PairKind.Converging;
-            }
+            return sameEdge;
         }
 
-        return PairKind.Crossing;
+        TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
+        TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
+        return (routeA is not null) && (routeB is not null) && (FindSharedUpcomingNode(routeA, routeB) is not null)
+            ? PairKind.Converging
+            : PairKind.Crossing;
     }
+
+    /// <summary>
+    /// <see cref="PairKind.SameEdgeTrailing"/> or <see cref="PairKind.SameEdgeHeadOn"/> when both aircraft's current segments lie
+    /// on the same edge (heading to the same node, or to each other's); null when either has no current segment or they differ.
+    /// </summary>
+    private static PairKind? SameEdgeKind(AircraftState a, AircraftState b)
+    {
+        TaxiRouteSegment? segA = FollowingPhase.DrivenRouteOf(a)?.CurrentSegment;
+        TaxiRouteSegment? segB = FollowingPhase.DrivenRouteOf(b)?.CurrentSegment;
+        if ((segA is null) || (segB is null) || !IsSameEdge(segA, segB))
+        {
+            return null;
+        }
+
+        return segA.ToNodeId == segB.ToNodeId ? PairKind.SameEdgeTrailing : PairKind.SameEdgeHeadOn;
+    }
+
+    /// <summary>Whether two segments join the same two nodes, either way round.</summary>
+    private static bool IsSameEdge(TaxiRouteSegment segA, TaxiRouteSegment segB) =>
+        ((segA.FromNodeId == segB.FromNodeId) && (segA.ToNodeId == segB.ToNodeId))
+        || ((segA.FromNodeId == segB.ToNodeId) && (segA.ToNodeId == segB.FromNodeId));
 
     // --- Conflict resolution ---
 
@@ -1326,7 +1350,7 @@ public static partial class GroundConflictDetector
 
         diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, by={call.Reason}, holder={holder.Callsign}, mover={mover.Callsign}");
 
-        ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         // mover gets no limit from this layer; closing-proximity (if it fires
         // next tick when the geometry shifts) is the safety net for actual
         // overlap, but the holder being stopped should resolve the standoff.
@@ -1416,7 +1440,12 @@ public static partial class GroundConflictDetector
             );
             if (curveKts is { } crossingKts)
             {
-                ApplyMinLimit(yielder, crossingKts, new LimitCause(ConvergenceCrossingStopCurveReason, winner, conflictDistFt, roomFt, closure));
+                ApplyMinLimit(
+                    yielder,
+                    crossingKts,
+                    new LimitCause(ConvergenceCrossingStopCurveReason, winner, conflictDistFt, roomFt, closure),
+                    EdgeKind.Priority
+                );
             }
 
             return winner;
@@ -1432,7 +1461,8 @@ public static partial class GroundConflictDetector
         ApplyMinLimit(
             yielder,
             limitSpeed,
-            new LimitCause("convergence", winner, conflictDistFt, conflictDistFt - DefaultStopDistanceFt, StopClosure.None)
+            new LimitCause("convergence", winner, conflictDistFt, conflictDistFt - DefaultStopDistanceFt, StopClosure.None),
+            EdgeKind.Priority
         );
         yielder.Ground.AutoYieldTarget = winner.Callsign;
         return winner;
@@ -1504,17 +1534,17 @@ public static partial class GroundConflictDetector
         if (winnerLimit is { Limit: <= 0 } && yielderLimit is { Limit: <= 0 })
         {
             diagnosticLog?.Invoke($"  [Convergence] merge mutual-stop: {yielder.Callsign} holds, {winner.Callsign} proceeds");
-            ApplyMinLimit(yielder, 0, new LimitCause("convergence merge hold", winner, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(yielder, 0, new LimitCause("convergence merge hold", winner, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
             return;
         }
 
         if (winnerLimit is { } rw)
         {
-            ApplyHolderLimit(winner, rw, yielder, distFt);
+            ApplyHolderLimit(winner, rw, yielder, distFt, ClosingEdgeKind(rw.Reason, yielderState));
         }
         if (yielderLimit is { } ry)
         {
-            ApplyHolderLimit(yielder, ry, winner, distFt);
+            ApplyHolderLimit(yielder, ry, winner, distFt, ClosingEdgeKind(ry.Reason, winnerState));
         }
     }
 
@@ -1581,13 +1611,13 @@ public static partial class GroundConflictDetector
             diagnosticLog?.Invoke(
                 $"    [Pushback] {loser.Aircraft.Callsign} holds for pushback {goes.Aircraft.Callsign} (mutual yield, {reason}): dist={distFt:F0}ft"
             );
-            ResolvePushbackSide(loser, goes, distFt, diagnosticLog);
+            ResolvePushbackSide(loser, goes, distFt, EdgeKind.Priority, diagnosticLog);
             LetTieBreakWinnerGo(goes, loser, distFt, diagnosticLog);
             return null;
         }
 
-        ResolvePushbackSide(partyA, partyB, distFt, diagnosticLog);
-        ResolvePushbackSide(partyB, partyA, distFt, diagnosticLog);
+        ResolvePushbackSide(partyA, partyB, distFt, EdgeKind.Hard, diagnosticLog);
+        ResolvePushbackSide(partyB, partyA, distFt, EdgeKind.Hard, diagnosticLog);
         return null;
     }
 
@@ -1890,7 +1920,12 @@ public static partial class GroundConflictDetector
         }
 
         diagnosticLog?.Invoke($"    [Pushback] {mover.Aircraft.Callsign} gives way to pushback {pusher.Aircraft.Callsign}: dist={distFt:F0}ft");
-        ApplyMinLimit(mover.Aircraft, 0, new LimitCause("give way to pushback", pusher.Aircraft, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(
+            mover.Aircraft,
+            0,
+            new LimitCause("give way to pushback", pusher.Aircraft, distFt, RoomFt: null, StopClosure.None),
+            EdgeKind.Priority
+        );
         mover.Aircraft.Ground.AutoYieldTarget = pusher.Aircraft.Callsign;
         mover.Aircraft.Ground.AutoYieldIsFollowing = false;
 
@@ -1947,9 +1982,16 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// One aircraft's obligation within a pushback pair: a pusher yields to
     /// <paramref name="other"/> (<see cref="PushbackYieldForTraffic"/>), any other mover trails it,
-    /// and a stationary aircraft owes nothing.
+    /// and a stationary aircraft owes nothing. A pusher's stop for traffic is an edge of <paramref name="yieldKind"/>: a
+    /// priority edge for the loser of a mutually yielding pusher pair, whose holder an order chose, else a hard one.
     /// </summary>
-    private static void ResolvePushbackSide(PushbackParty subject, PushbackParty other, double distFt, Action<string>? diagnosticLog)
+    private static void ResolvePushbackSide(
+        PushbackParty subject,
+        PushbackParty other,
+        double distFt,
+        EdgeKind yieldKind,
+        Action<string>? diagnosticLog
+    )
     {
         if (subject.Direction is not { } dir)
         {
@@ -1958,7 +2000,7 @@ public static partial class GroundConflictDetector
 
         if (subject.State == MovementState.Pushing)
         {
-            PushbackYieldForTraffic(subject.Aircraft, dir, other, distFt, diagnosticLog);
+            PushbackYieldForTraffic(subject, other, distFt, yieldKind, diagnosticLog);
             return;
         }
 
@@ -1989,7 +2031,7 @@ public static partial class GroundConflictDetector
     /// cannot clear laterally: two tugs in adjacent alley lanes pass wingtip-to-wingtip and must not
     /// freeze each other (SFO ATCT SOP 3-5.c.i uses spots 5A/5B — and 6A/6B — simultaneously for
     /// aircraft smaller than a B757). A pusher aimed at the other's fuselage still stops. The lateral
-    /// room is measured along <paramref name="pushDir"/>, not the nose: a pusher moves tail-first, so
+    /// room is measured along the push direction (<paramref name="pushing"/>'s), not the nose: a pusher moves tail-first, so
     /// its heading points the opposite way.</para>
     ///
     /// <para>The lateral test is re-evaluated on every detector pass rather than latched, so a mover
@@ -2011,13 +2053,20 @@ public static partial class GroundConflictDetector
     /// (<c>Skw3078FixComparisonCapture</c>), not a switch for pushback geometry.</para>
     /// </summary>
     private static void PushbackYieldForTraffic(
-        AircraftState pusher,
-        double pushDir,
+        PushbackParty pushing,
         PushbackParty other,
         double distFt,
+        EdgeKind yieldKind,
         Action<string>? diagnosticLog
     )
     {
+        if (pushing.Direction is not { } pushDir)
+        {
+            return;
+        }
+
+        AircraftState pusher = pushing.Aircraft;
+
         // A taxier holding for this push is never yielded to: the push goes on and the taxier waits (one-way wait).
         if (TaxierHoldsForTow(other.Aircraft, pusher))
         {
@@ -2028,7 +2077,12 @@ public static partial class GroundConflictDetector
         {
             if (ComputeClosingLimit(pusher, pushDir, other.Aircraft, other.State, distFt, diagnosticLog) is { } closing)
             {
-                ApplyMinLimit(pusher, closing.Limit, new LimitCause(closing.Reason, other.Aircraft, distFt, closing.RoomFt, closing.Closure));
+                ApplyMinLimit(
+                    pusher,
+                    closing.Limit,
+                    new LimitCause(closing.Reason, other.Aircraft, distFt, closing.RoomFt, closing.Closure),
+                    ClosingEdgeKind(closing.Reason, other.State)
+                );
                 ShowTugMoveYield(pusher, other.Aircraft, closing.Limit);
                 NoteTugOutlineStop(pusher, other.Aircraft, closing.Limit);
             }
@@ -2038,7 +2092,7 @@ public static partial class GroundConflictDetector
 
         if (!HasWingspanLateralClearance(pusher, pushDir, other.Aircraft))
         {
-            ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None), yieldKind);
             NoteTugTrafficStop(pusher, 0);
             pusher.Ground.AutoYieldTarget = other.Aircraft.Callsign;
             pusher.Ground.AutoYieldIsFollowing = false;
@@ -2064,11 +2118,11 @@ public static partial class GroundConflictDetector
     {
         if ((dirA is { } moveDirA) && (ComputeClosingLimit(a, moveDirA, b, stateB, distFt, diagnosticLog) is { } limitA))
         {
-            ApplyHolderLimit(a, limitA, b, distFt);
+            ApplyHolderLimit(a, limitA, b, distFt, ClosingEdgeKind(limitA.Reason, stateB));
         }
         if ((dirB is { } moveDirB) && (ComputeClosingLimit(b, moveDirB, a, stateA, distFt, diagnosticLog) is { } limitB))
         {
-            ApplyHolderLimit(b, limitB, a, distFt);
+            ApplyHolderLimit(b, limitB, a, distFt, ClosingEdgeKind(limitB.Reason, stateA));
         }
         if (!skipHeadOn && dirA is not null && dirB is not null && a.GroundSpeed > 0 && b.GroundSpeed > 0)
         {
@@ -2552,7 +2606,7 @@ public static partial class GroundConflictDetector
             $"    [Closing] {mover.Callsign}→{obstacle.Callsign}: tug move fouls {failAlongFt:F1}ft along ≤ margin({marginFt:F1}ft) → "
                 + $"curve={curveKts:F2}kt, limit={limitKts:F2}kt"
         );
-        return (limitKts, "outline stop", null, StopClosure.None);
+        return (limitKts, OutlineStopReason, null, StopClosure.None);
     }
 
     /// <summary>
@@ -2772,18 +2826,20 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Caps <paramref name="mover"/> at a closing limit <paramref name="obstacle"/> imposes, naming the obstacle as the
-    /// mover's yield target first when it is the parked or held aircraft holding it (<see cref="ShowParkedHolderYield"/>).
+    /// mover's yield target first when it is the parked or held aircraft holding it (<see cref="ShowParkedHolderYield"/>). The
+    /// stop is an edge of <paramref name="kind"/> (<see cref="ClosingEdgeKind"/> for a closing result).
     /// </summary>
     private static void ApplyHolderLimit(
         AircraftState mover,
         (double Limit, string Reason, double? RoomFt, StopClosure Closure) result,
         AircraftState obstacle,
-        double distFt
+        double distFt,
+        EdgeKind kind
     )
     {
         ShowParkedHolderYield(mover, obstacle, result.Limit);
         NoteTaxierPastTowHold(mover, obstacle, result.Limit);
-        ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
+        ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure), kind);
     }
 
     /// <summary>
@@ -2876,7 +2932,12 @@ public static partial class GroundConflictDetector
     {
         if (ComputeClosingLimit(mover, moveDir, obstacle, obstacleState, distFt, diagnosticLog) is { } result)
         {
-            ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
+            ApplyMinLimit(
+                mover,
+                result.Limit,
+                new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure),
+                ClosingEdgeKind(result.Reason, obstacleState)
+            );
             return result.Limit;
         }
 
@@ -2945,19 +3006,19 @@ public static partial class GroundConflictDetector
             AircraftState holder = ChooseMutualStopHolder(a, closeDirA!.Value, b, closeDirB!.Value);
             AircraftState mover = ReferenceEquals(holder, a) ? b : a;
             diagnosticLog?.Invoke($"  [Crossing] mutual stop: {holder.Callsign} holds, {mover.Callsign} proceeds");
-            ApplyMinLimit(holder, 0, new LimitCause("crossing hold", mover, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(holder, 0, new LimitCause("crossing hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         }
         else
         {
             if (limitForA is { } resultA)
             {
                 diagnosticLog?.Invoke($"  [Crossing] one-sided: {a.Callsign} limited {resultA.Limit:F1} ({resultA.Reason}) for {b.Callsign}");
-                ApplyHolderLimit(a, resultA, b, distFt);
+                ApplyHolderLimit(a, resultA, b, distFt, ClosingEdgeKind(resultA.Reason, stateB));
             }
             if (limitForB is { } resultB)
             {
                 diagnosticLog?.Invoke($"  [Crossing] one-sided: {b.Callsign} limited {resultB.Limit:F1} ({resultB.Reason}) for {a.Callsign}");
-                ApplyHolderLimit(b, resultB, a, distFt);
+                ApplyHolderLimit(b, resultB, a, distFt, ClosingEdgeKind(resultB.Reason, stateA));
             }
         }
 
@@ -3055,7 +3116,7 @@ public static partial class GroundConflictDetector
                 $"  [Crossing] {priority.Ac.Callsign} {(onRunway ? "on runway" : "vacating runway")} → {yielder.Ac.Callsign} yields"
             );
             string reason = onRunway ? "yield to runway aircraft" : "yield to aircraft vacating the runway";
-            ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         }
 
         return true;
@@ -3111,14 +3172,14 @@ public static partial class GroundConflictDetector
             // other proceed (ChooseMutualStopHolder).
             AircraftState holder = ChooseMutualStopHolder(a, dirA, b, dirB);
             AircraftState mover = ReferenceEquals(holder, a) ? b : a;
-            ApplyMinLimit(holder, 0, new LimitCause("head-on hold", mover, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(holder, 0, new LimitCause("head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
             return;
         }
 
         // No ground graph to confirm diverging routes (e.g. off-graph): treat as a genuine collision
         // course and stop both.
-        ApplyMinLimit(a, 0, new LimitCause("head-on", b, distFt, RoomFt: null, StopClosure.None));
-        ApplyMinLimit(b, 0, new LimitCause("head-on", a, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(a, 0, new LimitCause("head-on", b, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
+        ApplyMinLimit(b, 0, new LimitCause("head-on", a, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
     }
 
     // --- Helpers ---
@@ -3282,7 +3343,7 @@ public static partial class GroundConflictDetector
         (double stopDist, double trailDist) = GetSeparation(leader, trailer);
         if (distFt <= stopDist)
         {
-            ApplyMinLimit(trailer, 0, new LimitCause("trail stop", leader, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(trailer, 0, new LimitCause("trail stop", leader, distFt, RoomFt: null, StopClosure.None), EdgeKind.Trail);
             return;
         }
 
@@ -3292,14 +3353,14 @@ public static partial class GroundConflictDetector
             StopClosure closure = ClosureOf(leader, trailer);
             if (CrossingStopCurveKts(trailer, closure, roomFt) is { } curveKts)
             {
-                ApplyMinLimit(trailer, curveKts, new LimitCause(CrossingStopCurveReason, leader, distFt, roomFt, closure));
+                ApplyMinLimit(trailer, curveKts, new LimitCause(CrossingStopCurveReason, leader, distFt, roomFt, closure), EdgeKind.Trail);
                 return;
             }
         }
 
         if ((distFt <= trailDist) && !IsCrossingRunway(trailer))
         {
-            ApplyMinLimit(trailer, leader.GroundSpeed, new LimitCause("trail match", leader, distFt, roomFt, StopClosure.None));
+            ApplyMinLimit(trailer, leader.GroundSpeed, new LimitCause("trail match", leader, distFt, roomFt, StopClosure.None), EdgeKind.Trail);
         }
     }
 
@@ -3557,9 +3618,10 @@ public static partial class GroundConflictDetector
     /// pairs resolved so far this pass set. A non-zero limit is first floored (<see cref="FlooredLimitKts"/>) when its producer
     /// knows the room (<see cref="LimitCause.RoomFt"/>) left before the pair's stop ring; a stop (zero) stays instant. A crossing
     /// stop curve carries on to the next pass with the travel it counted (<see cref="CarryCrossingStopCurve"/>), and its floor
-    /// chooses its rate with the closure the curve counted (<see cref="LimitCause.Closure"/>).
+    /// chooses its rate with the closure the curve counted (<see cref="LimitCause.Closure"/>). A stop is noted in the pass's
+    /// wait-for graph as an edge of <paramref name="kind"/> (<see cref="NoteWaitEdge"/>).
     /// </summary>
-    private static void ApplyMinLimit(AircraftState aircraft, double maxSpeed, LimitCause cause)
+    private static void ApplyMinLimit(AircraftState aircraft, double maxSpeed, LimitCause cause, EdgeKind kind)
     {
         if (aircraft.IsShadow)
         {
@@ -3572,7 +3634,7 @@ public static partial class GroundConflictDetector
             CarryCrossingStopCurve(aircraft, maxSpeed, cause.Closure);
         }
 
-        NoteWaitEdge(aircraft, maxSpeed, cause.Other);
+        NoteWaitEdge(aircraft, maxSpeed, cause.Other, kind);
         double? existing = aircraft.Ground.SpeedLimit;
         if (existing is { } ex)
         {

@@ -36,7 +36,7 @@ public static partial class GroundConflictDetector
     internal static RemainingSweep TaxierAheadSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
         List<(PushbackPose Pose, double AlongFt)> path = TaxierPathAhead(taxier, phase, route);
-        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt);
+        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt, SweepKind.Taxi, Started: false, taxier.Ground.IsImmobile);
     }
 
     /// <summary>
@@ -50,7 +50,16 @@ public static partial class GroundConflictDetector
     internal static RemainingSweep TaxierTurnAboutSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
         List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, phase, route);
-        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt);
+        return new RemainingSweep(
+            path,
+            [],
+            [],
+            TowedNoseFirst: false,
+            path[^1].AlongFt,
+            SweepKind.TurnAbout,
+            Started: false,
+            taxier.Ground.IsImmobile
+        );
     }
 
     /// <summary>
@@ -63,7 +72,8 @@ public static partial class GroundConflictDetector
     internal static RemainingSweep TugMoveRemainingSweep(AircraftState mover, PushbackPhase tugMove)
     {
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = tugMove.RemainingPath(mover, TugRunContinuation(mover));
-        return new RemainingSweep(path, [], [], tugMove.Kind == PushbackLegKind.Pull, path[^1].AlongFt);
+        bool towedNoseFirst = tugMove.Kind == PushbackLegKind.Pull;
+        return new RemainingSweep(path, [], [], towedNoseFirst, path[^1].AlongFt, SweepKind.TugMove, tugMove.HasMoved, mover.Ground.IsImmobile);
     }
 
     /// <summary>
@@ -88,10 +98,16 @@ public static partial class GroundConflictDetector
             IReadOnlyList<(PushbackPose Pose, double AlongFt)> remaining = tugMove.RemainingPath(tow, TugRunContinuation(tow));
             List<PushbackPose> poses = ThinnedTowPoses(here, remaining);
             double remainingFt = remaining.Count > 0 ? remaining[^1].AlongFt : 0.0;
-            return new RemainingSweep(remaining, poses, [], tugMove.Kind == PushbackLegKind.Pull, remainingFt);
+            bool towedNoseFirst = tugMove.Kind == PushbackLegKind.Pull;
+            return new RemainingSweep(remaining, poses, [], towedNoseFirst, remainingFt, SweepKind.Tow, tugMove.HasMoved, tow.Ground.IsImmobile);
         }
 
-        return ((tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase) && IsAtRest(tow)) ? RestingSweep(here) : null;
+        return ((tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase) && IsAtRest(tow))
+            ? RestingSweep(here) with
+            {
+                Frozen = tow.Ground.IsImmobile,
+            }
+            : null;
     }
 
     /// <summary>
@@ -119,8 +135,12 @@ public static partial class GroundConflictDetector
         return poses;
     }
 
-    /// <summary>The sweep of an aircraft at rest: its one pose, no tug ahead of its nose, no path left.</summary>
-    private static RemainingSweep RestingSweep(PushbackPose pose) => new([], [pose], [], TowedNoseFirst: false, 0.0);
+    /// <summary>
+    /// The sweep of an aircraft at rest: its one pose, no tug ahead of its nose, no path left; not started, and not frozen
+    /// (a pose carries no hold: a caller with the aircraft sets <see cref="RemainingSweep.Frozen"/>).
+    /// </summary>
+    private static RemainingSweep RestingSweep(PushbackPose pose) =>
+        new([], [pose], [], TowedNoseFirst: false, 0.0, SweepKind.Rest, Started: false, Frozen: false);
 
     /// <summary>
     /// The sweep of a push waiting on its stand, or of a tow a push waits for: the traces of <paramref name="moves"/> simulated
@@ -131,7 +151,16 @@ public static partial class GroundConflictDetector
     /// <param name="moves">The moves it has left, in order.</param>
     /// <returns>Its traces.</returns>
     internal static RemainingSweep PushStandWaitSweep(AircraftState pusher, PushbackPhase push, IReadOnlyList<TugMove> moves) =>
-        new([], [], PushStandWaitPathOf(pusher, push, moves).Traces, TowedNoseFirst: false, 0.0);
+        new(
+            [],
+            [],
+            PushStandWaitPathOf(pusher, push, moves).Traces,
+            TowedNoseFirst: false,
+            0.0,
+            SweepKind.PushStandWait,
+            push.HasMoved,
+            pusher.Ground.IsImmobile
+        );
 
     /// <summary>
     /// The taxier's poses ahead, each with how far along it sits, feet, out to <see cref="TaxierSweepLookAheadFt"/>: where it

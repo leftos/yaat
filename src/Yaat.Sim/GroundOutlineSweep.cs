@@ -164,6 +164,21 @@ internal readonly record struct PathCrossMover(
     GroundOutlineFrame? Frame
 );
 
+/// <summary>One side of a path-against-path cross (<see cref="GroundOutlineSweep.PathCrossPath"/>).</summary>
+/// <param name="Sweep">The side's remaining sweep; its <see cref="RemainingSweep.Path"/> is what is swept, at its own spacing.</param>
+/// <param name="Size">The side's outline size, with the tug's lead when it is towed nose first.</param>
+internal readonly record struct PathCrossSide(RemainingSweep Sweep, GroundOutlineSize Size);
+
+/// <summary>
+/// The first zone two paths share (<see cref="GroundOutlineSweep.PathCrossPath"/>): where it begins and ends along each, feet
+/// along that side's path.
+/// </summary>
+/// <param name="EntryAFt">How far along the first side's path its first sample in the zone sits, feet.</param>
+/// <param name="ExitAFt">How far along the first side's path its last sample in the zone sits, feet.</param>
+/// <param name="EntryBFt">How far along the second side's path its first sample in the zone sits, feet.</param>
+/// <param name="ExitBFt">How far along the second side's path its last sample in the zone sits, feet.</param>
+internal readonly record struct PathCrossZone(double EntryAFt, double ExitAFt, double EntryBFt, double ExitBFt);
+
 /// <summary>
 /// Sweeps an aircraft's <see cref="GroundOutline"/> along a path against another's poses, and says where it first comes
 /// closer than its floor allows (<see cref="PathCrossPoses"/>). One body for every ground outline rule: the tug planner
@@ -325,6 +340,221 @@ internal static class GroundOutlineSweep
         }
 
         return (fouled ?? closest)!.Value;
+    }
+
+    /// <summary>
+    /// The first zone two paths share: where the outline of one side at a sample of its path comes under the pair's floor
+    /// (<see cref="PathCrossFloor.PairBuffer"/>) of the other's outline at a sample of its path, each path sampled at its own
+    /// spacing. The zone is the first run of consecutive samples of <paramref name="a"/> that foul any sample of
+    /// <paramref name="b"/>, from its first such sample to its last; along <paramref name="b"/> it runs from the first to the last
+    /// sample that fouls a sample of that run. Each side's reach circle (the circle about its samples, widened by its outline
+    /// reach) is tested first, and a pair whose circles do not come within the floor is not measured. A clearance that is not a
+    /// number counts as fouled, as it does in <see cref="PathCrossPoses"/>. Allocates nothing past its pooled buffers.
+    /// </summary>
+    /// <param name="a">The first side.</param>
+    /// <param name="b">The second side.</param>
+    /// <returns>The first shared zone, or null when the paths share none.</returns>
+    /// <exception cref="ArgumentException">
+    /// Either side's sweep has no path (a resting pose, a push waiting on its stand); the message names its
+    /// <see cref="RemainingSweep.Kind"/>.
+    /// </exception>
+    internal static PathCrossZone? PathCrossPath(PathCrossSide a, PathCrossSide b)
+    {
+        ThrowIfNoPath(a, nameof(a));
+        ThrowIfNoPath(b, nameof(b));
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> pathA = a.Sweep.Path;
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> pathB = b.Sweep.Path;
+
+        var frame = new GroundOutlineFrame(pathA[0].Pose.Position);
+        OutlinePoint[] centresA = LocalCentres(frame, pathA, ref _pathCrossCentresA);
+        OutlinePoint[] centresB = LocalCentres(frame, pathB, ref _pathCrossCentresB);
+        var scan = new PathCrossScan
+        {
+            A = a,
+            B = b,
+            CentresA = centresA,
+            CentresB = centresB,
+            OutlinesB = Outlines(centresB, pathB, b.Size),
+            ReachFt = a.Size.ReachFt + b.Size.ReachFt,
+            FloorFt = AnchoredFloorFt(double.MaxValue, null, PairWingtipBufferFt(a.Size.DesignGroup, b.Size.DesignGroup)),
+        };
+        return ReachCirclesMeet(scan) ? FirstSharedZone(scan) : null;
+    }
+
+    /// <summary>Throws when <paramref name="side"/>'s sweep has no path to cross, naming its kind.</summary>
+    private static void ThrowIfNoPath(PathCrossSide side, string paramName)
+    {
+        if (side.Sweep.Path.Count == 0)
+        {
+            throw new ArgumentException($"A path cross needs a path; the {side.Sweep.Kind} sweep has none", paramName);
+        }
+    }
+
+    /// <summary>The pooled reference points of the first side's samples (<see cref="PathCrossPath"/>), grown as needed.</summary>
+    [ThreadStatic]
+    private static OutlinePoint[]? _pathCrossCentresA;
+
+    /// <summary>The pooled reference points of the second side's samples (<see cref="PathCrossPath"/>), grown as needed.</summary>
+    [ThreadStatic]
+    private static OutlinePoint[]? _pathCrossCentresB;
+
+    /// <summary>The pooled outlines of the second side's samples (<see cref="PathCrossPath"/>), grown as needed.</summary>
+    [ThreadStatic]
+    private static GroundOutline[]? _pathCrossOutlinesB;
+
+    /// <summary>A pooled buffer of at least <paramref name="count"/> items, grown (doubled) only when it is too small.</summary>
+    private static T[] Pooled<T>(ref T[]? pool, int count)
+    {
+        if ((pool is null) || (pool.Length < count))
+        {
+            pool = new T[Math.Max(count, 2 * (pool?.Length ?? 0))];
+        }
+
+        return pool;
+    }
+
+    /// <summary>Each sample's reference point of <paramref name="path"/> in <paramref name="frame"/>, in a pooled buffer.</summary>
+    private static OutlinePoint[] LocalCentres(
+        GroundOutlineFrame frame,
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        ref OutlinePoint[]? pool
+    )
+    {
+        OutlinePoint[] centres = Pooled(ref pool, path.Count);
+        for (int i = 0; i < path.Count; i++)
+        {
+            centres[i] = frame.ToLocal(path[i].Pose.Position);
+        }
+
+        return centres;
+    }
+
+    /// <summary>Each sample's outline of <paramref name="path"/>, at <paramref name="centres"/>, in the pooled buffer.</summary>
+    private static GroundOutline[] Outlines(OutlinePoint[] centres, IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, GroundOutlineSize size)
+    {
+        GroundOutline[] outlines = Pooled(ref _pathCrossOutlinesB, path.Count);
+        for (int i = 0; i < path.Count; i++)
+        {
+            outlines[i] = GroundOutline.At(centres[i], path[i].Pose.NoseTrueDeg, size);
+        }
+
+        return outlines;
+    }
+
+    /// <summary>
+    /// The broad phase of <see cref="PathCrossPath"/>: whether the two sides' reach circles (each the circle about its
+    /// samples' bounding box, widened by its outline's reach, here added for both) come within the floor.
+    /// </summary>
+    private static bool ReachCirclesMeet(PathCrossScan scan)
+    {
+        (OutlinePoint centreA, double radiusA) = BoundingCircle(scan.CentresA, scan.A.Sweep.Path.Count);
+        (OutlinePoint centreB, double radiusB) = BoundingCircle(scan.CentresB, scan.B.Sweep.Path.Count);
+        return (OutlinePoint.Distance(centreA, centreB) - radiusA - radiusB - scan.ReachFt) < scan.FloorFt;
+    }
+
+    /// <summary>The circle about the bounding box of the first <paramref name="count"/> points: its centre and radius, feet.</summary>
+    private static (OutlinePoint Centre, double RadiusFt) BoundingCircle(OutlinePoint[] points, int count)
+    {
+        double minEast = double.MaxValue;
+        double maxEast = double.MinValue;
+        double minNorth = double.MaxValue;
+        double maxNorth = double.MinValue;
+        for (int i = 0; i < count; i++)
+        {
+            minEast = Math.Min(minEast, points[i].EastFt);
+            maxEast = Math.Max(maxEast, points[i].EastFt);
+            minNorth = Math.Min(minNorth, points[i].NorthFt);
+            maxNorth = Math.Max(maxNorth, points[i].NorthFt);
+        }
+
+        var centre = new OutlinePoint((minEast + maxEast) / 2.0, (minNorth + maxNorth) / 2.0);
+        double radiusFt = 0.0;
+        for (int i = 0; i < count; i++)
+        {
+            radiusFt = Math.Max(radiusFt, OutlinePoint.Distance(centre, points[i]));
+        }
+
+        return (centre, radiusFt);
+    }
+
+    /// <summary>
+    /// The narrow phase of <see cref="PathCrossPath"/>: walks the first side's samples in order for the first run that fouls the
+    /// second side (<see cref="FoulsAlongB"/>), and the span of the second side's fouling samples over that run.
+    /// </summary>
+    private static PathCrossZone? FirstSharedZone(PathCrossScan scan)
+    {
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> pathA = scan.A.Sweep.Path;
+        PathCrossZone? zone = null;
+        for (int i = 0; i < pathA.Count; i++)
+        {
+            if (FoulsAlongB(scan, i) is not { } span)
+            {
+                if (zone is not null)
+                {
+                    break;
+                }
+
+                continue;
+            }
+
+            zone = zone is { } open
+                ? new PathCrossZone(open.EntryAFt, pathA[i].AlongFt, Math.Min(open.EntryBFt, span.EntryFt), Math.Max(open.ExitBFt, span.ExitFt))
+                : new PathCrossZone(pathA[i].AlongFt, pathA[i].AlongFt, span.EntryFt, span.ExitFt);
+        }
+
+        return zone;
+    }
+
+    /// <summary>
+    /// The span along the second side's path of its samples the first side's sample <paramref name="indexA"/> fouls, feet: the
+    /// least and most distance along of those whose outline comes under the floor; null when none does. A sample whose
+    /// reference point is too far off for either outline to come under the floor is not measured.
+    /// </summary>
+    private static (double EntryFt, double ExitFt)? FoulsAlongB(PathCrossScan scan, int indexA)
+    {
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> pathB = scan.B.Sweep.Path;
+        OutlinePoint centreA = scan.CentresA[indexA];
+        var outlineA = GroundOutline.At(centreA, scan.A.Sweep.Path[indexA].Pose.NoseTrueDeg, scan.A.Size);
+        double entryFt = double.MaxValue;
+        double exitFt = double.MinValue;
+        for (int j = 0; j < pathB.Count; j++)
+        {
+            bool inReach = (OutlinePoint.Distance(centreA, scan.CentresB[j]) - scan.ReachFt) < scan.FloorFt;
+
+            // Not "clearance < floor": a clearance that is not a number counts as fouled, as it does in PathCrossPoses.
+            if (inReach && !(GroundOutline.Clearance(outlineA, scan.OutlinesB[j]) >= scan.FloorFt))
+            {
+                entryFt = Math.Min(entryFt, pathB[j].AlongFt);
+                exitFt = Math.Max(exitFt, pathB[j].AlongFt);
+            }
+        }
+
+        return entryFt <= exitFt ? (entryFt, exitFt) : null;
+    }
+
+    /// <summary>The figures one <see cref="PathCrossPath"/> call judges every sample pair by.</summary>
+    private readonly record struct PathCrossScan
+    {
+        /// <summary>The first side.</summary>
+        public required PathCrossSide A { get; init; }
+
+        /// <summary>The second side.</summary>
+        public required PathCrossSide B { get; init; }
+
+        /// <summary>The first side's samples' reference points in the frame (pooled; only the path's count is valid).</summary>
+        public required OutlinePoint[] CentresA { get; init; }
+
+        /// <summary>The second side's samples' reference points in the frame (pooled; only the path's count is valid).</summary>
+        public required OutlinePoint[] CentresB { get; init; }
+
+        /// <summary>The second side's samples' outlines in the frame (pooled; only the path's count is valid).</summary>
+        public required GroundOutline[] OutlinesB { get; init; }
+
+        /// <summary>The two outlines' reaches added, feet.</summary>
+        public required double ReachFt { get; init; }
+
+        /// <summary>The pair's floor (<see cref="PathCrossFloor.PairBuffer"/>), feet.</summary>
+        public required double FloorFt { get; init; }
     }
 
     /// <summary>Whether a sweep that kept the floor came strictly closer than the closest so far, or is the first.</summary>

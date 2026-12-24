@@ -461,7 +461,7 @@ public static partial class GroundConflictDetector
 
         AircraftState first = waitsFor[0];
         double distFt = GeoMath.DistanceNm(ac.Position, first.Position) * FtPerNm;
-        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", first, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", first, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
         ac.Ground.AutoYieldTarget = first.Callsign;
         ac.Ground.AutoYieldIsFollowing = false;
     }

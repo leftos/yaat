@@ -201,7 +201,7 @@ public static partial class GroundConflictDetector
 
             string push = hold.LiftsTow ? "the push goes on" : "the push keeps its own yield";
             diagnosticLog?.Invoke($"    [TaxierPastTow] {taxier.Callsign} holds for push {tow.Callsign}; {push}");
-            ApplyHolderLimit(taxier, hold.Limit, tow, distFt);
+            ApplyHolderLimit(taxier, hold.Limit, tow, distFt, EdgeKind.Hard);
             return hold.LiftsTow;
         }
 
@@ -251,7 +251,7 @@ public static partial class GroundConflictDetector
         double turnFt = TurnStartAlongFt(taxier, path);
         if (foulIndex == 0)
         {
-            return KeepsHoldingInsideFloor(taxier, tow) ? new TaxierHold((0.0, "outline stop", 0.0, StopClosure.None), LiftsTow: false) : null;
+            return KeepsHoldingInsideFloor(taxier, tow) ? new TaxierHold((0.0, OutlineStopReason, 0.0, StopClosure.None), LiftsTow: false) : null;
         }
 
         if ((turnFt <= 0.0) && (taxier.GroundSpeed > TaxierRollingKts))
@@ -267,7 +267,7 @@ public static partial class GroundConflictDetector
                 + $"hold {holdFt:F1}ft ahead → limit={limitKts:F2}kt"
         );
         LogTaxierPastTow(taxier, tow, foulIndex, turnFt, $"holds {holdFt:F1} ft ahead at {limitKts:F2} kt");
-        return new TaxierHold((limitKts, "outline stop", holdFt, StopClosure.None), LiftsTow: true);
+        return new TaxierHold((limitKts, OutlineStopReason, holdFt, StopClosure.None), LiftsTow: true);
     }
 
     /// <summary>
@@ -284,7 +284,10 @@ public static partial class GroundConflictDetector
         }
 
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutSweep(taxier, taxi.Phase, taxi.Route).Path;
-        RemainingSweep parkedPose = RestingSweep(new PushbackPose(parked.Position, parked.TrueHeading.Degrees));
+        RemainingSweep parkedPose = RestingSweep(new PushbackPose(parked.Position, parked.TrueHeading.Degrees)) with
+        {
+            Frozen = parked.Ground.IsImmobile,
+        };
         if (FirstTaxierFoul(taxier, path, parked, parkedPose) is not null)
         {
             diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn fouls, keeping the closing hold");

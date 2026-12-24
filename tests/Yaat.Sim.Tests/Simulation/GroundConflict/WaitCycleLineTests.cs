@@ -309,10 +309,10 @@ public class WaitCycleLineTests(ITestOutputHelper output)
         AircraftState b = Synthetic("BBB2");
         List<AircraftState> world = [b, a];
 
-        GroundConflictDetector.JudgeWaitGraph(world, [(a, b), (b, a)]);
+        GroundConflictDetector.JudgeWaitGraph(world, [new(a, b, EdgeKind.Hard), new(b, a, EdgeKind.Hard)]);
         Assert.Empty(a.PendingWarnings);
-        GroundConflictDetector.JudgeWaitGraph(world, [(a, b), (b, a)]);
-        GroundConflictDetector.JudgeWaitGraph(world, [(a, b), (b, a)]);
+        GroundConflictDetector.JudgeWaitGraph(world, [new(a, b, EdgeKind.Hard), new(b, a, EdgeKind.Hard)]);
+        GroundConflictDetector.JudgeWaitGraph(world, [new(a, b, EdgeKind.Hard), new(b, a, EdgeKind.Hard)]);
 
         Assert.Equal(["AAA1 and BBB2 are blocking each other: move one of them"], a.PendingWarnings);
         Assert.Empty(b.PendingWarnings);
@@ -329,11 +329,11 @@ public class WaitCycleLineTests(ITestOutputHelper output)
         AircraftState b = Synthetic("BBB2");
         List<AircraftState> world = [a, b];
 
-        GroundConflictDetector.JudgeWaitGraph(world, [(a, b)]);
+        GroundConflictDetector.JudgeWaitGraph(world, [new(a, b, EdgeKind.Hard)]);
         a.Ground.SpeedLimit = 5.0;
         for (int pass = 0; pass < 3; pass++)
         {
-            GroundConflictDetector.JudgeWaitGraph(world, [(b, a)]);
+            GroundConflictDetector.JudgeWaitGraph(world, [new(b, a, EdgeKind.Hard)]);
         }
 
         Assert.Empty(a.PendingWarnings);
