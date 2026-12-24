@@ -2493,8 +2493,8 @@ public sealed class AirportGroundLayout
     /// <summary>
     /// The exit onto another runway (<c>EXIT 1L</c>): from <see cref="ExitSearch.Centerline"/>, the node where that runway's
     /// centreline crosses the landing runway's, along its centreline edges only, either way, to the landing runway's
-    /// runway-edge bar on it (<see cref="GroundNode.EdgeOfRunway"/>). The bar on the requested side wins, else the other one
-    /// (a runway that meets the landing runway on one side only). The exit carries the instruction's name (<c>1L</c>); the
+    /// runway-edge bar on it (<see cref="GroundNode.EdgeOfRunway"/>). A preference giving a side takes the bar on that side only, never
+    /// the other one: a side the runway does not go from the landing runway is no exit. The exit carries the instruction's name (<c>1L</c>); the
     /// route along the centreline reads as that runway. Null at a node the runway does not cross, and when the exit's name
     /// <paramref name="label"/> is one the search forbids (<see cref="ExitSearch.ForbiddenTaxiways"/>).
     /// </summary>
@@ -2509,7 +2509,6 @@ public sealed class AirportGroundLayout
             return null;
         }
 
-        (GroundNode Node, string Taxiway, List<GroundNode> Path, ExitSide Side)? offSide = null;
         foreach (IGroundEdge edge in search.Centerline.Edges.Where(e => e.IsRunwayCenterline && e.MatchesTaxiway(centerlineName)))
         {
             if (WalkRunwayToLandingBar(search, edge, centerlineName) is not { } path)
@@ -2522,11 +2521,42 @@ public sealed class AirportGroundLayout
             {
                 return (path[^1], label, path, side);
             }
-
-            offSide ??= (path[^1], label, path, side);
         }
 
-        return offSide;
+        return null;
+    }
+
+    /// <summary>
+    /// The exit onto <paramref name="runwayToken"/>, another runway of this airport, that the exit search finds walking
+    /// <paramref name="landingRunway"/> from <paramref name="from"/> along <paramref name="heading"/>: on <paramref name="side"/>
+    /// only when one is given (<see cref="FindRunwayExit"/>), else on whichever side it meets the landing runway. Null when the
+    /// runway does not meet the landing runway ahead of <paramref name="from"/> (on that side), or the token names no runway.
+    /// </summary>
+    /// <param name="from">Where the walk starts: the landing threshold, the forecast touchdown or the aircraft.</param>
+    /// <param name="heading">The landing runway's true heading.</param>
+    /// <param name="landingRunway">The landing runway's designator.</param>
+    /// <param name="runwayToken">The exit instruction's argument (<c>1L</c>).</param>
+    /// <param name="side">The side the controller gave, or null.</param>
+    /// <returns>The exit, or null.</returns>
+    public CenterlineExitResult? FindRunwayExitFrom(LatLon from, TrueHeading heading, string landingRunway, string runwayToken, ExitSide? side)
+    {
+        if (!TryGetExitRunwayCenterline(runwayToken, landingRunway, out _))
+        {
+            return null;
+        }
+
+        return FindOnSidePreferredExit(
+            from.Lat,
+            from.Lon,
+            heading,
+            landingRunway,
+            new ExitPreference { Taxiway = runwayToken, Side = side },
+            side,
+            excludeBranchPoints: null,
+            excludeHoldShortNodes: null,
+            filter: null,
+            maxIterations: DefaultMaxIterations
+        );
     }
 
     /// <summary>Most centreline steps an exit onto another runway walks from the crossing node to the landing runway's bar.</summary>

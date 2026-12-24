@@ -310,7 +310,7 @@ public sealed class RunwayExitPhase : Phase
             {
                 Log.ExitInferredExitSideFor(ctx.Aircraft.Callsign, _runwayId, _inferredSide?.ToString() ?? "none");
             }
-            _lastResolvedPreference = WithInferredSide(_lastResolvedPreference, _inferredSide);
+            _lastResolvedPreference = WithInferredSide(ctx.Aircraft, _lastResolvedPreference, _inferredSide);
         }
 
         if (ctx.GroundLayout is not { HasTaxiGraph: true })
@@ -970,7 +970,7 @@ public sealed class RunwayExitPhase : Phase
 
         ExitPreference? preference = aircraft.Phases.RequestedExit;
         ExitSide? inferred = preference?.Side is null ? arrivalSide : null;
-        return new ExitAheadSearch(runway.Designator, heading, WithInferredSide(preference, inferred), inferred, JudgesReach(aircraft))
+        return new ExitAheadSearch(runway.Designator, heading, WithInferredSide(aircraft, preference, inferred), inferred, JudgesReach(aircraft))
         {
             LahsoStopLimitNm = LahsoStopLimitNmFor(aircraft),
         };
@@ -991,9 +991,14 @@ public sealed class RunwayExitPhase : Phase
     private static ExitSide? InferredSearchSide(AircraftState aircraft, AirportGroundLayout layout, TrueHeading heading) =>
         ArrivalSide(aircraft, layout, heading);
 
-    /// <summary><paramref name="preference"/> with <paramref name="inferred"/> as its side, its taxiway kept; unchanged without one.</summary>
-    private static ExitPreference? WithInferredSide(ExitPreference? preference, ExitSide? inferred) =>
-        inferred is { } side ? new ExitPreference { Side = side, Taxiway = preference?.Taxiway } : preference;
+    /// <summary>
+    /// <paramref name="preference"/> with <paramref name="inferred"/> as its side, its taxiway kept; unchanged without one, and for an exit
+    /// onto another runway, whose side is a hard one (<see cref="AirportGroundLayout.FindRunwayExitFrom"/>).
+    /// </summary>
+    private static ExitPreference? WithInferredSide(AircraftState aircraft, ExitPreference? preference, ExitSide? inferred) =>
+        (inferred is { } side) && !Pilot.PilotResponder.IsRunwayExit(aircraft, preference?.Taxiway)
+            ? new ExitPreference { Side = side, Taxiway = preference?.Taxiway }
+            : preference;
 
     /// <summary>
     /// The runway exit's search for an exit ahead, the one entry both it and <see cref="Tower.LandingPhase"/> call: the exit it
@@ -1685,8 +1690,9 @@ public sealed class RunwayExitPhase : Phase
     /// The refusal for a re-target whose search found nothing: the crew's plain "unable {twy}" when a connection of the named
     /// taxiway is ahead but the crew cannot use it (past the braking limit, or inside the turn lead), "no {twy} ahead" when no
     /// connection of it lies ahead at all — and rather than "{twy} is behind us": the search returns nothing both when the taxiway
-    /// was passed and when it isn't on this runway, and only the first would justify "behind". A side-only instruction has no
-    /// exit on that side ahead.
+    /// was passed and when it isn't on this runway, and only the first would justify "behind". An exit onto another runway is
+    /// told apart by the layout (<see cref="Pilot.PilotResponder.BuildUnableRunwayExitNotAhead"/>): behind when the runway meets this
+    /// one at all, else does not cross. A side-only instruction has no exit on that side ahead.
     /// </summary>
     private ExitInstructionVerdict RefuseRetarget(AirportGroundLayout layout, AircraftState aircraft, ExitPreference newPreference)
     {
@@ -1696,6 +1702,11 @@ public sealed class RunwayExitPhase : Phase
             {
                 PilotSpeechText unable = Pilot.PilotResponder.BuildUnableToExit(aircraft, taxiway);
                 return new ExitInstructionVerdict(false, unable.Terminal) { PilotUnable = unable };
+            }
+
+            if (Pilot.PilotResponder.BuildUnableRunwayExitNotAhead(aircraft, taxiway) is { } runwayNotAhead)
+            {
+                return new ExitInstructionVerdict(false, runwayNotAhead.Terminal) { PilotUnable = runwayNotAhead };
             }
 
             PilotSpeechText noExit = Pilot.PilotResponder.BuildUnableNoExitAhead(aircraft, taxiway);
@@ -1769,7 +1780,7 @@ public sealed class RunwayExitPhase : Phase
             return null;
         }
 
-        ExitPreference searchPref = RetargetSearchPreference(preference);
+        ExitPreference searchPref = RetargetSearchPreference(aircraft, preference);
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         double leadFt = TurnLeadDistanceFt(aircraft, category);
 
@@ -1831,10 +1842,12 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// The preference a re-target searches with: the instruction as given, with the inferred side as a soft tiebreaker when it
-    /// names no side, so a taxiway found on both sides resolves to the one a default rollout would take.
+    /// names no side, so a taxiway found on both sides resolves to the one a default rollout would take. An exit onto another runway
+    /// keeps no side: a side given to it is a hard one (<see cref="AirportGroundLayout.FindRunwayExitFrom"/>), and a runway meeting this
+    /// one on the other side only would otherwise read as no exit.
     /// </summary>
-    private ExitPreference RetargetSearchPreference(ExitPreference preference) =>
-        (preference.Side is null) && (_inferredSide is not null)
+    private ExitPreference RetargetSearchPreference(AircraftState aircraft, ExitPreference preference) =>
+        (preference.Side is null) && (_inferredSide is not null) && !Pilot.PilotResponder.IsRunwayExit(aircraft, preference.Taxiway)
             ? new ExitPreference { Taxiway = preference.Taxiway, Side = _inferredSide.Value }
             : preference;
 
@@ -1852,7 +1865,7 @@ public sealed class RunwayExitPhase : Phase
             return false;
         }
 
-        ExitPreference searchPref = RetargetSearchPreference(preference);
+        ExitPreference searchPref = RetargetSearchPreference(aircraft, preference);
         return layout.FindOnSidePreferredExit(
             aircraft.Position.Lat,
             aircraft.Position.Lon,

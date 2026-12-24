@@ -205,11 +205,22 @@ An exit with no side on KOAK 28R (`EXIT J`) prefers the right (back) turn-off on
 
 `AirportGroundLayout.TryGetExitRunwayCenterline` decides what the `EXIT` argument names: a runway only when it starts with a digit, is a designator some runway centreline at the airport carries, and is not the landing runway (either end). Anything else stays a taxiway.
 
-For a runway, `FindAdjacentHoldShort` takes `FindRunwayExit` instead of the taxiway walk. From the node where the two centrelines cross it follows that runway's centreline edges, either way, to the landing runway's runway-edge bar on it. The requested side wins, else the only side there is, and a name on the forbidden list is no exit. The exit keeps the instruction's token (`1L`) as its name.
+For a runway, `FindAdjacentHoldShort` takes `FindRunwayExit` instead of the taxiway walk. From the node where the two centrelines cross it follows that runway's centreline edges, either way, to the landing runway's runway-edge bar on it. A preference with a side takes the bar on that side only; one without takes either. A name on the forbidden list is no exit. The exit keeps the instruction's token (`1L`) as its name.
 
-The reach judgement and "unable" are the taxiway exit's. The angle is measured from the landing runway heading to the line from the crossing node to the bar, and `CenterlineExitResult.TurnOffSpeed` gives `CategoryPerformance.StandardExitSpeed` at any angle.
+The reach judgement is the taxiway exit's; the "unable" lines are the runway forms below. The angle is measured from the landing runway heading to the line from the crossing node to the bar, and `CenterlineExitResult.TurnOffSpeed` gives `CategoryPerformance.StandardExitSpeed` at any angle.
 
-With no side given, the phase's search applies its inferred side (`ArrivalExitSide.Resolve`). `GroundCommandHandler.TryExitCommand` resolves the same side for the readback only (`Left on runway 1L`) and never writes it to `RequestedExit.Side`, so a later `EXIT` inherits no side.
+With no side given, the phase's search prefers its inferred side (`ArrivalExitSide.Resolve`) and falls back to the other; neither phase writes it into a runway exit's preference, where it would be binding. `GroundCommandHandler.TryExitCommand` resolves the same side for the readback only (`Left on runway 1L`) and never writes it to `RequestedExit.Side`, so a later `EXIT` inherits no side.
+
+A side spoken in the command is binding. A standing `EL`/`ER` is merged in only when the runway goes that side from the landing threshold (`GroundCommandHandler.WithStandingSide`); otherwise the command keeps its own preference.
+
+`GroundCommandHandler.RunwayExitAtIssueRefusal` judges a runway exit before the phase does, on final, on the rollout or held. It searches from the forecast touchdown while airborne (calm wind) and from the landing threshold on the ground. A refusal stores nothing. In order:
+
+- Not found: `Unable runway 1L` when airborne and the runway crosses between threshold and touchdown, else `Unable, runway 10R does not cross runway 28R`.
+- On the ground with the crossing at or behind the aircraft: `Unable, runway 1R behind`.
+- A spoken side the runway does not go: `Unable left on runway 1L`.
+- No room (`RunwayTailClearance.StopPastBar` leaves the tail inside the landing runway's marking): `Unable runway 1L: no room short of 28L`.
+
+Reach is left to the phase: `Unable runway 1L` when the aircraft cannot slow in time, and when the phase's search finds nothing ahead, "behind" or "does not cross" (`PilotResponder.BuildUnableRunwayExitNotAhead`) in place of "no {twy} ahead".
 
 The stop is the ordinary exit stop (`RunwayTailClearance.StopPastBar`): tail past the landing runway's marking, nose no farther than the next runway's bar, as in *Crossovers too short to clear*. The pilot reports name the place in the runway form ("clear of runway 28R on runway 1L").
 

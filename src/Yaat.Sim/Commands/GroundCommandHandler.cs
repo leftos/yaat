@@ -11883,68 +11883,18 @@ public static partial class GroundCommandHandler
         // on-/off-side fallback still takes it — the taxiway name is a hard constraint. Only a side the controller said is
         // kept: the side of an exit a rollout TAXI implied (PhaseList.TaxiImpliedExit) is not, so the exit picks its side as
         // it would with no TAXI.
-        ExitPreference? standing = aircraft.Phases.RequestedExit;
-        bool standingIsTaxiImplied = (standing is not null) && ReferenceEquals(standing, aircraft.Phases.TaxiImpliedExit);
-        if ((preference.Side is null) && (preference.Taxiway is not null) && !standingIsTaxiImplied && (standing?.Side is { } standingSide))
-        {
-            preference = new ExitPreference { Side = standingSide, Taxiway = preference.Taxiway };
-        }
-
+        // A standing EL/ER applies to EXIT {runway} alike: "ER ; EXIT 1L" exits right onto 1L.
+        preference = WithStandingSide(aircraft, aircraft.Phases, preference, dispatchLayout);
         ExitPreference spoken = preference;
         preference = ConfirmedImpliedExit(aircraft.Phases, preference);
         bool expediteStands = expedite || KeepsStandingExpedite(aircraft, preference);
 
-        // Handing a route to the navigator is not the same as turning off: the route's first segment runs
-        // straight down the runway centerline to the branch node, so a committed aircraft can still have the
-        // whole runway to run. The phase owns that distinction — it honors a change made before the turn-off
-        // begins and refuses one made after. Evaluated with the merged preference so "ER ; EXIT D" is probed
-        // as "right at D", not as a bare D, and with the expedite the instruction will run under (not the flag
-        // as it stands), so both branches judge one instruction alike: a fresh EXIT W5 EXP at the max-effort
-        // limit, a bare EXIT W5 naming a new taxiway under a standing EXP at the firm rate.
-        if (aircraft.Phases.CurrentPhase is Phases.Ground.RunwayExitPhase exitPhase)
+        if (RefuseExitInstruction(aircraft, preference, expediteStands, dispatchLayout) is { } refused)
         {
-            ExitInstructionVerdict verdict = exitPhase.EvaluateRetarget(aircraft, preference, expediteStands);
-            if (!verdict.Allowed)
-            {
-                return new CommandResult(false, verdict.UnableReason!) { PilotUnable = verdict.PilotUnable };
-            }
-        }
-        else if (aircraft.Phases.CurrentPhase is LandingPhase landing)
-        {
-            // On the rollout, a named exit is refused here rather than read back and given up a tick later: with the crew's
-            // "unable" when it could be made only by braking past the firm rate (max-effort with EXP, standing or new), and as
-            // "no {taxiway} ahead" when no connection of it is ahead on this runway. The standing preference is left as it was;
-            // a refusal of the exit the aircraft is already braking for gives that exit up now.
-            ExitInstructionVerdict verdict = landing.EvaluateAndApplyNamedExitInstruction(aircraft, preference, expediteStands);
-            if (!verdict.Allowed)
-            {
-                return new CommandResult(false, verdict.UnableReason!) { PilotUnable = verdict.PilotUnable };
-            }
+            return refused;
         }
 
-        // An accepted instruction naming a taxiway revives it: an exit the crew gave up on this landing ("unable W3") is judged
-        // afresh under a fresh EXIT naming it, whatever phase the aircraft is in, and by nothing else — a side-only EL/ER leaves
-        // the set as it is. A refused instruction leaves it alone too.
-        if (preference.Taxiway is { } revivedTaxiway)
-        {
-            aircraft.Phases.GivenUpExitTaxiways.Remove(revivedTaxiway);
-        }
-
-        if (ExitReplacesStoredTaxiRoute(aircraft.Phases, preference))
-        {
-            Log.ExitNewExitInstructionReplacesThe(aircraft.Callsign);
-            aircraft.Phases.ClearStoredTaxiRoute();
-            (aircraft.Phases.CurrentPhase as LandingPhase)?.DropSideTowardTaxiRoute();
-        }
-
-        aircraft.Phases.RequestedExit = preference;
-        if (noDelete)
-        {
-            aircraft.Ground.AutoDeleteExempt = true;
-            aircraft.Ground.NoDeleteRequested = true;
-        }
-
-        aircraft.Ground.IsExpeditingExit = expediteStands;
+        StoreExitInstruction(aircraft, aircraft.Phases, preference, noDelete, expediteStands);
         CommandResult result = CommandDispatcher.Ok(ExitResultText(aircraft.Phases, spoken, expedite));
         if (aircraft.Phases.CurrentPhase is not RunwayHoldingPhase runwayHold)
         {
@@ -11966,6 +11916,235 @@ public static partial class GroundCommandHandler
             ),
         };
     }
+
+    /// <summary>
+    /// Stores an accepted exit instruction. One naming a taxiway revives it: an exit the crew gave up on this landing ("unable W3")
+    /// is judged afresh under a fresh EXIT naming it, whatever phase the aircraft is in, and by nothing else — a side-only EL/ER
+    /// leaves the set as it is (a refused instruction never gets here). A new exit replaces a stored taxi route it does not reach.
+    /// </summary>
+    private static void StoreExitInstruction(AircraftState aircraft, PhaseList phases, ExitPreference preference, bool noDelete, bool expediteStands)
+    {
+        if (preference.Taxiway is { } revivedTaxiway)
+        {
+            phases.GivenUpExitTaxiways.Remove(revivedTaxiway);
+        }
+
+        if (ExitReplacesStoredTaxiRoute(phases, preference))
+        {
+            Log.ExitNewExitInstructionReplacesThe(aircraft.Callsign);
+            phases.ClearStoredTaxiRoute();
+            (phases.CurrentPhase as LandingPhase)?.DropSideTowardTaxiRoute();
+        }
+
+        phases.RequestedExit = preference;
+        if (noDelete)
+        {
+            aircraft.Ground.AutoDeleteExempt = true;
+            aircraft.Ground.NoDeleteRequested = true;
+        }
+
+        aircraft.Ground.IsExpeditingExit = expediteStands;
+    }
+
+    /// <summary>
+    /// <paramref name="preference"/> with the side of the standing exit instruction when it names a taxiway (or a runway) and no side
+    /// of its own, and the standing side is the controller's, not that of an exit a rollout TAXI implied. A standing side is not
+    /// strict for a runway: one that does not go that side from the landing runway (<see cref="RunwayGoesSide"/>) keeps the command's
+    /// own preference, so the exit takes the side the runway goes and reads that back, as a taxiway found on one side only does.
+    /// </summary>
+    private static ExitPreference WithStandingSide(
+        AircraftState aircraft,
+        PhaseList phases,
+        ExitPreference preference,
+        AirportGroundLayout? dispatchLayout
+    )
+    {
+        ExitPreference? standing = phases.RequestedExit;
+        bool standingIsTaxiImplied = (standing is not null) && ReferenceEquals(standing, phases.TaxiImpliedExit);
+        if ((preference.Side is not null) || (preference.Taxiway is null) || standingIsTaxiImplied || (standing?.Side is not { } standingSide))
+        {
+            return preference;
+        }
+
+        var merged = new ExitPreference { Side = standingSide, Taxiway = preference.Taxiway };
+        return RunwayGoesSide(aircraft, merged, dispatchLayout) ? merged : preference;
+    }
+
+    /// <summary>
+    /// False only when <paramref name="preference"/> names another runway that does not meet the landing runway on its side
+    /// (<see cref="AirportGroundLayout.FindRunwayExitFrom"/> from the landing threshold); true for a taxiway, or with no layout.
+    /// </summary>
+    private static bool RunwayGoesSide(AircraftState aircraft, ExitPreference preference, AirportGroundLayout? dispatchLayout)
+    {
+        if ((preference.Taxiway is not { } token) || (RunwayExitTarget(aircraft, preference, dispatchLayout) is not { } target))
+        {
+            return true;
+        }
+
+        LatLon threshold = LandingThreshold.Resolve(target.Runway, target.Layout);
+        return target.Layout.FindRunwayExitFrom(threshold, target.Runway.TrueHeading, target.Runway.Designator, token, preference.Side) is not null;
+    }
+
+    /// <summary>
+    /// The refusal of an exit instruction, or null when it may be read back. An exit onto another runway is judged first at issue
+    /// (<see cref="RunwayExitAtIssueRefusal"/>), in any phase. Then the phase: handing a route to the navigator is not the same as
+    /// turning off — the route's first segment runs straight down the runway centerline to the branch node, so a committed aircraft
+    /// can still have the whole runway to run. The runway exit owns that distinction: it honors a change made before the turn-off
+    /// begins and refuses one made after. On the rollout, a named exit is refused here rather than read back and given up a tick
+    /// later: with the crew's "unable" when it could be made only by braking past the firm rate (max-effort with EXP, standing or
+    /// new), and as "no {taxiway} ahead" when no connection of it is ahead on this runway; the standing preference is left as it
+    /// was, and a refusal of the exit the aircraft is already braking for gives that exit up now. Judged with the merged preference
+    /// so "ER ; EXIT D" is probed as "right at D", not as a bare D, and with the expedite the instruction will run under
+    /// (<paramref name="expediteStands"/>, not the flag as it stands), so both phases judge one instruction alike.
+    /// </summary>
+    private static CommandResult? RefuseExitInstruction(
+        AircraftState aircraft,
+        ExitPreference preference,
+        bool expediteStands,
+        AirportGroundLayout? dispatchLayout
+    )
+    {
+        if (RunwayExitAtIssueRefusal(aircraft, preference, dispatchLayout) is { } atIssue)
+        {
+            return new CommandResult(false, atIssue.Terminal) { PilotUnable = atIssue };
+        }
+
+        ExitInstructionVerdict? verdict = aircraft.Phases?.CurrentPhase switch
+        {
+            Phases.Ground.RunwayExitPhase exitPhase => exitPhase.EvaluateRetarget(aircraft, preference, expediteStands),
+            LandingPhase landing => landing.EvaluateAndApplyNamedExitInstruction(aircraft, preference, expediteStands),
+            _ => null,
+        };
+        return (verdict is { Allowed: false } refusal) ? new CommandResult(false, refusal.UnableReason!) { PilotUnable = refusal.PilotUnable } : null;
+    }
+
+    /// <summary>An exit onto another runway judged at issue: the aircraft, the layout and landing runway, the runway named, and where from.</summary>
+    private sealed record RunwayExitIssue(AircraftState Aircraft, AirportGroundLayout Layout, RunwayInfo Runway, string Token, LatLon From);
+
+    /// <summary>
+    /// The refusal at issue of an exit onto another runway, on final, on the rollout or held, or null when the phase judges the rest
+    /// (reach). Judged by the exit search from where the landing rollout starts (<see cref="RunwayExitJudgedFrom"/>): a runway it does
+    /// not find there is refused by <see cref="RunwayExitNotFoundAtIssue"/>; on the ground a crossing already behind the aircraft is
+    /// refused here as behind (<see cref="PilotResponder.BuildUnableRunwayExitBehind"/>), in every phase, a hold after a LAHSO stop
+    /// included; otherwise the side and the room are judged (<see cref="RunwayExitSideOrRoomRefusal"/>).
+    /// Whether the runway is still within reach at rollout is not judged before touchdown.
+    /// </summary>
+    private static PilotSpeechText? RunwayExitAtIssueRefusal(AircraftState aircraft, ExitPreference preference, AirportGroundLayout? dispatchLayout)
+    {
+        if ((preference.Taxiway is not { } token) || (RunwayExitTarget(aircraft, preference, dispatchLayout) is not { } target))
+        {
+            return null;
+        }
+
+        var issue = new RunwayExitIssue(aircraft, target.Layout, target.Runway, token, RunwayExitJudgedFrom(aircraft, target.Layout, target.Runway));
+        if (FindIssuedRunwayExit(issue, side: null) is not { } anySide)
+        {
+            return RunwayExitNotFoundAtIssue(issue);
+        }
+
+        if (IsBehindOnTheGround(aircraft, anySide, target.Runway))
+        {
+            return PilotResponder.BuildUnableRunwayExitBehind(aircraft, token);
+        }
+
+        return RunwayExitSideOrRoomRefusal(issue, preference.Side, anySide);
+    }
+
+    private static AirportGroundLayout.CenterlineExitResult? FindIssuedRunwayExit(RunwayExitIssue issue, ExitSide? side) =>
+        issue.Layout.FindRunwayExitFrom(issue.From, issue.Runway.TrueHeading, issue.Runway.Designator, issue.Token, side);
+
+    /// <summary>
+    /// The refusal of an exit onto a runway the search does not find ahead of where it starts: one that crosses the landing runway
+    /// between the threshold and the forecast touchdown cannot be made ("Unable runway 1L"); one not found from the threshold either
+    /// does not cross.
+    /// </summary>
+    private static PilotSpeechText RunwayExitNotFoundAtIssue(RunwayExitIssue issue)
+    {
+        LatLon threshold = LandingThreshold.Resolve(issue.Runway, issue.Layout);
+        bool crossesBeforeTouchdown = (!issue.Aircraft.IsOnGround) && (FindIssuedRunwayExit(issue with { From = threshold }, side: null) is not null);
+        return crossesBeforeTouchdown
+            ? PilotResponder.BuildUnableRunwayExit(issue.Aircraft, issue.Token)
+            : PilotResponder.BuildUnableRunwayExitDoesNotCross(issue.Aircraft, issue.Token, issue.Runway.Designator);
+    }
+
+    /// <summary>
+    /// On the ground, whether <paramref name="exit"/>'s crossing (its path's first point) is at or behind the aircraft along the
+    /// landing runway: the exit is then refused as behind, before any side or room check.
+    /// </summary>
+    private static bool IsBehindOnTheGround(AircraftState aircraft, AirportGroundLayout.CenterlineExitResult exit, RunwayInfo runway) =>
+        aircraft.IsOnGround && (GeoMath.AlongTrackDistanceNm(exit.Path[0].Position, aircraft.Position, runway.TrueHeading) <= 0.0);
+
+    /// <summary>
+    /// The side and room refusals of an exit onto a runway the search finds: a side spoken in this command (<paramref name="instructed"/>)
+    /// that the runway does not go is unable on that side; else the exit on that side, or on the ramp side
+    /// (<see cref="ArrivalExitSide"/>) or the one side it meets, has no room when the aircraft cannot stop on it with its tail clear of
+    /// the landing runway (<see cref="RunwayExitNoRoom"/>).
+    /// </summary>
+    private static PilotSpeechText? RunwayExitSideOrRoomRefusal(
+        RunwayExitIssue issue,
+        ExitSide? instructed,
+        AirportGroundLayout.CenterlineExitResult anySide
+    )
+    {
+        ExitSide? side = instructed ?? ArrivalExitSide.Resolve(issue.Aircraft, issue.Runway, issue.Layout, issue.Runway.TrueHeading);
+        AirportGroundLayout.CenterlineExitResult? sided = FindIssuedRunwayExit(issue, side);
+        if ((instructed is { } spokenSide) && (sided is null))
+        {
+            return PilotResponder.BuildUnableRunwayExitSide(issue.Aircraft, spokenSide, issue.Token);
+        }
+
+        return RunwayExitNoRoom(issue, sided ?? anySide);
+    }
+
+    /// <summary>
+    /// Where an exit onto another runway is judged from at issue: the forecast touchdown while airborne
+    /// (<see cref="FinalApproachExitForecast.ProjectTouchdown(AircraftState, AirportGroundLayout?, WeatherProfile?, double)"/>, in calm
+    /// wind), so only a runway crossing ahead of touchdown counts; on the ground the landing threshold, the whole runway.
+    /// </summary>
+    private static LatLon RunwayExitJudgedFrom(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway) =>
+        (!aircraft.IsOnGround) && (FinalApproachExitForecast.ProjectTouchdown(aircraft, layout, weather: null, simTimeSeconds: 0) is { } touchdown)
+            ? touchdown.Position
+            : LandingThreshold.Resolve(runway, layout);
+
+    /// <summary>
+    /// The no-room refusal of <paramref name="exit"/>: the stop past the landing runway's bar, cut back for the next runway's bar on
+    /// the way (<see cref="RunwayTailClearance.StopPastBar"/>), leaves the tail inside the landing runway's marking; the refusal names
+    /// that next runway by the end nearest the landing runway's direction. Null when the aircraft fits.
+    /// </summary>
+    private static PilotSpeechText? RunwayExitNoRoom(RunwayExitIssue issue, AirportGroundLayout.CenterlineExitResult exit)
+    {
+        if (exit.Path.Count < 2)
+        {
+            return null;
+        }
+
+        double lengthFt = AircraftLength.ResolveFt(issue.Aircraft.AircraftType);
+        RunwayTailClearance.Stop stop = RunwayTailClearance.StopPastBar(issue.Layout, exit.Path[^1], exit.Path[^2], lengthFt);
+        if (!stop.TailInsideLine || (stop.HeldShortOfBar?.RunwayId is not { } blocking))
+        {
+            return null;
+        }
+
+        string next = RunwayEndNearestInDirection(blocking, issue.Runway.Designator);
+        return PilotResponder.BuildUnableRunwayExitNoRoom(issue.Aircraft, issue.Token, next);
+    }
+
+    /// <summary>
+    /// Of <paramref name="runway"/>'s ends, the one whose number is nearest <paramref name="landingRunway"/>'s around the compass:
+    /// <c>28L</c> of <c>10R/28L</c> for an arrival on <c>28R</c>.
+    /// </summary>
+    private static string RunwayEndNearestInDirection(RunwayIdentifier runway, string landingRunway)
+    {
+        int landing = RunwayNumber(landingRunway);
+        return (CompassGap(RunwayNumber(runway.End1), landing) <= CompassGap(RunwayNumber(runway.End2), landing)) ? runway.End1 : runway.End2;
+    }
+
+    private static int CompassGap(int a, int b) => Math.Min(Math.Abs(a - b), 36 - Math.Abs(a - b));
+
+    private static int RunwayNumber(string end) =>
+        int.TryParse(string.Concat(end.TakeWhile(char.IsAsciiDigit)), NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+            ? number
+            : throw new InvalidOperationException($"Runway end '{end}' has no runway number");
 
     /// <summary>
     /// The runway an exit instruction turns off onto (<c>EXIT 1L</c>), with the layout and the landing runway it is judged on;
@@ -11993,20 +12172,10 @@ public static partial class GroundCommandHandler
     private static ExitSide? RunwayExitReadbackSide(AircraftState aircraft, string taxiway, AirportGroundLayout layout, RunwayInfo runway)
     {
         ExitSide? ramp = ArrivalExitSide.Resolve(aircraft, runway, layout, runway.TrueHeading);
-        return layout
-            .FindOnSidePreferredExit(
-                aircraft.Position.Lat,
-                aircraft.Position.Lon,
-                runway.TrueHeading,
-                runway.Designator,
-                new ExitPreference { Taxiway = taxiway, Side = ramp },
-                ramp,
-                excludeBranchPoints: null,
-                excludeHoldShortNodes: null,
-                filter: null,
-                maxIterations: AirportGroundLayout.DefaultMaxIterations
-            )
-            ?.Side;
+        return (
+            layout.FindRunwayExitFrom(aircraft.Position, runway.TrueHeading, runway.Designator, taxiway, ramp)
+            ?? layout.FindRunwayExitFrom(aircraft.Position, runway.TrueHeading, runway.Designator, taxiway, side: null)
+        )?.Side;
     }
 
     /// <summary>

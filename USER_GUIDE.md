@@ -916,7 +916,9 @@ Once it is actually turning — or close enough that it could no longer brake fo
 
 The aircraft then takes a later exit, and does not use W3 for the rest of that landing — a bare `EXP` does not bring it back; a new `EXIT W3` does, if it can still be made. If the aircraft ends up stopped on the runway with W3 still ahead, it may taxi forward to it.
 
-**Exiting onto a crossing runway.** `EXIT 1L` (on the SFO 28R rollout) sends a lander off onto a runway that crosses the landing runway ahead. With no side standing it turns toward its ramp (left for the passenger terminals, right for the Signature FBO) and the pilot reads back *"left on runway one left"*.
+**Exiting onto a crossing runway.** `EXIT 1L` (on the SFO 28R rollout) sends a lander off onto a runway that crosses the landing runway ahead. With no side standing it turns toward its ramp (left for the passenger terminals, right for the Signature FBO) and the pilot reads back *"left on runway one left"*. A side you type (`EL 1L`) is strict; one standing from an earlier `EL`/`ER` gives way to the side the runway goes.
+
+The pilot refuses a runway it cannot take: too late to slow (*"unable runway one left"*), already behind, not crossing the landing runway, not enough room short of the next runway, or not going to the side you typed. The aircraft then takes an ordinary exit.
 
 It stops clear of 28R and short of 28L, holds for taxi instructions, and reports *clear of runway 28R on runway 1L*. `CROSS 28L` then takes it on across 28L, read back *"cross runway two eight left at runway one left"*. See [Command Reference](COMMANDS.md).
 

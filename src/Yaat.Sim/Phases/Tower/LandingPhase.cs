@@ -2748,7 +2748,9 @@ public sealed class LandingPhase : Phase
     /// <summary>
     /// The refusal for <paramref name="taxiway"/>, whose <paramref name="query"/> found nothing at the named limit: the crew's
     /// "unable" when a connection is ahead past that limit or past a LAHSO hold-short point (the connection is there, the crew
-    /// cannot use it), "no {taxiway} ahead" when none is ahead on a runway with hold-short data, and allowed on a runway without,
+    /// cannot use it), "no {taxiway} ahead" when none is ahead on a runway with hold-short data — for an exit onto another runway
+    /// "Unable runway 1L", and "Unable, runway 1R behind" or "Unable, runway 10R does not cross runway 28R"
+    /// (<see cref="Pilot.PilotResponder.BuildUnableRunwayExitNotAhead"/>) — and allowed on a runway without,
     /// where the rollout has no graph exit to judge it against. An "unable" for the exit the aircraft is already braking for is the crew's
     /// one call for it: the exit is given up here (<see cref="GiveUpNamedExit"/>), the call recorded as made and the candidate
     /// dropped, so the next tick resolves a later exit without a second call at the branch. A command is replayed on the same tick
@@ -2773,6 +2775,11 @@ public sealed class LandingPhase : Phase
         if (query.Layout.GetRunwayHoldShortNodes(query.RwyDesignator).Count == 0)
         {
             return new ExitInstructionVerdict(true, null);
+        }
+
+        if (Pilot.PilotResponder.BuildUnableRunwayExitNotAhead(aircraft, taxiway) is { } runwayNotAhead)
+        {
+            return new ExitInstructionVerdict(false, runwayNotAhead.Terminal) { PilotUnable = runwayNotAhead };
         }
 
         Pilot.PilotSpeechText noExit = Pilot.PilotResponder.BuildUnableNoExitAhead(aircraft, taxiway);

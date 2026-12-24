@@ -1233,9 +1233,23 @@ These commands control aircraft during takeoff, landing, and pattern operations.
 
 A side and a taxiway can be combined: `ER D` exits right at taxiway D, and giving the two as a sequence (`ER ; EXIT D`) does the same — a bare `EXIT <taxiway>` after `EL`/`ER` keeps the standing side. The side given with `EL`/`ER` is never overridden: if that taxiway only exists on the other side of the runway, the pilot says *"unable D"* and takes the next exit ahead on the instructed side. A plain `EXIT D` with no side may still turn off on either side.
 
-**Exit onto another runway.** `EXIT {runway}` (`EXIT 1L` on the SFO 28R rollout) turns off onto a runway that crosses the landing runway ahead. The landing runway, by either of its ends, is not such a target. It is judged like a taxiway exit (reach, *"unable 1L"*, `EXP`), and the turn is flown at the standard exit speed whatever its angle.
+**Exit onto another runway.** `EXIT {runway}` (`EXIT 1L` on the SFO 28R rollout) turns off onto a runway that crosses the landing runway ahead. The landing runway, by either of its ends, is not such a target. Reach and `EXP` are judged as for a taxiway exit, and the turn is flown at the standard exit speed whatever its angle.
 
 With no side given (by it or a standing `EL`/`ER`) the aircraft takes the ramp side: the default side its parking or class gives (below), or the only side that runway goes. The pilot reads the side back, *"left on runway one left"* (terminal `Left on runway 1L`, with "without delay" under `EXP`); that side is not kept as your instruction.
+
+A side typed on this command (`EL 1L`, `ER 1L`) is strict. A side standing from an earlier `EL`/`ER` applies only if the runway goes that way; otherwise the aircraft takes the side it does go and reads that back (*"left on runway four"*).
+
+A runway exit the pilot cannot take is answered with one of the lines below. Nothing is stored, so the rollout takes an ordinary exit.
+
+| Pilot says (terminal) | When |
+|---|---|
+| `Unable runway 1L` | The aircraft cannot slow in time. On final, also a runway that crosses before the forecast touchdown. |
+| `Unable, runway 1R behind` | The crossing is already behind an aircraft on the ground, in any phase, including held after a `LAHSO` stop. |
+| `Unable, runway 10R does not cross runway 28R` | The runway does not cross the landing runway. |
+| `Unable runway 1L: no room short of 28L` | The aircraft cannot stop with its tail clear of the landing runway and its nose short of the next one. |
+| `Unable left on runway 1L` | The runway does not go to the side typed on the command. |
+
+The last four are answered when you issue the command, on final as well as on the ground ("behind" only on the ground).
 
 The aircraft stops with its tail past the landing runway's holding position marking and its nose short of the next runway's (28L), and holds there for taxi instructions. It reports *clear of runway 28R on runway 1L*. `CROSS 28L` then crosses 28L along 1L, read back *"cross runway two eight left at runway one left"* (terminal `cross runway 28L at runway 1L`).
 

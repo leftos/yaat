@@ -4010,9 +4010,114 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildUnableToExit(AircraftState aircraft, string taxiway)
     {
+        if (IsRunwayExit(aircraft, taxiway))
+        {
+            return BuildUnableRunwayExit(aircraft, taxiway);
+        }
+
         string spoken = SpokenOwnCallsign(aircraft);
         return new PilotSpeechText($"unable {taxiway}.", $"{spoken}, unable {PhraseologyVerbalizer.SpellTaxiway(taxiway)}.");
     }
+
+    /// <summary>
+    /// Whether <paramref name="taxiway"/>, an exit instruction's argument, names another runway of the aircraft's airport
+    /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on its layout, against its assigned runway), as
+    /// <see cref="ExitPlace"/> tells one.
+    /// </summary>
+    public static bool IsRunwayExit(AircraftState aircraft, string? taxiway) =>
+        (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, aircraft.Phases?.AssignedRunway?.Designator, out _);
+
+    /// <summary>
+    /// The crew cannot slow in time for an exit onto <paramref name="runway"/>: "Unable runway 1L", spoken "unable runway one left".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExit(AircraftState aircraft, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        return RunwayExitUnable(aircraft, $"Unable runway {display}", $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}");
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/>, a runway the aircraft has already rolled past: "Unable, runway 1R behind", spoken
+    /// "unable, runway one right is behind us".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitBehind(AircraftState aircraft, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable, runway {display} behind",
+            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} is behind us"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/>, a runway that does not cross <paramref name="landingRunway"/> (ahead of touchdown,
+    /// on final): "Unable, runway 10R does not cross runway 28R", spoken "unable, runway one zero right doesn't cross two eight right".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitDoesNotCross(AircraftState aircraft, string runway, string landingRunway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string landing = RunwayIdentifier.ToDisplayDesignator(landingRunway);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable, runway {display} does not cross runway {landing}",
+            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} doesn't cross {PhraseologyVerbalizer.SpellRunway(landing)}"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/> where the aircraft cannot stop with its tail clear of the landing runway and its nose
+    /// short of <paramref name="shortOf"/>: "Unable runway 1L: no room short of 28L", spoken "unable runway one left, not enough room
+    /// short of two eight left".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitNoRoom(AircraftState aircraft, string runway, string shortOf)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string next = RunwayIdentifier.ToDisplayDesignator(shortOf);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable runway {display}: no room short of {next}",
+            $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}, not enough room short of {PhraseologyVerbalizer.SpellRunway(next)}"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/> on <paramref name="side"/>, a side of the landing runway it does not go: "Unable left
+    /// on runway 1L", spoken "unable left on runway one left", the readback's own words refused.
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitSide(AircraftState aircraft, ExitSide side, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string sideWord = (side == ExitSide.Left) ? "left" : "right";
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable {sideWord} on runway {display}",
+            $"unable {sideWord} on runway {PhraseologyVerbalizer.SpellRunway(display)}"
+        );
+    }
+
+    /// <summary>
+    /// The refusal of an exit onto <paramref name="runway"/> with no connection of it ahead: behind
+    /// (<see cref="BuildUnableRunwayExitBehind"/>) when the runway meets the landing runway at all, else does not cross
+    /// (<see cref="BuildUnableRunwayExitDoesNotCross"/>); null when <paramref name="runway"/> names no runway, or the aircraft has
+    /// no layout or assigned runway.
+    /// </summary>
+    public static PilotSpeechText? BuildUnableRunwayExitNotAhead(AircraftState aircraft, string runway)
+    {
+        if (!IsRunwayExit(aircraft, runway) || (aircraft.Ground.Layout is not { } layout) || (aircraft.Phases?.AssignedRunway is not { } landing))
+        {
+            return null;
+        }
+
+        return
+            layout.FindRunwayExitFrom(LandingThreshold.Resolve(landing, layout), landing.TrueHeading, landing.Designator, runway, side: null)
+                is not null
+            ? BuildUnableRunwayExitBehind(aircraft, runway)
+            : BuildUnableRunwayExitDoesNotCross(aircraft, runway, landing.Designator);
+    }
+
+    private static PilotSpeechText RunwayExitUnable(AircraftState aircraft, string terminal, string spoken) =>
+        new(terminal, $"{SpokenOwnCallsign(aircraft)}, {spoken}.");
 
     /// <summary>
     /// Pilot report that the exit at <paramref name="taxiway"/> the controller named is not ahead of it on this runway — rolled
