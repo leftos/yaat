@@ -2551,7 +2551,7 @@ The **Radar** draws the same precipitation under the ERAM profile, above the bac
 
 **Scenario > Load Live Weather** fetches real-world METARs and winds aloft from aviationweather.gov. Requires a room, an ARTCC ID, and navdata. Navdata loads in the background at startup — the menu item stays disabled until it finishes, and the status bar reports when it is ready.
 
-The airports fetched are the underlying airports of every STARS facility in your ARTCC's vNAS configuration; when the load finishes the status bar reports the result, for example `Loaded: Live Weather (15:52Z) · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast`.
+The airports fetched are the underlying airports of every STARS facility in your ARTCC's vNAS configuration. When the configuration lists none (as for ZHN), live weather uses the loaded scenario's primary airport alone; with no scenario loaded, the status bar says `No airports found for ARTCC`. When the load finishes the status bar reports the result, for example `Loaded: Live Weather (15:52Z) · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast`.
 
 Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are converted from true to magnetic heading automatically.
 

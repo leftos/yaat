@@ -345,11 +345,11 @@ The METAR *string* broadcast to clients (`WeatherChangedDto.Metars`) is reconstr
 
 ## Live weather (client)
 
-`ArtccAirportResolver.GetAirportIdsAsync(artccId)` supplies `airportIds` first, from the vNAS data-api ARTCC config (disk-cached, 6h TTL).
-`ExtractUnderlyingAirports` **recurses the `facility` / `childFacilities` tree**, collecting
-`starsConfiguration.areas[].underlyingAirports[]` from every STARS facility and deduplicating — a STARS config belongs to a facility
-(each TRACON has its own), never to the document root. IDs are FAA-style (`OAK`); `BuildLiveWeatherAsync` asks for each ID's ICAO
-station through `MetarParser.ToIcao` (`OAK` → `KOAK`, `HNL` → `PHNL`) before querying (`LiveWeatherService.cs`). An empty list short-circuits the command with "No airports found for ARTCC".
+`ArtccAirportResolver.GetAirportIdsAsync(artccId)` supplies the ARTCC's underlying airports first, from the vNAS data-api ARTCC config (disk-cached, 6h TTL). `ExtractUnderlyingAirports` **recurses the `facility` / `childFacilities` tree**, collecting `starsConfiguration.areas[].underlyingAirports[]` from every STARS facility and deduplicating: a STARS config belongs to a facility (each TRACON has its own), never to the document root.
+
+`ArtccAirportResolver.ChooseLiveWeatherAirports` turns that list into `airportIds`: when it is empty (ZHN's areas list none; a config that cannot be read gives the same), the scenario's primary airport is the one station. With no scenario primary airport either, the command stops with "No airports found for ARTCC".
+
+IDs are FAA-style (`OAK`); `BuildLiveWeatherAsync` asks for each ID's ICAO station through `MetarParser.ToIcao` (`OAK` → `KOAK`, `HNL` → `PHNL`) before querying (`LiveWeatherService.cs`).
 
 `LiveWeatherService.BuildLiveWeatherAsync(artccId, airportIds)` (`LiveWeatherService.cs`) fetches from `aviationweather.gov` and
 assembles one `WeatherProfile`:
@@ -447,7 +447,8 @@ The behaviors above already have regression coverage — find the right harness 
 | `tests/Yaat.Client.UI.Tests/ViewModels/MainViewModelWindsAloftLineTests.cs` | `WindsAloftLine` follows `WeatherChanged` (another member's grid, replay suffix, cleared weather), the loader's report outlives its own echo and is replaced by any later weather, and the METAR header shows the line and hides it when empty. |
 | `tests/Yaat.Server.Tests/WeatherLoadEchoTests.cs` (yaat-server) | a profile or timeline load's own `WeatherChanged` carries that load's `SourceJson`. |
 | `tests/Yaat.Server.Tests/WeatherSeedOnJoinTests.cs` (yaat-server) | the join seed and `BroadcastWeatherChanged` carry the grid's `WindGridCycleUtc` and `WindGridForecastHours`, and nulls for weather without a grid. |
-| `tests/Yaat.Client.Tests/ArtccAirportResolverTests.cs` | underlying-airport extraction from the real ZOA data-api config (facility-tree recursion, dedup). |
+| `tests/Yaat.Client.Tests/ArtccAirportResolverTests.cs` | underlying-airport extraction from the real ZOA data-api config (facility-tree recursion, dedup), the empty result for the real ZHN config, and the primary-airport fallback (`ChooseLiveWeatherAirports`). |
+| `tests/Yaat.Client.Tests/LiveWeatherArtccCenterTests.cs` | `GetArtccCenter`, the declination proxy, resolving to the primary airport's position. |
 
 ## Footguns
 

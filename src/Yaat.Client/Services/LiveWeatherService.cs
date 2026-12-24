@@ -351,7 +351,11 @@ public sealed class LiveWeatherService
         };
     }
 
-    private static LatLon GetArtccCenter(string artccId)
+    /// <summary>
+    /// Returns the ARTCC's primary-airport position, used purely as a magnetic-declination proxy.
+    /// Unmapped ARTCCs fall back to mid-CONUS.
+    /// </summary>
+    public static LatLon GetArtccCenter(string artccId)
     {
         // Try to resolve the primary airport as a proxy for ARTCC center
         string? primaryAirport = artccId.ToUpperInvariant() switch
@@ -378,6 +382,9 @@ public sealed class LiveWeatherService
             "ZSE" => "SEA",
             "ZAN" => "ANC",
             "ZOB" => "CLE",
+            "ZHN" => "HNL",
+            "ZUA" => "GUM",
+            "ZSU" => "SJU",
             _ => null,
         };
 

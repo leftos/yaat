@@ -415,7 +415,10 @@ public partial class MainViewModel
         {
             StatusText = "Fetching live weather...";
             string artccId = _preferences.ArtccId;
-            IReadOnlyList<string> airportIds = await _airportResolver.GetAirportIdsAsync(artccId);
+            IReadOnlyList<string> airportIds = ArtccAirportResolver.ChooseLiveWeatherAirports(
+                await _airportResolver.GetAirportIdsAsync(artccId),
+                ActiveScenarioPrimaryAirportId
+            );
             if (airportIds.Count == 0)
             {
                 StatusText = "No airports found for ARTCC";

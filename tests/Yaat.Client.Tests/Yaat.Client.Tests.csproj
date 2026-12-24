@@ -72,6 +72,13 @@
          the underlying airports live weather is fetched for; a synthetic stub would not have
          caught the facility-tree nesting that broke it. -->
     <None Include="..\..\docs\vnas-artcc-config-examples\zoa.json" Link="TestData\zoa.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Real ZUA and ZHN configs (GitHub issue #1470): every ZHN area has an empty underlyingAirports
+         list, so live weather falls back to the scenario's primary airport. -->
+    <None
+      Include="..\Yaat.Sim.Tests\TestData\VnasTraining\artccs-ZUA-ZHN.json"
+      Link="TestData\artccs-ZUA-ZHN.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
     <!-- Real ZLA config and a real SFO scenario for the Scenario Editor's General tab tests (neighbour positions, null lists). -->
     <None
       Include="..\Yaat.Sim.Tests\TestData\artcc-zla-snapshot.json"
