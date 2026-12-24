@@ -3851,65 +3851,6 @@ public sealed class AirportGroundLayout
     }
 
     /// <summary>
-    /// Walk backward from a hold-short node through same-name taxiway edges
-    /// until reaching a runway centerline node. Returns the ordered path
-    /// [branch-point, intermediates..., hold-short]. Returns null if no path
-    /// to the centerline is found.
-    /// </summary>
-    public static List<GroundNode>? FindExitPath(GroundNode holdShortNode, string taxiwayName)
-    {
-        const int maxDepth = 15;
-        var visited = new HashSet<int> { holdShortNode.Id };
-        var queue = new Queue<(GroundNode Node, List<GroundNode> Path)>();
-        queue.Enqueue((holdShortNode, [holdShortNode]));
-
-        while (queue.Count > 0)
-        {
-            (GroundNode? current, List<GroundNode>? path) = queue.Dequeue();
-            if (path.Count > maxDepth)
-            {
-                continue;
-            }
-
-            foreach (IGroundEdge edge in current.Edges)
-            {
-                if (!edge.MatchesTaxiway(taxiwayName))
-                {
-                    continue;
-                }
-
-                GroundNode neighbor = edge.OtherNode(current);
-                if (!visited.Add(neighbor.Id))
-                {
-                    continue;
-                }
-
-                var nextPath = new List<GroundNode>(path) { neighbor };
-
-                bool onCenterline = false;
-                foreach (IGroundEdge nEdge in neighbor.Edges)
-                {
-                    if (nEdge.IsRunwayCenterline)
-                    {
-                        onCenterline = true;
-                        break;
-                    }
-                }
-
-                if (onCenterline)
-                {
-                    nextPath.Reverse();
-                    return nextPath;
-                }
-
-                queue.Enqueue((neighbor, nextPath));
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Find the nearest ahead hold-short node for the given runway, measured by
     /// along-track distance. Used by LandingPhase for exit-aware braking.
     /// </summary>

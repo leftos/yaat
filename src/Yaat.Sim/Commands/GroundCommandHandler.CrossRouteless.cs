@@ -405,7 +405,7 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The readback of <paramref name="cross"/> at the hold on <paramref name="taxiway"/> (<see cref="CrossAtTaxiwayReadback"/>);
     /// held on a runway's centreline after an exit onto it, it names that runway as the exit's readback does: "cross runway 28L at
-    /// runway 1L", spoken "… at runway one left" (<see cref="HeldRunwayEnd"/>).
+    /// runway 1L", spoken "… at runway one left" (<see cref="PilotResponder.HeldRunwayEnd"/>).
     /// </summary>
     private static HandlerReadback? CrossAtHoldReadback(AircraftState aircraft, CrossRunwayCommand cross, string taxiway)
     {
@@ -414,34 +414,13 @@ public static partial class GroundCommandHandler
             return CrossAtTaxiwayReadback(cross, taxiway);
         }
 
-        string runway = HeldRunwayEnd(aircraft, taxiway);
+        string runway = PilotResponder.HeldRunwayEnd(aircraft, taxiway);
         return (PhraseologyVerbalizer.VerbalizeTerminal(cross) is { } terminal) && (PhraseologyVerbalizer.Verbalize(cross) is { } spoken)
             ? new HandlerReadback(
                 CanonicalCommandType.CrossRunway,
                 new PilotSpeechText($"{terminal} at runway {runway}", $"{spoken} at runway {PhraseologyVerbalizer.SpellRunway(runway)}")
             )
             : null;
-    }
-
-    /// <summary>
-    /// The display end of the runway whose centreline (<paramref name="centreline"/>, <c>RWY01L/19R</c>) the aircraft holds on: the
-    /// one its exit instruction named (<c>EXIT 1L</c>, <see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>), else the
-    /// centreline's first end.
-    /// </summary>
-    private static string HeldRunwayEnd(AircraftState aircraft, string centreline)
-    {
-        string? token = aircraft.Phases?.RequestedExit?.Taxiway;
-        if (
-            (token is not null)
-            && (aircraft.Ground.Layout is { } layout)
-            && layout.TryGetExitRunwayCenterline(token, aircraft.Phases?.AssignedRunway?.Designator, out string? named)
-            && string.Equals(named, centreline, StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return RunwayIdentifier.ToDisplayDesignator(token);
-        }
-
-        return RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.Parse(TaxiRouteFormatter.RunwayDesignators(centreline)).End1);
     }
 
     /// <summary>At rest holding in position where a completed route (or none) left it, with no route stored to follow.</summary>

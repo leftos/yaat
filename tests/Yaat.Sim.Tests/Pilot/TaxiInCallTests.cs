@@ -1,6 +1,8 @@
 using Xunit;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -170,7 +172,8 @@ public class TaxiInCallTests
         PilotSpeechText gate = PilotResponder.BuildTaxiInRequest(aircraft, "Oakland Ground", "30", "W", "29");
         Assert.Equal("Oakland Ground, clear of runway 30 at W, taxi to gate 29.", gate.Terminal);
         Assert.Equal(
-            $"Oakland Ground, southwest twelve thirty four, clear of runway three zero at {PhraseologyVerbalizer.SpellTaxiway("W")}, taxi to gate two nine.",
+            "Oakland Ground, southwest twelve thirty four, clear of runway three zero at "
+                + $"{PhraseologyVerbalizer.SpellTaxiway("W")}, taxi to gate two nine.",
             gate.Tts
         );
 
@@ -283,6 +286,58 @@ public class TaxiInCallTests
 
         Assert.Equal("Sacramento Ground, clear of runway 17L, taxi to parking.", line.Terminal);
         Assert.EndsWith(", clear of runway one seven left, taxi to parking.", line.Tts);
+    }
+
+    /// <summary>
+    /// After an exit onto another runway the holding phase passes the centreline edge name, not a taxiway; the end the
+    /// exit instruction used names the runway the pilot reports holding on, never the centreline name.
+    /// </summary>
+    [Fact]
+    public void TaxiInWording_HoldingAfterAnExitOnto1L_NamesTheRunwayEndTheInstructionUsed()
+    {
+        AircraftState aircraft = HoldingOnRunwayCentreline("RWY01L/19R", requestedExit: "1L");
+
+        PilotSpeechText line = PilotResponder.BuildTaxiInRequest(aircraft, "San Francisco Ground", "28R", aircraft.Ground.CurrentTaxiway, null);
+
+        Assert.Equal("San Francisco Ground, clear of runway 28R on runway 1L, taxi to parking.", line.Terminal);
+        Assert.EndsWith(", clear of runway two eight right on runway one left, taxi to parking.", line.Tts);
+    }
+
+    /// <summary>Holding on a runway's centreline with no exit instruction left names that centreline's first end.</summary>
+    [Fact]
+    public void TaxiInWording_HoldingOnRunwayCentreline_WithNoRequestedExit_NamesTheCenterlinesFirstEnd()
+    {
+        AircraftState aircraft = HoldingOnRunwayCentreline("RWY01L/19R", requestedExit: null);
+
+        PilotSpeechText line = PilotResponder.BuildTaxiInRequest(aircraft, "San Francisco Ground", "28R", aircraft.Ground.CurrentTaxiway, null);
+
+        Assert.Equal("San Francisco Ground, clear of runway 28R on runway 1L, taxi to parking.", line.Terminal);
+        Assert.EndsWith(", clear of runway two eight right on runway one left, taxi to parking.", line.Tts);
+    }
+
+    /// <summary>An exit instruction naming the centreline's other end (EXIT 19R) names that end, not the first.</summary>
+    [Fact]
+    public void TaxiInWording_HoldingOnRunwayCentreline_NamesTheEndTheRequestedExitNamed()
+    {
+        AircraftState aircraft = HoldingOnRunwayCentreline("RWY01L/19R", requestedExit: "19R");
+
+        PilotSpeechText line = PilotResponder.BuildTaxiInRequest(aircraft, "San Francisco Ground", "28R", aircraft.Ground.CurrentTaxiway, null);
+
+        Assert.Equal("San Francisco Ground, clear of runway 28R on runway 19R, taxi to parking.", line.Terminal);
+    }
+
+    private static AircraftState HoldingOnRunwayCentreline(string centrelineName, string? requestedExit)
+    {
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(new TestAirportGroundData().GetLayout("SFO"));
+        var aircraft = new AircraftState
+        {
+            Callsign = "N152SP",
+            AircraftType = "C172",
+            Phases = new PhaseList { RequestedExit = requestedExit is null ? null : new ExitPreference { Taxiway = requestedExit } },
+        };
+        aircraft.Ground.Layout = layout;
+        aircraft.Ground.CurrentTaxiway = centrelineName;
+        return aircraft;
     }
 
     private PilotPendingRequest SmfTaxiInRequest(string callsign, string aircraftType)

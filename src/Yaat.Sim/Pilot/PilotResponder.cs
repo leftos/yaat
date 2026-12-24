@@ -3676,19 +3676,56 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Pilot transmission when the aircraft has fully exited the active runway after landing.
-    /// Reports the runway just vacated and the taxiway used. Returns terminal + TTS forms
-    /// independently — terminal uses the digit runway designator, TTS uses the spelled form.
-    /// </summary>
-    /// <summary>
     /// Where the aircraft is after its exit, as the pilot names it, terminal and spoken: "at E" (<paramref name="taxiwaySpoken"/>
     /// spoken), or, for an exit onto another runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the
-    /// aircraft's layout), "on runway 1L" / "on runway one left".
+    /// aircraft's layout), "on runway 1L" / "on runway one left". A runway centreline name passed as the place
+    /// (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit instruction used
+    /// (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's first end.
     /// </summary>
-    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken) =>
-        (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _)
-            ? ($"on runway {PhraseologyVerbalizer.CompactRunway(taxiway)}", $"on runway {PhraseologyVerbalizer.SpellRunway(taxiway)}")
-            : ($"at {taxiway}", $"at {taxiwaySpoken}");
+    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken)
+    {
+        if (aircraft.Ground.Layout is not { } layout)
+        {
+            return ($"at {taxiway}", $"at {taxiwaySpoken}");
+        }
+
+        if (layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _))
+        {
+            return RunwayPlace(taxiway);
+        }
+
+        if (GroundEdge.IsRunwayCenterlineName(taxiway))
+        {
+            return RunwayPlace(HeldRunwayEnd(aircraft, taxiway));
+        }
+
+        return ($"at {taxiway}", $"at {taxiwaySpoken}");
+    }
+
+    /// <summary>The pilot's "on runway 1L" / "on runway one left" for a runway designator.</summary>
+    private static (string Terminal, string Spoken) RunwayPlace(string runway) =>
+        ($"on runway {PhraseologyVerbalizer.CompactRunway(runway)}", $"on runway {PhraseologyVerbalizer.SpellRunway(runway)}");
+
+    /// <summary>
+    /// The display end of the runway whose centreline (<paramref name="centreline"/>, <c>RWY01L/19R</c>) the aircraft holds on: the
+    /// one its exit instruction named (<c>EXIT 1L</c>, <see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>), else the
+    /// centreline's first end. Shared by <see cref="ExitPlace"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
+    /// </summary>
+    internal static string HeldRunwayEnd(AircraftState aircraft, string centreline)
+    {
+        string? token = aircraft.Phases?.RequestedExit?.Taxiway;
+        if (
+            (token is not null)
+            && (aircraft.Ground.Layout is { } layout)
+            && layout.TryGetExitRunwayCenterline(token, aircraft.Phases?.AssignedRunway?.Designator, out string? named)
+            && string.Equals(named, centreline, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return RunwayIdentifier.ToDisplayDesignator(token);
+        }
+
+        return RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.Parse(TaxiRouteFormatter.RunwayDesignators(centreline)).End1);
+    }
 
     public static PilotSpeechText BuildClearOfRunwayText(AircraftState aircraft, string runwayId, string taxiway)
     {

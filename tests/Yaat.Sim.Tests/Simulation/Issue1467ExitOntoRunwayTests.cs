@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -8,6 +9,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -49,6 +51,121 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
 
         AssertStopsOn1L(engine, aircraft, ExitSide.Left);
         Assert.Contains(lines, line => line.Contains("clear of runway 28R on runway 1L", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A snapshot taken mid-rollout after EXIT 1L, once the 1L candidate is chosen, restores into a fresh engine that
+    /// finishes the exit exactly as the unrestored run does: it ends holding on 1L between 28R and 28L at the same
+    /// hold-short node, within 1 ft of the live rest position.
+    /// </summary>
+    [Fact]
+    public void SnapshotMidRollout_With1LCandidateChosen_RestoresToHoldOn1LBetween28RAnd28L()
+    {
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = BuildEngine();
+        SessionRecording recording = archive.ToBaseSessionRecording();
+        AircraftState aircraft = ReplayToTheRollout(engine, recording);
+        Assert.NotNull(engine.Scenario);
+        engine.Scenario.AutoPullUpToParallel = false;
+        Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
+
+        StateSnapshotDto snapshot = CaptureWhen(
+            engine,
+            aircraft,
+            ac => (ac.Phases?.CurrentPhase is LandingPhase landing) && (landing.CandidateExit?.TaxiwayName is "1L"),
+            "the 1L candidate chosen during the landing rollout"
+        );
+        Assert.IsType<LandingPhase>(aircraft.Phases?.CurrentPhase);
+        output.WriteLine($"mid-rollout snapshot: t={engine.Scenario.ElapsedSeconds} twy={aircraft.Ground.CurrentTaxiway}");
+        AssertRestoredRestMatchesLive(recording, engine, aircraft, snapshot);
+    }
+
+    /// <summary>
+    /// A snapshot taken mid-turn onto 1L restores into a fresh engine that finishes the exit onto 1L exactly as the
+    /// unrestored run does: holding on 1L between 28R and 28L at the same hold-short node, within 1 ft of the live rest
+    /// position.
+    /// </summary>
+    [Fact]
+    public void SnapshotMidTurnOnto1L_RestoresToHoldOn1LBetween28RAnd28L()
+    {
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = BuildEngine();
+        SessionRecording recording = archive.ToBaseSessionRecording();
+        AircraftState aircraft = ReplayToTheRollout(engine, recording);
+        Assert.NotNull(engine.Scenario);
+        engine.Scenario.AutoPullUpToParallel = false;
+        Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
+
+        StateSnapshotDto snapshot = CaptureWhen(
+            engine,
+            aircraft,
+            ac => (ac.Phases?.CurrentPhase is RunwayExitPhase exit) && (exit.TurnStarted) && (!exit.IsOnCenterline),
+            "CMD257 turning off 28R onto 1L"
+        );
+        Assert.IsType<RunwayExitPhase>(aircraft.Phases?.CurrentPhase);
+        output.WriteLine($"mid-turn snapshot: t={engine.Scenario.ElapsedSeconds} twy={aircraft.Ground.CurrentTaxiway}");
+        AssertRestoredRestMatchesLive(recording, engine, aircraft, snapshot);
+    }
+
+    private static StateSnapshotDto CaptureWhen(SimulationEngine engine, AircraftState aircraft, Func<AircraftState, bool> condition, string what)
+    {
+        for (int t = 1; t <= 400; t++)
+        {
+            engine.TickOneSecond();
+            if (condition(aircraft))
+            {
+                return engine.CaptureSnapshot();
+            }
+        }
+
+        Assert.Fail($"CMD257 never reached {what}; phase {aircraft.Phases?.CurrentPhase?.Name}");
+        return null!;
+    }
+
+    /// <summary>
+    /// Ticks the live engine on from its snapshot to rest on 1L between 28R and 28L, restores the snapshot into a fresh
+    /// engine through the recording's JSON options, ticks it on the same way, and asserts both hold at the same node
+    /// within 1 ft of each other.
+    /// </summary>
+    private void AssertRestoredRestMatchesLive(
+        SessionRecording recording,
+        SimulationEngine liveEngine,
+        AircraftState liveAircraft,
+        StateSnapshotDto snapshot
+    )
+    {
+        StateSnapshotDto reread = JsonSerializer.Deserialize<StateSnapshotDto>(
+            JsonSerializer.Serialize(snapshot, RecordingJsonOptions.Default),
+            RecordingJsonOptions.Default
+        )!;
+        AssertStopsOn1L(liveEngine, liveAircraft, ExitSide.Left);
+        HoldingAfterExitPhase livePhase = Assert.IsType<HoldingAfterExitPhase>(liveAircraft.Phases?.CurrentPhase);
+
+        SimulationEngine restoredEngine = BuildEngine();
+        restoredEngine.Replay(recording, 0);
+        restoredEngine.RestoreFromSnapshot(reread);
+        AircraftState restored = Assert.IsType<AircraftState>(restoredEngine.FindAircraft("CMD257"));
+        AssertStopsOn1L(restoredEngine, restored, ExitSide.Left);
+        HoldingAfterExitPhase restoredPhase = Assert.IsType<HoldingAfterExitPhase>(restored.Phases?.CurrentPhase);
+
+        double driftFt = GeoMath.DistanceNm(liveAircraft.Position, restored.Position) * GeoMath.FeetPerNm;
+        output.WriteLine(
+            $"rest: live node={livePhase.HoldShortNodeId} pos=({liveAircraft.Position.Lat:F6},{liveAircraft.Position.Lon:F6}) | "
+                + $"restored node={restoredPhase.HoldShortNodeId} pos=({restored.Position.Lat:F6},{restored.Position.Lon:F6}) drift={driftFt:F2}ft"
+        );
+        Assert.Equal("RWY01L/19R", restored.Ground.CurrentTaxiway);
+        Assert.Equal(livePhase.HoldShortNodeId, restoredPhase.HoldShortNodeId);
+        Assert.True(driftFt <= 1.0, $"restored aircraft rests {driftFt:F2} ft from the live aircraft's rest position");
     }
 
     /// <summary>
@@ -228,9 +345,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         Assert.Null(aircraft.Phases?.RequestedExit?.Side);
     }
 
-    private AircraftState ReplayToTheRollout(SimulationEngine engine, RecordingArchive archive)
+    private AircraftState ReplayToTheRollout(SimulationEngine engine, RecordingArchive archive) =>
+        ReplayToTheRollout(engine, archive.ToBaseSessionRecording());
+
+    private AircraftState ReplayToTheRollout(SimulationEngine engine, SessionRecording recording)
     {
-        engine.Replay(archive.ToBaseSessionRecording(), 1378);
+        engine.Replay(recording, 1378);
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft("CMD257"));
         output.WriteLine(
             $"t=1378: pos=({aircraft.Position.Lat:F6},{aircraft.Position.Lon:F6}) gs={aircraft.GroundSpeed:F0} "
