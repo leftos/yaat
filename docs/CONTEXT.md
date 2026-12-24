@@ -660,7 +660,7 @@ What `RunwayExitPhase` does with an aircraft stopped on the runway with no exit 
 A scenario-scripted deferred command that would end an active pushback, or that the pushback would reject once one is held, waits until the pushback phase ends (`SimulationEngine.ProcessDeferredDispatches`, docs/ground/pushback.md).
 
 **Pushback zone hold**:
-A conflict-detector stop of a running push short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
+A conflict-detector stop of a running push or pull short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
 _Avoid_: pushback hold (that defers a scripted command)
 
 **Taxi edge trail**:

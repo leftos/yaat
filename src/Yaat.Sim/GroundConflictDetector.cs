@@ -11,7 +11,7 @@
 //   • Pushback          — at least one pushing back; runs the tug move's outline
 //     sweeps, give-way, the push tie-breaks and the taxier holds for a tow. A
 //     tug move against a routed taxier is judged by the two swept paths
-//     (ResolveSweptPushPair): where they share a zone, the one the priority
+//     (ResolveSweptTugPair): where they share a zone, the one the priority
 //     order holds stops short of its entry; where they share none, neither is
 //     limited.
 //   • SameEdgeTrailing  — both on same edge, same direction. Trailer slows to
@@ -31,7 +31,10 @@
 //     handles the merge geometry); head-on is suppressed for this pair this
 //     tick.
 //   • Crossing          — close in space, no shared route node, not same-edge.
-//     Resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
+//     A pull leg against a routed taxier with no hold for it, within the
+//     pushback buffer, is judged by the swept paths first, as a push is
+//     (TryResolveSweptPullPair); otherwise, or when that hands the pair back,
+//     resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
 //     runway surface has priority; a yielder keeps its route-based closing
 //     pin even when stopped (no self-pin crawl); if both would stop,
 //     ChooseMutualStopHolder picks the holder, except a taxier held inside the
@@ -690,11 +693,44 @@ public static partial class GroundConflictDetector
             }
 
             case PairKind.Crossing:
-                ResolveCrossing(pair.A.Ac, pair.A.State, pair.B.Ac, pair.B.State, pair.DistFt, layout is not null, diagnosticLog);
+                ResolveCrossingPair(pair, layout, diagnosticLog);
                 break;
         }
 
         return releasedPusher;
+    }
+
+    /// <summary>
+    /// A crossing pair: a pull leg against a routed taxier the swept paths take (<see cref="TryResolveSweptPullPair"/>), else
+    /// <see cref="ResolveCrossing"/>.
+    /// </summary>
+    private static void ResolveCrossingPair(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
+    {
+        if (TryResolveSweptPullPair(pair, diagnosticLog))
+        {
+            return;
+        }
+
+        ResolveCrossing(pair.A.Ac, pair.A.State, pair.B.Ac, pair.B.State, pair.DistFt, layout is not null, diagnosticLog);
+    }
+
+    /// <summary>
+    /// Judges a crossing pair by the two swept paths (<see cref="ResolveSweptTugPair"/>) when one side is a running tug move (a
+    /// pull leg: a push classifies as pushing and never reaches a crossing) and the other a routed taxier
+    /// (<see cref="SweptTugPairOf"/>, either way round), within <see cref="PushbackBufferFt"/> of each other, and the taxier has no
+    /// hold for the tow (<see cref="TaxierHoldFor"/>): the one-way taxier-waits-for-tow rule stays first, as it does for a push
+    /// (<see cref="TryHoldTaxierForPush"/>), and a taxier held inside the tow's floor stays with the crossing rules, both held.
+    /// Returns whether it took the pair; any other pair, and one the swept call hands back (a pose foul), goes to
+    /// <see cref="ResolveCrossing"/>.
+    /// </summary>
+    private static bool TryResolveSweptPullPair(PairView pair, Action<string>? diagnosticLog)
+    {
+        var partyA = new PushbackParty(pair.A.Ac, pair.A.State, pair.A.MoveDir);
+        var partyB = new PushbackParty(pair.B.Ac, pair.B.State, pair.B.MoveDir);
+        return (pair.DistFt <= PushbackBufferFt)
+            && ((SweptTugPairOf(partyA, partyB) ?? SweptTugPairOf(partyB, partyA)) is { } swept)
+            && (TaxierHoldFor(swept.Taxier, swept.Tug, diagnosticLog) is null)
+            && ResolveSweptTugPair(swept, pair.DistFt, CrossingRules, diagnosticLog);
     }
 
     /// <summary>
@@ -1589,7 +1625,7 @@ public static partial class GroundConflictDetector
 
         var partyA = new PushbackParty(a, stateA, dirA);
         var partyB = new PushbackParty(b, stateB, dirB);
-        if (TryResolveSweptPushPair(partyA, partyB, distFt, diagnosticLog))
+        if (TryResolveSweptTugPair(partyA, partyB, distFt, diagnosticLog))
         {
             return null;
         }
@@ -1635,10 +1671,10 @@ public static partial class GroundConflictDetector
     private const string GiveWayToPushbackReason = "give way to pushback";
 
     /// <summary>
-    /// A tug move and a routed taxier, the pair <see cref="ResolveSweptPushPair"/> judges by their swept paths: the towed
+    /// A tug move and a routed taxier, the pair <see cref="ResolveSweptTugPair"/> judges by their swept paths: the towed
     /// aircraft and its running tug move, the taxier, its taxi phase and the route it taxies.
     /// </summary>
-    private readonly record struct SweptPushPair(
+    private readonly record struct SweptTugPair(
         AircraftState Tug,
         PushbackPhase TugMove,
         AircraftState Taxier,
@@ -1648,23 +1684,24 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Judges a pushback pair by the two swept paths when one side is a running tug move and the other a taxier on a route
-    /// (<see cref="SweptPushPairOf"/>, either way round); returns whether it took the pair. Any other pushback pair (a mover with
-    /// no route, a follower, a runway crosser, a live-traffic shadow, two pushers, an aircraft at rest) is left to the pushback rules.
+    /// (<see cref="SweptTugPairOf"/>, either way round); returns whether it took the pair. Any other pushback pair (a mover with
+    /// no route, a follower, a runway crosser, a live-traffic shadow, two tows, an aircraft at rest) is left to the pushback rules.
+    /// A pull leg against a routed taxier reaches the same call from the crossing pairs (<see cref="TryResolveSweptPullPair"/>).
     /// </summary>
-    private static bool TryResolveSweptPushPair(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
-        ((SweptPushPairOf(a, b) ?? SweptPushPairOf(b, a)) is { } pair) && ResolveSweptPushPair(pair, distFt, diagnosticLog);
+    private static bool TryResolveSweptTugPair(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
+        ((SweptTugPairOf(a, b) ?? SweptTugPairOf(b, a)) is { } pair) && ResolveSweptTugPair(pair, distFt, PushbackRules, diagnosticLog);
 
     /// <summary>
-    /// The pair as a tug move and a routed taxier: <paramref name="tug"/> pushing in an active <see cref="PushbackPhase"/>, and
-    /// <paramref name="taxier"/> not pushing, not at rest (<see cref="Rests(AircraftState)"/>), no live-traffic shadow, and taxiing
-    /// a route (<see cref="TaxierRouteOf"/>). Null otherwise.
+    /// The pair as a tug move and a routed taxier: <paramref name="tug"/> in a running tug move (<see cref="RunningTugMove"/>, a
+    /// push or a pull, moving or in its reversal dwell), and <paramref name="taxier"/> on no tow by its phase
+    /// (<see cref="IsOnATow"/>, whatever its movement state), not at rest (<see cref="Rests(AircraftState)"/>), no live-traffic
+    /// shadow, and taxiing a route (<see cref="TaxierRouteOf"/>). Null otherwise.
     /// </summary>
-    private static SweptPushPair? SweptPushPairOf(PushbackParty tug, PushbackParty taxier)
+    private static SweptTugPair? SweptTugPairOf(PushbackParty tug, PushbackParty taxier)
     {
         if (
-            (tug.State != MovementState.Pushing)
-            || (tug.Aircraft.Phases?.CurrentPhase is not PushbackPhase { Status: PhaseStatus.Active } tugMove)
-            || (taxier.State == MovementState.Pushing)
+            (RunningTugMove(tug.Aircraft) is not { } tugMove)
+            || IsOnATow(taxier.Aircraft)
             || taxier.Aircraft.IsShadow
             || Rests(taxier.Aircraft)
             || (TaxierRouteOf(taxier.Aircraft) is not { } taxi)
@@ -1673,8 +1710,22 @@ public static partial class GroundConflictDetector
             return null;
         }
 
-        return new SweptPushPair(tug.Aircraft, tugMove, taxier.Aircraft, taxi.Phase, taxi.Route);
+        return new SweptTugPair(tug.Aircraft, tugMove, taxier.Aircraft, taxi.Phase, taxi.Route);
     }
+
+    /// <summary>
+    /// The tug move <paramref name="ac"/> is running: its active <see cref="PushbackPhase"/>, a push or a pull, moving or in its
+    /// reversal dwell, while it does not rest (<see cref="Rests(AircraftState)"/>: a tow the controller holds at rest mid-leg is a
+    /// passable obstacle, not a running move). Null otherwise.
+    /// </summary>
+    private static PushbackPhase? RunningTugMove(AircraftState ac) =>
+        ((ac.Phases?.CurrentPhase is PushbackPhase { Status: PhaseStatus.Active } tugMove) && !Rests(ac)) ? tugMove : null;
+
+    /// <summary>
+    /// Whether <paramref name="ac"/> is on a tow by its phase: a tug move (<see cref="PushbackPhase"/>) or a cleared tow braking to
+    /// rest (<see cref="TugReleasePhase"/>), so two tows never make a swept tug pair.
+    /// </summary>
+    private static bool IsOnATow(AircraftState ac) => ac.Phases?.CurrentPhase is PushbackPhase or TugReleasePhase;
 
     /// <summary>
     /// Push or pull against a routed taxier: the tug move's remaining run
@@ -1686,9 +1737,11 @@ public static partial class GroundConflictDetector
     /// (<see cref="PathCrossZone.LastClearAFt"/>, <see cref="PathCrossZone.LastClearBFt"/>), outside it, on a priority edge; the
     /// other is not limited by this pair. Decided again every pass, so the holder resumes once the paths no longer meet. A zone that
     /// begins at both live poses (its entry 0 ft along both paths) is a pose foul, a hard edge rather than a crossing of paths: the pair
-    /// is handed back (false) to the pushback rules, which judge it as before; otherwise returns true.
+    /// is handed back (false) to the caller's rules, <paramref name="handBackTo"/> (the pushback rules for a push,
+    /// <see cref="PushbackRules"/>; <see cref="ResolveCrossing"/> for a pull, <see cref="CrossingRules"/>), which judge it as
+    /// before; otherwise returns true.
     /// </summary>
-    private static bool ResolveSweptPushPair(SweptPushPair pair, double distFt, Action<string>? diagnosticLog)
+    private static bool ResolveSweptTugPair(SweptTugPair pair, double distFt, string handBackTo, Action<string>? diagnosticLog)
     {
         RemainingSweep tugSweep = TugMoveRemainingSweep(pair.Tug, pair.TugMove);
         RemainingSweep taxiSweep = TaxierTurnAboutSweep(pair.Taxier, pair.TaxiPhase, pair.Route);
@@ -1709,7 +1762,7 @@ public static partial class GroundConflictDetector
         {
             diagnosticLog?.Invoke(
                 $"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: zone entry 0.0ft/0.0ft along, both live poses are in the zone, "
-                    + "left to the pushback rules"
+                    + $"left to {handBackTo}"
             );
             return false;
         }
@@ -1740,7 +1793,7 @@ public static partial class GroundConflictDetector
     /// threshold) never flips onto the side already in the zone; with neither in it, <see cref="TugMoverHolder"/> decides, each
     /// side judged over its last clear distance, where its hold would stop it.
     /// </summary>
-    private static (AircraftState Holder, string Reason) SweptHolder(SweptPushPair pair, PathCrossZone shared)
+    private static (AircraftState Holder, string Reason) SweptHolder(SweptTugPair pair, PathCrossZone shared)
     {
         if (shared.EntryAFt <= 0.0)
         {
@@ -1752,6 +1805,12 @@ public static partial class GroundConflictDetector
             : TugMoverHolder(pair.Tug, shared.LastClearAFt, pair.Taxier, shared.LastClearBFt);
     }
 
+    /// <summary>What a swept push pair's pose foul is handed back to (<see cref="ResolveSweptTugPair"/>): the pushback rules.</summary>
+    private const string PushbackRules = "the pushback rules";
+
+    /// <summary>What a swept pull pair's pose foul is handed back to (<see cref="ResolveSweptTugPair"/>): <see cref="ResolveCrossing"/>.</summary>
+    private const string CrossingRules = "the crossing rules";
+
     /// <summary>The reason a swept pair's holder gives when the other side's live pose is already in the zone (<see cref="SweptHolder"/>).</summary>
     private const string OtherInTheZoneReason = "the other is in the zone";
 
@@ -1762,7 +1821,7 @@ public static partial class GroundConflictDetector
     /// rate (<see cref="TowbarBrakingFloorKts"/>) while that sample is still ahead, and a stop once it stands on it. A stop vetoes
     /// the finish short (<see cref="NoteTugTrafficStop"/>).
     /// </summary>
-    private static void HoldTugShortOfZone(SweptPushPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    private static void HoldTugShortOfZone(SweptTugPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
     {
         AircraftState tug = pair.Tug;
         double marginFt = TugMoveStopMarginFt(tug);
@@ -1787,7 +1846,7 @@ public static partial class GroundConflictDetector
     /// Stops the pair's taxier at its last clear sample before the zone it shares with the tug, <paramref name="lastClearFt"/> along
     /// its path, on the stop curve at its taxi brake rate, as the taxier's hold for a tow is (<see cref="ComputeTaxierHold"/>).
     /// </summary>
-    private static void HoldTaxierShortOfZone(SweptPushPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    private static void HoldTaxierShortOfZone(SweptTugPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
     {
         AircraftState taxier = pair.Taxier;
         double limitKts = StopCurveKts(taxier.GroundSpeed, StopClosure.None, TaxierDecelRate(taxier), lastClearFt);

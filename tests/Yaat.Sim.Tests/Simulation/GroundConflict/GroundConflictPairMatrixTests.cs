@@ -42,6 +42,15 @@ public partial class GroundConflictPairMatrixTests
 
     private const double PullFt = 200.0;
 
+    /// <summary>How far off its stand, along the push track, the pull of the swept-path cases stands, feet.</summary>
+    private const double PullOffFt = 100.0;
+
+    /// <summary>How far along the pull track, from the puller, the crossing taxier of the pull cases crosses it, feet.</summary>
+    private const double PullCrossAlongFt = 120.0;
+
+    /// <summary>How far to the side of the pull track the crossing taxier of the pull cases stands, feet.</summary>
+    private const double PullCrossAbeamFt = 110.0;
+
     /// <summary>How much of its push the pusher of the swept-path cases has left, feet.</summary>
     private const double PushLeftFt = 20.0;
 
@@ -670,6 +679,100 @@ public partial class GroundConflictPairMatrixTests
     }
 
     /// <summary>
+    /// A B738 pulled nose first along D3's push track, its tow under way, 100 ft off the stand with 20 ft of its pull left, and
+    /// an E75L at 8 kt 160 ft along and 110 ft to the side of the pull track, closing on the pull within 90 deg but routed away
+    /// from the track: the two swept paths never meet, so neither is limited, by the swept call or by any crossing rule.
+    /// </summary>
+    [Fact]
+    public void PullTaxier_TaxierPastThePullRoutedAway_NeitherLimited()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double push = PushDeg(stand);
+        AircraftState puller = MovedPuller(stand, push, PullOffFt, PushLeftFt, "B738");
+        LatLon at = Project(Project(puller.Position, push, 160.0), push + 90.0, 110.0);
+        AircraftState taxier = RoutedTaxier(layout, at, push + 135.0, push + 135.0, "E75L");
+        Expect(["limit=- yield=- warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, puller, taxier));
+        Assert.Contains(_passLog, l => l.EndsWith("TUG/ARR: swept paths share no zone, no limit", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A CRJ200 pulled nose first along D3's push track, the tow under way, with 400 ft of its pull left, and a CRJ200 at 8 kt
+    /// routed across the pull track ahead of the tug, 120 ft along and 110 ft to the side, its nose 30 deg off its route (rolling
+    /// in its turn, so it has no hold for the tow): the swept paths share a zone 7.5 ft along the pull and 14.9 ft along the
+    /// taxier's path, neither live pose in it, and the tow under way goes (<see cref="GroundConflictDetector.TugMoverHolder"/>),
+    /// so the taxier gives way at its last clear sample 10 ft along (6.25 kt) and the pull is not limited, where before the
+    /// crossing rules' proximity trail limited both.
+    /// </summary>
+    [Fact]
+    public void PullTaxier_TaxierCrossingAMovedPullsPath_HolderStopsAtItsLastClearSample()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double push = PushDeg(stand);
+
+        AircraftState puller = MovedPuller(stand, push, PullOffFt, LongPushLeftFt, CrossingType);
+        LatLon across = Project(Project(puller.Position, push, PullCrossAlongFt), push - 90.0, PullCrossAbeamFt);
+        GroundNode beyond = RouteNodeToward(layout, across, push + 90.0);
+        AircraftState crossing = RoutedTaxierTo(Project(across, push + 120.0, HeldShortFt), push + 120.0, beyond, CrossingType);
+        Expect(["limit=- yield=- warn=[]", "limit=6.25 yield=TUG warn=[]"], OnePass(layout, puller, crossing));
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.EndsWith(
+                    "[PushSweep] TUG/ARR: zone entry 7.5ft/14.9ft along, last clear 5.0ft/10.0ft, ARR holds (tow under way)",
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.Contains(_passLog, l => l.EndsWith("ARR: give way to pushback TUG, stop at 10.0ft along, limit=6.25kt", StringComparison.Ordinal));
+        Assert.DoesNotContain(_passLog, l => l.Contains("[Crossing]", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A CRJ200 whose push ran to its end and whose pull, nose first along D3's push track, is still in its dwell (it has not moved
+    /// the aircraft, 0 kt), and a CRJ200 at 8 kt routed across the pull track ahead of the tug, staged as in
+    /// <see cref="PullTaxier_TaxierCrossingAMovedPullsPath_HolderStopsAtItsLastClearSample"/>: the dwell is a running tug move,
+    /// so the swept paths judge the pair, not the crossing rules: the tow at 0 kt can stop by its last clear sample and the
+    /// taxier at 8 kt cannot stop by its own, so the tow holds, stopping 5 ft along (1.85 kt, its towbar floor), and the taxier
+    /// goes.
+    /// </summary>
+    [Fact]
+    public void PullTaxier_PullInItsReversalDwell_JudgedBySweptPaths()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double push = PushDeg(stand);
+
+        AircraftState puller = PullerInItsDwell(Project(stand.Position, push, PullOffFt), push, CrossingType);
+        LatLon across = Project(Project(puller.Position, push, PullCrossAlongFt), push - 90.0, PullCrossAbeamFt);
+        GroundNode beyond = RouteNodeToward(layout, across, push + 90.0);
+        AircraftState crossing = RoutedTaxierTo(Project(across, push + 120.0, HeldShortFt), push + 120.0, beyond, CrossingType);
+        Expect(["limit=1.85 yield=ARR warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, puller, crossing));
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.EndsWith(
+                    "[PushSweep] TUG/ARR: zone entry 7.5ft/14.9ft along, last clear 5.0ft/10.0ft, TUG holds (cannot stop before the zone)",
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.Contains(_passLog, l => l.EndsWith("TUG: pushback zone hold for ARR, stop at 5.0ft along, limit=1.85kt", StringComparison.Ordinal));
+        Assert.DoesNotContain(_passLog, l => l.Contains("[Crossing]", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Bare PUSHes off SFO's F6 and F7 in the same second, each its stand's usual type, run until F7 holds after its push and F6
     /// rests held in its own: push against push, then push against an aircraft holding after its push.
     /// </summary>
@@ -1021,6 +1124,66 @@ public partial class GroundConflictPairMatrixTests
         pusher.Position = Project(from, push, MovedFt);
         tugMove.OnTick(ctx);
         return tugMove.HasMoved ? pusher : throw new InvalidOperationException("the staged tow has not moved");
+    }
+
+    /// <summary>
+    /// An aircraft of <paramref name="type"/> "TUG" on a straight pull nose first along <paramref name="push"/> off
+    /// <paramref name="stand"/>, its tow under way: begun <see cref="MovedFt"/> short of <paramref name="alongFt"/> along the push
+    /// track and flown that far on, so the move has moved the aircraft, with <paramref name="leftFt"/> of the pull still to go.
+    /// </summary>
+    private static AircraftState MovedPuller(GroundNode stand, double push, double alongFt, double leftFt, string type)
+    {
+        LatLon from = Project(stand.Position, push, alongFt - MovedFt);
+        AircraftState puller = Taxier("TUG", from, new TaxiSetup(push, PushKts, null, type));
+        var tugMove = new PushbackPhase
+        {
+            Move = TugMove.Straight(PushbackLegKind.Pull, leftFt + MovedFt),
+            PlannedEnd = Project(from, push, leftFt + MovedFt),
+            ContinuesIntoNextMove = false,
+            ContinuesStandPushOff = false,
+        };
+        puller.Phases = new PhaseList();
+        puller.Phases.Add(tugMove);
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(puller, ActiveRunways.Empty);
+        puller.Phases.Start(ctx);
+        puller.Position = Project(from, push, MovedFt);
+        tugMove.OnTick(ctx);
+        return tugMove.HasMoved ? puller : throw new InvalidOperationException("the staged pull has not moved");
+    }
+
+    /// <summary>
+    /// An aircraft of <paramref name="type"/> "TUG" at <paramref name="at"/>, nose on <paramref name="pullDeg"/>, whose 50 ft push
+    /// back along the reciprocal ran to its end and whose pull of <see cref="LongPushLeftFt"/> along <paramref name="pullDeg"/> is
+    /// still in its dwell: it has not moved the aircraft, and the aircraft stands at 0 kt.
+    /// </summary>
+    private static AircraftState PullerInItsDwell(LatLon at, double pullDeg, string type)
+    {
+        AircraftState puller = Taxier("TUG", at, new TaxiSetup(pullDeg, 0.0, null, type));
+        puller.Phases = new PhaseList();
+        puller.Phases.Add(
+            new PushbackPhase
+            {
+                Move = TugMove.Straight(PushbackLegKind.Push, 50.0),
+                PlannedEnd = Project(at, pullDeg + 180.0, 50.0),
+                ContinuesIntoNextMove = true,
+                ContinuesStandPushOff = false,
+            }
+        );
+        puller.Phases.Add(
+            new PushbackPhase
+            {
+                Move = TugMove.Straight(PushbackLegKind.Pull, LongPushLeftFt),
+                PlannedEnd = Project(at, pullDeg, LongPushLeftFt),
+                ContinuesIntoNextMove = false,
+                ContinuesStandPushOff = false,
+            }
+        );
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(puller, ActiveRunways.Empty);
+        puller.Phases.Start(ctx);
+        puller.Phases.AdvanceToNext(ctx);
+        return Assert.IsType<PushbackPhase>(puller.Phases.CurrentPhase).HasMoved
+            ? throw new InvalidOperationException("the staged pull has moved")
+            : puller;
     }
 
     /// <summary>

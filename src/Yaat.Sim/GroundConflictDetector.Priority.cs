@@ -521,7 +521,7 @@ public static partial class GroundConflictDetector
     private static bool TugCannotStopBeforeZone(AircraftState tug, double distFt) => TowbarBrakingFloorKts(tug) > TugMoveBrakingLimitKts(tug, distFt);
 
     /// <summary>
-    /// The holder of a tug move and a routed taxier whose swept paths share a zone (<see cref="ResolveSweptPushPair"/>), each
+    /// The holder of a tug move and a routed taxier whose swept paths share a zone (<see cref="ResolveSweptTugPair"/>), each
     /// with how far along its path its last clear sample before the zone lies, where its hold would stop it: the physics relation
     /// first (the one that cannot stop by its last clear sample goes, when only one cannot: the tug judged at the towbar rate its
     /// zone hold brakes at, <see cref="TugCannotStopBeforeZone"/>, the taxier at its firm braking rate,
