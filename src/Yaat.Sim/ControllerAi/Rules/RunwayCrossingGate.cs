@@ -30,7 +30,11 @@ public readonly record struct CrossingSite(AirportGroundLayout? Layout, LatLon? 
 /// departure also releases it once, downrange of its operating runway's threshold, it is more than
 /// <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off that heading and diverging from the runway axis. A low
 /// approach retargeted to a different runway never releases, and a landing aircraft releases the crossing once it has
-/// completed its landing roll and passed the point by the lander margin (§3-7-2.a.7(2)).
+/// completed its landing roll and passed the point by the lander margin (§3-7-2.a.7(2)). A lander turning off holds the
+/// crossing until it is clear of the runway unless its exit lies wholly before the point or it is already past the point; one
+/// still rolling down the centreline toward its exit is a rolling lander. An aircraft taxiing along the runway (a back-taxi,
+/// §3-1-3.a.4) holds it unless it is past the point by the lander margin, moving away, on a route that leaves the runway ahead
+/// without reversing on it.
 /// </summary>
 public static class RunwayCrossingGate
 {
@@ -77,9 +81,10 @@ public static class RunwayCrossingGate
     }
 
     /// <summary>
-    /// Why <paramref name="other"/> closes the crossing, or null when it does not: released traffic closes nothing; otherwise
-    /// a runway use other than crossing or fouling closes it, and airborne traffic closes it over the runway or inside the
-    /// final gate.
+    /// Why <paramref name="other"/> closes the crossing, or null when it does not: released traffic closes nothing; a lander
+    /// turning off closes or releases it by <see cref="ExitTurnVerdict"/> alone; an aircraft on the pavement whose phase says nothing about the
+    /// runway closes it when it is using the runway along its axis (<see cref="AlongRunwayReason"/>); otherwise a runway use
+    /// other than fouling closes it, and airborne traffic closes it over the runway or inside the final gate.
     /// </summary>
     private static string? BlockingReason(AircraftState other, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
     {
@@ -88,10 +93,21 @@ public static class RunwayCrossingGate
             return null;
         }
 
+        ExitTurn turn = ExitTurnVerdict(other, pavement, site, crosserHalfSpanFt, out string exiting);
+        if (turn != ExitTurn.NotTurningOff)
+        {
+            return (turn == ExitTurn.Holds) ? exiting : null;
+        }
+
         RunwayInfo end = RunwayOccupancy.AlignedEnd(other.TrueTrack.Degrees, pavement);
         RunwayUse? use = RunwayOccupancy.Classify(other, end, site.Layout);
+        if (use is { Kind: RunwayUseKind.Crossing })
+        {
+            return AlongRunwayReason(other, pavement, site, crosserHalfSpanFt);
+        }
+
         // Physical: an aircraft past the hold line off the pavement does not close the crossing.
-        if (use is { Kind: not (RunwayUseKind.Crossing or RunwayUseKind.Fouling) })
+        if (use is { Kind: not RunwayUseKind.Fouling })
         {
             return $"{other.Callsign} {use.Kind} runway {end.Designator}";
         }
@@ -143,11 +159,25 @@ public static class RunwayCrossingGate
     }
 
     /// <summary>
-    /// Whether <paramref name="phases"/> has completed a landing roll that holds: the roll is complete and the crew has not
-    /// reported no exit ahead (a stopped lander with no exit ahead may backtrack on its own).
+    /// Whether <paramref name="phases"/> has completed a landing roll that holds: the roll is complete, and a forced landing or
+    /// rollout (<see cref="PhaseList.ForcedRollout"/> or <see cref="PhaseList.ForceLanding"/>, the latter while the report comes
+    /// from the landing phase) has neither reported no exit ahead nor stopped: a stopped forced lander may commit to an exit
+    /// behind and backtrack on its own before any report. A non-forced lander that reports no exit ahead waits for instructions.
     /// </summary>
     private static bool LanderRollComplete(AircraftState other, PhaseList phases) =>
-        !phases.ReportedNoExitAhead && CompletedLandingRoll(other, phases.CurrentPhase);
+        !ForcedLanderMayBacktrack(other, phases) && CompletedLandingRoll(other, phases.CurrentPhase);
+
+    /// <summary>
+    /// A forced landing or rollout that has reported no exit ahead, has stopped, or has committed to an exit behind it and is
+    /// backtracking to it (<see cref="RunwayExitPhase.BacktrackCommitted"/>).
+    /// </summary>
+    private static bool ForcedLanderMayBacktrack(AircraftState other, PhaseList phases) =>
+        (phases.ForcedRollout || phases.ForceLanding)
+        && (
+            phases.ReportedNoExitAhead
+            || (other.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts)
+            || (phases.CurrentPhase is RunwayExitPhase { BacktrackCommitted: true })
+        );
 
     /// <summary>
     /// Whether <paramref name="other"/> has completed its landing roll (§3-7-2.a.7(2) item 4, P/CG LANDING ROLL): stopped in
@@ -178,6 +208,246 @@ public static class RunwayCrossingGate
         double lengthFt = AircraftLength.ResolveFt(other.AircraftType);
         double marginFt = Math.Max(lengthFt, (lengthFt / 2.0) + crosserHalfSpanFt);
         return GeoMath.AlongTrackDistanceNm(other.Position, point, end.TrueHeading) >= marginFt / GeoMath.FeetPerNm;
+    }
+
+    /// <summary>What <see cref="ExitTurnVerdict"/> makes of an aircraft.</summary>
+    private enum ExitTurn
+    {
+        /// <summary>Not a lander turning off this runway: the rest of the gate judges it.</summary>
+        NotTurningOff,
+
+        /// <summary>A lander turning off that releases the crossing, whatever its runway use says.</summary>
+        Releases,
+
+        /// <summary>A lander turning off that closes the crossing.</summary>
+        Holds,
+    }
+
+    /// <summary>
+    /// Whether a lander turning off <paramref name="pavement"/> closes the crossing (<paramref name="reason"/> says why) or
+    /// releases it, or is not turning off this runway: one still on the approach leg down the centreline to its exit is a
+    /// rolling lander, which <see cref="LanderReleased"/> alone releases; one in the turn closes it unless
+    /// <see cref="TurnReleases"/>, until it has vacated the runway, judged along the reciprocal heading for a backtrack
+    /// (<see cref="RunwayExitPhase.BacktrackCommitted"/>).
+    /// </summary>
+    private static ExitTurn ExitTurnVerdict(AircraftState other, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt, out string reason)
+    {
+        reason = "";
+        if ((ExitingLander(other, pavement) is not { } exit) || (other.Phases?.AssignedRunway is not { } end))
+        {
+            return ExitTurn.NotTurningOff;
+        }
+
+        if (exit.IsOnApproachLeg)
+        {
+            reason = $"{other.Callsign} rolling out on runway {end.Designator}";
+            return ExitTurn.Holds;
+        }
+
+        reason = $"{other.Callsign} turning off runway {end.Designator}";
+        // A forced rollout backtracking to an exit behind it passes the point, and turns off, along the reciprocal heading.
+        RunwayInfo travel = exit.BacktrackCommitted ? RunwayOccupancy.AlignedEnd(end.TrueHeading.ToReciprocal().Degrees, pavement) : end;
+        return TurnReleases(other, exit, travel, site, crosserHalfSpanFt) ? ExitTurn.Releases : ExitTurn.Holds;
+    }
+
+    /// <summary>
+    /// The runway exit phase of a lander off its centreline state, landed on <paramref name="pavement"/>, that has not yet
+    /// vacated the runway (<see cref="RunwayExitPhase.Vacated"/>: its tail past the holding position marking, AIM 4-3-21.b),
+    /// else null.
+    /// </summary>
+    private static RunwayExitPhase? ExitingLander(AircraftState other, RunwayInfo pavement) =>
+        (
+            (other.Phases is { CurrentPhase: RunwayExitPhase { IsOnCenterline: false, Vacated: false } exit } phases)
+            && NamesPavement(phases.AssignedRunway, pavement)
+        )
+            ? exit
+            : null;
+
+    /// <summary>
+    /// Whether a lander in the turn releases the crossing (§3-7-2.a.7(2) items 3 and 4): both bars are known, and it is past
+    /// the point by the lander margin, whatever its speed, or its exit lies wholly before the point.
+    /// </summary>
+    private static bool TurnReleases(AircraftState other, RunwayExitPhase exit, RunwayInfo end, CrossingSite site, double crosserHalfSpanFt) =>
+        (site.Near != null)
+        && (site.Far != null)
+        && (LanderPastThePoint(other, end, site, crosserHalfSpanFt) || ExitWhollyBeforeThePoint(other, exit, end, site, crosserHalfSpanFt));
+
+    /// <summary>
+    /// Whether the exit's hold-short node, widened by the lander's half wingspan, lies uprange of the uprange crossing bar,
+    /// narrowed by the crosser's half wingspan, along <paramref name="end"/>'s heading. False when the exit node is not known.
+    /// </summary>
+    private static bool ExitWhollyBeforeThePoint(
+        AircraftState other,
+        RunwayExitPhase exit,
+        RunwayInfo end,
+        CrossingSite site,
+        double crosserHalfSpanFt
+    )
+    {
+        if ((exit.TargetHoldShortNode is not { } holdShort) || (UprangeBar(site, end) is not { } uprange))
+        {
+            return false;
+        }
+
+        double landerHalfSpanFt = AircraftFootprint.ResolveWingspanFt(other.AircraftType) / 2.0;
+        double alongFt = GeoMath.AlongTrackDistanceNm(holdShort.Position, uprange, end.TrueHeading) * GeoMath.FeetPerNm;
+        return (alongFt + landerHalfSpanFt) <= -crosserHalfSpanFt;
+    }
+
+    /// <summary>
+    /// Why an aircraft on <paramref name="pavement"/> whose phase says nothing about the runway closes the crossing: it is
+    /// using the runway along its axis (<see cref="UsesAlongRunway"/>, a back-taxi) and has not released it
+    /// (<see cref="AlongRunwayReleased"/>). A crosser of this runway, and any runway exit, closes nothing here.
+    /// </summary>
+    private static string? AlongRunwayReason(AircraftState other, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
+    {
+        TaxiRoute? route = other.Ground.AssignedTaxiRoute;
+        if (IsCrosser(other, route, pavement, site.Layout) || !UsesAlongRunway(other, route, pavement))
+        {
+            return null;
+        }
+
+        return AlongRunwayReleased(other, route, pavement, site, crosserHalfSpanFt)
+            ? null
+            : $"{other.Callsign} taxiing along runway {RunwayOccupancy.AlignedEnd(other.TrueTrack.Degrees, pavement).Designator}";
+    }
+
+    /// <summary>
+    /// A crosser of <paramref name="pavement"/>: in <see cref="CrossingRunwayPhase"/> for it, or on a route with no run along
+    /// it longer than a jog (<see cref="HasLongRunAlong"/>) whose remaining segments reach it (a node on its centreline, or a
+    /// straight-over chord across it) or whose current segment starts on its centreline, so a crossing stays one until it
+    /// leaves the pavement. Any <see cref="RunwayExitPhase"/> also counts: an exit from this runway is judged by
+    /// <see cref="ExitTurnVerdict"/>, and an exit from another runway only crosses this one.
+    /// </summary>
+    private static bool IsCrosser(AircraftState other, TaxiRoute? route, RunwayInfo pavement, AirportGroundLayout? layout) =>
+        (other.Phases?.CurrentPhase is RunwayExitPhase)
+        || ((other.Phases?.CurrentPhase is CrossingRunwayPhase { RunwayId: { } crossed }) && RunwayIdentifier.Parse(crossed).Overlaps(pavement.Id))
+        || ((route is not null) && RouteCrossesAhead(route, pavement, layout));
+
+    private static bool RouteCrossesAhead(TaxiRoute route, RunwayInfo pavement, AirportGroundLayout? layout)
+    {
+        List<TaxiRouteSegment> ahead = AheadSegments(route);
+        bool reaches = ahead.Exists(segment => ReachesRunway(segment, pavement, layout)) || ((ahead.Count > 0) && StartsOnRunway(ahead[0], pavement));
+        return !HasLongRunAlong(route.Segments, pavement) && reaches;
+    }
+
+    /// <summary>
+    /// Whether consecutive segments along <paramref name="pavement"/> run further than its half width plus
+    /// <see cref="RunwayOccupancy.LateralSlackFt"/>: a shorter run is a crossing's jog between offset taxiway halves.
+    /// </summary>
+    private static bool HasLongRunAlong(List<TaxiRouteSegment> segments, RunwayInfo pavement)
+    {
+        double limitFt = (pavement.WidthFt / 2.0) + RunwayOccupancy.LateralSlackFt;
+        double runFt = 0.0;
+        foreach (TaxiRouteSegment segment in segments)
+        {
+            runFt = RunsAlong(segment, pavement) ? runFt + (segment.Edge.DistanceNm * GeoMath.FeetPerNm) : 0.0;
+            if (runFt > limitFt)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool StartsOnRunway(TaxiRouteSegment segment, RunwayInfo pavement) =>
+        segment.Edge.FromNode.Edges.Exists(edge => RunsAlong(edge, pavement));
+
+    private static bool ReachesRunway(TaxiRouteSegment segment, RunwayInfo pavement, AirportGroundLayout? layout) =>
+        segment.Edge.ToNode.Edges.Exists(edge => RunsAlong(edge, pavement))
+        || ((layout is not null) && HoldShortAnnotator.VirtualSegmentCrossesRunway(layout, segment, pavement.Id));
+
+    /// <summary>
+    /// Using <paramref name="pavement"/> along its axis: a route any of whose segments, whether already flown or still ahead,
+    /// runs along it (<see cref="RunsAlong(TaxiRouteSegment, RunwayInfo)"/>); or aligned with the runway
+    /// (<see cref="RunwayOccupancy.IsAlongRunway"/>) while moving faster than <see cref="RunwayOccupancy.StoppedGroundSpeedKts"/>,
+    /// or stopped with no route.
+    /// </summary>
+    private static bool UsesAlongRunway(AircraftState other, TaxiRoute? route, RunwayInfo pavement) =>
+        ((route is not null) && route.Segments.Exists(segment => RunsAlong(segment, pavement)))
+        || (((other.GroundSpeed > RunwayOccupancy.StoppedGroundSpeedKts) || (route is null)) && RunwayOccupancy.IsAlongRunway(other, [pavement]));
+
+    /// <summary>
+    /// Whether an aircraft using the runway along its axis has released the crossing: both bars are known, its route leaves
+    /// the runway ahead without reversing on it, and it is past the point by the lander margin along its direction of travel
+    /// (<see cref="TravelHeadingDeg"/>). No route, no release.
+    /// </summary>
+    private static bool AlongRunwayReleased(AircraftState other, TaxiRoute? route, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
+    {
+        if ((route is null) || (site.Near == null) || (site.Far == null) || !LeavesWithoutReversing(route, pavement))
+        {
+            return false;
+        }
+
+        RunwayInfo direction = RunwayOccupancy.AlignedEnd(TravelHeadingDeg(other, route, pavement), pavement);
+        return LanderPastThePoint(other, direction, site, crosserHalfSpanFt);
+    }
+
+    /// <summary>
+    /// The direction of travel along the runway: the first remaining centreline segment of the route, else the aircraft's
+    /// track.
+    /// </summary>
+    private static double TravelHeadingDeg(AircraftState other, TaxiRoute route, RunwayInfo pavement) =>
+        (AheadSegments(route).Find(segment => RunsAlong(segment, pavement)) is { } along) ? Bearing(along) : other.TrueTrack.Degrees;
+
+    /// <summary>
+    /// Whether the route's remaining segments leave the runway after their last centreline segment, and no remaining
+    /// centreline segment runs more than 90° from the first one (a reversal on the runway).
+    /// </summary>
+    private static bool LeavesWithoutReversing(TaxiRoute route, RunwayInfo pavement)
+    {
+        List<TaxiRouteSegment> ahead = AheadSegments(route);
+        List<TaxiRouteSegment> along = ahead.FindAll(segment => RunsAlong(segment, pavement));
+        if (along.Count == 0)
+        {
+            return ahead.Count > 0;
+        }
+
+        double firstDeg = Bearing(along[0]);
+        bool reverses = along.Exists(segment => GeoMath.AbsBearingDifference(Bearing(segment), firstDeg) > 90.0);
+        return !reverses && (ahead.LastIndexOf(along[^1]) < (ahead.Count - 1));
+    }
+
+    private static List<TaxiRouteSegment> AheadSegments(TaxiRoute route) => [.. route.Segments.Skip(route.CurrentSegmentIndex)];
+
+    private static double Bearing(TaxiRouteSegment segment) => GeoMath.BearingTo(segment.Edge.FromNode.Position, segment.Edge.ToNode.Position);
+
+    /// <summary>
+    /// A route segment along <paramref name="pavement"/>: a centreline edge of it, or a segment with both ends on its pavement
+    /// within <see cref="RunwayOccupancy.SurfaceAxisToleranceDeg"/> of its axis (a taxi route's virtual first leg from an
+    /// aircraft standing on the runway runs along it without being a centreline edge).
+    /// </summary>
+    private static bool RunsAlong(TaxiRouteSegment segment, RunwayInfo pavement) =>
+        RunsAlong(segment.Edge.Edge, pavement)
+        || (
+            RunwayOccupancy.IsWithinPavement(segment.Edge.FromNode.Position, pavement)
+            && RunwayOccupancy.IsWithinPavement(segment.Edge.ToNode.Position, pavement)
+            && (AxisDeviationDeg(Bearing(segment), pavement) <= RunwayOccupancy.SurfaceAxisToleranceDeg)
+        );
+
+    /// <summary>How far (degrees, 0-90) a bearing lies from <paramref name="pavement"/>'s axis, either direction.</summary>
+    private static double AxisDeviationDeg(double bearingDeg, RunwayInfo pavement)
+    {
+        double deviation = GeoMath.AbsBearingDifference(bearingDeg, pavement.TrueHeading.Degrees);
+        return Math.Min(deviation, 180.0 - deviation);
+    }
+
+    private static bool RunsAlong(IGroundEdge edge, RunwayInfo pavement) =>
+        edge.IsRunwayCenterline && (edge.MatchesRunway(pavement.Id.End1) || edge.MatchesRunway(pavement.Id.End2));
+
+    /// <summary>
+    /// The crossing bar among <see cref="CrossingSite.Near"/> and <see cref="CrossingSite.Far"/> projecting less far downrange
+    /// along <paramref name="end"/>'s heading, or null unless both are known.
+    /// </summary>
+    private static LatLon? UprangeBar(CrossingSite site, RunwayInfo end)
+    {
+        if ((site.Near is { } near) && (site.Far is { } far))
+        {
+            return (GeoMath.AlongTrackDistanceNm(far, near, end.TrueHeading) >= 0.0) ? near : far;
+        }
+
+        return null;
     }
 
     /// <summary>
