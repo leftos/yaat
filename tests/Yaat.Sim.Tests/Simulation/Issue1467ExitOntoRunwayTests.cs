@@ -52,6 +52,7 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         AssertStopsOn1L(engine, aircraft, ExitSide.Left);
         Assert.Contains(lines, line => line.Contains("clear of runway 28R on runway 1L", StringComparison.Ordinal));
     }
+
     /// <summary>
     /// YAAT-4163 (owner ruling): a lander that exited onto 1L is counted on 1L from the moment its nose passes 1L's edge until
     /// its tail clears 1L, including while holding between 28R and 28L: RunwayOccupancy reports it OnSurface on 1L (a 1L arrival
@@ -195,7 +196,6 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
             IsOnGround = true,
             Phases = new PhaseList { AssignedRunway = runway },
         };
-
 
     /// <summary>
     /// A snapshot taken mid-rollout after EXIT 1L, once the 1L candidate is chosen, restores into a fresh engine that
