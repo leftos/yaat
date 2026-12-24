@@ -13,7 +13,6 @@
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
     - [ ] YAAT-4154 YAAT-4111 brief 3: completion-accounting, separation, physics-sanity and simlog-error detectors · ships when ready
-      - [/] YAAT-4170 YAAT-4154 A: completion-accounting and separation soak detectors · ships when ready
       - [ ] YAAT-4171 YAAT-4154 B: physics-sanity and simlog-error soak detectors · ships when ready
     - [ ] YAAT-4155 YAAT-4111 brief 4: soak runner wiring for findings (yaat-server) · ships when ready
     - [ ] YAAT-4156 YAAT-4111 brief 5: calibrate the soak detectors on a Ground-only KOAK baseline · ships when ready
@@ -224,7 +223,6 @@
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
   - [ ] YAAT-4142 EXIT {runway}: LAHSO release, unable texts, EL/ER, bare numbers and occupancy (rest of YAAT-3043) · release vNext
-    - [/] YAAT-4160 YAAT-4142 P1: unable texts and EL/ER {runway} for EXIT {runway} · release vNext
     - [ ] YAAT-4161 YAAT-4142 P2: EXIT {runway} releases a LAHSO hold-short of that runway · release vNext
     - [ ] YAAT-4162 YAAT-4142 P3: bare runway numbers and the hold-short readback for EXIT {runway} · release vNext
     - [ ] YAAT-4163 YAAT-4142 P4: RunwayOccupancy counts a lander that exited onto a runway · release vNext
@@ -287,7 +285,7 @@
 - [ ] YAAT-2053 Bias the early-rollout CROSS exit side by geometry when parallels carry different numbers
 - [ ] YAAT-2098 Plan the landing rollout's exit-turn lead with the per-type main-gear radius
 
-### 3 Hygiene and tests (2/11 done)
+### 3 Hygiene and tests (2/12 done)
 - [ ] YAAT-1348 Pin YAAT-1328's landing-planner exit skip, FindExitBehind skip and no-exit-fits fallback with tests
 - [ ] YAAT-1279 Make the exit-angle chain's edge choice independent of edge order (parallel edges, per-node rank)
 - [ ] YAAT-1294 Make the exit angle a plain double once every exit is measured (drop RunwayExitSpeed)
@@ -296,6 +294,7 @@
 - [ ] YAAT-1937 Pin the LAHSO turn-off-arc exit filter end to end on a layout with a straddling exit
 - [ ] YAAT-1990 Make the landed-leader spacing test prove the live rollout, not the radar floor, sets the interval
 - [ ] YAAT-1376 Stop OakPreferLaterOnsideExitTests counting P's south-side bar as an on-side exit
+- [ ] YAAT-4174 Docs disagree on whether a standing EL/ER is strict for a taxiway exit
 
 ### No milestone
 - [ ] YAAT-2215 LineUpPhase faults at an airport with no ground layout
