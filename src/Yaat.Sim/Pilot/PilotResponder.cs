@@ -2231,6 +2231,24 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The short re-ask of an unanswered pushback request, in the one form every re-ask uses, naming no ATIS:
+    /// <c>{facility}, still waiting on pushback {place}.</c> (terminal) /
+    /// <c>{facility}, {callsign}, still waiting on pushback {place spoken}.</c> (spoken). The facility, callsign and stand
+    /// clause are formatted as <see cref="BuildPushbackRequest(AircraftState, string, string?, ReadyToTaxiLocation)"/>'s
+    /// first call formats them.
+    /// </summary>
+    internal static PilotSpeechText BuildPushbackReAsk(AircraftState aircraft, string facilityCallName)
+    {
+        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(ReadyToTaxiLocation.ForStandCall(aircraft));
+        string spoken = SpokenOwnCallsign(aircraft);
+        string facility = CleanFacilityCallName(facilityCallName, "ground");
+        return new PilotSpeechText(
+            $"{facility}, still waiting on pushback {place}.",
+            $"{facility}, {spoken}, still waiting on pushback {placeSpoken}."
+        );
+    }
+
+    /// <summary>
     /// True when a call from <paramref name="location"/> asks for taxi to parking rather than reporting ready to taxi: the
     /// aircraft sits on a taxiway and its filed destination is the field it is at.
     /// </summary>

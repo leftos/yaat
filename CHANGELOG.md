@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- A pilot still waiting for pushback after a STAND BY now asks again briefly, "still waiting on pushback at gate S7", without repeating the ATIS.
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
 - On an ERAM datablock, a handoff to a STARS position shows that position's id, formed as CRC does, instead of UNK.
 - The ERAM Radar answers its own refusals in ERAM wording, such as NOT ADAPTED, FH FORMAT or FLID NOT STORED, instead of YAAT's English.

@@ -245,6 +245,7 @@ or proactive timers (M10.4):
 - **Going around volunteered (M10.5):** `"Going around, N696CL."`
 - **Unable (M10.5):** `"Unable, N696CL."` / `"Unable, we're at the gate, N696CL."`
 - **Pre-handoff sign-off (M10.4):** `"Departure on 125.35, N696CL, good day."`
+- **Pushback re-ask:** `"Oakland Ground, still waiting on pushback at gate S7."` / spoken `"Oakland Ground, november one two three alpha bravo, still waiting on pushback at gate sierra seven."` — the one short form after `STBY` (150 s) or silence (120 s), repeated at every re-ask, with no ATIS.
 
 ### Spawn check-ins (M10.1 + M10.1.1)
 
@@ -253,7 +254,7 @@ and VFR aircraft fire these — VFR ramp departures call ground too, etc. Templa
 `PilotResponder` (`BuildReadyToTaxi`, `BuildHoldingShortReady`, `BuildLinedUpReady`,
 `BuildOnFinal`).
 
-Assumes ATIS information Alpha is current at all fields for landing/departing airport operations (real ATIS modeling deferred).
+The ATIS letter comes from `PilotResponder.ResolvePrimaryFieldAtisLetter` (the scenario's `AtisLetter`, defaulting to Alpha), and the ", with information X" clause is dropped when the ARTCC config has no ATIS position at the primary field.
 
 | Phase | Trigger | Template |
 |---|---|---|
