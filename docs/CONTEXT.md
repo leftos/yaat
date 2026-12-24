@@ -1768,6 +1768,9 @@ Aircraft on the ground each yielding to the next in a closed cycle, all stopped,
 **Orphaned flight**:
 An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route, so nothing is going to bring it anywhere.
 
+**Verdict**:
+A soak run's pass or fail: fail on a tick exception, a script line that threw, or a finding whose tier reaches `--fail-on`.
+
 ## Flight strips
 
 **Auto-sorted rack**:

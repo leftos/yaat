@@ -80,17 +80,17 @@ flow correlates against.
 
 ## Findings report
 
-Per run directory:
+Per run directory (`--out`, default `.tmp/soak/<runId>`):
 
 ```
-<out>/<runId>/
-  run.json            runner options, repo SHAs (yaat + yaat-server), AI version, start/end, machine
+<out>/
+  run.json            run id, start/end, machine, sim and server versions, runner options, episodes
+  summary.md          human roll-up: verdict, findings by tier and detector, findings table, suppressed counts, tick exception, recording and repro lines
   episodes/<ep>/
     findings.jsonl    one JSON object per finding
-    report.json       episode summary (seed, source, ticks, ×realtime, per-tier counts, completion)
-    recording.zip     v4 archive (deleted for clean episodes unless --keep-clean-recordings)
-  summary.md          human roll-up
-  matrix.json         written by `report`: per (scenario × seed) grid with tier counts + repro lines
+    report.json       episode summary (seed, sim-seconds, ×realtime, tierCounts hardFailure/progress/advisory, completion)
+    recording.zip     v4 archive
+  matrix.json         intent, not built: written by `report`, per (scenario × seed) grid with tier counts + repro lines
 ```
 
 Finding schema (versioned, `"v": 1`):
@@ -113,9 +113,7 @@ Every finding also becomes a **timeline bookmark** injected into its archive at 
 
 ## Triage tooling
 
-`tools/bug_bundle.py soak-triage <runDir>` (house rule: bundle tooling = bug_bundle subcommands):
-lists findings; per finding prints/executes the canned `info` / `history --callsign` /
-`snapshot --at` sequence — the same flow the bug-bundle skill uses today.
+Still intent, not built (as is `verify` below): `tools/bug_bundle.py soak-triage <runDir>` (house rule: bundle tooling = bug_bundle subcommands) lists findings and per finding prints or executes the canned `info` / `history --callsign` / `snapshot --at` sequence, the same flow the bug-bundle skill uses.
 
 `Yaat.SoakRunner verify --finding <id>` (H5): restore the nearest snapshot →
 replay to the finding time with detectors attached in replay mode, comparing each recorded snapshot
@@ -138,5 +136,5 @@ src/Yaat.Sim/Soak/
   CapturedLogRecord.cs  CapturingSimLogProvider.cs
   Detectors/  (the built detectors)
 tests/Yaat.Sim.Tests/Soak/   one test class per detector (TDD; real data via TestVnasData)
-tools/bug_bundle.py          soak-triage subcommand
+tools/bug_bundle.py          soak-triage subcommand (intent, not built)
 ```
