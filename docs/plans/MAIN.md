@@ -225,8 +225,6 @@
   - [ ] YAAT-4142 EXIT {runway}: LAHSO release, unable texts, EL/ER, bare numbers and occupancy (rest of YAAT-3043) · release vNext
     - [ ] YAAT-4161 YAAT-4142 P2: EXIT {runway} releases a LAHSO hold-short of that runway · release vNext
     - [ ] YAAT-4162 YAAT-4142 P3: bare runway numbers and the hold-short readback for EXIT {runway} · release vNext
-    - [ ] YAAT-4163 YAAT-4142 P4: RunwayOccupancy counts a lander that exited onto a runway · release vNext
-    - [ ] YAAT-4164 YAAT-4142 P5: taxi-in call names the exit runway in runway form; restore mid-exit test · release vNext
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
