@@ -319,8 +319,10 @@ public sealed class LandingPhase : Phase
             CandidateExitStopsTailInside = _candidateExit?.StopsTailInsideRunwayLine,
             ActivePreferenceSide = (int?)_activePreference?.Side,
             ActivePreferenceTaxiway = _activePreference?.Taxiway,
+            ActivePreferenceHoldShortRunway = _activePreference?.HoldShortRunway,
             OriginalPreferenceSide = (int?)_originalPreference?.Side,
             OriginalPreferenceTaxiway = _originalPreference?.Taxiway,
+            OriginalPreferenceHoldShortRunway = _originalPreference?.HoldShortRunway,
             ExitResolutionEnabled = _exitResolutionEnabled,
             UnableBroadcast = _unableBroadcast,
             OriginalPreferenceIsRequestedExit = (_originalPreference is not null) && ReferenceEquals(_originalPreference, requestedExit),
@@ -470,20 +472,22 @@ public sealed class LandingPhase : Phase
         phase._sideBeforeTaxiRoute = (ExitSide?)dto.SideBeforeTaxiRouteValue;
         phase._runwayExitSideResolved = dto.RunwayExitSideResolved;
         phase._runwayExitSide = (ExitSide?)dto.RunwayExitSideValue;
-        if (dto.ActivePreferenceSide.HasValue || dto.ActivePreferenceTaxiway is not null)
+        if (dto.ActivePreferenceSide.HasValue || dto.ActivePreferenceTaxiway is not null || dto.ActivePreferenceHoldShortRunway is not null)
         {
             phase._activePreference = new ExitPreference
             {
                 Side = dto.ActivePreferenceSide.HasValue ? (ExitSide)dto.ActivePreferenceSide.Value : null,
                 Taxiway = dto.ActivePreferenceTaxiway,
+                HoldShortRunway = dto.ActivePreferenceHoldShortRunway,
             };
         }
-        if (dto.OriginalPreferenceSide.HasValue || dto.OriginalPreferenceTaxiway is not null)
+        if (dto.OriginalPreferenceSide.HasValue || dto.OriginalPreferenceTaxiway is not null || dto.OriginalPreferenceHoldShortRunway is not null)
         {
             phase._originalPreference = new ExitPreference
             {
                 Side = dto.OriginalPreferenceSide.HasValue ? (ExitSide)dto.OriginalPreferenceSide.Value : null,
                 Taxiway = dto.OriginalPreferenceTaxiway,
+                HoldShortRunway = dto.OriginalPreferenceHoldShortRunway,
             };
         }
         if (groundLayout is not null)
@@ -583,7 +587,7 @@ public sealed class LandingPhase : Phase
             _inferredSide = ArrivalExitSide.Resolve(ctx.Aircraft, assignedRunway, ctx.GroundLayout, _plan.RunwayHeading);
             if ((_inferredSide is not null) && (_activePreference?.Taxiway is null))
             {
-                _activePreference = new ExitPreference { Side = _inferredSide.Value };
+                _activePreference = new ExitPreference { Side = _inferredSide.Value, HoldShortRunway = _activePreference?.HoldShortRunway };
             }
         }
 
@@ -2012,7 +2016,9 @@ public sealed class LandingPhase : Phase
     private void RelaxPreferenceToSide()
     {
         ExitSide? keepSide = _originalPreference?.Side;
-        _activePreference = keepSide is not null ? new ExitPreference { Side = keepSide } : null;
+        _activePreference = keepSide is not null
+            ? new ExitPreference { Side = keepSide, HoldShortRunway = _originalPreference?.HoldShortRunway }
+            : null;
         _exitResolutionEnabled = false;
     }
 
@@ -3486,6 +3492,7 @@ public sealed class LandingPhase : Phase
             CanonicalCommandType.ExitLeft => CommandAcceptance.Allowed,
             CanonicalCommandType.ExitRight => CommandAcceptance.Allowed,
             CanonicalCommandType.ExitTaxiway => CommandAcceptance.Allowed,
+            CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.Taxi => CommandAcceptance.Allowed,
             CanonicalCommandType.TaxiAuto => CommandAcceptance.Allowed,
             CanonicalCommandType.ReRouteTaxi => CommandAcceptance.Allowed,

@@ -13,6 +13,12 @@ public sealed class ExitPreference
 {
     public ExitSide? Side { get; init; }
     public string? Taxiway { get; init; }
+
+    /// <summary>
+    /// The runway a rollout or exit <c>HS {runway}</c> named: the exit leads on past its bar to that runway's near hold-short,
+    /// where the aircraft holds. Null when no exit hold-short was given.
+    /// </summary>
+    public string? HoldShortRunway { get; set; }
 }
 
 /// <summary>
