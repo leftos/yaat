@@ -494,13 +494,12 @@ public static class ApproachCommandHandler
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[CAPP] {Callsign} cmd=({Apch} apt={Apt} dct={Dct} at={At}) nav=[{Route}] hdg={Hdg:F1} assignedHdg={Assigned}",
+            Log.CAPPCmdAptDctAtNav(
                 aircraft.Callsign,
-                cmd.ApproachId,
-                cmd.AirportCode,
-                cmd.DctFix,
-                cmd.AtFix,
+                cmd.ApproachId ?? "(null)",
+                cmd.AirportCode ?? "(null)",
+                cmd.DctFix ?? "(null)",
+                cmd.AtFix ?? "(null)",
                 string.Join(",", aircraft.Targets.NavigationRoute.Select(n => n.Name)),
                 aircraft.TrueHeading.Degrees,
                 aircraft.Targets.AssignedMagneticHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "null"
@@ -2536,17 +2535,8 @@ public static class ApproachCommandHandler
         return new MissedApproachInterceptLeg(flown.Degrees, flown.IsCourse, course);
     }
 
-    private static void LogNoIntercept(CifpLeg intercept, CifpLeg into)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[MissedApproach] {Leg} before {Fix}: no heading or inbound course, the fix is flown to directly",
-                intercept.PathTerminator,
-                into.FixIdentifier
-            );
-        }
-    }
+    private static void LogNoIntercept(CifpLeg intercept, CifpLeg into) =>
+        Log.MissedApproachBeforeNoHeadingOrInbound(intercept.PathTerminator, into.FixIdentifier);
 
     /// <summary>
     /// Where a procedure's published magnetic courses are converted to true: the procedure's airport, and the runway threshold
@@ -2586,12 +2576,7 @@ public static class ApproachCommandHandler
 
         if ((clearance.MissedApproachFixes.Count > 0) && (GetMissedApproachAltitude(clearance.MissedApproachFixes) is null))
         {
-            Log.LogWarning(
-                "{Callsign}: {Airport} {Approach} publishes no missed approach altitude on its missed fixes (data gap); the default climb applies",
-                aircraft.Callsign,
-                clearance.AirportCode,
-                clearance.ApproachId
-            );
+            Log.PublishesNoMissedApproachAltitudeOn(aircraft.Callsign, clearance.AirportCode, clearance.ApproachId);
         }
 
         return BuildMissedPhases(aircraft, 0, true);
@@ -2743,15 +2728,7 @@ public static class ApproachCommandHandler
         CifpTransition? beginning = procedure.Transitions.Values.FirstOrDefault(transition => TransitionBeginsAt(transition, fixName));
         if (beginning is not null && containing is not null && !ReferenceEquals(beginning, containing))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Transition selection at {Fix}: {Beginning} begins there, chosen over {Containing}, the first transition containing it",
-                    fixName,
-                    beginning.Name,
-                    containing.Name
-                );
-            }
+            Log.TransitionSelectionAtBeginsThereChosen(fixName, beginning.Name, containing.Name);
         }
 
         return beginning ?? containing;
@@ -3089,12 +3066,7 @@ public static class ApproachCommandHandler
         {
             // A left turn back means the 45° leg was flown to the right of the outbound course, and the reverse.
             ptOutboundTrue = new TrueHeading(inboundTrue.Degrees + 180.0 + (turnBack == TurnDirection.Left ? 45.0 : -45.0));
-            Log.LogWarning(
-                "[ProcedureTurn] {ApproachId}: PI leg at {Fix} carries no course, flying {Hdg:000}T (45° off the outbound course)",
-                procedure.ApproachId,
-                piLeg.FixIdentifier,
-                ptOutboundTrue.Degrees
-            );
+            Log.ProcedureTurnPILegAtCarriesNo(procedure.ApproachId, piLeg.FixIdentifier, ptOutboundTrue.Degrees);
         }
 
         int minAlt = piLeg.Altitude is { } restriction ? restriction.Altitude1Ft : 0;
@@ -3195,10 +3167,7 @@ public static class ApproachCommandHandler
         CifpLeg? inboundLeg = legsIntoFix.Count > 0 ? legsIntoFix[0] : null;
         if (inboundLeg?.OutboundCourse is not { } inboundMagDeg)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[ProcedureTurn] no leg into {Fix} carries a course, using the final approach course", piLeg.FixIdentifier);
-            }
+            Log.ProcedureTurnNoLegIntoCarriesA(piLeg.FixIdentifier);
 
             return finalCourse;
         }
@@ -3520,7 +3489,7 @@ public static class ApproachCommandHandler
             ApproachFix kept = crossing is null ? fix : WithControllerCrossing(fix, crossing, transmissionId);
             if (!ReferenceEquals(kept, fix) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Controller crossing carried onto approach fix {Fix}: alt={Alt} speed={Speed}", fix.Name, kept.Altitude, kept.SpeedKts);
+                Log.ControllerCrossingCarriedOntoApproachFix(fix.Name, kept.Altitude, kept.SpeedKts);
             }
 
             carried.Add(kept);
@@ -4148,8 +4117,7 @@ public static class ApproachCommandHandler
             : null;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Join] {Callsign}: assigned {Assigned:000} ({True:F0} true) {Verdict}",
+            Log.JoinAssignedTrue(
                 aircraft.Callsign,
                 assigned.Degrees,
                 assignedTrue.Degrees,
@@ -4615,11 +4583,7 @@ public static class ApproachCommandHandler
         {
             if (!ReferenceEquals(carried[i], fixes[i]) && Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "[CAPP] {Callsign}: crossing at {Fix} dropped: the vector does not reach it before the join",
-                    aircraft.Callsign,
-                    fixes[i].Name
-                );
+                Log.CAPPCrossingAtDroppedTheVector(aircraft.Callsign, fixes[i].Name);
             }
         }
 
@@ -4734,4 +4698,62 @@ public static class ApproachCommandHandler
             airport = Airport!;
         }
     }
+}
+
+internal static partial class ApproachCommandHandlerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[MissedApproach] {Leg} before {Fix}: no heading or inbound course, the fix is flown to directly"
+    )]
+    internal static partial void MissedApproachBeforeNoHeadingOrInbound(this ILogger logger, CifpPathTerminator leg, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: {Airport} {Approach} publishes no missed approach altitude on its missed fixes (data gap); the default climb applies"
+    )]
+    internal static partial void PublishesNoMissedApproachAltitudeOn(this ILogger logger, string callsign, string airport, string approach);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Transition selection at {Fix}: {Beginning} begins there, chosen over {Containing}, the first transition containing it"
+    )]
+    internal static partial void TransitionSelectionAtBeginsThereChosen(this ILogger logger, string fix, string beginning, string containing);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[ProcedureTurn] {ApproachId}: PI leg at {Fix} carries no course, flying {Hdg:000}T (45° off the outbound course)"
+    )]
+    internal static partial void ProcedureTurnPILegAtCarriesNo(this ILogger logger, string approachId, string fix, double hdg);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ProcedureTurn] no leg into {Fix} carries a course, using the final approach course")]
+    internal static partial void ProcedureTurnNoLegIntoCarriesA(this ILogger logger, string fix);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Controller crossing carried onto approach fix {Fix}: alt={Alt} speed={Speed}")]
+    internal static partial void ControllerCrossingCarriedOntoApproachFix(this ILogger logger, string fix, CifpAltitudeRestriction? alt, int? speed);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Join] {Callsign}: assigned {Assigned:000} ({True:F0} true) {Verdict}")]
+    internal static partial void JoinAssignedTrue(this ILogger logger, string callsign, double assigned, double @true, string verdict);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[CAPP] {Callsign}: crossing at {Fix} dropped: the vector does not reach it before the join"
+    )]
+    internal static partial void CAPPCrossingAtDroppedTheVector(this ILogger logger, string callsign, string fix);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[CAPP] {Callsign} cmd=({Apch} apt={Apt} dct={Dct} at={At}) nav=[{Route}] hdg={Hdg:F1} assignedHdg={Assigned}"
+    )]
+    internal static partial void CAPPCmdAptDctAtNav(
+        this ILogger logger,
+        string callsign,
+        string apch,
+        string apt,
+        string dct,
+        string at,
+        string route,
+        double hdg,
+        string assigned
+    );
 }

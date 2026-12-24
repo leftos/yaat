@@ -1448,4 +1448,31 @@ public class LandingExitListTests
 
         Assert.Fail($"{ReplayCallsign} never handed off to the runway exit");
     }
+
+    [Fact]
+    public void NamedExitSearch_FromThe28RThreshold_ReachesC3PastTheRunwayCrossings()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("SFO") ?? throw new Xunit.Sdk.XunitException("no SFO layout");
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("SFO", "28R") ?? throw new Xunit.Sdk.XunitException("no SFO 28R");
+        LatLon threshold = LandingThreshold.Resolve(runway, layout);
+
+        HashSet<string> seeded = layout.TaxiwaysSeededAhead(threshold.Lat, threshold.Lon, runway.TrueHeading, runway.Designator, null);
+        AirportGroundLayout.CenterlineExitResult? found = layout.FindOnSidePreferredExit(
+            threshold.Lat,
+            threshold.Lon,
+            runway.TrueHeading,
+            runway.Designator,
+            new ExitPreference { Side = ExitSide.Right, Taxiway = "C3" },
+            ExitSide.Right,
+            excludeBranchPoints: null,
+            excludeHoldShortNodes: null,
+            filter: null,
+            maxIterations: AirportGroundLayout.DefaultMaxIterations
+        );
+
+        Assert.Contains("C3", seeded);
+        Assert.NotNull(found);
+        Assert.Equal(ExitSide.Right, found.Value.Side);
+    }
 }

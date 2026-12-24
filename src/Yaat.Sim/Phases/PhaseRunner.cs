@@ -180,7 +180,8 @@ public static class PhaseRunner
 
         StartPendingPhase(ctx, phases);
 
-        phases.LahsoHoldShort = null;
+        // Phases.LahsoHoldShort stays set through the hold: a CROSS release clears it, an exit onto the crossing runway keeps it
+        // (only that exit is exempt from the limit), and the runway exit clears it once clear of the landing runway.
         // Only now, with the list settled, may queued blocks fire: the skipped phases must never consume one.
         FlightPhysics.NotifyPhaseAdvanced(aircraft);
         return true;

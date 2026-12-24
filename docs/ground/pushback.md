@@ -583,7 +583,7 @@ A `TAXI`, `TAXIAUTO` or `RTAXI` off a `PushBack` stand whose first turn an aircr
 
 The aircraft then waits (`TaxiingPhase.WaitsOnStand`, `StandWaitFor`, both snapshotted on `TaxiingPhaseDto` and omitted at their defaults): it stays nose-in at 0 kt, keeps `Ground.ParkingSpot`, and `TaxiingPhase.OnTick` only keeps its navigator set up.
 
-`GroundConflictDetector.JudgeStandWaits` (`GroundConflictDetector.StandWait.cs`, called by `HoldAircraftWaitingOnStands`) runs at the top of `ApplySpeedLimits`, after the per-pass reset. It judges the turn again each pass against every aircraft that can keep the wait (`KeepsStandWait`): one still on its stand, parked or held, holding after its push, under a tug, and the aircraft waited for, whatever it is doing; one taxiing past does not count.
+`GroundConflictDetector.JudgeStandWaits` (`GroundConflictDetector.StandWait.cs`, called by `JudgeThenApplyStandWaits`) runs at the top of `ApplySpeedLimits`, after the per-pass reset. It judges the turn again each pass against every aircraft that can keep the wait (`KeepsStandWait`): one still on its stand, parked or held, holding after its push, under a tug, and the aircraft waited for, whatever it is doing; one taxiing past does not count.
 
 While one would stop the turn, the aircraft is held at 0 with the reason "waits on the stand" and that aircraft as its yield target. The wait outlasts the blocker's own push and ends on the first pass when none would stop the turn, or on a `BREAK` given with no hold on it; `EndStandWait` clears the parking spot and the aircraft taxis under the ordinary rules. Under a `HOLD` or `GIVEWAY` it keeps the wait, on its gate and pushable, until released, also after the blocker has left; it then taxis on `RES`. A `BREAK` under the hold is spent on it: it is refused (`GroundCommandHandler.BreakRefusedWhileHeldOnStand`, with the `RES` refusal's text, or "Unable, holding; RES to taxi" once nothing blocks the turn) and arms no conflict break; a `HOLD` or `GIVEWAY` given to a waiting aircraft also spends a `BREAK` given before it (`SpendBreakOnStandHold`, at dispatch), so a later `RES` releases only the hold, whatever the order and timing. To make it go now: `RES`, then `BREAK`.
 
@@ -606,13 +606,13 @@ A push that must wait for an aircraft in its alley waits on the stand instead of
 
 To every other aircraft it is a parked one at its stand (`PhaseNameSeenByOthers`, `TargetSpeedSeenByOthers`, `Rests`, `Classify`, `IsParkedAtStandOrAfterPush`), and its stand stays its own until it moves. `StandPresence.IsStillOnStand` is unchanged: the command-side readers that count a waiting push as on its stand add `PushWaitsOnStand` explicitly.
 
-`GroundConflictDetector.PushStandWait.cs` (`JudgePushStandWaits`, `PushStandWaitsFor`) runs right after the taxi wait in `HoldAircraftWaitingOnStands`; both waits judge the state at the start of the pass.
+`GroundConflictDetector.PushStandWait.cs` (`JudgePushStandWaits`, `PushStandWaitsFor`) runs right after the taxi wait in `JudgeThenApplyStandWaits`; both waits judge the state at the start of the pass.
 
 The wait is a stored list set at acceptance (`AircraftGroundOps.TowWaitsFor`, seeded from the planner's `TugPassesNeighbourWarning` callsigns) plus a live test of the whole push path: the path is simulated at `TugMovePlanner.StepFt` and cached per phase by pose and move list (never snapshotted), a listed aircraft's remaining route is sampled as point poses every 5 ft at the floor alone, and its live pose is judged with the tow's row clearance.
 
 A listed aircraft stays listed while what is left of its path (its remaining move, each judged with its own kind) comes into the push path. The push holds at 0 while the list is not empty and goes by itself once the aircraft have taxied clear of the whole path. A forced tow (`PUSHF`) is never judged.
 
-Off the stand the two never block each other: an on-stand push whose list names a pushing aircraft is that aircraft's tie-break loser, and a push drops a pusher from its wait when that pusher's outline stop names it.
+A pushing aircraft the list names is held against the waiting push by the outline rule as against any resting aircraft (`PushbackYieldForTraffic`), while the waiting push stays held by its wait.
 
 - **Readback.** A push accepted on its stand whose plan waits for an aircraft adds `(waits at the gate for <callsign>)`; one that starts in the alley keeps `(holds short of <callsign>)`. A forced plan never says "waits at the gate".
 - **Status and label.** The status reads "waiting to push" (`AircraftStatusDescriber`), "pushing back" once it moves; the arrow label is the existing yield target ("→UAL300").
@@ -675,6 +675,10 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
 - **Never stationary.** An aircraft under an active `PushbackPhase` never classifies as `Stationary`, whatever its speed: physics nulls `TargetSpeed` when IAS reaches a zero limit, and a stopped pull would otherwise leave conflict resolution and inch forward ~0.2 ft/s. A controller hold (`IsImmobile`) makes it a passable obstacle once it has braked to rest.
 
 This replaces the half-wingspan lateral test for these pairs, which compared the room along a straight line against two half-spans and so held a straight push whose neighbour sat beside the tail (issue #222 at OAK gates 25/26) while being blind to a turn that swings the tail into a neighbour further along. Movers, shadows and the give-way-to-pushback arbitration are unchanged — see [conflict-and-visual-detection.md](../conflict-and-visual-detection.md).
+
+## A push against a routed taxier
+
+A running push or pull and a taxiing aircraft on a route are judged by their swept paths: where the two never share a zone neither is held, and where they do, one stops at its last clear point, the tug included (`pushback zone hold`). A pull leg takes this rule only when the taxier has no hold for the tow (A taxier yields to a tow, below). The rule, who goes and what it leaves to the older pushback rules are in [conflict-and-visual-detection.md](../conflict-and-visual-detection.md) (A push against a routed taxier).
 
 ## A taxier yields to a tow — `GroundConflictDetector.TaxierPastTow.cs`
 

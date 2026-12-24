@@ -295,7 +295,7 @@ public static class RouteMaterialiser
                 // auto-cross) > ExplicitHoldShort (controller named it in the HS list) > RunwayCrossing.
                 // Reciprocal matching: a node's RunwayId is the combined "28R/10L"; clearances name a
                 // single end ("28R"), so match via RunwayIdentifier.Contains, not literal string equality.
-                if (ctx.Destination.Kind == DestinationKind.Runway && ctx.Destination.RunwayId is { } destRwy && runwayId.Contains(destRwy))
+                if (DestinationRunwayOf(node, runwayId, ctx) is { } destRwy)
                 {
                     holdShorts.Add(
                         new HoldShortPoint
@@ -401,6 +401,31 @@ public static class RouteMaterialiser
 
         return holdShorts;
     }
+
+    /// <summary>
+    /// The destination runway <paramref name="node"/>, a bar of <paramref name="runwayId"/>, holds the route short of: the
+    /// route's runway destination when the bar is one of its bars the route may use (a runway-edge bar only when the route
+    /// names the runway it is painted on, <see cref="AirportGroundLayout.IsUsableOnRoute"/>); null otherwise.
+    /// </summary>
+    private static string? DestinationRunwayOf(GroundNode node, RunwayIdentifier runwayId, SearchContext ctx) =>
+        (
+            (ctx.Destination.Kind == DestinationKind.Runway)
+            && (ctx.Destination.RunwayId is { } destRwy)
+            && runwayId.Contains(destRwy)
+            && ctx.Layout.IsUsableOnRoute(node, ctx.WaypointSequence)
+        )
+            ? destRwy
+            : null;
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is a bar of the destination runway <paramref name="runwayId"/> the route may end at: a
+    /// runway-edge bar only when the route names the runway it is painted on.
+    /// </summary>
+    private static bool IsDestinationRunwayBar(GroundNode node, string runwayId, SearchContext ctx) =>
+        (node.Type == GroundNodeType.RunwayHoldShort)
+        && (node.RunwayId is { } nodeRunwayId)
+        && nodeRunwayId.Contains(runwayId)
+        && ctx.Layout.IsUsableOnRoute(node, ctx.WaypointSequence);
 
     /// <summary>True when <paramref name="node"/> is the taxi spot named <paramref name="spotName"/>.</summary>
     internal static bool IsSpotNode(GroundNode node, string spotName) =>
@@ -792,7 +817,7 @@ public static class RouteMaterialiser
                     continue;
                 }
 
-                if (node.Type == GroundNodeType.RunwayHoldShort && node.RunwayId is { } nodeRunwayId && nodeRunwayId.Contains(runwayId))
+                if (IsDestinationRunwayBar(node, runwayId, ctx))
                 {
                     runwayDestHoldIdx = i;
                     break;

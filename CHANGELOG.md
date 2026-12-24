@@ -4,14 +4,22 @@
 
 ### Added
 
-- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
-- STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
+- EXIT {runway} turns a landing aircraft off onto a crossing runway on the ramp side, and it holds short of the next runway, as after a taxiway exit.
+- The pilot refuses an EXIT {runway} it cannot fly with the runway reason: behind, does not cross, no room, or too late.
+- EXIT {runway} to a LAHSO lander, stopped or rolling, turns it onto that runway; the hold-short still bars every other exit past it.
+- After any runway exit, CROSS or CROSS {runway} taxis the aircraft along to the first runway hold bar ahead and across it.
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
+- Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
+- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
+- STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
 
 ### Fixed
 
+- Taxiing traffic no longer stops for a push or pull whose path it never meets; where paths meet, the waiting aircraft holds clear of the crossing.
+- A queued or delayed CT to a callsign two facilities share now resolves the same position after a snapshot restore or a delay as when it was issued.
+- A pilot still waiting for pushback after a STAND BY now asks again briefly, "still waiting on pushback at gate S7", without repeating the ATIS.
 - A PUSH now releases a HOLD on the aircraft, as TAXI does, so the tow no longer sits braked waiting for RES.
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
 - On an ERAM datablock, a handoff to a STARS position shows that position's id, formed as CRC does, instead of UNK.
@@ -32,7 +40,9 @@
 - The ERAM Radar's WX button opens CRC's Weather menu, whose NX LVL picks the NEXRAD levels drawn, instead of toggling the STARS weather lines.
 - A pushback tug turns through smooth arcs and stops exactly where its planned push ends, so a planned push no longer stalls short of a neighbour.
 - A push held within 20 ft of its end beside any aircraft resting off a stand now finishes short there, not only beside one that finished its own push.
+- A handoff to an ERAM center a CRC controller is working is no longer auto-accepted, and an unaccepted one raises the unaccepted-handoff alert.
 - A stand given to an arrival during its landing rollout is no longer picked for a second arrival, by AI Ground or by that arrival's pilot.
+- Where two ground aircraft meet, one order decides who waits in every case, and an aircraft crossing a runway clears it before taxiing traffic.
 
 ## v0.22.1-beta [2026/12/21]
 

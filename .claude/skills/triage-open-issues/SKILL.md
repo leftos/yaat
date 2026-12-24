@@ -11,7 +11,7 @@ The plan is Linear, team YAAT (`yaat-nextup`; `~/.claude/docs/plan-operations.md
 
 1. `linear sync-priority yaat`, so the owner's `urgent`/`high` labels and hand-set priorities agree before anything is read; it also puts every open Urgent or High issue not yet in an open placeholder into `vNext`.
 2. `linear publish yaat --labelled` publishes every open issue the owner marked `public`.
-3. The untriaged issues are those in `linear list yaat` whose state is Triage, plus any top-level issue with `project: null`. `linear list` also gives the board to place them on: the projects, their content and milestones.
+3. The untriaged issues are what `linear list yaat --untriaged` prints: those in Triage, plus any open top-level issue with no project. The full `linear list yaat` (written to a file and parsed whole: it runs past a megabyte, so a cut read drops the issues with no project, which sort last) gives the board to place them on: the projects, their content and milestones.
 
 ## Step 2: Read each issue
 

@@ -47,13 +47,7 @@ public static partial class GroundCommandHandler
         int edgeIndex = LastMovementAreaSegment(route, clearance.Classification);
         if (edgeIndex < 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[TryTaxi] ramp-edge cut: the route ({Count} segment(s)) never leaves the ramp; holding where it is",
-                    route.Segments.Count
-                );
-            }
+            Log.TryTaxiRampEdgeCutTheRoute(route.Segments.Count);
 
             return HeldAtRampEdge(route, [], asCleared.DestinationArea);
         }
@@ -70,8 +64,7 @@ public static partial class GroundCommandHandler
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] ramp-edge cut: edge node {Edge}, hold node {Hold}, tail {TailFt:F0} ft from the movement area (floor {FloorFt:F0} ft)",
+            Log.TryTaxiRampEdgeCutEdgeNode(
                 route.Segments[edgeIndex].ToNodeId,
                 kept[^1].ToNodeId,
                 TailToMovementAreaFt(kept, clearance),
@@ -136,10 +129,7 @@ public static partial class GroundCommandHandler
         {
             if (NextRampLaneSegment(route, ref next, kept[^1].Edge, lane, visited) is not { } segment)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[TryTaxi] ramp-edge cut: lane {Lane} ran out at node {Node} before the tail cleared", lane, kept[^1].ToNodeId);
-                }
+                Log.TryTaxiRampEdgeCutLaneRan(lane, kept[^1].ToNodeId);
 
                 return;
             }
@@ -152,15 +142,7 @@ public static partial class GroundCommandHandler
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TryTaxi] ramp-edge cut: lane {Lane} walk hit its {Cap}-node cap at node {Node} before the tail cleared",
-                lane,
-                MaxRampLaneWalkNodes,
-                kept[^1].ToNodeId
-            );
-        }
+        Log.TryTaxiRampEdgeCutLaneWalk(lane, MaxRampLaneWalkNodes, kept[^1].ToNodeId);
     }
 
     /// <summary>
@@ -171,13 +153,7 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static void ExtendAlongRouteShortOfStand(List<TaxiRouteSegment> kept, TaxiRoute route, int edgeIndex, RampEdgeClearance clearance)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[TryTaxi] ramp-edge cut: no single ramp taxilane after node {Edge}; following the route short of the stand",
-                kept[^1].ToNodeId
-            );
-        }
+        Log.TryTaxiRampEdgeCutNoSingle(kept[^1].ToNodeId);
 
         for (int i = edgeIndex + 1; i < route.Segments.Count - 1; i++)
         {
@@ -188,10 +164,7 @@ public static partial class GroundCommandHandler
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TryTaxi] ramp-edge cut: reached node {Node}, short of the stand, before the tail cleared", kept[^1].ToNodeId);
-        }
+        Log.TryTaxiRampEdgeCutReachedNode(kept[^1].ToNodeId);
     }
 
     /// <summary>
@@ -325,4 +298,37 @@ public static partial class GroundCommandHandler
             DestinationParkingArea = area,
         };
     }
+}
+
+internal static partial class GroundCommandHandlerRampEdgeHoldLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] ramp-edge cut: the route ({Count} segment(s)) never leaves the ramp; holding where it is"
+    )]
+    internal static partial void TryTaxiRampEdgeCutTheRoute(this ILogger logger, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] ramp-edge cut: edge node {Edge}, hold node {Hold}, tail {TailFt:F0} ft from the movement area (floor {FloorFt:F0} ft)"
+    )]
+    internal static partial void TryTaxiRampEdgeCutEdgeNode(this ILogger logger, int edge, int hold, double tailFt, double floorFt);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] ramp-edge cut: lane {Lane} ran out at node {Node} before the tail cleared")]
+    internal static partial void TryTaxiRampEdgeCutLaneRan(this ILogger logger, string lane, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] ramp-edge cut: lane {Lane} walk hit its {Cap}-node cap at node {Node} before the tail cleared"
+    )]
+    internal static partial void TryTaxiRampEdgeCutLaneWalk(this ILogger logger, string lane, int cap, int node);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] ramp-edge cut: no single ramp taxilane after node {Edge}; following the route short of the stand"
+    )]
+    internal static partial void TryTaxiRampEdgeCutNoSingle(this ILogger logger, int edge);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] ramp-edge cut: reached node {Node}, short of the stand, before the tail cleared")]
+    internal static partial void TryTaxiRampEdgeCutReachedNode(this ILogger logger, int node);
 }

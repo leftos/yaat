@@ -147,12 +147,7 @@ internal static class ApproachFinalCrossings
             && (FlightCommandHandler.ApplySpeed(new SpeedCommand(speed), aircraft, ctx) is { Success: false } refused)
         )
         {
-            Log.LogWarning(
-                "[ApproachFinalCrossings] {Callsign}: crossing speed {Speed} not applied: {Reason}",
-                aircraft.Callsign,
-                speed,
-                refused.Message
-            );
+            Log.ApproachFinalCrossingsCrossingSpeedNotApplied(aircraft.Callsign, speed, refused.Message);
         }
     }
 
@@ -450,19 +445,33 @@ internal static class ApproachFinalCrossings
     private static LatLon? PositionOf(CifpLeg leg) =>
         (leg.ResolveFixPosition(NavigationDatabase.Instance) is { } position) ? new LatLon(position.Lat, position.Lon) : null;
 
-    private static void LogOnPath(AircraftState aircraft, string fixName, CifpAltitudeRestriction altitude, double pathFt, bool meets)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ApproachFinalCrossings] {Callsign}: crossing {Fix} {Type} {Altitude} against the path {Path:F0}: {Verdict}",
-                aircraft.Callsign,
-                fixName,
-                altitude.Type,
-                altitude.Altitude1Ft,
-                pathFt,
-                meets ? "met" : "unable"
-            );
-        }
-    }
+    private static void LogOnPath(AircraftState aircraft, string fixName, CifpAltitudeRestriction altitude, double pathFt, bool meets) =>
+        Log.ApproachFinalCrossingsCrossingAgainstThePath(
+            aircraft.Callsign,
+            fixName,
+            altitude.Type,
+            altitude.Altitude1Ft,
+            pathFt,
+            meets ? "met" : "unable"
+        );
+}
+
+internal static partial class ApproachFinalCrossingsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[ApproachFinalCrossings] {Callsign}: crossing speed {Speed} not applied: {Reason}")]
+    internal static partial void ApproachFinalCrossingsCrossingSpeedNotApplied(this ILogger logger, string callsign, int speed, string? reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachFinalCrossings] {Callsign}: crossing {Fix} {Type} {Altitude} against the path {Path:F0}: {Verdict}"
+    )]
+    internal static partial void ApproachFinalCrossingsCrossingAgainstThePath(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        CifpAltitudeRestrictionType type,
+        int altitude,
+        double path,
+        string verdict
+    );
 }

@@ -163,10 +163,7 @@ public static class BravoPathPredictor
         PathPlan? plan = BuildPlan(aircraft, phases, start, ctx);
         if (plan is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: {Phase} has no path source, the ray is used", aircraft.Callsign, start.First.Name);
-            }
+            Log.HasNoPathSourceTheRay(aircraft.Callsign, start.First.Name);
 
             return null;
         }
@@ -772,4 +769,10 @@ public static class BravoPathPredictor
 
         return best;
     }
+}
+
+internal static partial class BravoPathPredictorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Phase} has no path source, the ray is used")]
+    internal static partial void HasNoPathSourceTheRay(this ILogger logger, string callsign, string phase);
 }

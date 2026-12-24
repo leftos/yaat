@@ -48,10 +48,7 @@ public static class TaxiInRequest
         string? parking = PickParking(ctx);
         if (LayoutHasNoParking(ctx, parking))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[TaxiIn] {Callsign}: no parking in the layout to ask for; no taxi-in call", aircraft.Callsign);
-            }
+            Log.TaxiInNoParkingInTheLayout(aircraft.Callsign);
             aircraft.Ground.AwaitingTaxiInCall = false;
             return false;
         }
@@ -71,12 +68,7 @@ public static class TaxiInRequest
         aircraft.Ground.ReleasedToGround = false;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TaxiIn] {Callsign}: asked {Facility} for taxi to {Parking}",
-                aircraft.Callsign,
-                facilityCallName,
-                DescribeParking(parking)
-            );
+            Log.TaxiInAskedForTaxiTo(aircraft.Callsign, facilityCallName, DescribeParking(parking));
         }
         return true;
     }
@@ -103,4 +95,13 @@ public static class TaxiInRequest
     /// <summary>The same answering position under two hats (a student, or one AI position working the cab alone).</summary>
     private static bool SamePosition(PilotAnsweringPosition a, PilotAnsweringPosition b) =>
         (a.Agent == b.Agent) && string.Equals(a.PositionId, b.PositionId, StringComparison.Ordinal);
+}
+
+internal static partial class TaxiInRequestLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: no parking in the layout to ask for; no taxi-in call")]
+    internal static partial void TaxiInNoParkingInTheLayout(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: asked {Facility} for taxi to {Parking}")]
+    internal static partial void TaxiInAskedForTaxiTo(this ILogger logger, string callsign, string facility, string parking);
 }

@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -26,6 +28,9 @@ public class QueuedBlockScriptedFlagRestoreTests
     private const string Command = $"AT {Fix} WAIT 5 SPD 250";
 
     private const int TickBudgetSeconds = 20;
+
+    /// <summary>ZOA lists SQL_GND under NCT (118.025) and O90 (121.6), so the readback shows the issuing facility's frequency.</summary>
+    private const string O90SqlGroundReadback = "San Carlos Ground on 121.6, so long.";
 
     public QueuedBlockScriptedFlagRestoreTests()
     {
@@ -73,6 +78,17 @@ public class QueuedBlockScriptedFlagRestoreTests
                 OriginalScenarioJson = "{}",
             },
         };
+    }
+
+    /// <summary>A solo engine on the ZOA config with the student working <paramref name="student"/>, for the facility-hint cases.</summary>
+    private static SimulationEngine NewZoaEngine(ArtccConfigRoot config, TrackOwner student)
+    {
+        SimulationEngine engine = NewEngine();
+        engine.Scenario!.ArtccConfig = config;
+        engine.Scenario.SoloTrainingMode = true;
+        engine.Scenario.StudentPosition = student;
+        engine.Scenario.StudentPositionType = "APP";
+        return engine;
     }
 
     private static CompoundCommand Parse(string command)
@@ -125,6 +141,143 @@ public class QueuedBlockScriptedFlagRestoreTests
         }
 
         Assert.True(aircraft.Targets.HasExplicitSpeedCommand, $"the queued speed block never fired (waited {TickBudgetSeconds}s)");
+    }
+
+    /// <summary>The student's position is an NCT one, so the fallback hint resolves SQL_GND to NCT's 118.025 entry.</summary>
+    private static TrackOwner NctStudent(ArtccConfigRoot config) => config.ResolvePosition(config.FindPositionByCallsign("OAK_GND", "NCT")!.Id)!;
+
+    private static void DispatchAsO90(SimulationEngine engine, AircraftState aircraft, string command)
+    {
+        CommandResult result = CommandDispatcher.DispatchCompound(
+            Parse(command),
+            aircraft,
+            engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: "O90")
+        );
+        Assert.True(result.Success, result.Message);
+    }
+
+    /// <summary>
+    /// Ticks <paramref name="engine"/> until the pilot's CT readback reaches the say channel, returning its terminal line: a
+    /// solo tick drains <see cref="AircraftState.PendingPilotTransmissions"/> onto the frequency, which echoes it as SayPilot.
+    /// </summary>
+    private static string TickUntilContactReadback(SimulationEngine engine, string callsign)
+    {
+        var readbacks = new List<string>();
+        engine.TerminalEntryEmitted += entry =>
+        {
+            if ((entry.Callsign == callsign) && (entry.Kind == "SayPilot") && entry.Message.Contains("San Carlos Ground", StringComparison.Ordinal))
+            {
+                readbacks.Add(entry.Message);
+            }
+        };
+
+        for (int second = 0; (second < TickBudgetSeconds) && (readbacks.Count == 0); second++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(readbacks.Count > 0, $"the CT readback never reached the say channel (waited {TickBudgetSeconds}s)");
+        return Assert.Single(readbacks);
+    }
+
+    /// <summary>
+    /// A queued block that carries a CT resolves the callsign in the facility that created it (<c>O90</c>, not the student's
+    /// <c>NCT</c>) after a snapshot restore, as it did live.
+    /// </summary>
+    [Fact]
+    public void ScriptedQueuedContact_RestoredFromSnapshot_KeepsItsFacilityHint()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        TrackOwner student = NctStudent(config);
+        AircraftState aircraft = AirborneAtFix();
+        SimulationEngine live = NewZoaEngine(config, student);
+        live.World.AddAircraft(aircraft);
+
+        DispatchAsO90(live, aircraft, $"AT {Fix} WAIT 5 CT SQL_GND");
+
+        CommandBlock block = Assert.Single(aircraft.Queue.Blocks);
+        Assert.True(block.IsWaitBlock, "test setup: the dispatched block should carry the WAIT");
+        StateSnapshotDto snapshot = live.CaptureSnapshot();
+
+        SimulationEngine restored = NewZoaEngine(config, student);
+        restored.RestoreFromSnapshot(snapshot);
+        Assert.IsType<AircraftState>(restored.FindAircraft(Callsign));
+
+        Assert.Equal(O90SqlGroundReadback, TickUntilContactReadback(restored, Callsign));
+    }
+
+    /// <summary>A leading-WAIT deferral that carries a CT resolves the callsign in the facility that created it when it fires.</summary>
+    [Fact]
+    public void DeferredContact_Live_KeepsItsFacilityHint()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        TrackOwner student = NctStudent(config);
+        AircraftState aircraft = AirborneAtFix();
+        SimulationEngine engine = NewZoaEngine(config, student);
+        engine.World.AddAircraft(aircraft);
+
+        DispatchAsO90(engine, aircraft, "WAIT 5 CT SQL_GND");
+
+        DeferredDispatch deferral = Assert.Single(aircraft.DeferredDispatches);
+        Assert.True(deferral.RemainingSeconds > 0, "test setup: the WAIT should have deferred the CT");
+        Assert.Empty(aircraft.Queue.Blocks);
+
+        Assert.Equal(O90SqlGroundReadback, TickUntilContactReadback(engine, Callsign));
+    }
+
+    /// <summary>A ground position in the O90 facility, so an AI dispatch from it resolves SQL_GND to 121.6.</summary>
+    private static AiPositionConfig O90Ground(ArtccConfigRoot config)
+    {
+        PositionConfig position = config.FindPositionByCallsign("SQL_GND", "O90")!;
+        return new AiPositionConfig(
+            ControlRole.Ground,
+            config.ResolvePosition(position.Id)!,
+            config.GetTcpForPosition(position.Id),
+            position.Id,
+            position.Callsign,
+            position.RadioName,
+            "O90",
+            ["SQL"]
+        );
+    }
+
+    /// <summary>
+    /// An AI controller's mixed compound that gets a reaction delay fires under the facility of the position that issued it:
+    /// its <c>CT</c> resolves SQL_GND to O90's 121.6, not the student NCT position's 118.025.
+    /// </summary>
+    [Fact]
+    public void ReactionDelayedAiCompound_KeepsItsFacilityHint()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        AircraftState aircraft = AirborneAtFix();
+        SimulationEngine engine = NewZoaEngine(config, NctStudent(config));
+        engine.Scenario!.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        engine.World.AddAircraft(aircraft);
+
+        CommandResult result = engine.DispatchAiCommand(O90Ground(config), Callsign, "FH 270 CT SQL_GND");
+        Assert.True(result.Success, result.Message);
+
+        DeferredDispatch deferral = Assert.Single(aircraft.DeferredDispatches);
+        Assert.True(deferral.IsReactionDelay, "test setup: the mixed compound should get a reaction delay");
+        Assert.Null(aircraft.Targets.AssignedMagneticHeading);
+
+        Assert.Equal(O90SqlGroundReadback, TickUntilContactReadback(engine, Callsign));
     }
 
     [Fact]
@@ -195,8 +348,8 @@ public class QueuedBlockScriptedFlagRestoreTests
     }
 
     /// <summary>
-    /// A snapshot written before the flag existed has no <c>IsScenarioScripted</c> key at all, so the DTO
-    /// must read it as false: the block restores as student-issued.
+    /// A snapshot written before the flags existed has no <c>IsScenarioScripted</c> or <c>FacilityHint</c> key at all, so the DTO
+    /// must read them as false and null: the block restores as student-issued under the student position's facility.
     /// </summary>
     [Fact]
     public void CommandBlockDto_WithoutScriptedFlag_ReadsAsNotScripted()
@@ -223,5 +376,18 @@ public class QueuedBlockScriptedFlagRestoreTests
         var block = CommandBlock.FromSnapshot(dto);
 
         Assert.False(block.IsScenarioScripted);
+        Assert.Null(block.FacilityHint);
+    }
+
+    /// <summary>A block's facility hint survives ToSnapshot/FromSnapshot.</summary>
+    [Fact]
+    public void CommandBlock_FacilityHint_RoundTripsSnapshot()
+    {
+        var block = new CommandBlock { FacilityHint = "O90" };
+
+        CommandBlockDto dto = block.ToSnapshot();
+
+        Assert.Equal("O90", dto.FacilityHint);
+        Assert.Equal("O90", CommandBlock.FromSnapshot(dto).FacilityHint);
     }
 }

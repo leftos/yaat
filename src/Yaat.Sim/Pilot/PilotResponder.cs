@@ -732,7 +732,7 @@ public static partial class PilotResponder
             return clause;
         }
 
-        Log.LogWarning("Readback clause for {Command} placed the callsign inside a longer readback: \"{Tts}\"", cmd, clause.Tts);
+        Log.ReadbackClauseForPlacedTheCallsign(cmd, clause.Tts);
         string tts = clause.Tts.Replace(", " + PilotVariant.CallsignPlaceholder, string.Empty, StringComparison.Ordinal);
         return clause with { Tts = tts.Replace(PilotVariant.CallsignPlaceholder, string.Empty, StringComparison.Ordinal).Trim() };
     }
@@ -1731,13 +1731,7 @@ public static partial class PilotResponder
         string final = PhraseologyVerbalizer.RenderSetPattern(built.Variants, captures);
         if (!canonical.Tts.EndsWith(final, StringComparison.Ordinal))
         {
-            Log.LogError(
-                "Readback of {Command} does not end with the canonical \"{Final}\" of its variant set \"{Set}\": \"{Tts}\"; read back canonical",
-                cmd,
-                final,
-                built.Variants.Name,
-                canonical.Tts
-            );
+            Log.ReadbackOfDoesNotEndWith(cmd, final, built.Variants.Name, canonical.Tts);
             return canonical;
         }
 
@@ -2234,6 +2228,24 @@ public static partial class PilotResponder
         string facility = CleanFacilityCallName(facilityCallName, "ground");
         string tail = $"{AtisInfoClause(atisLetter)}, request pushback.";
         return new PilotSpeechText($"{facility}, {place}{tail}", $"{facility}, {spoken} {placeSpoken}{tail}");
+    }
+
+    /// <summary>
+    /// The short re-ask of an unanswered pushback request, in the one form every re-ask uses, naming no ATIS:
+    /// <c>{facility}, still waiting on pushback {place}.</c> (terminal) /
+    /// <c>{facility}, {callsign}, still waiting on pushback {place spoken}.</c> (spoken). The facility, callsign and stand
+    /// clause are formatted as <see cref="BuildPushbackRequest(AircraftState, string, string?, ReadyToTaxiLocation)"/>'s
+    /// first call formats them.
+    /// </summary>
+    internal static PilotSpeechText BuildPushbackReAsk(AircraftState aircraft, string facilityCallName)
+    {
+        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(ReadyToTaxiLocation.ForStandCall(aircraft));
+        string spoken = SpokenOwnCallsign(aircraft);
+        string facility = CleanFacilityCallName(facilityCallName, "ground");
+        return new PilotSpeechText(
+            $"{facility}, still waiting on pushback {place}.",
+            $"{facility}, {spoken}, still waiting on pushback {placeSpoken}."
+        );
     }
 
     /// <summary>
@@ -3667,16 +3679,64 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Pilot transmission when the aircraft has fully exited the active runway after landing.
-    /// Reports the runway just vacated and the taxiway used. Returns terminal + TTS forms
-    /// independently — terminal uses the digit runway designator, TTS uses the spelled form.
+    /// Where the aircraft is after its exit, as the pilot names it, terminal and spoken: "at E" (<paramref name="taxiwaySpoken"/>
+    /// spoken), or, for an exit onto another runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the
+    /// aircraft's layout), "on runway 1L" / "on runway one left". A runway centreline name passed as the place
+    /// (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit instruction used
+    /// (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's first end.
     /// </summary>
+    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken)
+    {
+        if (aircraft.Ground.Layout is not { } layout)
+        {
+            return ($"at {taxiway}", $"at {taxiwaySpoken}");
+        }
+
+        if (layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _))
+        {
+            return RunwayPlace(taxiway);
+        }
+
+        if (GroundEdge.IsRunwayCenterlineName(taxiway))
+        {
+            return RunwayPlace(HeldRunwayEnd(aircraft, taxiway));
+        }
+
+        return ($"at {taxiway}", $"at {taxiwaySpoken}");
+    }
+
+    /// <summary>The pilot's "on runway 1L" / "on runway one left" for a runway designator.</summary>
+    private static (string Terminal, string Spoken) RunwayPlace(string runway) =>
+        ($"on runway {PhraseologyVerbalizer.CompactRunway(runway)}", $"on runway {PhraseologyVerbalizer.SpellRunway(runway)}");
+
+    /// <summary>
+    /// The display end of the runway whose centreline (<paramref name="centreline"/>, <c>RWY01L/19R</c>) the aircraft holds on: the
+    /// one its exit instruction named (<c>EXIT 1L</c>, <see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>), else the
+    /// centreline's first end. Shared by <see cref="ExitPlace"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
+    /// </summary>
+    internal static string HeldRunwayEnd(AircraftState aircraft, string centreline)
+    {
+        string? token = aircraft.Phases?.RequestedExit?.Taxiway;
+        if (
+            (token is not null)
+            && (aircraft.Ground.Layout is { } layout)
+            && layout.TryGetExitRunwayCenterline(token, aircraft.Phases?.AssignedRunway?.Designator, out string? named)
+            && string.Equals(named, centreline, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return RunwayIdentifier.ToDisplayDesignator(token);
+        }
+
+        return RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.Parse(TaxiRouteFormatter.RunwayDesignators(centreline)).End1);
+    }
+
     public static PilotSpeechText BuildClearOfRunwayText(AircraftState aircraft, string runwayId, string taxiway)
     {
         string spoken = SpokenOwnCallsign(aircraft);
         string runwaySpoken = PhraseologyVerbalizer.SpellRunway(runwayId);
-        string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} at {taxiway}.";
-        string tts = $"{spoken}, clear of runway {runwaySpoken} at {taxiway}.";
+        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway, taxiway);
+        string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} {place}.";
+        string tts = $"{spoken}, clear of runway {runwaySpoken} {placeSpoken}.";
         return new PilotSpeechText(terminal, tts);
     }
 
@@ -3697,8 +3757,9 @@ public static partial class PilotResponder
         string clearingCompact = PhraseologyVerbalizer.CompactRunway(clearingRunway);
         string otherSpelled = PhraseologyVerbalizer.SpellRunway(otherRunway);
         string clearingSpelled = PhraseologyVerbalizer.SpellRunway(clearingRunway);
-        string terminal = $"holding short of runway {otherCompact} at {taxiway}, not clear of runway {clearingCompact}.";
-        string tts = $"{spoken}, holding short of runway {otherSpelled} at {taxiway}, not clear of runway {clearingSpelled}.";
+        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway, taxiway);
+        string terminal = $"holding short of runway {otherCompact} {place}, not clear of runway {clearingCompact}.";
+        string tts = $"{spoken}, holding short of runway {otherSpelled} {placeSpoken}, not clear of runway {clearingSpelled}.";
         return new PilotSpeechText(terminal, tts);
     }
 
@@ -3723,8 +3784,11 @@ public static partial class PilotResponder
         string facility = CleanFacilityCallName(facilityCallName, "ground");
         string runwayTerminal = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.CompactRunway(runwayId)}" : "the runway";
         string runwaySpoken = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.SpellRunway(runwayId)}" : "the runway";
-        string at = taxiway is { Length: > 0 } ? $" at {taxiway}" : "";
-        string atSpoken = taxiway is { Length: > 0 } ? $" at {PhraseologyVerbalizer.SpellTaxiway(taxiway)}" : "";
+        (string at, string atSpoken) = taxiway is { Length: > 0 }
+            ? ExitPlace(aircraft, runwayId, taxiway, PhraseologyVerbalizer.SpellTaxiway(taxiway)) is var (place, placeSpoken)
+                ? ($" {place}", $" {placeSpoken}")
+                : ("", "")
+            : ("", "");
         (string destination, string destinationSpoken) = TaxiInDestination(parking);
         return new PilotSpeechText(
             $"{facility}, clear of {runwayTerminal}{at}, taxi to {destination}.",
@@ -3986,9 +4050,114 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildUnableToExit(AircraftState aircraft, string taxiway)
     {
+        if (IsRunwayExit(aircraft, taxiway))
+        {
+            return BuildUnableRunwayExit(aircraft, taxiway);
+        }
+
         string spoken = SpokenOwnCallsign(aircraft);
         return new PilotSpeechText($"unable {taxiway}.", $"{spoken}, unable {PhraseologyVerbalizer.SpellTaxiway(taxiway)}.");
     }
+
+    /// <summary>
+    /// Whether <paramref name="taxiway"/>, an exit instruction's argument, names another runway of the aircraft's airport
+    /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on its layout, against its assigned runway), as
+    /// <see cref="ExitPlace"/> tells one.
+    /// </summary>
+    public static bool IsRunwayExit(AircraftState aircraft, string? taxiway) =>
+        (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, aircraft.Phases?.AssignedRunway?.Designator, out _);
+
+    /// <summary>
+    /// The crew cannot slow in time for an exit onto <paramref name="runway"/>: "Unable runway 1L", spoken "unable runway one left".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExit(AircraftState aircraft, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        return RunwayExitUnable(aircraft, $"Unable runway {display}", $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}");
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/>, a runway the aircraft has already rolled past: "Unable, runway 1R behind", spoken
+    /// "unable, runway one right is behind us".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitBehind(AircraftState aircraft, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable, runway {display} behind",
+            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} is behind us"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/>, a runway that does not cross <paramref name="landingRunway"/> (ahead of touchdown,
+    /// on final): "Unable, runway 10R does not cross runway 28R", spoken "unable, runway one zero right doesn't cross two eight right".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitDoesNotCross(AircraftState aircraft, string runway, string landingRunway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string landing = RunwayIdentifier.ToDisplayDesignator(landingRunway);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable, runway {display} does not cross runway {landing}",
+            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} doesn't cross {PhraseologyVerbalizer.SpellRunway(landing)}"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/> where the aircraft cannot stop with its tail clear of the landing runway and its nose
+    /// short of <paramref name="shortOf"/>: "Unable runway 1L: no room short of 28L", spoken "unable runway one left, not enough room
+    /// short of two eight left".
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitNoRoom(AircraftState aircraft, string runway, string shortOf)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string next = RunwayIdentifier.ToDisplayDesignator(shortOf);
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable runway {display}: no room short of {next}",
+            $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}, not enough room short of {PhraseologyVerbalizer.SpellRunway(next)}"
+        );
+    }
+
+    /// <summary>
+    /// An exit onto <paramref name="runway"/> on <paramref name="side"/>, a side of the landing runway it does not go: "Unable left
+    /// on runway 1L", spoken "unable left on runway one left", the readback's own words refused.
+    /// </summary>
+    public static PilotSpeechText BuildUnableRunwayExitSide(AircraftState aircraft, ExitSide side, string runway)
+    {
+        string display = RunwayIdentifier.ToDisplayDesignator(runway);
+        string sideWord = (side == ExitSide.Left) ? "left" : "right";
+        return RunwayExitUnable(
+            aircraft,
+            $"Unable {sideWord} on runway {display}",
+            $"unable {sideWord} on runway {PhraseologyVerbalizer.SpellRunway(display)}"
+        );
+    }
+
+    /// <summary>
+    /// The refusal of an exit onto <paramref name="runway"/> with no connection of it ahead: behind
+    /// (<see cref="BuildUnableRunwayExitBehind"/>) when the runway meets the landing runway at all, else does not cross
+    /// (<see cref="BuildUnableRunwayExitDoesNotCross"/>); null when <paramref name="runway"/> names no runway, or the aircraft has
+    /// no layout or assigned runway.
+    /// </summary>
+    public static PilotSpeechText? BuildUnableRunwayExitNotAhead(AircraftState aircraft, string runway)
+    {
+        if (!IsRunwayExit(aircraft, runway) || (aircraft.Ground.Layout is not { } layout) || (aircraft.Phases?.AssignedRunway is not { } landing))
+        {
+            return null;
+        }
+
+        return
+            layout.FindRunwayExitFrom(LandingThreshold.Resolve(landing, layout), landing.TrueHeading, landing.Designator, runway, side: null)
+                is not null
+            ? BuildUnableRunwayExitBehind(aircraft, runway)
+            : BuildUnableRunwayExitDoesNotCross(aircraft, runway, landing.Designator);
+    }
+
+    private static PilotSpeechText RunwayExitUnable(AircraftState aircraft, string terminal, string spoken) =>
+        new(terminal, $"{SpokenOwnCallsign(aircraft)}, {spoken}.");
 
     /// <summary>
     /// Pilot report that the exit at <paramref name="taxiway"/> the controller named is not ahead of it on this runway — rolled
@@ -5524,4 +5693,16 @@ public static partial class PilotResponder
 
     [GeneratedRegex(@"(?<=\w)-(?=\w)")]
     private static partial Regex InnerHyphenRegex();
+}
+
+internal static partial class PilotResponderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Readback clause for {Command} placed the callsign inside a longer readback: \"{Tts}\"")]
+    internal static partial void ReadbackClauseForPlacedTheCallsign(this ILogger logger, ParsedCommand command, string tts);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Readback of {Command} does not end with the canonical \"{Final}\" of its variant set \"{Set}\": \"{Tts}\"; read back canonical"
+    )]
+    internal static partial void ReadbackOfDoesNotEndWith(this ILogger logger, ParsedCommand command, string final, string set, string tts);
 }

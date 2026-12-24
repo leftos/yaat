@@ -21,6 +21,9 @@ public class ObserverRulesTests
     private static readonly TrackOwner Nct4Q = TrackOwner.CreateStars("NCT_4Q", "NCT", 4, "Q");
     private static readonly TrackOwner Nct4U = TrackOwner.CreateStars("NCT_4U", "NCT", 4, "U");
 
+    /// <summary>The ZOA fixture's OAK_14_CTR position id — an ERAM center position, which has no STARS TCP.</summary>
+    private const string Oak14PositionId = "01GEAT1S60WNVZ3VQXP7TSQF84";
+
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
 
     public ObserverRulesTests()
@@ -631,6 +634,26 @@ public class ObserverRulesTests
         // Auto-accept withholds the low handoff, but it never takes one for an attended position anyway: the human
         // working 4U has to accept it, so the watchdog still flags it.
         AssertLowHandoffOpensPastTheHorizon(engine, approach, Nct4U);
+    }
+
+    [Fact]
+    public void LowHandoffToCrcAttendedEramCenter_RaisesAnomalyAfterHorizon()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = NctEngine(_zoa);
+        SimScenarioState scenario = engine.Scenario!;
+        engine.Actions.IssueDerived(new RecordedAttendanceChange(scenario.ElapsedSeconds, [Oak14PositionId]));
+        var peer = TrackOwner.CreateEram("OAK_14_CTR", "ZOA", "14");
+        Assert.True(TrackEngine.IsHandoffPeerControlledByCrc(peer, scenario, engine.Attendance, engine.ConsolidationState));
+
+        // The center has no STARS TCP, but a CRC client is signed on to its sector: the withheld low handoff waits on
+        // that controller, so the watchdog flags it.
+        AssertLowHandoffOpensPastTheHorizon(engine, approach, peer);
     }
 
     [Fact]

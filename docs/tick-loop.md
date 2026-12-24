@@ -346,7 +346,7 @@ IStateChangeConsumer.cs        # Where a drained StripChangeSet / TdlsChangeSet 
 ISimulationHost.cs             # IHostSteps + IHostConsumers + Actions.IActionHost; four implementations (BareHost, ReplayHost, yaat-server LiveRoomHost / ReconstructionHost)
 StepTrace.cs                   # Per-second (StepId, subTick) sequence + FNV-1a digest + counts; on by default, allocation-free once warm
 BareHost.cs                    # The Test-run host: every spine slot empty, consumers fire the engine's events; as an IActionHost
-                               # IsPositionAttended is false and every consumer is discarded
+                               # every consumer is discarded
 
 # Simulation/Oracle/ — state-equivalence between run kinds (ADR 0004). Driver: yaat-server TickOracleTests.
 SnapshotTreeDiff.cs            # Parallel JsonNode walk over two StateSnapshotDto captures -> one SnapshotDivergence per differing leaf, at the JSON-pointer path.

@@ -125,7 +125,7 @@ public sealed class TaxiRoute
     /// </summary>
     public string FormatTaxiwaySequence()
     {
-        List<string> taxiways = [.. TaxiwaySequence([]).Select(t => t.Display)];
+        List<string> taxiways = [.. TaxiwaySequence([], null).Select(t => t.Display)];
         if (EndHoldTaxiway(taxiways) is { } hold)
         {
             taxiways.Add($"HS {hold}");
@@ -162,10 +162,12 @@ public sealed class TaxiRoute
     /// walk — composite junction labels (<c>"C - E"</c>) decomposed to the taxiway actually being
     /// followed, ramp edges dropped. A runway taxied along is rewritten to its operator-facing end.
     /// </summary>
-    private List<(string Display, bool IsRunway)> TaxiwaySequence(IReadOnlyCollection<string> clearedRunways)
+    private List<(string Display, bool IsRunway)> TaxiwaySequence(IReadOnlyCollection<string> clearedRunways, string? standingRunway)
     {
         var taxiways = new List<(string, bool)>();
-        foreach (TaxiRouteFormatter.TaxiwayLeg leg in TaxiRouteFormatter.TaxiwayLegs(this))
+        List<TaxiRouteFormatter.TaxiwayLeg> legs = TaxiRouteFormatter.TaxiwayLegs(this);
+        int lead = TaxiRouteFormatter.IsUnsaidStandingRunwayLead(legs, clearedRunways, standingRunway) ? 1 : 0;
+        foreach (TaxiRouteFormatter.TaxiwayLeg leg in legs.Skip(lead))
         {
             taxiways.Add(leg.IsRunway ? (RunwayDisplay(leg.Segment, clearedRunways), true) : (leg.Name, false));
         }
@@ -567,12 +569,39 @@ public sealed class TaxiRoute
         Func<string, bool> includeTaxiway,
         IReadOnlyList<string> issuedBeyondRoute,
         bool withoutDelay
+    ) => ToSummary(new SummaryOptions(turnHints, clearedRunways, includeTaxiway, issuedBeyondRoute, withoutDelay));
+
+    /// <summary>
+    /// What <see cref="ToSummary(SummaryOptions)"/> reads: the parameters of the five-argument summary, and the runway the aircraft
+    /// stands on (<see cref="StandingRunway"/>), whose leading roll the summary leaves out when the clearance does not name it
+    /// (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>).
+    /// </summary>
+    public sealed record SummaryOptions(
+        IReadOnlyDictionary<string, TurnDirection>? TurnHints,
+        IReadOnlyCollection<string> ClearedRunways,
+        Func<string, bool> IncludeTaxiway,
+        IReadOnlyList<string> IssuedBeyondRoute,
+        bool WithoutDelay
     )
     {
+        /// <summary>The runway the aircraft stands on, or null off every runway.</summary>
+        public string? StandingRunway { get; init; }
+    }
+
+    /// <summary>The summary of the five-argument overload, the leading roll along <see cref="SummaryOptions.StandingRunway"/> left out.</summary>
+    public string ToSummary(SummaryOptions options)
+    {
+        (
+            IReadOnlyDictionary<string, TurnDirection>? turnHints,
+            IReadOnlyCollection<string> clearedRunways,
+            Func<string, bool> includeTaxiway,
+            IReadOnlyList<string> issuedBeyondRoute,
+            bool withoutDelay
+        ) = options;
         var parts = new List<string>();
         string? lastShown = null;
         bool droppedSinceLast = false;
-        foreach ((string? twy, bool isRunway) in TaxiwaySequence(clearedRunways))
+        foreach ((string? twy, bool isRunway) in TaxiwaySequence(clearedRunways, options.StandingRunway))
         {
             if (!isRunway && !includeTaxiway(twy))
             {

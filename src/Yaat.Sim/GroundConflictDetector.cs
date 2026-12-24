@@ -7,24 +7,34 @@
 //
 // Pair classification:
 //
-//   • Distant           — beyond search range; skip.
 //   • Stationary        — both aircraft parked / holding; skip.
 //   • Pushback          — at least one pushing back; runs the tug move's outline
-//     sweeps, give-way, the push tie-breaks and the taxier holds for a tow.
+//     sweeps, give-way, the push tie-breaks and the taxier holds for a tow. A
+//     tug move against a routed taxier is judged by the two swept paths
+//     (ResolveSweptTugPair): where they share a zone, the one the priority
+//     order holds stops short of its entry; where they share none, neither is
+//     limited.
 //   • SameEdgeTrailing  — both on same edge, same direction. Trailer slows to
 //     leader's speed (or stops if too close).
 //   • SameEdgeHeadOn    — same edge, opposite direction. Pick a deterministic
-//     holder (aircraft with more route remaining; tie-break by callsign). One
+//     holder by the ground priority order (Priority.cs: runway rank and the
+//     other global keys, then the callsign; the higher callsign holds). One
 //     aircraft proceeds, one holds — avoids the mutual-stop deadlock that the
 //     earlier "both stop" rule produced once two routes resolve to a single
 //     single-lane segment.
 //   • Converging        — routes share an upcoming node from different edges.
-//     Yielder is whichever aircraft is farther from the shared node. Closing
-//     proximity still runs as the physical-overlap safety net (the
-//     wingspan-lateral-clearance bypass handles the merge geometry); head-on
-//     is suppressed for this pair this tick.
+//     Yielder by the ground priority order (Priority.cs): the lead-chain
+//     relation, the physics relation (an aircraft that cannot stop short of
+//     the shared node goes), runway rank and the other global keys, then the
+//     later ETA to the shared node. Closing proximity still runs as the
+//     physical-overlap safety net (the wingspan-lateral-clearance bypass
+//     handles the merge geometry); head-on is suppressed for this pair this
+//     tick.
 //   • Crossing          — close in space, no shared route node, not same-edge.
-//     Resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
+//     A pull leg against a routed taxier with no hold for it, within the
+//     pushback buffer, is judged by the swept paths first, as a push is
+//     (TryResolveSweptPullPair); otherwise, or when that hands the pair back,
+//     resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
 //     runway surface has priority; a yielder keeps its route-based closing
 //     pin even when stopped (no self-pin crawl); if both would stop,
 //     ChooseMutualStopHolder picks the holder, except a taxier held inside the
@@ -244,7 +254,7 @@ public static partial class GroundConflictDetector
     /// The limit reason of the crossing stop curve (<see cref="CrossingStopCurveKts"/>) on a yielder at a converging pair's
     /// shared node, which carries the curve on to the next pass.
     /// </summary>
-    private const string ConvergenceCrossingStopCurveReason = "convergence crossing stop curve";
+    internal const string ConvergenceCrossingStopCurveReason = "convergence crossing stop curve";
 
     /// <summary>
     /// Who gives way to whom across a runway (7110.65 3-1-3; AIM 4-3-21.a): a runway user first, an aircraft still vacating a
@@ -280,7 +290,6 @@ public static partial class GroundConflictDetector
 
     private enum PairKind
     {
-        Distant,
         Stationary,
         Pushback,
         SameEdgeTrailing,
@@ -311,7 +320,7 @@ public static partial class GroundConflictDetector
         _tugFinishShortNotes = null;
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
-        HoldAircraftWaitingOnStands(aircraft);
+        JudgeThenApplyStandWaits(aircraft);
 
         var byCallsign = new Dictionary<string, AircraftState>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftState ac in aircraft)
@@ -632,7 +641,6 @@ public static partial class GroundConflictDetector
         AircraftState? releasedPusher = null;
         switch (pair.Kind)
         {
-            case PairKind.Distant:
             case PairKind.Stationary:
                 break;
 
@@ -667,7 +675,7 @@ public static partial class GroundConflictDetector
                 // room for the wingspan bypass to open — applied symmetrically it pins
                 // BOTH aircraft to zero (a deadlock). When convergence has chosen a
                 // winner and both would stop, hold only the yielder so the winner (the
-                // merge-order leader, nearer the shared node) proceeds — mirroring
+                // aircraft the priority order picks) proceeds — mirroring
                 // ResolveCrossing's one-holds-one-goes. Head-on is skipped: convergence
                 // already made the pair-level decision.
                 ApplyConvergenceClosing(
@@ -685,11 +693,44 @@ public static partial class GroundConflictDetector
             }
 
             case PairKind.Crossing:
-                ResolveCrossing(pair.A.Ac, pair.A.State, pair.B.Ac, pair.B.State, pair.DistFt, layout is not null, diagnosticLog);
+                ResolveCrossingPair(pair, layout, diagnosticLog);
                 break;
         }
 
         return releasedPusher;
+    }
+
+    /// <summary>
+    /// A crossing pair: a pull leg against a routed taxier the swept paths take (<see cref="TryResolveSweptPullPair"/>), else
+    /// <see cref="ResolveCrossing"/>.
+    /// </summary>
+    private static void ResolveCrossingPair(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
+    {
+        if (TryResolveSweptPullPair(pair, diagnosticLog))
+        {
+            return;
+        }
+
+        ResolveCrossing(pair.A.Ac, pair.A.State, pair.B.Ac, pair.B.State, pair.DistFt, layout is not null, diagnosticLog);
+    }
+
+    /// <summary>
+    /// Judges a crossing pair by the two swept paths (<see cref="ResolveSweptTugPair"/>) when one side is a running tug move (a
+    /// pull leg: a push classifies as pushing and never reaches a crossing) and the other a routed taxier
+    /// (<see cref="SweptTugPairOf"/>, either way round), within <see cref="PushbackBufferFt"/> of each other, and the taxier has no
+    /// hold for the tow (<see cref="TaxierHoldFor"/>): the one-way taxier-waits-for-tow rule stays first, as it does for a push
+    /// (<see cref="TryHoldTaxierForPush"/>), and a taxier held inside the tow's floor stays with the crossing rules, both held.
+    /// Returns whether it took the pair; any other pair, and one the swept call hands back (a pose foul), goes to
+    /// <see cref="ResolveCrossing"/>.
+    /// </summary>
+    private static bool TryResolveSweptPullPair(PairView pair, Action<string>? diagnosticLog)
+    {
+        var partyA = new PushbackParty(pair.A.Ac, pair.A.State, pair.A.MoveDir);
+        var partyB = new PushbackParty(pair.B.Ac, pair.B.State, pair.B.MoveDir);
+        return (pair.DistFt <= PushbackBufferFt)
+            && ((SweptTugPairOf(partyA, partyB) ?? SweptTugPairOf(partyB, partyA)) is { } swept)
+            && (TaxierHoldFor(swept.Taxier, swept.Tug, diagnosticLog) is null)
+            && ResolveSweptTugPair(swept, pair.DistFt, CrossingRules, diagnosticLog);
     }
 
     /// <summary>
@@ -1173,7 +1214,8 @@ public static partial class GroundConflictDetector
                 ApplyMinLimit(
                     Lead,
                     leadKts,
-                    new LimitCause("closing on its follower", Follower, distFt, distFt - DefaultStopDistanceFt, StopClosure.None)
+                    new LimitCause("closing on its follower", Follower, distFt, distFt - DefaultStopDistanceFt, StopClosure.None),
+                    EdgeKind.Hard
                 );
                 Lead.Ground.AutoYieldTarget = Follower.Callsign;
                 Lead.Ground.AutoYieldIsFollowing = false;
@@ -1233,44 +1275,67 @@ public static partial class GroundConflictDetector
         }
     }
 
+    /// <summary>
+    /// The pair's kind, in order: both stationary, then either pushing (<see cref="PairKind.Pushback"/>), then a taxiing pair on a
+    /// layout (<see cref="ClassifyTaxiingPair"/>), else <see cref="PairKind.Crossing"/>.
+    /// </summary>
     private static PairKind ClassifyPair(AircraftState a, MovementState stateA, AircraftState b, MovementState stateB, AirportGroundLayout? layout)
     {
-        if (stateA == MovementState.Stationary && stateB == MovementState.Stationary)
+        if ((stateA == MovementState.Stationary) && (stateB == MovementState.Stationary))
         {
             return PairKind.Stationary;
         }
 
-        if (stateA == MovementState.Pushing || stateB == MovementState.Pushing)
+        if ((stateA == MovementState.Pushing) || (stateB == MovementState.Pushing))
         {
             return PairKind.Pushback;
         }
 
-        if (layout is not null && stateA == MovementState.Taxiing && stateB == MovementState.Taxiing)
+        return IsTaxiingPairOnLayout(stateA, stateB, layout) ? ClassifyTaxiingPair(a, b) : PairKind.Crossing;
+    }
+
+    /// <summary>Whether both aircraft are taxiing and there is a layout to judge their routes on.</summary>
+    private static bool IsTaxiingPairOnLayout(MovementState stateA, MovementState stateB, AirportGroundLayout? layout) =>
+        (layout is not null) && (stateA == MovementState.Taxiing) && (stateB == MovementState.Taxiing);
+
+    /// <summary>
+    /// A taxiing pair's kind: on the same edge, trailing or head-on (<see cref="SameEdgeKind"/>); else converging when their
+    /// driven routes share an upcoming node; else <see cref="PairKind.Crossing"/>.
+    /// </summary>
+    private static PairKind ClassifyTaxiingPair(AircraftState a, AircraftState b)
+    {
+        if (SameEdgeKind(a, b) is { } sameEdge)
         {
-            TaxiRouteSegment? segA = FollowingPhase.DrivenRouteOf(a)?.CurrentSegment;
-            TaxiRouteSegment? segB = FollowingPhase.DrivenRouteOf(b)?.CurrentSegment;
-            if (segA is not null && segB is not null)
-            {
-                bool sameEdge =
-                    (segA.FromNodeId == segB.FromNodeId && segA.ToNodeId == segB.ToNodeId)
-                    || (segA.FromNodeId == segB.ToNodeId && segA.ToNodeId == segB.FromNodeId);
-
-                if (sameEdge)
-                {
-                    return segA.ToNodeId == segB.ToNodeId ? PairKind.SameEdgeTrailing : PairKind.SameEdgeHeadOn;
-                }
-            }
-
-            TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
-            TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
-            if (routeA is not null && routeB is not null && FindSharedUpcomingNode(routeA, routeB) is not null)
-            {
-                return PairKind.Converging;
-            }
+            return sameEdge;
         }
 
-        return PairKind.Crossing;
+        TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
+        TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
+        return (routeA is not null) && (routeB is not null) && (FindSharedUpcomingNode(routeA, routeB) is not null)
+            ? PairKind.Converging
+            : PairKind.Crossing;
     }
+
+    /// <summary>
+    /// <see cref="PairKind.SameEdgeTrailing"/> or <see cref="PairKind.SameEdgeHeadOn"/> when both aircraft's current segments lie
+    /// on the same edge (heading to the same node, or to each other's); null when either has no current segment or they differ.
+    /// </summary>
+    private static PairKind? SameEdgeKind(AircraftState a, AircraftState b)
+    {
+        TaxiRouteSegment? segA = FollowingPhase.DrivenRouteOf(a)?.CurrentSegment;
+        TaxiRouteSegment? segB = FollowingPhase.DrivenRouteOf(b)?.CurrentSegment;
+        if ((segA is null) || (segB is null) || !IsSameEdge(segA, segB))
+        {
+            return null;
+        }
+
+        return segA.ToNodeId == segB.ToNodeId ? PairKind.SameEdgeTrailing : PairKind.SameEdgeHeadOn;
+    }
+
+    /// <summary>Whether two segments join the same two nodes, either way round.</summary>
+    private static bool IsSameEdge(TaxiRouteSegment segA, TaxiRouteSegment segB) =>
+        ((segA.FromNodeId == segB.FromNodeId) && (segA.ToNodeId == segB.ToNodeId))
+        || ((segA.FromNodeId == segB.ToNodeId) && (segA.ToNodeId == segB.FromNodeId));
 
     // --- Conflict resolution ---
 
@@ -1314,30 +1379,15 @@ public static partial class GroundConflictDetector
 
         // Pick the holder deterministically so the pair doesn't deadlock. Real
         // ATC would re-route here, but the sim's job is at least to leave one
-        // aircraft able to proceed instead of pinning both indefinitely.
-        // Holder = aircraft with the higher remaining-segment count (more route
-        // left to fly), since it has more reason to wait. Ties broken by callsign.
-        TaxiRoute? routeA = FollowingPhase.DrivenRouteOf(a);
-        TaxiRoute? routeB = FollowingPhase.DrivenRouteOf(b);
-        int remA = routeA is null ? 0 : routeA.Segments.Count - routeA.CurrentSegmentIndex;
-        int remB = routeB is null ? 0 : routeB.Segments.Count - routeB.CurrentSegmentIndex;
+        // aircraft able to proceed instead of pinning both indefinitely. The
+        // ground priority order picks it (SameEdgeHeadOnCall).
+        PriorityCall call = SameEdgeHeadOnCall(a, b);
+        AircraftState holder = call.Holder;
+        AircraftState mover = ReferenceEquals(holder, a) ? b : a;
 
-        AircraftState holder;
-        AircraftState mover;
-        if (remA != remB)
-        {
-            holder = remA > remB ? a : b;
-            mover = remA > remB ? b : a;
-        }
-        else
-        {
-            holder = string.CompareOrdinal(a.Callsign, b.Callsign) >= 0 ? a : b;
-            mover = ReferenceEquals(holder, a) ? b : a;
-        }
+        diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, by={call.Reason}, holder={holder.Callsign}, mover={mover.Callsign}");
 
-        diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, remA={remA}/{remB}, holder={holder.Callsign}, mover={mover.Callsign}");
-
-        ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         // mover gets no limit from this layer; closing-proximity (if it fires
         // next tick when the geometry shifts) is the safety net for actual
         // overlap, but the holder being stopped should resolve the standoff.
@@ -1345,9 +1395,10 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Resolves a Converging pair (routes share an upcoming node from different edges). Slows the
-    /// yielder (the aircraft farther from the shared node) and annotates it with the winner as its
-    /// auto-yield target. Returns the chosen <b>winner</b> (the merge-order leader, nearer the
-    /// shared node) so the caller's closing-proximity safety net can let it proceed instead of
+    /// yielder (the aircraft the ground priority order holds) and annotates it with the winner as
+    /// its auto-yield target. Returns the chosen <b>winner</b> (the aircraft the priority order
+    /// picks: the lead-chain relation, physics, runway rank and the other global keys, then the
+    /// nearer aircraft) so the caller's closing-proximity safety net can let it proceed instead of
     /// pinning both; returns <c>null</c> when no decision was made (no shared node, or the ETA gate
     /// cleared the crossing).
     /// </summary>
@@ -1370,17 +1421,16 @@ public static partial class GroundConflictDetector
         double distBFt = distB * FtPerNm;
         double conflictDistFt = GeoMath.DistanceNm(a.Position, b.Position) * FtPerNm;
 
-        AircraftState yielder = distA > distB ? a : b;
-        AircraftState winner = distA > distB ? b : a;
-        double yielderDistFt = Math.Max(distAFt, distBFt);
-        double winnerDistFt = Math.Min(distAFt, distBFt);
+        AircraftState yielder = ConvergenceHolder(a, distAFt, b, distBFt, sharedNodeId).Holder;
+        AircraftState winner = ReferenceEquals(yielder, a) ? b : a;
+        double yielderDistFt = ReferenceEquals(yielder, a) ? distAFt : distBFt;
+        double winnerDistFt = ReferenceEquals(yielder, a) ? distBFt : distAFt;
 
-        // ETA gate: if the nearer aircraft (winner) will clear the shared node well before the
-        // farther aircraft (yielder) reaches it, there is no real conflict at the node — braking the
-        // yielder only slows it for a crossing that is already clear. Estimate the winner's time to
-        // fully clear the node (it must be genuinely moving for this to be trustworthy) and the
-        // yielder's time to arrive at an unrestricted taxi speed (so a yielder already capped by this
-        // rule does not oscillate).
+        // ETA gate: if the winner will clear the shared node well before the yielder reaches it, there
+        // is no real conflict at the node — braking the yielder only slows it for a crossing that is
+        // already clear. Estimate the winner's time to fully clear the node (it must be genuinely
+        // moving for this to be trustworthy) and the yielder's time to arrive at an unrestricted taxi
+        // speed (so a yielder already capped by this rule does not oscillate).
         if (winner.IndicatedAirspeed > ConvergenceMinWinnerSpeedKts)
         {
             double winnerLengthFt = AircraftLength.ResolveFt(winner.AircraftType);
@@ -1427,7 +1477,12 @@ public static partial class GroundConflictDetector
             );
             if (curveKts is { } crossingKts)
             {
-                ApplyMinLimit(yielder, crossingKts, new LimitCause(ConvergenceCrossingStopCurveReason, winner, conflictDistFt, roomFt, closure));
+                ApplyMinLimit(
+                    yielder,
+                    crossingKts,
+                    new LimitCause(ConvergenceCrossingStopCurveReason, winner, conflictDistFt, roomFt, closure),
+                    EdgeKind.Priority
+                );
             }
 
             return winner;
@@ -1443,7 +1498,8 @@ public static partial class GroundConflictDetector
         ApplyMinLimit(
             yielder,
             limitSpeed,
-            new LimitCause("convergence", winner, conflictDistFt, conflictDistFt - DefaultStopDistanceFt, StopClosure.None)
+            new LimitCause("convergence", winner, conflictDistFt, conflictDistFt - DefaultStopDistanceFt, StopClosure.None),
+            EdgeKind.Priority
         );
         yielder.Ground.AutoYieldTarget = winner.Callsign;
         return winner;
@@ -1515,17 +1571,17 @@ public static partial class GroundConflictDetector
         if (winnerLimit is { Limit: <= 0 } && yielderLimit is { Limit: <= 0 })
         {
             diagnosticLog?.Invoke($"  [Convergence] merge mutual-stop: {yielder.Callsign} holds, {winner.Callsign} proceeds");
-            ApplyMinLimit(yielder, 0, new LimitCause("convergence merge hold", winner, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(yielder, 0, new LimitCause("convergence merge hold", winner, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
             return;
         }
 
         if (winnerLimit is { } rw)
         {
-            ApplyHolderLimit(winner, rw, yielder, distFt);
+            ApplyHolderLimit(winner, rw, yielder, distFt, ClosingEdgeKind(rw.Reason, yielderState));
         }
         if (yielderLimit is { } ry)
         {
-            ApplyHolderLimit(yielder, ry, winner, distFt);
+            ApplyHolderLimit(yielder, ry, winner, distFt, ClosingEdgeKind(ry.Reason, winnerState));
         }
     }
 
@@ -1545,10 +1601,9 @@ public static partial class GroundConflictDetector
     /// whole pair (both orderings are offered, and a pair with two pushers or two movers falls
     /// through to the symmetric calls unchanged). Returns the pusher when that give-way took the pair, since the
     /// give-way then settled the pusher's limit itself (no limit when it lets the push continue); else null.
-    /// A push still waiting on its stand for the other pusher is that pusher's tie-break loser instead
-    /// (<see cref="LetStandWaitYieldToPusher"/>): the pusher goes on while its leg clears the waiting push and is otherwise held
-    /// against it, a parked or held holder, by the outline stop (<see cref="TugMoveLimit"/>, through
-    /// <see cref="ApplyClosingLimit"/>), naming it; the waiting push stays held by its stand wait either way.
+    /// A push still waiting on its stand for the other pusher rests, so the pusher is held against it by
+    /// <see cref="PushbackYieldForTraffic"/> as against any resting aircraft, and warned of one that parked late
+    /// (<see cref="WarnHeldForLateParkedWaiter"/>); the waiting push stays held by its stand wait either way.
     /// </summary>
     private static AircraftState? ResolvePushbackYield(
         AircraftState a,
@@ -1569,20 +1624,14 @@ public static partial class GroundConflictDetector
 
         var partyA = new PushbackParty(a, stateA, dirA);
         var partyB = new PushbackParty(b, stateB, dirB);
-        if (
-            (
-                TryResolveGiveWayToPushback(partyA, partyB, distFt, diagnosticLog)
-                ?? TryResolveGiveWayToPushback(partyB, partyA, distFt, diagnosticLog)
-            ) is
-            { } releasedPusher
-        )
-        {
-            return releasedPusher;
-        }
-
-        if (LetStandWaitYieldToPusher(partyA, partyB, distFt, diagnosticLog))
+        if (TryResolveSweptTugPair(partyA, partyB, distFt, diagnosticLog))
         {
             return null;
+        }
+
+        if (GiveWayToPushbackEitherWay(partyA, partyB, distFt, diagnosticLog) is { } releasedPusher)
+        {
+            return releasedPusher;
         }
 
         if (AreMutuallyYieldingPushers(partyA, partyB))
@@ -1592,47 +1641,234 @@ public static partial class GroundConflictDetector
             diagnosticLog?.Invoke(
                 $"    [Pushback] {loser.Aircraft.Callsign} holds for pushback {goes.Aircraft.Callsign} (mutual yield, {reason}): dist={distFt:F0}ft"
             );
-            ResolvePushbackSide(loser, goes, distFt, diagnosticLog);
+            ResolvePushbackSide(loser, goes, distFt, EdgeKind.Priority, diagnosticLog);
             LetTieBreakWinnerGo(goes, loser, distFt, diagnosticLog);
             return null;
         }
 
-        ResolvePushbackSide(partyA, partyB, distFt, diagnosticLog);
-        ResolvePushbackSide(partyB, partyA, distFt, diagnosticLog);
+        ResolvePushbackSide(partyA, partyB, distFt, EdgeKind.Hard, diagnosticLog);
+        ResolvePushbackSide(partyB, partyA, distFt, EdgeKind.Hard, diagnosticLog);
         return null;
     }
 
-    /// <summary>
-    /// Resolves a pair in which one push has not moved off its stand yet and waits on it for the other, a pusher: the waiting
-    /// push is that pusher's tie-break loser, held by its stand wait, and the pusher continues or brakes as the tie-break
-    /// winner (<see cref="LetTieBreakWinnerGo"/>). Returns whether it handled the pair.
-    /// </summary>
-    private static bool LetStandWaitYieldToPusher(PushbackParty partyA, PushbackParty partyB, double distFt, Action<string>? diagnosticLog)
-    {
-        foreach ((PushbackParty waiting, PushbackParty goes) in new[] { (partyA, partyB), (partyB, partyA) })
-        {
-            if (
-                (goes.State == MovementState.Pushing)
-                && StandPresence.PushWaitsOnStand(waiting.Aircraft)
-                && waiting.Aircraft.Ground.TowWaitsFor.Contains(goes.Aircraft.Callsign)
-            )
-            {
-                diagnosticLog?.Invoke(
-                    $"    [Pushback] {waiting.Aircraft.Callsign} waits on its stand for pushback {goes.Aircraft.Callsign}, which goes"
-                );
-                double? heldKts = LetTieBreakWinnerGo(goes, waiting, distFt, diagnosticLog);
-                if (heldKts is { } limitKts)
-                {
-                    ShowTugMoveYield(goes.Aircraft, waiting.Aircraft, limitKts);
-                    NoteTugOutlineStop(goes.Aircraft, waiting.Aircraft, limitKts);
-                    WarnHeldForLateParked(goes.Aircraft, waiting.Aircraft, limitKts);
-                }
+    /// <summary>The give-way to a pushback (<see cref="TryResolveGiveWayToPushback"/>) with either aircraft as the pusher, or null.</summary>
+    private static AircraftState? GiveWayToPushbackEitherWay(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
+        TryResolveGiveWayToPushback(a, b, distFt, diagnosticLog) ?? TryResolveGiveWayToPushback(b, a, distFt, diagnosticLog);
 
-                return true;
-            }
+    /// <summary>The reason a tug move stopped short of a zone it shares with a routed taxier gives (<see cref="HoldTugShortOfZone"/>).</summary>
+    private const string PushZoneHoldReason = "pushback zone hold";
+
+    /// <summary>
+    /// The reason a taxier held for a push gives: the zone hold short of a tug move's swept path (<see cref="HoldTaxierShortOfZone"/>)
+    /// and the give-way to a pushback (<see cref="TryResolveGiveWayToPushback"/>).
+    /// </summary>
+    private const string GiveWayToPushbackReason = "give way to pushback";
+
+    /// <summary>
+    /// A tug move and a routed taxier, the pair <see cref="ResolveSweptTugPair"/> judges by their swept paths: the towed
+    /// aircraft and its running tug move, the taxier, its taxi phase and the route it taxies.
+    /// </summary>
+    private readonly record struct SweptTugPair(
+        AircraftState Tug,
+        PushbackPhase TugMove,
+        AircraftState Taxier,
+        TaxiingPhase TaxiPhase,
+        TaxiRoute Route
+    );
+
+    /// <summary>
+    /// Judges a pushback pair by the two swept paths when one side is a running tug move and the other a taxier on a route
+    /// (<see cref="SweptTugPairOf"/>, either way round); returns whether it took the pair. Any other pushback pair (a mover with
+    /// no route, a follower, a runway crosser, a live-traffic shadow, two tows, an aircraft at rest) is left to the pushback rules.
+    /// A pull leg against a routed taxier reaches the same call from the crossing pairs (<see cref="TryResolveSweptPullPair"/>).
+    /// </summary>
+    private static bool TryResolveSweptTugPair(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
+        ((SweptTugPairOf(a, b) ?? SweptTugPairOf(b, a)) is { } pair) && ResolveSweptTugPair(pair, distFt, PushbackRules, diagnosticLog);
+
+    /// <summary>
+    /// The pair as a tug move and a routed taxier: <paramref name="tug"/> in a running tug move (<see cref="RunningTugMove"/>, a
+    /// push or a pull, moving or in its reversal dwell), and <paramref name="taxier"/> on no tow by its phase
+    /// (<see cref="IsOnATow"/>, whatever its movement state), not at rest (<see cref="Rests(AircraftState)"/>), no live-traffic
+    /// shadow, and taxiing a route (<see cref="TaxierRouteOf"/>). Null otherwise.
+    /// </summary>
+    private static SweptTugPair? SweptTugPairOf(PushbackParty tug, PushbackParty taxier)
+    {
+        if (
+            (RunningTugMove(tug.Aircraft) is not { } tugMove)
+            || IsOnATow(taxier.Aircraft)
+            || taxier.Aircraft.IsShadow
+            || Rests(taxier.Aircraft)
+            || (TaxierRouteOf(taxier.Aircraft) is not { } taxi)
+        )
+        {
+            return null;
         }
 
-        return false;
+        return new SweptTugPair(tug.Aircraft, tugMove, taxier.Aircraft, taxi.Phase, taxi.Route);
+    }
+
+    /// <summary>
+    /// The tug move <paramref name="ac"/> is running: its active <see cref="PushbackPhase"/>, a push or a pull, moving or in its
+    /// reversal dwell, while it does not rest (<see cref="Rests(AircraftState)"/>: a tow the controller holds at rest mid-leg is a
+    /// passable obstacle, not a running move). Null otherwise.
+    /// </summary>
+    private static PushbackPhase? RunningTugMove(AircraftState ac) =>
+        ((ac.Phases?.CurrentPhase is PushbackPhase { Status: PhaseStatus.Active } tugMove) && !Rests(ac)) ? tugMove : null;
+
+    /// <summary>
+    /// Whether <paramref name="ac"/> is on a tow by its phase: a tug move (<see cref="PushbackPhase"/>) or a cleared tow braking to
+    /// rest (<see cref="TugReleasePhase"/>), so two tows never make a swept tug pair.
+    /// </summary>
+    private static bool IsOnATow(AircraftState ac) => ac.Phases?.CurrentPhase is PushbackPhase or TugReleasePhase;
+
+    /// <summary>
+    /// Push or pull against a routed taxier: the tug move's remaining run
+    /// (<see cref="TugMoveRemainingSweep"/>) and the taxier's path ahead (<see cref="TaxierTurnAboutSweep"/>, which is its plain
+    /// path ahead when it is not turning about) are crossed (<see cref="GroundOutlineSweep.PathCrossPath"/>). With no shared zone
+    /// neither is limited, so a push goes on past traffic whose path never meets its own and a taxier already past the push's swept
+    /// area keeps going. With one, the holder (<see cref="SweptHolder"/>: a side whose live pose is already in the zone goes,
+    /// else <see cref="TugMoverHolder"/> decides) stops at its last clear sample before the zone
+    /// (<see cref="PathCrossZone.LastClearAFt"/>, <see cref="PathCrossZone.LastClearBFt"/>), outside it, on a priority edge; the
+    /// other is not limited by this pair. Decided again every pass, so the holder resumes once the paths no longer meet. A zone that
+    /// begins at both live poses (its entry 0 ft along both paths) is a pose foul, a hard edge rather than a crossing of paths: the pair
+    /// is handed back (false) to the caller's rules, <paramref name="handBackTo"/> (the pushback rules for a push,
+    /// <see cref="PushbackRules"/>; <see cref="ResolveCrossing"/> for a pull, <see cref="CrossingRules"/>), which judge it as
+    /// before; otherwise returns true.
+    /// </summary>
+    private static bool ResolveSweptTugPair(SweptTugPair pair, double distFt, string handBackTo, Action<string>? diagnosticLog)
+    {
+        RemainingSweep tugSweep = TugMoveRemainingSweep(pair.Tug, pair.TugMove);
+        RemainingSweep taxiSweep = TaxierTurnAboutSweep(pair.Taxier, pair.TaxiPhase, pair.Route);
+        PathCrossZone? zone = GroundOutlineSweep.PathCrossPath(
+            new PathCrossSide(
+                tugSweep,
+                GroundOutlineSize.Of(AircraftFootprint.FromType(pair.Tug.AircraftType), towedNoseFirst: tugSweep.TowedNoseFirst)
+            ),
+            new PathCrossSide(taxiSweep, GroundOutlineSize.Of(AircraftFootprint.FromType(pair.Taxier.AircraftType), towedNoseFirst: false))
+        );
+        if (zone is not { } shared)
+        {
+            diagnosticLog?.Invoke($"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: swept paths share no zone, no limit");
+            return true;
+        }
+
+        if ((shared.EntryAFt <= 0.0) && (shared.EntryBFt <= 0.0))
+        {
+            diagnosticLog?.Invoke(
+                $"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: zone entry 0.0ft/0.0ft along, both live poses are in the zone, "
+                    + $"left to {handBackTo}"
+            );
+            return false;
+        }
+
+        (AircraftState holder, string reason) = SweptHolder(pair, shared);
+        bool tugHolds = ReferenceEquals(holder, pair.Tug);
+
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: zone entry {shared.EntryAFt:F1}ft/{shared.EntryBFt:F1}ft along, "
+                + $"last clear {shared.LastClearAFt:F1}ft/{shared.LastClearBFt:F1}ft, {holder.Callsign} holds ({reason})"
+        );
+        if (tugHolds)
+        {
+            HoldTugShortOfZone(pair, shared.LastClearAFt, distFt, diagnosticLog);
+        }
+        else
+        {
+            HoldTaxierShortOfZone(pair, shared.LastClearBFt, distFt, diagnosticLog);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The holder of a swept pair whose zone begins at no more than one live pose, and why: when exactly one side's zone entry is
+    /// 0 ft (its live pose already in the zone, the goer passing through), that side goes and the other holds, whatever the keys
+    /// say, so a hold that began on facts that lapse while the goer is in the zone (a vacating rank, a speed above the stationary
+    /// threshold) never flips onto the side already in the zone; with neither in it, <see cref="TugMoverHolder"/> decides, each
+    /// side judged over its last clear distance, where its hold would stop it.
+    /// </summary>
+    private static (AircraftState Holder, string Reason) SweptHolder(SweptTugPair pair, PathCrossZone shared)
+    {
+        if (shared.EntryAFt <= 0.0)
+        {
+            return (pair.Taxier, OtherInTheZoneReason);
+        }
+
+        return (shared.EntryBFt <= 0.0)
+            ? (pair.Tug, OtherInTheZoneReason)
+            : TugMoverHolder(pair.Tug, shared.LastClearAFt, pair.Taxier, shared.LastClearBFt);
+    }
+
+    /// <summary>What a swept push pair's pose foul is handed back to (<see cref="ResolveSweptTugPair"/>): the pushback rules.</summary>
+    private const string PushbackRules = "the pushback rules";
+
+    /// <summary>What a swept pull pair's pose foul is handed back to (<see cref="ResolveSweptTugPair"/>): <see cref="ResolveCrossing"/>.</summary>
+    private const string CrossingRules = "the crossing rules";
+
+    /// <summary>The reason a swept pair's holder gives when the other side's live pose is already in the zone (<see cref="SweptHolder"/>).</summary>
+    private const string OtherInTheZoneReason = "the other is in the zone";
+
+    /// <summary>
+    /// Stops the pair's tug at its last clear sample before the zone it shares with the taxier, <paramref name="lastClearFt"/> along
+    /// its remaining run, as <see cref="TugMoveLimit"/> stops it short of a parked aircraft: no limit further out than
+    /// <see cref="TugMoveStopMarginFt"/>, else the towbar braking curve (<see cref="TugMoveBrakingLimitKts"/>), floored at the towbar
+    /// rate (<see cref="TowbarBrakingFloorKts"/>) while that sample is still ahead, and a stop once it stands on it. A stop vetoes
+    /// the finish short (<see cref="NoteTugTrafficStop"/>).
+    /// </summary>
+    private static void HoldTugShortOfZone(SweptTugPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    {
+        AircraftState tug = pair.Tug;
+        double marginFt = TugMoveStopMarginFt(tug);
+        if (lastClearFt > marginFt)
+        {
+            diagnosticLog?.Invoke($"    [PushSweep] {tug.Callsign}: last clear {lastClearFt:F1}ft along > margin({marginFt:F1}ft), no limit");
+            return;
+        }
+
+        double curveKts = TugMoveBrakingLimitKts(tug, lastClearFt);
+        double limitKts = lastClearFt > 0.0 ? Math.Max(curveKts, TowbarBrakingFloorKts(tug)) : curveKts;
+        ApplyMinLimit(tug, limitKts, new LimitCause(PushZoneHoldReason, pair.Taxier, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+        NoteTugTrafficStop(tug, limitKts);
+        ShowZoneYield(tug, pair.Taxier, limitKts, pair.TugMove.CommandedGearSpeedKts(tug));
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {tug.Callsign}: {PushZoneHoldReason} for {pair.Taxier.Callsign}, stop at {lastClearFt:F1}ft along, "
+                + $"limit={limitKts:F2}kt"
+        );
+    }
+
+    /// <summary>
+    /// Stops the pair's taxier at its last clear sample before the zone it shares with the tug, <paramref name="lastClearFt"/> along
+    /// its path, on the stop curve at its taxi brake rate, as the taxier's hold for a tow is (<see cref="ComputeTaxierHold"/>).
+    /// </summary>
+    private static void HoldTaxierShortOfZone(SweptTugPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    {
+        AircraftState taxier = pair.Taxier;
+        double limitKts = StopCurveKts(taxier.GroundSpeed, StopClosure.None, TaxierDecelRate(taxier), lastClearFt);
+        var cause = new LimitCause(GiveWayToPushbackReason, pair.Tug, distFt, lastClearFt, StopClosure.None);
+        ApplyMinLimit(taxier, limitKts, cause, EdgeKind.Priority);
+        double appliedKts = FlooredLimitKts(taxier, limitKts, cause.RoomFt, cause.Closure);
+        ShowZoneYield(taxier, pair.Tug, appliedKts, taxier.GroundSpeed);
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {taxier.Callsign}: {GiveWayToPushbackReason} {pair.Tug.Callsign}, stop at {lastClearFt:F1}ft along, "
+                + $"limit={appliedKts:F2}kt"
+        );
+    }
+
+    /// <summary>
+    /// Names <paramref name="other"/> as <paramref name="holder"/>'s yield target (not following) when the zone hold, applied as
+    /// <paramref name="limitKts"/>, binds it: no stricter limit holds it already (the limit is at or below its
+    /// <see cref="AircraftGroundOps.SpeedLimit"/>), and the hold stops it or is below <paramref name="speedKts"/>, the speed it is
+    /// going (a taxier's ground speed, a tug move's commanded gear speed, <see cref="PushbackPhase.CommandedGearSpeedKts"/>).
+    /// </summary>
+    private static void ShowZoneYield(AircraftState holder, AircraftState other, double limitKts, double speedKts)
+    {
+        if ((limitKts > (holder.Ground.SpeedLimit ?? double.MaxValue)) || ((limitKts > 0.0) && (limitKts >= speedKts)))
+        {
+            return;
+        }
+
+        holder.Ground.AutoYieldTarget = other.Callsign;
+        holder.Ground.AutoYieldIsFollowing = false;
     }
 
     /// <summary>
@@ -1670,6 +1906,23 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
+    /// Warns of a late-parked waiter (<see cref="WarnHeldForLateParked"/>) when <paramref name="pushing"/> is pushing and
+    /// <paramref name="other"/> is a push waiting on its stand for it (<see cref="StandPresence.PushWaitsOnStand"/>,
+    /// <see cref="AircraftGroundOps.TowWaitsFor"/>); does nothing otherwise.
+    /// </summary>
+    private static void WarnHeldForLateParkedWaiter(PushbackParty pushing, AircraftState other, double limitKts)
+    {
+        if (
+            (pushing.State == MovementState.Pushing)
+            && StandPresence.PushWaitsOnStand(other)
+            && other.Ground.TowWaitsFor.Contains(pushing.Aircraft.Callsign)
+        )
+        {
+            WarnHeldForLateParked(pushing.Aircraft, other, limitKts);
+        }
+    }
+
+    /// <summary>
     /// True when two pushers would each take <see cref="PushbackYieldForTraffic"/>'s hard stop for the other: both
     /// are pushing, neither is a parked or held obstacle, and neither has the lateral room to pass the other along its
     /// own push direction. Resolved independently, both would stop and neither would move again.
@@ -1688,7 +1941,7 @@ public static partial class GroundConflictDetector
     /// The tie-break winner's side of a mutually yielding pusher pair: it takes no pushback yield for the pusher holding
     /// for it, but — the pair kind being exclusive, so nothing else stops it — it does not push through that pusher either.
     /// It continues when the rest of its push leg clears the holder laterally (<see cref="PushLegClearanceFt"/>). Otherwise a
-    /// parked or held holder, a push waiting on its stand among them, holds it by the outline stop (<see cref="TugMoveLimit"/>,
+    /// parked or held holder holds it by the outline stop (<see cref="TugMoveLimit"/>,
     /// through <see cref="ApplyClosingLimit"/>), and any other holder brakes it to the stop ring as a stationary aircraft would,
     /// the same treatment <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for. A holder that parked at its stand after the
     /// winner's tow was accepted (<see cref="IsLateParked"/>) is judged by the outline floor alone, as the planner judges a
@@ -1755,28 +2008,29 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Picks which of two mutually yielding pushers (<see cref="AreMutuallyYieldingPushers"/>) keeps going; the other
-    /// holds for it. Lexicographic on exact keys (<see cref="PushRank.Order"/>), so the order is total: of any two pushers
-    /// exactly one holds, and two pushers never each wait for the other:
+    /// holds for it. The relations first (<see cref="PushRank.Relations"/>), then the ground priority order
+    /// (<see cref="PushbackPairCall"/>), so the order is total: of any two pushers exactly one holds, and two pushers never
+    /// each wait for the other:
     /// <list type="number">
     /// <item>A live-traffic shadow is never the one held: the simulated aircraft is (the rule
     /// <see cref="ChooseMutualStopHolder"/> follows).</item>
     /// <item>When the rest of exactly one side's push leg clears the other laterally (<see cref="PushLegClearanceFt"/> over
     /// <see cref="RequiredLateralClearanceFt"/>), that side goes: it can finish its push past the holder, where the other,
     /// its leg running into the holder, could only brake to the stop ring and hold both.</item>
-    /// <item>A committed push off a stand (<see cref="PushbackPhase.HasRampPriority"/>) beats one still on its stand.</item>
-    /// <item>A push off a stand beats a tow from a non-stand origin.</item>
-    /// <item>The one that has moved further from where its move began goes, compared exactly.</item>
+    /// <item>Then the global keys of the order: runway rank; a committed push off a stand
+    /// (<see cref="PushbackPhase.HasRampPriority"/>) beats one still on its stand; a push off a stand beats a tow from a
+    /// non-stand origin; the one that has moved further from where its move began goes, compared exactly.</item>
     /// <item>The lower callsign goes (<see cref="ChooseMutualStopHolder"/>'s convention: the higher callsign holds).</item>
     /// </list>
     /// Stateless: recomputed on every pass from the phases' recorded starts, so a snapshot restore reproduces it. The
     /// winner still yields to third aircraft in their own pairs. 7110.65 §3-7-2 NOTE 2 leaves the nonmovement area to
     /// the pilots and the ramp operator, so this models the ramp convention rather than an ATC instruction.
     /// </summary>
-    private static (AircraftState Winner, string Reason) ChoosePushbackPairWinner(AircraftState a, AircraftState b)
+    internal static (AircraftState Winner, string Reason) ChoosePushbackPairWinner(AircraftState a, AircraftState b)
     {
         var rankA = PushRank.Of(a, b);
         var rankB = PushRank.Of(b, a);
-        foreach ((string reason, Func<PushRank, PushRank, int> compare) in PushRank.Order)
+        foreach ((string reason, Func<PushRank, PushRank, int> compare) in PushRank.Relations)
         {
             int order = compare(rankA, rankB);
             if (order != 0)
@@ -1785,29 +2039,24 @@ public static partial class GroundConflictDetector
             }
         }
 
-        return (a, "identical keys");
+        PriorityCall call = PushbackPairCall(a, b);
+        return (ReferenceEquals(call.Holder, a) ? b : a, call.Reason);
     }
 
     /// <summary>
-    /// The keys <see cref="ChoosePushbackPairWinner"/> orders a pusher by against the other pusher of its pair: its
-    /// callsign, whether it is a live-traffic shadow, whether the rest of its push leg clears the other, whether its push
-    /// off a stand is committed, whether the tow started on a stand at all, and how far (ft) it has moved from where its
-    /// current move began.
+    /// The relations <see cref="ChoosePushbackPairWinner"/> checks a pusher by against the other pusher of its pair before the
+    /// ground priority order: whether it is a live-traffic shadow and whether the rest of its push leg clears the other.
     /// </summary>
-    private readonly record struct PushRank(string Callsign, bool IsShadow, bool LegClears, bool Committed, bool OffStand, double MovedFt)
+    private readonly record struct PushRank(bool IsShadow, bool LegClears)
     {
         /// <summary>
-        /// The keys in the order they decide, each with the reason the log gives; a positive comparison means the first
+        /// The relations in the order they decide, each with the reason the log gives; a positive comparison means the first
         /// pusher goes.
         /// </summary>
-        public static readonly (string Reason, Func<PushRank, PushRank, int> Compare)[] Order =
+        public static readonly (string Reason, Func<PushRank, PushRank, int> Compare)[] Relations =
         [
             ("shadow", (x, y) => x.IsShadow.CompareTo(y.IsShadow)),
             ("push leg clears", (x, y) => x.LegClears.CompareTo(y.LegClears)),
-            ("committed push", (x, y) => x.Committed.CompareTo(y.Committed)),
-            ("push off a stand", (x, y) => x.OffStand.CompareTo(y.OffStand)),
-            ("moved further", (x, y) => x.MovedFt.CompareTo(y.MovedFt)),
-            ("lower callsign", (x, y) => string.CompareOrdinal(y.Callsign, x.Callsign)),
         ];
 
         public static PushRank Of(AircraftState aircraft, AircraftState other)
@@ -1816,14 +2065,7 @@ public static partial class GroundConflictDetector
                 (PushLegClearanceFt(aircraft, other) is { } legFt)
                 && (RequiredLateralClearanceFt(aircraft, other) is { } requiredFt)
                 && (legFt > requiredFt);
-            if (aircraft.Phases?.CurrentPhase is not PushbackPhase phase)
-            {
-                return new PushRank(aircraft.Callsign, aircraft.IsShadow, legClears, Committed: false, OffStand: false, MovedFt: 0.0);
-            }
-
-            double movedFt = GeoMath.DistanceNm(phase.StartPose(aircraft).Position, aircraft.Position) * FtPerNm;
-            bool offStand = phase.StartsAtStand || phase.ContinuesStandPushOff;
-            return new PushRank(aircraft.Callsign, aircraft.IsShadow, legClears, phase.HasRampPriority(aircraft), offStand, movedFt);
+            return new PushRank(aircraft.IsShadow, legClears);
         }
     }
 
@@ -1839,7 +2081,7 @@ public static partial class GroundConflictDetector
     /// <list type="bullet">
     /// <item>An aircraft on the runway surface or in <see cref="CrossingRunwayPhase"/> is never held for a
     /// ramp push — it has to clear the runway it is on, into the ramp if that is where it is going
-    /// (AIM 4-3-21.b).</item>
+    /// (AIM 4-3-21.b), whatever lies in its path (<see cref="PusherOutranksMover"/>).</item>
     /// <item>A live-traffic shadow cannot be held at all (nothing of ours drives it), so the pusher keeps its
     /// hard stop — the same rule <see cref="ChooseMutualStopHolder"/> follows.</item>
     /// <item>Only the committed push off a stand has priority (<see cref="PushbackPhase.HasRampPriority"/>):
@@ -1864,12 +2106,7 @@ public static partial class GroundConflictDetector
             return false;
         }
 
-        if ((RankOf(mover.Aircraft) != RunwayRank.Rest) || (mover.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase))
-        {
-            return false;
-        }
-
-        if ((pusher.Aircraft.Phases?.CurrentPhase as PushbackPhase)?.HasRampPriority(pusher.Aircraft) != true)
+        if (!PusherOutranksMover(pusher.Aircraft, mover.Aircraft))
         {
             return false;
         }
@@ -1917,7 +2154,12 @@ public static partial class GroundConflictDetector
         }
 
         diagnosticLog?.Invoke($"    [Pushback] {mover.Aircraft.Callsign} gives way to pushback {pusher.Aircraft.Callsign}: dist={distFt:F0}ft");
-        ApplyMinLimit(mover.Aircraft, 0, new LimitCause("give way to pushback", pusher.Aircraft, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(
+            mover.Aircraft,
+            0,
+            new LimitCause(GiveWayToPushbackReason, pusher.Aircraft, distFt, RoomFt: null, StopClosure.None),
+            EdgeKind.Priority
+        );
         mover.Aircraft.Ground.AutoYieldTarget = pusher.Aircraft.Callsign;
         mover.Aircraft.Ground.AutoYieldIsFollowing = false;
 
@@ -1974,9 +2216,16 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// One aircraft's obligation within a pushback pair: a pusher yields to
     /// <paramref name="other"/> (<see cref="PushbackYieldForTraffic"/>), any other mover trails it,
-    /// and a stationary aircraft owes nothing.
+    /// and a stationary aircraft owes nothing. A pusher's stop for traffic is an edge of <paramref name="yieldKind"/>: a
+    /// priority edge for the loser of a mutually yielding pusher pair, whose holder an order chose, else a hard one.
     /// </summary>
-    private static void ResolvePushbackSide(PushbackParty subject, PushbackParty other, double distFt, Action<string>? diagnosticLog)
+    private static void ResolvePushbackSide(
+        PushbackParty subject,
+        PushbackParty other,
+        double distFt,
+        EdgeKind yieldKind,
+        Action<string>? diagnosticLog
+    )
     {
         if (subject.Direction is not { } dir)
         {
@@ -1985,7 +2234,7 @@ public static partial class GroundConflictDetector
 
         if (subject.State == MovementState.Pushing)
         {
-            PushbackYieldForTraffic(subject.Aircraft, dir, other, distFt, diagnosticLog);
+            PushbackYieldForTraffic(subject, other, distFt, yieldKind, diagnosticLog);
             return;
         }
 
@@ -2016,7 +2265,7 @@ public static partial class GroundConflictDetector
     /// cannot clear laterally: two tugs in adjacent alley lanes pass wingtip-to-wingtip and must not
     /// freeze each other (SFO ATCT SOP 3-5.c.i uses spots 5A/5B — and 6A/6B — simultaneously for
     /// aircraft smaller than a B757). A pusher aimed at the other's fuselage still stops. The lateral
-    /// room is measured along <paramref name="pushDir"/>, not the nose: a pusher moves tail-first, so
+    /// room is measured along the push direction (<paramref name="pushing"/>'s), not the nose: a pusher moves tail-first, so
     /// its heading points the opposite way.</para>
     ///
     /// <para>The lateral test is re-evaluated on every detector pass rather than latched, so a mover
@@ -2038,13 +2287,20 @@ public static partial class GroundConflictDetector
     /// (<c>Skw3078FixComparisonCapture</c>), not a switch for pushback geometry.</para>
     /// </summary>
     private static void PushbackYieldForTraffic(
-        AircraftState pusher,
-        double pushDir,
+        PushbackParty pushing,
         PushbackParty other,
         double distFt,
+        EdgeKind yieldKind,
         Action<string>? diagnosticLog
     )
     {
+        if (pushing.Direction is not { } pushDir)
+        {
+            return;
+        }
+
+        AircraftState pusher = pushing.Aircraft;
+
         // A taxier holding for this push is never yielded to: the push goes on and the taxier waits (one-way wait).
         if (TaxierHoldsForTow(other.Aircraft, pusher))
         {
@@ -2055,9 +2311,15 @@ public static partial class GroundConflictDetector
         {
             if (ComputeClosingLimit(pusher, pushDir, other.Aircraft, other.State, distFt, diagnosticLog) is { } closing)
             {
-                ApplyMinLimit(pusher, closing.Limit, new LimitCause(closing.Reason, other.Aircraft, distFt, closing.RoomFt, closing.Closure));
+                ApplyMinLimit(
+                    pusher,
+                    closing.Limit,
+                    new LimitCause(closing.Reason, other.Aircraft, distFt, closing.RoomFt, closing.Closure),
+                    ClosingEdgeKind(closing.Reason, other.State)
+                );
                 ShowTugMoveYield(pusher, other.Aircraft, closing.Limit);
                 NoteTugOutlineStop(pusher, other.Aircraft, closing.Limit);
+                WarnHeldForLateParkedWaiter(pushing, other.Aircraft, closing.Limit);
             }
 
             return;
@@ -2065,7 +2327,7 @@ public static partial class GroundConflictDetector
 
         if (!HasWingspanLateralClearance(pusher, pushDir, other.Aircraft))
         {
-            ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None), yieldKind);
             NoteTugTrafficStop(pusher, 0);
             pusher.Ground.AutoYieldTarget = other.Aircraft.Callsign;
             pusher.Ground.AutoYieldIsFollowing = false;
@@ -2091,11 +2353,11 @@ public static partial class GroundConflictDetector
     {
         if ((dirA is { } moveDirA) && (ComputeClosingLimit(a, moveDirA, b, stateB, distFt, diagnosticLog) is { } limitA))
         {
-            ApplyHolderLimit(a, limitA, b, distFt);
+            ApplyHolderLimit(a, limitA, b, distFt, ClosingEdgeKind(limitA.Reason, stateB));
         }
         if ((dirB is { } moveDirB) && (ComputeClosingLimit(b, moveDirB, a, stateA, distFt, diagnosticLog) is { } limitB))
         {
-            ApplyHolderLimit(b, limitB, a, distFt);
+            ApplyHolderLimit(b, limitB, a, distFt, ClosingEdgeKind(limitB.Reason, stateA));
         }
         if (!skipHeadOn && dirA is not null && dirB is not null && a.GroundSpeed > 0 && b.GroundSpeed > 0)
         {
@@ -2579,7 +2841,7 @@ public static partial class GroundConflictDetector
             $"    [Closing] {mover.Callsign}→{obstacle.Callsign}: tug move fouls {failAlongFt:F1}ft along ≤ margin({marginFt:F1}ft) → "
                 + $"curve={curveKts:F2}kt, limit={limitKts:F2}kt"
         );
-        return (limitKts, "outline stop", null, StopClosure.None);
+        return (limitKts, OutlineStopReason, null, StopClosure.None);
     }
 
     /// <summary>
@@ -2799,18 +3061,20 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Caps <paramref name="mover"/> at a closing limit <paramref name="obstacle"/> imposes, naming the obstacle as the
-    /// mover's yield target first when it is the parked or held aircraft holding it (<see cref="ShowParkedHolderYield"/>).
+    /// mover's yield target first when it is the parked or held aircraft holding it (<see cref="ShowParkedHolderYield"/>). The
+    /// stop is an edge of <paramref name="kind"/> (<see cref="ClosingEdgeKind"/> for a closing result).
     /// </summary>
     private static void ApplyHolderLimit(
         AircraftState mover,
         (double Limit, string Reason, double? RoomFt, StopClosure Closure) result,
         AircraftState obstacle,
-        double distFt
+        double distFt,
+        EdgeKind kind
     )
     {
         ShowParkedHolderYield(mover, obstacle, result.Limit);
         NoteTaxierPastTowHold(mover, obstacle, result.Limit);
-        ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
+        ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure), kind);
     }
 
     /// <summary>
@@ -2903,7 +3167,12 @@ public static partial class GroundConflictDetector
     {
         if (ComputeClosingLimit(mover, moveDir, obstacle, obstacleState, distFt, diagnosticLog) is { } result)
         {
-            ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
+            ApplyMinLimit(
+                mover,
+                result.Limit,
+                new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure),
+                ClosingEdgeKind(result.Reason, obstacleState)
+            );
             return result.Limit;
         }
 
@@ -2972,19 +3241,19 @@ public static partial class GroundConflictDetector
             AircraftState holder = ChooseMutualStopHolder(a, closeDirA!.Value, b, closeDirB!.Value);
             AircraftState mover = ReferenceEquals(holder, a) ? b : a;
             diagnosticLog?.Invoke($"  [Crossing] mutual stop: {holder.Callsign} holds, {mover.Callsign} proceeds");
-            ApplyMinLimit(holder, 0, new LimitCause("crossing hold", mover, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(holder, 0, new LimitCause("crossing hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         }
         else
         {
             if (limitForA is { } resultA)
             {
                 diagnosticLog?.Invoke($"  [Crossing] one-sided: {a.Callsign} limited {resultA.Limit:F1} ({resultA.Reason}) for {b.Callsign}");
-                ApplyHolderLimit(a, resultA, b, distFt);
+                ApplyHolderLimit(a, resultA, b, distFt, ClosingEdgeKind(resultA.Reason, stateB));
             }
             if (limitForB is { } resultB)
             {
                 diagnosticLog?.Invoke($"  [Crossing] one-sided: {b.Callsign} limited {resultB.Limit:F1} ({resultB.Reason}) for {a.Callsign}");
-                ApplyHolderLimit(b, resultB, a, distFt);
+                ApplyHolderLimit(b, resultB, a, distFt, ClosingEdgeKind(resultB.Reason, stateA));
             }
         }
 
@@ -3082,7 +3351,7 @@ public static partial class GroundConflictDetector
                 $"  [Crossing] {priority.Ac.Callsign} {(onRunway ? "on runway" : "vacating runway")} → {yielder.Ac.Callsign} yields"
             );
             string reason = onRunway ? "yield to runway aircraft" : "yield to aircraft vacating the runway";
-            ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         }
 
         return true;
@@ -3100,17 +3369,8 @@ public static partial class GroundConflictDetector
     /// Every other aircraft passing a held vacating one takes the normal closing check: it passes when clear, brakes to the stop
     /// ring, or stops at its own bar.
     /// </summary>
-    private static bool RuleOneBinds(CrossingSide priority, CrossingSide yielder, double distFt)
-    {
-        if (priority.Rank != RunwayRank.Vacating)
-        {
-            return true;
-        }
-
-        return (priority.Dir is { } moving)
-            ? (!LiesInPath(priority.Ac, moving, yielder.Ac, distFt) && (_crossingStopCurveCarried?.Contains(priority.Ac) != true))
-            : LiesInPath(priority.Ac, priority.Ac.TrueHeading.Degrees, yielder.Ac, distFt);
-    }
+    private static bool RuleOneBinds(CrossingSide priority, CrossingSide yielder, double distFt) =>
+        (priority.Rank != RunwayRank.Vacating) || VacaterKeepsPriority(priority.Ac, priority.Dir, yielder.Ac, distFt);
 
     private static void ResolveHeadOn(AircraftState a, double dirA, AircraftState b, double dirB, double distFt, bool arbitrate)
     {
@@ -3147,14 +3407,14 @@ public static partial class GroundConflictDetector
             // other proceed (ChooseMutualStopHolder).
             AircraftState holder = ChooseMutualStopHolder(a, dirA, b, dirB);
             AircraftState mover = ReferenceEquals(holder, a) ? b : a;
-            ApplyMinLimit(holder, 0, new LimitCause("head-on hold", mover, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(holder, 0, new LimitCause("head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
             return;
         }
 
         // No ground graph to confirm diverging routes (e.g. off-graph): treat as a genuine collision
         // course and stop both.
-        ApplyMinLimit(a, 0, new LimitCause("head-on", b, distFt, RoomFt: null, StopClosure.None));
-        ApplyMinLimit(b, 0, new LimitCause("head-on", a, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(a, 0, new LimitCause("head-on", b, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
+        ApplyMinLimit(b, 0, new LimitCause("head-on", a, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
     }
 
     // --- Helpers ---
@@ -3318,7 +3578,7 @@ public static partial class GroundConflictDetector
         (double stopDist, double trailDist) = GetSeparation(leader, trailer);
         if (distFt <= stopDist)
         {
-            ApplyMinLimit(trailer, 0, new LimitCause("trail stop", leader, distFt, RoomFt: null, StopClosure.None));
+            ApplyMinLimit(trailer, 0, new LimitCause("trail stop", leader, distFt, RoomFt: null, StopClosure.None), EdgeKind.Trail);
             return;
         }
 
@@ -3328,14 +3588,14 @@ public static partial class GroundConflictDetector
             StopClosure closure = ClosureOf(leader, trailer);
             if (CrossingStopCurveKts(trailer, closure, roomFt) is { } curveKts)
             {
-                ApplyMinLimit(trailer, curveKts, new LimitCause(CrossingStopCurveReason, leader, distFt, roomFt, closure));
+                ApplyMinLimit(trailer, curveKts, new LimitCause(CrossingStopCurveReason, leader, distFt, roomFt, closure), EdgeKind.Trail);
                 return;
             }
         }
 
         if ((distFt <= trailDist) && !IsCrossingRunway(trailer))
         {
-            ApplyMinLimit(trailer, leader.GroundSpeed, new LimitCause("trail match", leader, distFt, roomFt, StopClosure.None));
+            ApplyMinLimit(trailer, leader.GroundSpeed, new LimitCause("trail match", leader, distFt, roomFt, StopClosure.None), EdgeKind.Trail);
         }
     }
 
@@ -3593,9 +3853,10 @@ public static partial class GroundConflictDetector
     /// pairs resolved so far this pass set. A non-zero limit is first floored (<see cref="FlooredLimitKts"/>) when its producer
     /// knows the room (<see cref="LimitCause.RoomFt"/>) left before the pair's stop ring; a stop (zero) stays instant. A crossing
     /// stop curve carries on to the next pass with the travel it counted (<see cref="CarryCrossingStopCurve"/>), and its floor
-    /// chooses its rate with the closure the curve counted (<see cref="LimitCause.Closure"/>).
+    /// chooses its rate with the closure the curve counted (<see cref="LimitCause.Closure"/>). A stop is noted in the pass's
+    /// wait-for graph as an edge of <paramref name="kind"/> (<see cref="NoteWaitEdge"/>).
     /// </summary>
-    private static void ApplyMinLimit(AircraftState aircraft, double maxSpeed, LimitCause cause)
+    private static void ApplyMinLimit(AircraftState aircraft, double maxSpeed, LimitCause cause, EdgeKind kind)
     {
         if (aircraft.IsShadow)
         {
@@ -3608,7 +3869,7 @@ public static partial class GroundConflictDetector
             CarryCrossingStopCurve(aircraft, maxSpeed, cause.Closure);
         }
 
-        NoteWaitEdge(aircraft, maxSpeed, cause.Other);
+        NoteWaitEdge(aircraft, maxSpeed, cause.Other, kind);
         double? existing = aircraft.Ground.SpeedLimit;
         if (existing is { } ex)
         {
@@ -3759,12 +4020,15 @@ public static partial class GroundConflictDetector
     /// go first (auto FOLLOW/BEHIND, 7110.65 3-7-2.a). It is the aircraft that must stop for the one in front of it, which
     /// includes a <c>FOLLOWG</c> follower with an aircraft nearly on its nose: the taxi clearance never relieves a pilot of
     /// collision avoidance (AIM 4-3-18.b).</item>
-    /// <item>Otherwise, with exactly one of the pair in <see cref="FollowingPhase"/>, the follower keeps its place in its chain
-    /// and the other aircraft holds.</item>
-    /// <item>Otherwise the aircraft with the other on its right holds, the other keeping clear of it (ICAO Annex 2 3.2.2.7.1: when
-    /// two aircraft converge, the one that has the other on its right gives way). A near head-on pair — closing directions within
-    /// <see cref="HeadOnTieBreakDeg"/> of reciprocal — keeps the callsign order, since ICAO's head-on rule ("each shall stop") names
-    /// no single holder.</item>
+    /// <item>Otherwise the ground priority order (<see cref="PriorityHolder"/>): between a <c>FOLLOWG</c> follower and the aircraft
+    /// it follows, the follower holds (the lead-chain relation, above every key); then runway rank (<see cref="RunwayRankHolder"/>),
+    /// then, with exactly one of the pair in <see cref="FollowingPhase"/>, the follower keeps its place in its chain and the other
+    /// aircraft holds.</item>
+    /// <item>Otherwise the aircraft reaching the point where the two closing tracks meet later by ETA holds
+    /// (<see cref="MutualStopParties"/>), and with equal ETAs the aircraft with the other on its right holds, the other keeping clear
+    /// of it (ICAO Annex 2 3.2.2.7.1: when two aircraft converge, the one that has the other on its right gives way). A near head-on
+    /// pair — closing directions within <see cref="HeadOnTieBreakDeg"/> of reciprocal — keeps the callsign order, since ICAO's
+    /// head-on rule ("each shall stop") names no single holder.</item>
     /// </list>
     /// <paramref name="dirA"/>/<paramref name="dirB"/> are the movement (closing) directions the caller already resolved.
     /// Deterministic; no oscillation.
@@ -3785,36 +4049,10 @@ public static partial class GroundConflictDetector
             return offNoseA < offNoseB ? a : b;
         }
 
-        // One follower and one aircraft that is not following: the follower keeps its place in its chain and the other holds.
-        bool aFollowing = IsFollowing(a);
-        bool bFollowing = IsFollowing(b);
-        if (aFollowing != bFollowing)
-        {
-            return aFollowing ? b : a;
-        }
-
-        return RightHandHolder(a, dirA, b, dirB);
-    }
-
-    /// <summary>
-    /// Rule 4 of <see cref="ChooseMutualStopHolder"/>: the aircraft with the other on its right holds (ICAO Annex 2 3.2.2.7.1),
-    /// while a pair closing within <see cref="HeadOnTieBreakDeg"/> of reciprocal keeps the callsign order.
-    /// </summary>
-    private static AircraftState RightHandHolder(AircraftState a, double dirA, AircraftState b, double dirB)
-    {
-        if (HeadingDifference(dirA, dirB) >= (180.0 - HeadOnTieBreakDeg))
-        {
-            return CallsignHolder(a, b);
-        }
-
-        bool aSeesBOnItsRight = OnItsRight(a, dirA, b);
-        bool bSeesAOnItsRight = OnItsRight(b, dirB, a);
-        if (aSeesBOnItsRight == bSeesAOnItsRight)
-        {
-            return CallsignHolder(a, b);
-        }
-
-        return aSeesBOnItsRight ? a : b;
+        // Below the relations, the ground priority order: the global keys (runway rank, the follower keeping its place, ...),
+        // then nearer where the two tracks meet by ETA, the right-hand rule and the callsign.
+        (PriorityParty partyA, PriorityParty partyB) = MutualStopParties(a, dirA, b, dirB);
+        return PriorityHolder(partyA, partyB, PriorityRules.MutualStop).Holder;
     }
 
     /// <summary>Whether <paramref name="other"/> lies to the right of <paramref name="self"/> along its closing direction, rather

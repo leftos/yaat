@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
@@ -238,17 +239,20 @@ public static partial class TrackEngine
         ac.Eram.IsCoastTrack || ac.Eram.IsCoverageCoasting || !(ac.Eram.IsVisibleOnEramCoverage ?? DisconnectCoastRules.IsVisibleOnEram(ac, navDb));
 
     /// <summary>
-    /// True when a CRC client works the handoff's receiving position <paramref name="peer"/>: its TCP is attended, or has
-    /// consolidated under an attended position. Auto-accept leaves such a handoff for that controller to take. A peer whose
-    /// TCP the scenario cannot resolve counts as unattended. Shared by the auto-accept timer and the controller-AI handoff
-    /// watchdog so they cannot drift.
+    /// True when a CRC client works the handoff's receiving position <paramref name="peer"/>: an ERAM center whose
+    /// sector is signed on, or a position whose TCP is attended or has consolidated under an attended position.
+    /// Auto-accept leaves such a handoff for that controller to take. A peer that is neither an attended ERAM sector
+    /// nor resolvable to an attended TCP counts as unattended. Shared by the auto-accept timer and the controller-AI
+    /// handoff watchdog so they cannot drift.
     /// </summary>
     public static bool IsHandoffPeerControlledByCrc(
         TrackOwner peer,
         SimScenarioState scenario,
         Attendance attendance,
         ConsolidationState consolidation
-    ) => TrackResolver.FindTcpForOwner(peer, scenario) is { } tcp && attendance.IsTcpControlledByCrc(tcp, scenario, consolidation);
+    ) =>
+        (TrackResolver.FindTcpForOwner(peer, scenario) is { } tcp && attendance.IsTcpControlledByCrc(tcp, scenario, consolidation))
+        || attendance.IsEramOwnerAttended(peer);
 
     /// <summary>
     /// Whether <paramref name="position"/> is one the student works: the room's student position when that resolved,
@@ -920,27 +924,30 @@ public static partial class TrackEngine
         ac.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
         if (plan.IsPlain)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[Handoff] {Callsign}: Owner={OwnerCallsign} (type={OwnerType}, fac={OwnerFac}, {OwnerSubset}{OwnerSector}) → "
-                        + "Peer={PeerCallsign} (type={PeerType}, fac={PeerFac}, {PeerSubset}{PeerSector})",
-                    ac.Callsign,
-                    owner.Callsign,
-                    owner.OwnerType,
-                    owner.FacilityId,
-                    owner.Subset,
-                    owner.SectorId,
-                    plan.Peer.Callsign,
-                    plan.Peer.OwnerType,
-                    plan.Peer.FacilityId,
-                    plan.Peer.Subset,
-                    plan.Peer.SectorId
-                );
-            }
+            LogPlainHandoff(ac.Callsign, owner, plan.Peer);
         }
 
         return new CommandResult(true, plan.Message);
+    }
+
+    private static void LogPlainHandoff(string callsign, TrackOwner owner, TrackOwner peer)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.HandoffOwnerTypeFacPeerType(
+                callsign,
+                owner.Callsign,
+                owner.OwnerType,
+                owner.FacilityId ?? "(null)",
+                owner.Subset?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                owner.SectorId ?? "(null)",
+                peer.Callsign,
+                peer.OwnerType,
+                peer.FacilityId ?? "(null)",
+                peer.Subset?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                peer.SectorId ?? "(null)"
+            );
+        }
     }
 
     /// <summary>
@@ -1441,4 +1448,27 @@ public enum SaidVerb
     Terminate,
     Suspend,
     Unsuspend,
+}
+
+internal static partial class TrackEngineLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[Handoff] {Callsign}: Owner={OwnerCallsign} (type={OwnerType}, fac={OwnerFac}, {OwnerSubset}{OwnerSector}) → "
+            + "Peer={PeerCallsign} (type={PeerType}, fac={PeerFac}, {PeerSubset}{PeerSector})"
+    )]
+    internal static partial void HandoffOwnerTypeFacPeerType(
+        this ILogger logger,
+        string callsign,
+        string ownerCallsign,
+        TrackOwnerType ownerType,
+        string ownerFac,
+        string ownerSubset,
+        string ownerSector,
+        string peerCallsign,
+        TrackOwnerType peerType,
+        string peerFac,
+        string peerSubset,
+        string peerSector
+    );
 }

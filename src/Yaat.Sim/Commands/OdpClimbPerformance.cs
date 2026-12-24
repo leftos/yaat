@@ -70,17 +70,7 @@ internal static class OdpClimbPerformance
         }
 
         double? predicted = OdpClimbPredictor.AltitudeAtCrossing(legs, start, type, AircraftCategorization.Categorize(type));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign} ODP: {Type} predicted at {Predicted:F0} ft at {Fix}, crossed at or above {Crossing}",
-                request.Callsign,
-                type,
-                predicted,
-                leg.FixName,
-                crossing
-            );
-        }
+        Log.ODPPredictedAtFtAtCrossed(request.Callsign, type, predicted, leg.FixName, crossing);
 
         return ((predicted is { } at) && (at < crossing)) ? Unable(leg.FixName ?? "", crossing, place) : null;
     }
@@ -179,18 +169,8 @@ internal static class OdpClimbPerformance
         return null;
     }
 
-    private static void LogNoiseAbatement(OdpRequest request, OdpClimbGradient gradient)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign} ODP: {FtPerNm} ft/NM to {To} is for noise abatement, not judged",
-                request.Callsign,
-                gradient.FtPerNm,
-                gradient.ToFt
-            );
-        }
-    }
+    private static void LogNoiseAbatement(OdpRequest request, OdpClimbGradient gradient) =>
+        Log.OdpClimbGradientVerdictFor(request.Callsign, gradient.FtPerNm, gradient.ToFt);
 
     /// <summary>The procedure legs of a heading climb path, the runway's magnetic heading taken at the DER.</summary>
     internal static List<ProcedureLeg> ClimbLegs(OdpPath climb, OdpPredictionStart start, string airport)
@@ -213,8 +193,7 @@ internal static class OdpClimbPerformance
         bool? meets = MeetsGradient(samples, start.DerElevationFt, gradient);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign} ODP: {Type} {Verdict} {FtPerNm} ft/NM to {To}",
+            Log.OdpClimbGradientVerdict(
                 request.Callsign,
                 type,
                 (meets is null) ? "not predictable against" : ((meets == true) ? "meets" : "falls below"),
@@ -270,4 +249,26 @@ internal static class OdpClimbPerformance
         double runwayMagnetic = new TrueHeading(start.RunwayTrueDeg).ToMagnetic(start.DeclinationDeg).Degrees;
         return OdpRouteResolver.ProcedureLegsFor(flown, runwayMagnetic, airport, OdpTurnRules.OpenTurn(clause, path, odp.Turn));
     }
+}
+
+internal static partial class OdpClimbPerformanceLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign} ODP: {Type} predicted at {Predicted:F0} ft at {Fix}, crossed at or above {Crossing}"
+    )]
+    internal static partial void ODPPredictedAtFtAtCrossed(
+        this ILogger logger,
+        string callsign,
+        string type,
+        double? predicted,
+        string? fix,
+        int crossing
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: {FtPerNm} ft/NM to {To} is for noise abatement, not judged")]
+    internal static partial void OdpClimbGradientVerdictFor(this ILogger logger, string callsign, int ftPerNm, int to);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: {Type} {Verdict} {FtPerNm} ft/NM to {To}")]
+    internal static partial void OdpClimbGradientVerdict(this ILogger logger, string callsign, string type, string verdict, int ftPerNm, int to);
 }

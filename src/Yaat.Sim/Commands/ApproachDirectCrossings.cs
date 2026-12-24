@@ -343,15 +343,7 @@ internal static class ApproachDirectCrossings
         }
 
         aircraft.Targets.AssignedAltitude = null;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ApproachDirectCrossings] {Callsign}: assigned {Assigned} cleared by a crossing floor {Floor}",
-                aircraft.Callsign,
-                assigned,
-                floor
-            );
-        }
+        Log.ApproachDirectCrossingsAssignedClearedByACrossing(aircraft.Callsign, assigned, floor);
     }
 
     /// <summary>A crossing speed written on the fix flown to is flown now, and the look-ahead reads the speeds written ahead.</summary>
@@ -438,17 +430,33 @@ internal static class ApproachDirectCrossings
 
     private static void LogStamp(AircraftState aircraft, string fixName, CifpAltitudeRestriction altitude, int? speedKts)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ApproachDirectCrossings] {Callsign}: crossing {Fix} {Type} {Altitude}/{Lower} (speed {Speed}) written on the chain",
-                aircraft.Callsign,
-                fixName,
-                altitude.Type,
-                altitude.Altitude1Ft,
-                altitude.Altitude2Ft,
-                speedKts
-            );
-        }
+        Log.ApproachDirectCrossingsCrossingSpeedWrittenOnThe(
+            aircraft.Callsign,
+            fixName,
+            altitude.Type,
+            altitude.Altitude1Ft,
+            altitude.Altitude2Ft,
+            speedKts
+        );
     }
+}
+
+internal static partial class ApproachDirectCrossingsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[ApproachDirectCrossings] {Callsign}: assigned {Assigned} cleared by a crossing floor {Floor}")]
+    internal static partial void ApproachDirectCrossingsAssignedClearedByACrossing(this ILogger logger, string callsign, double assigned, int floor);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachDirectCrossings] {Callsign}: crossing {Fix} {Type} {Altitude}/{Lower} (speed {Speed}) written on the chain"
+    )]
+    internal static partial void ApproachDirectCrossingsCrossingSpeedWrittenOnThe(
+        this ILogger logger,
+        string callsign,
+        string fix,
+        CifpAltitudeRestrictionType type,
+        int altitude,
+        int? lower,
+        int? speed
+    );
 }

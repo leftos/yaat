@@ -23,6 +23,12 @@ public class TrackAutomationStepTests
     private static readonly TrackOwner Nct4U = TrackOwner.CreateStars("NCT_4U", "NCT", 4, "U");
     private static readonly TrackOwner Zoa14 = TrackOwner.CreateEram("OAK_14_CTR", "ZOA", "14");
 
+    /// <summary>The ZOA fixture's OAK_14_CTR position id — an ERAM center position, which has no STARS TCP.</summary>
+    private const string Oak14PositionId = "01GEAT1S60WNVZ3VQXP7TSQF84";
+
+    /// <summary>The ZOA fixture's OAK_44_CTR position id — a different ERAM sector in the same facility.</summary>
+    private const string Oak44PositionId = "01GEDY9GFPYGVME1Y21ZGZYFG5";
+
     /// <summary>NCT's Area A TCP — a code other STARS facilities also use for their own M sector.</summary>
     private static readonly TrackOwner Nct1M = TrackOwner.CreateStars("SJC_M_APP", "NCT", 1, "M");
 
@@ -103,6 +109,10 @@ public class TrackAutomationStepTests
         engine.World.AddAircraft(aircraft);
         return aircraft;
     }
+
+    /// <summary>Replaces the engine's attended positions with <paramref name="positionIds"/> through the recorded path.</summary>
+    private static void AttendPositions(SimulationEngine engine, params string[] positionIds) =>
+        engine.Actions.IssueDerived(new RecordedAttendanceChange(engine.Scenario!.ElapsedSeconds, positionIds));
 
     /// <summary>Makes <paramref name="student"/> the room's student, resolving its TCP code from the ZOA fixture.</summary>
     private static void StudentWorks(SimScenarioState scenario, TrackOwner student, string tcpCode)
@@ -232,6 +242,50 @@ public class TrackAutomationStepTests
 
         Assert.NotNull(aircraft.Track.HandoffPeer);
         Assert.True(aircraft.Track.Owner!.MatchesPosition(Student));
+    }
+
+    [Fact]
+    public void PendingHandoffToAnAttendedEramCenterIsLeftForTheHuman()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(5);
+        AttendPositions(engine, Oak14PositionId);
+        Assert.True(TrackEngine.IsHandoffPeerControlledByCrc(Zoa14, scenario, engine.Attendance, engine.ConsolidationState));
+        AircraftState aircraft = AirborneOwned(engine, Student, 5000);
+        aircraft.Track.HandoffPeer = Zoa14;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.NotNull(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Student));
+    }
+
+    [Fact]
+    public void PendingHandoffToAnUnattendedEramCenterAutoAcceptsAfterTheDelay()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.AutoAcceptDelay = TimeSpan.FromSeconds(5);
+        AttendPositions(engine, Oak44PositionId);
+        Assert.False(TrackEngine.IsHandoffPeerControlledByCrc(Zoa14, scenario, engine.Attendance, engine.ConsolidationState));
+        AircraftState aircraft = AirborneOwned(engine, Student, 5000);
+        aircraft.Track.HandoffPeer = Zoa14;
+        aircraft.Track.HandoffInitiatedAt = scenario.ElapsedSeconds;
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Null(aircraft.Track.HandoffPeer);
+        Assert.True(aircraft.Track.Owner!.MatchesPosition(Zoa14));
     }
 
     [Fact]

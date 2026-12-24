@@ -53,6 +53,10 @@ An aircraft using the runway along its axis (a back-taxi, or a route along it), 
 
 A `HoldingInPositionPhase` runs on no runway of its own (YAAT also uses it as a generic ground-idle hold), so it counts on either its departure or its assigned runway (`PhaseList.RunsOn`) and a pavement test decides: the one in `ClassifyByPhase`, and in `RunwaySafetyAdvisor`'s designator overload the cleared runway's pavement when the designator resolves, else the pavement of whichever of its own runways matches.
 
+An exit onto another runway (`EXIT 1L` off 28R) is the exception in `ClassifyByPhase`: a `RunwayExitPhase` or `HoldingAfterExitPhase` whose exit name is a runway is `OnSurface` on that runway while any part of the aircraft is over its pavement, holding there included (`RunwayOccupancy.IsOnExitRunway`).
+
+The simulated tower's crossing-runway check (`SimulatedTowerRunwayGuard`) does not count that occupancy, so a 28L departure is not held for a lander holding on 1L short of 28L, while a lander rolling out on 1L itself still holds it. A caller that asks with no runway is unaffected.
+
 ## Touch-and-go, stop-and-go and low approach (`ClassifyByPhase`)
 
 7110.65 3-8-2 makes a touch-and-go an arrival until touchdown and a departure after, and a stop-and-go an arrival until its complete stop and a departure after. `ClassifyByPhase` flips both at liftoff as a simplification; its consumers judge the ground interval before it by 3-10-3.a.2 (`SameRunwaySeparation.IsOptionCountedAsDeparting`, `IsOptionOnTheGround`).
@@ -78,7 +82,9 @@ Consumers: `RunwaySafetyAdvisor` warns a takeoff behind an option on the ground 
 
 ## The marking is a painted segment (YAAT-1214)
 
-"The marking" in the rule below is not a line parallel to the centreline. `RunwayHoldBars.DepthPastMarkingFt` models the paint as a segment through the bar node, square to the bar's own taxiway axis there (`TaxiwayAxisBearingDeg`, straight edges only), half the taxiway width proxy (`HoldShortStandoff.TaxiwayWidthProxyFt`) each side of the node. Each part of the aircraft is judged by where the real main gear (`aircraft.Position`) is, not the body as a whole:
+"The marking" in the rule below is not a line parallel to the centreline. `RunwayHoldBars.DepthPastMarkingFt` models the paint as a segment through the bar node, square to the bar's own taxiway axis there (`TaxiwayAxisBearingDeg`, straight edges only), half the taxiway width proxy (`HoldShortStandoff.TaxiwayWidthProxyFt`) each side of the node. A runway-edge bar (`GroundNode.EdgeOfRunway`) is instead square to the centreline of the runway it is painted on, half that runway's width each side.
+
+Each part of the aircraft is judged by where the real main gear (`aircraft.Position`) is, not the body as a whole:
 
 - **Gear on the stub** (within half the taxiway width of the stub's axis and, along it, between the near runway edge on the bar's side of the centreline and the stub cut): every part, wingtips included, is judged against the painted line extended along the taxiway axis, with a safety floor: any part within the runway half-width plus `LateralSlackFt` of the centreline fouls. The stub cut is the first node back where a straight edge of another taxiway joins, less that taxiway's half-width proxy (`RunwayHoldBars.StubCutFt`); fillet arcs never set it, and with no straight joiner it is the end of the bar taxiway's chain.
 - **Gear off the stub** (an aircraft on a parallel taxiway whose wing overhangs the stub, or past its cut): every part is judged against the standoff line parallel to the centreline, `min(S, the bar's distance from the centreline)` (`BesideLineFt`). A correctly held aircraft at an angled bar is clear (OAK 28L B: wingtip about 283 ft from the centreline), while a part 30 ft toward the runway from the bar fouls.

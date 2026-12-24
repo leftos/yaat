@@ -310,6 +310,9 @@ A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, nam
 **Crossing release**:
 The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway; an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead (`RunwayCrossingGate`, docs/runway-fouling.md).
 
+**Edge kind**:
+What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
+
 **Fillet report**:
 What one fillet pass did at each corner (built, chord-degraded or skipped, with the reason and the radii) and how it matched each corner fillet override (matched, orphaned when no corner fits, ambiguous when several do) and what effect it had (an override effect); returned on `FilletStatistics.Report`, never stored on the layout (docs/ground/fillet-generator.md, "The fillet report").
 
@@ -331,6 +334,9 @@ _Avoid_: handoff (that is the radar track transfer)
 One 1 ft arc of a tug move's fixed path (`TugKinematics.GridStepFt`), flown alike by the planner and the runtime; a sub-tick can end part-way along it (`TugGridStep`), and a move completes only at its end (docs/ground/pushback.md).
 _Avoid_: step (a member of the spine)
 
+**Ground priority order**:
+The one order that decides who holds and who goes between two ground aircraft: relations, then global keys, then pair-local keys, then the callsign (`GroundConflictDetector.PriorityHolder`, docs/conflict-and-visual-detection.md).
+
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
 _Avoid_: check-in (a check-in is the call on a frequency change), initial contact (an airborne check-in still follows a release request)
@@ -344,6 +350,9 @@ An aircraft that parks at a stand inside a waiting push's path after the push wa
 
 **Override effect**:
 What a matched corner fillet override did to the layout, one per override in the fillet report (`FilletOverrideEffect`): `Applied` (the edits shaped the corner), `NotReachable` (the junction has fewer than two edges, is a runway centerline projection, or is one the pass does not fillet and the override does not force) or `Rejected` (a force or pin was refused and the pass planned again without it).
+
+**Path cross**:
+The first zone two aircraft's remaining paths share, where their outlines come under the pair's floor, as entry and exit along each path (`GroundOutlineSweep.PathCrossPath`), with each side's last clear sample before it, where a hold stops.
 
 **Pinned tangent**:
 A corner fillet override's `tangentFt`: the two distances, one per arm, from the corner's apex at which the arc's tangent points are fixed, so the arc's radius is the one the pins allow; refused, and the override `Rejected`, when the geometry cannot honour them (docs/ground/fillet-generator.md, "The pinned-tangent pass").
@@ -401,6 +410,9 @@ _Avoid_: bridge (the start bridge is the short hop-limited search tried first), 
 
 **Ramp edge**:
 Where a parking area's ramp begins on an arrival's route: the end of the route's last movement-area segment. An `@GATE` taxi to a full parking area holds at the first ramp-lane node from there whose tail clears every movement-area centreline by the wingtip floor, never deeper (`GroundCommandHandler.CutAtAreaRampEdge`, docs/architecture.md Task Index).
+
+**Ramp side**:
+The side of the landing runway an arrival's own parking or class puts it on; a bare `EXIT {runway}` turns that way where the runway goes there (`ArrivalExitSide.Resolve`, docs/landing-and-runway-exit.md).
 
 **Ramp-confined route**:
 The route of a plain TAXI naming only a gate or spot, issued inside the ramp: ramp taxilanes, at most one cut across the apron and one implied one-way lane, no other movement-area taxiway; with none the TAXI is refused and TAXIAUTO suggested (`RampLaneReposition.TryPlanRampConfinedRoute`, docs/ground/pathfinder.md).
@@ -537,6 +549,9 @@ A takeoff or landing the solo evaluator's runway tracker detects and judges: a d
 **Re-aim past the bend**:
 A turn about's reversal aimed, with no jog, at a node on the leg out of the bend at its aim node, instead of turning about to that node, when the bend runs back against the reversal by more than 90° and the cut keeps the main gear within the type's TDG half-width of the two taxiways' centrelines (`GroundNavigator.ReAimPastTheBend`, docs/ground/navigator.md). Never past a bar.
 
+**Remaining sweep**:
+The swept path an aircraft has left to travel, built per kind by the adapters in `GroundConflictDetector.Sweeps.cs` (a `RemainingSweep`).
+
 **Set-back chord** (of a straight-over leg):
 The leg's straight diagonal between a point set back on each taxiway's line, taken when the lines are near-parallel (under 45°) or meet behind the first bar or past the second; the set-back is the smallest that brings the larger corner down to 45° (`StraightOverKind.Chord`, docs/ground/pathfinder.md).
 
@@ -606,6 +621,9 @@ An aircraft taking off, landing, rolling out, lined up on the pavement, or cross
 **Runway user (ASDE-X)**:
 The one rule every ASDE-X alert kind and every *Hold bar* reads (`AsdexRunwayUsers`, docs/crc-display-state.md): an aircraft tracking along the runway that is either an arrival inside 6,000 ft of the threshold along the extended centreline (within 1,000 ft laterally, below 1,500 ft above field), or over the footprint at its rolling speed or more (60 kt for an arrival, 50 kt for anything else), on the ground or below 200 ft above the runway. Lined-up and stopped aircraft are not users. Not the ground-conflict *Runway user* above.
 
+**Runway-edge holding position**:
+A holding position painted on one runway short of another that crosses it (`GroundNode.EdgeOfRunway` names the runway it is painted on, `RunwayId` the one it protects); a taxi along the first holds there.
+
 **Short bar**:
 A runway hold-short node nearer the centreline than the runway's holding distance, a dead-end fallback where the taxiway ends or merges before reaching it (`GroundNode.IsShortBar` true, set by `RunwayCrossingDetector.MarkShortBars`); the runway's hold line is the node at S or D (docs/ground/hold-short-placement.md). A route that passes the holding distance without a bar keeps the short bar.
 
@@ -650,6 +668,10 @@ What `RunwayExitPhase` does with an aircraft stopped on the runway with no exit 
 
 **Pushback hold**:
 A scenario-scripted deferred command that would end an active pushback, or that the pushback would reject once one is held, waits until the pushback phase ends (`SimulationEngine.ProcessDeferredDispatches`, docs/ground/pushback.md).
+
+**Pushback zone hold**:
+A conflict-detector stop of a running push or pull short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
+_Avoid_: pushback hold (that defers a scripted command)
 
 **Taxi edge trail**:
 The straight taxi edges a ground aircraft has driven, oldest first, kept to about 3,000 ft and sampled once per sim-second, so consecutive edges need not meet (`AircraftGroundOps.TaxiEdgeTrail`, docs/tick-loop.md).

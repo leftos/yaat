@@ -741,6 +741,16 @@ public class PhraseologyVerbalizerTests
         // PilotSpeechText.Tts is built from this spoken form ("whiskey three", never "W3").
         Assert.Contains("exit left whiskey three", PhraseologyVerbalizer.Verbalize(new ExitLeftCommand(Taxiway: "W3")));
 
+    [Theory]
+    [InlineData(true, "28R", "exit left runway 28R", "exit left runway two eight right")]
+    [InlineData(false, "1L", "exit right runway 1L", "exit right runway one left")]
+    public void Verbalize_ExitSideWithRunwayToken_UsesRunwayWords(bool left, string runway, string terminal, string spoken)
+    {
+        ParsedCommand command = left ? new ExitLeftCommand(Taxiway: runway) : new ExitRightCommand(Taxiway: runway);
+        Assert.Equal(terminal, PhraseologyVerbalizer.VerbalizeTerminal(command));
+        Assert.Contains(spoken, PhraseologyVerbalizer.Verbalize(command));
+    }
+
     // --- Frequency formatting (FAA 7110.65 §2-4-17.k.1) ---
 
     [Theory]

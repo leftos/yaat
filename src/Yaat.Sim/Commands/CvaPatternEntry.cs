@@ -237,18 +237,7 @@ internal static class CvaPatternEntry
         if (Log.IsEnabled(LogLevel.Debug))
         {
             double c = GeoMath.SignedCrossTrackDistanceNm(request.Aircraft.Position, new LatLon(wp.ThresholdLat, wp.ThresholdLon), wp.FinalHeading);
-            Log.LogDebug(
-                "[CVA] {Callsign}: d0 {D0:F2} nm, c {C:F2} nm, offset {Offset:F2} nm, budget {Budget:F2} nm, "
-                    + "gate floor {Floor:F2} nm, circuit base {Circuit:F2} nm, base {Base:F2} nm",
-                request.Aircraft.Callsign,
-                d0,
-                c,
-                offsetNm,
-                budgetNm,
-                floorNm,
-                circuitBaseNm,
-                baseNm
-            );
+            Log.CVAD0NmCNmOffset(request.Aircraft.Callsign, d0, c, offsetNm, budgetNm, floorNm, circuitBaseNm, baseNm);
         }
 
         return baseNm;
@@ -435,8 +424,7 @@ internal static class CvaPatternEntry
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[CVA] {Callsign}: pattern entry case {Case}, {Side} traffic runway {Runway}, base {Base:F2} nm out",
+            Log.CVAPatternEntryCaseTrafficRunway(
                 request.Aircraft.Callsign,
                 pattern,
                 request.Waypoints.Direction,
@@ -445,4 +433,37 @@ internal static class CvaPatternEntry
             );
         }
     }
+}
+
+internal static partial class CvaPatternEntryLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[CVA] {Callsign}: d0 {D0:F2} nm, c {C:F2} nm, offset {Offset:F2} nm, budget {Budget:F2} nm, "
+            + "gate floor {Floor:F2} nm, circuit base {Circuit:F2} nm, base {Base:F2} nm"
+    )]
+    internal static partial void CVAD0NmCNmOffset(
+        this ILogger logger,
+        string callsign,
+        double d0,
+        double c,
+        double offset,
+        double budget,
+        double floor,
+        double circuit,
+        double @base
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[CVA] {Callsign}: pattern entry case {Case}, {Side} traffic runway {Runway}, base {Base:F2} nm out"
+    )]
+    internal static partial void CVAPatternEntryCaseTrafficRunway(
+        this ILogger logger,
+        string callsign,
+        string @case,
+        PatternDirection side,
+        string runway,
+        double @base
+    );
 }

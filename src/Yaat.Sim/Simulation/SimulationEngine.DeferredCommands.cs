@@ -296,13 +296,16 @@ public sealed partial class SimulationEngine
             ActingAs = d.ActingAs,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
-            FacilityHint = Scenario?.StudentPosition?.FacilityId,
+            FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
         };
     }
+
+    /// <summary>The facility hint a deferral fires under: the creating dispatch's, else the student position's facility.</summary>
+    private static string? HintOf(DeferredDispatch d, string? studentFacility) => d.FacilityHint ?? studentFacility;
 
     /// <summary>
     /// The commands of <paramref name="compound"/> when it is one unconditional block whose commands are all

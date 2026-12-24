@@ -231,14 +231,7 @@ public static partial class GroundCommandHandler
             pairRefusal ??= PairRefusalOf(fromExit);
             if (JoinsFromExit(fromExit, exit, runway.Designator))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[TryTaxi] {Callsign}: TAXIAUTO via {Exit}, the first makeable exit with a route",
-                        aircraft.Callsign,
-                        exit.TaxiwayName
-                    );
-                }
+                Log.TryTaxiTAXIAUTOViaTheFirstMakeable(aircraft.Callsign, exit.TaxiwayName);
 
                 var chosen = new ExitPreference { Taxiway = exit.TaxiwayName, Side = exit.Side };
                 ReplacePreviousRolloutTaxi(landing, aircraft);
@@ -269,12 +262,11 @@ public static partial class GroundCommandHandler
     {
         if (Log.IsEnabled(inputs.FailureLogLevel))
         {
-            Log.Log(
+            Log.TryTaxiTAXIRefusedFromEveryExit(
                 inputs.FailureLogLevel,
-                "[TryTaxi] {Callsign}: TAXI {Taxi} refused from every exit — {Reason}",
                 inputs.Aircraft.Callsign,
                 string.Join(" ", inputs.AsCleared.Path),
-                pairRefusal.Message
+                pairRefusal.Message ?? "(null)"
             );
         }
 
@@ -333,15 +325,7 @@ public static partial class GroundCommandHandler
                 && (JoinStoredRoute(Spliced(route, [], onFirst), JoinAt(exit, rollout.Runway.Designator)) is not null)
             )
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "[TryTaxi] {Callsign}: TAXI joins {First} straight from the exit {Exit}",
-                        aircraft.Callsign,
-                        first,
-                        exit.TaxiwayName
-                    );
-                }
+                Log.TryTaxiTAXIJoinsStraightFromThe(aircraft.Callsign, first, exit.TaxiwayName);
 
                 var picked = new ExitPreference { Taxiway = exit.TaxiwayName, Side = exit.Side };
                 ReplacePreviousRolloutTaxi(landing, aircraft);
@@ -542,12 +526,7 @@ public static partial class GroundCommandHandler
         StoreTaxiRoute(aircraft.Phases!, route, stored.Taxi.DestinationRunway);
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "[TryTaxi] {Callsign}: taxi stored behind the rollout exit {Exit}: {Summary}",
-                aircraft.Callsign,
-                impliedExit?.Taxiway ?? "(rollout's pick)",
-                route.ToSummary()
-            );
+            Log.TryTaxiTaxiStoredBehindTheRollout(aircraft.Callsign, impliedExit?.Taxiway ?? "(rollout's pick)", route.ToSummary());
         }
 
         PilotSpeechText? speech = announcedExit is { Taxiway: not null } ? ImpliedExitReadback(announcedExit, inputs.AsCleared) : null;
@@ -573,10 +552,7 @@ public static partial class GroundCommandHandler
         CanonicalCommandType type = inputs.Options.IsTaxiAuto ? CanonicalCommandType.TaxiAuto : CanonicalCommandType.Taxi;
         string message =
             $"{ExitInstructionText(exitClause, expedite: false, atConnector: true)}, {char.ToLowerInvariant(taxiMessage[0])}{taxiMessage[1..]}";
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[TryTaxi] {Callsign}: implied exit {Taxiway}", aircraft.Callsign, exitClause.Taxiway);
-        }
+        Log.TryTaxiImpliedExit(aircraft.Callsign, exitClause.Taxiway);
 
         return CommandDispatcher.Ok(message) with
         {
@@ -623,21 +599,16 @@ public static partial class GroundCommandHandler
         string crossing = hold.CrossingRunwayId;
         if ((request.Taxi.CrossRunways ?? []).Any(r => HoldShortAnnotator.TargetMatches(crossing, r)))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[TryTaxi] {Callsign}: the TAXI clears runway {Runway}; runs at once from the LAHSO hold", aircraft.Callsign, crossing);
-            }
+            Log.TryTaxiTheTAXIClearsRunwayRuns(aircraft.Callsign, crossing);
 
             return null;
         }
 
-        // Cleared to cross already (a CROSS earlier in the block, or before the hold's next tick ends it): nothing to wait for.
-        if (hold.Requirements.Any(static r => r.IsSatisfied))
+        // Cleared to cross already (a CROSS earlier in the block, or before the hold's next tick ends it): nothing to wait for. Only a
+        // CROSS clears the hold-short; an exit onto the held runway ends the hold with it kept, which is no crossing clearance.
+        if (hold.Requirements.Any(static r => r.IsSatisfied) && (phases.LahsoHoldShort is null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[TryTaxi] {Callsign}: already cleared to cross runway {Runway}; runs at once", aircraft.Callsign, crossing);
-            }
+            Log.TryTaxiAlreadyClearedToCrossRunway(aircraft.Callsign, crossing);
 
             return null;
         }
@@ -647,11 +618,89 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        // The latest instruction wins: a stored TAXI or a stored exit, with that exit's expedite, is replaced.
+        // The latest instruction wins: a stored TAXI or a stored exit, with that exit's expedite, is replaced — an exit onto the held
+        // runway that ended the hold included, so the hold stands again until a CROSS.
         phases.ClearStoredTaxiRoute();
         phases.RequestedExit = null;
         aircraft.Ground.IsExpeditingExit = false;
+        WithdrawExitRelease(hold);
         return AcceptTaxiAtLahsoHold(request, phases, RunwayIdentifier.ToDisplayDesignator(crossing), leftRunwayBar);
+    }
+
+    /// <summary>
+    /// Withdraws the release an exit onto the held runway gave <paramref name="hold"/> (<see cref="SatisfyLahsoHold"/>): the TAXI
+    /// that replaces the exit is stored for a CROSS, so the hold must not complete on its next tick. Reached only when no CROSS
+    /// released the hold, so it never undoes a crossing clearance.
+    /// </summary>
+    private static void WithdrawExitRelease(RunwayHoldingPhase hold)
+    {
+        foreach (ClearanceRequirement requirement in hold.Requirements)
+        {
+            requirement.IsSatisfied = false;
+        }
+    }
+
+    /// <summary>
+    /// Binds <paramref name="route"/>'s crossing of the runway a LAHSO hold holds short of to that hold
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, AircraftState)"/>): the aircraft holds short of that crossing at the LAHSO point, so
+    /// the bar is cleared with the hold. A route stored at the hold runs only when CROSS releases it
+    /// (<see cref="StartTaxiStoredAtLahsoHold"/>); a route resolved after the release runs across it at once. No-op off the LAHSO hold.
+    /// </summary>
+    private static void BindLahsoHoldCrossing(AircraftState aircraft, TaxiRoute route)
+    {
+        if (LahsoBoundCrossing(route, aircraft) is { } bar)
+        {
+            bar.IsCleared = true;
+        }
+    }
+
+    /// <summary>
+    /// The crossing of <paramref name="route"/> bound to the LAHSO hold <paramref name="aircraft"/> is in
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, string, string)"/>), or null when it is in none.
+    /// </summary>
+    private static HoldShortPoint? LahsoBoundCrossing(TaxiRoute route, AircraftState aircraft) =>
+        (aircraft.Phases is { CurrentPhase: RunwayHoldingPhase hold, AssignedRunway.Designator: { Length: > 0 } standing })
+            ? LahsoBoundCrossing(route, hold.CrossingRunwayId, standing)
+            : null;
+
+    /// <summary>
+    /// The route's first runway crossing of <paramref name="crossingRunway"/> (never the controller's hold short of it, which governs
+    /// and stays armed) that lies ahead on <paramref name="standingRunway"/> before the route leaves it: the runway-edge bar on the
+    /// runway the aircraft stands on that protects the same crossing as the LAHSO hold. The walk follows the route's segments along
+    /// <paramref name="standingRunway"/>'s centreline, the free-space approach leg first; null once it leaves it.
+    /// </summary>
+    internal static HoldShortPoint? LahsoBoundCrossing(TaxiRoute route, string crossingRunway, string standingRunway)
+    {
+        for (int i = 0; i < route.Segments.Count; i++)
+        {
+            TaxiRouteSegment segment = route.Segments[i];
+            bool approachLeg = (i == 0) && segment.Edge.Edge.IsRamp;
+            if (!approachLeg && !segment.Edge.Edge.MatchesRunway(standingRunway))
+            {
+                return null;
+            }
+
+            if (route.HoldShortPoints.Find(h => (h.NodeId == segment.ToNodeId) && IsHoldShortOf(h, crossingRunway)) is { } bar)
+            {
+                return bar;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsHoldShortOf(HoldShortPoint hold, string runway) =>
+        (hold.Reason == HoldShortReason.RunwayCrossing) && HoldShortAnnotator.TargetMatches(hold.TargetName, runway);
+
+    /// <summary>
+    /// The bars a route readback reads neither as a crossing nor as a stop: the bar the aircraft leaves the runway it stands on by
+    /// (<see cref="TaxiRouteReadbackSource.LeftRunwayBar"/>), and the crossing bound to the LAHSO hold it is in
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, AircraftState)"/>), which that hold's own CROSS reads.
+    /// </summary>
+    private static List<HoldShortPoint> SilentBarsOf(TaxiRouteReadbackSource source, TaxiRoute route)
+    {
+        HoldShortPoint?[] bars = [source.LeftRunwayBar, LahsoBoundCrossing(route, source.Aircraft)];
+        return [.. bars.OfType<HoldShortPoint>()];
     }
 
     /// <summary>
@@ -688,16 +737,14 @@ public static partial class GroundCommandHandler
         StoreTaxiRoute(phases, route, request.Taxi.DestinationRunway);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: taxi stored at the LAHSO hold until cleared to cross runway {Runway}: {Summary}",
-                aircraft.Callsign,
-                display,
-                route.ToSummary()
-            );
+            Log.TryTaxiTaxiStoredAtTheLAHSO(aircraft.Callsign, display, route.ToSummary());
         }
 
         TaxiResolution resolved = request.Resolved;
-        var readbackInputs = new TaxiReadbackInputs(resolved.OccupiedTaxiway, resolved.EndsShort, !inputs.Options.IsTaxiAuto, null, null);
+        var readbackInputs = new TaxiReadbackInputs(resolved.OccupiedTaxiway, resolved.EndsShort, !inputs.Options.IsTaxiAuto, null, null)
+        {
+            StandingRunway = StandingRunwayOf(aircraft),
+        };
         string taxiText = BuildTaxiReadback(route, inputs.Layout, request.Taxi, readbackInputs);
         string message = WithResponseNotes(
             $"{taxiText} stored; holding short of runway {display} until cleared to cross",
@@ -716,6 +763,7 @@ public static partial class GroundCommandHandler
         )
         {
             LeftRunwayBar = leftRunwayBar,
+            StandingRunway = StandingRunwayOf(aircraft),
         };
         return CommandDispatcher.Ok(message) with
         {
@@ -770,10 +818,7 @@ public static partial class GroundCommandHandler
     {
         if ((layout is null) && (aircraft.Phases?.TaxiRoute is not null))
         {
-            Log.LogWarning(
-                "[TryTaxi] {Callsign}: no ground layout, so the taxi route stored at the LAHSO hold is not started there",
-                aircraft.Callsign
-            );
+            Log.TryTaxiNoGroundLayoutSoThe(aircraft.Callsign);
         }
 
         if (
@@ -810,7 +855,7 @@ public static partial class GroundCommandHandler
         InstallStoredTaxiRoute(ctx, layout, route, destinationRunway);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[TryTaxi] {Callsign}: stored taxi route started from the LAHSO hold: {Summary}", aircraft.Callsign, route.ToSummary());
+            Log.TryTaxiStoredTaxiRouteStartedFrom(aircraft.Callsign, route.ToSummary());
         }
     }
 
@@ -908,14 +953,7 @@ public static partial class GroundCommandHandler
         if ((join is null) || (JoinStoredRoute(stored, join) is not { } route))
         {
             string taxiway = FirstOffRunwayTaxiway(layout, stored, join?.RunwayId);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(
-                    "[TryTaxi] {Callsign}: the exit does not reach the stored route; dropped, unable {Taxiway}",
-                    aircraft.Callsign,
-                    taxiway
-                );
-            }
+            Log.TryTaxiTheExitDoesNotReach(aircraft.Callsign, taxiway);
             PilotResponder.RouteByTunedPosition(aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildUnableToExit(aircraft, taxiway));
 
             // The route the expedite was given for is dropped, and the expedite with it.
@@ -937,7 +975,7 @@ public static partial class GroundCommandHandler
         InstallStoredTaxiRoute(ctx, layout, route, destinationRunway);
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("[TryTaxi] {Callsign}: stored taxi route started from the exit: {Summary}", aircraft.Callsign, route.ToSummary());
+            Log.TryTaxiStoredTaxiRouteStartedFrom2(aircraft.Callsign, route.ToSummary());
         }
 
         return true;
@@ -1176,7 +1214,7 @@ public static partial class GroundCommandHandler
     {
         if (layout.FindRunway(runwayId) is not { } runway)
         {
-            Log.LogWarning("[TryTaxi] runway {Runway} is not in the {Airport} layout; a route is judged not to enter it", runwayId, layout.AirportId);
+            Log.TryTaxiRunwayIsNotInThe(runwayId, layout.AirportId);
             return false;
         }
 
@@ -1277,4 +1315,55 @@ public static partial class GroundCommandHandler
 
         return cleared;
     }
+}
+
+internal static partial class GroundCommandHandlerRolloutTaxiLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: TAXIAUTO via {Exit}, the first makeable exit with a route")]
+    internal static partial void TryTaxiTAXIAUTOViaTheFirstMakeable(this ILogger logger, string callsign, string exit);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: TAXI joins {First} straight from the exit {Exit}")]
+    internal static partial void TryTaxiTAXIJoinsStraightFromThe(this ILogger logger, string callsign, string first, string exit);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[TryTaxi] {Callsign}: taxi stored behind the rollout exit {Exit}: {Summary}")]
+    internal static partial void TryTaxiTaxiStoredBehindTheRollout(this ILogger logger, string callsign, string exit, string summary);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: implied exit {Taxiway}")]
+    internal static partial void TryTaxiImpliedExit(this ILogger logger, string callsign, string? taxiway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: the TAXI clears runway {Runway}; runs at once from the LAHSO hold")]
+    internal static partial void TryTaxiTheTAXIClearsRunwayRuns(this ILogger logger, string callsign, string runway);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: already cleared to cross runway {Runway}; runs at once")]
+    internal static partial void TryTaxiAlreadyClearedToCrossRunway(this ILogger logger, string callsign, string runway);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] {Callsign}: taxi stored at the LAHSO hold until cleared to cross runway {Runway}: {Summary}"
+    )]
+    internal static partial void TryTaxiTaxiStoredAtTheLAHSO(this ILogger logger, string callsign, string runway, string summary);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[TryTaxi] {Callsign}: no ground layout, so the taxi route stored at the LAHSO hold is not started there"
+    )]
+    internal static partial void TryTaxiNoGroundLayoutSoThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: stored taxi route started from the LAHSO hold: {Summary}")]
+    internal static partial void TryTaxiStoredTaxiRouteStartedFrom(this ILogger logger, string callsign, string summary);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[TryTaxi] {Callsign}: the exit does not reach the stored route; dropped, unable {Taxiway}"
+    )]
+    internal static partial void TryTaxiTheExitDoesNotReach(this ILogger logger, string callsign, string taxiway);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[TryTaxi] {Callsign}: stored taxi route started from the exit: {Summary}")]
+    internal static partial void TryTaxiStoredTaxiRouteStartedFrom2(this ILogger logger, string callsign, string summary);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TryTaxi] runway {Runway} is not in the {Airport} layout; a route is judged not to enter it")]
+    internal static partial void TryTaxiRunwayIsNotInThe(this ILogger logger, string runway, string airport);
+
+    [LoggerMessage(Message = "[TryTaxi] {Callsign}: TAXI {Taxi} refused from every exit — {Reason}")]
+    internal static partial void TryTaxiTAXIRefusedFromEveryExit(this ILogger logger, LogLevel level, string callsign, string taxi, string reason);
 }

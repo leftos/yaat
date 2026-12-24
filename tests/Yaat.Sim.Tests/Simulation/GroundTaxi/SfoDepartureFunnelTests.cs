@@ -11,19 +11,21 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <summary>
 /// The ZOA "two rivers into one funnel" departure technique on an SFO 28/28 configuration: TRUKN
 /// departures are staged down the inactive runway 1R and parked short of F1, everybody else flows via
-/// A-L-F or via F1 across 1L, and the two rivers are merged onto the single 28L hold-short in the order
-/// the controller wants — 3, 1, 4, 2 — rather than the order they left the ramp.
+/// A-L-F or via F1 across 1L, and the two rivers are merged onto the single 28L hold-short. The
+/// controller releases them 3, 1, 4, 2, but FUN4, crossing 1R, clears first where it meets FUN1
+/// between its two 1R bars (AIM 4-3-21), so the line at the 28L bar forms 3, 4, 1, 2 and is numbered
+/// 1-2-3-4 in that order.
 ///
 /// <para>Four B738 leave the A ramp: FUN1 (spot 2) and FUN2 (spot 4) take the 1R river, FUN3 (spot 1)
 /// takes A-L-F, FUN4 (spot 3) takes F1 across 1L. The facts below pin, in order: that the four
 /// clearances resolve to the hold-shorts they imply; that the staging parks the 1R river on the runway
 /// short of F1 without anyone touching 28L; and that the release choreography — by <c>FOLLOWG</c> in
-/// one variant and by <c>RES</c> in the other — produces the intended physical order at the bar and
-/// the matching <see cref="AircraftGroundOps.RunwayQueuePosition"/> ordinals the RPO reads.</para>
+/// one variant and by <c>RES</c> in the other — produces that physical order at the bar and the
+/// matching <see cref="AircraftGroundOps.RunwayQueuePosition"/> ordinals the RPO reads.</para>
 /// </summary>
 public class SfoDepartureFunnelTests(ITestOutputHelper output)
 {
-    private static readonly string[] FunnelSpotsByDistance = ["FUN3", "FUN1", "FUN4", "FUN2"];
+    private static readonly string[] FunnelSpotsByDistance = ["FUN3", "FUN4", "FUN1", "FUN2"];
 
     private const string Type = "B738";
 
@@ -142,12 +144,13 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
     /// <summary>
     /// The staged funnel is released 3, 1, 4, 2 by handing each trailer to the aircraft in front of it
     /// with <c>FOLLOWG</c>: FUN3 goes first on <c>RES</c>, FUN1 follows it off 1R once it is past the
-    /// F/L junction, FUN4 is crossed over 1R behind them, and FUN2 follows FUN4. The line that forms at
-    /// the 28L bar is in that order physically, and the departure queue numbers it 1-2-3-4 — which needs
+    /// F/L junction, FUN4 is crossed over 1R, and FUN2 follows FUN4. FUN4, crossing 1R, clears first
+    /// where it meets FUN1 between its two 1R bars (AIM 4-3-21), so the line that forms at the 28L bar
+    /// is 3, 4, 1, 2 physically, and the departure queue numbers it 1-2-3-4 in that order — which needs
     /// the follower-ranking pass, since a following aircraft is in neither queue-eligible phase.
     /// </summary>
     [Fact]
-    public void Release_3_1_4_2_FollowG()
+    public void Release_3_1_4_2_FollowG_Fun4CrossesFirst()
     {
         if (StageAll() is not { } funnel)
         {
@@ -166,17 +169,18 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Fact D — the same release order, merged by RES on each aircraft's own route.
+    // Fact D — the same release script, merged by RES on each aircraft's own route.
     // ---------------------------------------------------------------------------------------------
 
     /// <summary>
     /// The same 3, 1, 4, 2 release, but the 1R river is let go on its own route with <c>RES</c> rather
     /// than handed to a leader: both FUN1 and FUN2 hold F1 explicitly, so resuming them continues the
-    /// clearance they already have. Everyone who reaches the 28L bar inside the queue's proximity gate
-    /// is numbered in the release order, with FUN3 at the front.
+    /// clearance they already have. FUN4, crossing 1R, clears first where it meets FUN1 between its two
+    /// 1R bars (AIM 4-3-21), so the line at the 28L bar forms 3, 4, 1, 2; everyone who reaches the bar
+    /// inside the queue's proximity gate is numbered 1-2-3-4 in that order.
     /// </summary>
     [Fact]
-    public void Release_3_1_4_2_ResVariant()
+    public void Release_3_1_4_2_ResVariant_Fun4CrossesFirst()
     {
         if (StageAll() is not { } funnel)
         {
@@ -387,7 +391,7 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
 
     private static void AssertQueueOrdinals(Funnel funnel)
     {
-        (AircraftState, int)[] expected = [(funnel.Fun3, 1), (funnel.Fun1, 2), (funnel.Fun4, 3), (funnel.Fun2, 4)];
+        (AircraftState, int)[] expected = [(funnel.Fun3, 1), (funnel.Fun4, 2), (funnel.Fun1, 3), (funnel.Fun2, 4)];
         foreach ((AircraftState? aircraft, int position) in expected)
         {
             Assert.Equal(position, aircraft.Ground.RunwayQueuePosition);
@@ -397,7 +401,7 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
 
     private static void AssertQueueOrderedWithinProximityGate(Funnel funnel)
     {
-        var inLine = new[] { funnel.Fun3, funnel.Fun1, funnel.Fun4, funnel.Fun2 }
+        var inLine = new[] { funnel.Fun3, funnel.Fun4, funnel.Fun1, funnel.Fun2 }
             .Where(ac => GeoMath.DistanceNm(ac.Position, funnel.DestinationPosition) <= RunwayDepartureQueue.ProximityNm)
             .ToList();
 
@@ -409,7 +413,7 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
             Assert.True(
                 inLine[i].Ground.RunwayQueuePosition > inLine[i - 1].Ground.RunwayQueuePosition,
                 $"{inLine[i].Callsign} is #{inLine[i].Ground.RunwayQueuePosition} but sits behind {inLine[i - 1].Callsign} at "
-                    + $"#{inLine[i - 1].Ground.RunwayQueuePosition} in the release order"
+                    + $"#{inLine[i - 1].Ground.RunwayQueuePosition} in the queue order"
             );
         }
     }
@@ -577,7 +581,9 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
     /// <summary>
     /// The 3, 1, 4, 2 release, driven per tick by what the aircraft are doing rather than by a timer —
     /// a queued <c>WAIT n</c> does not count down behind an active <see cref="TaxiingPhase"/>, so the
-    /// steps are gated on geometry instead.
+    /// steps are gated on geometry instead. FUN4, crossing 1R, clears first where it meets FUN1 between
+    /// its two 1R bars (AIM 4-3-21), so the line at the 28L bar forms 3, 4, 1, 2 and is numbered
+    /// 1-2-3-4 in that order.
     ///
     /// <para>Four steps, at most one dispatch per second: FUN3 is resumed; FUN1 is released once FUN3 is
     /// past the F/L junction and within ~700 ft; FUN4 is crossed over 1R; FUN2 is released once FUN4 is
@@ -601,41 +607,25 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
         }
 
         /// <summary>
-        /// Whether the release is done. Released by <c>FOLLOWG</c>, it is done once FUN3 holds short of the 28L bar, each
-        /// follower — FUN1 behind FUN3, FUN2 behind FUN4 — is closed up behind the aircraft it follows
-        /// (<see cref="IsClosedUpBehind"/>), and all four are at rest in the 28L departure queue in the release order
-        /// (<see cref="IsQueuedInReleaseOrder"/>); released by <c>RES</c>, once FUN3 holds short of the 28L bar and the other
-        /// three are parked within <see cref="SfoDepartureFunnelTests.AtDestinationNm"/> of it.
+        /// Whether the release is done. Released by <c>FOLLOWG</c>, it is done once FUN3 holds short of the 28L bar and all
+        /// four are at rest in the 28L departure queue in the crosser-first order
+        /// (<see cref="IsQueuedInCrosserFirstOrder"/>); released by <c>RES</c>, once FUN3 holds short of the 28L bar and the
+        /// other three are parked within <see cref="SfoDepartureFunnelTests.AtDestinationNm"/> of it.
         /// </summary>
         internal bool IsComplete() =>
             byFollow
-                ? HoldsShortOfDestination(funnel.Fun3)
-                    && IsClosedUpBehind(funnel.Fun1, funnel.Fun3)
-                    && IsClosedUpBehind(funnel.Fun2, funnel.Fun4)
-                    && IsQueuedInReleaseOrder()
+                ? HoldsShortOfDestination(funnel.Fun3) && IsQueuedInCrosserFirstOrder()
                 : HoldsShortOfDestination(funnel.Fun3) && new[] { funnel.Fun1, funnel.Fun4, funnel.Fun2 }.All(IsParkedAtDestination);
 
         /// <summary>
-        /// Whether <paramref name="follower"/> is at rest with its nose within the close-follow band
-        /// (<see cref="FollowGap.CloseFollowBandFt"/>) of <paramref name="ahead"/>'s tail (<see cref="FollowingPhase.NoseToTailFt"/>).
-        /// </summary>
-        private static bool IsClosedUpBehind(AircraftState follower, AircraftState ahead)
-        {
-            AircraftCategory aheadCategory = AircraftCategorization.Categorize(ahead.AircraftType);
-            AircraftCategory followerCategory = AircraftCategorization.Categorize(follower.AircraftType);
-            double bandFt = FollowGap.CloseFollowBandFt(ahead.AircraftType, aheadCategory, follower.AircraftType, followerCategory);
-            return (follower.GroundSpeed < SfoGroundHarness.StationarySpeedKts) && (FollowingPhase.NoseToTailFt(follower, ahead) <= bandFt);
-        }
-
-        /// <summary>
-        /// Whether FUN3, FUN1, FUN4 and FUN2 are each at rest and numbered in the 28L departure queue
+        /// Whether FUN3, FUN4, FUN1 and FUN2 are each at rest and numbered in the 28L departure queue
         /// (<see cref="RunwayDepartureQueue"/>), their queue positions rising in that order.
         /// </summary>
-        private bool IsQueuedInReleaseOrder()
+        private bool IsQueuedInCrosserFirstOrder()
         {
-            AircraftState[] releaseOrder = [funnel.Fun3, funnel.Fun1, funnel.Fun4, funnel.Fun2];
+            AircraftState[] crosserFirstOrder = [funnel.Fun3, funnel.Fun4, funnel.Fun1, funnel.Fun2];
             int previousPosition = 0;
-            foreach (AircraftState aircraft in releaseOrder)
+            foreach (AircraftState aircraft in crosserFirstOrder)
             {
                 bool queued = (aircraft.Ground.RunwayQueueRunway == "28L") && (aircraft.Ground.RunwayQueuePosition > previousPosition);
                 if (!queued || (aircraft.GroundSpeed >= SfoGroundHarness.StationarySpeedKts))

@@ -139,10 +139,7 @@ public static partial class CommandDispatcher
         ClearedVisualApproachCommand visual
     )
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[CVA] {Callsign} cleared {Approach} again: no change", aircraft.Callsign, clearance.ApproachId);
-        }
+        Log.CVAClearedAgainNoChange(aircraft.Callsign, clearance.ApproachId);
 
         // The same visual with an "at or above" token sets or replaces the floor in place; one without keeps it.
         aircraft.Phases?.PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(visual.AtOrAboveFt, aircraft.Phases);
@@ -280,10 +277,7 @@ public static partial class CommandDispatcher
         CommandResult joined = NavigationCommandHandler.DispatchJfac(new JoinFinalApproachCourseCommand(clearance.ApproachId), aircraft);
         if (!joined.Success)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[CAPP] {Callsign} JFAC, CAPP in place: join refused ({Message})", aircraft.Callsign, joined.Message);
-            }
+            Log.CAPPJFACCAPPInPlaceJoin(aircraft.Callsign, joined.Message);
 
             return joined;
         }
@@ -315,8 +309,7 @@ public static partial class CommandDispatcher
         aircraft.Queue.Blocks.AddRange(SupersedeForTransmission(compound, aircraft, ctx));
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[CAPP] {Callsign} cleared {Approach} in place (lateralOnly={LateralOnly}, phase={Phase})",
+            Log.CAPPClearedInPlaceLateralOnlyPhase(
                 aircraft.Callsign,
                 clearance.ApproachId,
                 clearance.LateralInterceptOnly,
@@ -400,4 +393,22 @@ public static partial class CommandDispatcher
 
         return result;
     }
+}
+
+internal static partial class CommandDispatcherApproachClearanceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[CVA] {Callsign} cleared {Approach} again: no change")]
+    internal static partial void CVAClearedAgainNoChange(this ILogger logger, string callsign, string approach);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[CAPP] {Callsign} JFAC, CAPP in place: join refused ({Message})")]
+    internal static partial void CAPPJFACCAPPInPlaceJoin(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[CAPP] {Callsign} cleared {Approach} in place (lateralOnly={LateralOnly}, phase={Phase})")]
+    internal static partial void CAPPClearedInPlaceLateralOnlyPhase(
+        this ILogger logger,
+        string callsign,
+        string approach,
+        bool lateralOnly,
+        string? phase
+    );
 }

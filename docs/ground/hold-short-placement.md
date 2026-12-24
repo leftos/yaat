@@ -11,7 +11,7 @@ Every taxiway↔runway boundary gets a `GroundNodeType.RunwayHoldShort` node —
 holds so it is clear of the runway (AIM 2-3-5.a.1: the marking identifies the **runway safety area
 (RSA) boundary**). They are **generated**: the vNAS airport-map GeoJSON has *no* painted-hold-line feature type (only `parking`, `helipad`, `spot`, `taxiway`, `runway`), so each position is computed geometrically by the standoff rule, then snapped onto the painted bar the airport's tower-cab videomap draws on that taxiway when one pairs with it ([Seating on the painted bar](#seating-on-the-painted-bar)). An airport with no videomap keeps every bar at the rule's position.
 
-Core code: `src/Yaat.Sim/Data/Airport/RunwayCrossingDetector.cs` (`PlanRunways`, `DetectRunwayCrossings`, `SeatCrossing`), the rule itself in `HoldShortStandoff.cs` and the paint pairing in `RunwayPaintPairing.cs`. The bars are drawn client-side by `GroundRenderer.DrawHoldShortBar` — a perpendicular tick through the node, oriented to the taxiway; the wire contract carries only the node point, never a line segment.
+Core code: `src/Yaat.Sim/Data/Airport/RunwayCrossingDetector.cs` (`PlanRunways`, `DetectRunwayCrossings`, `SeatCrossing`), the rule itself in `HoldShortStandoff.cs` and the paint pairing in `RunwayPaintPairing.cs`. The bars are drawn client-side by `GroundRenderer.DrawHoldShortBar` — a perpendicular tick through the node, oriented to the taxiway (a runway-edge bar, to the runway it is painted on); the wire contract carries only the node point, never a line segment.
 
 ## The standoff distance
 
@@ -37,7 +37,7 @@ B's area is judged per path segment (`FirstEntry`): B's S plus the angle term (`
 
 A walk that ends past S but short of D is judged on its path from the S point to the last node it reaches. A walk that dead-ends short of S has no S point and keeps the touch rule (`TouchesHoldingArea`, `DeadEndTouch`): S when a passed node touches B's S plus 5 ft, else D. A taxiway between two close runways keeps its bar out of the other's holding area.
 
-A **short bar** is a hold-short node inside S (a dead-end fallback), a **far bar** the crossed runway's bar on the side an aircraft leaves by (both in [CONTEXT.md](../CONTEXT.md)). Because an angled bar is farther out than S, code that must reach a runway's bars bounds its walk by the largest cross-track among the runway's hold-line bars (`AirportGroundLayout.OutwardWalkBoundFt`), not by S.
+A **short bar** is a hold-short node inside S (a dead-end fallback), a **far bar** the crossed runway's bar on the side an aircraft leaves by (both in [CONTEXT.md](../CONTEXT.md)). Because an angled bar is farther out than S, code that must reach a runway's bars bounds its walk by the largest cross-track among the runway's hold-line bars (`AirportGroundLayout.OutwardWalkBoundFt`), not by S. Runway-edge bars sit on another runway and do not widen that bound.
 
 The RSA boundary's nearest point is a line parallel to the runway centerline, so S is the same for every taxiway at a runway; the stop point on the taxiway centerline is not. Both `HoldShortDistanceForWidth` and `AirplaneDesignGroup.FromRunwayWidth` still exist for their other callers; `HoldShortDistanceForWidth` is read only by `BuildRunwayRectangle(GroundRunway)` for a runway of a layout stored before S, which has neither S nor an authored value.
 (Tail clearance for a landing aircraft rolling *out* of the runway is a separate concern, handled by
@@ -103,6 +103,18 @@ A minted node's edge fraction is clamped to `MinEdgeFraction` (0.01) … `MaxEdg
 `MarkShortBars` always reads a paint-paired bar as its runway's hold line, whatever its cross-track. `DropRedundantFallbackBars` judges a fallback junction's escape check against a ceiling keyed on the taxiway each route step walks along (never the fallback's own dead-ended taxiway): max(S + W/2, the farthest painted bar of the runway on that taxiway), so a route that reaches such a bar still counts as reaching one. The generator and the test helper share `RunwayCrossingDetector.PaintFtByTaxiway`, `EscapeCeilingFt` and `StepTaxiways`.
 
 The videomap rides in the precompute key (`VideoMapHash`, [`PrecomputeCache/README.md`](../../src/Yaat.Sim/Data/PrecomputeCache/README.md)). `RunwayPaintSnapTests` pins the pairing and the placement on real layouts.
+
+## Runway-edge holding positions
+
+Where two runways cross, a taxi along one holds short of the other at a bar painted on the runway itself. `RunwayEdgeHoldBuilder` (build step 8b, after the fillets) puts a node on both centrelines where they cross, and up to four bars per crossing: on each runway, one on each side of the other. A bar is a `RunwayHoldShort` node with `RunwayId` the protected runway and `GroundNode.EdgeOfRunway` the held one.
+
+- **Distance.** `D = S + (W_held / 2) · |cos θ|` from the protected centreline, so the painted bar's nearest corner lies at S; `D / sin θ` along the held runway from the crossing.
+- **Merged bars.** Where the inner bars of two adjacent crossings would cross, both are dropped and each outer position holds one merged bar with one node per protected runway, `RunwayEdgeHoldBuilder.MergedBarSpacingFt` apart or farther so that neither is inside its own D.
+- **Runway end.** A bar that would fall past either end of the held runway is not built.
+
+**Who uses them.** A route along the held runway across the other holds at the near bar as a runway crossing, and an `HS` on such a route binds it. Every other picker (destination, lineup, exit ahead, nearest bar, the ground view's menus) ignores a runway-edge bar unless the route names the runway it is painted on (`AirportGroundLayout.IsUsableEdgeBar`), so `GetRunwayHoldShortNodes` leaves them out by default.
+
+**Exit search.** A runway-edge bar or crossing node has only runway centreline edges, so no exit starts there. The exit search's centreline walk has a node budget (`MaxCenterlineHops`), and such nodes are walked through without counting against it.
 
 ## Stopping short of a taxiway — the wingtip-clearance floor
 
@@ -385,6 +397,8 @@ An `HS E` target driven on the way to a destination is cut too (`GroundCommandHa
 - **`holdShortDistance` is from centerline, not from the runway edge.** Do not add half-width.
 
 ## Verify
+
+`tests/Yaat.Sim.Tests/Data/Airport/RunwayEdgeHoldBarTests.cs` pins the bars' placement and `RunwayEdgeHoldPickerTests.cs` which pickers use them.
 
 ```bash
 # Every hold-short's cross-track distance from centerline, per exit:

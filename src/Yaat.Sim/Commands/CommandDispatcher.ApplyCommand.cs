@@ -590,12 +590,7 @@ public static partial class CommandDispatcher
                 // No handler arm for this command in the current context. Keep the command type in the
                 // log for bug triage, but give the user a plain, actionable message. The most common
                 // trigger is a ground command (TAXI/PUSH/…) sent to an airborne aircraft.
-                Log.LogWarning(
-                    "No dispatcher arm for {CommandType} ({Description}) on {Callsign}",
-                    command.GetType().Name,
-                    CommandDescriber.DescribeNatural(command),
-                    aircraft.Callsign
-                );
+                Log.NoDispatcherArmForOn(command.GetType().Name, CommandDescriber.DescribeNatural(command), aircraft.Callsign);
                 string fallbackMessage =
                     CommandDescriber.IsGroundCommand(command) && !aircraft.IsOnGround
                         ? GroundCommandRequiresGroundMessage(command)
@@ -747,4 +742,10 @@ public static partial class CommandDispatcher
             }
         }
     }
+}
+
+internal static partial class CommandDispatcherApplyCommandLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No dispatcher arm for {CommandType} ({Description}) on {Callsign}")]
+    internal static partial void NoDispatcherArmForOn(this ILogger logger, string commandType, string description, string callsign);
 }

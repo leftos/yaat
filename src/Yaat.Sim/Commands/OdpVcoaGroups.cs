@@ -93,12 +93,7 @@ internal static partial class OdpVcoaGroups
         IReadOnlyList<OdpGroupEntry> groups = Groups(vcoa);
         if ((groups.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "VCOA runway {Runway}: {Count} branches: {Whens}",
-                clause.Runway,
-                groups.Count,
-                string.Join(" | ", groups.Select(g => g.When))
-            );
+            Log.VCOARunwayBranches(clause.Runway, groups.Count, string.Join(" | ", groups.Select(g => g.When)));
         }
 
         return new OdpProcedure
@@ -119,4 +114,10 @@ internal static partial class OdpVcoaGroups
             Notes = vcoa.Notes ?? [],
         };
     }
+}
+
+internal static partial class OdpVcoaGroupsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "VCOA runway {Runway}: {Count} branches: {Whens}")]
+    internal static partial void VCOARunwayBranches(this ILogger logger, string runway, int count, string whens);
 }

@@ -1076,7 +1076,7 @@ public sealed class LandingPhase : Phase
     /// </summary>
     private (double StopDistNm, double? StopNoseToHoldShortNm) EvaluateLahsoRollout(PhaseContext ctx, LandingPlan plan)
     {
-        if (!_hasLahso)
+        if (!_hasLahso || CrossingRunwayExitSettlesLahso(ctx, plan))
         {
             return (0, null);
         }
@@ -1158,8 +1158,11 @@ public sealed class LandingPhase : Phase
         double exitAngle = ctx.GroundLayout is { } layout
             ? layout.MeasureExitAngle(candidate.Path, candidate.HoldShortNode, candidate.TaxiwayName, plan.RunwayHeading)
             : 90.0;
-        return TurnOffFitsBefore(branchFromThresholdNm, exitAngle, ctx.Aircraft.Phases?.AssignedRunway?.WidthFt ?? 0, limitNm)
-            && CanReachTurnOffAtMaxEffort(ctx, plan, candidate, branchFromThresholdNm);
+        // The exit onto the crossing runway itself turns off past the point by its nature and is exempt from the limit.
+        bool fitsLimit =
+            IsLahsoCrossingRunwayExit(ctx.Aircraft, candidate.TaxiwayName)
+            || TurnOffFitsBefore(branchFromThresholdNm, exitAngle, ctx.Aircraft.Phases?.AssignedRunway?.WidthFt ?? 0, limitNm);
+        return fitsLimit && CanReachTurnOffAtMaxEffort(ctx, plan, candidate, branchFromThresholdNm);
     }
 
     /// <summary>
@@ -1214,7 +1217,7 @@ public sealed class LandingPhase : Phase
 
         (double targetSpeed, double decelRateOverride) = PlanExitDeceleration(ctx, plan, coastSpeed);
 
-        if (_hasLahso)
+        if (_hasLahso && !CrossingRunwayExitSettlesLahso(ctx, plan))
         {
             (targetSpeed, decelRateOverride) = ApplyLahsoCeiling(
                 ctx,
@@ -2230,7 +2233,7 @@ public sealed class LandingPhase : Phase
 
                     GroundNode branch = candidate.Path[0];
                     double distNm = GeoMath.AlongTrackDistanceNm(branch.Position, ctx.Aircraft.Position, plan.RunwayHeading);
-                    double turnOff = CategoryPerformance.ExitTurnOffSpeed(ctx.Category, candidate.ExitAngle);
+                    double turnOff = candidate.TurnOffSpeed(ctx.Category);
                     var info = new ResolvedExitInfo
                     {
                         HoldShortNode = candidate.HoldShort,
@@ -2453,6 +2456,52 @@ public sealed class LandingPhase : Phase
 
         return FindWithInferredSide(query) is not null ? new ExitInstructionVerdict(true, null) : RefuseNamedExit(aircraft, query, taxiway);
     }
+
+    /// <summary>
+    /// The verdict on an exit naming the crossing runway of a LAHSO clearance in force while rolling out, judged with the LAHSO
+    /// limit lifted for it: <c>EXIT {the crossing runway}</c> is the authority to enter that runway (not to cross it, 7110.65
+    /// §3-7-2.c), so the exit may leave the runway past the hold-short point. Nothing of the clearance changes on acceptance: the
+    /// stored exit alone is exempt from the limit (<see cref="IsLahsoCrossingRunwayExit"/>), every other exit stays judged
+    /// against it. Refused — the turn cannot be made at the normal exit speed — through <see cref="RefuseNamedExit"/>, which gives
+    /// up the exit the aircraft is already braking for. Null when the instruction does not name the LAHSO crossing runway (either
+    /// end), no LAHSO clearance is in force, or the rollout does not judge named exits (before touchdown, a forced rollout, no
+    /// layout), so the caller judges the instruction as any other named exit.
+    /// </summary>
+    public ExitInstructionVerdict? EvaluateAndApplyLahsoRunwayExit(AircraftState aircraft, ExitPreference preference, bool expedite)
+    {
+        if (
+            !_hasLahso
+            || (preference.Taxiway is not { } token)
+            || !IsLahsoCrossingRunwayExit(aircraft, token)
+            || (NamedExitQuery(aircraft, preference, expedite) is not { } query)
+        )
+        {
+            return null;
+        }
+
+        return FindWithInferredSide(query with { IgnoreLahso = true }) is null
+            ? RefuseNamedExit(aircraft, query, token)
+            : new ExitInstructionVerdict(true, null);
+    }
+
+    /// <summary>
+    /// True when <paramref name="exitName"/> — an exit's taxiway, or an exit instruction's token — names the crossing runway of the
+    /// LAHSO clearance in force (<see cref="PhaseList.LahsoHoldShort"/>), either end: the one exit the LAHSO stop limit does not
+    /// bind, since <c>EXIT {that runway}</c> authorizes entering it. The landing and the runway exit judge by this one rule, so an
+    /// aircraft passing from one to the other mid-rollout keeps the exemption. False without LAHSO.
+    /// </summary>
+    internal static bool IsLahsoCrossingRunwayExit(AircraftState aircraft, string? exitName) =>
+        (exitName is not null)
+        && (aircraft.Phases?.LahsoHoldShort is { } lahso)
+        && HoldShortAnnotator.TargetMatches(lahso.CrossingRunwayId, exitName);
+
+    /// <summary>
+    /// True while the committed exit (<see cref="_candidateExit"/>) is the exit onto the LAHSO crossing runway itself and still
+    /// settles the clearance (<see cref="CommittedExitClearsLahso"/>): no stop at the point is planned or flown. Once that exit is
+    /// given up or out of reach, the stop at the point applies again.
+    /// </summary>
+    private bool CrossingRunwayExitSettlesLahso(PhaseContext ctx, LandingPlan plan) =>
+        (_candidateExit is { } candidate) && IsLahsoCrossingRunwayExit(ctx.Aircraft, candidate.TaxiwayName) && CommittedExitClearsLahso(ctx, plan);
 
     /// <summary>
     /// A TAXI's implied exit on the rollout: <paramref name="taxiway"/>, the TAXI's first taxiway, judged as an <c>EXIT</c> naming it
@@ -2748,7 +2797,9 @@ public sealed class LandingPhase : Phase
     /// <summary>
     /// The refusal for <paramref name="taxiway"/>, whose <paramref name="query"/> found nothing at the named limit: the crew's
     /// "unable" when a connection is ahead past that limit or past a LAHSO hold-short point (the connection is there, the crew
-    /// cannot use it), "no {taxiway} ahead" when none is ahead on a runway with hold-short data, and allowed on a runway without,
+    /// cannot use it), "no {taxiway} ahead" when none is ahead on a runway with hold-short data — for an exit onto another runway
+    /// "Unable runway 1L", and "Unable, runway 1R behind" or "Unable, runway 10R does not cross runway 28R"
+    /// (<see cref="Pilot.PilotResponder.BuildUnableRunwayExitNotAhead"/>) — and allowed on a runway without,
     /// where the rollout has no graph exit to judge it against. An "unable" for the exit the aircraft is already braking for is the crew's
     /// one call for it: the exit is given up here (<see cref="GiveUpNamedExit"/>), the call recorded as made and the candidate
     /// dropped, so the next tick resolves a later exit without a second call at the branch. A command is replayed on the same tick
@@ -2773,6 +2824,11 @@ public sealed class LandingPhase : Phase
         if (query.Layout.GetRunwayHoldShortNodes(query.RwyDesignator).Count == 0)
         {
             return new ExitInstructionVerdict(true, null);
+        }
+
+        if (Pilot.PilotResponder.BuildUnableRunwayExitNotAhead(aircraft, taxiway) is { } runwayNotAhead)
+        {
+            return new ExitInstructionVerdict(false, runwayNotAhead.Terminal) { PilotUnable = runwayNotAhead };
         }
 
         Pilot.PilotSpeechText noExit = Pilot.PilotResponder.BuildUnableNoExitAhead(aircraft, taxiway);
@@ -3195,7 +3251,7 @@ public sealed class LandingPhase : Phase
     private static ResolvedExitInfo ResolveCandidate(ExitCandidateQuery query, AirportGroundLayout.CenterlineExitResult found)
     {
         GroundNode branch = found.Path[0];
-        double turnOff = CategoryPerformance.ExitTurnOffSpeed(query.Category, found.ExitAngle);
+        double turnOff = found.TurnOffSpeed(query.Category);
         return new ResolvedExitInfo
         {
             HoldShortNode = found.HoldShort,
@@ -3278,7 +3334,7 @@ public sealed class LandingPhase : Phase
 
         AircraftState aircraft = query.Aircraft;
         GroundNode branchNode = candidate.Path[0];
-        double turnOffSpeed = CategoryPerformance.ExitTurnOffSpeed(query.Category, candidate.ExitAngle);
+        double turnOffSpeed = candidate.TurnOffSpeed(query.Category);
         double brakingLimit = query.BrakingLimitForTurnOffSpeed(turnOffSpeed);
         double turnEntryLeadNm = RolloutBraking.TurnEntryLeadNm(query.Category, turnOffSpeed, candidate.ExitAngle);
         ExitReach reach = JudgeExitReach(
@@ -3335,6 +3391,11 @@ public sealed class LandingPhase : Phase
         double stopLimitNm
     )
     {
+        if (IsLahsoCrossingRunwayExit(query.Aircraft, candidate.Taxiway))
+        {
+            return true;
+        }
+
         double branchFromThresholdNm = GeoMath.AlongTrackDistanceNm(
             branchNode.Position,
             new LatLon(query.Plan.ThresholdLat, query.Plan.ThresholdLon),

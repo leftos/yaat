@@ -15,8 +15,9 @@ namespace Yaat.Sim.Tests.Simulation.GroundConflict;
 /// YAAT-3936: each adapter that builds an aircraft's <see cref="RemainingSweep"/> for the ground conflict detector hands out the
 /// samples its source did before the type existed, on the real SFO layout: a tug move's remaining run, a tow's poses (its live
 /// pose, its remaining path thinned to 10 ft and its end pose), the one pose of a tow resting where it ended, a taxier's path
-/// ahead (its pose, the rest of its slow turn, its route out to the 800 ft horizon), a turn about's reversal arc, and the
-/// traces of a push waiting on its stand. A pass with no consumer of a tow's path never moves its snapshotted path anchors.
+/// ahead (its pose, the rest of its slow turn, its route out to the 800 ft horizon), a turn about's reversal arc, the
+/// traces of a push waiting on its stand, and the poses of the turn a taxi waiting on its stand starts with. A pass with no
+/// consumer of a tow's path never moves its snapshotted path anchors.
 /// </summary>
 public class RemainingSweepTests(ITestOutputHelper output)
 {
@@ -92,6 +93,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal<(PushbackPose Pose, double AlongFt)>(expected, sweep.Path);
         Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
         Assert.Equal(expected[^1].AlongFt, sweep.RemainingFt);
+        Assert.Equal(SweepKind.TugMove, sweep.Kind);
     }
 
     [Fact]
@@ -122,6 +124,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal<(PushbackPose Pose, double AlongFt)>(remaining, sweep.Path);
         Assert.True(sweep.TowedNoseFirst, "a pull's tug leads its nose");
         Assert.Equal(remaining[^1].AlongFt, sweep.RemainingFt);
+        Assert.Equal(SweepKind.Tow, sweep.Kind);
     }
 
     [Fact]
@@ -146,6 +149,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Empty(sweep.Path);
         Assert.False(sweep.TowedNoseFirst, "a resting aircraft has no tug ahead of its nose");
         Assert.Equal(0.0, sweep.RemainingFt);
+        Assert.Equal(SweepKind.Rest, sweep.Kind);
     }
 
     [Fact]
@@ -172,8 +176,10 @@ public class RemainingSweepTests(ITestOutputHelper output)
 
         (TaxiingPhase phase, TaxiRoute route) = TaxiOf(taxier);
         PathPrimitiveSlowTurn turn = phase.Navigator.CurrentSlowTurn ?? throw new InvalidOperationException("no slow turn");
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierAheadSweep(taxier, phase, route).Path;
+        RemainingSweep sweep = GroundConflictDetector.TaxierAheadSweep(taxier, phase, route);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = sweep.Path;
         Assert.Equal((new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0), path[0]);
+        Assert.Equal(SweepKind.Taxi, sweep.Kind);
         int turnSamples = AssertSlowTurn(path, 1, turn, SweptSoFarDeg(turn, taxier.Position));
         AssertRouteToHorizon(path, 1 + turnSamples, route);
     }
@@ -256,6 +262,52 @@ public class RemainingSweepTests(ITestOutputHelper output)
         }
 
         Assert.Same(sweep.Traces, GroundConflictDetector.PushStandWaitSweep(pusher, push, moves).Traces);
+        Assert.Equal(SweepKind.PendingTugMove, sweep.Kind);
+    }
+
+    /// <summary>
+    /// YAAT-4151: the sweep of the turn a taxi starts with, as the stand wait judges it: the turn's poses from its start, every 5°
+    /// of sweep and at its end, judged one by one; no path, no traces, not started.
+    /// </summary>
+    [Fact]
+    public void StandTurnSweep_IsTheWholeSlowTurn_FromItsStart_Every5Deg_AndItsEnd()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        GroundNode node =
+            ground.Layout.Nodes.GetValueOrDefault(TaxierNodeId) ?? throw new InvalidOperationException($"SFO layout has no node {TaxierNodeId}");
+        AircraftState taxier = SfoGroundHarness.SpawnAt(
+            ground,
+            Taxier,
+            "B738",
+            (node, new TrueHeading(TaxierHeadingDeg)),
+            new HoldingInPositionPhase()
+        );
+        CommandResult taxi = ground.Engine.SendCommand(Taxier, "TAXI A");
+        Assert.True(taxi.Success, taxi.Message);
+        int turning = SfoGroundHarness.TickUntil(ground.Engine, () => NavigatorOf(taxier)?.CurrentSlowTurn is not null, TurnTicks, null);
+        Assert.True(turning > 0, $"{Taxier} never began a slow turn within {TurnTicks} ticks of TAXI A");
+
+        PathPrimitiveSlowTurn turn = NavigatorOf(taxier)?.CurrentSlowTurn ?? throw new InvalidOperationException("no slow turn");
+        RemainingSweep sweep = GroundConflictDetector.StandTurnSweep(taxier, turn);
+        int steps = (int)Math.Ceiling(turn.SweepDeg / TurnSampleDeg);
+        List<PushbackPose> expected = [];
+        for (int step = 0; step <= steps; step++)
+        {
+            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, Math.Min(step * TurnSampleDeg, turn.SweepDeg));
+            expected.Add(new PushbackPose(position, headingDeg));
+        }
+
+        output.WriteLine($"turn of {turn.SweepDeg:F1} deg, {expected.Count} poses");
+        Assert.Equal<PushbackPose>(expected, sweep.Poses);
+        Assert.Empty(sweep.Path);
+        Assert.Empty(sweep.Traces);
+        Assert.False(sweep.Started, "a turn the taxi waits to start has not started");
+        Assert.False(sweep.Frozen, "no hold is in force on the taxier");
+        Assert.Equal(SweepKind.StandTurn, sweep.Kind);
     }
 
     [Fact]
@@ -287,8 +339,10 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal(expectBrake, navigator.TurnAboutBrake is not null);
         Assert.Equal(expectPendingArc, navigator.PendingTurnAboutArc is not null);
         PathPrimitiveSlowTurn current = navigator.CurrentSlowTurn ?? throw new InvalidOperationException($"{aircraft.Callsign} has no slow turn");
-        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route).Path;
+        RemainingSweep sweep = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route);
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = sweep.Path;
         Assert.Equal((new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees), 0.0), path[0]);
+        Assert.Equal(SweepKind.TurnAbout, sweep.Kind);
         int index = 1;
         if (navigator.TurnAboutBrake is { } brake)
         {

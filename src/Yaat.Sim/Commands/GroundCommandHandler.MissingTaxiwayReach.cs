@@ -65,15 +65,7 @@ public static partial class GroundCommandHandler
         List<string> skipped = [.. candidates.Where(candidate => !reach.Admits(candidate))];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[TryTaxi] {Callsign}: missing-taxiway reach to {Destination} names {Count} taxiways; cleared path touches it: {PathTouches}; "
-                    + "skipped [{Skipped}]",
-                callsign,
-                reach.Destination,
-                reach.Reachable.Count,
-                reach.PathTouches,
-                string.Join(" ", skipped)
-            );
+            Log.TryTaxiMissingTaxiwayReachToNames(callsign, reach.Destination, reach.Reachable.Count, reach.PathTouches, string.Join(" ", skipped));
         }
 
         return admitted;
@@ -137,4 +129,21 @@ public static partial class GroundCommandHandler
     /// <summary>Whether a taxiway the clearance names — its path, or a hold-short's taxiway or target — lies on the reach.</summary>
     private static bool PathTouchesReach(TaxiCommand taxi, HashSet<string> reachable) =>
         taxi.Path.Any(reachable.Contains) || taxi.HoldShorts.Any(hold => reachable.Contains(hold.OnTaxiway ?? hold.Target));
+}
+
+internal static partial class GroundCommandHandlerMissingTaxiwayReachLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[TryTaxi] {Callsign}: missing-taxiway reach to {Destination} names {Count} taxiways; cleared path touches it: {PathTouches}; "
+            + "skipped [{Skipped}]"
+    )]
+    internal static partial void TryTaxiMissingTaxiwayReachToNames(
+        this ILogger logger,
+        string callsign,
+        string destination,
+        int count,
+        bool pathTouches,
+        string skipped
+    );
 }

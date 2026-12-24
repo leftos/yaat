@@ -474,7 +474,7 @@ internal static partial class OdpRouteResolver
         OdpRequest request = OdpRequest.From(aircraft) with { GivenAltitudeFt = assignedAltitude };
         if (ResolveVcoa(request, runway, out string why) is not { } vcoa)
         {
-            Log.LogWarning("{Callsign}: the runway {Runway} VCOA at {Airport} is not built: {Why}", aircraft.Callsign, runway, request.Airport, why);
+            Log.TheRunwayVCOAAtIsNot(aircraft.Callsign, runway, request.Airport, why);
             return null;
         }
 
@@ -549,8 +549,7 @@ internal static partial class OdpRouteResolver
             return;
         }
 
-        Log.LogDebug(
-            "{Callsign} VCOA: {Legs} legs, {Turn} orbit of {Radius:F2}nm, targets {Targets}",
+        Log.VCOALegsOrbitOfNmTargets(
             aircraft.Callsign,
             legs.Count,
             legs[0].Turn,
@@ -762,4 +761,20 @@ internal static partial class OdpRouteResolver
                 : NavigationDatabase.Instance.GetRunway(airport, runway);
         return info?.TrueHeading.Degrees;
     }
+}
+
+internal static partial class OdpRouteResolverVcoaLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: the runway {Runway} VCOA at {Airport} is not built: {Why}")]
+    internal static partial void TheRunwayVCOAAtIsNot(this ILogger logger, string callsign, string runway, string airport, string why);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} VCOA: {Legs} legs, {Turn} orbit of {Radius:F2}nm, targets {Targets}")]
+    internal static partial void VCOALegsOrbitOfNmTargets(
+        this ILogger logger,
+        string callsign,
+        int legs,
+        TurnDirection? turn,
+        double? radius,
+        string targets
+    );
 }

@@ -45,16 +45,7 @@ internal static class ApproachOnPath
         }
 
         bool onPath = (worstLegDeg <= MaxLegOffsetDeg + Slack) && (worstCrossNm <= MaxCrossTrackNm + Slack);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "[ApproachOnPath] track {Track:F1}: worst leg {Leg:F2} deg, worst fix {Cross:F3} nm off: {Verdict}",
-                track,
-                worstLegDeg,
-                worstCrossNm,
-                onPath ? "on the published path" : "off it"
-            );
-        }
+        Log.ApproachOnPathTrackWorstLegDegWorst(track, worstLegDeg, worstCrossNm, onPath ? "on the published path" : "off it");
 
         return onPath;
     }
@@ -78,4 +69,13 @@ internal static class ApproachOnPath
         double offset = (GeoMath.BearingTo(from, point) - GeoMath.BearingTo(from, to)) * Math.PI / 180.0;
         return Math.Abs(Math.Asin(Math.Sin(angular) * Math.Sin(offset)) * GeoMath.EarthRadiusNm);
     }
+}
+
+internal static partial class ApproachOnPathLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ApproachOnPath] track {Track:F1}: worst leg {Leg:F2} deg, worst fix {Cross:F3} nm off: {Verdict}"
+    )]
+    internal static partial void ApproachOnPathTrackWorstLegDegWorst(this ILogger logger, double track, double leg, double cross, string verdict);
 }

@@ -250,13 +250,7 @@ internal static partial class OdpRouteResolver
         OdpPath flown = OdpSpeedLimits.WithLimits(clause.Notes, FlownPath(clause, path, odp));
         if ((clause.AssignedHeading is { WithinDme: { } withinDme } assigned) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign} ODP: resolving a turn {Turn} to the assigned heading within {Dme} DME of {Navaid}, from the 400 ft gate",
-                aircraft.Callsign,
-                assigned.Turn,
-                withinDme,
-                assigned.Navaid
-            );
+            Log.ODPResolvingATurnToThe(aircraft.Callsign, assigned.Turn, withinDme, assigned.Navaid);
         }
 
         if ((clause.HeadingRange is not null) && (odp.InitialHeading is not null))
@@ -1195,12 +1189,7 @@ internal static partial class OdpRouteResolver
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign} ODP: {Legs} legs, targets {Targets}",
-                aircraft.Callsign,
-                legs.Count,
-                string.Join(' ', targets.Select(t => t.Name))
-            );
+            Log.ODPLegsTargets(aircraft.Callsign, legs.Count, string.Join(' ', targets.Select(t => t.Name)));
         }
 
         return new DepartureRouteResult(targets, null, ProcedureLegs: legs);
@@ -1378,4 +1367,16 @@ internal static partial class OdpRouteResolver
             targets.Add(new NavigationTarget { Name = destination, Position = new LatLon(pos.Lat, pos.Lon) });
         }
     }
+}
+
+internal static partial class OdpRouteResolverLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign} ODP: resolving a turn {Turn} to the assigned heading within {Dme} DME of {Navaid}, from the 400 ft gate"
+    )]
+    internal static partial void ODPResolvingATurnToThe(this ILogger logger, string callsign, string? turn, double dme, string? navaid);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP: {Legs} legs, targets {Targets}")]
+    internal static partial void ODPLegsTargets(this ILogger logger, string callsign, int legs, string targets);
 }

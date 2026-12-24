@@ -916,6 +916,18 @@ Once it is actually turning — or close enough that it could no longer brake fo
 
 The aircraft then takes a later exit, and does not use W3 for the rest of that landing — a bare `EXP` does not bring it back; a new `EXIT W3` does, if it can still be made. If the aircraft ends up stopped on the runway with W3 still ahead, it may taxi forward to it.
 
+**Exiting onto a crossing runway.** `EXIT 1L` (on the SFO 28R rollout) sends a lander off onto a runway that crosses the landing runway ahead. With no side standing it turns toward its ramp (left for the passenger terminals, right for the Signature FBO) and the pilot reads back *"left on runway one left"*. A side you type (`EL 1L`) is strict; one standing from an earlier `EL`/`ER` gives way to the side the runway goes.
+
+The pilot refuses a runway it cannot take: too late to slow (*"unable runway one left"*), already behind, not crossing the landing runway, not enough room short of the next runway, or not going to the side you typed. The aircraft then takes an ordinary exit.
+
+While the aircraft is on the runway it exited onto, holding there included, that runway counts as occupied: an arrival to it goes around and a departure from it is held. A departure from the runway it holds short of is not held for it.
+
+It stops clear of 28R and short of 28L, holds for taxi instructions, and reports *clear of runway 28R on runway 1L*. `CROSS 28L` then takes it on across 28L, read back *"cross runway two eight left at runway one left"*. See [Command Reference](COMMANDS.md).
+
+**Turning onto the hold-short runway after `LAHSO`.** `EXIT 1L` (or `EL 1L`/`ER 1L`) to a lander holding short of 1L clears it to turn onto 1L, not to cross it. Stopped, the hold ends and it turns, reading back *"left on runway one left"*. Still rolling, it takes the turn if it can make it at the normal exit speed, else says *"unable runway one left"* and keeps holding short.
+
+Every other exit is still limited by the hold-short point, and crossing 1L still takes `CROSS`: a `TAXI` across 1L given after `EXIT 1L` waits for it.
+
 **Taxiing while the aircraft is still rolling out.** `TAXI` and `TAXIAUTO` work on the landing rollout, so you need not wait for "clear of the runway". The aircraft takes the exit the route implies (the first taxiway you name, or for `TAXIAUTO` the first exit it can make, on either side) and rolls from it into the route without stopping.
 
 The pilot reads the exit back first: "exit right at J, taxi to runway 30 via C B W W1". The route shows on the strip, in the status "via" text and on the route overlay as soon as the pilot reads it back, and `CROSS` already applies to its next runway.
@@ -943,6 +955,10 @@ A hold short given while the aircraft is crossing a runway that the crossing han
 A `TAXI` re-issued to a rolling aircraft whose first taxiway or spot hold short is already inside the firm stopping distance draws no radio call: the aircraft brakes firmly, stops past the bar and reports "holding position on B" at rest, while a runway bar keeps the stop at the marking. A taxiway hold short that a firm stop can still make before the aircraft enters that taxiway's wingtip clearance is not unable: the aircraft reads it back normally and brakes firmly to the stop it can make, possibly past the usual set-back point.
 
 An aircraft that comes to rest past the hold-short point reports "holding position on B" after an unable call, or "unable to hold short of A, holding position on C" when none was made, never "holding short". At a runway bar the report adds the runway it is not clear of ("holding position on B, not clear of runway 28R"), and after a `TAXI` with no destination both lines end ", request further taxi". A scenario aircraft that stops beyond its preset-taxi stop still makes its ready-to-taxi call a little later, from where it stopped ("on taxiway C, with information Alpha, VFR to Livermore, ready to taxi").
+
+**Taxiing along a runway across another.** Where two runways cross, a taxi along one holds short of the other at a holding position on the runway itself (SFO, along 1L across 28R) until you give `CROSS`. `HS` and auto-cross treat it as any other crossing; the ground view's menus do not offer these positions, so type the `HS`.
+
+A clearance given to an aircraft standing on a runway that does not name that runway is read back without it ("taxi via E").
 
 **Where a taxi across a runway stops.** When such a clearance crosses a runway on the way (KOAK `TAXI D F`, KCOS `TAXI A2 C2` where the airport declares it a crossing, or CMH `TAXI E4 F3`), the aircraft does not stop on the runway centreline: it ends on the far taxiway with the whole aircraft clear of the runway, its tail and nose both 10 ft past the far hold line.
 
@@ -1063,9 +1079,15 @@ An aircraft that is still leaving a runway (exiting, crossing, or holding in pos
 
 Once it is held, it keeps that right only against traffic coming head-on into its way out; other taxiing aircraft pass when clear, brake to the stop ring, or stop at their own bar. A departing, landing or lined-up aircraft outranks both.
 
-Two taxiing aircraft whose paths cross judge each other by the route each is about to drive, not by where its nose points, so an aircraft pointing at traffic its route turns away from does not stop for it. When both would stop for each other, only one holds: the one with the other clearly dead ahead; else, when just one of them is a `FOLLOWG` follower, the other one; else the one with the other on its right (a near head-on pair falls back to callsign order).
+Two taxiing aircraft whose paths cross judge each other by the route each is about to drive, not by where its nose points, so an aircraft pointing at traffic its route turns away from does not stop for it.
+
+When both would stop for each other, only one holds: the one with the other clearly dead ahead; else a `FOLLOWG` follower holds for the aircraft it follows; else the one with the lower claim to the runway (an aircraft on, crossing or leaving a runway generally goes first); else, when just one of them is a `FOLLOWG` follower, the other one; else the one farther from where their paths meet; else the one with the other on its right (callsign order as the last resort, and for a near head-on pair).
+
+The same priorities pick who waits where two taxi routes merge: an aircraft too close and too fast to stop short of the merge goes first, and an aircraft crossing a runway clears it before giving way at a merge inside the runway's holding area.
 
 Its right-click menu spells it out as **Yielding to** (converging) or **Following** (in trail). A give-way you issue yourself still takes precedence over the automatic one. The same badge appears on a pushback held on its stand for traffic already rolling past, and on a taxiing aircraft holding for a pushback whose tail is already in its lane.
+
+A push or pull and an aircraft taxiing a route are judged by where each is going to sweep. If the two paths never come within wingtip clearance of each other, neither is held. If they do, one stops short of the shared area, and that can be the tug: an aircraft already in the area goes first, then one that cannot stop short of it. Failing those, a taxier on or crossing a runway goes, and otherwise a tow that has already moved goes ahead of the taxier.
 
 A taxiing aircraft yields to a push or pull whose remaining path its turn would foul: it holds before the turn so the whole aircraft keeps its wingtip clearance (24.5 ft for larger types) from the tow and its path, and the tow carries on and finishes first. When the tow is resting at a named end spot and the turn cannot clear it, the pilot tells the RPO once, "UAL300 holding short of A, unable to pass traffic at spot 5A" ("holding on A" when already on A). A taxier held 60 s by a tow that stalls partway, by a plain push at rest with no end spot, or caught in a standoff with a tow that is itself held short of it, gets one amber notice, "UAL300 holding short of A, unable to pass traffic under tow off D4" ("... under tow" when the tow did not start at a stand); in a standoff both aircraft stay held until you act (move or re-route either).
 
@@ -4400,7 +4422,9 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
 
   A bare `CROSS` then takes it across without a prior TAXI. **On by default**; the aircraft still always waits for an explicit CROSS before entering the parallel.
 
-  Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared). After the exit, `CROSS` from a hold short of the parallel crosses along the exit taxiway and holds past the far bar.
+  Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared).
+
+  After the exit, `CROSS 19R` is accepted when the first runway hold line ahead on the exit taxiway is 19R's, however far: the aircraft taxis to it, crosses and holds past the far side. A bare `CROSS` crosses whichever runway's line is first ahead.
 - **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, low approach, cleared for the option, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first:
   - **Never — require CIFR first** — the strict behavior: cancel IFR before any of them.
   - **Enter final (EF) only** *(default)* — `EF` works on an IFR aircraft, so `EF 28L` moves a visual arrival to the parallel in one command. Everything else still needs `CIFR`.

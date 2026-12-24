@@ -577,15 +577,7 @@ public static partial class GroundCommandHandler
             double inFt = (i > 0) ? flown[i - 1].LeadFt : 0.0;
             if ((inFt + leg.LeadFt) > leg.LengthFt)
             {
-                Log.LogWarning(
-                    "[Pushback] PUSHP on {Twy}: the turn leads into and out of the leg from node {Node} ({InFt:F0} + {OutFt:F0} ft) "
-                        + "are longer than the leg ({LengthFt:F0} ft)",
-                    taxiway,
-                    leg.StartNode.Id,
-                    inFt,
-                    leg.LeadFt,
-                    leg.LengthFt
-                );
+                Log.PushbackPUSHPOnTheTurnLeads(taxiway, leg.StartNode.Id, inFt, leg.LeadFt, leg.LengthFt);
             }
         }
     }
@@ -871,9 +863,7 @@ public static partial class GroundCommandHandler
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Pushback] {Callsign}: PUSHP past {Past} on {Twy}: X {AlongFt:F0} ft from join {Join} ({Side}), H {HalfFt:F1} ft,"
-                    + " fillet {TangentFt:F1} ft, clearance {ClearanceFt:F1} ft, stop edge node {LineNode}, nose {Nose:F1}°",
+            Log.PushbackPUSHPPastOnXFt(
                 callsign,
                 stop.Past.Label,
                 stop.Line.Taxiway,
@@ -1150,4 +1140,34 @@ internal readonly record struct PushPastResolution(PushPastStop? Stop, string Re
     internal static PushPastResolution Refused(string refusal) => new(null, refusal);
 
     internal static PushPastResolution Of(PushPastStop stop) => new(stop, string.Empty);
+}
+
+internal static partial class GroundCommandHandlerPushPastLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Pushback] PUSHP on {Twy}: the turn leads into and out of the leg from node {Node} ({InFt:F0} + {OutFt:F0} ft) "
+            + "are longer than the leg ({LengthFt:F0} ft)"
+    )]
+    internal static partial void PushbackPUSHPOnTheTurnLeads(this ILogger logger, string twy, int node, double inFt, double outFt, double lengthFt);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Pushback] {Callsign}: PUSHP past {Past} on {Twy}: X {AlongFt:F0} ft from join {Join} ({Side}), H {HalfFt:F1} ft,"
+            + " fillet {TangentFt:F1} ft, clearance {ClearanceFt:F1} ft, stop edge node {LineNode}, nose {Nose:F1}°"
+    )]
+    internal static partial void PushbackPUSHPPastOnXFt(
+        this ILogger logger,
+        string callsign,
+        string past,
+        string twy,
+        double alongFt,
+        int join,
+        PushPastSide side,
+        double halfFt,
+        double tangentFt,
+        double clearanceFt,
+        int lineNode,
+        double nose
+    );
 }

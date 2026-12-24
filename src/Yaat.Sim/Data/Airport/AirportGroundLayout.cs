@@ -73,6 +73,13 @@ public sealed class GroundNode
     public RunwayIdentifier? RunwayId { get; set; }
 
     /// <summary>
+    /// The runway this holding position is painted on, for a runway-edge bar that protects another runway (<see cref="RunwayId"/>)
+    /// where two runways cross; null on every other node.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayIdentifier? EdgeOfRunway { get; set; }
+
+    /// <summary>
     /// Whether this <see cref="GroundNodeType.RunwayHoldShort"/> node is a short bar: a fallback bar inside its runway's holding
     /// distance (true), or the runway's hold line (false). Set by the layout build for every hold-short node whose runway is in
     /// the layout; null on any other node, and on every node of a layout serialised before this field existed, where readers
@@ -248,7 +255,12 @@ public sealed class GroundEdge : IGroundEdge
             _ => false, // junction arc has multiple names — never "same" as a single-name edge
         };
 
-    public bool IsRunwayCenterline => TaxiwayName.StartsWith("RWY", StringComparison.OrdinalIgnoreCase) && !TaxiwayName.Contains(":link");
+    public bool IsRunwayCenterline => IsRunwayCenterlineName(TaxiwayName);
+
+    /// <summary>
+    /// Whether <paramref name="name"/> names a runway centreline (<c>RWY01L/19R</c>), not a <c>RWY…:link</c> crossing connector.
+    /// </summary>
+    public static bool IsRunwayCenterlineName(string name) => name.StartsWith("RWY", StringComparison.OrdinalIgnoreCase) && !name.Contains(":link");
 
     /// <summary>
     /// True if this edge is a runway-crossing connector (<c>RWY…:link</c>) joining a taxiway
@@ -2029,7 +2041,18 @@ public sealed class AirportGroundLayout
         double ExitAngle,
         ExitSide Side,
         GroundNode WalkCenterline
-    );
+    )
+    {
+        /// <summary>
+        /// The speed the aircraft turns off at onto this exit, the speed the reach judgement brakes to: by its angle
+        /// (<see cref="CategoryPerformance.ExitTurnOffSpeed"/>), except that a turn onto another runway is flown at the standard
+        /// exit speed whatever its angle, a runway-to-runway corner being no high-speed exit.
+        /// </summary>
+        public double TurnOffSpeed(AircraftCategory category) =>
+            IsAlongRunwayCenterline(Path)
+                ? CategoryPerformance.StandardExitSpeed(category)
+                : CategoryPerformance.ExitTurnOffSpeed(category, ExitAngle);
+    }
 
     /// <summary>
     /// Caller-supplied verdict on a candidate exit during
@@ -2238,7 +2261,10 @@ public sealed class AirportGroundLayout
         return deferredBackExit;
     }
 
-    /// <summary>Most centerline nodes an exit search's walk steps through (<see cref="CenterlineWalkAhead"/>), passed-over ones included.</summary>
+    /// <summary>
+    /// Most centerline nodes an exit can start at that an exit search's walk steps through (<see cref="CenterlineWalkAhead"/>),
+    /// passed-over ones included; nodes on runway centrelines only are not counted (<see cref="BuildCenterlineChain"/>).
+    /// </summary>
     private const int MaxCenterlineHops = 30;
 
     /// <summary>How far behind the search point a centerline node may lie and still be checked for an exit.</summary>
@@ -2312,14 +2338,18 @@ public sealed class AirportGroundLayout
 
     /// <summary>
     /// The centerline nodes an exit search's walk steps through from <paramref name="start"/>: it and each next node ahead
-    /// (<see cref="FindCenterlineNeighborAhead"/>), at most <see cref="MaxCenterlineHops"/> of them.
+    /// (<see cref="FindCenterlineNeighborAhead"/>), at most <see cref="MaxCenterlineHops"/> of them an exit can start at: a node on
+    /// runway centrelines only (<see cref="IsRunwayCenterlineOnly"/>: a runway-edge bar, a runway x runway crossing node) is walked
+    /// through and not counted.
     /// </summary>
     private static GroundNode[] BuildCenterlineChain(GroundNode start, TrueHeading runwayHeading, string runwayDesignator)
     {
         List<GroundNode> chain = [];
-        for (GroundNode? current = start; (current is not null) && (chain.Count < MaxCenterlineHops); )
+        int counted = 0;
+        for (GroundNode? current = start; (current is not null) && (counted < MaxCenterlineHops); )
         {
             chain.Add(current);
+            counted += IsRunwayCenterlineOnly(current) ? 0 : 1;
             current = FindCenterlineNeighborAhead(current, runwayHeading, runwayDesignator);
         }
 
@@ -2420,19 +2450,164 @@ public sealed class AirportGroundLayout
         ExitPreference? preference,
         HashSet<int>? excludeHoldShortNodes = null,
         HashSet<string>? forbiddenTaxiways = null
-    ) =>
-        FindAdjacentHoldShort(
-            new ExitSearch
+    )
+    {
+        var search = new ExitSearch
+        {
+            Centerline = centerlineNode,
+            RunwayDesignator = runwayDesignator,
+            RunwayHeading = runwayHeading,
+            Preference = preference,
+            ExcludeHoldShortNodes = excludeHoldShortNodes,
+            ForbiddenTaxiways = forbiddenTaxiways,
+            Instructed = preference?.Taxiway is not null,
+        };
+        return (preference?.Taxiway is { } label) && TryGetExitRunwayCenterline(label, runwayDesignator, out string? centerlineName)
+            ? FindRunwayExit(search, centerlineName, label)
+            : FindAdjacentHoldShort(search);
+    }
+
+    /// <summary>
+    /// Whether an exit instruction's <paramref name="token"/> (<c>EXIT 1L</c>) names a runway of this airport other than the landing
+    /// runway <paramref name="landingRunway"/>, rather than a taxiway: a runway designator (<see cref="Commands.CommandParser.IsRunwayDesignator"/>,
+    /// starting with a digit) that some runway centreline carries (<see cref="TryGetRunwayCenterlineName"/>). The exit then turns
+    /// off onto that runway's centreline (<see cref="FindRunwayExit"/>). A token naming no runway here stays a taxiway.
+    /// </summary>
+    /// <param name="token">The exit instruction's taxiway argument, as given.</param>
+    /// <param name="landingRunway">The runway being vacated, when known.</param>
+    /// <param name="centerlineName">The crossing runway's centreline name (<c>RWY01L/19R</c>).</param>
+    /// <returns>True when the token names another runway.</returns>
+    public bool TryGetExitRunwayCenterline(string? token, string? landingRunway, [NotNullWhen(true)] out string? centerlineName)
+    {
+        centerlineName = null;
+        if (string.IsNullOrEmpty(token) || !char.IsAsciiDigit(token[0]) || !Commands.CommandParser.IsRunwayDesignator(token))
+        {
+            return false;
+        }
+
+        // The landing runway by either of its ends (10L is 28R's other end) is the runway being vacated, not a target.
+        return TryGetRunwayCenterlineName(token, out centerlineName)
+            && !((landingRunway is not null) && IGroundEdge.RunwayNameContainsDesignator(centerlineName, landingRunway));
+    }
+
+    /// <summary>
+    /// The exit onto another runway (<c>EXIT 1L</c>): from <see cref="ExitSearch.Centerline"/>, the node where that runway's
+    /// centreline crosses the landing runway's, along its centreline edges only, either way, to the landing runway's
+    /// runway-edge bar on it (<see cref="GroundNode.EdgeOfRunway"/>). A preference giving a side takes the bar on that side only, never
+    /// the other one: a side the runway does not go from the landing runway is no exit. The exit carries the instruction's name (<c>1L</c>); the
+    /// route along the centreline reads as that runway. Null at a node the runway does not cross, and when the exit's name
+    /// <paramref name="label"/> is one the search forbids (<see cref="ExitSearch.ForbiddenTaxiways"/>).
+    /// </summary>
+    private static (GroundNode Node, string Taxiway, List<GroundNode> Path, ExitSide Side)? FindRunwayExit(
+        ExitSearch search,
+        string centerlineName,
+        string label
+    )
+    {
+        if (search.ForbiddenTaxiways?.Contains(label) is true)
+        {
+            return null;
+        }
+
+        foreach (IGroundEdge edge in search.Centerline.Edges.Where(e => e.IsRunwayCenterline && e.MatchesTaxiway(centerlineName)))
+        {
+            if (WalkRunwayToLandingBar(search, edge, centerlineName) is not { } path)
             {
-                Centerline = centerlineNode,
-                RunwayDesignator = runwayDesignator,
-                RunwayHeading = runwayHeading,
-                Preference = preference,
-                ExcludeHoldShortNodes = excludeHoldShortNodes,
-                ForbiddenTaxiways = forbiddenTaxiways,
-                Instructed = preference?.Taxiway is not null,
+                continue;
             }
+
+            ExitSide side = SideOfBar(search, path[^1]);
+            if ((search.Preference?.Side is not { } wanted) || (side == wanted))
+            {
+                return (path[^1], label, path, side);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The exit onto <paramref name="runwayToken"/>, another runway of this airport, that the exit search finds walking
+    /// <paramref name="landingRunway"/> from <paramref name="from"/> along <paramref name="heading"/>: on <paramref name="side"/>
+    /// only when one is given (<see cref="FindRunwayExit"/>), else on whichever side it meets the landing runway. Null when the
+    /// runway does not meet the landing runway ahead of <paramref name="from"/> (on that side), or the token names no runway.
+    /// </summary>
+    /// <param name="from">Where the walk starts: the landing threshold, the forecast touchdown or the aircraft.</param>
+    /// <param name="heading">The landing runway's true heading.</param>
+    /// <param name="landingRunway">The landing runway's designator.</param>
+    /// <param name="runwayToken">The exit instruction's argument (<c>1L</c>).</param>
+    /// <param name="side">The side the controller gave, or null.</param>
+    /// <returns>The exit, or null.</returns>
+    public CenterlineExitResult? FindRunwayExitFrom(LatLon from, TrueHeading heading, string landingRunway, string runwayToken, ExitSide? side)
+    {
+        if (!TryGetExitRunwayCenterline(runwayToken, landingRunway, out _))
+        {
+            return null;
+        }
+
+        return FindOnSidePreferredExit(
+            from.Lat,
+            from.Lon,
+            heading,
+            landingRunway,
+            new ExitPreference { Taxiway = runwayToken, Side = side },
+            side,
+            excludeBranchPoints: null,
+            excludeHoldShortNodes: null,
+            filter: null,
+            maxIterations: DefaultMaxIterations
         );
+    }
+
+    /// <summary>Most centreline steps an exit onto another runway walks from the crossing node to the landing runway's bar.</summary>
+    private const int MaxRunwayExitSteps = 20;
+
+    /// <summary>
+    /// The path from the crossing node down <paramref name="first"/> and on along <paramref name="centerlineName"/>'s centreline
+    /// to the first bar of the landing runway, the bar last; null when the centreline ends or turns first, or the bar is
+    /// occupied (<see cref="ExitSearch.ExcludeHoldShortNodes"/>).
+    /// </summary>
+    private static List<GroundNode>? WalkRunwayToLandingBar(ExitSearch search, IGroundEdge first, string centerlineName)
+    {
+        GroundNode previous = search.Centerline;
+        GroundNode current = first.OtherNode(previous);
+        List<GroundNode> path = [previous, current];
+        for (int step = 0; step < MaxRunwayExitSteps; step++)
+        {
+            if (IsLandingRunwayBar(current, search.RunwayDesignator))
+            {
+                return (search.ExcludeHoldShortNodes?.Contains(current.Id) is true) ? null : path;
+            }
+
+            GroundNode from = previous;
+            IGroundEdge? next = current.Edges.FirstOrDefault(e =>
+                e.IsRunwayCenterline && e.MatchesTaxiway(centerlineName) && (e.OtherNode(current).Id != from.Id)
+            );
+            if (next is null)
+            {
+                return null;
+            }
+
+            previous = current;
+            current = next.OtherNode(current);
+            path.Add(current);
+        }
+
+        return null;
+    }
+
+    /// <summary>A hold-short bar protecting the runway the search vacates (any runway, when the search names none).</summary>
+    internal static bool IsLandingRunwayBar(GroundNode node, string? runwayDesignator) =>
+        (node.Type == GroundNodeType.RunwayHoldShort)
+        && (node.RunwayId is { } protects)
+        && ((runwayDesignator is null) || IGroundEdge.RunwayNameContainsDesignator(protects.ToString(), runwayDesignator));
+
+    /// <summary>The side of the runway heading <paramref name="bar"/> lies on, seen from the search's centreline node.</summary>
+    private static ExitSide SideOfBar(ExitSearch search, GroundNode bar)
+    {
+        double bearing = GeoMath.BearingTo(search.Centerline.Position, bar.Position);
+        return (search.RunwayHeading.SignedAngleTo(new TrueHeading(bearing)) < 0) ? ExitSide.Left : ExitSide.Right;
+    }
 
     /// <summary>
     /// <see cref="FindAdjacentHoldShort(GroundNode, string?, TrueHeading, ExitPreference?, HashSet{int}?, HashSet{string}?)"/>
@@ -2755,7 +2930,25 @@ public sealed class AirportGroundLayout
     /// else <see cref="UnmeasuredExitAngleDeg"/>. Exit search, exit scoring and the rollout's turn-entry lead all measure with it.
     /// </summary>
     public double MeasureExitAngle(IReadOnlyList<GroundNode> path, GroundNode holdShort, string exitTaxiway, TrueHeading runwayHeading) =>
-        ComputePathExitAngle(path, exitTaxiway, runwayHeading) ?? ComputeExitAngle(holdShort, exitTaxiway, runwayHeading) ?? UnmeasuredExitAngleDeg;
+        ComputePathExitAngle(path, exitTaxiway, runwayHeading)
+        ?? RunwayExitAngle(path, runwayHeading)
+        ?? ComputeExitAngle(holdShort, exitTaxiway, runwayHeading)
+        ?? UnmeasuredExitAngleDeg;
+
+    /// <summary>
+    /// The turn-off angle of an exit onto another runway (<see cref="FindRunwayExit"/>), whose path runs along that runway's
+    /// centreline only: the angle between <paramref name="runwayHeading"/> and the bearing from the crossing node to the bar.
+    /// Null for a path with any edge off a runway centreline.
+    /// </summary>
+    private static double? RunwayExitAngle(IReadOnlyList<GroundNode> path, TrueHeading runwayHeading) =>
+        IsAlongRunwayCenterline(path) ? runwayHeading.AbsAngleTo(new TrueHeading(GeoMath.BearingTo(path[0].Position, path[^1].Position))) : null;
+
+    /// <summary>
+    /// An exit path that runs along a runway centreline only (two nodes at least): the exit onto another runway
+    /// (<see cref="FindRunwayExit"/>).
+    /// </summary>
+    internal static bool IsAlongRunwayCenterline(IReadOnlyList<GroundNode> path) =>
+        (path.Count >= 2) && Enumerable.Range(0, path.Count - 1).All(i => EdgeBetween(path[i], path[i + 1]) is { IsRunwayCenterline: true });
 
     /// <summary>
     /// Another runway's bar the branch reaches moving away from that runway (the step onto the bar ends farther from its
@@ -3002,12 +3195,7 @@ public sealed class AirportGroundLayout
         double? largestBarFt = null;
         foreach (GroundNode node in Nodes.Values)
         {
-            if (
-                (node.Type == GroundNodeType.RunwayHoldShort)
-                && (node.RunwayId is { } id)
-                && id.Equals(rect.CombinedId)
-                && (node.IsShortBar == false)
-            )
+            if (IsHoldLineBarOf(node, rect))
             {
                 largestBarFt = Math.Max(largestBarFt ?? 0.0, CrossTrackFromCenterlineFt(rect, node));
             }
@@ -3015,6 +3203,51 @@ public sealed class AirportGroundLayout
 
         return largestBarFt
             ?? ((rect.HoldShortNm * GeoMath.FeetPerNm) + (HoldShortStandoff.TaxiwayWidthProxyFt(RunwayCrossingDetector.RunwayWidthFt(rect)) / 2.0));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is a hold-line bar of <paramref name="rect"/>'s runway that bounds the outward walk: a
+    /// taxiway bar not flagged short. A runway-edge bar (<see cref="GroundNode.EdgeOfRunway"/>) sits on another runway, which
+    /// the walk never reaches, so a skewed one does not widen the bound.
+    /// </summary>
+    private static bool IsHoldLineBarOf(GroundNode node, in RunwayRectangle rect) =>
+        (node.Type == GroundNodeType.RunwayHoldShort)
+        && (node.RunwayId is { } id)
+        && id.Equals(rect.CombinedId)
+        && (node.IsShortBar == false)
+        && (node.EdgeOfRunway is null);
+
+    /// <summary>
+    /// Whether <paramref name="node"/> may serve a route that names <paramref name="namedRunways"/>: every bar that is not a
+    /// runway-edge bar, and a runway-edge bar (<see cref="GroundNode.EdgeOfRunway"/>) only when the runway it is painted on is
+    /// named (an HS on a route along that runway, a taxi via it). The one judge of edge-bar use for every picker.
+    /// </summary>
+    internal static bool IsUsableEdgeBar(GroundNode node, IReadOnlyCollection<RunwayIdentifier> namedRunways) =>
+        (node.EdgeOfRunway is not { } paintedOn) || namedRunways.Any(named => named.Overlaps(paintedOn));
+
+    /// <summary>
+    /// <see cref="IsUsableEdgeBar"/> on a route whose tokens are <paramref name="routeTokens"/> (a search's waypoint sequence),
+    /// the runways it names resolved (<see cref="RunwaysNamedBy"/>) only for a runway-edge bar.
+    /// </summary>
+    internal bool IsUsableOnRoute(GroundNode node, IEnumerable<string> routeTokens) =>
+        (node.EdgeOfRunway is null) || IsUsableEdgeBar(node, RunwaysNamedBy(routeTokens));
+
+    /// <summary>
+    /// The runways <paramref name="tokens"/> name: each token that resolves to a runway centreline here
+    /// (<see cref="TryGetRunwayCenterlineName"/>), as that runway's combined identifier.
+    /// </summary>
+    internal List<RunwayIdentifier> RunwaysNamedBy(IEnumerable<string> tokens)
+    {
+        var named = new List<RunwayIdentifier>();
+        foreach (string token in tokens)
+        {
+            if (TryGetRunwayCenterlineName(token, out string? centerlineName))
+            {
+                named.Add(RunwayIdentifier.Parse(centerlineName[3..]));
+            }
+        }
+
+        return named;
     }
 
     /// <summary>
@@ -3359,14 +3592,66 @@ public sealed class AirportGroundLayout
     }
 
     /// <summary>
+    /// The walk forward from an aircraft at <paramref name="position"/> heading <paramref name="heading"/> along
+    /// <paramref name="taxiwayName"/> (a runway centreline name walks that runway's centreline, <see cref="StepForwardOnTaxiway"/>)
+    /// to the first runway hold-short bar it reaches, of any runway: [the node behind the aircraft on the straight edge it stands on,
+    /// the node ahead, …, the bar]. No distance cap; null when the walk ends first (a dead end, a fork, a node already walked) and
+    /// when the taxiway has no straight edge.
+    /// </summary>
+    internal List<GroundNode>? WalkToFirstBarAhead(LatLon position, TrueHeading heading, string taxiwayName)
+    {
+        if (NearestStraightEdgeOn(position, taxiwayName) is not { } edge)
+        {
+            return null;
+        }
+
+        double edgeBearing = GeoMath.BearingTo(edge.Nodes[0].Position, edge.Nodes[1].Position);
+        bool alongEdge = GeoMath.AbsBearingDifference(heading.Degrees, edgeBearing) < 90.0;
+        GroundNode current = alongEdge ? edge.Nodes[1] : edge.Nodes[0];
+        var path = new List<GroundNode> { alongEdge ? edge.Nodes[0] : edge.Nodes[1], current };
+        var walked = new HashSet<int>(path.Select(node => node.Id));
+        while (current.Type != GroundNodeType.RunwayHoldShort)
+        {
+            if ((StepForwardOnTaxiway(current, path[^2].Id, taxiwayName) is not { } step) || !walked.Add(step.Node.Id))
+            {
+                return null;
+            }
+
+            path.Add(step.Node);
+            current = step.Node;
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// The straight edge of <paramref name="taxiwayName"/> nearest <paramref name="position"/>, measured to the foot of the
+    /// perpendicular on it: a runway centreline name's own centreline edges, any other name's never a runway centreline edge. Null
+    /// when the taxiway has none.
+    /// </summary>
+    private GroundEdge? NearestStraightEdgeOn(LatLon position, string taxiwayName)
+    {
+        bool onRunwayCentreline = GroundEdge.IsRunwayCenterlineName(taxiwayName);
+        return Nodes
+            .Values.SelectMany(node => node.Edges)
+            .OfType<GroundEdge>()
+            .Where(edge => (edge.IsRunwayCenterline == onRunwayCentreline) && edge.MatchesTaxiway(taxiwayName))
+            .MinBy(edge => GeoMath.DistanceNm(position, GeoMath.FootOfPerpendicular(position, edge.Nodes[0].Position, edge.Nodes[1].Position).Foot));
+    }
+
+    /// <summary>
     /// Step to the single same-taxiway node ahead of <paramref name="current"/>, excluding the
     /// node we came from (<paramref name="prevId"/>), with the edge that reaches it. Straight edges
     /// are preferred over fillet arcs (the arcs are corner cuts onto the runway; the straight edge
-    /// is the through-line). Returns null at a dead end (no forward edge) or an ambiguous fork
-    /// (more than one).
+    /// is the through-line). A runway centreline name (<paramref name="taxiwayName"/>, an exit onto that
+    /// runway: <c>RWY01L/19R</c>, <see cref="GroundEdge.IsRunwayCenterlineName"/>) is followed along that
+    /// runway's centreline edges alone, never onto a taxiway; any other name (a taxiway, a <c>RWY…:link</c>
+    /// connector) never onto a runway's centreline edges. Returns null at a dead end (no forward edge) or an
+    /// ambiguous fork (more than one).
     /// </summary>
     private static (GroundNode Node, IGroundEdge Edge)? StepForwardOnTaxiway(GroundNode current, int prevId, string taxiwayName)
     {
+        bool onRunwayCentreline = GroundEdge.IsRunwayCenterlineName(taxiwayName);
         (GroundNode Node, IGroundEdge Edge)? straight = null;
         int straightCount = 0;
         (GroundNode Node, IGroundEdge Edge)? arc = null;
@@ -3374,7 +3659,7 @@ public sealed class AirportGroundLayout
 
         foreach (IGroundEdge edge in current.Edges)
         {
-            if (edge.IsRunwayCenterline || !edge.MatchesTaxiway(taxiwayName))
+            if ((edge.IsRunwayCenterline != onRunwayCentreline) || !edge.MatchesTaxiway(taxiwayName))
             {
                 continue;
             }
@@ -3563,65 +3848,6 @@ public sealed class AirportGroundLayout
         {
             Log.ExitBFSSkipVia(clusterNode.Id, neighbor.Id, edge.TaxiwayName, reason);
         }
-    }
-
-    /// <summary>
-    /// Walk backward from a hold-short node through same-name taxiway edges
-    /// until reaching a runway centerline node. Returns the ordered path
-    /// [branch-point, intermediates..., hold-short]. Returns null if no path
-    /// to the centerline is found.
-    /// </summary>
-    public static List<GroundNode>? FindExitPath(GroundNode holdShortNode, string taxiwayName)
-    {
-        const int maxDepth = 15;
-        var visited = new HashSet<int> { holdShortNode.Id };
-        var queue = new Queue<(GroundNode Node, List<GroundNode> Path)>();
-        queue.Enqueue((holdShortNode, [holdShortNode]));
-
-        while (queue.Count > 0)
-        {
-            (GroundNode? current, List<GroundNode>? path) = queue.Dequeue();
-            if (path.Count > maxDepth)
-            {
-                continue;
-            }
-
-            foreach (IGroundEdge edge in current.Edges)
-            {
-                if (!edge.MatchesTaxiway(taxiwayName))
-                {
-                    continue;
-                }
-
-                GroundNode neighbor = edge.OtherNode(current);
-                if (!visited.Add(neighbor.Id))
-                {
-                    continue;
-                }
-
-                var nextPath = new List<GroundNode>(path) { neighbor };
-
-                bool onCenterline = false;
-                foreach (IGroundEdge nEdge in neighbor.Edges)
-                {
-                    if (nEdge.IsRunwayCenterline)
-                    {
-                        onCenterline = true;
-                        break;
-                    }
-                }
-
-                if (onCenterline)
-                {
-                    nextPath.Reverse();
-                    return nextPath;
-                }
-
-                queue.Enqueue((neighbor, nextPath));
-            }
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -4059,14 +4285,26 @@ public sealed class AirportGroundLayout
     }
 
     /// <summary>
-    /// Get all hold-short nodes for a specific runway.
+    /// Get all hold-short nodes for a specific runway, leaving out the runway-edge bars (<see cref="GroundNode.EdgeOfRunway"/>):
+    /// the destination, lineup, exit-ahead and nearest pickers never pick one, since no route through them names a runway.
     /// </summary>
-    public List<GroundNode> GetRunwayHoldShortNodes(string runwayId)
+    public List<GroundNode> GetRunwayHoldShortNodes(string runwayId) => GetRunwayHoldShortNodes(runwayId, []);
+
+    /// <summary>
+    /// Get all hold-short nodes for a specific runway, a runway-edge bar only when the runway it is painted on is one of
+    /// <paramref name="namedRunways"/>, the runways the route names (<see cref="IsUsableEdgeBar"/>).
+    /// </summary>
+    public List<GroundNode> GetRunwayHoldShortNodes(string runwayId, IReadOnlyCollection<RunwayIdentifier> namedRunways)
     {
         var result = new List<GroundNode>();
         foreach (GroundNode node in Nodes.Values)
         {
-            if (node.Type == GroundNodeType.RunwayHoldShort && node.RunwayId is { } id && id.Contains(runwayId))
+            if (
+                (node.Type == GroundNodeType.RunwayHoldShort)
+                && (node.RunwayId is { } id)
+                && id.Contains(runwayId)
+                && IsUsableEdgeBar(node, namedRunways)
+            )
             {
                 result.Add(node);
             }
@@ -5114,7 +5352,8 @@ public sealed class AirportGroundLayout
         }
 
         GroundNode? usual =
-            FindNearestAlignedNode(position, heading, AlignedStartMaxDistFt / GeoMath.FeetPerNm, atNodeNm) ?? FindNearestNode(position);
+            FindNearestAlignedNode(position, heading, AlignedStartMaxDistFt / GeoMath.FeetPerNm, atNodeNm)
+            ?? FindNearestTaxiStartNode(position, runwayStart);
         if (usual is null)
         {
             yield break;
@@ -5361,6 +5600,24 @@ public sealed class AirportGroundLayout
         );
 
     // LatLon-shaped overloads of the find methods. Thin wrappers around the scalar forms above.
+
+    /// <summary>
+    /// Whether every edge of <paramref name="node"/> is a runway centreline (a runway-edge bar, a runway x runway crossing node): no
+    /// taxiway leaves it, so neither an exit nor a nearest-node taxi start begins there. False for a node with no edges.
+    /// </summary>
+    internal static bool IsRunwayCenterlineOnly(GroundNode node) => (node.Edges.Count > 0) && node.Edges.All(e => e.IsRunwayCenterline);
+
+    /// <summary>
+    /// The nearest node (<see cref="FindNearestNode(LatLon)"/>) a nearest-node taxi start may begin at. The rollout's start
+    /// (<paramref name="runwayStart"/> not <see cref="RunwayTaxiStart.FromCenterline"/>) is none on runway centrelines only
+    /// (<see cref="IsRunwayCenterlineOnly"/>), whose runway alone the route would then be cleared along, falling back to the nearest
+    /// node of any kind when no other has edges; any other start is the nearest node.
+    /// </summary>
+    private GroundNode? FindNearestTaxiStartNode(LatLon position, RunwayTaxiStart runwayStart) =>
+        runwayStart.FromCenterline
+            ? FindNearestNode(position)
+            : Nodes.Values.Where(n => (n.Edges.Count > 0) && !IsRunwayCenterlineOnly(n)).MinBy(n => GeoMath.DistanceNm(position, n.Position))
+                ?? FindNearestNode(position);
 
     public GroundNode? FindNearestNode(LatLon position) => FindNearestNode(position.Lat, position.Lon);
 

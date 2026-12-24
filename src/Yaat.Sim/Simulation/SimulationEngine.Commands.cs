@@ -82,7 +82,8 @@ public sealed partial class SimulationEngine
     /// Enqueues <paramref name="compound"/> as a pilot-reaction deferral firing in <paramref name="seconds"/>; the
     /// aircraft begins complying when it fires through <c>ProcessDeferredDispatches</c>. The seconds come from
     /// <see cref="ReactionDelayPolicy.Decide"/> — sampled live, baked on replay. The deferral carries the origin as its
-    /// <c>IsScenarioScripted</c> flag, so an AI command that fires after the delay still never marks student contact.
+    /// <c>IsScenarioScripted</c> flag, so an AI command that fires after the delay still never marks student contact, and
+    /// the dispatch's resolved <paramref name="facilityHint"/>, so a deferred <c>CT</c> resolves a callsign in the issuing facility.
     ///
     /// <para>
     /// This only adds the deferral. The supersede the undelayed dispatch would have done happens just before, when the command is
@@ -92,7 +93,7 @@ public sealed partial class SimulationEngine
     /// position withdraws them, in that same aviation arm after a successful dispatch.
     /// </para>
     /// </summary>
-    public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin)
+    public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin, string? facilityHint)
     {
         aircraft.DeferredDispatches.Add(
             new DeferredDispatch(seconds, compound)
@@ -100,6 +101,7 @@ public sealed partial class SimulationEngine
                 SourceText = compound.SourceText,
                 IsReactionDelay = true,
                 IsScenarioScripted = origin == DispatchOrigin.ControllerAi,
+                FacilityHint = facilityHint,
                 // The pilot's answer to each first-block REPORT REACHING / LEAVING, decided now: the readback says it and the
                 // handler obeys it when the delay fires.
                 ReportPledges = PilotProactive.PledgesAtIssue(aircraft, compound),

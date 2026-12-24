@@ -652,6 +652,9 @@ public static class SnapshotSchemaMigrator
         //   pre-64 move restores all three null, begins a grid step from the live pose on its next tick and reads its travel
         //   off the nose until then.
 
+        // V64 (no bump): CommandBlockDto.FacilityHint and DeferredDispatchDto.FacilityHint added;
+        // an older snapshot reads null, which falls back to the student position's facility as before.
+
         // V64→V65: RunwayExitPhaseDto.BacktrackStarted added, whether a forced rollout's backtrack route is built and its
         //   rollout datum flipped to the reciprocal. An additive nullable field: a pre-65 snapshot restores it false.
         //   No data transformation.

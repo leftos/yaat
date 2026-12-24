@@ -237,14 +237,14 @@ public class TaxiStartsOnRunwayTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Sends <c>TAXI 28R L</c> to the aircraft at the LAHSO hold point and ticks until it taxis on L, at most 300 s. Returns the
+    /// Sends <c>TAXI 28R L CROSS 1R</c> to the aircraft at the LAHSO hold point and ticks until it taxis on L, at most 300 s. Returns the
     /// farthest (ft) it strayed from the 28R centreline until its turn about put it on 28R's reciprocal, and the TAXI's result.
     /// </summary>
     private (double FarthestOffFt, CommandResult Taxi) BackTaxiToL(OnRunway staged)
     {
         AircraftState aircraft = staged.Aircraft;
-        CommandResult taxi = Send(staged, $"TAXI 28R {BranchBehind}");
-        Assert.True(taxi.Success, $"TAXI 28R {BranchBehind} refused: {taxi.Message}");
+        CommandResult taxi = Send(staged, $"TAXI 28R {BranchBehind} CROSS 1R");
+        Assert.True(taxi.Success, $"TAXI 28R {BranchBehind} CROSS 1R refused: {taxi.Message}");
 
         double reciprocalDeg = (staged.Runway.TrueHeading.Degrees + 180.0) % 360.0;
         double farthestOffFt = 0;
@@ -685,8 +685,8 @@ public class TaxiStartsOnRunwayTests(ITestOutputHelper output)
         }
 
         AircraftState aircraft = staged.Aircraft;
-        CommandResult taxi = Send(staged, "TAXI E");
-        Assert.True(taxi.Success, $"TAXI E refused: {taxi.Message}");
+        CommandResult taxi = Send(staged, "TAXI E CROSS 1L");
+        Assert.True(taxi.Success, $"TAXI E CROSS 1L refused: {taxi.Message}");
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
         output.WriteLine($"route: {route.ToSummary()}");
 
@@ -724,5 +724,64 @@ public class TaxiStartsOnRunwayTests(ITestOutputHelper output)
         output.WriteLine($"closest to the branch {closestFt:F0} ft at {speedAtBranchKts:F2} kt");
         Assert.True(closestFt < 100, $"never reached the branch (closest {closestFt:F0} ft)");
         Assert.True(speedAtBranchKts <= (cornerKts + 1.0), $"reached the branch at {speedAtBranchKts:F2} kt, corner speed {cornerKts:F2} kt");
+    }
+
+    [Fact]
+    public void Taxi28RL_Across1R_ReadsBackTheHoldShortOf1R()
+    {
+        if (Stage(LahsoHoldAlongFt) is not { } staged)
+        {
+            return;
+        }
+
+        CommandResult taxi = Send(staged, $"TAXI 28R {BranchBehind}");
+        Assert.True(taxi.Success, $"TAXI 28R {BranchBehind} refused: {taxi.Message}");
+        TaxiRoute route = Assert.IsType<TaxiRoute>(staged.Aircraft.Ground.AssignedTaxiRoute);
+        HoldShortPoint first = route.HoldShortPoints.First(h => !h.IsCleared);
+        Assert.True(HoldShortAnnotator.TargetMatches(first.TargetName, "1R"), $"the route's first hold is {first.TargetName}");
+
+        HandlerReadback readback = Assert.IsType<HandlerReadback>(taxi.PilotReadback);
+        Assert.Matches("hold short of runway (1R|19L)", readback.Speech.Terminal);
+    }
+
+    [Fact]
+    public void TaxiECross1L_FromTheRunway_ReadbackNamesNoCentrelineEdge()
+    {
+        if (Stage(LahsoHoldAlongFt) is not { } staged)
+        {
+            return;
+        }
+
+        CommandResult taxi = Send(staged, "TAXI E CROSS 1L");
+        Assert.True(taxi.Success, $"TAXI E CROSS 1L refused: {taxi.Message}");
+        HandlerReadback readback = Assert.IsType<HandlerReadback>(taxi.PilotReadback);
+        Assert.DoesNotContain("RWY", readback.Speech.Terminal, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("RWY", readback.Speech.Tts, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RolloutStart_Between1RAnd1L_IsNoNodeOnlyOnRunwayCentrelines()
+    {
+        if (Stage(4765) is not { } staged)
+        {
+            return;
+        }
+
+        AircraftState aircraft = staged.Aircraft;
+        GroundNode? start = staged
+            .Ground.Layout.PickTaxiStart(
+                aircraft.Position,
+                aircraft.TrueHeading,
+                TaxiStartTraffic.Of(aircraft, []),
+                RunwayTaxiStart.Of(new LandingPhase().Name, "28R")
+            )
+            ?.Node;
+        output.WriteLine(
+            $"rollout start #{start?.Id} edgeOf={start?.EdgeOfRunway} edges={string.Join(",", start?.Edges.Select(e => e.TaxiwayName) ?? [])}"
+        );
+
+        Assert.NotNull(start);
+        Assert.Null(start.EdgeOfRunway);
+        Assert.False(start.Edges.All(e => e.IsRunwayCenterline), $"the rollout starts at #{start.Id}, a node on runway centrelines only");
     }
 }

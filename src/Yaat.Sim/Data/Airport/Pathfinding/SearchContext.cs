@@ -316,18 +316,41 @@ public sealed record SearchContext(
     /// </summary>
     private const double MaxUnclearedCenterlineRunNm = 0.15;
 
-    /// <summary>True when <paramref name="edge"/> is a single along-runway hop the route may never take.</summary>
-    public bool IsForbiddenCenterlineEdge(IGroundEdge edge) => IsUnclearedCenterline(edge) && (edge.DistanceNm > MaxUnclearedCenterlineRunNm);
+    /// <summary>
+    /// The run (nm) along an uncleared runway's centreline after driving <paramref name="edge"/> out of a node reached by
+    /// <paramref name="arrival"/> with <paramref name="arrivalRunNm"/> already run: the run goes on along the same runway, through its
+    /// edge bars and crossing nodes, and restarts at zero on any other pavement. Zero when <paramref name="edge"/> is no uncleared
+    /// centreline edge.
+    /// </summary>
+    public double UnclearedRunAfterNm(IGroundEdge? arrival, double arrivalRunNm, IGroundEdge edge)
+    {
+        if (!IsUnclearedCenterline(edge))
+        {
+            return 0.0;
+        }
+
+        bool continuesRun = (arrival is { IsRunwayCenterline: true }) && arrival.SharesTaxiway(edge);
+        return (continuesRun ? arrivalRunNm : 0.0) + edge.DistanceNm;
+    }
+
+    /// <summary>True when an along-runway run of <paramref name="runNm"/> on an uncleared runway is longer than a crossing needs.</summary>
+    public static bool IsOverUnclearedRun(double runNm) => runNm > MaxUnclearedCenterlineRunNm;
 
     /// <summary>
     /// True when extending <paramref name="current"/> with <paramref name="edge"/> would run the
-    /// route along an uncleared runway's pavement for longer than a crossing needs.
+    /// route along an uncleared runway's pavement for longer than a crossing needs, or turn onto that runway from another
+    /// runway's centreline (<see cref="IsTurnOntoUnclearedRunway"/>).
     /// </summary>
     public bool IsForbiddenCenterlineMove(PartialRoute current, IGroundEdge edge)
     {
         if (!IsUnclearedCenterline(edge))
         {
             return false;
+        }
+
+        if (IsTurnOntoUnclearedRunway(current.LastEdge, edge))
+        {
+            return true;
         }
 
         double runNm = edge.DistanceNm;
@@ -343,6 +366,17 @@ public sealed record SearchContext(
 
         return runNm > MaxUnclearedCenterlineRunNm;
     }
+
+    /// <summary>
+    /// True when driving <paramref name="edge"/> after <paramref name="arrival"/> moves from one runway's centreline onto another
+    /// runway's centreline the clearance does not name (<see cref="AllowedCenterlineNames"/>): at a runway x runway crossing node
+    /// that is a turn onto the uncleared runway, however short its centreline edges. A taxiway crossing the runway straight
+    /// through a crossing node arrives on no centreline, a run along one runway stays on it, and a runway the clearance names
+    /// (the start runway among them) is allowed. The one judge of it for the bridge search
+    /// (<see cref="SegmentExpander"/>'s bridge candidates) and <see cref="AutoRouter"/> (<see cref="IsForbiddenCenterlineMove"/>).
+    /// </summary>
+    public bool IsTurnOntoUnclearedRunway(IGroundEdge? arrival, IGroundEdge edge) =>
+        (arrival is { IsRunwayCenterline: true }) && edge.IsRunwayCenterline && !edge.SharesTaxiway(arrival) && IsUnclearedCenterline(edge);
 
     private bool IsUnclearedCenterline(IGroundEdge edge)
     {
@@ -573,13 +607,7 @@ public sealed record SearchContext(
 
         if (layout.Nodes.TryGetValue(startNodeId, out GroundNode? startNode))
         {
-            foreach (IGroundEdge edge in startNode.Edges)
-            {
-                if (edge.IsRunwayCenterline)
-                {
-                    allowedCenterlines.Add(RouteCostFunction.ResolveTaxiwayName(edge, startNodeId));
-                }
-            }
+            allowedCenterlines.UnionWith(StartRunwayCenterlines(startNode, startHeadingTrue));
         }
 
         return new SearchContext(
@@ -609,6 +637,34 @@ public sealed record SearchContext(
             AircraftLengthFt = aircraftLengthFt,
             AllowedCenterlineNames = allowedCenterlines,
         };
+    }
+
+    /// <summary>
+    /// The centreline names of the runway the aircraft stands on at <paramref name="startNode"/>: the one runway whose centreline
+    /// passes through it; at a node on two or more runways' centrelines (a runway x runway crossing node), only the runway whose
+    /// centreline edge out of the node lies nearest <paramref name="headingTrue"/>, either way along it. With no heading, every
+    /// runway through the node.
+    /// </summary>
+    private static List<string> StartRunwayCenterlines(GroundNode startNode, double? headingTrue)
+    {
+        List<(IGroundEdge Edge, string Name)> centrelines =
+        [
+            .. startNode
+                .Edges.Where(static edge => edge.IsRunwayCenterline)
+                .Select(edge => (edge, RouteCostFunction.ResolveTaxiwayName(edge, startNode.Id))),
+        ];
+        List<string> names = [.. centrelines.Select(static c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+        if ((names.Count <= 1) || (headingTrue is not { } heading))
+        {
+            return names;
+        }
+
+        (IGroundEdge _, string standing) = centrelines.MinBy(c =>
+        {
+            double diff = GeoMath.AbsBearingDifference(heading, GeoMath.BearingTo(startNode.Position, c.Edge.OtherNode(startNode).Position));
+            return Math.Min(diff, 180.0 - diff);
+        });
+        return [standing];
     }
 
     /// <summary>

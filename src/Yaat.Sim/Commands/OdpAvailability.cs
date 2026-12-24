@@ -146,10 +146,7 @@ public static class OdpAvailability
         refusal ??= OdpRouteResolver.RefuseRules(request);
         if (refusal is not null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign} ODP{Runway} not offered: {Refusal}", request.Callsign, runway, refusal);
-            }
+            Log.ODPNotOffered(request.Callsign, runway, refusal);
 
             return new OdpCheck(refusal, null);
         }
@@ -202,4 +199,10 @@ public static class OdpAvailability
     /// </summary>
     public static bool PublishesSidFor(string airport, string runway) =>
         NavigationDatabase.Instance.GetSids(airport).Any(sid => OdpRouteResolver.ServesRunway(sid, runway));
+}
+
+internal static partial class OdpAvailabilityLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} ODP{Runway} not offered: {Refusal}")]
+    internal static partial void ODPNotOffered(this ILogger logger, string callsign, string runway, string refusal);
 }

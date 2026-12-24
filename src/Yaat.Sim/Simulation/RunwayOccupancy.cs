@@ -881,7 +881,10 @@ public static class RunwayOccupancy
     /// touch-and-go's ground interval by §3-10-3.a.2; a stop-and-go braking toward its stop is a landed aircraft under
     /// §3-10-3.a.1, and §3-10-3.a.2 applies from its complete stop. A low approach is a departure once it crosses the landing threshold of its
     /// assigned runway, until it climbs through 400 ft AGL (where a takeoff hands off); short of the threshold or above that
-    /// height the phase says nothing.
+    /// height the phase says nothing. An aircraft exiting onto another runway of the airport
+    /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>) is <see cref="RunwayUseKind.OnSurface"/> on that runway while
+    /// its outline overlaps its pavement: counted on the exit runway from the moment its nose passes the edge line until its tail
+    /// clears it, including while holding after the exit.
     /// </summary>
     public static RunwayUseKind? ClassifyByPhase(AircraftState ac, RunwayInfo? runway)
     {
@@ -894,7 +897,12 @@ public static class RunwayOccupancy
 
         if (phase is AirTaxiPhase)
         {
-            return (runway is not null) && IsOverOrOnPavement(ac, runway) ? RunwayUseKind.OnSurface : null;
+            return AirTaxiUse(ac, runway);
+        }
+
+        if ((runway is not null) && IsOnExitRunway(ac, phase, runway))
+        {
+            return RunwayUseKind.OnSurface;
         }
 
         if ((runway is not null) && !phases.RunsOn(runway))
@@ -920,6 +928,67 @@ public static class RunwayOccupancy
             _ => null,
         };
     }
+
+    /// <summary>An air-taxiing aircraft on <paramref name="runway"/>: on the surface over or on its pavement, else nothing.</summary>
+    private static RunwayUseKind? AirTaxiUse(AircraftState ac, RunwayInfo? runway) =>
+        ((runway is not null) && IsOverOrOnPavement(ac, runway)) ? RunwayUseKind.OnSurface : null;
+
+    /// <summary>
+    /// Whether <paramref name="ac"/> is on <paramref name="runway"/> only because it exited off another runway onto it
+    /// (<see cref="IsOnExitRunway(AircraftState, Phase, RunwayInfo)"/>), for a caller that tells that occupancy from a lander
+    /// rolling out on the runway itself.
+    /// </summary>
+    internal static bool IsOnExitRunway(AircraftState ac, RunwayInfo runway) =>
+        (ac.Phases?.CurrentPhase is { } phase) && IsOnExitRunway(ac, phase, runway);
+
+    /// <summary>
+    /// An aircraft in <paramref name="phase"/> (a runway exit or a hold after one) exited onto <paramref name="runway"/> and its
+    /// outline still overlaps that runway's pavement, judged by the edge line as for <see cref="RunwayUseKind.Fouling"/>'s
+    /// pavement test: counted on the exit runway from the moment its nose passes that line until its tail clears it. The exit's
+    /// name is the phase's own (<see cref="RunwayExitPhase.ExitTaxiway"/>, <see cref="HoldingAfterExitPhase.ExitTaxiway"/>), not
+    /// <see cref="PhaseList.RequestedExit"/>, which a later instruction can change; it names a runway of the airport other than
+    /// the landing runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>).
+    /// </summary>
+    private static bool IsOnExitRunway(AircraftState ac, Phase phase, RunwayInfo runway)
+    {
+        (string? exitName, string? landingRunway) = ExitNameOf(phase);
+        if (exitName is null)
+        {
+            return false;
+        }
+
+        if ((ac.Ground.Layout is not { } layout) || !IsLayoutOf(layout, runway))
+        {
+            return false;
+        }
+
+        string? landing = LandingRunwayDesignator(ac, landingRunway);
+        if (
+            !layout.TryGetExitRunwayCenterline(exitName, landing, out string? centerline)
+            || !IGroundEdge.RunwayNameContainsDesignator(centerline, runway.Designator)
+        )
+        {
+            return false;
+        }
+
+        var body = AircraftBody.Of(ac.AircraftType);
+        return AnyPartOverStrictPavement(body, AircraftBody.AllParts, (ac.Position, ac.TrueHeading.Degrees), runway);
+    }
+
+    /// <summary>
+    /// The landing runway designator an exit left: the phase's own <see cref="RunwayExitPhase.RunwayId"/>, else the aircraft's
+    /// assigned runway.
+    /// </summary>
+    private static string? LandingRunwayDesignator(AircraftState ac, string? phaseRunwayId) => phaseRunwayId ?? ac.Phases?.AssignedRunway?.Designator;
+
+    /// <summary>The exit name and the runway exited, from the exit phase's own state; null for any other phase.</summary>
+    private static (string? ExitName, string? LandingRunway) ExitNameOf(Phase phase) =>
+        phase switch
+        {
+            RunwayExitPhase exit => (exit.ExitTaxiway, exit.RunwayId),
+            HoldingAfterExitPhase hold => (hold.ExitTaxiway, hold.RunwayId),
+            _ => (null, null),
+        };
 
     /// <summary>
     /// Past the landing threshold of the aircraft's assigned runway along that runway's course

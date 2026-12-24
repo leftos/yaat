@@ -2,8 +2,10 @@ using Xunit;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -115,6 +117,49 @@ public class SimulatedTowerRunwayGuardTests
 
         AircraftState far = OnFinal(landingRunway, "UAL1", 6.0);
         Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, departureRunway, [departure, far], null, 0));
+    }
+
+    /// <summary>
+    /// A lander rolling out on the crossing runway itself (1L) holds a 28L departure until it has passed the intersection: only an
+    /// aircraft that exited off another runway onto 1L is exempt from the crossing-runway check (YAAT-4163).
+    /// </summary>
+    [Fact]
+    public void LandingOnCrossingRunway_RollingOutOnIt_StillHoldsTheDeparture()
+    {
+        RunwayInfo departureRunway = Runway("SFO", "28L");
+        RunwayInfo crossingRunway = Runway("SFO", "1L");
+        AircraftState departure = Departure(departureRunway, "B738");
+        var lander = new AircraftState
+        {
+            Callsign = "UAL1",
+            AircraftType = "B738",
+            AirportId = "SFO",
+            Position = new LatLon(crossingRunway.ThresholdLatitude, crossingRunway.ThresholdLongitude),
+            TrueHeading = crossingRunway.TrueHeading,
+            TrueTrack = crossingRunway.TrueHeading,
+            IndicatedAirspeed = 80,
+            IsOnGround = true,
+            Phases = new PhaseList { AssignedRunway = crossingRunway },
+        };
+        var rollout = RunwayExitPhase.FromSnapshot(
+            new RunwayExitPhaseDto
+            {
+                Status = (int)PhaseStatus.Active,
+                ElapsedSeconds = 5,
+                ReachedExitNode = false,
+                ExitSpeed = 30,
+                TimeSinceLastLog = 0,
+                RunwayHeadingDeg = crossingRunway.TrueHeading.Degrees,
+                RunwayId = crossingRunway.Designator,
+                ExitStateValue = (int)RunwayExitPhase.ExitState.RollingOnCenterline,
+            },
+            groundLayout: null
+        );
+        lander.Phases.Add(rollout);
+
+        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, departureRunway, [departure, lander], null, 0);
+        Assert.NotNull(reason);
+        Assert.Contains("UAL1", reason, StringComparison.Ordinal);
     }
 
     [Fact]

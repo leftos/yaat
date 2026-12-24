@@ -103,10 +103,7 @@ public sealed class FrequencyState
     {
         if (!string.IsNullOrWhiteSpace(callsign) && string.Equals(_awaitingControllerResponseTo, callsign, StringComparison.OrdinalIgnoreCase))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Controller acknowledged {Callsign}; releasing awaiting-controller-response gate", callsign);
-            }
+            Log.ControllerAcknowledgedReleasingAwaitingControllerResponse(callsign);
             _awaitingControllerResponseTo = null;
             _awaitingControllerResponseIsCheckIn = false;
         }
@@ -194,21 +191,8 @@ public sealed class FrequencyState
     }
 
     /// <summary>Logs at Information that the frequency now awaits the controller's response to <paramref name="transmission"/>.</summary>
-    private static void LogAwaitingControllerResponse(PilotTransmission transmission, double endSeconds, double airtime)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Awaiting controller response from {Callsign} ({Kind} ends at t={EndSeconds:F1}s, airtime={Airtime:F1}s); "
-                    + "other-pilot proactive/report transmissions held until response or {Timeout}s of silence",
-                transmission.Callsign,
-                transmission.Kind,
-                endSeconds,
-                airtime,
-                AwaitedTimeoutSeconds
-            );
-        }
-    }
+    private static void LogAwaitingControllerResponse(PilotTransmission transmission, double endSeconds, double airtime) =>
+        Log.AwaitingControllerResponseFromEndsAt(transmission.Callsign, transmission.Kind, endSeconds, airtime, AwaitedTimeoutSeconds);
 
     public void Clear()
     {
@@ -293,11 +277,7 @@ public sealed class FrequencyState
         {
             if ((awaited.PendingIndex < 0) || (awaited.PendingIndex >= pending.Count))
             {
-                Log.LogWarning(
-                    "Snapshot awaited read-back index {Index} is outside the restored queue ({Count} lines); dropping it",
-                    awaited.PendingIndex,
-                    pending.Count
-                );
+                Log.SnapshotAwaitedReadBackIndexIs(awaited.PendingIndex, pending.Count);
                 continue;
             }
 
@@ -348,11 +328,7 @@ public sealed class FrequencyState
         double waitedSeconds = elapsedSeconds - _awaitingControllerResponseSinceSeconds;
         if (waitedSeconds >= AwaitedTimeoutSeconds)
         {
-            Log.LogWarning(
-                "Awaited controller response to {Callsign} timed out after {Waited:F1}s; releasing frequency to FIFO",
-                awaitingCallsign,
-                waitedSeconds
-            );
+            Log.AwaitedControllerResponseToTimedOut(awaitingCallsign, waitedSeconds);
             _awaitingControllerResponseTo = null;
             _awaitingControllerResponseIsCheckIn = false;
             return 0;
@@ -364,15 +340,7 @@ public sealed class FrequencyState
             return buttInIndex;
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Holding frequency for controller response to {Callsign} ({Waited:F1}s waited); {Count} other-pilot transmissions queued",
-                awaitingCallsign,
-                waitedSeconds,
-                _pending.Count
-            );
-        }
+        Log.HoldingFrequencyForControllerResponseTo(awaitingCallsign, waitedSeconds, _pending.Count);
         return -1;
     }
 
@@ -402,12 +370,7 @@ public sealed class FrequencyState
             {
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.LogInformation(
-                        "{ButtIn} butts in {Waited:F1}s after {Callsign}'s unanswered check-in",
-                        transmission.Callsign,
-                        elapsedSeconds - LastTransmissionEndSeconds(),
-                        _awaitingControllerResponseTo
-                    );
+                    Log.ButtsInSAfterSUnanswered(transmission.Callsign, elapsedSeconds - LastTransmissionEndSeconds(), _awaitingControllerResponseTo);
                 }
                 return index;
             }
@@ -471,26 +434,11 @@ public sealed class FrequencyState
             double waitedSeconds = elapsedSeconds - Math.Max(awaited.SinceSeconds, _nextAvailableAtSeconds);
             if (waitedSeconds < AwaitedTimeoutSeconds)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Holding frequency for {Callsign} readback ({Waited:F1}s waited); {Count} other transmissions queued",
-                        awaited.Transmission.Callsign,
-                        waitedSeconds,
-                        _pending.Count
-                    );
-                }
+                Log.HoldingFrequencyForReadbackSWaited(awaited.Transmission.Callsign, waitedSeconds, _pending.Count);
                 return -1;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Awaited readback from {Callsign} timed out after {Waited:F1}s; releasing frequency to FIFO",
-                    awaited.Transmission.Callsign,
-                    waitedSeconds
-                );
-            }
+            Log.AwaitedReadbackFromTimedOutAfter(awaited.Transmission.Callsign, waitedSeconds);
             _awaitingReadbacks.Dequeue();
         }
 
@@ -547,4 +495,54 @@ public sealed class FrequencyState
         int words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
         return Math.Max(MinimumAirtimeSeconds, words * SecondsPerWord);
     }
+}
+
+internal static partial class FrequencyStateLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Controller acknowledged {Callsign}; releasing awaiting-controller-response gate")]
+    internal static partial void ControllerAcknowledgedReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Awaiting controller response from {Callsign} ({Kind} ends at t={EndSeconds:F1}s, airtime={Airtime:F1}s); "
+            + "other-pilot proactive/report transmissions held until response or {Timeout}s of silence"
+    )]
+    internal static partial void AwaitingControllerResponseFromEndsAt(
+        this ILogger logger,
+        string callsign,
+        PilotTransmissionKind kind,
+        double endSeconds,
+        double airtime,
+        double timeout
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Snapshot awaited read-back index {Index} is outside the restored queue ({Count} lines); dropping it"
+    )]
+    internal static partial void SnapshotAwaitedReadBackIndexIs(this ILogger logger, int index, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Awaited controller response to {Callsign} timed out after {Waited:F1}s; releasing frequency to FIFO"
+    )]
+    internal static partial void AwaitedControllerResponseToTimedOut(this ILogger logger, string callsign, double waited);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Holding frequency for controller response to {Callsign} ({Waited:F1}s waited); {Count} other-pilot transmissions queued"
+    )]
+    internal static partial void HoldingFrequencyForControllerResponseTo(this ILogger logger, string callsign, double waited, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{ButtIn} butts in {Waited:F1}s after {Callsign}'s unanswered check-in")]
+    internal static partial void ButtsInSAfterSUnanswered(this ILogger logger, string buttIn, double waited, string? callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Holding frequency for {Callsign} readback ({Waited:F1}s waited); {Count} other transmissions queued"
+    )]
+    internal static partial void HoldingFrequencyForReadbackSWaited(this ILogger logger, string callsign, double waited, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Awaited readback from {Callsign} timed out after {Waited:F1}s; releasing frequency to FIFO")]
+    internal static partial void AwaitedReadbackFromTimedOutAfter(this ILogger logger, string callsign, double waited);
 }

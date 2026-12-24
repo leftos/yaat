@@ -16,7 +16,8 @@ namespace Yaat.Sim.Simulation;
 /// <item>the departure's wake turbulence interval behind the preceding departure from the same runway, timed from that
 /// departure's start of takeoff roll, has not run (7110.65 3-9-6.f/g);</item>
 /// <item>on a runway that physically crosses the departure runway, someone departing, landing or on it has not yet passed the
-/// intersection, or an arrival to it is inside the final gate (7110.65 3-9-8.b).</item>
+/// intersection, or an arrival to it is inside the final gate (7110.65 3-9-8.b). An aircraft holding on the crossing runway
+/// only because it exited off another runway onto it (<see cref="RunwayOccupancy.IsOnExitRunway"/>) is not counted.</item>
 /// </list>
 /// Converging non-intersecting runways, opposite-direction and intersection-departure intervals are not checked.
 /// </summary>
@@ -79,7 +80,11 @@ internal static class SimulatedTowerRunwayGuard
         return IsArrivalInsideTheGate(other, runway, layout) ? $"{other.Callsign} inside the final gate for runway {end.Designator}" : null;
     }
 
-    /// <summary>The first runway crossing <paramref name="runway"/> on which <paramref name="other"/> keeps the departure waiting.</summary>
+    /// <summary>
+    /// The first runway crossing <paramref name="runway"/> on which <paramref name="other"/> keeps the departure waiting. An
+    /// aircraft on the crossing runway only because it exited off another runway onto it (<see cref="RunwayOccupancy.IsOnExitRunway"/>)
+    /// does not restrict a departure off that runway; a lander rolling out on the crossing runway itself still does.
+    /// </summary>
     private static string? CrossingRunwaysReason(
         AircraftState other,
         RunwayInfo runway,
@@ -91,7 +96,9 @@ internal static class SimulatedTowerRunwayGuard
         {
             RunwayInfo end = RunwayOccupancy.AlignedEnd(other.TrueTrack.Degrees, pavement);
             RunwayUseKind? kind = RunwayOccupancy.Classify(other, end, layout)?.Kind;
-            bool usingIt = kind is RunwayUseKind.Departing or RunwayUseKind.Landing or RunwayUseKind.OnSurface or RunwayUseKind.ShortFinal;
+            bool usingIt =
+                (kind is RunwayUseKind.Departing or RunwayUseKind.Landing or RunwayUseKind.OnSurface or RunwayUseKind.ShortFinal)
+                && !RunwayOccupancy.IsOnExitRunway(other, end);
             if (usingIt && !HasPassedTheIntersection(other, end, runway))
             {
                 return $"{other.Callsign} {kind} runway {end.Designator}, short of runway {runway.Designator}";

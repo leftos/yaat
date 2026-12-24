@@ -3015,7 +3015,8 @@ public class GroundCommandHandlerTests
             ac,
             new ExitPreference { Side = ExitSide.Right },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         Assert.False(result.Success);
@@ -3037,7 +3038,8 @@ public class GroundCommandHandlerTests
             ac,
             new ExitPreference { Side = ExitSide.Right, Taxiway = "D" },
             noDelete: false,
-            expedite: false
+            expedite: false,
+            dispatchLayout: null
         );
 
         Assert.True(result.Success);
@@ -3053,7 +3055,13 @@ public class GroundCommandHandlerTests
         ac.Phases = new PhaseList();
         ac.Phases.Add(new RunwayExitPhase());
 
-        CommandResult result = GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Side = ExitSide.Left }, noDelete: false, expedite: false);
+        CommandResult result = GroundCommandHandler.TryExitCommand(
+            ac,
+            new ExitPreference { Side = ExitSide.Left },
+            noDelete: false,
+            expedite: false,
+            dispatchLayout: null
+        );
 
         Assert.True(result.Success);
         Assert.Equal(ExitSide.Left, ac.Phases.RequestedExit?.Side);
@@ -3070,10 +3078,22 @@ public class GroundCommandHandlerTests
         ac.Phases = new PhaseList();
         ac.Phases.Add(new LandingPhase());
 
-        CommandResult er = GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Side = ExitSide.Right }, noDelete: false, expedite: false);
+        CommandResult er = GroundCommandHandler.TryExitCommand(
+            ac,
+            new ExitPreference { Side = ExitSide.Right },
+            noDelete: false,
+            expedite: false,
+            dispatchLayout: null
+        );
         Assert.True(er.Success);
 
-        CommandResult exitD = GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Taxiway = "D" }, noDelete: false, expedite: false);
+        CommandResult exitD = GroundCommandHandler.TryExitCommand(
+            ac,
+            new ExitPreference { Taxiway = "D" },
+            noDelete: false,
+            expedite: false,
+            dispatchLayout: null
+        );
         Assert.True(exitD.Success);
 
         Assert.Equal(ExitSide.Right, ac.Phases.RequestedExit?.Side);
@@ -3090,8 +3110,14 @@ public class GroundCommandHandlerTests
         ac.Phases = new PhaseList();
         ac.Phases.Add(new LandingPhase());
 
-        GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Side = ExitSide.Right }, noDelete: false, expedite: false);
-        GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Side = ExitSide.Left, Taxiway = "D" }, noDelete: false, expedite: false);
+        GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Side = ExitSide.Right }, noDelete: false, expedite: false, dispatchLayout: null);
+        GroundCommandHandler.TryExitCommand(
+            ac,
+            new ExitPreference { Side = ExitSide.Left, Taxiway = "D" },
+            noDelete: false,
+            expedite: false,
+            dispatchLayout: null
+        );
 
         Assert.Equal(ExitSide.Left, ac.Phases.RequestedExit?.Side);
         Assert.Equal("D", ac.Phases.RequestedExit?.Taxiway);
@@ -3107,7 +3133,7 @@ public class GroundCommandHandlerTests
         ac.Phases = new PhaseList();
         ac.Phases.Add(new LandingPhase());
 
-        GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Taxiway = "D" }, noDelete: false, expedite: false);
+        GroundCommandHandler.TryExitCommand(ac, new ExitPreference { Taxiway = "D" }, noDelete: false, expedite: false, dispatchLayout: null);
 
         Assert.Null(ac.Phases.RequestedExit?.Side);
         Assert.Equal("D", ac.Phases.RequestedExit?.Taxiway);

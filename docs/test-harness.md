@@ -727,6 +727,9 @@ Run it: `pwsh tools/gate.ps1 -Log .tmp/test.log -TimeoutSeconds 30 -Slot heavy -
   position. Tick both per iteration or the aircraft freezes at spawn with IAS pinned. Ground-roll integrations use `DeltaSeconds = 0.25`
   — 1 s ticks plus the `TasToIas`/headwind float epsilon flip the rotation gate by a whole tick and fake a headwind-sign bug. See
   [Ticking a phase by hand](#ticking-a-phase-by-hand--steer-and-integrate-at-025-s).
+- **A pixel test never assumes a neighbouring text cell is blank.** Text fields sit on advance widths, a glyph's ink reaches past its advance, and the monospace font differs by OS (Consolas on Windows, Menlo on macOS). Compare a styled render against an unstyled one instead.
+
+  Run a new pixel test through the gate with both `--os windows` and `--os macos`: a gate run routes to either builder, and a pass on one proves nothing about the other.
 - **Headless renders only on render-timer ticks.** `RunJobs`/`UpdateLayout` never force one; drive `InvalidateVisual` + `RunJobs` +
   `AvaloniaHeadlessPlatform.ForceRenderTimerTick()` to convergence before reading render-derived state.
 - **Every UI test runs on its own empty `preferences.json`** (`[PreferencesFilePerTest]`, bound per `UserPreferences` instance), so no test restores preferences; create `UserPreferences` in the test body, not a constructor or field initializer. A fresh VM failing its *first* default-state assertion is then a real default or a file the test wrote itself, not leakage. Details in [Avalonia headless UI tests](#avalonia-headless-ui-tests).

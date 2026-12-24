@@ -321,7 +321,7 @@ public sealed class RunwayExitPhase : Phase
             {
                 Log.ExitInferredExitSideFor(ctx.Aircraft.Callsign, _runwayId, _inferredSide?.ToString() ?? "none");
             }
-            _lastResolvedPreference = WithInferredSide(_lastResolvedPreference, _inferredSide);
+            _lastResolvedPreference = WithInferredSide(ctx.Aircraft, _lastResolvedPreference, _inferredSide);
         }
 
         if (ctx.GroundLayout is not { HasTaxiGraph: true })
@@ -906,7 +906,8 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// <see cref="TurnOffFitsLahsoLimit"/> for a candidate of a centreline walk, its angle measured against the runway's true heading
-    /// whatever heading the walk ran on; true without LAHSO. The runway exit's judge of an exit against the LAHSO limit, the same rule
+    /// whatever heading the walk ran on; true without LAHSO and for the exit onto the LAHSO crossing runway itself
+    /// (<see cref="Tower.LandingPhase.IsLahsoCrossingRunwayExit"/>). The runway exit's judge of an exit against the LAHSO limit, the same rule
     /// the landing applies (<see cref="Tower.LandingPhase.TurnOffFitsBefore"/>).
     /// </summary>
     internal static bool FitsLahsoLimit(
@@ -916,15 +917,22 @@ public sealed class RunwayExitPhase : Phase
         double? stopLimitNm
     ) =>
         (stopLimitNm is not { } limit)
+        || Tower.LandingPhase.IsLahsoCrossingRunwayExit(aircraft, candidate.Taxiway)
         || TurnOffFitsLahsoLimit(aircraft, layout, new LahsoExitGeometry(candidate.Path, candidate.HoldShort, candidate.Taxiway), limit);
 
     /// <summary>
     /// True when the exit the landing committed (<paramref name="committed"/>) turns off within the LAHSO stop limit, or there is no
-    /// limit. The landing only hands off such an exit; this is the runway exit's own check of the same rule.
+    /// limit, or it is the exit onto the LAHSO crossing runway itself. The landing only hands off such an exit; this is the runway
+    /// exit's own check of the same rule.
     /// </summary>
     private static bool CommittedExitFitsLahsoLimit(PhaseContext ctx, ResolvedExitInfo committed)
     {
-        if ((LahsoStopLimitNmFor(ctx.Aircraft) is not { } limit) || (ctx.GroundLayout is not { } layout) || (committed.Path.Count == 0))
+        if (
+            (LahsoStopLimitNmFor(ctx.Aircraft) is not { } limit)
+            || (ctx.GroundLayout is not { } layout)
+            || (committed.Path.Count == 0)
+            || Tower.LandingPhase.IsLahsoCrossingRunwayExit(ctx.Aircraft, committed.TaxiwayName)
+        )
         {
             return true;
         }
@@ -981,7 +989,7 @@ public sealed class RunwayExitPhase : Phase
 
         ExitPreference? preference = aircraft.Phases.RequestedExit;
         ExitSide? inferred = preference?.Side is null ? arrivalSide : null;
-        return new ExitAheadSearch(runway.Designator, heading, WithInferredSide(preference, inferred), inferred, JudgesReach(aircraft))
+        return new ExitAheadSearch(runway.Designator, heading, WithInferredSide(aircraft, preference, inferred), inferred, JudgesReach(aircraft))
         {
             LahsoStopLimitNm = LahsoStopLimitNmFor(aircraft),
         };
@@ -1002,9 +1010,14 @@ public sealed class RunwayExitPhase : Phase
     private static ExitSide? InferredSearchSide(AircraftState aircraft, AirportGroundLayout layout, TrueHeading heading) =>
         ArrivalSide(aircraft, layout, heading);
 
-    /// <summary><paramref name="preference"/> with <paramref name="inferred"/> as its side, its taxiway kept; unchanged without one.</summary>
-    private static ExitPreference? WithInferredSide(ExitPreference? preference, ExitSide? inferred) =>
-        inferred is { } side ? new ExitPreference { Side = side, Taxiway = preference?.Taxiway } : preference;
+    /// <summary>
+    /// <paramref name="preference"/> with <paramref name="inferred"/> as its side, its taxiway kept; unchanged without one, and for an exit
+    /// onto another runway, whose side is a hard one (<see cref="AirportGroundLayout.FindRunwayExitFrom"/>).
+    /// </summary>
+    private static ExitPreference? WithInferredSide(AircraftState aircraft, ExitPreference? preference, ExitSide? inferred) =>
+        (inferred is { } side) && !Pilot.PilotResponder.IsRunwayExit(aircraft, preference?.Taxiway)
+            ? new ExitPreference { Side = side, Taxiway = preference?.Taxiway }
+            : preference;
 
     /// <summary>
     /// The runway exit's search for an exit ahead, the one entry both it and <see cref="Tower.LandingPhase"/> call: the exit it
@@ -1580,7 +1593,7 @@ public sealed class RunwayExitPhase : Phase
     /// </summary>
     private static bool CanReachExit(PhaseContext ctx, AirportGroundLayout.CenterlineExitResult candidate, TrueHeading runwayHeading)
     {
-        double turnOff = CategoryPerformance.ExitTurnOffSpeed(ctx.Category, candidate.ExitAngle);
+        double turnOff = candidate.TurnOffSpeed(ctx.Category);
         double distToBranchNm = GeoMath.AlongTrackDistanceNm(candidate.Path[0].Position, ctx.Aircraft.Position, runwayHeading);
         if (distToBranchNm <= 0)
         {
@@ -1696,8 +1709,9 @@ public sealed class RunwayExitPhase : Phase
     /// The refusal for a re-target whose search found nothing: the crew's plain "unable {twy}" when a connection of the named
     /// taxiway is ahead but the crew cannot use it (past the braking limit, or inside the turn lead), "no {twy} ahead" when no
     /// connection of it lies ahead at all — and rather than "{twy} is behind us": the search returns nothing both when the taxiway
-    /// was passed and when it isn't on this runway, and only the first would justify "behind". A side-only instruction has no
-    /// exit on that side ahead.
+    /// was passed and when it isn't on this runway, and only the first would justify "behind". An exit onto another runway is
+    /// told apart by the layout (<see cref="Pilot.PilotResponder.BuildUnableRunwayExitNotAhead"/>): behind when the runway meets this
+    /// one at all, else does not cross. A side-only instruction has no exit on that side ahead.
     /// </summary>
     private ExitInstructionVerdict RefuseRetarget(AirportGroundLayout layout, AircraftState aircraft, ExitPreference newPreference)
     {
@@ -1707,6 +1721,11 @@ public sealed class RunwayExitPhase : Phase
             {
                 PilotSpeechText unable = Pilot.PilotResponder.BuildUnableToExit(aircraft, taxiway);
                 return new ExitInstructionVerdict(false, unable.Terminal) { PilotUnable = unable };
+            }
+
+            if (Pilot.PilotResponder.BuildUnableRunwayExitNotAhead(aircraft, taxiway) is { } runwayNotAhead)
+            {
+                return new ExitInstructionVerdict(false, runwayNotAhead.Terminal) { PilotUnable = runwayNotAhead };
             }
 
             PilotSpeechText noExit = Pilot.PilotResponder.BuildUnableNoExitAhead(aircraft, taxiway);
@@ -1721,11 +1740,17 @@ public sealed class RunwayExitPhase : Phase
     /// The refusal of an instruction naming a taxiway that, under a LAHSO clearance, leaves the runway only past the hold-short point:
     /// "unable, beyond the hold short point", the crew saying why rather than an "unable {twy}" that would read as a braking limit.
     /// <see cref="IsAnyConnectionAhead"/> without the limit finds the taxiway there, with it finds none. Null when the instruction
-    /// names no taxiway, there is no limit or layout, or a connection fits.
+    /// names no taxiway, names the LAHSO crossing runway itself (the one exit the limit does not bind), there is no limit or layout,
+    /// or a connection fits.
     /// </summary>
     private ExitInstructionVerdict? RefuseBeyondLahsoPoint(AirportGroundLayout? layout, AircraftState aircraft, ExitPreference preference)
     {
-        if ((preference.Taxiway is null) || (layout is null) || (LahsoStopLimitNmFor(aircraft) is not { } lahsoLimit))
+        if (
+            (preference.Taxiway is null)
+            || (layout is null)
+            || (LahsoStopLimitNmFor(aircraft) is not { } lahsoLimit)
+            || Tower.LandingPhase.IsLahsoCrossingRunwayExit(aircraft, preference.Taxiway)
+        )
         {
             return null;
         }
@@ -1780,7 +1805,7 @@ public sealed class RunwayExitPhase : Phase
             return null;
         }
 
-        ExitPreference searchPref = RetargetSearchPreference(preference);
+        ExitPreference searchPref = RetargetSearchPreference(aircraft, preference);
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         double leadFt = TurnLeadDistanceFt(aircraft, category);
 
@@ -1816,7 +1841,7 @@ public sealed class RunwayExitPhase : Phase
                 // above would be silently doubling as the braking floor, and re-targeting a jet still at
                 // coast speed could send it to an exit it can only arrive at hot.
                 // The braking is measured to the exit's turn-entry point, where a standard exit's turn begins.
-                double turnOffSpeed = CategoryPerformance.ExitTurnOffSpeed(category, candidate.ExitAngle);
+                double turnOffSpeed = candidate.TurnOffSpeed(category);
                 double distToTurnEntryNm = distToBranchNm - RolloutBraking.TurnEntryLeadNm(category, turnOffSpeed, candidate.ExitAngle);
                 bool alreadySlowEnough = aircraft.GroundSpeed <= turnOffSpeed + RolloutBraking.TurnOffSpeedToleranceKts;
                 if (
@@ -1842,10 +1867,12 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// The preference a re-target searches with: the instruction as given, with the inferred side as a soft tiebreaker when it
-    /// names no side, so a taxiway found on both sides resolves to the one a default rollout would take.
+    /// names no side, so a taxiway found on both sides resolves to the one a default rollout would take. An exit onto another runway
+    /// keeps no side: a side given to it is a hard one (<see cref="AirportGroundLayout.FindRunwayExitFrom"/>), and a runway meeting this
+    /// one on the other side only would otherwise read as no exit.
     /// </summary>
-    private ExitPreference RetargetSearchPreference(ExitPreference preference) =>
-        (preference.Side is null) && (_inferredSide is not null)
+    private ExitPreference RetargetSearchPreference(AircraftState aircraft, ExitPreference preference) =>
+        (preference.Side is null) && (_inferredSide is not null) && !Pilot.PilotResponder.IsRunwayExit(aircraft, preference.Taxiway)
             ? new ExitPreference { Taxiway = preference.Taxiway, Side = _inferredSide.Value }
             : preference;
 
@@ -1863,7 +1890,7 @@ public sealed class RunwayExitPhase : Phase
             return false;
         }
 
-        ExitPreference searchPref = RetargetSearchPreference(preference);
+        ExitPreference searchPref = RetargetSearchPreference(aircraft, preference);
         return layout.FindOnSidePreferredExit(
             aircraft.Position.Lat,
             aircraft.Position.Lon,

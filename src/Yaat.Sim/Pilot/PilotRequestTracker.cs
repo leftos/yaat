@@ -288,6 +288,7 @@ public static class PilotRequestTracker
         RefreshFurtherClearanceLine(pending, aircraft);
         RefreshBravoBoundaryLine(pending, aircraft);
         RefreshInitialContactLine(pending, aircraft);
+        RefreshPushbackLine(pending, aircraft);
 
         // Re-queue both forms independently — the terminal (SAY) form is callsign-free (the SAY
         // column carries the callsign) and the spoken form spells it. RpoTerminal is null for every
@@ -342,10 +343,24 @@ public static class PilotRequestTracker
         }
 
         PilotSpeechText line = PilotResponder.BuildInitialContactRecall(aircraft, pending.FacilityCallName ?? "");
-        if (Log.IsEnabled(LogLevel.Debug))
+        Log.CheckInUnansweredReCalls(aircraft.Callsign, line.Terminal);
+        pending.LastPilotLine = line.Terminal;
+        pending.LastPilotLineTts = line.Tts;
+    }
+
+    /// <summary>
+    /// Replaces the line a pushback request re-voices with the short form, "still waiting on pushback at gate ..." (no
+    /// ATIS), after a standby and after silence alike: every pushback re-ask uses the one short form.
+    /// </summary>
+    private static void RefreshPushbackLine(PilotPendingRequest pending, AircraftState aircraft)
+    {
+        if (pending.Kind != PilotPendingRequestKind.Pushback)
         {
-            Log.LogDebug("{Callsign}: check-in unanswered, re-calls: {Line}", aircraft.Callsign, line.Terminal);
+            return;
         }
+
+        PilotSpeechText line = PilotResponder.BuildPushbackReAsk(aircraft, pending.FacilityCallName ?? "");
+        Log.ReAsksForPushback(aircraft.Callsign, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -435,10 +450,7 @@ public static class PilotRequestTracker
         }
 
         PilotSpeechText line = PilotResponder.BuildHoldingFurtherClearanceRequest(aircraft, pending.FacilityCallName ?? "", hold.FixName);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: re-asks for further clearance holding over {Airport}: {Line}", aircraft.Callsign, hold.FixName, line.Terminal);
-        }
+        Log.ReAsksForFurtherClearanceHolding(aircraft.Callsign, hold.FixName, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -484,10 +496,7 @@ public static class PilotRequestTracker
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: re-asks for the Class B clearance: {Line}", aircraft.Callsign, line.Terminal);
-        }
+        Log.ReAsksForTheClassB(aircraft.Callsign, line.Terminal);
         pending.LastPilotLine = line.Terminal;
         pending.LastPilotLineTts = line.Tts;
     }
@@ -718,4 +727,19 @@ public static class PilotRequestTracker
             PilotPendingRequestKind.InitialContact => PilotPendingRequestResponseState.Satisfied,
             _ => PilotPendingRequestResponseState.None,
         };
+}
+
+internal static partial class PilotRequestTrackerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: check-in unanswered, re-calls: {Line}")]
+    internal static partial void CheckInUnansweredReCalls(this ILogger logger, string callsign, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: re-asks for further clearance holding over {Airport}: {Line}")]
+    internal static partial void ReAsksForFurtherClearanceHolding(this ILogger logger, string callsign, string airport, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: re-asks for the Class B clearance: {Line}")]
+    internal static partial void ReAsksForTheClassB(this ILogger logger, string callsign, string line);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: re-asks for pushback: {Line}")]
+    internal static partial void ReAsksForPushback(this ILogger logger, string callsign, string line);
 }

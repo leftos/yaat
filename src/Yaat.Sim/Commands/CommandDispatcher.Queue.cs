@@ -608,6 +608,7 @@ public static partial class CommandDispatcher
             HasTrackCommand = hasTrackCommand,
             HasDeleteCommand = parsedCommands.Exists(c => c is DeleteCommand),
             IsScenarioScripted = ctx.IsScenarioScripted,
+            FacilityHint = ctx.FacilityHint,
             TransmissionId = ctx.TransmissionId,
             CrossingsClearedInTransmission = ctx.CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = ctx.CrossFeedsFollowingClearance,
@@ -675,6 +676,7 @@ public static partial class CommandDispatcher
         {
             CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
+            FacilityHint = block.FacilityHint ?? ctx.FacilityHint,
         };
         block.ApplyAction = BuildApplyAction(applyCommands, blockCtx, block);
 
@@ -886,6 +888,7 @@ public static partial class CommandDispatcher
                 TransmissionId = block.TransmissionId,
                 CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
                 CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
+                FacilityHint = block.FacilityHint,
             }
         );
 

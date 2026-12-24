@@ -21,7 +21,7 @@ RunwayOccupancy.cs             # Phase-independent runway-use classifier (Runway
                                # Consumed by RunwaySafetyAdvisor, GroundConflictDetector (IsOnRunwayByPhase, ComputeRank), SoloTrainingEvaluator.IsTakeoffRoll; Fouling by RunwaySafetyAdvisor, OccupiedRunwayGoAround, SoloTrainingEvaluator, RejectedTakeoff, PositionJurisdiction, RunwayCrossingGate.
 Attendance.cs                  # CRC attendance as engine state (the first recorded input, ADR 0003): Attendance — Replace(positionIds, config) resolves each vNAS position id to
                                # its owner + TCP through the room's ARTCC config (an unresolvable id stays id-only); IsTcpAttended / IsPositionIdAttended / IsOwnerAttended,
-                               # ConsolidationOwnerOf + IsTcpControlledByCrc (the tick gates' question over the facility hierarchy + ConsolidationState); PositionIds for the
+                               # ConsolidationOwnerOf + IsTcpControlledByCrc (the tick gates' question over the facility hierarchy + ConsolidationState) + IsEramOwnerAttended (an ERAM center owner signed on, by facility + sector id); PositionIds for the
                                # snapshot and the record. Written on the tick thread only (the live sync, the router, restore) — no lock. + AttendedPosition(PositionId, Owner?, Tcp?)
 RunProfile.cs                  # RunKind (Live/Replay/Test/Soak) + RunProfile: the one enumeration of what a replay may do differently —
                                # RecordsActions / RunsGenerators / RunsControllerAi, all false only for Replay (ADR 0005). Host state, never snapshotted.

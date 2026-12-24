@@ -1217,7 +1217,7 @@ public static class CommandRegistry
                 new QueueDimensions(CommandDimension.Ground, CommandDimension.Ground),
                 false,
                 ["EXIT"],
-                [O(null, [R("taxiway", "taxiway name")], "Exit onto taxiway")],
+                [O(null, [R("taxiway", "taxiway or runway")], "Exit onto taxiway or runway")],
                 [Mod("NODEL", null, false), Mod("EXP", null, false)]
             ),
             Cmd(

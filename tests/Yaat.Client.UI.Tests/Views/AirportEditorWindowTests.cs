@@ -1383,6 +1383,7 @@ public partial class AirportEditorWindowTests
     {
         var source = new HeldImagerySource();
         var tiles = new TileStub(serveFirst: 1);
+        tiles.HoldServedTiles();
         using var downloader = new AirportLayoutDownloader();
         AirportEditorWindow window = NewWindow(downloader, source, tiles);
         try
@@ -1398,6 +1399,7 @@ public partial class AirportEditorWindowTests
             await window.ViewModel.ImageryLoad;
             MainWindowHost.Pump();
             Assert.Empty(canvas.SnapshotForTesting()!.Tiles);
+            tiles.ReleaseServedTiles();
             CancellationToken inFlight = await tiles.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(30));
             await tiles.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
             MainWindowHost.Pump();
@@ -1778,8 +1780,13 @@ public partial class AirportEditorWindowTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-tiles-" + Guid.NewGuid().ToString("N"));
         private int _requests;
+        private TaskCompletionSource? _servedRelease;
 
         public int Requests => Volatile.Read(ref _requests);
+
+        public void HoldServedTiles() => _servedRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleaseServedTiles() => _servedRelease?.TrySetResult();
 
         public TaskCompletionSource<CancellationToken> Hanging { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -1810,6 +1817,11 @@ public partial class AirportEditorWindowTests
         {
             if (Interlocked.Increment(ref _requests) <= serveFirst)
             {
+                if (_servedRelease is { } release)
+                {
+                    await release.Task.WaitAsync(cancellationToken);
+                }
+
                 return TileResponse();
             }
 

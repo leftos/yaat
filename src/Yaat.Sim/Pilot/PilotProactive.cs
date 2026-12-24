@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -131,13 +130,7 @@ public static class PilotProactive
     }
 
     /// <summary>Logs at Debug that the airborne check-in is held because the pilot is tuned to <paramref name="tuned"/>.</summary>
-    private static void LogAirborneCheckInHeld(string callsign, TrackOwner tuned)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: airborne check-in held, pilot tuned to {Tuned}", callsign, tuned);
-        }
-    }
+    private static void LogAirborneCheckInHeld(string callsign, TrackOwner tuned) => Log.AirborneCheckInHeldPilotTuned(callsign, tuned);
 
     /// <summary>
     /// The airborne check-in's gates before the line is built: solo mode, airborne, no initial contact yet, outside the tower's
@@ -415,19 +408,8 @@ public static class PilotProactive
     }
 
     /// <summary>Logs at Debug that the pilot requests lower, with its height above the profile and the threshold it crossed.</summary>
-    private static void LogDescentRequest(string callsign, double aboveFt, double thresholdFt, bool reopen)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: request lower, {Above:F0} ft above the profile (threshold {Threshold:F0} ft), reopened {Reopen}",
-                callsign,
-                aboveFt,
-                thresholdFt,
-                reopen
-            );
-        }
-    }
+    private static void LogDescentRequest(string callsign, double aboveFt, double thresholdFt, bool reopen) =>
+        Log.RequestLowerFtAboveTheProfile(callsign, aboveFt, thresholdFt, reopen);
 
     /// <summary>
     /// Whether <see cref="CappedRequestReopenWaitSeconds"/> have passed since the last repeat of the aircraft's capped
@@ -516,10 +498,7 @@ public static class PilotProactive
 
         string facilityCallName = StudentRadarFacilityCallName(scenario);
         PilotSpeechText line = PilotResponder.BuildFurtherClearanceRequest(aircraft, facilityCallName, direct.Name, minutes);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: request further clearance, {Airport} {Minutes} min ahead", aircraft.Callsign, direct.Name, minutes);
-        }
+        Log.RequestFurtherClearanceMinAhead(aircraft.Callsign, direct.Name, minutes);
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
         PilotRequestTracker.RecordRequest(
             aircraft,
@@ -556,10 +535,7 @@ public static class PilotProactive
 
         string facilityCallName = StudentRadarFacilityCallName(scenario);
         PilotSpeechText line = PilotResponder.BuildRequestHigher(aircraft, facilityCallName, level);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: level {Level} below the leg's {Until}, request higher", aircraft.Callsign, level.LevelFt, level.UntilFt);
-        }
+        Log.LevelBelowTheLegSRequest(aircraft.Callsign, level.LevelFt, level.UntilFt);
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
         phase.RequestHigherMade = true;
     }
@@ -638,10 +614,7 @@ public static class PilotProactive
         string facilityCallName = StudentRadarFacilityCallName(scenario);
         PilotSpeechText report = PilotResponder.BuildHoldingAtClearanceLimitReport(aircraft, facilityCallName, hold.FixName);
         PilotSpeechText reask = PilotResponder.BuildHoldingFurtherClearanceRequest(aircraft, facilityCallName, hold.FixName);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: reports holding over {Airport}", aircraft.Callsign, hold.FixName);
-        }
+        Log.ReportsHoldingOver(aircraft.Callsign, hold.FixName);
         PilotResponder.QueueSoloPilotTransmission(aircraft, report, PilotTransmissionKind.Proactive, initialContact: false);
         PilotRequestTracker.RecordRequest(
             aircraft,
@@ -730,11 +703,11 @@ public static class PilotProactive
 
         if (first)
         {
-            Log.LogWarning("{Callsign}: no field elevation for destination {Destination}, no request for lower", callsign, destination);
+            Log.NoFieldElevationForDestinationNo(callsign, destination);
         }
-        else if (Log.IsEnabled(LogLevel.Debug))
+        else
         {
-            Log.LogDebug("{Callsign}: no field elevation for destination {Destination}, no request for lower", callsign, destination);
+            Log.NoFieldElevationForDestinationNo2(callsign, destination);
         }
     }
 
@@ -968,22 +941,12 @@ public static class PilotProactive
     }
 
     /// <summary>Logs at Debug that the aircraft reached its REPORT REACHING altitude at <paramref name="current"/>.</summary>
-    private static void LogReachedReportAltitude(string callsign, int reportFt, double current)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: reached the reported altitude {Altitude} at {Current:F0} ft", callsign, reportFt, current);
-        }
-    }
+    private static void LogReachedReportAltitude(string callsign, int reportFt, double current) =>
+        Log.ReachedTheReportedAltitudeAtFt(callsign, reportFt, current);
 
     /// <summary>Logs at Debug that the REPORT REACHING lapsed because the aircraft is assigned <paramref name="assigned"/>.</summary>
-    private static void LogReachingReportLapsed(string callsign, int reportFt, int assigned)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: report reaching {Altitude} lapsed, assigned {Assigned}", callsign, reportFt, assigned);
-        }
-    }
+    private static void LogReachingReportLapsed(string callsign, int reportFt, int assigned) =>
+        Log.ReportReachingLapsedAssigned(callsign, reportFt, assigned);
 
     /// <summary>
     /// <c>REPORT LEAVING</c>: a sample within <see cref="ReportLeavingMarginFt"/> of the altitude (inclusive) marks its near
@@ -1023,22 +986,12 @@ public static class PilotProactive
     }
 
     /// <summary>Logs at Debug that the aircraft left its REPORT LEAVING altitude, with its altitude now.</summary>
-    private static void LogLeftReportAltitude(AircraftState aircraft, int reportFt)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: left the reported altitude {Altitude} at {Current:F0} ft", aircraft.Callsign, reportFt, aircraft.Altitude);
-        }
-    }
+    private static void LogLeftReportAltitude(AircraftState aircraft, int reportFt) =>
+        Log.LeftTheReportedAltitudeAtFt(aircraft.Callsign, reportFt, aircraft.Altitude);
 
     /// <summary>Logs at Debug that the REPORT LEAVING lapsed because the assigned altitude <paramref name="assigned"/> stops short of it.</summary>
-    private static void LogLeavingReportLapsed(string callsign, int reportFt, int assigned)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: report leaving {Altitude} lapsed, assigned {Assigned} stops short", callsign, reportFt, assigned);
-        }
-    }
+    private static void LogLeavingReportLapsed(string callsign, int reportFt, int assigned) =>
+        Log.ReportLeavingLapsedAssignedStopsShort(callsign, reportFt, assigned);
 
     /// <summary>
     /// Whether a REPORT LEAVING aircraft can never reach the altitude to leave it: it is more than
@@ -1579,13 +1532,7 @@ public static class PilotProactive
         aircraft.PendingWarnings.Add(
             $"{aircraft.Callsign}: present course enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
         );
-        LogBoundaryHold(
-            aircraft,
-            "RPO warning: {Phase} path enters the {Area} Class B in {Seconds:F0} s",
-            current.Name,
-            area,
-            crossing.TimeToEntrySeconds
-        );
+        Log.BoundaryHoldRPOWarningPathEntersThe(aircraft.Callsign, current.Name, area, crossing.TimeToEntrySeconds);
     }
 
     /// <summary>An airborne VFR aircraft in a session that is not solo training, with a Class B within its 60 s reach.</summary>
@@ -1609,12 +1556,7 @@ public static class PilotProactive
             return;
         }
 
-        Log.LogWarning(
-            "[BoundaryHold] {Callsign}: held again {Seconds} s after a self-release at the {Area} Class B",
-            aircraft.Callsign,
-            (int)Math.Round(nowSeconds - releasedAt),
-            area
-        );
+        Log.BoundaryHoldHeldAgainSAfterA(aircraft.Callsign, (int)Math.Round(nowSeconds - releasedAt), area);
     }
 
     /// <summary>
@@ -1630,14 +1572,7 @@ public static class PilotProactive
         entry.Phases.InsertHoldInFront(hold);
         WarnOfAQuickReHold(aircraft, speech.Scenario.ElapsedSeconds, hold.Ident);
         bool tunedAway = aircraft.IsTunedAwayFrom(speech.Scenario.StudentPosition);
-        LogBoundaryHold(
-            aircraft,
-            "orbit {Direction} inserted in front of {Phase} for the {Area} Class B (tuned away: {TunedAway})",
-            hold.OrbitDirection,
-            entry.Current.Name,
-            hold.Ident,
-            tunedAway
-        );
+        Log.BoundaryHoldOrbitInsertedInFrontOf(aircraft.Callsign, hold.OrbitDirection, entry.Current.Name, hold.Ident, tunedAway);
         aircraft.InPhaseOrbitAdvisoryOwed = hold.Ident;
         ServiceOwedOrbitAdvisory(aircraft, entry.Phases, speech);
     }
@@ -1657,7 +1592,7 @@ public static class PilotProactive
         if ((phases.CurrentPhase is not AirspaceBoundaryHoldPhase hold) || (phases.HeldPhase is null))
         {
             aircraft.InPhaseOrbitAdvisoryOwed = null;
-            LogBoundaryHold(aircraft, "orbit advisory for the {Area} Class B dropped unsaid, the orbit is over", area);
+            Log.BoundaryHoldOrbitAdvisoryForTheClass(aircraft.Callsign, area);
             return;
         }
 
@@ -1694,7 +1629,7 @@ public static class PilotProactive
             PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
         }
 
-        LogBoundaryHold(aircraft, "said the orbit advisory for the {Area} Class B (remain outside: {RemainOutside})", area, remainOutside);
+        Log.BoundaryHoldSaidTheOrbitAdvisoryFor(aircraft.Callsign, area, remainOutside);
         RecordBravoRequestFromAdvisory(aircraft, area, hold.ReferencePosition, speech);
     }
 
@@ -1877,10 +1812,10 @@ public static class PilotProactive
             return;
         }
 
-        LogBoundaryHold(aircraft, "no orbit for the {Area} Class B at {Agl:F0} ft AGL", area, agl);
+        Log.BoundaryHoldNoOrbitForTheClass(aircraft.Callsign, area, agl);
         if (!CanRequestBravoClearance(aircraft, scenario.StudentPosition))
         {
-            LogBoundaryHold(aircraft, "unable to hold waits, the pilot cannot speak this second");
+            Log.BoundaryHoldUnableToHoldWaitsThe(aircraft.Callsign);
             return;
         }
 
@@ -1893,7 +1828,7 @@ public static class PilotProactive
         aircraft.InPhaseHoldUnableArea = area;
         aircraft.InPhaseHoldUnableSeenAtSeconds = scenario.ElapsedSeconds;
         aircraft.InPhaseHoldUnablePhase = current.Name;
-        LogBoundaryHold(aircraft, "said unable to hold for the {Area} Class B", area);
+        Log.BoundaryHoldSaidUnableToHoldFor(aircraft.Callsign, area);
     }
 
     /// <summary>
@@ -1912,7 +1847,7 @@ public static class PilotProactive
         if (IsUnableEncounterOver(aircraft, area, current, projected, nowSeconds))
         {
             EndUnableToHoldEncounter(aircraft);
-            LogBoundaryHold(aircraft, "unable-to-hold encounter with the {Area} Class B over", area);
+            Log.BoundaryHoldUnableToHoldEncounterWith(aircraft.Callsign, area);
         }
         else if (projected)
         {
@@ -1931,23 +1866,6 @@ public static class PilotProactive
         return aircraft.IsClearedIntoBravo(area)
             || !string.Equals(aircraft.InPhaseHoldUnablePhase, current.Name, StringComparison.Ordinal)
             || (!projected && ((nowSeconds - seenAt) >= UnableToHoldEncounterGapSeconds));
-    }
-
-    /// <summary>
-    /// A debug line of the in-phase boundary step: the aircraft's callsign, then <paramref name="template"/> with its
-    /// <paramref name="args"/> in the structured-logging form, built only when debug logging is on.
-    /// </summary>
-    [SuppressMessage(
-        "Usage",
-        "CA2254:Template should be a static expression",
-        Justification = "Every caller passes a constant template, so each call site's template stays fixed behind the constant prefix"
-    )]
-    private static void LogBoundaryHold(AircraftState aircraft, string template, params object?[] args)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[BoundaryHold] {Callsign}: " + template, [aircraft.Callsign, .. args]);
-        }
     }
 
     /// <summary>Ends a below-400 ft boundary encounter: the next one draws its own "unable to hold".</summary>
@@ -1997,16 +1915,7 @@ public static class PilotProactive
                 return;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: Class B cap {Cap} under {Area} replaced by a phase's own ceiling {Ceiling}, re-judged",
-                    aircraft.Callsign,
-                    cap.CapFtMsl,
-                    cap.AreaName,
-                    aircraft.Targets.AltitudeCeiling
-                );
-            }
+            Log.ClassBCapUnderReplacedBy(aircraft.Callsign, cap.CapFtMsl, cap.AreaName, aircraft.Targets.AltitudeCeiling);
 
             aircraft.DropBravoCap();
         }
@@ -2032,10 +1941,7 @@ public static class PilotProactive
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: Class B cap {Cap} under {Area} released, {Reason}", aircraft.Callsign, cap.CapFtMsl, cap.AreaName, reason);
-        }
+        Log.ClassBCapUnderReleased(aircraft.Callsign, cap.CapFtMsl, cap.AreaName, reason);
 
         aircraft.ReleaseBravoCap();
     }
@@ -2069,17 +1975,7 @@ public static class PilotProactive
         }
 
         aircraft.StartBravoCap(cap with { VolumeId = lowest.Id, CapFtMsl = lowestCap });
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "{Callsign}: Class B cap lowered from {Old} to {New} under the lower shelf {Volume} (floor {Floor})",
-                aircraft.Callsign,
-                cap.CapFtMsl,
-                lowestCap,
-                lowest.Id,
-                lowest.LowerFtMsl
-            );
-        }
+        Log.ClassBCapLoweredFromTo(aircraft.Callsign, cap.CapFtMsl, lowestCap, lowest.Id, lowest.LowerFtMsl);
     }
 
     /// <summary>
@@ -2122,15 +2018,7 @@ public static class PilotProactive
         aircraft.StartBravoCap(cap);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Callsign}: Class B cap set at {Ceiling} under {Area} (floor {Floor}, phase {Phase}, unable {Unable})",
-                aircraft.Callsign,
-                cap.Ceiling,
-                cap.AreaName,
-                volume.LowerFtMsl,
-                aircraft.Phases?.CurrentPhase?.Name,
-                unable
-            );
+            Log.ClassBCapSetAtUnder(aircraft.Callsign, cap.Ceiling, cap.AreaName, volume.LowerFtMsl, aircraft.Phases?.CurrentPhase?.Name, unable);
         }
 
         // Once per controller command: a cap released and started again (a touch-and-go, a brief lateral clear) does not
@@ -2182,10 +2070,7 @@ public static class PilotProactive
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: Class B clearance into {Ident} ends, {Seconds:F0}s outside it", aircraft.Callsign, ident, outsideSeconds);
-        }
+        Log.ClassBClearanceIntoEndsS(aircraft.Callsign, ident, outsideSeconds);
 
         aircraft.EndBravoClearance();
     }
@@ -2207,10 +2092,7 @@ public static class PilotProactive
 
         if (aircraft.IsTunedAwayFrom(scenario.StudentPosition))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("{Callsign}: off the frequency, the RMOB ask for {Ident} is cancelled", aircraft.Callsign, remain.Ident);
-            }
+            Log.OffTheFrequencyTheRMOBAsk(aircraft.Callsign, remain.Ident);
 
             aircraft.CancelRemainOutsideAsk();
             return;
@@ -2221,10 +2103,7 @@ public static class PilotProactive
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Callsign}: asks for an estimate on {Ident} under RMOB", aircraft.Callsign, remain.Ident);
-        }
+        Log.AsksForAnEstimateOnUnder(aircraft.Callsign, remain.Ident);
 
         PilotSpeechText line = PilotResponder.BuildBravoEstimateAsk(aircraft);
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
@@ -2378,4 +2257,130 @@ public static class PilotProactive
             AirspaceClass.Charlie => aircraft.HasMadeInitialContact && aircraft.HasControllerAcknowledgedInitialContact,
             _ => true,
         };
+}
+
+internal static partial class PilotProactiveLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: airborne check-in held, pilot tuned to {Tuned}")]
+    internal static partial void AirborneCheckInHeldPilotTuned(this ILogger logger, string callsign, TrackOwner tuned);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: request lower, {Above:F0} ft above the profile (threshold {Threshold:F0} ft), reopened {Reopen}"
+    )]
+    internal static partial void RequestLowerFtAboveTheProfile(this ILogger logger, string callsign, double above, double threshold, bool reopen);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: request further clearance, {Airport} {Minutes} min ahead")]
+    internal static partial void RequestFurtherClearanceMinAhead(this ILogger logger, string callsign, string airport, int minutes);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: level {Level} below the leg's {Until}, request higher")]
+    internal static partial void LevelBelowTheLegSRequest(this ILogger logger, string callsign, int level, int until);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: reports holding over {Airport}")]
+    internal static partial void ReportsHoldingOver(this ILogger logger, string callsign, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: no field elevation for destination {Destination}, no request for lower")]
+    internal static partial void NoFieldElevationForDestinationNo(this ILogger logger, string callsign, string destination);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no field elevation for destination {Destination}, no request for lower")]
+    internal static partial void NoFieldElevationForDestinationNo2(this ILogger logger, string callsign, string destination);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: reached the reported altitude {Altitude} at {Current:F0} ft")]
+    internal static partial void ReachedTheReportedAltitudeAtFt(this ILogger logger, string callsign, int altitude, double current);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: report reaching {Altitude} lapsed, assigned {Assigned}")]
+    internal static partial void ReportReachingLapsedAssigned(this ILogger logger, string callsign, int altitude, int assigned);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: left the reported altitude {Altitude} at {Current:F0} ft")]
+    internal static partial void LeftTheReportedAltitudeAtFt(this ILogger logger, string callsign, int altitude, double current);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: report leaving {Altitude} lapsed, assigned {Assigned} stops short")]
+    internal static partial void ReportLeavingLapsedAssignedStopsShort(this ILogger logger, string callsign, int altitude, int assigned);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[BoundaryHold] {Callsign}: held again {Seconds} s after a self-release at the {Area} Class B"
+    )]
+    internal static partial void BoundaryHoldHeldAgainSAfterA(this ILogger logger, string callsign, int seconds, string area);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: Class B cap {Cap} under {Area} replaced by a phase's own ceiling {Ceiling}, re-judged"
+    )]
+    internal static partial void ClassBCapUnderReplacedBy(this ILogger logger, string callsign, int cap, string area, double? ceiling);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: Class B cap {Cap} under {Area} released, {Reason}")]
+    internal static partial void ClassBCapUnderReleased(this ILogger logger, string callsign, int cap, string area, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: Class B cap lowered from {Old} to {New} under the lower shelf {Volume} (floor {Floor})"
+    )]
+    internal static partial void ClassBCapLoweredFromTo(this ILogger logger, string callsign, int old, int @new, string volume, int floor);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: Class B cap set at {Ceiling} under {Area} (floor {Floor}, phase {Phase}, unable {Unable})"
+    )]
+    internal static partial void ClassBCapSetAtUnder(
+        this ILogger logger,
+        string callsign,
+        double ceiling,
+        string area,
+        int floor,
+        string? phase,
+        int? unable
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: Class B clearance into {Ident} ends, {Seconds:F0}s outside it")]
+    internal static partial void ClassBClearanceIntoEndsS(this ILogger logger, string callsign, string ident, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: off the frequency, the RMOB ask for {Ident} is cancelled")]
+    internal static partial void OffTheFrequencyTheRMOBAsk(this ILogger logger, string callsign, string ident);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: asks for an estimate on {Ident} under RMOB")]
+    internal static partial void AsksForAnEstimateOnUnder(this ILogger logger, string callsign, string ident);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BoundaryHold] {Callsign}: RPO warning: {Phase} path enters the {Area} Class B in {Seconds:F0} s"
+    )]
+    internal static partial void BoundaryHoldRPOWarningPathEntersThe(this ILogger logger, string callsign, string phase, string area, double seconds);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BoundaryHold] {Callsign}: orbit {Direction} inserted in front of {Phase} for the {Area} Class B (tuned away: {TunedAway})"
+    )]
+    internal static partial void BoundaryHoldOrbitInsertedInFrontOf(
+        this ILogger logger,
+        string callsign,
+        TurnDirection direction,
+        string phase,
+        string area,
+        bool tunedAway
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BoundaryHold] {Callsign}: orbit advisory for the {Area} Class B dropped unsaid, the orbit is over"
+    )]
+    internal static partial void BoundaryHoldOrbitAdvisoryForTheClass(this ILogger logger, string callsign, string area);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[BoundaryHold] {Callsign}: said the orbit advisory for the {Area} Class B (remain outside: {RemainOutside})"
+    )]
+    internal static partial void BoundaryHoldSaidTheOrbitAdvisoryFor(this ILogger logger, string callsign, string area, bool remainOutside);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[BoundaryHold] {Callsign}: no orbit for the {Area} Class B at {Agl:F0} ft AGL")]
+    internal static partial void BoundaryHoldNoOrbitForTheClass(this ILogger logger, string callsign, string area, double agl);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[BoundaryHold] {Callsign}: unable to hold waits, the pilot cannot speak this second")]
+    internal static partial void BoundaryHoldUnableToHoldWaitsThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[BoundaryHold] {Callsign}: said unable to hold for the {Area} Class B")]
+    internal static partial void BoundaryHoldSaidUnableToHoldFor(this ILogger logger, string callsign, string area);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[BoundaryHold] {Callsign}: unable-to-hold encounter with the {Area} Class B over")]
+    internal static partial void BoundaryHoldUnableToHoldEncounterWith(this ILogger logger, string callsign, string area);
 }

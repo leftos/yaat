@@ -52,7 +52,7 @@ public static partial class GroundConflictDetector
     /// push off a stand with an aircraft in its way (<see cref="JudgePushStandWaits"/>). Both are judged against the state the
     /// pass began with before either applies its verdicts, so the order of the list changes nothing.
     /// </summary>
-    private static void HoldAircraftWaitingOnStands(List<AircraftState> aircraft)
+    private static void JudgeThenApplyStandWaits(List<AircraftState> aircraft)
     {
         List<StandWaitVerdict> standWaits = JudgeStandWaits(aircraft);
         List<PushStandWaitVerdict> pushWaits = JudgePushStandWaits(aircraft);
@@ -461,7 +461,7 @@ public static partial class GroundConflictDetector
 
         AircraftState first = waitsFor[0];
         double distFt = GeoMath.DistanceNm(ac.Position, first.Position) * FtPerNm;
-        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", first, distFt, RoomFt: null, StopClosure.None));
+        ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", first, distFt, RoomFt: null, StopClosure.None), EdgeKind.Hard);
         ac.Ground.AutoYieldTarget = first.Callsign;
         ac.Ground.AutoYieldIsFollowing = false;
     }

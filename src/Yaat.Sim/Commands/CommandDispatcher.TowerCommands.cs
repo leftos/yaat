@@ -306,7 +306,7 @@ public static partial class CommandDispatcher
         int at = message.IndexOf(vcoaSuffix, StringComparison.Ordinal);
         if (at < 0)
         {
-            Log.LogWarning("The takeoff clearance \"{Message}\" does not name the VCOA; its limit is appended at the end", message);
+            Log.TheTakeoffClearanceDoesNotName(message);
             return result with { Message = message + limit };
         }
 
@@ -828,17 +828,25 @@ public static partial class CommandDispatcher
                     aircraft,
                     new ExitPreference { Side = ExitSide.Left, Taxiway = el.Taxiway },
                     el.NoDelete,
-                    el.Expedite
+                    el.Expedite,
+                    groundLayout
                 );
             case ExitRightCommand er:
                 return GroundCommandHandler.TryExitCommand(
                     aircraft,
                     new ExitPreference { Side = ExitSide.Right, Taxiway = er.Taxiway },
                     er.NoDelete,
-                    er.Expedite
+                    er.Expedite,
+                    groundLayout
                 );
             case ExitTaxiwayCommand et:
-                return GroundCommandHandler.TryExitCommand(aircraft, new ExitPreference { Taxiway = et.Taxiway }, et.NoDelete, et.Expedite);
+                return GroundCommandHandler.TryExitCommand(
+                    aircraft,
+                    new ExitPreference { Taxiway = et.Taxiway },
+                    et.NoDelete,
+                    et.Expedite,
+                    groundLayout
+                );
 
             // BREAK while a HOLD or GIVEWAY keeps the aircraft waiting on its stand: spent on the hold, it arms no conflict break.
             case BreakConflictCommand when GroundCommandHandler.BreakRefusedWhileHeldOnStand(aircraft, ctx.ListAircraft) is { } breakRefusal:
@@ -858,4 +866,13 @@ public static partial class CommandDispatcher
                 return null;
         }
     }
+}
+
+internal static partial class CommandDispatcherTowerCommandsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The takeoff clearance \"{Message}\" does not name the VCOA; its limit is appended at the end"
+    )]
+    internal static partial void TheTakeoffClearanceDoesNotName(this ILogger logger, string message);
 }
