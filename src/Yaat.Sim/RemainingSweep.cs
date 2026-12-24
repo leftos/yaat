@@ -9,18 +9,20 @@ namespace Yaat.Sim;
 /// </summary>
 /// <param name="Path">
 /// The poses along the path from the live pose, each with how far along it sits, feet: a taxier's path ahead or a tug move's
-/// remaining run (a tow's too); empty for a resting pose and for a push waiting on its stand.
+/// remaining run (a tow's too); empty for a resting pose, for a push waiting on its stand and for a turn off a stand.
 /// </param>
 /// <param name="Poses">
-/// The poses the aircraft is judged at one by one: a tow's live pose, its remaining path thinned and its end pose, or the one pose
-/// of an aircraft at rest; empty otherwise.
+/// The poses the aircraft is judged at one by one: a tow's live pose, its remaining path thinned and its end pose, the one pose
+/// of an aircraft at rest, or the poses of the turn a taxi waiting on its stand starts with; empty otherwise.
 /// </param>
 /// <param name="Traces">The tug moves a push waiting on its stand has left, as simulated from its live pose; empty otherwise.</param>
 /// <param name="TowedNoseFirst">
 /// Whether a tug leads the aircraft's nose along <paramref name="Path"/> and <paramref name="Poses"/> (a pull); each trace's move
 /// says it for <paramref name="Traces"/>.
 /// </param>
-/// <param name="RemainingFt">The length of path left, feet: the last sample's distance along; 0 for a resting pose or traces.</param>
+/// <param name="RemainingFt">
+/// The length of path left, feet: the last sample's distance along; 0 for a resting pose, traces or a turn off a stand.
+/// </param>
 /// <param name="Kind">Which adapter built the sweep, so which source its path was read from.</param>
 /// <param name="Started">
 /// Whether the aircraft has moved since its current clearance, read from the state its adapter already has (a tug move's
@@ -56,6 +58,12 @@ internal enum SweepKind
     /// <summary>An aircraft at rest, its one pose (<c>RestingSweep</c>).</summary>
     Rest,
 
-    /// <summary>A push waiting on its stand, its traces (<c>PushStandWaitSweep</c>).</summary>
-    PushStandWait,
+    /// <summary>
+    /// A tug move judged by its simulated traces: a push waiting on its stand, or the tow a push waits for, which may have
+    /// started (<c>PushStandWaitSweep</c>).
+    /// </summary>
+    PendingTugMove,
+
+    /// <summary>The turn a taxi waiting on its stand starts with, its poses (<c>StandTurnSweep</c>).</summary>
+    StandTurn,
 }

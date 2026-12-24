@@ -8,8 +8,9 @@ namespace Yaat.Sim;
 /// The adapters that build an aircraft's <see cref="RemainingSweep"/> from the source the detector reads its path from, each
 /// sampled as that source samples it: a taxier's path ahead (<see cref="TaxierAheadSweep"/>, <see cref="TaxierTurnAboutSweep"/>),
 /// a tug move's remaining run (<see cref="TugMoveRemainingSweep"/>), a tow's poses (<see cref="TowSweep"/>), a pose at rest
-/// (<see cref="RestingSweep"/>) and a push waiting on its stand (<see cref="PushStandWaitSweep"/>). Each is built only where its
-/// path is read, never once per aircraft per pass: <see cref="PushbackPhase.RemainingPath"/> moves an anchor the snapshot keeps.
+/// (<see cref="RestingSweep"/>), a push waiting on its stand (<see cref="PushStandWaitSweep"/>) and the turn a taxi waiting on its
+/// stand starts with (<see cref="StandTurnSweep"/>). Each is built only where its path is read, never once per aircraft per pass:
+/// <see cref="PushbackPhase.RemainingPath"/> moves an anchor the snapshot keeps.
 /// </summary>
 public static partial class GroundConflictDetector
 {
@@ -157,10 +158,30 @@ public static partial class GroundConflictDetector
             PushStandWaitPathOf(pusher, push, moves).Traces,
             TowedNoseFirst: false,
             0.0,
-            SweepKind.PushStandWait,
+            SweepKind.PendingTugMove,
             push.HasMoved,
             pusher.Ground.IsImmobile
         );
+
+    /// <summary>
+    /// The sweep of the turn a taxi waiting on its stand starts with (<see cref="FirstInStandTurn"/>): the turn's poses from its
+    /// start, every <see cref="StandTurnSampleDeg"/> of sweep and at its end; not started.
+    /// </summary>
+    /// <param name="aircraft">The aircraft waiting on its stand.</param>
+    /// <param name="turn">The slow turn its taxi starts with.</param>
+    /// <returns>The turn's poses.</returns>
+    internal static RemainingSweep StandTurnSweep(AircraftState aircraft, PathPrimitiveSlowTurn turn)
+    {
+        int steps = (int)Math.Ceiling(turn.SweepDeg / StandTurnSampleDeg);
+        var poses = new List<PushbackPose>(steps + 1);
+        for (int step = 0; step <= steps; step++)
+        {
+            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, Math.Min(step * StandTurnSampleDeg, turn.SweepDeg));
+            poses.Add(new PushbackPose(position, headingDeg));
+        }
+
+        return new RemainingSweep([], poses, [], TowedNoseFirst: false, 0.0, SweepKind.StandTurn, Started: false, aircraft.Ground.IsImmobile);
+    }
 
     /// <summary>
     /// The taxier's poses ahead, each with how far along it sits, feet, out to <see cref="TaxierSweepLookAheadFt"/>: where it

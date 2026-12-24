@@ -1,3 +1,4 @@
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -35,7 +36,7 @@ public static partial class GroundConflictDetector
     /// with the blocker as its yield target; one no longer blocked ends its wait, unless a HOLD or GIVEWAY keeps it on its stand until
     /// it is released. One told to break ends its wait now; a HOLD or GIVEWAY spends the BREAK, and the wait goes on after the release.
     /// A wait once begun outlasts the blocker's push (<see cref="KeepsStandWait"/>). Every one is judged against the state the pass
-    /// began with, and the verdicts applied after (<see cref="HoldAircraftWaitingOnStands"/>), so the order of the list changes nothing.
+    /// began with, and the verdicts applied after (<see cref="JudgeThenApplyStandWaits"/>), so the order of the list changes nothing.
     /// </summary>
     private static List<StandWaitVerdict> JudgeStandWaits(List<AircraftState> aircraft)
     {
@@ -150,8 +151,8 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The one of <paramref name="others"/> that would stop <paramref name="aircraft"/> (<see cref="WouldStopForParked"/>), judged where
-    /// it is now, somewhere on the turn its taxi starts with: the one met first along the turn, the first callsign when two are met
-    /// at once. Null when none would, or when the taxi starts with no slow turn.
+    /// it is now, somewhere on the turn its taxi starts with (<see cref="StandTurnSweep"/>): the one met first along the turn, the first
+    /// callsign when two are met at once. Null when none would, or when the taxi starts with no slow turn.
     /// </summary>
     private static AircraftState? FirstInStandTurn(AircraftState aircraft, IReadOnlyList<AircraftState> others)
     {
@@ -162,12 +163,14 @@ public static partial class GroundConflictDetector
 
         List<AircraftState> near = [.. others.Where(other => IsWithinReach(aircraft, turn, other))];
         near.Sort(static (a, b) => string.CompareOrdinal(a.Callsign, b.Callsign));
-        int steps = (near.Count == 0) ? -1 : (int)Math.Ceiling(turn.SweepDeg / StandTurnSampleDeg);
-        for (int step = 0; step <= steps; step++)
+        if (near.Count == 0)
         {
-            double sweptDeg = Math.Min(step * StandTurnSampleDeg, turn.SweepDeg);
-            (LatLon position, double headingDeg) = PathPrimitiveBuilder.PoseAtSweep(turn, sweptDeg);
-            if (near.Find(other => WouldStopForParked(aircraft, position, headingDeg, other)) is { } blocker)
+            return null;
+        }
+
+        foreach (PushbackPose pose in StandTurnSweep(aircraft, turn).Poses)
+        {
+            if (near.Find(other => WouldStopForParked(aircraft, pose.Position, pose.NoseTrueDeg, other)) is { } blocker)
             {
                 return blocker;
             }

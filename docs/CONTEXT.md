@@ -542,6 +542,9 @@ A takeoff or landing the solo evaluator's runway tracker detects and judges: a d
 **Re-aim past the bend**:
 A turn about's reversal aimed, with no jog, at a node on the leg out of the bend at its aim node, instead of turning about to that node, when the bend runs back against the reversal by more than 90° and the cut keeps the main gear within the type's TDG half-width of the two taxiways' centrelines (`GroundNavigator.ReAimPastTheBend`, docs/ground/navigator.md). Never past a bar.
 
+**Remaining sweep**:
+The swept path an aircraft has left to travel, built per kind by the adapters in `GroundConflictDetector.Sweeps.cs` (a `RemainingSweep`).
+
 **Set-back chord** (of a straight-over leg):
 The leg's straight diagonal between a point set back on each taxiway's line, taken when the lines are near-parallel (under 45°) or meet behind the first bar or past the second; the set-back is the smallest that brings the larger corner down to 45° (`StraightOverKind.Chord`, docs/ground/pathfinder.md).
 

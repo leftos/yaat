@@ -320,7 +320,7 @@ public static partial class GroundConflictDetector
         _tugFinishShortNotes = null;
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
-        HoldAircraftWaitingOnStands(aircraft);
+        JudgeThenApplyStandWaits(aircraft);
 
         var byCallsign = new Dictionary<string, AircraftState>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftState ac in aircraft)
@@ -1601,10 +1601,9 @@ public static partial class GroundConflictDetector
     /// whole pair (both orderings are offered, and a pair with two pushers or two movers falls
     /// through to the symmetric calls unchanged). Returns the pusher when that give-way took the pair, since the
     /// give-way then settled the pusher's limit itself (no limit when it lets the push continue); else null.
-    /// A push still waiting on its stand for the other pusher is that pusher's tie-break loser instead
-    /// (<see cref="LetStandWaitYieldToPusher"/>): the pusher goes on while its leg clears the waiting push and is otherwise held
-    /// against it, a parked or held holder, by the outline stop (<see cref="TugMoveLimit"/>, through
-    /// <see cref="ApplyClosingLimit"/>), naming it; the waiting push stays held by its stand wait either way.
+    /// A push still waiting on its stand for the other pusher rests, so the pusher is held against it by
+    /// <see cref="PushbackYieldForTraffic"/> as against any resting aircraft, and warned of one that parked late
+    /// (<see cref="WarnHeldForLateParkedWaiter"/>); the waiting push stays held by its stand wait either way.
     /// </summary>
     private static AircraftState? ResolvePushbackYield(
         AircraftState a,
@@ -1633,11 +1632,6 @@ public static partial class GroundConflictDetector
         if (GiveWayToPushbackEitherWay(partyA, partyB, distFt, diagnosticLog) is { } releasedPusher)
         {
             return releasedPusher;
-        }
-
-        if (LetStandWaitYieldToPusher(partyA, partyB, distFt, diagnosticLog))
-        {
-            return null;
         }
 
         if (AreMutuallyYieldingPushers(partyA, partyB))
@@ -1878,39 +1872,6 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// Resolves a pair in which one push has not moved off its stand yet and waits on it for the other, a pusher: the waiting
-    /// push is that pusher's tie-break loser, held by its stand wait, and the pusher continues or brakes as the tie-break
-    /// winner (<see cref="LetTieBreakWinnerGo"/>). Returns whether it handled the pair.
-    /// </summary>
-    private static bool LetStandWaitYieldToPusher(PushbackParty partyA, PushbackParty partyB, double distFt, Action<string>? diagnosticLog)
-    {
-        foreach ((PushbackParty waiting, PushbackParty goes) in new[] { (partyA, partyB), (partyB, partyA) })
-        {
-            if (
-                (goes.State == MovementState.Pushing)
-                && StandPresence.PushWaitsOnStand(waiting.Aircraft)
-                && waiting.Aircraft.Ground.TowWaitsFor.Contains(goes.Aircraft.Callsign)
-            )
-            {
-                diagnosticLog?.Invoke(
-                    $"    [Pushback] {waiting.Aircraft.Callsign} waits on its stand for pushback {goes.Aircraft.Callsign}, which goes"
-                );
-                double? heldKts = LetTieBreakWinnerGo(goes, waiting, distFt, diagnosticLog);
-                if (heldKts is { } limitKts)
-                {
-                    ShowTugMoveYield(goes.Aircraft, waiting.Aircraft, limitKts);
-                    NoteTugOutlineStop(goes.Aircraft, waiting.Aircraft, limitKts);
-                    WarnHeldForLateParked(goes.Aircraft, waiting.Aircraft, limitKts);
-                }
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Whether <paramref name="other"/> parked at its stand after <paramref name="mover"/>'s tow was accepted: the tow was planned
     /// (<see cref="AircraftGroundOps.TowJudgedNeighbours"/> is set), the other aircraft is on its stand
     /// (<see cref="StandPresence.IsParkedOnStandForOthers"/>, or parked), and the plan did not judge it there: its callsign is not
@@ -1945,6 +1906,23 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
+    /// Warns of a late-parked waiter (<see cref="WarnHeldForLateParked"/>) when <paramref name="pushing"/> is pushing and
+    /// <paramref name="other"/> is a push waiting on its stand for it (<see cref="StandPresence.PushWaitsOnStand"/>,
+    /// <see cref="AircraftGroundOps.TowWaitsFor"/>); does nothing otherwise.
+    /// </summary>
+    private static void WarnHeldForLateParkedWaiter(PushbackParty pushing, AircraftState other, double limitKts)
+    {
+        if (
+            (pushing.State == MovementState.Pushing)
+            && StandPresence.PushWaitsOnStand(other)
+            && other.Ground.TowWaitsFor.Contains(pushing.Aircraft.Callsign)
+        )
+        {
+            WarnHeldForLateParked(pushing.Aircraft, other, limitKts);
+        }
+    }
+
+    /// <summary>
     /// True when two pushers would each take <see cref="PushbackYieldForTraffic"/>'s hard stop for the other: both
     /// are pushing, neither is a parked or held obstacle, and neither has the lateral room to pass the other along its
     /// own push direction. Resolved independently, both would stop and neither would move again.
@@ -1963,7 +1941,7 @@ public static partial class GroundConflictDetector
     /// The tie-break winner's side of a mutually yielding pusher pair: it takes no pushback yield for the pusher holding
     /// for it, but — the pair kind being exclusive, so nothing else stops it — it does not push through that pusher either.
     /// It continues when the rest of its push leg clears the holder laterally (<see cref="PushLegClearanceFt"/>). Otherwise a
-    /// parked or held holder, a push waiting on its stand among them, holds it by the outline stop (<see cref="TugMoveLimit"/>,
+    /// parked or held holder holds it by the outline stop (<see cref="TugMoveLimit"/>,
     /// through <see cref="ApplyClosingLimit"/>), and any other holder brakes it to the stop ring as a stationary aircraft would,
     /// the same treatment <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for. A holder that parked at its stand after the
     /// winner's tow was accepted (<see cref="IsLateParked"/>) is judged by the outline floor alone, as the planner judges a
@@ -2341,6 +2319,7 @@ public static partial class GroundConflictDetector
                 );
                 ShowTugMoveYield(pusher, other.Aircraft, closing.Limit);
                 NoteTugOutlineStop(pusher, other.Aircraft, closing.Limit);
+                WarnHeldForLateParkedWaiter(pushing, other.Aircraft, closing.Limit);
             }
 
             return;

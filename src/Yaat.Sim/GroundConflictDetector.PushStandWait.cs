@@ -52,7 +52,7 @@ public static partial class GroundConflictDetector
     /// push off a stand with an aircraft in its way (<see cref="JudgePushStandWaits"/>). Both are judged against the state the
     /// pass began with before either applies its verdicts, so the order of the list changes nothing.
     /// </summary>
-    private static void HoldAircraftWaitingOnStands(List<AircraftState> aircraft)
+    private static void JudgeThenApplyStandWaits(List<AircraftState> aircraft)
     {
         List<StandWaitVerdict> standWaits = JudgeStandWaits(aircraft);
         List<PushStandWaitVerdict> pushWaits = JudgePushStandWaits(aircraft);
