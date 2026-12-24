@@ -13,9 +13,9 @@ namespace Yaat.Sim.Tests.ControllerAi;
 public sealed class PushOffStandSaidTests
 {
     [Theory]
-    [InlineData("AAL123", "B738", "AAL456", "H/B738/L", "S5", "company B738 pushing off S5")]
-    [InlineData("AAL123", "B738", "N9BLK", "C172", "S5", "C172 pushing off S5")]
-    [InlineData("N9BLK", "C172", "AAL456", "B738", "S5", "AAL B738 pushing off S5")]
+    [InlineData("AAL123", "B738", "AAL456", "H/B738/L", "S5", "company B738 pushing off gate S5")]
+    [InlineData("AAL123", "B738", "N9BLK", "C172", "S5", "C172 pushing off gate S5")]
+    [InlineData("N9BLK", "C172", "AAL456", "B738", "S5", "AAL B738 pushing off gate S5")]
     public void PushersSaid_OnePusher_NamesOperatorTypeAndStand(
         string askerCallsign,
         string askerType,
@@ -29,6 +29,27 @@ public sealed class PushOffStandSaidTests
         AircraftState pusher = Aircraft(pusherCallsign, pusherType, stand);
 
         Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher]));
+    }
+
+    [Theory]
+    [InlineData("S5", "B738 pushing off gate S5")]
+    [InlineData("RON9", "B738 pushing off parking RON9")]
+    [InlineData("CARGO1", "B738 pushing off CARGO1")]
+    public void PushersSaid_OnePusher_NamesItsStandWithItsNoun(string stand, string expected)
+    {
+        AircraftState asker = Aircraft("N152SP", "B738");
+        AircraftState pusher = Aircraft("N8PSH", "B738", stand);
+
+        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher]));
+    }
+
+    [Fact]
+    public void PushersSaid_ParkedOnAnotherStand_NamesTheStandItIsParkedOn()
+    {
+        AircraftState asker = Aircraft("N152SP", "B738");
+        AircraftState pusher = Parked("N8PSH", "B738", parkingSpot: "S9", pushedBackFrom: "S5");
+
+        Assert.Equal("B738 pushing off gate S9", PushOffStandRule.PushersSaid(asker, [pusher]));
     }
 
     [Fact]
@@ -47,7 +68,20 @@ public sealed class PushOffStandSaidTests
         AircraftState first = Aircraft("N8PSH", "B738", "S5");
         AircraftState second = Aircraft("N9PSH", "A321", "S6");
 
-        Assert.Equal("traffic pushing off S5 and S6", PushOffStandRule.PushersSaid(asker, [first, second]));
+        Assert.Equal("traffic pushing off gates S5 and S6", PushOffStandRule.PushersSaid(asker, [first, second]));
+    }
+
+    [Theory]
+    [InlineData("RON9", "RON10", "traffic pushing off parking RON9 and RON10")]
+    [InlineData("S5", "RON9", "traffic pushing off gate S5 and parking RON9")]
+    [InlineData("S5", "CARGO1", "traffic pushing off gate S5 and CARGO1")]
+    public void PushersSaid_TwoPushers_NameEachStandWithItsNoun(string firstStand, string secondStand, string expected)
+    {
+        AircraftState asker = Aircraft("N152SP", "B738");
+        AircraftState first = Aircraft("N8PSH", "B738", firstStand);
+        AircraftState second = Aircraft("N9PSH", "A321", secondStand);
+
+        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [first, second]));
     }
 
     [Fact]
@@ -104,7 +138,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("AAL123", "B738");
         AircraftState pusher = Aircraft("AAL456", "", "S5");
 
-        Assert.Equal("traffic pushing off S5", PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal("traffic pushing off gate S5", PushOffStandRule.PushersSaid(asker, [pusher]));
     }
 
     [Fact]
@@ -120,6 +154,21 @@ public sealed class PushOffStandSaidTests
     {
         var aircraft = new AircraftState { Callsign = callsign, AircraftType = type };
         aircraft.Ground.PushedBackFrom = stand;
+        return aircraft;
+    }
+
+    private static AircraftState Parked(string callsign, string type, string parkingSpot, string pushedBackFrom)
+    {
+        var phases = new PhaseList();
+        phases.Add(new AtParkingPhase());
+        var aircraft = new AircraftState
+        {
+            Callsign = callsign,
+            AircraftType = type,
+            Phases = phases,
+        };
+        aircraft.Ground.ParkingSpot = parkingSpot;
+        aircraft.Ground.PushedBackFrom = pushedBackFrom;
         return aircraft;
     }
 

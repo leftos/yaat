@@ -2340,8 +2340,11 @@ public static partial class PilotResponder
     /// </summary>
     private static string SpotNoun(ReadyToTaxiLocation location) => location.Kind == ReadyToTaxiLocationKind.Spot ? "spot" : StandNoun(location.Name);
 
-    /// <summary>The noun before a stand's name: none for a name that reads as a word, <c>gate</c> for a gate, else <c>parking</c>.</summary>
-    private static string StandNoun(string name) =>
+    /// <summary>
+    /// The noun before a stand's name: none for a name that reads as a word, <c>gate</c> for a gate, else <c>parking</c>.
+    /// Shared with AI Ground's pushback standby, so a stand is named the same way by the pilot and by Ground.
+    /// </summary>
+    internal static string StandNoun(string name) =>
         PhraseologyVerbalizer.ContainsPronounceableWord(name) ? "" : (ArrivalParkingPicker.IsGateName(name) ? "gate" : "parking");
 
     /// <summary>

@@ -75,7 +75,7 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
-- **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand (`STBY company B738 pushing off S5`), and one with no clear target is bare.
+- **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand and the stand's noun (`STBY company B738 pushing off gate S5`), and one with no clear target is bare.
 
   It also answers `STBY` (logged "{callsigns} taxiing into the same alley", said as "DAL A321 taxiing into the alley behind you", or "traffic …" for two or more) while a ground taxier's remaining route, active or stored for the end of a rollout, reaches the stand's alley within `PushOffStandRule.InboundHorizonFt` = 1,000 ft along the route from its position.
 

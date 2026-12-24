@@ -665,13 +665,40 @@ public sealed class PushOffStandRule : IDecisionRule
 
         AircraftState pusher = holders[0];
         string traffic = Traffic(asker, pusher);
-        return StandOf(pusher) is { } stand ? $"{traffic} pushing off {stand}" : $"{traffic} pushing in your area";
+        return StandOf(pusher) is { } stand ? $"{traffic} pushing off {NamedStand(stand)}" : $"{traffic} pushing in your area";
     }
 
-    private static string TwoPushersSaid(AircraftState first, AircraftState second) =>
-        (StandOf(first) is { } firstStand) && (StandOf(second) is { } secondStand)
-            ? $"traffic pushing off {firstStand} and {secondStand}"
-            : "traffic pushing in your area";
+    private static string TwoPushersSaid(AircraftState first, AircraftState second)
+    {
+        if ((StandOf(first) is not { } firstStand) || (StandOf(second) is not { } secondStand))
+        {
+            return "traffic pushing in your area";
+        }
+
+        return $"traffic pushing off {TwoStandsSaid(firstStand, secondStand)}";
+    }
+
+    /// <summary>
+    /// Two stands as the standby names them, each with the noun of its kind (<see cref="PilotResponder.StandNoun"/>): one
+    /// noun for two gates ("gates S5 and S6") or two parking stands ("parking RON9 and RON10"), otherwise each stand with
+    /// its own noun ("gate S5 and parking RON9", "gate S5 and CARGO1").
+    /// </summary>
+    private static string TwoStandsSaid(string first, string second)
+    {
+        string firstNoun = PilotResponder.StandNoun(first);
+        string secondNoun = PilotResponder.StandNoun(second);
+        if ((firstNoun.Length > 0) && string.Equals(firstNoun, secondNoun, StringComparison.Ordinal))
+        {
+            string shared = string.Equals(firstNoun, "gate", StringComparison.Ordinal) ? "gates" : firstNoun;
+            return $"{shared} {first} and {second}";
+        }
+
+        return $"{NamedStand(first, firstNoun)} and {NamedStand(second, secondNoun)}";
+    }
+
+    private static string NamedStand(string stand) => NamedStand(stand, PilotResponder.StandNoun(stand));
+
+    private static string NamedStand(string stand, string noun) => (noun.Length > 0) ? $"{noun} {stand}" : stand;
 
     /// <summary>
     /// The text said after <c>STBY</c> for <paramref name="holders"/> taxiing into the alley behind the asking aircraft:
@@ -708,8 +735,12 @@ public sealed class PushOffStandRule : IDecisionRule
         return otherAirline is not null ? $"{otherAirline} {type}" : type;
     }
 
+    /// <summary>
+    /// The stand a pusher names: the spot it is parked on while it is in <see cref="AtParkingPhase"/> (a push issued but
+    /// not started), else the stand it pushed back from.
+    /// </summary>
     private static string? StandOf(AircraftState pusher) =>
-        pusher.Ground.PushedBackFrom ?? ((pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : null);
+        (pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : pusher.Ground.PushedBackFrom;
 
     /// <summary>
     /// Whether <paramref name="pusher"/> is pushing in the ramp area of <paramref name="standNode"/>: its lane (the lead-out

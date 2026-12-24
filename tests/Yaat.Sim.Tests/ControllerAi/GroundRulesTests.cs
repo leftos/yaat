@@ -683,7 +683,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([first, second], now + (2 * AiPacing.ThinkMaxSeconds) + 1));
         AiCommandRequest standby = probe.Sink.Issued[^1];
         Assert.Equal(SecondCallsign, standby.Callsign);
-        Assert.Equal("STBY B738 pushing off RON9", standby.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", standby.Canonical);
         Assert.Contains(AiTestFixture.Callsign, standby.Intent.Rationale, StringComparison.Ordinal);
         DispatchStandby(engine, probe);
 
@@ -696,7 +696,7 @@ public class GroundRulesTests
         for (int elapsed = 0; (first.Phases?.CurrentPhase is PushbackPhase) && (elapsed < 600); elapsed++)
         {
             rule.Evaluate(probe.Scope([first, second], engine.Scenario!.ElapsedSeconds + (2 * AiPacing.ThinkMaxSeconds)));
-            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY B738 pushing off RON9", issued.Canonical));
+            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical));
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
@@ -797,7 +797,7 @@ public class GroundRulesTests
         }
 
         Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
-        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY B738 pushing off 26", issued.Canonical));
+        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY B738 pushing off gate 26", issued.Canonical));
         Assert.Contains("same ramp area", probe.Sink.Issued[^1].Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -823,7 +823,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, first, second]);
 
-        Assert.Equal("STBY traffic pushing off RON9 and RON10", issued.Canonical);
+        Assert.Equal("STBY traffic pushing off parking RON9 and RON10", issued.Canonical);
         CommandResult result = engine.SendCommand(aircraft.Callsign, issued.Canonical);
         Assert.True(result.Success, result.Message);
         Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
@@ -915,7 +915,7 @@ public class GroundRulesTests
         AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
         AircraftState pusher = Pusher(layout, "OAK", StandPosition(layout, "26"), pushedBackFrom: "26");
         var probe = new RuleProbe(engine, ground);
-        Assert.Equal("STBY B738 pushing off 26", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
+        Assert.Equal("STBY B738 pushing off gate 26", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
         DispatchStandby(engine, probe);
         Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
 
@@ -995,7 +995,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY B738 pushing off RON9", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -1592,7 +1592,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY B738 pushing off RON9", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
