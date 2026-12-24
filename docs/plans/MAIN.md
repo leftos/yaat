@@ -4,6 +4,7 @@
 
 ## Triage
 
+- [?] YAAT-4177 Load Live Weather fails for Honolulu (ZHN) and would use mainland magnetic variation
 - [?] YAAT-4141 vTDLS: deleting an aircraft leaves its entry stuck in the list
 
 ## Controller AI (feat/controller-ai)
@@ -13,8 +14,6 @@
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
     - [ ] YAAT-4154 YAAT-4111 brief 3: completion-accounting, separation, physics-sanity and simlog-error detectors · ships when ready
-      - [ ] YAAT-4171 YAAT-4154 B: physics-sanity and simlog-error soak detectors · ships when ready
-    - [ ] YAAT-4155 YAAT-4111 brief 4: soak runner wiring for findings (yaat-server) · ships when ready
     - [ ] YAAT-4156 YAAT-4111 brief 5: calibrate the soak detectors on a Ground-only KOAK baseline · ships when ready
 
 ## YAATEdit in YAAT
@@ -223,8 +222,7 @@
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
   - [ ] YAAT-4142 EXIT {runway}: LAHSO release, unable texts, EL/ER, bare numbers and occupancy (rest of YAAT-3043) · release vNext
-    - [ ] YAAT-4161 YAAT-4142 P2: EXIT {runway} releases a LAHSO hold-short of that runway · release vNext
-    - [ ] YAAT-4162 YAAT-4142 P3: bare runway numbers and the hold-short readback for EXIT {runway} · release vNext
+    - [/] YAAT-4162 YAAT-4142 P3: bare runway numbers and the hold-short readback for EXIT {runway} · release vNext
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
@@ -260,7 +258,7 @@
 - [ ] YAAT-694 Clear a finished departure taxi route so rollout HS, CROSS and GIVEWAY don't act on it
 - [ ] YAAT-870 Keep a rollout exit expedite only when its EXP came from the exit
 
-### 2 Refinements and rulings (3/24 done)
+### 2 Refinements and rulings (3/25 done)
 - [ ] YAAT-1302 Bring a runway exit's tail-clear arrival to one sub-tick of braking before CompleteExit
 - [ ] YAAT-1303 Stop an expedited runway exit at the taxi rate once its tail is clear
 - [ ] YAAT-1345 Let an auto exit take a short crossover when the stored taxi route already crosses the other runway there
@@ -282,6 +280,7 @@
 - [ ] YAAT-1953 Accept CROSS with an onward hold-short from the post-LAHSO hold
 - [ ] YAAT-2053 Bias the early-rollout CROSS exit side by geometry when parallels carry different numbers
 - [ ] YAAT-2098 Plan the landing rollout's exit-turn lead with the per-type main-gear radius
+- [ ] YAAT-4182 Solo evaluator: model a LAHSO lander that exits onto the crossing runway
 
 ### 3 Hygiene and tests (2/12 done)
 - [ ] YAAT-1348 Pin YAAT-1328's landing-planner exit skip, FindExitBehind skip and no-exit-fits fallback with tests
@@ -1502,9 +1501,7 @@
 - [ ] YAAT-4093 A pushed aircraft held at 0 kt at the KSFO F6/F7 standoff creeps at 0.1 kt and flips its heading every pass
 - [ ] YAAT-4168 Old pushback rules deadlock a vacating taxier already inside a tow's path
 
-### 2 Refinements and rulings (18/48 done)
-- [ ] YAAT-4151 YAAT-3941 B4: stand waits, docs and the allocation re-baseline · release vNext
-- [ ] YAAT-4150 YAAT-3941 B3: taxier against tow on sweeps · release vNext
+### 2 Refinements and rulings (20/49 done)
 - [ ] YAAT-4147 Extrapolated sweep for movers without a taxi route, so every push pair uses the swept-path model · release vNext
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
@@ -1531,6 +1528,7 @@
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
   - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
+  - [ ] YAAT-4175 Same-edge head-on: the path that leaves the shared edge first goes
 - [ ] YAAT-4158 Unstarted repositioning tow waits for a routed taxier instead of the callsign tie-break
 
 ### 3 Hygiene and tests (6/16 done)
@@ -1923,7 +1921,6 @@
 - [ ] YAAT-3102 AutomationWaitForTests asserts wall-clock times (WaitFor_Exists elapsed < 1 s, timeout lower bounds)
 - [ ] YAAT-2158 Declare brotli and ruff so the Python tool tests run on a fresh venv
 - [ ] YAAT-4089 Find why the tick allocation budget fails when TickPerformanceRegressionTests runs on its own
-- [ ] YAAT-4172 Tick allocation budget red on osx-arm64 (496,696 vs 472,069 B per sim-second)
 
 ### 2 Refinements and rulings (3/5 done)
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
