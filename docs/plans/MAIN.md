@@ -8,7 +8,6 @@
   - [ ] YAAT-4126 Merge feat/controller-ai to main (#1468)
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
-    - [ ] YAAT-4154 YAAT-4111 brief 3: completion-accounting, separation, physics-sanity and simlog-error detectors · ships when ready
     - [ ] YAAT-4156 YAAT-4111 brief 5: calibrate the soak detectors on a Ground-only KOAK baseline · ships when ready
 
 ## YAATEdit in YAAT
@@ -221,7 +220,7 @@
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
-- [ ] YAAT-4165 Soak detectors: prove the departure-queue chain and the gridlock cycle on a real KOAK queue · ships when ready
+- [/] YAAT-4165 Soak detectors: prove the departure-queue chain and the gridlock cycle on a real KOAK queue · ships when ready
 - [ ] YAAT-4166 StuckAircraftRule treats HeldForRelease as an ordered stop during push and taxi · ships when ready
 - [ ] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
 - [ ] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
@@ -589,7 +588,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (12/35 done)
+### 1 Defects (12/36 done)
 - [ ] YAAT-3889 Server rooms/hub: a rewind leaves the held-departures rundown and active timers stale on clients — BroadcastRundown/TimersIfChanged latch during the suppressed reconstruction and ResyncEngineStateAsync never re-pushes them
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-649 Rebuild the server's ERAM disconnect coasts from the Sim after a rewind or reload
@@ -613,6 +612,7 @@
 - [ ] YAAT-3546 CrcSendQueue keeps its drain claimed forever if the claim-to-start window throws
 - [ ] YAAT-3613 Stop forwarding an expired YAAT token to VATSIM userinfo on /vnas/auth/refresh
 - [ ] YAAT-4022 Check a CRC STARS delta handoff against the facility the dispatch decodes with
+- [ ] YAAT-4197 CRC STARS ghost delete bypasses RemoveFromWorld, skipping ERAM-alert and TDLS cleanup
 
 ### 2 Refinements and rulings (4/17 done)
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
@@ -980,7 +980,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (49/84 done)
+### 1 Defects (49/85 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -1016,6 +1016,7 @@
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 - [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
+- [ ] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1328,7 +1329,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4177 Load Live Weather fails for Honolulu (ZHN) and would use mainland magnetic variation · release vNext
 - [ ] YAAT-4141 vTDLS: deleting an aircraft leaves its entry stuck in the list · release vNext
 - [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
 - [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
@@ -1343,6 +1343,12 @@
   - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
+    - [/] YAAT-4186 YAAT-4108 S1: fold FrequencyState's read-back and response gates into one ExchangeState list (still one frequency) · ships when ready
+    - [ ] YAAT-4187 YAAT-4108 S2: one FrequencyState per position (RADIO-02, 04, 06, 08) · ships when ready
+    - [ ] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
+    - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
+    - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
+    - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
   - [ ] YAAT-4109 Controller AI: build the coordination bus between AI positions (party line, hand-offs, point-outs) · ships when ready
   - [ ] YAAT-4110 Controller AI CA2: build the Tower/Local brain (CTO, CLAND, LUAW core) headless · ships when ready
   - [ ] YAAT-4112 Controller AI CA3: attach the AI to a live room behind the Yaat:ControllerAi:Enabled gate (internal-only) · ships when ready
@@ -1671,12 +1677,14 @@
 
 ## Weather and winds
 
-### 1 Defects (2/7 done)
+### 1 Defects (2/9 done)
 - [ ] YAAT-713 Place the surface wind layer at each station's own elevation
 - [ ] YAAT-790 Count tape-named wind grids another room registered against the recording cap
 - [ ] YAAT-791 Say Saved weather, not Live weather, in the saved-load GFS warning
 - [ ] YAAT-3183 Ignore a weather push from the room the client just left
 - [ ] YAAT-3184 Use one test for whether room weather is loaded across the client
+- [ ] YAAT-4184 Live weather for ZUA: no ARTCC boundary, so the GFS grid fetch returns NoBoundary
+- [ ] YAAT-4185 FD winds-aloft fallback is dead: AWC retired the wind/temp tables for every region but other_pac
 
 ### 2 Refinements and rulings (0/5 done)
 - [ ] YAAT-714 ERAM UR: omit grid wind levels within 1,500 ft of the station elevation
@@ -1903,7 +1911,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (45/62 done)
+### 1 Defects (45/66 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -1919,6 +1927,10 @@
 - [ ] YAAT-2158 Declare brotli and ruff so the Python tool tests run on a fresh venv
 - [ ] YAAT-4089 Find why the tick allocation budget fails when TickPerformanceRegressionTests runs on its own
 - [ ] YAAT-4183 Move the test pin to AIRAC 2613 and fix what it breaks · release vNext
+  - [/] YAAT-4192 YAAT-4183 A: retarget the procedure-turn family onto KCCR X19R · release vNext
+  - [/] YAAT-4193 YAAT-4183 B: retarget the DCT-on-missed family onto KCCR R19R · release vNext
+  - [ ] YAAT-4194 YAAT-4183 C: retarget the CCR navaid identity, collision and ODP tests onto AHC, SAC and current ODPs · release vNext
+  - [ ] YAAT-4195 YAAT-4183 D: retarget the one-off expectation updates (SAHEY5, KWMC 03, KAPC R01L, KGAO -1 ft, record count, SNS VOR13, OAK S10R) · release vNext
 
 ### 2 Refinements and rulings (3/5 done)
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
@@ -2187,6 +2199,7 @@
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
 - [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
+- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4186, YAAT-4187, YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
 - [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4108, YAAT-4109, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246
