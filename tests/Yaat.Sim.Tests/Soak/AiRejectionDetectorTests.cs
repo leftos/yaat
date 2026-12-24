@@ -15,6 +15,7 @@ public class AiRejectionDetectorTests
             Anomalies = log.Drain(),
             Conflicts = [],
             EramConflicts = [],
+            LogRecords = [],
         };
 
     [Fact]

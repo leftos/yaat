@@ -24,6 +24,7 @@ public class CompletionAccountingDetectorTests
             Anomalies = [],
             Conflicts = [],
             EramConflicts = [],
+            LogRecords = [],
         };
 
     private static AircraftState Aircraft(string callsign) =>

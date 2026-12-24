@@ -9,48 +9,42 @@ Detectors observe only Yaat.Sim types, so they live in Yaat.Sim where they are T
 `tests/Yaat.Sim.Tests` and shared by the soak runner and the live-attach monitor.
 
 ```csharp
-enum FindingTier { HardFailure, Progress, Safety }
-enum FindingSeverity { Critical, Error, Warning, Advisory }
+enum SoakTier { HardFailure, Progress, Advisory }
 
 interface ISoakDetector
 {
     string Id { get; }                       // stable, e.g. "physics-sanity"
-    FindingTier Tier { get; }
-    void OnEpisodeStart(SoakEpisodeInfo info);
-    void OnTick(SoakTickContext ctx);        // once per sim-second, after post-physics
-    void OnEpisodeEnd(FindingAggregator sink);
+    SoakTier Tier { get; }
+    void Observe(SoakTickContext ctx);       // once per sim-second, after post-physics; read only
+    void Finish(SoakTickContext ctx);        // episode end: audits, close open conditions
 }
 ```
 
-`SoakTickContext` carries: `SimulationWorld World`, `SimScenarioState Scenario`,
-`double ElapsedSeconds`, plus this tick's taps — drained warnings/notifications (from
-`CollectingTrainingBroadcast`; on the RoomEngine path `TickProcessor.BroadcastWarnings` drains
-`PendingWarnings`, so the collector is the tap), new/cleared `ActiveConflict` +
-`EramActiveConflict`, the `AiCommandOutcome` list, captured Warning+ SimLog records
-(`CapturingSimLogProvider` — `SimLog.Initialize` sets the process-wide factory), the
-`GeneratorSpawnLog` tail, and the removed-aircraft delta.
+A detector takes its `FindingAggregator` in its constructor and reports into it. A finding's severity follows from its tier: HardFailure is Critical, Progress is Warning, Advisory is Advisory.
+
+`SoakTickContext` carries `ElapsedSeconds`, the world `Snapshot`, this second's drained AI `Anomalies`, the active `Conflicts` (`ActiveConflict`) and `EramConflicts` (`EramActiveConflict`), this second's captured `LogRecords` (from `CapturingSimLogProvider`, registered on the factory `SimLog.Initialize` receives), and `TickException` when one was caught. The host builds it; the context never drains anything.
 
 ### Condition model (mandatory dedup)
 
 Detectors never emit raw findings per tick. They open a **condition** keyed by
-`(detectorId, subjectKey)` (subject = callsign, conflict-pair id, message-template hash…), update it
+`(detectorId, subjectKey)` (subject = callsign, conflict-pair id, message template…), update it
 while it persists, and close it when it resolves. One condition = **one finding** carrying
-`firstSimTime`, `lastSimTime`, `durationSeconds`, and peak stats. `FindingAggregator` enforces:
+`simTimeFirst`, `simTimeLast`, `durationSeconds`, and a peak value. `FindingAggregator` enforces:
 
-- per-detector-per-episode cap (default 100, then a single "suppressed N further" finding);
-- per-aircraft-per-detector cap (default 3);
-- a load-time grace window (t < 10 s) suppressing spawn-transient noise.
+- per-detector cap (`MaxFindingsPerDetector`, then a single "suppressed N further findings" finding);
+- per-aircraft-per-detector cap (`MaxFindingsPerAircraftSubject`);
+- a load-time grace period (`GraceSeconds`) for every tier but HardFailure, suppressing spawn-transient noise.
 
 ## Detector list
 
-### Tier A — HardFailure (Critical/Error)
+### Tier A — HardFailure (Critical)
 
 | Detector | Signal |
 |---|---|
 | `tick-exception` | catch around `AdvanceOneSecond`; exception type + stack in finding data; ends the episode |
-| `simlog-error` | captured `LogLevel.Error` (Critical) / `Warning` (Error, allowlist-filtered) records, keyed by (category, message template) |
-| `physics-sanity` | per aircraft: NaN/Inf in lat/lon/alt/IAS/GS/heading; alt < −1,000 ft or > 70,000 ft; GS > 700 kt; **teleport**: inter-tick displacement > max(3×GS×1 s, 0.5 NM), suppressed on the spawn tick and for live-traffic shadows |
-| `completion-accounting` | incremental + end-of-episode audit: every aircraft that left the world must have a `CompletedAircraftRecord` (drained each tick — the FIFO caps at 500); a silent vanish (the DEL-without-completion-stamp gap) is a finding |
+| `simlog-error` | captured records at `LogLevel.Error` or above, keyed by (level, category, message template); no aircraft owns them; the message is the first record's text and exception first line, the peak a record count; lower levels are ignored |
+| `physics-sanity` | per aircraft, keyed `<kind>\|<callsign>`: `nonfinite` (lat, lon, altitude, IAS, ground speed, true heading), `altitude` (below −1,000 ft or above 70,000 ft), `speed` (GS above 700 kt), `teleport` (moved more than max(3 × GS / 3600, 0.5) NM in one second; skipped on first sight, for a shadow including the second it is assumed, a respawn, or a `WARP`/`WARPG`) |
+| `completion-accounting` | an aircraft that left the world with `CompletionReason` still Active, found by diffing the previous second's aircraft references against the snapshot (the DEL-without-completion-stamp gap); live-traffic shadows excluded |
 
 ### Tier B — Progress (Warning)
 
@@ -59,7 +53,7 @@ while it persists, and close it when it resolves. One condition = **one finding*
 | `stuck-aircraft` | a movement-phase stall or an orphaned flight, per the detector's own anchors (`PositionHistory` caps at 10 entries, insufficient); one condition per aircraft and kind (see below) |
 | `gridlock` | a cycle of the ground yield graph, every member at `Ground.SpeedLimit` 0, held with the same member set for more than 120 s (see below) |
 | `handoff-limbo` | handoff pending to an AI-covered or virtual position for > (AutoAcceptDelay + 60 s) |
-| `ai-rejection` | any `AiCommandOutcome.Success == false` — the AI is phase-aware by design, so a rejection is an AI bug or a dispatcher bug, both wanted. Dedup by (position, verb, reason template) |
+| `ai-rejection` | a `CommandRejected` anomaly from the AI ledger, deduplicated by (position, verb, reason template) with the callsigns as occurrences — the AI is phase-aware by design, so a rejection is an AI bug or a dispatcher bug, both wanted; `PushbackHeld`, `CoordinationTimeout` and `UnansweredPilotRequest` anomalies map one-to-one to open/close findings |
 | `queue-stall` | departure/hold-short queue not advancing while runway ops continue; generator corridor divergence (rearmost spawn distance in `GeneratorSpawnLog` growing without bound) |
 | `scenario-completion` | **the new completion signal**: zero non-shadow aircraft AND delayed/deferred spawn queues empty AND every generator inactive or past MaxTime, sustained 60 sim-s → episode "completed". A *finite* scenario not completing within k× its nominal duration (default k = 3) is a finding; generator soaks (maxTime null) simply run out the budget |
 
@@ -71,11 +65,11 @@ while it persists, and close it when it resolves. One condition = **one finding*
 
 **`gridlock`.** The yield graph runs each aircraft to its `AutoYieldTarget`. The subject key is the member callsigns, sorted and joined by `+`; aircraft whose yield path reaches the cycle are attached as occurrences. The condition closes when the set breaks. Livelock is not detected.
 
-### Tier C — Safety (Advisory; never fails a run — may be the AI's own fault)
+### Tier C — Advisory (never fails a run — may be the AI's own fault)
 
 | Detector | Signal |
 |---|---|
-| `conflict-alert` / `eram-conflict` | new pairs from the collected conflict-alert changes; per-pair condition with min-separation stats + duration |
+| `conflict-alert` / `eram-conflict` | the active pairs in the tick context; one condition per conflict id for as long as the pair stays in the set, VFR-VFR pairs tagged |
 | `runway-occupancy` | `RunwaySafetyAdvisor` command-time advisories (from collected warnings) + landing/takeoff roll over an occupied runway |
 | `solo-evaluator` | run `SoloTrainingEvaluator.Evaluate` per tick regardless of solo mode; map `SoloTrainingEvent` severity → Advisory findings — free 7110.65 grading of the AI's control |
 | `warning-stream` | drained free-text warnings pass through as telemetry; a configurable regex escalation list promotes known-bad patterns |
@@ -107,7 +101,8 @@ Finding schema (versioned, `"v": 1`):
   "scenario": "oak_ground_easy.json", "generatorSpec": null, "seed": 12345,
   "simTimeFirst": 4812.0, "simTimeLast": 5190.0, "durationSeconds": 378,
   "aircraft": ["N152SP"], "message": "No taxi progress for 378s in TaxiingPhase at node B4",
-  "data": { "phase": "TaxiingPhase", "netFt": 12.4 },
+  "subject": "N152SP", "occurrences": [],
+  "data": { "peak": null, "unit": null },
   "recording": { "path": "episodes/ep03/recording.zip", "snapshotAt": 4812 },
   "repro": "python tools/bug_bundle.py history episodes/ep03/recording.zip --callsign N152SP"
 }
@@ -131,17 +126,17 @@ on the way with `SnapshotTreeDiff` → assert the finding recurs with zero diver
 The stuck-phase allowlist is the main source — learn from `TaxiBudgetEvaluator`'s "generous budgets,
 tighten don't hand-tune" doctrine. All thresholds live in one config type with per-scenario
 overrides; H3 includes an explicit false-positive burn-down pass over real scenarios. The
-`simlog-error` detector starts Error-only plus a deliberate warning allowlist (Warning-level is
+`simlog-error` detector is Error-and-above only, with no Warning allowlist (Warning-level is
 chatty at some call sites).
 
 ## File map (yaat half)
 
 ```
 src/Yaat.Sim/Soak/
-  FindingTier.cs  FindingSeverity.cs  SoakFinding.cs  SoakCondition.cs  ISoakDetector.cs
-  SoakTickContext.cs  SoakEpisodeInfo.cs  SoakEpisodeResult.cs  FindingAggregator.cs
-  CapturingSimLogProvider.cs
-  Detectors/  (one class per detector above)
+  SoakTier.cs  SoakFinding.cs  SoakCondition.cs  ISoakDetector.cs
+  SoakTickContext.cs  SoakSnapshot.cs  FindingAggregator.cs
+  CapturedLogRecord.cs  CapturingSimLogProvider.cs
+  Detectors/  (the built detectors)
 tests/Yaat.Sim.Tests/Soak/   one test class per detector (TDD; real data via TestVnasData)
 tools/bug_bundle.py          soak-triage subcommand
 ```

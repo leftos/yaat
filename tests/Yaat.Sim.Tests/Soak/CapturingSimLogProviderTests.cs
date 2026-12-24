@@ -74,4 +74,33 @@ public class CapturingSimLogProviderTests
         Assert.Equal(writers * perWriter, captured + tap.DroppedCount);
         Assert.True(captured <= 1_000);
     }
+
+    [Fact]
+    public void CapturesMessageTemplate_FromOriginalFormat()
+    {
+        using var tap = new CapturingSimLogProvider(LogLevel.Warning, 100);
+        using ILoggerFactory factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(tap));
+        ILogger log = factory.CreateLogger("TemplateTest");
+
+        log.LogError("Taxi {Callsign} failed", "AAL1");
+
+        CapturedLogRecord record = Assert.Single(tap.Drain());
+        Assert.Equal("Taxi {Callsign} failed", record.Template);
+        Assert.Equal("Taxi AAL1 failed", record.Message);
+    }
+
+    [Fact]
+    public void StateWithoutOriginalFormat_UsesTheFormattedMessageAsTemplate()
+    {
+        using var tap = new CapturingSimLogProvider(LogLevel.Warning, 100);
+        using ILoggerFactory factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(tap));
+        ILogger log = factory.CreateLogger("PlainTest");
+        IReadOnlyList<KeyValuePair<string, object?>> state = [new("Other", 1)];
+
+        log.Log(LogLevel.Error, new EventId(7), state, null, (_, _) => "plain failure");
+
+        CapturedLogRecord record = Assert.Single(tap.Drain());
+        Assert.Equal("plain failure", record.Template);
+        Assert.Equal("plain failure", record.Message);
+    }
 }

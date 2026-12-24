@@ -442,6 +442,14 @@ public class AircraftState
     public double SpawnedAtSeconds { get; set; }
 
     /// <summary>
+    /// Count of commanded repositions by WARP or WARPG on this aircraft. Transient: never written to the snapshot DTO,
+    /// and a restored aircraft starts at 0. A soak detector compares it between seconds to tell a commanded reposition
+    /// from a teleport.
+    /// </summary>
+    [JsonIgnore]
+    public int RepositionCount { get; set; }
+
+    /// <summary>
     /// True when this aircraft was produced by an arrival generator (the simulated-TRACON
     /// arrival stream), set at the single generator spawn path
     /// (<see cref="SimulationEngine.SpawnGeneratedArrival"/>) before the aircraft enters the

@@ -15,6 +15,7 @@ public class TickExceptionDetectorTests
             Anomalies = [],
             Conflicts = [],
             EramConflicts = [],
+            LogRecords = [],
             TickException = failure,
         };
 

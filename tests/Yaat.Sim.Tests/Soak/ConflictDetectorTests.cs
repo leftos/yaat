@@ -69,6 +69,7 @@ public class ConflictDetectorTests
             Anomalies = [],
             Conflicts = [.. engine.ConflictAlerts.Conflicts.Values],
             EramConflicts = [.. engine.EramConflicts.Conflicts.Values],
+            LogRecords = [],
         };
 
     /// <summary>Ticks both conflict passes at 20 s and 21 s with the pair close, then at 22 s with B moved away.</summary>

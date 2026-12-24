@@ -153,7 +153,7 @@ BookmarkCommandHandler.cs      # Static dispatch of BM ADD / RENAME / DELETE / D
 TransportCommandHandler.cs     # Static dispatch of PAUSE / UNPAUSE / SIMRATE onto SimulationEngine.Pause/Resume/SetSimRate. Sim arm
 
 # Soak/ — soak-testing harness pieces shared by the yaat-server soak runner and live attach (docs/plans/controller-ai/08)
-CapturedLogRecord.cs           # One captured log entry (level, category, formatted message, exception text, UTC stamp)
+CapturedLogRecord.cs           # One captured log entry (level, category, event id, formatted message, exception text, UTC stamp, message template: the logging state's {OriginalFormat}, else the message)
 CapturingSimLogProvider.cs     # Bounded ring-buffer ILoggerProvider: Warning+ tap registered on the same factory as SimLog.Initialize; Drain() per tick, DroppedCount on overflow
 ArrivalSpacingSampler.cs       # ArrivalSpacingSampler + ArrivalSpacingOptions (ThresholdNm, MaxFinalNm): fed a world snapshot per sim-second, it tracks every aircraft on final (FinalApproachPhase, or LandingPhase before touchdown, airborne, within MaxFinalNm) in its own runway's frame, pairs them (same runway = in-trail, parallel runways = parallel), and builds the ArrivalSpacingReport; deterministic from the samples (ordinal callsign order)
 ArrivalSpacingReport.cs        # The report records: arrivals, landing order per runway, pair records (in-trail flagged below-threshold / below-wake / landing-order swap), parallel overtakes (heavy-or-b757-overtook), runway relations
@@ -165,7 +165,7 @@ FinalCourseFrame.cs            # Internal: a runway's final-approach frame (thre
 SoakTier.cs                    # SoakTier (HardFailure / Progress / Advisory): a finding's tier, which fixes its severity; only HardFailure skips the grace period
 SoakFinding.cs                 # One finding per condition (times, duration, peak, aircraft, occurrences); ToJsonLine writes the versioned findings.jsonl line
 ISoakDetector.cs               # Detector contract: Observe each SoakTickContext, Finish at the end; detectors report into a FindingAggregator
-SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException, the STARS conflict-alert and ERAM conflict sets)
+SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException, the STARS conflict-alert and ERAM conflict sets, the log records drained that second)
 SoakSnapshot.cs                # Internal: the tick's world snapshot in ordinal callsign order, and indexed by callsign, for the detectors
 SoakCondition.cs               # SoakConditionOpen / SoakConditionUpdate, keyed by (detector id, subject key)
 FindingAggregator.cs           # Dedups conditions into findings: grace period (GraceSeconds), per-detector and per-aircraft caps, synthesized "suppressed N further findings" entries
@@ -175,6 +175,8 @@ Detectors/StuckAircraftDetector.cs # stuck-aircraft: Progress findings for a mov
 Detectors/GridlockDetector.cs  # gridlock: a Progress finding for a stopped cycle of the ground yield graph, keyed by its sorted callsigns joined by '+'; aircraft whose yield path reaches it are occurrences
 Detectors/CompletionAccountingDetector.cs # completion-accounting: a HardFailure finding for an aircraft that left the world still Active (no completion record), found by diffing the previous tick's references; shadows excluded
 Detectors/SeparationDetector.cs # conflict-alert and eram-conflict: an Advisory finding per conflict id while the pair is in the STARS or ERAM conflict set, VFR-VFR pairs tagged
+Detectors/PhysicsSanityDetector.cs # physics-sanity: HardFailure findings keyed "<kind>|<callsign>" for non-finite state, altitude or ground speed out of bounds, and a one-second teleport that no shadow, respawn or WARP/WARPG explains
+Detectors/SimLogErrorDetector.cs # simlog-error: a HardFailure finding per (level, category, message template) of captured Error-or-above log records, counting repeats
 
 # Testing/
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own

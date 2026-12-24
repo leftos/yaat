@@ -2677,6 +2677,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.TurnRateOverride = null;
         aircraft.Targets.HasExplicitTurnRate = false;
         aircraft.Position = new LatLon(cmd.Latitude, cmd.Longitude);
+        aircraft.RepositionCount++;
         aircraft.TrueHeading = heading.ToTrue(aircraft.Declination);
         aircraft.TrueTrack = heading.ToTrue(aircraft.Declination);
         aircraft.Altitude = altitude;
@@ -2775,6 +2776,7 @@ internal static class FlightCommandHandler
 
         // Place on ground at the target node with best heading alignment
         aircraft.Position = node.Position;
+        aircraft.RepositionCount++;
         aircraft.IndicatedAirspeed = 0;
         aircraft.IsOnGround = true;
         aircraft.Targets.TargetSpeed = 0;
