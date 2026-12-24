@@ -920,6 +920,8 @@ The aircraft then takes a later exit, and does not use W3 for the rest of that l
 
 The pilot refuses a runway it cannot take: too late to slow (*"unable runway one left"*), already behind, not crossing the landing runway, not enough room short of the next runway, or not going to the side you typed. The aircraft then takes an ordinary exit.
 
+While the aircraft is on the runway it exited onto, holding there included, that runway counts as occupied: an arrival to it goes around and a departure from it is held. A departure from the runway it holds short of is not held for it.
+
 It stops clear of 28R and short of 28L, holds for taxi instructions, and reports *clear of runway 28R on runway 1L*. `CROSS 28L` then takes it on across 28L, read back *"cross runway two eight left at runway one left"*. See [Command Reference](COMMANDS.md).
 
 **Taxiing while the aircraft is still rolling out.** `TAXI` and `TAXIAUTO` work on the landing rollout, so you need not wait for "clear of the runway". The aircraft takes the exit the route implies (the first taxiway you name, or for `TAXIAUTO` the first exit it can make, on either side) and rolls from it into the route without stopping.

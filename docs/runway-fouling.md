@@ -47,6 +47,10 @@ The AI callers of `Classify` are `ControllerAi/PositionJurisdiction.cs` and `Con
 
 A `HoldingInPositionPhase` runs on no runway of its own (YAAT also uses it as a generic ground-idle hold), so it counts on either its departure or its assigned runway (`PhaseList.RunsOn`) and a pavement test decides: the one in `ClassifyByPhase`, and in `RunwaySafetyAdvisor`'s designator overload the cleared runway's pavement when the designator resolves, else the pavement of whichever of its own runways matches.
 
+An exit onto another runway (`EXIT 1L` off 28R) is the exception in `ClassifyByPhase`: a `RunwayExitPhase` or `HoldingAfterExitPhase` whose exit name is a runway is `OnSurface` on that runway while any part of the aircraft is over its pavement, holding there included (`RunwayOccupancy.IsOnExitRunway`).
+
+The simulated tower's crossing-runway check (`SimulatedTowerRunwayGuard`) does not count that occupancy, so a 28L departure is not held for a lander holding on 1L short of 28L, while a lander rolling out on 1L itself still holds it. A caller that asks with no runway is unaffected.
+
 ## Touch-and-go, stop-and-go and low approach (`ClassifyByPhase`)
 
 7110.65 3-8-2 makes a touch-and-go an arrival until touchdown and a departure after, and a stop-and-go an arrival until its complete stop and a departure after. `ClassifyByPhase` flips both at liftoff as a simplification; its consumers judge the ground interval before it by 3-10-3.a.2 (`SameRunwaySeparation.IsOptionCountedAsDeparting`, `IsOptionOnTheGround`).

@@ -224,6 +224,8 @@ Reach is left to the phase: `Unable runway 1L` when the aircraft cannot slow in 
 
 The stop is the ordinary exit stop (`RunwayTailClearance.StopPastBar`): tail past the landing runway's marking, nose no farther than the next runway's bar, as in *Crossovers too short to clear*. The pilot reports name the place in the runway form ("clear of runway 28R on runway 1L").
 
+While its outline overlaps the exit runway's pavement, the aircraft is also `OnSurface` on that runway, holding there included, so a 1L arrival goes around for it and a 1L departure is held (`RunwayOccupancy.IsOnExitRunway`; [runway-fouling.md](runway-fouling.md) § Which runway a phase-driven aircraft is judged against).
+
 A `CROSS` from that hold follows the exit runway's centreline (§ Crossovers too short to clear), and `CrossingRunwayPhase`'s tail walk past the far bar goes on along it (`ExitRunwayCentrelineWalked`); no other crossing's tail walk takes a runway edge.
 
 ### Expedited exits (EXP — "without delay")

@@ -52,6 +52,150 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         AssertStopsOn1L(engine, aircraft, ExitSide.Left);
         Assert.Contains(lines, line => line.Contains("clear of runway 28R on runway 1L", StringComparison.Ordinal));
     }
+    /// <summary>
+    /// YAAT-4163 (owner ruling): a lander that exited onto 1L is counted on 1L from the moment its nose passes 1L's edge until
+    /// its tail clears 1L, including while holding between 28R and 28L: RunwayOccupancy reports it OnSurface on 1L (a 1L arrival
+    /// sees the runway occupied and can go around, a 1L departure is held). 28R is freed once its tail is past 28R's marking.
+    /// </summary>
+    [Fact]
+    public void Cmd257_Exit1L_CountsOn1LFromNosePastEdgeUntilHold()
+    {
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = BuildEngine();
+        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        Assert.NotNull(engine.Scenario);
+        engine.Scenario.AutoPullUpToParallel = false;
+        AirportGroundLayout layout = SfoLayout();
+        RunwayInfo runway1L = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "1L"));
+        RunwayInfo runway28R = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28R"));
+        var body = AircraftBody.Of(aircraft.AircraftType);
+
+        Assert.NotEqual(RunwayUseKind.OnSurface, KindOn(aircraft, runway1L, layout));
+        CommandResult result = engine.SendCommand("CMD257", "EXIT 1L");
+        output.WriteLine($"EXIT 1L: {result.Success} {result.Message}");
+        Assert.True(result.Success, result.Message);
+
+        bool sawBeforeEdge = false;
+        bool sawOn1L = false;
+        bool sawHoldOn1L = false;
+        int on1LSeconds = 0;
+        for (int t = 1; t <= 400; t++)
+        {
+            engine.TickOneSecond();
+            Phase? phase = aircraft.Phases?.CurrentPhase;
+            if (phase is not (RunwayExitPhase or HoldingAfterExitPhase))
+            {
+                continue;
+            }
+
+            bool over1L = OverlapsPavement(aircraft, body, runway1L);
+            RunwayUseKind? use1L = KindOn(aircraft, runway1L, layout);
+            if (!over1L)
+            {
+                sawBeforeEdge = true;
+                Assert.NotEqual(RunwayUseKind.OnSurface, use1L);
+            }
+            else
+            {
+                sawOn1L = true;
+                on1LSeconds++;
+                Assert.Equal(RunwayUseKind.OnSurface, use1L);
+            }
+
+            if ((phase is HoldingAfterExitPhase) && (aircraft.GroundSpeed < 0.5))
+            {
+                AssertHeldOn1L(aircraft, layout, runway1L, runway28R);
+                sawHoldOn1L = true;
+                break;
+            }
+        }
+
+        output.WriteLine($"on 1L: {on1LSeconds} s; before edge={sawBeforeEdge}, on 1L={sawOn1L}, hold={sawHoldOn1L}");
+        Assert.True(sawBeforeEdge, "CMD257 was never in an exit phase short of 1L's edge");
+        Assert.True(sawOn1L, "CMD257 was never over 1L's pavement in an exit phase");
+        Assert.True(sawHoldOn1L, "CMD257 never held on 1L between 28R and 28L");
+    }
+
+    /// <summary>
+    /// YAAT-4163 fix round 1: CMD257 holding on 1L after EXIT 1L is an exit-runway occupant of 1L, not a user of the crossing
+    /// runway 28L: a simulated-tower 28L departure is not held for it, while a 1L departure still is.
+    /// </summary>
+    [Fact]
+    public void Cmd257_HeldOn1L_DoesNotHoldASimulatedTower28LDeparture()
+    {
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = BuildEngine();
+        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        Assert.NotNull(engine.Scenario);
+        engine.Scenario.AutoPullUpToParallel = false;
+        Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
+        AssertStopsOn1L(engine, aircraft, ExitSide.Left);
+        AirportGroundLayout layout = SfoLayout();
+        RunwayInfo runway1L = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "1L"));
+        RunwayInfo runway28L = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28L"));
+
+        AircraftState departure28L = SimulatedTowerDeparture(runway28L);
+        string? held28L = SimulatedTowerRunwayGuard.ReasonToWait(departure28L, runway28L, [departure28L, aircraft], layout, 0);
+        output.WriteLine($"28L departure held for CMD257 on 1L: {held28L ?? "(none)"}");
+        Assert.Null(held28L);
+
+        AircraftState departure1L = SimulatedTowerDeparture(runway1L);
+        string? held1L = SimulatedTowerRunwayGuard.ReasonToWait(departure1L, runway1L, [departure1L, aircraft], layout, 0);
+        output.WriteLine($"1L departure held for CMD257 on 1L: {held1L ?? "(none)"}");
+        Assert.NotNull(held1L);
+        Assert.Contains("CMD257", held1L, StringComparison.Ordinal);
+    }
+
+    private void AssertHeldOn1L(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway1L, RunwayInfo runway28R)
+    {
+        var body = AircraftBody.Of(aircraft.AircraftType);
+        bool over1L = OverlapsPavement(aircraft, body, runway1L);
+        RunwayUseKind? use1L = KindOn(aircraft, runway1L, layout);
+        RunwayUseKind? use28R = KindOn(aircraft, runway28R, layout);
+        GroundRunway runway1LGround = layout.Runways.First(r => r.Id.Contains("1L"));
+        double halfFt = AircraftLength.ResolveFt(aircraft.AircraftType) / 2.0;
+        LatLon tail = GeoMath.ProjectPoint(aircraft.Position, aircraft.TrueHeading, -halfFt / GeoMath.FeetPerNm);
+        double tailDepthFt = DepthPastNearestEdgeBarFt(layout, runway1LGround, "28R", tail, aircraft.Position);
+        output.WriteLine($"hold: on1L={over1L} use1L={use1L} use28R={use28R?.ToString() ?? "none"} tail past 28R marking {tailDepthFt:F1} ft");
+        Assert.True(over1L, "CMD257 stopped off 1L's pavement");
+        Assert.Equal(RunwayUseKind.OnSurface, use1L);
+        Assert.True(tailDepthFt < 0.0, $"the tail is {tailDepthFt:F1} ft past 28R's holding position marking on 1L");
+        Assert.False(RunwayOccupancy.OccupiesSurface(use28R), $"28R is still occupied ({use28R}) with CMD257 holding clear of it on 1L");
+    }
+
+    private static RunwayUseKind? KindOn(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout) =>
+        RunwayOccupancy.Classify(aircraft, runway, layout)?.Kind;
+
+    /// <summary>Whether any part of <paramref name="aircraft"/>'s body lies over <paramref name="runway"/>'s strict pavement.</summary>
+    private static bool OverlapsPavement(AircraftState aircraft, AircraftBody body, RunwayInfo runway) =>
+        RunwayOccupancy.AnyPartOverStrictPavement(body, AircraftBody.AllParts, (aircraft.Position, aircraft.TrueHeading.Degrees), runway);
+
+    /// <summary>
+    /// A simulated-tower departure at <paramref name="runway"/>'s threshold, as <see cref="SimulatedTowerRunwayGuardTests"/> stages
+    /// one.
+    /// </summary>
+    private static AircraftState SimulatedTowerDeparture(RunwayInfo runway) =>
+        new()
+        {
+            Callsign = "SWA1234",
+            AircraftType = "B738",
+            AirportId = runway.AirportId,
+            Position = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            TrueHeading = runway.TrueHeading,
+            IsOnGround = true,
+            Phases = new PhaseList { AssignedRunway = runway },
+        };
+
 
     /// <summary>
     /// A snapshot taken mid-rollout after EXIT 1L, once the 1L candidate is chosen, restores into a fresh engine that

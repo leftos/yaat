@@ -51,6 +51,9 @@ public sealed class HoldingAfterExitPhase : Phase
     /// </summary>
     public string? RunwayId => _runwayId;
 
+    /// <summary>The taxiway or runway the aircraft holds on: the exit's own name, snapshotted in the phase DTO.</summary>
+    public string? ExitTaxiway => _exitTaxiway;
+
     public HoldingAfterExitPhase() { }
 
     /// <param name="runwayId">The runway just exited or pulled clear of.</param>
