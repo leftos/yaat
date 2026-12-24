@@ -7,7 +7,8 @@ public sealed record SoakTickException(string Type, string Message, string Stack
 
 /// <summary>
 /// Read-only view of one sim second handed to every detector: elapsed sim seconds, the world snapshot, the drained AI
-/// anomaly batch for that second, and the tick exception if one was caught. The host builds it; it never drains anything.
+/// anomaly batch for that second, the STARS conflict-alert and ERAM conflict pairs active that second, and the tick
+/// exception if one was caught. The host builds it; it never drains anything.
 /// </summary>
 public sealed class SoakTickContext
 {
@@ -16,6 +17,12 @@ public sealed class SoakTickContext
     public required IReadOnlyList<AircraftState> Snapshot { get; init; }
 
     public required IReadOnlyList<AiAnomalyEvent> Anomalies { get; init; }
+
+    /// <summary>The STARS conflict-alert pairs active this second (the values of the engine's ConflictAlerts set).</summary>
+    public required IReadOnlyList<ActiveConflict> Conflicts { get; init; }
+
+    /// <summary>The ERAM conflict pairs active this second (the values of the engine's EramConflicts set).</summary>
+    public required IReadOnlyList<EramActiveConflict> EramConflicts { get; init; }
 
     public SoakTickException? TickException { get; init; }
 }

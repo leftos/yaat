@@ -165,7 +165,7 @@ FinalCourseFrame.cs            # Internal: a runway's final-approach frame (thre
 SoakTier.cs                    # SoakTier (HardFailure / Progress / Advisory): a finding's tier, which fixes its severity; only HardFailure skips the grace period
 SoakFinding.cs                 # One finding per condition (times, duration, peak, aircraft, occurrences); ToJsonLine writes the versioned findings.jsonl line
 ISoakDetector.cs               # Detector contract: Observe each SoakTickContext, Finish at the end; detectors report into a FindingAggregator
-SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException)
+SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException, the STARS conflict-alert and ERAM conflict sets)
 SoakSnapshot.cs                # Internal: the tick's world snapshot in ordinal callsign order, and indexed by callsign, for the detectors
 SoakCondition.cs               # SoakConditionOpen / SoakConditionUpdate, keyed by (detector id, subject key)
 FindingAggregator.cs           # Dedups conditions into findings: grace period (GraceSeconds), per-detector and per-aircraft caps, synthesized "suppressed N further findings" entries
@@ -173,6 +173,8 @@ Detectors/TickExceptionDetector.cs # tick-exception: one HardFailure finding car
 Detectors/AiRejectionDetector.cs # ai-rejection: AI anomaly ledger to Progress findings; rejected commands dedup by (position, verb, reason template); StuckAircraft is ignored
 Detectors/StuckAircraftDetector.cs # stuck-aircraft: Progress findings for a movement-phase stall (departure queue exempt) and, keyed "orphan|<callsign>", for an orphaned flight receding past its last route fix
 Detectors/GridlockDetector.cs  # gridlock: a Progress finding for a stopped cycle of the ground yield graph, keyed by its sorted callsigns joined by '+'; aircraft whose yield path reaches it are occurrences
+Detectors/CompletionAccountingDetector.cs # completion-accounting: a HardFailure finding for an aircraft that left the world still Active (no completion record), found by diffing the previous tick's references; shadows excluded
+Detectors/SeparationDetector.cs # conflict-alert and eram-conflict: an Advisory finding per conflict id while the pair is in the STARS or ERAM conflict set, VFR-VFR pairs tagged
 
 # Testing/
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own

@@ -13,6 +13,8 @@ public class TickExceptionDetectorTests
             ElapsedSeconds = elapsed,
             Snapshot = [],
             Anomalies = [],
+            Conflicts = [],
+            EramConflicts = [],
             TickException = failure,
         };
 

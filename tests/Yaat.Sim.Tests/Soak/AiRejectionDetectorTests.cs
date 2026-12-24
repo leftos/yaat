@@ -13,6 +13,8 @@ public class AiRejectionDetectorTests
             ElapsedSeconds = elapsed,
             Snapshot = [],
             Anomalies = log.Drain(),
+            Conflicts = [],
+            EramConflicts = [],
         };
 
     [Fact]

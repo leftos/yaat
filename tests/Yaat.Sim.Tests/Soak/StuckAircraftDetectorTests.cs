@@ -20,6 +20,8 @@ public class StuckAircraftDetectorTests
             ElapsedSeconds = elapsed,
             Snapshot = [.. snapshot],
             Anomalies = [],
+            Conflicts = [],
+            EramConflicts = [],
         };
 
     private static IReadOnlyList<SoakFinding> Run(List<AircraftState> snapshot, int until, Action<int>? beforeTick = null)
