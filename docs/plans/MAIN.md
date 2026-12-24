@@ -160,7 +160,6 @@
 ## Controller-AI coaching
 
 - [ ] YAAT-1246 Explore codifying coaching session 1's ground lessons into GroundBrain decisions · ships when ready
-- [ ] YAAT-2675 AI Ground: re-check an issued push before it starts, and let a new PUSH replace a pending one · ships when ready
 - [ ] YAAT-3022 Work the open rows of the SFO local-technique study
   - [ ] YAAT-3023 Fly or refuse an EXIT given on the runway-exit hand-off tick, never acknowledge and drop it
   - [ ] YAAT-3024 Say unable to an EXIT naming nothing ahead instead of acknowledging and dropping it (SFO EXIT 1R on final)
@@ -178,7 +177,10 @@
   - [ ] YAAT-3041 Check SFO's M1 one-way coding and the LF inserted into TAXI A L F 28L
   - [ ] YAAT-3042 Store FH/CM given holding short or in position as departure instructions, read back and flown at liftoff
   - [/] YAAT-3043 Add EXIT {runway} for a lander to exit onto an intersecting runway · release vNext
-    - [ ] YAAT-4123 Split runway centrelines where runways cross in the ground graph, with holding positions on runway edges · release vNext
+    - [/] YAAT-4123 Split runway centrelines where runways cross in the ground graph, with holding positions on runway edges · release vNext
+      - [/] YAAT-4127 YAAT-4123 C1: start a route at a runway-edge bar ahead on the runway, and bind the LAHSO crossing hold
+      - [/] YAAT-4128 YAAT-4123 C2: read no unnamed runway leg back and bridge onto no uncleared runway
+      - [/] YAAT-4129 YAAT-4123 C3: count only exit-capable nodes in the exit search, and start the rollout taxi off runway-only nodes
   - [ ] YAAT-3044 Add a spoken amended departure clearance with readback and an FMS reprogramming delay
   - [ ] YAAT-3045 Map spoken heading-and-altitude takeoff and line-up clearances, and "fly runway heading"
   - [ ] YAAT-3046 Refuse EF {runway} outside the final approach fix instead of turning an ILS into a visual
@@ -532,10 +534,11 @@
 - [ ] YAAT-1496 Count the controller's instruction in a contact read-back's load band; route CT, FCA and pattern-size read-backs whenever someone answers
 - [ ] YAAT-1503 Key the RTIS 'looking' answer before later readbacks; stop the pilot echoing 'report traffic in sight'
 
-### 2 Refinements and rulings (10/30 done)
+### 2 Refinements and rulings (11/32 done)
 - [ ] YAAT-1977 Read back TAXI E, CROSS 1L at the LAHSO hold as one clearance, not a hold-short then a crossing
 - [ ] YAAT-692 Crew on a push-back stand answers a TAXI with 'unable, need a push first'
 - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
+  - [ ] YAAT-4131 YAAT-693 B: STBY with optional reason text, filled by AI Ground · ships when ready
 - [ ] YAAT-751 Name the intersection in the ready call at an intersection departure bar
 - [ ] YAAT-1285 Name the intersection in TAXIAUTO's response when the route ends at a non-full-length bar
 - [ ] YAAT-1855 Answer an arrival's request for lower with expect-lower, request-from-facility and unable
@@ -1487,7 +1490,7 @@
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 - [ ] YAAT-4093 A pushed aircraft held at 0 kt at the KSFO F6/F7 standoff creeps at 0.1 kt and flips its heading every pass
 
-### 2 Refinements and rulings (14/42 done)
+### 2 Refinements and rulings (15/42 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1512,7 +1515,6 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [/] YAAT-3940 Stage 5: one ground priority order · release vNext
   - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext
   - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
 
