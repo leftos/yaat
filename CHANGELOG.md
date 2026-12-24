@@ -4,6 +4,7 @@
 
 ### Added
 
+- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed to turn-off speed and passed the crossing point.
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.

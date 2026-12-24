@@ -37,7 +37,9 @@ A crossing that a `HOLD` ends at rest with its tail still inside the crossed run
 
 A crossing does not set the assigned runway, so `Classify` gives `Fouling` from the aircraft's position, not `OnSurface`; `IsTailInsideRunwayState`, `RunwaySafetyAdvisor` and `GroundConflictDetector`'s vacating rank count it. `RES` stays refused.
 
-The AI callers of `Classify` are `ControllerAi/PositionJurisdiction.cs` and `ControllerAi/Rules/RunwayCrossingGate.cs`; `ControllerAi/RunwayInUse.cs`, `PrecedingDepartureBlock.cs`, `FinalApproachExitForecast.cs` and `Training/SameRunwaySeparation.cs` do not call it. Both callers leave a fouler out: `PositionJurisdiction` does not hand a holder to Tower merely for overrunning the line, and the crossing gate does not close a crossing for one. The gate also skips, before classifying, a departure that has released the runway by passing the crossing point or turning away; a landing aircraft never releases it (7110.65 3-7-2.a.7, `RunwayCrossingGate`).
+The AI callers of `Classify` are `ControllerAi/PositionJurisdiction.cs` and `ControllerAi/Rules/RunwayCrossingGate.cs`; `ControllerAi/RunwayInUse.cs`, `PrecedingDepartureBlock.cs`, `FinalApproachExitForecast.cs` and `Training/SameRunwaySeparation.cs` do not call it. Both callers leave a fouler out: `PositionJurisdiction` does not hand a holder to Tower merely for overrunning the line, and the crossing gate does not close a crossing for one.
+
+The gate also skips, before classifying, a departure that has released the runway by passing the crossing point or turning away, and a landing aircraft that has completed its landing roll and passed the crossing point (7110.65 3-7-2.a.7, `RunwayCrossingGate`).
 
 ## Which runway a phase-driven aircraft is judged against
 

@@ -2,6 +2,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
@@ -28,8 +29,8 @@ public readonly record struct CrossingSite(AirportGroundLayout? Layout, LatLon? 
 /// at least its own length along its operating runway's heading (§3-7-2.a.7.1, regardless of altitude), and an airborne
 /// departure also releases it once, downrange of its operating runway's threshold, it is more than
 /// <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off that heading and diverging from the runway axis. A low
-/// approach retargeted to a different runway never releases, and a landing aircraft never releases it, even past the
-/// point (§3-7-2.a.7.2).
+/// approach retargeted to a different runway never releases, and a landing aircraft releases the crossing once it has
+/// completed its landing roll and passed the point by the lander margin (§3-7-2.a.7(2)).
 /// </summary>
 public static class RunwayCrossingGate
 {
@@ -42,7 +43,10 @@ public static class RunwayCrossingGate
     /// <summary>Above this height over the field an aircraft over the final approach course is an overflight, not an arrival.</summary>
     public const double FinalGateMaxAglFt = 2500;
 
-    /// <summary>An aircraft over the pavement below this height is using the runway (a missed approach, a low approach), whatever its vertical speed.</summary>
+    /// <summary>
+    /// An aircraft over the pavement below this height is using the runway (a missed approach, a low approach), whatever its
+    /// vertical speed.
+    /// </summary>
     public const double OverRunwayMaxAglFt = 1500;
 
     public static bool IsClear(AircraftState crosser, RunwayInfo pavement, IReadOnlyList<AircraftState> traffic, CrossingSite site, out string reason)
@@ -53,6 +57,7 @@ public static class RunwayCrossingGate
             return false;
         }
 
+        double crosserHalfSpanFt = AircraftFootprint.ResolveWingspanFt(crosser.AircraftType) / 2.0;
         foreach (AircraftState other in traffic)
         {
             if (string.Equals(other.Callsign, crosser.Callsign, StringComparison.OrdinalIgnoreCase))
@@ -60,7 +65,7 @@ public static class RunwayCrossingGate
                 continue;
             }
 
-            if (BlockingReason(other, pavement, site) is { } blocked)
+            if (BlockingReason(other, pavement, site, crosserHalfSpanFt) is { } blocked)
             {
                 reason = blocked;
                 return false;
@@ -76,9 +81,9 @@ public static class RunwayCrossingGate
     /// a runway use other than crossing or fouling closes it, and airborne traffic closes it over the runway or inside the
     /// final gate.
     /// </summary>
-    private static string? BlockingReason(AircraftState other, RunwayInfo pavement, CrossingSite site)
+    private static string? BlockingReason(AircraftState other, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
     {
-        if (ReleasedBy(other, pavement, site))
+        if (ReleasedBy(other, pavement, site, crosserHalfSpanFt))
         {
             return null;
         }
@@ -95,20 +100,93 @@ public static class RunwayCrossingGate
     }
 
     /// <summary>
-    /// Whether a departure has released the runway under §3-7-2.a.7: it has passed the crossing point by at least its own
-    /// length along its operating runway's heading (the takeoff roll included), or it is airborne, downrange of its operating
-    /// runway's threshold, more than <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off that heading and moving away
-    /// from the runway axis. A low approach retargeted to a different runway and a landing aircraft never release it.
+    /// Whether <paramref name="other"/> has released the runway under §3-7-2.a.7: a departure that has passed the crossing
+    /// point by at least its own length along its operating runway's heading (the takeoff roll included), or is airborne,
+    /// downrange of its operating runway's threshold, more than <see cref="RunwayOccupancy.OnFinalTrackToleranceDeg"/> off
+    /// that heading and moving away from the runway axis; or a landing aircraft that has completed its landing roll and
+    /// passed the point by the lander margin (§3-7-2.a.7(2)). A low approach retargeted to a different runway never releases.
     /// </summary>
-    private static bool ReleasedBy(AircraftState other, RunwayInfo pavement, CrossingSite site)
+    private static bool ReleasedBy(AircraftState other, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
     {
-        if ((other.Phases is not { } phases) || (ReleasingEnd(phases, pavement) is not { } operatingEnd))
+        if (other.Phases is not { } phases)
         {
             return false;
         }
 
-        return TurnedAway(other, operatingEnd, site.Layout) || PastThePoint(other, operatingEnd, site);
+        if (ReleasingEnd(phases, pavement) is { } operatingEnd)
+        {
+            return TurnedAway(other, operatingEnd, site.Layout) || PastThePoint(other, operatingEnd, site);
+        }
+
+        return LanderReleased(other, phases, pavement, site, crosserHalfSpanFt);
     }
+
+    /// <summary>
+    /// Whether a landing aircraft on <paramref name="pavement"/> has released the crossing under §3-7-2.a.7(2) item 4: it
+    /// has completed its landing roll, both crossing bars are known, it is past the farther-downrange bar by the lander
+    /// margin, and it is stopped or still tracking along its landing end's heading.
+    /// </summary>
+    private static bool LanderReleased(AircraftState other, PhaseList phases, RunwayInfo pavement, CrossingSite site, double crosserHalfSpanFt)
+    {
+        RunwayInfo? end = phases.AssignedRunway;
+        if (!other.IsOnGround || (end == null) || !NamesPavement(end, pavement) || !LanderRollComplete(other, phases))
+        {
+            return false;
+        }
+
+        if ((site.Near == null) || (site.Far == null) || !LanderPastThePoint(other, end, site, crosserHalfSpanFt))
+        {
+            return false;
+        }
+
+        return NotComingBack(other, end);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="phases"/> has completed a landing roll that holds: the roll is complete and the crew has not
+    /// reported no exit ahead (a stopped lander with no exit ahead may backtrack on its own).
+    /// </summary>
+    private static bool LanderRollComplete(AircraftState other, PhaseList phases) =>
+        !phases.ReportedNoExitAhead && CompletedLandingRoll(other, phases.CurrentPhase);
+
+    /// <summary>
+    /// Whether <paramref name="other"/> has completed its landing roll (§3-7-2.a.7(2) item 4, P/CG LANDING ROLL): stopped in
+    /// <see cref="RunwayHoldingPhase"/> or <see cref="HoldingAfterExitPhase"/> inside the holding distance (both stopped
+    /// phases, speed-free); or at or below the category's rollout coast speed
+    /// (<see cref="CategoryPerformance.RolloutCoastSpeed"/>) in <see cref="LandingPhase"/> or <see cref="RunwayExitPhase"/>,
+    /// the sim's own can-stop-or-exit speed.
+    /// </summary>
+    private static bool CompletedLandingRoll(AircraftState other, Phase? phase) =>
+        (phase is RunwayHoldingPhase or HoldingAfterExitPhase { StoppedInsideHoldingDistance: true })
+        || (
+            (phase is RunwayExitPhase or LandingPhase)
+            && (other.IndicatedAirspeed <= CategoryPerformance.RolloutCoastSpeed(AircraftCategorization.Categorize(other.AircraftType)))
+        );
+
+    /// <summary>
+    /// Past the point for a landing aircraft: centroid downrange of the farther-downrange crossing bar along
+    /// <paramref name="end"/>'s heading by at least max(lander length, lander half-length + crosser half-wingspan), so a
+    /// stopped lander's tail clears the bar by the crosser's half wingspan (§3-7-2.a.7(2) item 4).
+    /// </summary>
+    private static bool LanderPastThePoint(AircraftState other, RunwayInfo end, CrossingSite site, double crosserHalfSpanFt)
+    {
+        if (FartherDownrange(site, end) is not { } point)
+        {
+            return false;
+        }
+
+        double lengthFt = AircraftLength.ResolveFt(other.AircraftType);
+        double marginFt = Math.Max(lengthFt, (lengthFt / 2.0) + crosserHalfSpanFt);
+        return GeoMath.AlongTrackDistanceNm(other.Position, point, end.TrueHeading) >= marginFt / GeoMath.FeetPerNm;
+    }
+
+    /// <summary>
+    /// Stopped on the runway or still tracking within 90° of its landing end's heading; a lander turning about or
+    /// back-taxiing is coming back toward the point and closes the crossing again.
+    /// </summary>
+    private static bool NotComingBack(AircraftState other, RunwayInfo end) =>
+        (other.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts)
+        || (GeoMath.AbsBearingDifference(other.TrueTrack.Degrees, end.TrueHeading.Degrees) < 90.0);
 
     /// <summary>
     /// The runway end a releasing-kind phase operates on when it names <paramref name="pavement"/>, else null: takeoff uses
