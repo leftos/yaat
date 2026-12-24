@@ -847,6 +847,9 @@ The load band a pilot speaks at: the frequency's load band shifted by the pilot'
 **Compared row**:
 A row of `ReadbackAgreementTests` that dispatches one transmission and requires the RSP (parentheticals stripped) to appear in the pilot's Terminal readback; a row can instead be an **exempt row**, named with its reason (TAXI, solo traffic callsigns, ADCT), and the command describer is held to the same rows (`DescriberExemptions`, docs/pilot-phraseology.md).
 
+**Exchange**:
+An awaited read-back or controller response held on a frequency, one `ExchangeState` in `FrequencyState`'s list.
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 
@@ -869,7 +872,7 @@ Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, Nu
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
 
 **Readback gate**:
-The hold on the solo frequency between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Not snapshotted.
+The hold on the solo frequency between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
 
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.

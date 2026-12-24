@@ -199,7 +199,7 @@ Future (noted, not planned): a nightly xUnit `[Trait("Category","Soak")]` wrappe
   discipline** (user steer 2026-09-01): an exchange owns its frequency until it completes or times out — controller
   instruction → pilot A readback, and pilot A request → controller response → pilot A readback — so pilot B's
   proactive calls and follow-ups queue behind it and an AI controller never keys up while a readback is pending
-  (today's `FrequencyState` protects only the 8 s "awaiting controller response" window after a request). Tracked in
+  (today's `FrequencyState` holds the frequency only for awaited read-backs and for the 8 s "awaiting controller response" window after a pilot's call). Tracked in
   `docs/plans/MAIN.md`.
 
 ## Reused infrastructure (don't reinvent these)

@@ -37,9 +37,11 @@ Builders push entries via `PilotResponder.QueueSoloPilotTransmission` (Readback/
 `SimulationWorld.ActiveFrequency` is a single `FrequencyState` instance. Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransmissions(elapsedSeconds)`:
 
 1. **Drain.** Move every aircraft's `PendingPilotTransmissions` into the frequency's pending queue.
-2. **Awaited-readback gate.** `FrequencyState` holds a FIFO of awaited readbacks (`_awaitingReadbacks`: the exact `PilotTransmission` awaited, with the second it was added; a callsign already awaited is not added again). While it is non-empty, the head's readback gets airtime priority — if it's already in the queue, dequeue it first; if it isn't, hold other transmissions back so it can land. Two instructions outstanding therefore both come back, in instruction order, before any third pilot speaks.
+2. **Awaited-readback gate.** `FrequencyState` holds awaited readbacks in FIFO order, as the `AwaitingReadback` entries of its `ExchangeState` list (the exact `PilotTransmission` awaited and the second it was added; every readback gets its own entry).
 
-   The gate has an `AwaitedReadbackTimeoutSeconds` ceiling (8 s); past that, it releases the frequency to FIFO so a missing readback (deleted aircraft, future bug, etc.) can never silence the airport indefinitely. The 8 s counts from the later of the instruction and the frequency's next free second, so a readback waiting on airtime behind a long transmission keeps its priority. A timed-out entry leaves the FIFO — if its readback arrives later, it dequeues normally without veto power over the rest.
+   While any is left, the head's readback gets airtime priority — if it's already in the queue, dequeue it first; if it isn't, hold other transmissions back so it can land. Two instructions outstanding therefore both come back, in instruction order, before any third pilot speaks.
+
+   The gate has an `AwaitedTimeoutSeconds` ceiling (8 s); past that, it releases the frequency to FIFO so a missing readback (deleted aircraft, future bug, etc.) can never silence the airport indefinitely. The 8 s counts from the later of the instruction and the frequency's next free second, so a readback waiting on airtime behind a long transmission keeps its priority. A timed-out entry leaves the FIFO — if its readback arrives later, it dequeues normally without veto power over the rest.
 3. **Airtime gate.** A transmission can only dequeue when `elapsedSeconds >= _nextAvailableAtSeconds`. After dequeue, set the next slot to `now + (~0.25 s/word, min 1 s)` (`FrequencyState.EstimateAirtimeSeconds`, the one estimate behind the gate and the meter's durations).
 4. **Activity meter.** `FrequencyActivityMeter` records each transmission as an interval (`FrequencyTransmission(Start, Duration)`) and judges the frequency by `DeadAirShare(elapsed)`, the share of the last 60 s that no transmission occupied: Quiet at 70% or more, Normal from 35% to under 70%, Busy under 35%. Overlapping intervals count once, and an interval still on air counts only up to now, so a transmission adds nothing to the band stamped on it at the second it keys.
 
@@ -92,7 +94,7 @@ If the awaited readback never arrives otherwise — an instruction whose readbac
 
 The mirror-image gate: when a pilot keys up proactively (initial check-in, ready-for-departure, midfield-downwind reminder, etc.), the controller is expected to respond. Other pilots' proactive/report transmissions hold back so they don't step on the unanswered call.
 
-`FrequencyState._awaitingControllerResponseTo` is set on every `Proactive` or `Report` dequeue (in `TryDequeueReady`) and cleared by `SimulationEngine.SendCommand` calling `World.AcknowledgeControllerResponse(callsign)` after a successful dispatch. The same 8-second `AwaitedTimeoutSeconds` ceiling applies — past that, FIFO resumes so a non-responsive controller never silences the airport.
+`FrequencyState` arms an `AwaitingResponse` exchange (read as `AwaitingControllerResponseTo`) on every `Proactive` or `Report` dequeue (in `TryDequeueReady`), released by `SimulationEngine.SendCommand` calling `World.AcknowledgeControllerResponse(callsign)` after a successful dispatch. The same 8-second `AwaitedTimeoutSeconds` ceiling applies — past that, FIFO resumes so a non-responsive controller never silences the airport.
 
 **The timer starts at end-of-airtime, not start** — so the timeout means "8 seconds of silence after the pilot stops talking", not "8 seconds total including the pilot's transmission". Otherwise the airtime (3-5 s) would eat into the controller's response window.
 
@@ -101,7 +103,7 @@ What still passes the gate:
 - The awaiting pilot's own follow-up calls (same callsign).
 - Any `Readback` or `SayReadback` from any pilot — those are responses to controller-issued commands, not new requests.
 
-For commands that *produce* a readback, both gates run sequentially: dispatch clears `_awaitingControllerResponseTo` (controller has spoken) and adds the awaited readback to `_awaitingReadbacks` (waiting for the reply). For commands that don't produce a readback (e.g. `ROGER`/`STBY` via `AcknowledgePilotContactCommand`), the controller-response gate clears and other pilots can mic up immediately.
+For commands that *produce* a readback, both gates run sequentially: dispatch releases the `AwaitingResponse` exchange (controller has spoken) and adds an `AwaitingReadback` one (waiting for the reply). For commands that don't produce a readback (e.g. `ROGER`/`STBY` via `AcknowledgePilotContactCommand`), the controller-response gate clears and other pilots can mic up immediately.
 
 ### Check-in butt-in
 
