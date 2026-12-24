@@ -604,8 +604,9 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        // Cleared to cross already (a CROSS earlier in the block, or before the hold's next tick ends it): nothing to wait for.
-        if (hold.Requirements.Any(static r => r.IsSatisfied))
+        // Cleared to cross already (a CROSS earlier in the block, or before the hold's next tick ends it): nothing to wait for. Only a
+        // CROSS clears the hold-short; an exit onto the held runway ends the hold with it kept, which is no crossing clearance.
+        if (hold.Requirements.Any(static r => r.IsSatisfied) && (phases.LahsoHoldShort is null))
         {
             Log.TryTaxiAlreadyClearedToCrossRunway(aircraft.Callsign, crossing);
 
@@ -617,11 +618,26 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        // The latest instruction wins: a stored TAXI or a stored exit, with that exit's expedite, is replaced.
+        // The latest instruction wins: a stored TAXI or a stored exit, with that exit's expedite, is replaced — an exit onto the held
+        // runway that ended the hold included, so the hold stands again until a CROSS.
         phases.ClearStoredTaxiRoute();
         phases.RequestedExit = null;
         aircraft.Ground.IsExpeditingExit = false;
+        WithdrawExitRelease(hold);
         return AcceptTaxiAtLahsoHold(request, phases, RunwayIdentifier.ToDisplayDesignator(crossing), leftRunwayBar);
+    }
+
+    /// <summary>
+    /// Withdraws the release an exit onto the held runway gave <paramref name="hold"/> (<see cref="SatisfyLahsoHold"/>): the TAXI
+    /// that replaces the exit is stored for a CROSS, so the hold must not complete on its next tick. Reached only when no CROSS
+    /// released the hold, so it never undoes a crossing clearance.
+    /// </summary>
+    private static void WithdrawExitRelease(RunwayHoldingPhase hold)
+    {
+        foreach (ClearanceRequirement requirement in hold.Requirements)
+        {
+            requirement.IsSatisfied = false;
+        }
     }
 
     /// <summary>

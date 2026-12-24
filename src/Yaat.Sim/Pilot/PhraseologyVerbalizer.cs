@@ -820,8 +820,8 @@ public static class PhraseologyVerbalizer
             AssignRunwayCommand a => Map("rwy", fmt.Runway(a.RunwayId)),
             TaxiCommand taxi => TaxiArgs(taxi, fmt),
             ExitTaxiwayCommand e => Map("taxiway", ExitTarget(e.Taxiway, fmt)),
-            ExitLeftCommand e when e.Taxiway is { } t => Map("taxiway", fmt.Taxiway(t)),
-            ExitRightCommand e when e.Taxiway is { } t => Map("taxiway", fmt.Taxiway(t)),
+            ExitLeftCommand e when e.Taxiway is { } t => Map("taxiway", ExitTarget(t, fmt)),
+            ExitRightCommand e when e.Taxiway is { } t => Map("taxiway", ExitTarget(t, fmt)),
 
             // Transponder
             SquawkCommand s => Map("code", fmt.Squawk((int)s.Code)),

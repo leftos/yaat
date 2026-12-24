@@ -895,7 +895,8 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// <see cref="TurnOffFitsLahsoLimit"/> for a candidate of a centreline walk, its angle measured against the runway's true heading
-    /// whatever heading the walk ran on; true without LAHSO. The runway exit's judge of an exit against the LAHSO limit, the same rule
+    /// whatever heading the walk ran on; true without LAHSO and for the exit onto the LAHSO crossing runway itself
+    /// (<see cref="Tower.LandingPhase.IsLahsoCrossingRunwayExit"/>). The runway exit's judge of an exit against the LAHSO limit, the same rule
     /// the landing applies (<see cref="Tower.LandingPhase.TurnOffFitsBefore"/>).
     /// </summary>
     internal static bool FitsLahsoLimit(
@@ -905,15 +906,22 @@ public sealed class RunwayExitPhase : Phase
         double? stopLimitNm
     ) =>
         (stopLimitNm is not { } limit)
+        || Tower.LandingPhase.IsLahsoCrossingRunwayExit(aircraft, candidate.Taxiway)
         || TurnOffFitsLahsoLimit(aircraft, layout, new LahsoExitGeometry(candidate.Path, candidate.HoldShort, candidate.Taxiway), limit);
 
     /// <summary>
     /// True when the exit the landing committed (<paramref name="committed"/>) turns off within the LAHSO stop limit, or there is no
-    /// limit. The landing only hands off such an exit; this is the runway exit's own check of the same rule.
+    /// limit, or it is the exit onto the LAHSO crossing runway itself. The landing only hands off such an exit; this is the runway
+    /// exit's own check of the same rule.
     /// </summary>
     private static bool CommittedExitFitsLahsoLimit(PhaseContext ctx, ResolvedExitInfo committed)
     {
-        if ((LahsoStopLimitNmFor(ctx.Aircraft) is not { } limit) || (ctx.GroundLayout is not { } layout) || (committed.Path.Count == 0))
+        if (
+            (LahsoStopLimitNmFor(ctx.Aircraft) is not { } limit)
+            || (ctx.GroundLayout is not { } layout)
+            || (committed.Path.Count == 0)
+            || Tower.LandingPhase.IsLahsoCrossingRunwayExit(ctx.Aircraft, committed.TaxiwayName)
+        )
         {
             return true;
         }
@@ -1721,11 +1729,17 @@ public sealed class RunwayExitPhase : Phase
     /// The refusal of an instruction naming a taxiway that, under a LAHSO clearance, leaves the runway only past the hold-short point:
     /// "unable, beyond the hold short point", the crew saying why rather than an "unable {twy}" that would read as a braking limit.
     /// <see cref="IsAnyConnectionAhead"/> without the limit finds the taxiway there, with it finds none. Null when the instruction
-    /// names no taxiway, there is no limit or layout, or a connection fits.
+    /// names no taxiway, names the LAHSO crossing runway itself (the one exit the limit does not bind), there is no limit or layout,
+    /// or a connection fits.
     /// </summary>
     private ExitInstructionVerdict? RefuseBeyondLahsoPoint(AirportGroundLayout? layout, AircraftState aircraft, ExitPreference preference)
     {
-        if ((preference.Taxiway is null) || (layout is null) || (LahsoStopLimitNmFor(aircraft) is not { } lahsoLimit))
+        if (
+            (preference.Taxiway is null)
+            || (layout is null)
+            || (LahsoStopLimitNmFor(aircraft) is not { } lahsoLimit)
+            || Tower.LandingPhase.IsLahsoCrossingRunwayExit(aircraft, preference.Taxiway)
+        )
         {
             return null;
         }

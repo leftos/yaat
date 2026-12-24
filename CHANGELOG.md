@@ -6,6 +6,7 @@
 
 - EXIT {runway} turns a landing aircraft off onto a crossing runway on the ramp side, and it holds short of the next runway, as after a taxiway exit.
 - The pilot refuses an EXIT {runway} it cannot fly with the runway reason: behind, does not cross, no room, or too late.
+- EXIT {runway} to a LAHSO lander, stopped or rolling, turns it onto that runway; the hold-short still bars every other exit past it.
 - After any runway exit, CROSS or CROSS {runway} taxis the aircraft along to the first runway hold bar ahead and across it.
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.

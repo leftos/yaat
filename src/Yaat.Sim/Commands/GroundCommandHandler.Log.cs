@@ -403,6 +403,9 @@ internal static partial class GroundCommandHandlerLog
     [LoggerMessage(Level = LogLevel.Debug, Message = "[LAHSO] {Callsign}: cleared to cross runway {CrossRwy}")]
     internal static partial void LAHSOClearedToCrossRunway(this ILogger logger, string callsign, string crossRwy);
 
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[LAHSO] {Callsign}: hold released for an exit onto runway {Rwy}")]
+    internal static partial void LAHSOHoldReleasedForExitOntoRunway(this ILogger logger, string callsign, string rwy);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Runway} held short of {Taxiway} — the taxiway does not cross it")]
     internal static partial void CROSSHeldShortOfTheTaxiway(this ILogger logger, string callsign, string runway, string taxiway);
 

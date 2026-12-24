@@ -43,7 +43,9 @@ public class PhaseRunnerLahsoPendingChainTests(ITestOutputHelper output)
         List<Type> expected = [typeof(RunwayHoldingPhase), typeof(RunwayExitPhase), typeof(HoldingAfterExitPhase)];
         List<Type> upcoming = [.. chain.Skip(aircraft.Phases.CurrentIndex).Select(p => p.GetType())];
         Assert.Equal(expected, upcoming);
-        Assert.Null(aircraft.Phases.LahsoHoldShort);
+        // The LAHSO hold-short is kept through the runway hold: a CROSS release or the runway exit's completion clears it.
+        Assert.NotNull(aircraft.Phases.LahsoHoldShort);
+        Assert.Equal("1L", aircraft.Phases.LahsoHoldShort!.CrossingRunwayId);
     }
 
     /// <summary>

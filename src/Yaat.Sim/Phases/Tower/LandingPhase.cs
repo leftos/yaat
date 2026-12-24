@@ -1076,7 +1076,7 @@ public sealed class LandingPhase : Phase
     /// </summary>
     private (double StopDistNm, double? StopNoseToHoldShortNm) EvaluateLahsoRollout(PhaseContext ctx, LandingPlan plan)
     {
-        if (!_hasLahso)
+        if (!_hasLahso || CrossingRunwayExitSettlesLahso(ctx, plan))
         {
             return (0, null);
         }
@@ -1158,8 +1158,11 @@ public sealed class LandingPhase : Phase
         double exitAngle = ctx.GroundLayout is { } layout
             ? layout.MeasureExitAngle(candidate.Path, candidate.HoldShortNode, candidate.TaxiwayName, plan.RunwayHeading)
             : 90.0;
-        return TurnOffFitsBefore(branchFromThresholdNm, exitAngle, ctx.Aircraft.Phases?.AssignedRunway?.WidthFt ?? 0, limitNm)
-            && CanReachTurnOffAtMaxEffort(ctx, plan, candidate, branchFromThresholdNm);
+        // The exit onto the crossing runway itself turns off past the point by its nature and is exempt from the limit.
+        bool fitsLimit =
+            IsLahsoCrossingRunwayExit(ctx.Aircraft, candidate.TaxiwayName)
+            || TurnOffFitsBefore(branchFromThresholdNm, exitAngle, ctx.Aircraft.Phases?.AssignedRunway?.WidthFt ?? 0, limitNm);
+        return fitsLimit && CanReachTurnOffAtMaxEffort(ctx, plan, candidate, branchFromThresholdNm);
     }
 
     /// <summary>
@@ -1214,7 +1217,7 @@ public sealed class LandingPhase : Phase
 
         (double targetSpeed, double decelRateOverride) = PlanExitDeceleration(ctx, plan, coastSpeed);
 
-        if (_hasLahso)
+        if (_hasLahso && !CrossingRunwayExitSettlesLahso(ctx, plan))
         {
             (targetSpeed, decelRateOverride) = ApplyLahsoCeiling(
                 ctx,
@@ -2455,6 +2458,52 @@ public sealed class LandingPhase : Phase
     }
 
     /// <summary>
+    /// The verdict on an exit naming the crossing runway of a LAHSO clearance in force while rolling out, judged with the LAHSO
+    /// limit lifted for it: <c>EXIT {the crossing runway}</c> is the authority to enter that runway (not to cross it, 7110.65
+    /// §3-7-2.c), so the exit may leave the runway past the hold-short point. Nothing of the clearance changes on acceptance: the
+    /// stored exit alone is exempt from the limit (<see cref="IsLahsoCrossingRunwayExit"/>), every other exit stays judged
+    /// against it. Refused — the turn cannot be made at the normal exit speed — through <see cref="RefuseNamedExit"/>, which gives
+    /// up the exit the aircraft is already braking for. Null when the instruction does not name the LAHSO crossing runway (either
+    /// end), no LAHSO clearance is in force, or the rollout does not judge named exits (before touchdown, a forced rollout, no
+    /// layout), so the caller judges the instruction as any other named exit.
+    /// </summary>
+    public ExitInstructionVerdict? EvaluateAndApplyLahsoRunwayExit(AircraftState aircraft, ExitPreference preference, bool expedite)
+    {
+        if (
+            !_hasLahso
+            || (preference.Taxiway is not { } token)
+            || !IsLahsoCrossingRunwayExit(aircraft, token)
+            || (NamedExitQuery(aircraft, preference, expedite) is not { } query)
+        )
+        {
+            return null;
+        }
+
+        return FindWithInferredSide(query with { IgnoreLahso = true }) is null
+            ? RefuseNamedExit(aircraft, query, token)
+            : new ExitInstructionVerdict(true, null);
+    }
+
+    /// <summary>
+    /// True when <paramref name="exitName"/> — an exit's taxiway, or an exit instruction's token — names the crossing runway of the
+    /// LAHSO clearance in force (<see cref="PhaseList.LahsoHoldShort"/>), either end: the one exit the LAHSO stop limit does not
+    /// bind, since <c>EXIT {that runway}</c> authorizes entering it. The landing and the runway exit judge by this one rule, so an
+    /// aircraft passing from one to the other mid-rollout keeps the exemption. False without LAHSO.
+    /// </summary>
+    internal static bool IsLahsoCrossingRunwayExit(AircraftState aircraft, string? exitName) =>
+        (exitName is not null)
+        && (aircraft.Phases?.LahsoHoldShort is { } lahso)
+        && HoldShortAnnotator.TargetMatches(lahso.CrossingRunwayId, exitName);
+
+    /// <summary>
+    /// True while the committed exit (<see cref="_candidateExit"/>) is the exit onto the LAHSO crossing runway itself and still
+    /// settles the clearance (<see cref="CommittedExitClearsLahso"/>): no stop at the point is planned or flown. Once that exit is
+    /// given up or out of reach, the stop at the point applies again.
+    /// </summary>
+    private bool CrossingRunwayExitSettlesLahso(PhaseContext ctx, LandingPlan plan) =>
+        (_candidateExit is { } candidate) && IsLahsoCrossingRunwayExit(ctx.Aircraft, candidate.TaxiwayName) && CommittedExitClearsLahso(ctx, plan);
+
+    /// <summary>
     /// A TAXI's implied exit on the rollout: <paramref name="taxiway"/>, the TAXI's first taxiway, judged as an <c>EXIT</c> naming it
     /// (<see cref="EvaluateAndApplyNamedExitInstruction"/>) at the firm limit, or the expedite limit when <paramref name="expedite"/>
     /// (a <c>TAXI … EXP</c>), on the side whose named-exit search path reaches
@@ -3342,6 +3391,11 @@ public sealed class LandingPhase : Phase
         double stopLimitNm
     )
     {
+        if (IsLahsoCrossingRunwayExit(query.Aircraft, candidate.Taxiway))
+        {
+            return true;
+        }
+
         double branchFromThresholdNm = GeoMath.AlongTrackDistanceNm(
             branchNode.Position,
             new LatLon(query.Plan.ThresholdLat, query.Plan.ThresholdLon),

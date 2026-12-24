@@ -924,6 +924,10 @@ While the aircraft is on the runway it exited onto, holding there included, that
 
 It stops clear of 28R and short of 28L, holds for taxi instructions, and reports *clear of runway 28R on runway 1L*. `CROSS 28L` then takes it on across 28L, read back *"cross runway two eight left at runway one left"*. See [Command Reference](COMMANDS.md).
 
+**Turning onto the hold-short runway after `LAHSO`.** `EXIT 1L` (or `EL 1L`/`ER 1L`) to a lander holding short of 1L clears it to turn onto 1L, not to cross it. Stopped, the hold ends and it turns, reading back *"left on runway one left"*. Still rolling, it takes the turn if it can make it at the normal exit speed, else says *"unable runway one left"* and keeps holding short.
+
+Every other exit is still limited by the hold-short point, and crossing 1L still takes `CROSS`: a `TAXI` across 1L given after `EXIT 1L` waits for it.
+
 **Taxiing while the aircraft is still rolling out.** `TAXI` and `TAXIAUTO` work on the landing rollout, so you need not wait for "clear of the runway". The aircraft takes the exit the route implies (the first taxiway you name, or for `TAXIAUTO` the first exit it can make, on either side) and rolls from it into the route without stopping.
 
 The pilot reads the exit back first: "exit right at J, taxi to runway 30 via C B W W1". The route shows on the strip, in the status "via" text and on the route overlay as soon as the pilot reads it back, and `CROSS` already applies to its next runway.

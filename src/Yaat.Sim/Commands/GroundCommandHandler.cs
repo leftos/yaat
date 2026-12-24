@@ -9172,9 +9172,7 @@ public static partial class GroundCommandHandler
             aircraft.Ground.IsExpeditingExit = true;
         }
 
-        runwayHold.SatisfyClearance(ClearanceType.RunwayCrossing);
-        phases.LahsoHoldShort = null;
-        Log.LAHSOClearedToCrossRunway(aircraft.Callsign, crossing);
+        ReleaseLahsoHold(aircraft, phases, runwayHold);
         // The release reads its own "without delay": the hold's crossing is no hold short on a route that would carry it, and a
         // command naming several runways has no continuation readback of its own to say it (TryCrossRunway skips
         // WithExpediteEcho for a release).
@@ -9189,6 +9187,32 @@ public static partial class GroundCommandHandler
             ),
         };
     }
+
+    /// <summary>
+    /// Releases the post-LAHSO runway hold for a CROSS: satisfies its crossing clearance (the hold completes on its next tick), clears
+    /// the LAHSO hold-short from the phase list, so no exit limit remains, and logs the clearance.
+    /// </summary>
+    private static void ReleaseLahsoHold(AircraftState aircraft, PhaseList phases, RunwayHoldingPhase runwayHold)
+    {
+        runwayHold.SatisfyClearance(ClearanceType.RunwayCrossing);
+        phases.LahsoHoldShort = null;
+        Log.LAHSOClearedToCrossRunway(aircraft.Callsign, runwayHold.CrossingRunwayId);
+    }
+
+    /// <summary>
+    /// Ends the post-LAHSO runway hold for an exit naming the held runway: satisfies its crossing requirement (the hold completes on
+    /// its next tick) and logs the release. The LAHSO hold-short stays in force, the exit onto that runway alone exempt from it, so
+    /// this is no crossing clearance (<see cref="TryStoreTaxiAtLahsoHold"/> tells the two apart by the hold-short).
+    /// </summary>
+    private static void SatisfyLahsoHold(AircraftState aircraft, RunwayHoldingPhase runwayHold)
+    {
+        runwayHold.SatisfyClearance(ClearanceType.RunwayCrossing);
+        Log.LAHSOHoldReleasedForExitOntoRunway(aircraft.Callsign, runwayHold.CrossingRunwayId);
+    }
+
+    /// <summary>True when <paramref name="preference"/> names the runway <paramref name="runwayHold"/> holds short of, either end.</summary>
+    private static bool ExitNamesHeldRunway(ExitPreference preference, RunwayHoldingPhase runwayHold) =>
+        (preference.Taxiway is { } token) && HoldShortAnnotator.TargetMatches(runwayHold.CrossingRunwayId, token);
 
     /// <summary>A CROSS refused while held, with the pilot's own "unable" beside the controller-facing text.</summary>
     private static CommandResult RefuseHeldLahsoCross(AircraftState aircraft, string display, string message) =>
@@ -11895,17 +11919,28 @@ public static partial class GroundCommandHandler
         }
 
         StoreExitInstruction(aircraft, aircraft.Phases, preference, noDelete, expediteStands);
-        CommandResult result = CommandDispatcher.Ok(ExitResultText(aircraft.Phases, spoken, expedite));
         if (aircraft.Phases.CurrentPhase is not RunwayHoldingPhase runwayHold)
         {
+            CommandResult result = CommandDispatcher.Ok(ExitResultText(aircraft.Phases, spoken, expedite));
             return WithRunwayExitReadback(aircraft, result, spoken, expedite, dispatchLayout);
+        }
+
+        if (ExitNamesHeldRunway(spoken, runwayHold))
+        {
+            // EXIT {the runway held short of} is the authority to enter it, not to cross it (7110.65 §3-7-2.c): the hold ends and the
+            // aircraft turns onto that runway through the runway-exit path, the LAHSO hold-short kept for any other exit, so the
+            // result reads back the exit alone, with no "holding short".
+            SatisfyLahsoHold(aircraft, runwayHold);
+            CommandResult released = CommandDispatcher.Ok(ExitInstructionText(spoken, expedite, atConnector: false));
+            return WithRunwayExitReadback(aircraft, released, spoken, expedite, dispatchLayout);
         }
 
         // Held on the runway after a LAHSO stop, the exit is stored, not flown now, so the pilot reads it back with the hold it
         // leaves the aircraft in: "exit left C, holding short of runway 1L" (7110.65 §3-10-9.d).
+        CommandResult held = CommandDispatcher.Ok(ExitResultText(aircraft.Phases, spoken, expedite));
         ParsedCommand instruction = ExitInstructionCommand(spoken, noDelete, expediteStands);
         string display = RunwayIdentifier.ToDisplayDesignator(runwayHold.CrossingRunwayId);
-        return result with
+        return held with
         {
             PilotReadback = new HandlerReadback(
                 CommandDescriber.ToCanonicalType(instruction),
@@ -11995,7 +12030,10 @@ public static partial class GroundCommandHandler
     /// new), and as "no {taxiway} ahead" when no connection of it is ahead on this runway; the standing preference is left as it
     /// was, and a refusal of the exit the aircraft is already braking for gives that exit up now. Judged with the merged preference
     /// so "ER ; EXIT D" is probed as "right at D", not as a bare D, and with the expedite the instruction will run under
-    /// (<paramref name="expediteStands"/>, not the flag as it stands), so both phases judge one instruction alike.
+    /// (<paramref name="expediteStands"/>, not the flag as it stands), so both phases judge one instruction alike. Under a LAHSO
+    /// clearance an exit onto the crossing runway itself is judged with the LAHSO limit lifted for it alone, in both phases
+    /// (<see cref="LandingPhase.EvaluateAndApplyLahsoRunwayExit"/>, <see cref="LandingPhase.IsLahsoCrossingRunwayExit"/>); the
+    /// hold-short stays in force for every other exit.
     /// </summary>
     private static CommandResult? RefuseExitInstruction(
         AircraftState aircraft,
@@ -12012,7 +12050,8 @@ public static partial class GroundCommandHandler
         ExitInstructionVerdict? verdict = aircraft.Phases?.CurrentPhase switch
         {
             Phases.Ground.RunwayExitPhase exitPhase => exitPhase.EvaluateRetarget(aircraft, preference, expediteStands),
-            LandingPhase landing => landing.EvaluateAndApplyNamedExitInstruction(aircraft, preference, expediteStands),
+            LandingPhase landing => landing.EvaluateAndApplyLahsoRunwayExit(aircraft, preference, expediteStands)
+                ?? landing.EvaluateAndApplyNamedExitInstruction(aircraft, preference, expediteStands),
             _ => null,
         };
         return (verdict is { Allowed: false } refusal) ? new CommandResult(false, refusal.UnableReason!) { PilotUnable = refusal.PilotUnable } : null;
