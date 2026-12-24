@@ -252,7 +252,8 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Notes a stop the pass committed for <paramref name="mover"/> against traffic free to keep moving: the lateral pushback
-    /// yield (<see cref="PushbackYieldForTraffic"/>). A stop vetoes any finish short for the pass, though a hold the push is still
+    /// yield (<see cref="PushbackYieldForTraffic"/>), or a priority stop short of a zone the tow's swept path shares with a routed
+    /// taxier's (<see cref="HoldTugShortOfZone"/>). A stop vetoes any finish short for the pass, though a hold the push is still
     /// in for an aircraft resting off a stand goes on; a limit above 0 is not a stop and notes nothing.
     /// </summary>
     internal static void NoteTugTrafficStop(AircraftState mover, double limitKts)

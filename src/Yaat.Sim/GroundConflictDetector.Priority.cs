@@ -20,7 +20,13 @@
 //      only), moved further. In a convergence, runway rank does not decide for a
 //      runway crosser whose way off the runway ends before the shared node
 //      (NodePastTheFarBar). WouldDeadlock keeps its own priority test
-//      (PusherOutranksMover).
+//      (PusherOutranksMover). A tug move against a routed taxier
+//      (TugMoverHolder) reads the tow under way (a tow that has moved the
+//      aircraft, on any leg) in place of the committed push, below the physics relation
+//      (each side judged over its last clear distance) and the runway and shadow
+//      carve-outs. For swept paths (SweptHolder) an in-zone override sits above
+//      TugMoverHolder: when exactly one side's live pose is already in the zone,
+//      that side goes and the other holds, whatever the keys say.
 //   3. Pair-local keys, only between equal global classes: nearer the shared
 //      zone by ETA, then the right-hand rule (the mutual stop and the
 //      convergence read them; the pusher tie-break and the same-edge head-on
@@ -56,6 +62,8 @@ public static partial class GroundConflictDetector
         Always,
         FollowerKey,
         RunwayRank,
+        CommittedPush,
+        WholeTow,
     }
 
     /// <summary>
@@ -66,7 +74,8 @@ public static partial class GroundConflictDetector
     [
         ("shadow", ShadowHolder, GlobalKeyGate.Always),
         (RunwayRankReason, RunwayRankHolder, GlobalKeyGate.RunwayRank),
-        ("committed push", CommittedPushHolder, GlobalKeyGate.Always),
+        ("committed push", CommittedPushHolder, GlobalKeyGate.CommittedPush),
+        ("tow under way", StartedTowHolder, GlobalKeyGate.WholeTow),
         ("push off a stand", OffStandHolder, GlobalKeyGate.Always),
         (FollowerKeyReason, FollowerHolder, GlobalKeyGate.FollowerKey),
         ("moved further", MovedFurtherHolder, GlobalKeyGate.Always),
@@ -76,14 +85,16 @@ public static partial class GroundConflictDetector
     /// Which parts of the order a decider reads: the lead-chain relation is above every key in every decider; the FOLLOWG follower
     /// key decides only where it decided before the order (the mutual stop and the pusher tie-break); and the pair-local keys are
     /// read only where a handler has them (the mutual stop and the convergence; the pusher tie-break and the same-edge head-on skip
-    /// them).
+    /// them). The tug move against a routed taxier alone reads the whole tow (<see cref="WholeTow"/>: a tow under way, any leg) in
+    /// place of the committed push off a stand.
     /// </summary>
-    private readonly record struct PriorityRules(bool FollowerKey, bool RunwayRank, bool PairLocal)
+    private readonly record struct PriorityRules(bool FollowerKey, bool RunwayRank, bool PairLocal, bool WholeTow)
     {
-        public static readonly PriorityRules MutualStop = new(FollowerKey: true, RunwayRank: true, PairLocal: true);
-        public static readonly PriorityRules PushbackPair = new(FollowerKey: true, RunwayRank: true, PairLocal: false);
-        public static readonly PriorityRules Convergence = new(FollowerKey: false, RunwayRank: true, PairLocal: true);
-        public static readonly PriorityRules SameEdgeHeadOn = new(FollowerKey: false, RunwayRank: true, PairLocal: false);
+        public static readonly PriorityRules MutualStop = new(FollowerKey: true, RunwayRank: true, PairLocal: true, WholeTow: false);
+        public static readonly PriorityRules PushbackPair = new(FollowerKey: true, RunwayRank: true, PairLocal: false, WholeTow: false);
+        public static readonly PriorityRules Convergence = new(FollowerKey: false, RunwayRank: true, PairLocal: true, WholeTow: false);
+        public static readonly PriorityRules SameEdgeHeadOn = new(FollowerKey: false, RunwayRank: true, PairLocal: false, WholeTow: false);
+        public static readonly PriorityRules TugMover = new(FollowerKey: false, RunwayRank: true, PairLocal: false, WholeTow: true);
     }
 
     /// <summary>The reason of the FOLLOWG follower key, which only the mutual stop and the pusher tie-break read.</summary>
@@ -138,13 +149,16 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Whether <paramref name="rules"/> reads a global key gated by <paramref name="gate"/>: the follower key and runway rank by
-    /// their flags, every other key always.
+    /// their flags, the committed push off a stand everywhere but where the whole tow is read, the whole tow only there, every
+    /// other key always.
     /// </summary>
     private static bool ReadsKey(PriorityRules rules, GlobalKeyGate gate) =>
         gate switch
         {
             GlobalKeyGate.FollowerKey => rules.FollowerKey,
             GlobalKeyGate.RunwayRank => rules.RunwayRank,
+            GlobalKeyGate.CommittedPush => !rules.WholeTow,
+            GlobalKeyGate.WholeTow => rules.WholeTow,
             _ => true,
         };
 
@@ -227,6 +241,20 @@ public static partial class GroundConflictDetector
     }
 
     private static bool IsCommittedPush(AircraftState ac) => (ac.Phases?.CurrentPhase as PushbackPhase)?.HasRampPriority(ac) == true;
+
+    /// <summary>
+    /// The whole tow: a tug move whose tow has moved the aircraft (<see cref="PushbackPhase.TowHasMoved"/>: this leg has, or the move
+    /// straight before it in the same tow ran to its end, so a reversal in its dwell and a later move before its first foot count)
+    /// goes; the other holds.
+    /// </summary>
+    private static AircraftState? StartedTowHolder(PriorityParty a, PriorityParty b)
+    {
+        bool startedA = IsTowUnderWay(a.Ac);
+        return (startedA == IsTowUnderWay(b.Ac)) ? null : (startedA ? b.Ac : a.Ac);
+    }
+
+    private static bool IsTowUnderWay(AircraftState ac) =>
+        (ac.Phases is { CurrentPhase: PushbackPhase running } phases) && PushbackPhase.TowHasMoved(phases, running);
 
     /// <summary>
     /// Between two tows only: a push off a stand (<see cref="PushbackPhase.StartsAtStand"/> or
@@ -475,6 +503,54 @@ public static partial class GroundConflictDetector
     /// ranked on a runway (<see cref="RankOf"/>, a vacating aircraft whatever its path), nor crossing one
     /// (<see cref="CrossingRunwayPhase"/>): those are never held for a ramp push.
     /// </summary>
-    internal static bool PusherOutranksMover(AircraftState pusher, AircraftState mover) =>
-        !mover.IsShadow && (RankOf(mover) == RunwayRank.Rest) && !IsCrossingRunway(mover) && IsCommittedPush(pusher);
+    internal static bool PusherOutranksMover(AircraftState pusher, AircraftState mover) => !NeverHeldForATow(mover) && IsCommittedPush(pusher);
+
+    /// <summary>
+    /// The carve-outs above any tow's priority: a live-traffic shadow, an aircraft ranked on a runway (<see cref="RankOf"/>) and
+    /// one crossing a runway (<see cref="CrossingRunwayPhase"/>) are never held for a ramp tow.
+    /// </summary>
+    private static bool NeverHeldForATow(AircraftState mover) => mover.IsShadow || (RankOf(mover) != RunwayRank.Rest) || IsCrossingRunway(mover);
+
+    private const string NeverHeldForATowReason = "never held for a tow";
+
+    /// <summary>
+    /// Whether <paramref name="tug"/>'s move cannot stop short of a zone <paramref name="distFt"/> along its path at the towbar rate
+    /// its zone hold brakes at: the least the hold may ask of it this pass (<see cref="TowbarBrakingFloorKts"/>) is above the towbar
+    /// braking curve over that distance (<see cref="TugMoveBrakingLimitKts"/>). A tug at rest has a floor of 0 and can always hold.
+    /// </summary>
+    private static bool TugCannotStopBeforeZone(AircraftState tug, double distFt) => TowbarBrakingFloorKts(tug) > TugMoveBrakingLimitKts(tug, distFt);
+
+    /// <summary>
+    /// The holder of a tug move and a routed taxier whose swept paths share a zone (<see cref="ResolveSweptPushPair"/>), each
+    /// with how far along its path its last clear sample before the zone lies, where its hold would stop it: the physics relation
+    /// first (the one that cannot stop by its last clear sample goes, when only one cannot: the tug judged at the towbar rate its
+    /// zone hold brakes at, <see cref="TugCannotStopBeforeZone"/>, the taxier at its firm braking rate,
+    /// <see cref="CannotStopBeforeZone"/>), then the carve-outs (<see cref="NeverHeldForATow"/>: the tow holds), then the order
+    /// with the whole tow in place of the committed push, no zone ETA and no right-hand rule (<see cref="PriorityRules.TugMover"/>).
+    /// </summary>
+    internal static (AircraftState Holder, string Reason) TugMoverHolder(
+        AircraftState tug,
+        double tugLastClearFt,
+        AircraftState taxier,
+        double taxierLastClearFt
+    )
+    {
+        bool tugCannotStop = TugCannotStopBeforeZone(tug, tugLastClearFt);
+        if (tugCannotStop != CannotStopBeforeZone(taxier, taxierLastClearFt))
+        {
+            return (tugCannotStop ? taxier : tug, CannotStopBeforeZoneReason);
+        }
+
+        if (NeverHeldForATow(taxier))
+        {
+            return (tug, NeverHeldForATowReason);
+        }
+
+        PriorityCall call = PriorityHolder(
+            new PriorityParty(tug, Dir: null, ZoneEtaSec: null),
+            new PriorityParty(taxier, Dir: null, ZoneEtaSec: null),
+            PriorityRules.TugMover
+        );
+        return (call.Holder, call.Reason);
+    }
 }

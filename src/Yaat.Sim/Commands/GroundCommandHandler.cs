@@ -6394,22 +6394,13 @@ public static partial class GroundCommandHandler
         atStand ? null : LastTugMotionKind(aircraft.Phases?.CurrentPhase);
 
     /// <summary>
-    /// Whether a tow under way has moved the aircraft (<see cref="TowHasMoved"/>), is held at a stop
+    /// Whether a tow under way has moved the aircraft (<see cref="PushbackPhase.TowHasMoved"/>), is held at a stop
     /// (<see cref="AircraftGroundOps.SpeedLimit"/> 0) and has braked to rest (<see cref="TugReleasePhase.AtRestKts"/>): the RPO's
     /// new <c>PUSH</c> then replaces it. A push that has not moved off its stand is not (it waits on the stand), nor a tow from
     /// off a stand held before its first foot, nor one still rolling to the hold.
     /// </summary>
     private static bool IsHeldMidPush(AircraftState aircraft, PhaseList phases, PushbackPhase running) =>
-        TowHasMoved(phases, running) && (aircraft.Ground.SpeedLimit is <= 0.0) && (aircraft.GroundSpeed <= TugReleasePhase.AtRestKts);
-
-    /// <summary>
-    /// Whether the tow that <paramref name="running"/> is a move of has moved the aircraft: this move has
-    /// (<see cref="PushbackPhase.HasMoved"/>), or the phase straight before it is a move of the same tow, which ran to its end — a
-    /// reversal still in its dwell, or a later move before its first foot. Ended phases stay in the list below
-    /// <see cref="PhaseList.CurrentIndex"/>, and each tow is installed as a list of its own.
-    /// </summary>
-    private static bool TowHasMoved(PhaseList phases, PushbackPhase running) =>
-        running.HasMoved || ((phases.CurrentIndex > 0) && (phases.Phases[phases.CurrentIndex - 1] is PushbackPhase));
+        PushbackPhase.TowHasMoved(phases, running) && (aircraft.Ground.SpeedLimit is <= 0.0) && (aircraft.GroundSpeed <= TugReleasePhase.AtRestKts);
 
     /// <summary>
     /// Records the stand a held tow re-planned mid-push (<see cref="IsHeldMidPush"/>) ends on, at once, since the tow has already

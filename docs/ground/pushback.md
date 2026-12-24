@@ -674,6 +674,10 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
 
 This replaces the half-wingspan lateral test for these pairs, which compared the room along a straight line against two half-spans and so held a straight push whose neighbour sat beside the tail (issue #222 at OAK gates 25/26) while being blind to a turn that swings the tail into a neighbour further along. Movers, shadows and the give-way-to-pushback arbitration are unchanged — see [conflict-and-visual-detection.md](../conflict-and-visual-detection.md).
 
+## A push against a routed taxier
+
+A running push and a taxiing aircraft on a route are judged by their swept paths: where the two never share a zone neither is held, and where they do, one stops at its last clear point, the tug included (`pushback zone hold`). A pull leg is not judged this way. The rule, who goes and what it leaves to the older pushback rules are in [conflict-and-visual-detection.md](../conflict-and-visual-detection.md) (A push against a routed taxier).
+
 ## A taxier yields to a tow — `GroundConflictDetector.TaxierPastTow.cs`
 
 The mirror of the outline rule: a taxiing aircraft yields to a tug move (a pull or a push under way or stopped partway, judged along its remaining path to its end pose, and an aircraft resting where its tow ended) whose path its turn would foul. `JudgeTaxierPastTow` sweeps the taxier's whole outline along its route ahead (the arc or pivot of its turn included) against the tow's poses, and holds it before the turn at the last clear point so the outline keeps the pair's floor from the tow and its path: the pair's buffer less the slack, 24.5 ft when either aircraft is ADG III-VI and 9.5 ft for an ADG I/II pair, not anchored to where the taxier stands (`PathCrossFloor.PairBuffer`).

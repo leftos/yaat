@@ -202,6 +202,15 @@ public sealed class PushbackPhase : Phase
     /// </summary>
     public bool HasMoved => _progress.DistanceFt > 0.0;
 
+    /// <summary>
+    /// Whether the tow that <paramref name="running"/> is a move of has moved the aircraft: this move has
+    /// (<see cref="HasMoved"/>), or the phase straight before it in <paramref name="phases"/> is a move of the same tow, which ran to
+    /// its end — a reversal still in its dwell, or a later move before its first foot. Ended phases stay in the list below
+    /// <see cref="PhaseList.CurrentIndex"/>, and each tow is installed as a list of its own.
+    /// </summary>
+    internal static bool TowHasMoved(PhaseList phases, PushbackPhase running) =>
+        running.HasMoved || ((phases.CurrentIndex > 0) && (phases.Phases[phases.CurrentIndex - 1] is PushbackPhase));
+
     /// <summary>The rest of this move from where the aircraft now is: a straight for the distance it still owes, any other shape as it is.</summary>
     public TugMove RemainingMove => RemainingMoveAt(_progress.DistanceFt);
 

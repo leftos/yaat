@@ -922,7 +922,7 @@ It classifies each aircraft pair into exactly one `PairKind` and resolves it wit
   `HasParallelTrackLateralRoom` gates both the closing distance rule in `ComputeClosingLimit` (which otherwise trails a moving obstacle at 5 kt inside ~255 ft and stops inside ~155 ft by straight-line distance) and the head-on rule in `ResolveHeadOn` (300 ft ring, ≥ 150° heading difference, no lateral test of its own).
 
   Measured at SFO (GC 28/01 bundle): taxiways A and B are ~160 ft apart and opposite-direction passes bottom out at 238 ft, inside both rings, so a B738 on B crawled for 65 s and stopped for 20 s while three aircraft passed on A. A same-corridor head-on has ~0 lateral offset and still holds; a crossing more than 20° off parallel keeps the distance rule.
-- **Pushback vs mover** (a pusher and a taxiing aircraft that would each stop for the other): holder = the taxiing aircraft (`TryResolveGiveWayToPushback`, reason `give way to pushback`); the push completes under the graduated closing limit.
+- **Pushback vs mover** (a pusher and a taxiing aircraft that would each stop for the other): holder = the taxiing aircraft (`TryResolveGiveWayToPushback`, reason `give way to pushback`); the push completes under the graduated closing limit. A running push against a routed taxier is judged by their swept paths first ([conflict-and-visual-detection.md](../conflict-and-visual-detection.md), A push against a routed taxier).
 
   Inside the pair's collision distance the pusher's closing limit is also 0 — a head-on pusher and mover with no lateral room inside ~140 ft is a genuine wedge that only the controller (a new clearance, `BREAK`) resolves, the same residual class as the single-lane head-on below.
 

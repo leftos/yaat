@@ -7,10 +7,13 @@
 //
 // Pair classification:
 //
-//   • Distant           — beyond search range; skip.
 //   • Stationary        — both aircraft parked / holding; skip.
 //   • Pushback          — at least one pushing back; runs the tug move's outline
-//     sweeps, give-way, the push tie-breaks and the taxier holds for a tow.
+//     sweeps, give-way, the push tie-breaks and the taxier holds for a tow. A
+//     tug move against a routed taxier is judged by the two swept paths
+//     (ResolveSweptPushPair): where they share a zone, the one the priority
+//     order holds stops short of its entry; where they share none, neither is
+//     limited.
 //   • SameEdgeTrailing  — both on same edge, same direction. Trailer slows to
 //     leader's speed (or stops if too close).
 //   • SameEdgeHeadOn    — same edge, opposite direction. Pick a deterministic
@@ -284,7 +287,6 @@ public static partial class GroundConflictDetector
 
     private enum PairKind
     {
-        Distant,
         Stationary,
         Pushback,
         SameEdgeTrailing,
@@ -636,7 +638,6 @@ public static partial class GroundConflictDetector
         AircraftState? releasedPusher = null;
         switch (pair.Kind)
         {
-            case PairKind.Distant:
             case PairKind.Stationary:
                 break;
 
@@ -1588,13 +1589,12 @@ public static partial class GroundConflictDetector
 
         var partyA = new PushbackParty(a, stateA, dirA);
         var partyB = new PushbackParty(b, stateB, dirB);
-        if (
-            (
-                TryResolveGiveWayToPushback(partyA, partyB, distFt, diagnosticLog)
-                ?? TryResolveGiveWayToPushback(partyB, partyA, distFt, diagnosticLog)
-            ) is
-            { } releasedPusher
-        )
+        if (TryResolveSweptPushPair(partyA, partyB, distFt, diagnosticLog))
+        {
+            return null;
+        }
+
+        if (GiveWayToPushbackEitherWay(partyA, partyB, distFt, diagnosticLog) is { } releasedPusher)
         {
             return releasedPusher;
         }
@@ -1619,6 +1619,203 @@ public static partial class GroundConflictDetector
         ResolvePushbackSide(partyA, partyB, distFt, EdgeKind.Hard, diagnosticLog);
         ResolvePushbackSide(partyB, partyA, distFt, EdgeKind.Hard, diagnosticLog);
         return null;
+    }
+
+    /// <summary>The give-way to a pushback (<see cref="TryResolveGiveWayToPushback"/>) with either aircraft as the pusher, or null.</summary>
+    private static AircraftState? GiveWayToPushbackEitherWay(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
+        TryResolveGiveWayToPushback(a, b, distFt, diagnosticLog) ?? TryResolveGiveWayToPushback(b, a, distFt, diagnosticLog);
+
+    /// <summary>The reason a tug move stopped short of a zone it shares with a routed taxier gives (<see cref="HoldTugShortOfZone"/>).</summary>
+    private const string PushZoneHoldReason = "pushback zone hold";
+
+    /// <summary>
+    /// The reason a taxier held for a push gives: the zone hold short of a tug move's swept path (<see cref="HoldTaxierShortOfZone"/>)
+    /// and the give-way to a pushback (<see cref="TryResolveGiveWayToPushback"/>).
+    /// </summary>
+    private const string GiveWayToPushbackReason = "give way to pushback";
+
+    /// <summary>
+    /// A tug move and a routed taxier, the pair <see cref="ResolveSweptPushPair"/> judges by their swept paths: the towed
+    /// aircraft and its running tug move, the taxier, its taxi phase and the route it taxies.
+    /// </summary>
+    private readonly record struct SweptPushPair(
+        AircraftState Tug,
+        PushbackPhase TugMove,
+        AircraftState Taxier,
+        TaxiingPhase TaxiPhase,
+        TaxiRoute Route
+    );
+
+    /// <summary>
+    /// Judges a pushback pair by the two swept paths when one side is a running tug move and the other a taxier on a route
+    /// (<see cref="SweptPushPairOf"/>, either way round); returns whether it took the pair. Any other pushback pair (a mover with
+    /// no route, a follower, a runway crosser, a live-traffic shadow, two pushers, an aircraft at rest) is left to the pushback rules.
+    /// </summary>
+    private static bool TryResolveSweptPushPair(PushbackParty a, PushbackParty b, double distFt, Action<string>? diagnosticLog) =>
+        ((SweptPushPairOf(a, b) ?? SweptPushPairOf(b, a)) is { } pair) && ResolveSweptPushPair(pair, distFt, diagnosticLog);
+
+    /// <summary>
+    /// The pair as a tug move and a routed taxier: <paramref name="tug"/> pushing in an active <see cref="PushbackPhase"/>, and
+    /// <paramref name="taxier"/> not pushing, not at rest (<see cref="Rests(AircraftState)"/>), no live-traffic shadow, and taxiing
+    /// a route (<see cref="TaxierRouteOf"/>). Null otherwise.
+    /// </summary>
+    private static SweptPushPair? SweptPushPairOf(PushbackParty tug, PushbackParty taxier)
+    {
+        if (
+            (tug.State != MovementState.Pushing)
+            || (tug.Aircraft.Phases?.CurrentPhase is not PushbackPhase { Status: PhaseStatus.Active } tugMove)
+            || (taxier.State == MovementState.Pushing)
+            || taxier.Aircraft.IsShadow
+            || Rests(taxier.Aircraft)
+            || (TaxierRouteOf(taxier.Aircraft) is not { } taxi)
+        )
+        {
+            return null;
+        }
+
+        return new SweptPushPair(tug.Aircraft, tugMove, taxier.Aircraft, taxi.Phase, taxi.Route);
+    }
+
+    /// <summary>
+    /// Push or pull against a routed taxier: the tug move's remaining run
+    /// (<see cref="TugMoveRemainingSweep"/>) and the taxier's path ahead (<see cref="TaxierTurnAboutSweep"/>, which is its plain
+    /// path ahead when it is not turning about) are crossed (<see cref="GroundOutlineSweep.PathCrossPath"/>). With no shared zone
+    /// neither is limited, so a push goes on past traffic whose path never meets its own and a taxier already past the push's swept
+    /// area keeps going. With one, the holder (<see cref="SweptHolder"/>: a side whose live pose is already in the zone goes,
+    /// else <see cref="TugMoverHolder"/> decides) stops at its last clear sample before the zone
+    /// (<see cref="PathCrossZone.LastClearAFt"/>, <see cref="PathCrossZone.LastClearBFt"/>), outside it, on a priority edge; the
+    /// other is not limited by this pair. Decided again every pass, so the holder resumes once the paths no longer meet. A zone that
+    /// begins at both live poses (its entry 0 ft along both paths) is a pose foul, a hard edge rather than a crossing of paths: the pair
+    /// is handed back (false) to the pushback rules, which judge it as before; otherwise returns true.
+    /// </summary>
+    private static bool ResolveSweptPushPair(SweptPushPair pair, double distFt, Action<string>? diagnosticLog)
+    {
+        RemainingSweep tugSweep = TugMoveRemainingSweep(pair.Tug, pair.TugMove);
+        RemainingSweep taxiSweep = TaxierTurnAboutSweep(pair.Taxier, pair.TaxiPhase, pair.Route);
+        PathCrossZone? zone = GroundOutlineSweep.PathCrossPath(
+            new PathCrossSide(
+                tugSweep,
+                GroundOutlineSize.Of(AircraftFootprint.FromType(pair.Tug.AircraftType), towedNoseFirst: tugSweep.TowedNoseFirst)
+            ),
+            new PathCrossSide(taxiSweep, GroundOutlineSize.Of(AircraftFootprint.FromType(pair.Taxier.AircraftType), towedNoseFirst: false))
+        );
+        if (zone is not { } shared)
+        {
+            diagnosticLog?.Invoke($"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: swept paths share no zone, no limit");
+            return true;
+        }
+
+        if ((shared.EntryAFt <= 0.0) && (shared.EntryBFt <= 0.0))
+        {
+            diagnosticLog?.Invoke(
+                $"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: zone entry 0.0ft/0.0ft along, both live poses are in the zone, "
+                    + "left to the pushback rules"
+            );
+            return false;
+        }
+
+        (AircraftState holder, string reason) = SweptHolder(pair, shared);
+        bool tugHolds = ReferenceEquals(holder, pair.Tug);
+
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {pair.Tug.Callsign}/{pair.Taxier.Callsign}: zone entry {shared.EntryAFt:F1}ft/{shared.EntryBFt:F1}ft along, "
+                + $"last clear {shared.LastClearAFt:F1}ft/{shared.LastClearBFt:F1}ft, {holder.Callsign} holds ({reason})"
+        );
+        if (tugHolds)
+        {
+            HoldTugShortOfZone(pair, shared.LastClearAFt, distFt, diagnosticLog);
+        }
+        else
+        {
+            HoldTaxierShortOfZone(pair, shared.LastClearBFt, distFt, diagnosticLog);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The holder of a swept pair whose zone begins at no more than one live pose, and why: when exactly one side's zone entry is
+    /// 0 ft (its live pose already in the zone, the goer passing through), that side goes and the other holds, whatever the keys
+    /// say, so a hold that began on facts that lapse while the goer is in the zone (a vacating rank, a speed above the stationary
+    /// threshold) never flips onto the side already in the zone; with neither in it, <see cref="TugMoverHolder"/> decides, each
+    /// side judged over its last clear distance, where its hold would stop it.
+    /// </summary>
+    private static (AircraftState Holder, string Reason) SweptHolder(SweptPushPair pair, PathCrossZone shared)
+    {
+        if (shared.EntryAFt <= 0.0)
+        {
+            return (pair.Taxier, OtherInTheZoneReason);
+        }
+
+        return (shared.EntryBFt <= 0.0)
+            ? (pair.Tug, OtherInTheZoneReason)
+            : TugMoverHolder(pair.Tug, shared.LastClearAFt, pair.Taxier, shared.LastClearBFt);
+    }
+
+    /// <summary>The reason a swept pair's holder gives when the other side's live pose is already in the zone (<see cref="SweptHolder"/>).</summary>
+    private const string OtherInTheZoneReason = "the other is in the zone";
+
+    /// <summary>
+    /// Stops the pair's tug at its last clear sample before the zone it shares with the taxier, <paramref name="lastClearFt"/> along
+    /// its remaining run, as <see cref="TugMoveLimit"/> stops it short of a parked aircraft: no limit further out than
+    /// <see cref="TugMoveStopMarginFt"/>, else the towbar braking curve (<see cref="TugMoveBrakingLimitKts"/>), floored at the towbar
+    /// rate (<see cref="TowbarBrakingFloorKts"/>) while that sample is still ahead, and a stop once it stands on it. A stop vetoes
+    /// the finish short (<see cref="NoteTugTrafficStop"/>).
+    /// </summary>
+    private static void HoldTugShortOfZone(SweptPushPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    {
+        AircraftState tug = pair.Tug;
+        double marginFt = TugMoveStopMarginFt(tug);
+        if (lastClearFt > marginFt)
+        {
+            diagnosticLog?.Invoke($"    [PushSweep] {tug.Callsign}: last clear {lastClearFt:F1}ft along > margin({marginFt:F1}ft), no limit");
+            return;
+        }
+
+        double curveKts = TugMoveBrakingLimitKts(tug, lastClearFt);
+        double limitKts = lastClearFt > 0.0 ? Math.Max(curveKts, TowbarBrakingFloorKts(tug)) : curveKts;
+        ApplyMinLimit(tug, limitKts, new LimitCause(PushZoneHoldReason, pair.Taxier, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+        NoteTugTrafficStop(tug, limitKts);
+        ShowZoneYield(tug, pair.Taxier, limitKts, pair.TugMove.CommandedGearSpeedKts(tug));
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {tug.Callsign}: {PushZoneHoldReason} for {pair.Taxier.Callsign}, stop at {lastClearFt:F1}ft along, "
+                + $"limit={limitKts:F2}kt"
+        );
+    }
+
+    /// <summary>
+    /// Stops the pair's taxier at its last clear sample before the zone it shares with the tug, <paramref name="lastClearFt"/> along
+    /// its path, on the stop curve at its taxi brake rate, as the taxier's hold for a tow is (<see cref="ComputeTaxierHold"/>).
+    /// </summary>
+    private static void HoldTaxierShortOfZone(SweptPushPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
+    {
+        AircraftState taxier = pair.Taxier;
+        double limitKts = StopCurveKts(taxier.GroundSpeed, StopClosure.None, TaxierDecelRate(taxier), lastClearFt);
+        var cause = new LimitCause(GiveWayToPushbackReason, pair.Tug, distFt, lastClearFt, StopClosure.None);
+        ApplyMinLimit(taxier, limitKts, cause, EdgeKind.Priority);
+        double appliedKts = FlooredLimitKts(taxier, limitKts, cause.RoomFt, cause.Closure);
+        ShowZoneYield(taxier, pair.Tug, appliedKts, taxier.GroundSpeed);
+        diagnosticLog?.Invoke(
+            $"    [PushSweep] {taxier.Callsign}: {GiveWayToPushbackReason} {pair.Tug.Callsign}, stop at {lastClearFt:F1}ft along, "
+                + $"limit={appliedKts:F2}kt"
+        );
+    }
+
+    /// <summary>
+    /// Names <paramref name="other"/> as <paramref name="holder"/>'s yield target (not following) when the zone hold, applied as
+    /// <paramref name="limitKts"/>, binds it: no stricter limit holds it already (the limit is at or below its
+    /// <see cref="AircraftGroundOps.SpeedLimit"/>), and the hold stops it or is below <paramref name="speedKts"/>, the speed it is
+    /// going (a taxier's ground speed, a tug move's commanded gear speed, <see cref="PushbackPhase.CommandedGearSpeedKts"/>).
+    /// </summary>
+    private static void ShowZoneYield(AircraftState holder, AircraftState other, double limitKts, double speedKts)
+    {
+        if ((limitKts > (holder.Ground.SpeedLimit ?? double.MaxValue)) || ((limitKts > 0.0) && (limitKts >= speedKts)))
+        {
+            return;
+        }
+
+        holder.Ground.AutoYieldTarget = other.Callsign;
+        holder.Ground.AutoYieldIsFollowing = false;
     }
 
     /// <summary>
@@ -1923,7 +2120,7 @@ public static partial class GroundConflictDetector
         ApplyMinLimit(
             mover.Aircraft,
             0,
-            new LimitCause("give way to pushback", pusher.Aircraft, distFt, RoomFt: null, StopClosure.None),
+            new LimitCause(GiveWayToPushbackReason, pusher.Aircraft, distFt, RoomFt: null, StopClosure.None),
             EdgeKind.Priority
         );
         mover.Aircraft.Ground.AutoYieldTarget = pusher.Aircraft.Callsign;

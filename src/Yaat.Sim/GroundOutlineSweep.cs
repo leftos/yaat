@@ -177,7 +177,20 @@ internal readonly record struct PathCrossSide(RemainingSweep Sweep, GroundOutlin
 /// <param name="ExitAFt">How far along the first side's path its last sample in the zone sits, feet.</param>
 /// <param name="EntryBFt">How far along the second side's path its first sample in the zone sits, feet.</param>
 /// <param name="ExitBFt">How far along the second side's path its last sample in the zone sits, feet.</param>
-internal readonly record struct PathCrossZone(double EntryAFt, double ExitAFt, double EntryBFt, double ExitBFt);
+internal readonly record struct PathCrossZone(double EntryAFt, double ExitAFt, double EntryBFt, double ExitBFt)
+{
+    /// <summary>
+    /// How far along the first side's path its last sample before the zone sits (its last clear sample), feet; 0 when its first
+    /// sample is already in the zone.
+    /// </summary>
+    public double LastClearAFt { get; init; }
+
+    /// <summary>
+    /// How far along the second side's path its last sample before the zone sits (its last clear sample), feet; 0 when its first
+    /// sample is already in the zone.
+    /// </summary>
+    public double LastClearBFt { get; init; }
+}
 
 /// <summary>
 /// Sweeps an aircraft's <see cref="GroundOutline"/> along a path against another's poses, and says where it first comes
@@ -353,7 +366,7 @@ internal static class GroundOutlineSweep
     /// </summary>
     /// <param name="a">The first side.</param>
     /// <param name="b">The second side.</param>
-    /// <returns>The first shared zone, or null when the paths share none.</returns>
+    /// <returns>The first shared zone, with each side's last clear sample before it, or null when the paths share none.</returns>
     /// <exception cref="ArgumentException">
     /// Either side's sweep has no path (a resting pose, a push waiting on its stand); the message names its
     /// <see cref="RemainingSweep.Kind"/>.
@@ -378,7 +391,31 @@ internal static class GroundOutlineSweep
             ReachFt = a.Size.ReachFt + b.Size.ReachFt,
             FloorFt = AnchoredFloorFt(double.MaxValue, null, PairWingtipBufferFt(a.Size.DesignGroup, b.Size.DesignGroup)),
         };
-        return ReachCirclesMeet(scan) ? FirstSharedZone(scan) : null;
+        if (!ReachCirclesMeet(scan) || (FirstSharedZone(scan) is not { } zone))
+        {
+            return null;
+        }
+
+        return zone with
+        {
+            LastClearAFt = LastClearBefore(pathA, zone.EntryAFt),
+            LastClearBFt = LastClearBefore(pathB, zone.EntryBFt),
+        };
+    }
+
+    /// <summary>
+    /// How far along <paramref name="path"/> its last sample short of <paramref name="entryFt"/> sits, feet: the last clear sample
+    /// before a zone that begins there; 0 when no sample lies short of it.
+    /// </summary>
+    private static double LastClearBefore(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, double entryFt)
+    {
+        double lastClearFt = 0.0;
+        for (int i = 0; (i < path.Count) && (path[i].AlongFt < entryFt); i++)
+        {
+            lastClearFt = path[i].AlongFt;
+        }
+
+        return lastClearFt;
     }
 
     /// <summary>Throws when <paramref name="side"/>'s sweep has no path to cross, naming its kind.</summary>

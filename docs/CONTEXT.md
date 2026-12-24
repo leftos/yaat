@@ -349,7 +349,7 @@ An aircraft that parks at a stand inside a waiting push's path after the push wa
 What a matched corner fillet override did to the layout, one per override in the fillet report (`FilletOverrideEffect`): `Applied` (the edits shaped the corner), `NotReachable` (the junction has fewer than two edges, is a runway centerline projection, or is one the pass does not fillet and the override does not force) or `Rejected` (a force or pin was refused and the pass planned again without it).
 
 **Path cross**:
-The first zone two aircraft's remaining paths share, where their outlines come under the pair's floor, as entry and exit along each path (`GroundOutlineSweep.PathCrossPath`).
+The first zone two aircraft's remaining paths share, where their outlines come under the pair's floor, as entry and exit along each path (`GroundOutlineSweep.PathCrossPath`), with each side's last clear sample before it, where a hold stops.
 
 **Pinned tangent**:
 A corner fillet override's `tangentFt`: the two distances, one per arm, from the corner's apex at which the arc's tangent points are fixed, so the arc's radius is the one the pins allow; refused, and the override `Rejected`, when the geometry cannot honour them (docs/ground/fillet-generator.md, "The pinned-tangent pass").
@@ -658,6 +658,10 @@ What `RunwayExitPhase` does with an aircraft stopped on the runway with no exit 
 
 **Pushback hold**:
 A scenario-scripted deferred command that would end an active pushback, or that the pushback would reject once one is held, waits until the pushback phase ends (`SimulationEngine.ProcessDeferredDispatches`, docs/ground/pushback.md).
+
+**Pushback zone hold**:
+A conflict-detector stop of a running push short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
+_Avoid_: pushback hold (that defers a scripted command)
 
 **Taxi edge trail**:
 The straight taxi edges a ground aircraft has driven, oldest first, kept to about 3,000 ft and sampled once per sim-second, so consecutive edges need not meet (`AircraftGroundOps.TaxiEdgeTrail`, docs/tick-loop.md).
