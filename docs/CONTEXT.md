@@ -1762,6 +1762,12 @@ A kind of scenario part the vNAS format has no place for, which YAAT keeps in th
 One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
 _Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
 
+**Gridlock**:
+Aircraft on the ground each yielding to the next in a closed cycle, all stopped, for long enough that the soak harness reports it.
+
+**Orphaned flight**:
+An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route, so nothing is going to bring it anywhere.
+
 ## Flight strips
 
 **Auto-sorted rack**:

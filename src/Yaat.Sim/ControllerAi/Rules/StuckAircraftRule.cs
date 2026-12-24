@@ -33,8 +33,7 @@ public sealed class StuckAircraftRule : IDecisionRule
             AiAircraftMemo memo = scope.MemoFor(aircraft);
             Phase? phase = aircraft.Phases?.CurrentPhase;
             AircraftGroundOps ground = aircraft.Ground;
-            bool orderedStop = ((ground.Hold is not null) && !aircraft.HasGiveWayPendingOnLandingRunway) || ground.HeldForRelease;
-            if (!IsMovementPhase(phase) || orderedStop)
+            if (!IsMovementPhase(phase) || IsOrderedStop(aircraft))
             {
                 memo.MovementAnchor = null;
                 scope.Tick.Anomalies.Close(AiAnomalyKind.StuckAircraft, scope.Position.PositionId, aircraft.Callsign, scope.Now);
@@ -70,6 +69,13 @@ public sealed class StuckAircraftRule : IDecisionRule
 
         scope.CloseVanished(AiAnomalyKind.StuckAircraft, seen);
     }
+
+    /// <summary>
+    /// A stop the controller ordered (HOLD / GIVEWAY, a hold for release), which is sequencing rather than a stall — except a
+    /// GIVEWAY still pending on the landing runway (<see cref="AircraftState.HasGiveWayPendingOnLandingRunway"/>).
+    /// </summary>
+    public static bool IsOrderedStop(AircraftState aircraft) =>
+        ((aircraft.Ground.Hold is not null) && !aircraft.HasGiveWayPendingOnLandingRunway) || aircraft.Ground.HeldForRelease;
 
     /// <summary>Phases whose whole point is to move the aircraft; anything else is allowed to sit still.</summary>
     public static bool IsMovementPhase(Phases.Phase? phase) =>

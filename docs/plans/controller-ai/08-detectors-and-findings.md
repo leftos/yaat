@@ -56,12 +56,20 @@ while it persists, and close it when it resolves. One condition = **one finding*
 
 | Detector | Signal |
 |---|---|
-| `stuck-aircraft` | per-aircraft rolling displacement accumulator (own state — `PositionHistory` caps at 10 entries, insufficient). Ground: < 50 ft net over 180 s while in a *movement* phase (allowlist of legitimate stops: HoldingShort, CrossingRunway-wait, AtParking, HoldingAfterPushback, LUAW, …). Air: holds allowed; otherwise flag only "orphaned flight" (level, unchanging, receding past the last route fix for 20 min). One condition-with-duration per stuck episode |
-| `ground-deadlock` | mutual `Ground.SpeedLimit == 0` (written per sub-tick by `GroundConflictDetector`) across ≥ 2 aircraft sustained > 120 s |
+| `stuck-aircraft` | a movement-phase stall or an orphaned flight, per the detector's own anchors (`PositionHistory` caps at 10 entries, insufficient); one condition per aircraft and kind (see below) |
+| `gridlock` | a cycle of the ground yield graph, every member at `Ground.SpeedLimit` 0, held with the same member set for more than 120 s (see below) |
 | `handoff-limbo` | handoff pending to an AI-covered or virtual position for > (AutoAcceptDelay + 60 s) |
 | `ai-rejection` | any `AiCommandOutcome.Success == false` — the AI is phase-aware by design, so a rejection is an AI bug or a dispatcher bug, both wanted. Dedup by (position, verb, reason template) |
 | `queue-stall` | departure/hold-short queue not advancing while runway ops continue; generator corridor divergence (rearmost spawn distance in `GeneratorSpawnLog` growing without bound) |
 | `scenario-completion` | **the new completion signal**: zero non-shadow aircraft AND delayed/deferred spawn queues empty AND every generator inactive or past MaxTime, sustained 60 sim-s → episode "completed". A *finite* scenario not completing within k× its nominal duration (default k = 3) is a finding; generator soaks (maxTime null) simply run out the budget |
+
+**`stuck-aircraft`, the stall.** An aircraft in a movement phase (`StuckAircraftRule.IsMovementPhase`) with no ordered stop (`StuckAircraftRule.IsOrderedStop`) moves less than 50 ft net for 180 s, or 600 s when it had an `AutoYieldTarget` at any point of the stall. The message is `<phase>: no net movement for <n>s`, with ` while yielding to <callsign>` when it is yielding as the finding opens.
+
+**Departure-queue exemption.** A stalled aircraft in `TaxiingPhase` or `FollowingPhase` is exempt when its yield chain (`AutoYieldTarget`, else the `FollowingPhase` lead) ends at an aircraft holding short at the `DestinationRunway` bar of its own departure runway. That runway is `RunwaySpawnCall.RunwayOf`, else a follower's lead departure runway. A chain that loops is never exempt.
+
+**`stuck-aircraft`, the orphaned flight.** Subject key `orphan|<callsign>`. An airborne aircraft with a route stays within 100 ft, 5 degrees of heading and 10 kt of IAS of where the window began, while its distance to the last route fix strictly rises for 20 minutes.
+
+**`gridlock`.** The yield graph runs each aircraft to its `AutoYieldTarget`. The subject key is the member callsigns, sorted and joined by `+`; aircraft whose yield path reaches the cycle are attached as occurrences. The condition closes when the set breaks. Livelock is not detected.
 
 ### Tier C — Safety (Advisory; never fails a run — may be the AI's own fault)
 
