@@ -317,6 +317,7 @@ public static partial class CommandDispatcher
                 GroundLayout = clone.Ground.Layout ?? ctx.GroundLayout,
                 PreserveConditionals = false,
                 IsScenarioScripted = pending.IsScenarioScripted,
+                FacilityHint = pending.FacilityHint,
                 ActingAs = pending.ActingAs,
             };
             CompoundCommand payload = CutOvertaken(pending).Payload;

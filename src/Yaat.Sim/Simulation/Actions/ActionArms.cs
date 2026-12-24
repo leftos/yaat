@@ -179,7 +179,7 @@ internal static class ActionArms
         }
 
         CommandDispatcher.SupersedeAtIssue(aircraft, compound, judgement.Superseded, dispatchContext with { ActingAs = ctx.Identity });
-        return DeferAccepted(ctx, compound, seconds);
+        return DeferAccepted(ctx, compound, seconds, dispatchContext.FacilityHint);
     }
 
     /// <summary>
@@ -213,10 +213,13 @@ internal static class ActionArms
                 or CanonicalCommandType.ExpectApproach
                 or CanonicalCommandType.ChangeDestination;
 
-    /// <summary>Defers an accepted compound for the pilot's reaction delay and answers "Pilot complying in Ns".</summary>
-    private static CommandResult DeferAccepted(ArmContext ctx, CompoundCommand compound, double seconds)
+    /// <summary>
+    /// Defers an accepted compound for the pilot's reaction delay, carrying the dispatch's resolved facility hint, and answers
+    /// "Pilot complying in Ns".
+    /// </summary>
+    private static CommandResult DeferAccepted(ArmContext ctx, CompoundCommand compound, double seconds, string? facilityHint)
     {
-        SimulationEngine.DeferForReaction(ctx.Aircraft!, compound, seconds, ctx.Origin);
+        SimulationEngine.DeferForReaction(ctx.Aircraft!, compound, seconds, ctx.Origin, facilityHint);
         // In solo training mode the student is the pilot's only audience: showing the exact sampled delay would
         // reveal how long the aircraft will take to comply. The pilot's read-back is the acknowledgement.
         return (ctx.Engine.Scenario?.SoloTrainingMode == true)

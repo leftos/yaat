@@ -652,6 +652,9 @@ public static class SnapshotSchemaMigrator
         //   pre-64 move restores all three null, begins a grid step from the live pose on its next tick and reads its travel
         //   off the nose until then.
 
+        // V64 (no bump): CommandBlockDto.FacilityHint and DeferredDispatchDto.FacilityHint added;
+        // an older snapshot reads null, which falls back to the student position's facility as before.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

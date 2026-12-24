@@ -95,6 +95,12 @@ public sealed class CommandBlockDto
     // issued it. Defaults false so older snapshots deserialize as not scripted.
     public bool IsScenarioScripted { get; init; }
 
+    // The resolved facility hint of the dispatch that created this block (the issuing position's facility, else the
+    // student position's), so a restored block's CT resolves a callsign in the issuing facility. Additive, no schema
+    // bump: null (omitted) in older snapshots, falling back to the student position's facility as before.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FacilityHint { get; init; }
+
     // The transmission that queued this block, so a restored block's rebuilt ApplyAction stamps the same id.
     // Additive, no schema bump: 0 (omitted) in older snapshots.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -224,6 +230,13 @@ public sealed class DeferredDispatchDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TrackOwnerDto? ActingAs { get; init; }
+
+    /// <summary>
+    /// The facility hint the deferral was created under (<see cref="DeferredDispatch.FacilityHint"/>). Additive, no schema
+    /// bump: null (omitted) in older snapshots and for scripted deferrals, falling back to the student position's facility.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FacilityHint { get; init; }
 }
 
 /// <summary>A command that overtakes one still inside its reaction delay (<see cref="Commands.Overtake"/>).</summary>

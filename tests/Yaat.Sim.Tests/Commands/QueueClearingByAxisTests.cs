@@ -259,7 +259,7 @@ public class QueueClearingByAxisTests
         IssueJudgement judgement = CommandDispatcher.JudgeAtIssue(direct, ac, ctx, earlierPrerequisitePends: false);
         Assert.Null(judgement.Refusal);
         CommandDispatcher.SupersedeAtIssue(ac, direct, judgement.Superseded, ctx);
-        SimulationEngine.DeferForReaction(ac, direct, 3, DispatchOrigin.Human);
+        SimulationEngine.DeferForReaction(ac, direct, 3, DispatchOrigin.Human, null);
 
         Assert.True(Assert.Single(ac.DeferredDispatches).IsReactionDelay);
         Assert.Contains(
@@ -343,7 +343,7 @@ public class QueueClearingByAxisTests
         AircraftState ac = N739TW();
         Assert.True(Send(ac, "AT 2000 SQ 1234").Success);
         Assert.True(Send(ac, "WAIT 60 SQ 4321").Success);
-        SimulationEngine.DeferForReaction(ac, Parse("FH 270"), 5, DispatchOrigin.Human);
+        SimulationEngine.DeferForReaction(ac, Parse("FH 270"), 5, DispatchOrigin.Human, null);
         Assert.Equal(2, ac.DeferredDispatches.Count);
 
         CommandResult result = Send(ac, reset);
@@ -380,7 +380,7 @@ public class QueueClearingByAxisTests
         DispatchContext ctx = TestDispatch.Context(Random.Shared, validateDctFixes: false, groundLayout: layout);
         Assert.True(CommandDispatcher.DispatchCompound(Parse("AT SJC SQ 1234"), ac, ctx).Success);
         Assert.True(CommandDispatcher.DispatchCompound(Parse("WAIT 60 SQ 4321"), ac, ctx).Success);
-        SimulationEngine.DeferForReaction(ac, Parse("SQ 7777"), 5, DispatchOrigin.Human);
+        SimulationEngine.DeferForReaction(ac, Parse("SQ 7777"), 5, DispatchOrigin.Human, null);
 
         CommandResult warp = CommandDispatcher.DispatchCompound(Parse($"WARPG @{other.Name}"), ac, ctx);
 

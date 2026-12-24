@@ -55,6 +55,7 @@ public class SplitBlockPreservationTests : IDisposable
         // The split passes the block's own facts through the ctx CreateBlock reads
         ["CrossingsClearedInTransmission"] = "CreateBlock",
         ["CrossFeedsFollowingClearance"] = "CreateBlock",
+        ["FacilityHint"] = "CreateBlock",
         // Runtime state explicitly copied by SplitBlockNonConflicting:
         ["WaitRemainingSeconds"] = "copied",
         ["WaitRemainingDistanceNm"] = "copied",
@@ -163,6 +164,49 @@ public class SplitBlockPreservationTests : IDisposable
         Assert.True(survivor.IsWaitCounting);
         Assert.True(survivor.FollowsFinishedDirect);
         Assert.False(survivor.IsApplied);
+    }
+
+    /// <summary>
+    /// A split rebuilds the surviving block around the superseding dispatch's context, but the block keeps the facility hint
+    /// of the dispatch that created it: the superseding command's hint does not replace it.
+    /// </summary>
+    [Fact]
+    public void VerticalSupersede_SplitConditionalBlock_KeepsTheOriginalFacilityHint()
+    {
+        var ac = new AircraftState
+        {
+            Callsign = "N435C",
+            AircraftType = "B738",
+            Position = new LatLon(37.62, -122.19),
+            TrueHeading = new TrueHeading(340),
+            Altitude = 10_000,
+            IndicatedAirspeed = 250,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                HasFlightPlan = true,
+                FlightRules = "IFR",
+                Destination = "KOAK",
+            },
+        };
+
+        DispatchContext originalCtx = TestDispatch.Context(Random.Shared, validateDctFixes: false) with { FacilityHint = "O90" };
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT OAK CM 050, HO 2W");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        CommandResult dispatchResult = CommandDispatcher.DispatchCompound(parsed.Value!, ac, originalCtx);
+        Assert.True(dispatchResult.Success, dispatchResult.Message);
+        CommandBlock original = Assert.Single(ac.Queue.Blocks);
+        Assert.Equal("O90", original.FacilityHint);
+
+        DispatchContext supersedeCtx = TestDispatch.Context(Random.Shared, validateDctFixes: false) with { FacilityHint = "NCT" };
+        ParseResult<CompoundCommand> supersede = CommandParser.ParseCompound("CM 080");
+        Assert.True(supersede.IsSuccess, supersede.Reason);
+        CommandResult supersedeResult = CommandDispatcher.DispatchCompound(supersede.Value!, ac, supersedeCtx);
+        Assert.True(supersedeResult.Success, supersedeResult.Message);
+
+        CommandBlock survivor = Assert.Single(ac.Queue.Blocks, b => b.Trigger is { Type: BlockTriggerType.ReachFix });
+        Assert.NotSame(original, survivor);
+        Assert.Equal("O90", survivor.FacilityHint);
     }
 
     [Fact]

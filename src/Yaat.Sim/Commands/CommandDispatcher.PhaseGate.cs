@@ -68,6 +68,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             };
             timerDesc = $"{waitCmd.Seconds}s";
@@ -78,6 +79,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
@@ -201,6 +203,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             }
         );

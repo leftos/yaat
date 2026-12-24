@@ -473,6 +473,15 @@ public class CommandBlock
     public bool IsScenarioScripted { get; init; }
 
     /// <summary>
+    /// The resolved facility hint of the dispatch that created this block (<see cref="Commands.DispatchContext.FacilityHint"/>:
+    /// the issuing position's facility, else the student position's), which <see cref="Commands.ContactCommandHandler"/> uses to
+    /// disambiguate a callsign listed under more than one facility. Serialized because a restored block's
+    /// <see cref="ApplyAction"/> is rebuilt from a fresh <see cref="Commands.DispatchContext"/>; a block rebuilt by a split
+    /// keeps the replaced block's hint. Defaults null, so an older snapshot restores with the student position's facility.
+    /// </summary>
+    public string? FacilityHint { get; init; }
+
+    /// <summary>
     /// The id of the transmission that queued this block (<see cref="Commands.DispatchContext.TransmissionId"/>); 0 only
     /// for a block queued outside a dispatch or restored from a snapshot that predates it. Serialized so a restored block's
     /// rebuilt <see cref="ApplyAction"/> stamps the id the live dispatch would have.
@@ -549,6 +558,7 @@ public class CommandBlock
             TrackApplied = TrackApplied,
             HasDeleteCommand = HasDeleteCommand,
             IsScenarioScripted = IsScenarioScripted,
+            FacilityHint = FacilityHint,
             TransmissionId = TransmissionId,
             IsPassed = IsPassed,
             IsNavigationFollowUp = IsNavigationFollowUp,
@@ -587,6 +597,7 @@ public class CommandBlock
             TrackApplied = dto.TrackApplied,
             HasDeleteCommand = dto.HasDeleteCommand,
             IsScenarioScripted = dto.IsScenarioScripted,
+            FacilityHint = dto.FacilityHint,
             TransmissionId = dto.TransmissionId,
             IsPassed = dto.IsPassed,
             IsNavigationFollowUp = dto.IsNavigationFollowUp,
@@ -1102,6 +1113,14 @@ public sealed class DeferredDispatch
     public bool IsScenarioScripted { get; init; }
 
     /// <summary>
+    /// The resolved facility hint of the dispatch that created this deferral (<see cref="Commands.DispatchContext.FacilityHint"/>:
+    /// the issuing position's facility, else the student position's). Propagated into the re-dispatch context when the
+    /// deferral fires, so a deferred <c>CT</c> resolves a callsign in the issuing facility. Defaults null, so an older
+    /// snapshot and a preset/scripted deferral fall back to the student position's facility.
+    /// </summary>
+    public string? FacilityHint { get; init; }
+
+    /// <summary>
     /// A reaction delay's pilot answers to the REPORT REACHING / LEAVING requests in its transmission's first block, one per
     /// report (by trigger and altitude), decided when the transmission was issued and read back, and obeyed when the delay
     /// fires (<see cref="Commands.DispatchContext.ReportPledges"/>); empty for any other deferral. Snapshot-serialized.
@@ -1152,6 +1171,7 @@ public sealed class DeferredDispatch
             SourceText = SourceText,
             IsReactionDelay = IsReactionDelay,
             IsScenarioScripted = IsScenarioScripted,
+            FacilityHint = FacilityHint,
             ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
             OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
             ActingAs = ActingAs?.ToSnapshot(),
@@ -1204,6 +1224,7 @@ public sealed class DeferredDispatch
             {
                 SourceText = dto.SourceText,
                 IsScenarioScripted = dto.IsScenarioScripted,
+                FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
             };
         }
@@ -1214,6 +1235,7 @@ public sealed class DeferredDispatch
             {
                 SourceText = dto.SourceText,
                 IsScenarioScripted = dto.IsScenarioScripted,
+                FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
             };
         }
@@ -1223,6 +1245,7 @@ public sealed class DeferredDispatch
             SourceText = dto.SourceText,
             IsReactionDelay = dto.IsReactionDelay,
             IsScenarioScripted = dto.IsScenarioScripted,
+            FacilityHint = dto.FacilityHint,
             ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
             ActingAs = actingAs,

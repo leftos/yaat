@@ -60,6 +60,19 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         return Assert.Single(aircraft.DeferredDispatches);
     }
 
+    /// <summary><see cref="DispatchAndTakeDeferral"/> with the dispatch context's resolved facility hint set.</summary>
+    private static DeferredDispatch DispatchAndTakeDeferralWithHint(string command, AircraftState aircraft, string facilityHint)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(command);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+
+        DispatchContext ctx = TestDispatch.Context(Random.Shared) with { FacilityHint = facilityHint };
+        CommandResult result = CommandDispatcher.DispatchCompound(parsed.Value!, aircraft, ctx);
+        Assert.True(result.Success, result.Message);
+
+        return Assert.Single(aircraft.DeferredDispatches);
+    }
+
     [Fact]
     public void RestoredWaitDeferral_KeepsTheStrippedPayload_SoItDoesNotRestartItsCountdown()
     {
@@ -378,5 +391,78 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         Assert.Equal(owner.FacilityId, restored.ActingAs.FacilityId);
         Assert.Equal(owner.Subset, restored.ActingAs.Subset);
         Assert.Equal(owner.SectorId, restored.ActingAs.SectorId);
+    }
+
+    /// <summary>
+    /// The facility hint a deferral was created under rides its snapshot on every gate kind, and a deferral with none writes no key.
+    /// </summary>
+    [Fact]
+    public void FacilityHint_RoundTripsOnWaitWaitdAndGiveWay()
+    {
+        DeferredDispatch wait = DispatchAndTakeDeferralWithHint("WAIT 120 FH 090", MakeAirborneAircraft(), "O90");
+        DeferredDispatch waitd = DispatchAndTakeDeferralWithHint("WAITD 5 FH 090", MakeAirborneAircraft(), "O90");
+
+        // Built directly, as in RestoredGiveWayDeferral_KeepsTheStrippedPayload_SoItDoesNotReenterTheGate: the give-way
+        // admission rules are not what this is about.
+        const string GiveWayText = "BEHIND KLM605 TAXI A B";
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(GiveWayText);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        var payload = new CompoundCommand([new ParsedBlock(null, parsed.Value!.Blocks[0].Commands)]) { SourceText = GiveWayText };
+        var giveWay = new DeferredDispatch(payload, "KLM605") { SourceText = GiveWayText, FacilityHint = "O90" };
+
+        foreach (DeferredDispatch deferral in new[] { wait, waitd, giveWay })
+        {
+            Assert.Equal("O90", deferral.FacilityHint);
+            var restored = DeferredDispatch.FromSnapshot(deferral.ToSnapshot(), null, FixResolutionContext.None);
+            Assert.NotNull(restored);
+            Assert.Equal("O90", restored.FacilityHint);
+        }
+
+        DeferredDispatch bare = DispatchAndTakeDeferral("WAIT 120 FH 090", MakeAirborneAircraft());
+        Assert.Null(bare.FacilityHint);
+        Assert.DoesNotContain("FacilityHint", System.Text.Json.JsonSerializer.Serialize(bare.ToSnapshot()), StringComparison.Ordinal);
+    }
+
+    /// <summary>A non-null facility hint survives the snapshot JSON the engine writes, not only the in-memory DTO.</summary>
+    [Fact]
+    public void FacilityHint_SurvivesASnapshotJsonRoundTrip()
+    {
+        DeferredDispatch wait = DispatchAndTakeDeferralWithHint("WAIT 120 FH 090", MakeAirborneAircraft(), "O90");
+
+        string json = System.Text.Json.JsonSerializer.Serialize(wait.ToSnapshot(), RecordingJsonOptions.Default);
+        DeferredDispatchDto? dto = System.Text.Json.JsonSerializer.Deserialize<DeferredDispatchDto>(json, RecordingJsonOptions.Default);
+        Assert.NotNull(dto);
+        var restored = DeferredDispatch.FromSnapshot(dto, null, FixResolutionContext.None);
+
+        Assert.NotNull(restored);
+        Assert.Equal("O90", restored.FacilityHint);
+    }
+
+    /// <summary>
+    /// A snapshot written before the hint existed has no <c>FacilityHint</c> key, so the deferral restores with none and fires
+    /// under the student position's facility as before.
+    /// </summary>
+    [Fact]
+    public void DeferredDispatchDto_WithoutFacilityHint_ReadsAsNull()
+    {
+        const string OldSnapshotJson = """
+            {
+              "RemainingSeconds": 120,
+              "RemainingDistanceNm": 0,
+              "IsDistanceBased": false,
+              "SourceText": "WAIT 120 FH 090",
+              "IsReactionDelay": false,
+              "IsScenarioScripted": false
+            }
+            """;
+
+        DeferredDispatchDto dto = Assert.IsType<DeferredDispatchDto>(
+            System.Text.Json.JsonSerializer.Deserialize<DeferredDispatchDto>(OldSnapshotJson, RecordingJsonOptions.Default)
+        );
+
+        var restored = DeferredDispatch.FromSnapshot(dto, null, FixResolutionContext.None);
+
+        Assert.NotNull(restored);
+        Assert.Null(restored.FacilityHint);
     }
 }
