@@ -162,6 +162,14 @@ ArrivalPairTracker.cs          # Internal: one pair's running minima and order; 
 ArrivalClassification.cs       # Internal: the wake labels (CWT category, heavy or B757) the report puts on an aircraft type
 ArrivalSpawnCatalog.cs         # The scenario's authored aircraft by callsign: labels each arrival with how it spawned (starting-condition kind, spawn delay)
 FinalCourseFrame.cs            # Internal: a runway's final-approach frame (threshold, landing heading; distance and cross-track) and RunwayRelation (centerline separation, threshold offset of a parallel pair)
+SoakTier.cs                    # SoakTier (HardFailure / Progress / Advisory): a finding's tier, which fixes its severity; only HardFailure skips the grace period
+SoakFinding.cs                 # One finding per condition (times, duration, peak, aircraft, occurrences); ToJsonLine writes the versioned findings.jsonl line
+ISoakDetector.cs               # Detector contract: Observe each SoakTickContext, Finish at the end; detectors report into a FindingAggregator
+SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException)
+SoakCondition.cs               # SoakConditionOpen / SoakConditionUpdate, keyed by (detector id, subject key)
+FindingAggregator.cs           # Dedups conditions into findings: grace period (GraceSeconds), per-detector and per-aircraft caps, synthesized "suppressed N further findings" entries
+Detectors/TickExceptionDetector.cs # tick-exception: one HardFailure finding carrying the stack of a caught tick exception
+Detectors/AiRejectionDetector.cs # ai-rejection: AI anomaly ledger to Progress findings; rejected commands dedup by (position, verb, reason template); StuckAircraft is ignored
 
 # Testing/
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own

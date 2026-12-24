@@ -1756,6 +1756,12 @@ A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.met
 **YAAT-only kind**:
 A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. An ATCTrainer-compatible export drops them.
 
+## Soak testing
+
+**Finding**:
+One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
+_Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
+
 ## Flight strips
 
 **Auto-sorted rack**:

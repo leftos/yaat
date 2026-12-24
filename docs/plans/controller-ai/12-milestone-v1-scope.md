@@ -120,7 +120,7 @@ under AI control.
 — one entry per pathology, and a fast path from the entry to the moment it happened.
 **Requirements:** SOAK-01 … SOAK-06. **Design:** [`08-detectors-and-findings.md`](./08-detectors-and-findings.md).
 
-1. A run that hits a tick exception records it as a Tier A finding and keeps going, rather than dying silently or taking the run down with it.
+1. A run that hits a tick exception records it as a Tier A finding and ends the episode, rather than dying silently or taking the run down with it.
 2. Stuck-aircraft detection stays quiet on correct hold-short, parked and pattern states, and fires on genuinely stalled ones.
 3. AI command rejections appear with their classified reason, and correct safety refusals do not show up as findings at all.
 4. One underlying pathology yields one finding — repeated symptoms attach to it as occurrences instead of arriving as forty peers.
