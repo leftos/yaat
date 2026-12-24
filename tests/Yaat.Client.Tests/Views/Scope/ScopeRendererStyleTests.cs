@@ -422,10 +422,36 @@ public class ScopeRendererStyleTests
         Assert.All(p, q => Assert.InRange(q.Y, field.Rect.Top, field.Rect.Bottom));
     }
 
-    [Fact]
-    public void HsfIndicator_DrawsInItsCellInTheBlockColour()
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.1)]
+    [InlineData(0.2)]
+    [InlineData(0.3)]
+    [InlineData(0.4)]
+    [InlineData(0.5)]
+    [InlineData(0.6)]
+    [InlineData(0.7)]
+    [InlineData(0.8)]
+    [InlineData(0.9)]
+    public void HsfIndicator_DrawsInItsCellInTheBlockColour(double offset)
     {
         using var pin = MapBlinkPin.Phase(true);
+        ScopeFrame frame = Shifted(HsfFrame(), (float)offset);
+        FieldRect indicator = FieldOf(frame, ScopeFieldSlot.HsfIndicator);
+
+        using SKBitmap drawn = Render(frame);
+        using SKBitmap plain = Render(WithoutStyle(frame));
+
+        SKRectI cell = PixelsOf(indicator);
+        Assert.Equal(TrackPresenter.EramArrowCell, indicator.Text);
+        // Compare the two renders, never the cell alone: the ground speed's last glyph can put ink in the cell's first pixel column.
+        Assert.True(AnyAdded(drawn, plain, cell), "the style drew nothing in the HSF indicator cell");
+        var slack = new SKRectI(cell.Left - 1, cell.Top - 1, cell.Right + 1, cell.Bottom + 1);
+        Assert.False(AnyChangedOutside(drawn, plain, slack, band: 4), "the style drew outside the HSF indicator cell");
+    }
+
+    private static ScopeFrame HsfFrame()
+    {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         ac.EramAssignedHeading = "270";
         using SKFont font = PlatformHelper.MonospaceFontBold(FontSize);
@@ -451,15 +477,14 @@ public class ScopeRendererStyleTests
             RdbOffset: ScopeRdbOffset.D180,
             StarsConflicts: []
         );
-        var frame = ScopeFrame.Build(input);
-        FieldRect indicator = FieldOf(frame, ScopeFieldSlot.HsfIndicator);
+        return ScopeFrame.Build(input);
+    }
 
-        using SKBitmap drawn = Render(frame);
-        using SKBitmap plain = Render(WithoutStyle(frame));
-
-        Assert.Equal(TrackPresenter.EramArrowCell, indicator.Text);
-        Assert.True(AnyLit(drawn, PixelsOf(indicator)), "nothing drawn in the HSF indicator cell");
-        Assert.False(AnyLit(plain, PixelsOf(indicator)), "the indicator cell is not blank without the style");
+    private static ScopeFrame Shifted(ScopeFrame frame, float dx)
+    {
+        ScopeTrack track = Assert.Single(frame.Tracks);
+        ScopeBlockLayout block = track.Block with { Fields = [.. track.Block.Fields.Select(f => f.Offset(dx, 0))] };
+        return frame with { Tracks = [track with { Block = block }] };
     }
 
     // A point east and north of the viewport's centre, in NM; the default viewport draws about 83 px a NM.
@@ -703,14 +728,32 @@ public class ScopeRendererStyleTests
 
     private static bool LensTint(SKColor c) => (c.Red > 20) && (c.Blue > 20);
 
-    private static bool AnyLit(SKBitmap bitmap, SKRectI area)
+    // A pixel inside the cell that differs between the renders and is lit in the block colour: R == G, B == 0, brightness > 0.
+    private static bool AnyAdded(SKBitmap drawn, SKBitmap plain, SKRectI cell)
     {
-        for (int y = area.Top; y < area.Bottom; y++)
+        for (int y = cell.Top; y < cell.Bottom; y++)
         {
-            for (int x = area.Left; x < area.Right; x++)
+            for (int x = cell.Left; x < cell.Right; x++)
             {
-                SKColor c = bitmap.GetPixel(x, y);
-                if ((Brightness(c) > 0) && (c.Red == c.Green) && (c.Blue == 0))
+                SKColor c = drawn.GetPixel(x, y);
+                if ((c != plain.GetPixel(x, y)) && (Brightness(c) > 0) && (c.Red == c.Green) && (c.Blue == 0))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // A pixel that differs between the renders outside slack, but within band pixels of it.
+    private static bool AnyChangedOutside(SKBitmap drawn, SKBitmap plain, SKRectI slack, int band)
+    {
+        var region = new SKRectI(slack.Left - band, slack.Top - band, slack.Right + band, slack.Bottom + band);
+        for (int y = region.Top; y < region.Bottom; y++)
+        {
+            for (int x = region.Left; x < region.Right; x++)
+            {
+                if ((!slack.Contains(x, y)) && (drawn.GetPixel(x, y) != plain.GetPixel(x, y)))
                 {
                     return true;
                 }
