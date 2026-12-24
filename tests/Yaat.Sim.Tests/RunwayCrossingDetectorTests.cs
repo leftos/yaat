@@ -1326,7 +1326,12 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
 
             List<(GroundNode From, GroundNode To)> path = PathInFromBar(bar, rect);
             List<(LatLon From, LatLon To)> beyondS = StepsBeyondS(path, rect, baseFt);
-            foreach ((string otherName, RunwayRectangle other) in runways.Where(entry => !entry.Rect.CombinedId.Equals(rect.CombinedId)))
+            // A runway-edge bar is painted on the runway it holds on (EdgeOfRunway), so it is judged against every third runway only.
+            foreach (
+                (string otherName, RunwayRectangle other) in runways.Where(entry =>
+                    !entry.Rect.CombinedId.Equals(rect.CombinedId) && !entry.Rect.CombinedId.Equals(bar.EdgeOfRunway)
+                )
+            )
             {
                 bool barTouches = RunwayCrossingDetector.TouchesHoldingArea(bar.Position, other);
                 if (barTouches || beyondS.Any(step => RunwayCrossingDetector.SegmentTouchesHoldingArea(step.From, step.To, other)))

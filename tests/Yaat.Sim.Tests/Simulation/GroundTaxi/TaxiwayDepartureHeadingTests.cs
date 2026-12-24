@@ -27,7 +27,11 @@ public class TaxiwayDepartureHeadingTests(ITestOutputHelper output)
         AirportGroundLayout layout =
             new TestAirportGroundData().GetLayout(airportId) ?? throw new InvalidOperationException($"no {airportId} layout");
         List<string> toward = [];
-        foreach (GroundNode bar in layout.Nodes.Values.Where(n => (n.Type == GroundNodeType.RunwayHoldShort) && (n.RunwayId is not null)))
+        foreach (
+            GroundNode bar in layout.Nodes.Values.Where(n =>
+                (n.Type == GroundNodeType.RunwayHoldShort) && (n.RunwayId is not null) && (n.EdgeOfRunway is null)
+            )
+        )
         {
             if (RunwayOccupancy.AirportRunways(airportId).FirstOrDefault(r => r.Id.Overlaps(bar.RunwayId!.Value)) is not { } runway)
             {

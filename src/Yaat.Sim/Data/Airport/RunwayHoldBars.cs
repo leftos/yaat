@@ -299,6 +299,17 @@ public static class RunwayHoldBars
         return Math.Min(CentrelineFt(runway, bar.Position), Math.Min(CentrelineFt(runway, left), CentrelineFt(runway, right)));
     }
 
+    /// <summary>The holding position marking painted at <paramref name="bar"/>: its taxiway axis toward the runway and its half length.</summary>
+    /// <param name="layout">The airport's ground layout.</param>
+    /// <param name="runway">The runway the bar protects.</param>
+    /// <param name="bar">The bar node.</param>
+    /// <returns>The axis toward the runway (deg true) and half the painted length (ft).</returns>
+    internal static (double TowardRunwayDeg, double HalfWidthFt) MarkingGeometry(AirportGroundLayout layout, RunwayInfo runway, GroundNode bar)
+    {
+        BarMarking marking = MarkingAt(layout, runway, bar);
+        return (marking.TowardRunwayDeg, marking.HalfWidthFt);
+    }
+
     private static BarMarking MarkingAt(AirportGroundLayout layout, RunwayInfo runway, GroundNode bar) =>
         SidesOf(layout, runway).Markings.GetOrAdd(bar.Id, static (_, args) => MarkingOf(args.layout, args.runway, args.bar), (layout, runway, bar));
 
@@ -312,9 +323,35 @@ public static class RunwayHoldBars
         double besideFt = (groundRunway?.HoldShortStandoffFt ?? groundRunway?.HoldShortDistanceFt) is { } standoffFt
             ? Math.Min(standoffFt, barFt)
             : barFt;
-        double towardRunwayDeg = new TrueHeading(TaxiwayAxisBearingDeg(runway, bar) + 180.0).Degrees;
-        double halfWidthFt = HoldShortStandoff.TaxiwayWidthProxyFt(runway.WidthFt) / 2.0;
+        (double towardRunwayDeg, double halfWidthFt) =
+            (HeldRunwayOf(layout, bar) is { } held)
+                ? (HeldRunwayTowardDeg(runway, bar, held), held.WidthFt / 2.0)
+                : (new TrueHeading(TaxiwayAxisBearingDeg(runway, bar) + 180.0).Degrees, HoldShortStandoff.TaxiwayWidthProxyFt(runway.WidthFt) / 2.0);
         return new BarMarking(towardRunwayDeg, halfWidthFt, besideFt, StubCutOf(bar, towardRunwayDeg, halfWidthFt), beyondAnEnd);
+    }
+
+    /// <summary>The runway a runway-edge bar is painted on (<see cref="GroundNode.EdgeOfRunway"/>), or null for any other bar.</summary>
+    /// <param name="layout">The airport's ground layout.</param>
+    /// <param name="bar">The bar node.</param>
+    /// <returns>The held-on runway, or null.</returns>
+    private static GroundRunway? HeldRunwayOf(AirportGroundLayout layout, GroundNode bar) =>
+        (bar.EdgeOfRunway is { } held) ? layout.Runways.FirstOrDefault(candidate => candidate.Id.Equals(held)) : null;
+
+    /// <summary>
+    /// The axis at a runway-edge bar pointing toward the runway it protects: along the held-on runway's centreline, so the
+    /// painted bar is square to that centreline.
+    /// </summary>
+    /// <param name="runway">The runway the bar protects.</param>
+    /// <param name="bar">The bar node.</param>
+    /// <param name="held">The runway the bar is painted on.</param>
+    /// <returns>The bearing (deg true).</returns>
+    private static double HeldRunwayTowardDeg(RunwayInfo runway, GroundNode bar, GroundRunway held)
+    {
+        (double Lat, double Lon) first = held.Coordinates[0];
+        (double Lat, double Lon) last = held.Coordinates[^1];
+        double bearingDeg = GeoMath.BearingTo(first.Lat, first.Lon, last.Lat, last.Lon);
+        LatLon ahead = GeoMath.ProjectPoint(bar.Position, new TrueHeading(bearingDeg), 10.0 / GeoMath.FeetPerNm);
+        return (CentrelineFt(runway, ahead) < CentrelineFt(runway, bar.Position)) ? bearingDeg : new TrueHeading(bearingDeg + 180.0).Degrees;
     }
 
     /// <summary>

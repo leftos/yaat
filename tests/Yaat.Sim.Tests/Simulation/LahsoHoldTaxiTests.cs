@@ -663,8 +663,8 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <c>TAXI E HS 1L</c> from the LAHSO hold: the explicit hold short re-arms the route's 1L crossing bar, which the route
-    /// readback stops at, so the readback already says the hold the aircraft stays in, and 1L is named once.
+    /// <c>TAXI E HS 1L</c> from the LAHSO hold: the explicit hold short of 1L binds the 1L bar on 28R before E, and the route
+    /// readback still names E; 1L is named once.
     /// </summary>
     [Fact]
     public void TaxiEHs1L_FromTheLahsoHold_ReadsOneHoldShortOf1L()
@@ -746,5 +746,75 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
         (string Taxiway, double AlongFt) behind = candidates.Where(c => c.AlongFt < heldFt).MaxBy(c => c.AlongFt);
         Assert.NotNull(behind.Taxiway);
         return behind.Taxiway;
+    }
+
+    [Fact]
+    public void CrossThenTaxi_RouteCarriesTheReleasedCrossingOfTheBarOn28R()
+    {
+        HeldRun? run = StageHeld(null);
+        if (run is null)
+        {
+            return;
+        }
+
+        Assert.True(Send(run, "CROSS 1L").Success);
+        CommandResult taxi = Send(run, "TAXI E");
+        Assert.True(taxi.Success, $"TAXI E refused: {taxi.Message}");
+        TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
+        var onTheRunway = route
+            .HoldShortPoints.Where(h =>
+                run.Layout.Nodes.TryGetValue(h.NodeId, out GroundNode? node)
+                && (node.EdgeOfRunway is { } paintedOn)
+                && paintedOn.Overlaps(RunwayIdentifier.Parse("28R"))
+                && HoldShortAnnotator.TargetMatches(h.TargetName, "1L")
+            )
+            .ToList();
+        output.WriteLine($"1L bars on 28R: {string.Join(", ", onTheRunway.Select(h => $"#{h.NodeId} cleared={h.IsCleared}"))}");
+
+        Assert.NotEmpty(onTheRunway);
+        Assert.All(onTheRunway, h => Assert.True(h.IsCleared, $"the 1L bar on 28R (#{h.NodeId}) the CROSS released is not cleared"));
+    }
+
+    /// <summary>
+    /// <c>CROSS 1L</c> releases the LAHSO hold, then <c>TAXI E HS 1L</c>: a hold short given after the crossing clearance governs,
+    /// so the route's hold short of 1L at the 1L bar on 28R stays armed and the aircraft holds there, short of 1L.
+    /// </summary>
+    [Fact]
+    public void CrossThenTaxiHs1L_HoldsAtThe1LBar()
+    {
+        HeldRun? run = StageHeld(null);
+        if (run is null)
+        {
+            return;
+        }
+
+        Assert.True(Send(run, "CROSS 1L").Success);
+        CommandResult taxi = Send(run, $"TAXI {TaxiwayPastHold} HS 1L");
+        Assert.True(taxi.Success, $"TAXI {TaxiwayPastHold} HS 1L refused: {taxi.Message}");
+        TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
+        HoldShortPoint bar = Assert.Single(
+            route
+                .HoldShortPoints.Where(h =>
+                    !h.IsCleared
+                    && run.Layout.Nodes.TryGetValue(h.NodeId, out GroundNode? node)
+                    && (node.EdgeOfRunway is { } paintedOn)
+                    && paintedOn.Overlaps(RunwayIdentifier.Parse("28R"))
+                    && HoldShortAnnotator.TargetMatches(h.TargetName, "1L")
+                )
+                .DistinctBy(h => h.NodeId)
+        );
+
+        double startSide = SideOfHeldRunway(run, run.Aircraft.Position);
+        for (int t = 0; t < 90; t++)
+        {
+            run.Engine.TickOneSecond();
+        }
+
+        Phase? current = run.Aircraft.Phases!.CurrentPhase;
+        double endSide = SideOfHeldRunway(run, run.Aircraft.Position);
+        output.WriteLine($"after 90 s: phase={current?.Name ?? "none"} side {startSide:F4} -> {endSide:F4}");
+        HoldingShortPhase hold = Assert.IsType<HoldingShortPhase>(current);
+        Assert.Equal(bar.NodeId, hold.HoldShort.NodeId);
+        Assert.True((startSide * endSide) > 0, "the aircraft crossed 1L");
     }
 }

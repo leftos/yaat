@@ -1932,6 +1932,14 @@ public sealed class GroundRenderer : IDisposable
                 ComputeHoldShortAngle(holdShortAngles, vp, layout, edge, edge.FromNodeId);
                 ComputeHoldShortAngle(holdShortAngles, vp, layout, edge, edge.ToNodeId);
             }
+
+            // A runway-edge bar has no taxiway edge, only the centreline of the runway it is painted on: its bar lies across
+            // that runway. Every bar with a taxiway edge already has its angle, so only those bars take one here.
+            foreach (GroundEdgeDto edge in layout.Edges.Where(e => e.IsRunway))
+            {
+                StoreHoldShortAngle(holdShortAngles, vp, layout, edge, edge.FromNodeId);
+                StoreHoldShortAngle(holdShortAngles, vp, layout, edge, edge.ToNodeId);
+            }
         }
 
         // Pre-build node→connected taxiway names for hover tooltips
@@ -2225,6 +2233,20 @@ public sealed class GroundRenderer : IDisposable
 
         // Only use non-runway edges so the bar is perpendicular to the taxiway, not the runway
         if (edge.IsRunway)
+        {
+            return;
+        }
+
+        StoreHoldShortAngle(angles, vp, layout, edge, nodeId);
+    }
+
+    /// <summary>
+    /// Stores the screen-space angle (radians) of <paramref name="edge"/> at the hold-short node <paramref name="nodeId"/>,
+    /// unless the node already has one or is not a hold short.
+    /// </summary>
+    private static void StoreHoldShortAngle(Dictionary<int, float> angles, MapViewport vp, GroundLayoutDto layout, GroundEdgeDto edge, int nodeId)
+    {
+        if (angles.ContainsKey(nodeId))
         {
             return;
         }

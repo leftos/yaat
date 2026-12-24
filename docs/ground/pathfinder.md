@@ -213,7 +213,11 @@ All costs are nm-equivalent so the A* heuristic (straight-line distance) stays a
 
 **Uncleared along-runway travel is a hard constraint, not just a cost.**
 
-Beyond the ×10 multiplier, `SearchContext` compiles `AllowedCenterlineNames` — runways named as path waypoints plus any runway whose centerline passes through the start node (post-landing / lined-up starts) — and every search caps consecutive centerline pavement on any *other* runway at `MaxUnclearedCenterlineRunNm` (0.15 nm — enough to CROSS a runway whose crossing is stitched through centerline nodes, e.g. MIA taxiway S over 12/30, never enough to back-taxi one).
+Beyond the ×10 multiplier, `SearchContext` compiles `AllowedCenterlineNames` — runways named as path waypoints plus the runway whose centerline passes through the start node (post-landing / lined-up starts; at a runway crossing node, only the one lying nearest the aircraft's heading, `StartRunwayCenterlines`).
+
+Every search caps consecutive centerline pavement on any *other* runway at `MaxUnclearedCenterlineRunNm` (0.15 nm — enough to CROSS a runway whose crossing is stitched through centerline nodes, e.g. MIA taxiway S over 12/30, never enough to back-taxi one).
+
+The run is summed along one runway, through its crossing nodes and runway-edge bars, in the bridge search too (`UnclearedRunAfterNm`). A turn from one runway's centreline onto another the clearance does not name is forbidden however short (`IsTurnOntoUnclearedRunway`).
 
 `AutoRouter.Run` additionally validates the finished path against `HasSameSideCenterlineRun` — a run that enters and exits on the *same side* of the runway is an along-travel shortcut between two exits, not a crossing (OAK: onto 10L at G, off at the adjacent E exit) — and re-runs with that run's centerline moves banned rather than judging it per-expansion (which would poison the `(node, bearing-bucket, taxiway)` closed set with path-dependent dead ends).
 

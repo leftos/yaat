@@ -557,11 +557,16 @@ public static class TaxiPathfinder
             CurrentSegmentIndex = 0,
         };
 
+    /// <summary>
+    /// Whether node <paramref name="nodeId"/> is a bar of <paramref name="runwayId"/> a runway route can end at: never a
+    /// runway-edge bar, which a runway route names no runway to use, so it never shadows the full-length bar.
+    /// </summary>
     private static bool IsRunwayBar(AirportGroundLayout layout, int nodeId, string runwayId) =>
         (layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
         && (node.Type == GroundNodeType.RunwayHoldShort)
         && (node.RunwayId is { } nodeRunwayId)
-        && (nodeRunwayId.Contains(runwayId));
+        && (nodeRunwayId.Contains(runwayId))
+        && AirportGroundLayout.IsUsableEdgeBar(node, []);
 
     private static bool EndsAtDestinationRunwayHoldShort(TaxiRoute route, AirportGroundLayout layout, string runwayId)
     {
@@ -571,10 +576,7 @@ public static class TaxiPathfinder
         }
 
         int finalNodeId = route.Segments[^1].ToNodeId;
-        return (layout.Nodes.TryGetValue(finalNodeId, out GroundNode? node))
-            && (node.Type == GroundNodeType.RunwayHoldShort)
-            && (node.RunwayId is { } nodeRunwayId)
-            && (nodeRunwayId.Contains(runwayId))
+        return IsRunwayBar(layout, finalNodeId, runwayId)
             && (route.HoldShortPoints.Any(hs => (hs.NodeId == finalNodeId) && (hs.Reason == HoldShortReason.DestinationRunway)));
     }
 

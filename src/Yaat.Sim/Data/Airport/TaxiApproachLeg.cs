@@ -134,7 +134,7 @@ public static class TaxiApproachLeg
 
         LatLon position = pose.Position;
         IGroundEdge? occupied = OccupiedTaxiEdgeLeadingTo(layout, position, from);
-        if (HoldingPositionRefusal(pose, route, from, occupied, distFt) is { } atHoldingPosition)
+        if (HoldingPositionRefusal(pose, route, from, EdgeLeadingToBar(layout, pose, from, occupied), distFt) is { } atHoldingPosition)
         {
             return atHoldingPosition;
         }
@@ -164,7 +164,8 @@ public static class TaxiApproachLeg
     /// <summary>
     /// The refusal for a start node that is a holding position the aircraft is waiting at or already over, or null. A
     /// taxiway hold-short on the node always refuses. A runway bar on the node refuses unless the aircraft is on
-    /// <paramref name="occupied"/>, the straight taxi edge or taxi fillet arc leading to it, behind the node along the route's
+    /// <paramref name="occupied"/>, the straight taxi edge or taxi fillet arc leading to it, or the runway centreline edge leading to a
+    /// runway-edge bar ahead on the runway it stands on (<see cref="EdgeLeadingToBar"/>), behind the node along the route's
     /// first leg's departure bearing, and behind its painted stop along that edge or arc: its centre more than half its length
     /// plus <see cref="Phases.Ground.GroundNavigator.SetBackStopMarginFt"/> behind the node along it
     /// (<see cref="BehindBarAlongEdgeFt"/>), where the leg ends at the bar and the bar's stop is set back half a fuselage. The
@@ -197,6 +198,33 @@ public static class TaxiApproachLeg
 
         return $"the route starts at a runway holding position {distFt:F0} ft away, {alongFt:F0} ft along the first leg from it and "
             + $"{behindFt:F0} ft behind it along the edge or arc, not behind its {paintedStopFt:F0} ft painted stop";
+    }
+
+    /// <summary>
+    /// The edge a runway bar on <paramref name="from"/> is judged along (<see cref="HoldingPositionRefusal"/>): <paramref name="occupied"/>,
+    /// the taxi edge or fillet arc leading to it, else the runway centreline edge leading to a runway-edge bar ahead on the runway the
+    /// aircraft stands on (<see cref="OccupiedRunwayEdgeLeadingTo"/>).
+    /// </summary>
+    private static IGroundEdge? EdgeLeadingToBar(AirportGroundLayout layout, Pose pose, GroundNode from, IGroundEdge? occupied) =>
+        occupied ?? OccupiedRunwayEdgeLeadingTo(layout, pose, from);
+
+    /// <summary>
+    /// The runway centreline edge the aircraft stands on (<see cref="AirportGroundLayout.FindOccupiedRunwayCenterlineEdge"/>) when
+    /// <paramref name="from"/> is a runway-edge bar painted on that runway (<see cref="GroundNode.EdgeOfRunway"/>), is one end of that
+    /// edge, and lies within <see cref="MaxOffRouteBearingDeg"/> of the aircraft's heading: the route starts at the bar ahead on the
+    /// runway the aircraft stands on, and the leg rolls along the centreline to it. Null otherwise, and for a bar behind the aircraft.
+    /// </summary>
+    private static GroundEdge? OccupiedRunwayEdgeLeadingTo(AirportGroundLayout layout, Pose pose, GroundNode from)
+    {
+        if (from.EdgeOfRunway is not { } paintedOn)
+        {
+            return null;
+        }
+
+        GroundEdge? edge = layout.FindOccupiedRunwayCenterlineEdge(pose.Position, paintedOn.End1);
+        bool onPaintedRunway = (edge is not null) && EndsAt(edge, from) && (edge.MatchesRunway(paintedOn.End1) || edge.MatchesRunway(paintedOn.End2));
+        double offHeadingDeg = GeoMath.AbsBearingDifference(pose.Heading.Degrees, GeoMath.BearingTo(pose.Position, from.Position));
+        return (onPaintedRunway && (offHeadingDeg <= MaxOffRouteBearingDeg)) ? edge : null;
     }
 
     private static void LogBarBehind(int nodeId, double distFt, string taxiway, double behindFt, double stopFt) =>

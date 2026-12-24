@@ -583,7 +583,7 @@ public class FilletPinnedTangentTests
 
     [Theory]
     [InlineData("oak", "69196841DD96484943A523AF19C4733E2F87653B6420350A")]
-    [InlineData("sfo", "D03343A7F31BF919ECA693D2AA647690DC16FBF1A4DFE385")]
+    [InlineData("sfo", "E83673B37C6CEE8392234F53CA2D5E42A22EA393B451267F")]
     public void NoEntries_BuildTheBaseLayout(string shortId, string baseFingerprint)
     {
         AirportGroundLayout layout = LayoutCloner.DeepClone(Committed(shortId));

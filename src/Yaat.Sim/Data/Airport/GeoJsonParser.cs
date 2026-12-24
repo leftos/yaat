@@ -472,6 +472,11 @@ public static partial class GeoJsonParser
         // Step 8: Generate fillet arcs at intersections (the None generator leaves the layout as it is)
         FilletStatistics filletStats = fillets.Apply(layout, source.Inputs.CornerFillets);
 
+        // Step 8b: a node where two runway centrelines cross and the runway-edge bars short of each crossing runway; new
+        // nodes take ids after every existing node, so the bars are in place for Step 9's marking
+        RunwayEdgeHoldBuilder.Apply(layout);
+        layout.RebuildAdjacencyLists();
+
         // Step 9: with every node in its final place, mark each runway bar as its runway's hold line or a short fallback bar
         RunwayCrossingDetector.MarkShortBars(layout, snappedBars.Select(snapped => snapped.Bar.Id).ToHashSet());
 

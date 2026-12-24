@@ -1059,6 +1059,12 @@ public static class PhraseologyVerbalizer
         /// not said again and the next leg leads the route ("taxi via L"). Null when the readback approves no back-taxi.
         /// </summary>
         public string? BackTaxiRunway { get; init; }
+
+        /// <summary>
+        /// The runway the aircraft stands on, whose leading roll the readback leaves out when the clearance does not name it
+        /// (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>). Null off every runway.
+        /// </summary>
+        public string? StandingRunway { get; init; }
     }
 
     /// <summary>
@@ -1095,8 +1101,11 @@ public static class PhraseologyVerbalizer
     /// legs (consecutive duplicates collapsed, as <see cref="TaxiRouteFormatter.TaxiwayLegs"/> does), every cleared runway
     /// hold short as a crossing (implicit, auto-crossed or by a <c>CROSS</c>), and stops at the first hold short that is not
     /// cleared: nothing past it is read (7110.65 3-7-2.b: route, crossings, then the hold short). A bar of
-    /// <see cref="TaxiRouteReadbackInputs.UnclearedBars"/> ends the walk the same way but is not read as a hold short. The
-    /// destination runway's own bar stops nothing here: the runway assignment says it.
+    /// <see cref="TaxiRouteReadbackInputs.UnclearedBars"/> ends the walk the same way but is not read as a hold short. When
+    /// that stop lies inside the leading runway leg the readback leaves unsaid, the taxiway legs and the runway crossings the
+    /// extended walk passes are read on to where the walk would stop next, so the clearance's taxiways are still named and its
+    /// crossings read; the hold short stays the first stop. The destination runway's own bar stops nothing here: the runway
+    /// assignment says it.
     /// </summary>
     public static TaxiRouteClauses RenderRouteToFirstStop(TaxiRouteReadbackInputs inputs, bool spoken) =>
         RenderRouteToFirstStop(inputs, null, false, spoken ? Spoken : Terminal);
@@ -1129,14 +1138,50 @@ public static class PhraseologyVerbalizer
         List<RunwayCrossing> crossings = StartNodeCrossings(inputs, start, released);
         int startCrossings = crossings.Count;
         (HoldShortPoint? stop, int lastSegment, bool endsAtUnclearedBar) = WalkFromStart(inputs, start, released, stopAtDestinationRunway, crossings);
+        int legsEnd = ReadbackLegsEnd(inputs, lastSegment, stop, stopAtDestinationRunway, crossings);
         return new TaxiRouteClauses(
-            RenderRouteLegs(inputs, lastSegment, fmt),
+            RenderRouteLegs(inputs, legsEnd, fmt),
             [.. crossings.Take(startCrossings).Select(c => c with { Runway = $"runway {fmt.Runway(c.Runway)}" })],
             [.. crossings.Skip(startCrossings).Select(c => c with { Runway = $"runway {fmt.Runway(c.Runway)}" })],
             stop is null ? null : RenderStopTarget(stop, inputs, fmt),
             endsAtUnclearedBar
         );
     }
+
+    /// <summary>
+    /// The last segment whose legs <see cref="RenderRouteLegs"/> reads for a walk that stopped at <paramref name="stop"/> on
+    /// <paramref name="lastSegment"/>: <paramref name="lastSegment"/> itself, or, when the stop lies inside the leading runway
+    /// leg the readback leaves unsaid (<see cref="OnlyUnsaidStandingRunwayLeadSaid"/>), where the walk from the segment after
+    /// the stop (or the stop's own segment when the stop is the held start bar, <see cref="AtHeldStartBar"/>) stops next, so
+    /// the readback still names the clearance's taxiways. That extended walk appends the cleared crossings it passes to
+    /// <paramref name="crossings"/>, after the first walk's.
+    /// </summary>
+    private static int ReadbackLegsEnd(
+        TaxiRouteReadbackInputs inputs,
+        int lastSegment,
+        HoldShortPoint? stop,
+        bool stopAtDestinationRunway,
+        List<RunwayCrossing> crossings
+    )
+    {
+        int secondStart = AtHeldStartBar(inputs, stop, lastSegment) ? lastSegment : lastSegment + 1;
+        if ((stop is null) || !OnlyUnsaidStandingRunwayLeadSaid(inputs, lastSegment) || (secondStart >= inputs.Route.Segments.Count))
+        {
+            return lastSegment;
+        }
+
+        return WalkToFirstStop(inputs, secondStart, stopAtDestinationRunway, crossings).LastSegment;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="stop"/> sits at <paramref name="lastSegment"/>'s start node rather than its end (the held start bar,
+    /// <see cref="HeldStartBar"/>, or the bar a free-space approach leg ends at): the extended walk then re-walks that segment.
+    /// </summary>
+    private static bool AtHeldStartBar(TaxiRouteReadbackInputs inputs, HoldShortPoint? stop, int lastSegment) =>
+        (stop is not null)
+        && (lastSegment >= 0)
+        && (lastSegment < inputs.Route.Segments.Count)
+        && (stop.NodeId == inputs.Route.Segments[lastSegment].FromNodeId);
 
     /// <summary>
     /// Whether the walk reads <paramref name="hs"/> as cleared: cleared and not one of
@@ -1173,7 +1218,7 @@ public static class PhraseologyVerbalizer
 
     /// <summary>
     /// The bar segment <paramref name="start"/> of <paramref name="route"/> leaves from when it ends the no-destination route
-    /// there (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>) or is the controller's explicit hold short of a runway, and
+    /// there (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>), is a runway crossing, or is the controller's explicit hold short of a runway, and
     /// <paramref name="readCleared"/> does not read it as cleared: the aircraft holds short at it, so a readback stops before
     /// anything past it. Null otherwise.
     /// </summary>
@@ -1185,7 +1230,9 @@ public static class PhraseologyVerbalizer
             );
 
     private static bool StopsAtStart(HoldShortPoint bar) =>
-        bar.EndsNoDestinationRoute || ((bar.Reason == HoldShortReason.ExplicitHoldShort) && HoldingShortPhase.ProtectsRunway(bar));
+        bar.EndsNoDestinationRoute
+        || (bar.Reason == HoldShortReason.RunwayCrossing)
+        || ((bar.Reason == HoldShortReason.ExplicitHoldShort) && HoldingShortPhase.ProtectsRunway(bar));
 
     /// <summary>
     /// <see cref="WalkToFirstStop"/>, stopping first at a held start bar (<see cref="HeldStartBar"/>), <paramref name="released"/>
@@ -1363,10 +1410,16 @@ public static class PhraseologyVerbalizer
         return taxi.DestinationRunway is { Length: > 0 } rwy ? $"runway {fmt.Runway(rwy)}, {body}" : body;
     }
 
-    /// <summary>The legs said up to and including segment <paramref name="lastSegment"/>, "via" leading a taxiway first.</summary>
-    private static string RenderRouteLegs(TaxiRouteReadbackInputs inputs, int lastSegment, CaptureFormatter fmt)
+    /// <summary>
+    /// The legs of <paramref name="legs"/> the readback says by <paramref name="lastSegment"/>, consecutive duplicates collapsed:
+    /// each said leg (<see cref="IsLegSaid"/>) that does not repeat the one before it.
+    /// </summary>
+    private static List<TaxiRouteFormatter.TaxiwayLeg> SaidLegs(
+        TaxiRouteReadbackInputs inputs,
+        List<TaxiRouteFormatter.TaxiwayLeg> legs,
+        int lastSegment
+    )
     {
-        List<TaxiRouteFormatter.TaxiwayLeg> legs = TaxiRouteFormatter.TaxiwayLegs(inputs.Route);
         var said = new List<TaxiRouteFormatter.TaxiwayLeg>();
         for (int k = 0; k < legs.Count; k++)
         {
@@ -1376,12 +1429,43 @@ public static class PhraseologyVerbalizer
             }
         }
 
-        // An approved back-taxi already names the runway of the route's leading leg ("back-taxi on runway 28R, taxi via L").
-        if (
-            (said is [{ IsRunway: true } lead, ..])
-            && (inputs.BackTaxiRunway is { } backTaxi)
-            && RunwayIdentifier.Parse(lead.Name).Contains(backTaxi)
-        )
+        return said;
+    }
+
+    /// <summary>
+    /// Whether the legs said up to <paramref name="lastSegment"/> are empty or only the route's leading runway leg, which the
+    /// readback leaves unsaid (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>), and that leg spans
+    /// <paramref name="lastSegment"/> (<see cref="LeadLegSpans"/>): the stop lies inside the roll along the runway the aircraft
+    /// stands on, which the clearance does not name.
+    /// </summary>
+    private static bool OnlyUnsaidStandingRunwayLeadSaid(TaxiRouteReadbackInputs inputs, int lastSegment)
+    {
+        List<TaxiRouteFormatter.TaxiwayLeg> legs = TaxiRouteFormatter.TaxiwayLegs(inputs.Route);
+        List<TaxiRouteFormatter.TaxiwayLeg> said = SaidLegs(inputs, legs, lastSegment);
+        return (legs.Count > 0)
+            && ((said.Count == 0) || ((said.Count == 1) && SameLeg(said[0], legs[0])))
+            && TaxiRouteFormatter.IsUnsaidStandingRunwayLead(legs, inputs.NamedRunways, inputs.StandingRunway)
+            && LeadLegSpans(legs, lastSegment, inputs.Route);
+    }
+
+    /// <summary>
+    /// Whether the leading leg of <paramref name="legs"/> spans <paramref name="segment"/> of <paramref name="route"/>: the
+    /// segment lies from the one ending at the leg's start node (one before its first segment) up to the segment before the next
+    /// leg's first segment, or the route's end when there is no next leg.
+    /// </summary>
+    private static bool LeadLegSpans(List<TaxiRouteFormatter.TaxiwayLeg> legs, int segment, TaxiRoute route)
+    {
+        int first = route.Segments.IndexOf(legs[0].Segment);
+        int next = (legs.Count > 1) ? route.Segments.IndexOf(legs[1].Segment) : route.Segments.Count;
+        return ((first - 1) <= segment) && (segment < next);
+    }
+
+    /// <summary>The legs said up to and including segment <paramref name="lastSegment"/>, "via" leading a taxiway first.</summary>
+    private static string RenderRouteLegs(TaxiRouteReadbackInputs inputs, int lastSegment, CaptureFormatter fmt)
+    {
+        List<TaxiRouteFormatter.TaxiwayLeg> legs = TaxiRouteFormatter.TaxiwayLegs(inputs.Route);
+        List<TaxiRouteFormatter.TaxiwayLeg> said = SaidLegs(inputs, legs, lastSegment);
+        if (IsLeadRunwayLegUnsaid(said, inputs))
         {
             said.RemoveAt(0);
         }
@@ -1389,12 +1473,26 @@ public static class PhraseologyVerbalizer
         var parts = new List<string>(said.Count);
         foreach (TaxiRouteFormatter.TaxiwayLeg leg in said)
         {
-            string part = leg.IsRunway ? fmt.RunwaySegment(RunwayEndNamed(leg.Name, inputs)) : fmt.TaxiTurn(leg.Name, TurnHintOf(inputs, leg.Name));
+            string part = leg.IsRunway
+                ? fmt.RunwaySegment(RunwayEndNamed(TaxiRouteFormatter.RunwayDesignators(leg.Name), inputs))
+                : fmt.TaxiTurn(leg.Name, TurnHintOf(inputs, leg.Name));
             parts.Add((parts.Count == 0) && !leg.IsRunway ? $"via {part}" : part);
         }
 
         return string.Join(fmt.TaxiSeparator, parts);
     }
+
+    /// <summary>
+    /// Whether the leading leg of <paramref name="said"/> is left unsaid: an approved back-taxi already names its runway ("back-taxi on
+    /// runway 28R, taxi via L"), or it rolls along the runway the aircraft stands on, which the clearance does not name
+    /// (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>: "taxi via E" from 28R).
+    /// </summary>
+    private static bool IsLeadRunwayLegUnsaid(List<TaxiRouteFormatter.TaxiwayLeg> said, TaxiRouteReadbackInputs inputs) =>
+        (
+            (said is [{ IsRunway: true } lead, ..])
+            && (inputs.BackTaxiRunway is { } backTaxi)
+            && RunwayIdentifier.Parse(TaxiRouteFormatter.RunwayDesignators(lead.Name)).Contains(backTaxi)
+        ) || TaxiRouteFormatter.IsUnsaidStandingRunwayLead(said, inputs.NamedRunways, inputs.StandingRunway);
 
     /// <summary>
     /// Whether leg <paramref name="k"/> of <paramref name="legs"/> is read: it starts by <paramref name="lastSegment"/>, the walk

@@ -602,6 +602,9 @@ An aircraft taking off, landing, rolling out, lined up on the pavement, or cross
 **Runway user (ASDE-X)**:
 The one rule every ASDE-X alert kind and every *Hold bar* reads (`AsdexRunwayUsers`, docs/crc-display-state.md): an aircraft tracking along the runway that is either an arrival inside 6,000 ft of the threshold along the extended centreline (within 1,000 ft laterally, below 1,500 ft above field), or over the footprint at its rolling speed or more (60 kt for an arrival, 50 kt for anything else), on the ground or below 200 ft above the runway. Lined-up and stopped aircraft are not users. Not the ground-conflict *Runway user* above.
 
+**Runway-edge holding position**:
+A holding position painted on one runway short of another that crosses it (`GroundNode.EdgeOfRunway` names the runway it is painted on, `RunwayId` the one it protects); a taxi along the first holds there.
+
 **Short bar**:
 A runway hold-short node nearer the centreline than the runway's holding distance, a dead-end fallback where the taxiway ends or merges before reaching it (`GroundNode.IsShortBar` true, set by `RunwayCrossingDetector.MarkShortBars`); the runway's hold line is the node at S or D (docs/ground/hold-short-placement.md). A route that passes the holding distance without a bar keeps the short bar.
 

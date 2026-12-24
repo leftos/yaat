@@ -2545,6 +2545,7 @@ public static class SegmentExpander
         var queue = new Queue<(int NodeId, int Depth)>();
         var cameFrom = new Dictionary<int, (int ParentId, IGroundEdge Edge)>();
         var candidates = new List<int>();
+        var unclearedRunNm = new Dictionary<int, double> { [startId] = 0.0 };
         queue.Enqueue((startId, 0));
 
         while (queue.Count > 0)
@@ -2555,10 +2556,14 @@ public static class SegmentExpander
                 continue;
             }
 
+            IGroundEdge? arrival = cameFrom.TryGetValue(nodeId, out (int ParentId, IGroundEdge Edge) arrivalStep) ? arrivalStep.Edge : null;
+            double arrivalRunNm = unclearedRunNm.GetValueOrDefault(nodeId);
             foreach (IGroundEdge edge in node.Edges)
             {
-                // The bridge may not hop over runway pavement the route isn't allowed on.
-                if (ctx.IsForbiddenCenterlineEdge(edge))
+                // The bridge may not run along runway pavement the route isn't allowed on for longer than a crossing, summed along
+                // that runway, nor turn onto it from another runway.
+                double runNm = ctx.UnclearedRunAfterNm(arrival, arrivalRunNm, edge);
+                if (IsForbiddenBridgeHop(ctx, arrival, edge, runNm))
                 {
                     continue;
                 }
@@ -2570,6 +2575,7 @@ public static class SegmentExpander
                 }
 
                 cameFrom[neighbor.Id] = (nodeId, edge);
+                unclearedRunNm[neighbor.Id] = runNm;
 
                 if (neighbor.Edges.Any(e => e.MatchesTaxiway(taxiwayName)))
                 {
@@ -2590,6 +2596,16 @@ public static class SegmentExpander
 
         return (candidates, cameFrom);
     }
+
+    /// <summary>
+    /// Whether the bridge search may not drive <paramref name="edge"/> out of the node it reached along <paramref name="arrival"/>
+    /// (none at the start): a run along an uncleared runway's centreline longer than a crossing, <paramref name="runNm"/> summed
+    /// along that runway from where the bridge entered it through its edge bars and crossing nodes
+    /// (<see cref="SearchContext.UnclearedRunAfterNm"/>), or a move onto an uncleared runway's centreline from another runway's
+    /// centreline (<see cref="SearchContext.IsTurnOntoUnclearedRunway"/>).
+    /// </summary>
+    private static bool IsForbiddenBridgeHop(SearchContext ctx, IGroundEdge? arrival, IGroundEdge edge, double runNm) =>
+        SearchContext.IsOverUnclearedRun(runNm) || ctx.IsTurnOntoUnclearedRunway(arrival, edge);
 
     /// <summary>
     /// Reconstruct the directed bridge edges and the resulting <see cref="PartialRoute"/> head for
@@ -4923,11 +4939,16 @@ public static class SegmentExpander
         return false;
     }
 
+    /// <summary>
+    /// Whether node <paramref name="nodeId"/> is a bar of <paramref name="runwayId"/> the route may use: a runway-edge bar only
+    /// when the route names the runway it is painted on (<see cref="AirportGroundLayout.IsUsableOnRoute"/>).
+    /// </summary>
     private static bool IsRunwayHoldShort(int nodeId, string runwayId, SearchContext ctx) =>
         ctx.Layout.Nodes.TryGetValue(nodeId, out GroundNode? node)
         && node.Type == GroundNodeType.RunwayHoldShort
         && node.RunwayId is { } rwy
-        && rwy.Contains(runwayId);
+        && rwy.Contains(runwayId)
+        && ctx.Layout.IsUsableOnRoute(node, ctx.WaypointSequence);
 
     private static (List<DirectionalEdge>? Edges, PathfindingFailure? Failure) TryVariantExtension(
         PartialRoute head,
@@ -4939,11 +4960,7 @@ public static class SegmentExpander
         // Check if we already reached a hold-short for the destination runway.
         if (ctx.Layout.Nodes.TryGetValue(head.HeadNodeId, out GroundNode? currentNode))
         {
-            if (
-                currentNode.Type == GroundNodeType.RunwayHoldShort
-                && currentNode.RunwayId is { } currentRwyId
-                && currentRwyId.Contains(destinationRunway)
-            )
+            if (IsRunwayHoldShort(currentNode.Id, destinationRunway, ctx))
             {
                 ctx.DiagnosticLog?.Invoke($"[variant] already at hold-short for {destinationRunway}");
                 return (null, null);

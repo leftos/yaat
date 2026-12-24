@@ -211,6 +211,25 @@ public static class TaxiRouteFormatter
         return string.IsNullOrEmpty(path) ? $"#{endNode}" : $"{path} #{endNode}";
     }
 
+    /// <summary>
+    /// Whether the leading leg of <paramref name="legs"/> rolls along <paramref name="standingRunway"/>, the runway the aircraft stands
+    /// on, which <paramref name="namedRunways"/> (the runways the clearance names; other tokens are ignored) does not name: the roll
+    /// to where the route turns off is no leg the clearance gave, so neither the controller's echo nor the readback says it ("taxi via
+    /// E" from 28R, not "on 28R E"). False when <paramref name="standingRunway"/> is null.
+    /// </summary>
+    internal static bool IsUnsaidStandingRunwayLead(
+        IReadOnlyList<TaxiwayLeg> legs,
+        IReadOnlyCollection<string> namedRunways,
+        string? standingRunway
+    ) =>
+        (standingRunway is not null)
+        && (legs is [{ IsRunway: true } lead, ..])
+        && lead.Segment.Edge.Edge.MatchesRunway(standingRunway)
+        && !namedRunways.Any(lead.Segment.Edge.Edge.MatchesRunway);
+
+    /// <summary>The runway designators of a runway centreline name without its "RWY" prefix (<c>"RWY10L/28R"</c> → <c>"10L/28R"</c>).</summary>
+    internal static string RunwayDesignators(string name) => IsRunwayName(name) ? RunwayCenterlineName(name)[3..] : name;
+
     /// <summary>True for the internal combined runway-centerline name (<c>"RWY28R/10L"</c>).</summary>
     internal static bool IsRunwayName(string name) => name.StartsWith("RWY", StringComparison.OrdinalIgnoreCase);
 

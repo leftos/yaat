@@ -625,6 +625,69 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
+    /// Binds <paramref name="route"/>'s crossing of the runway a LAHSO hold holds short of to that hold
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, AircraftState)"/>): the aircraft holds short of that crossing at the LAHSO point, so
+    /// the bar is cleared with the hold. A route stored at the hold runs only when CROSS releases it
+    /// (<see cref="StartTaxiStoredAtLahsoHold"/>); a route resolved after the release runs across it at once. No-op off the LAHSO hold.
+    /// </summary>
+    private static void BindLahsoHoldCrossing(AircraftState aircraft, TaxiRoute route)
+    {
+        if (LahsoBoundCrossing(route, aircraft) is { } bar)
+        {
+            bar.IsCleared = true;
+        }
+    }
+
+    /// <summary>
+    /// The crossing of <paramref name="route"/> bound to the LAHSO hold <paramref name="aircraft"/> is in
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, string, string)"/>), or null when it is in none.
+    /// </summary>
+    private static HoldShortPoint? LahsoBoundCrossing(TaxiRoute route, AircraftState aircraft) =>
+        (aircraft.Phases is { CurrentPhase: RunwayHoldingPhase hold, AssignedRunway.Designator: { Length: > 0 } standing })
+            ? LahsoBoundCrossing(route, hold.CrossingRunwayId, standing)
+            : null;
+
+    /// <summary>
+    /// The route's first runway crossing of <paramref name="crossingRunway"/> (never the controller's hold short of it, which governs
+    /// and stays armed) that lies ahead on <paramref name="standingRunway"/> before the route leaves it: the runway-edge bar on the
+    /// runway the aircraft stands on that protects the same crossing as the LAHSO hold. The walk follows the route's segments along
+    /// <paramref name="standingRunway"/>'s centreline, the free-space approach leg first; null once it leaves it.
+    /// </summary>
+    internal static HoldShortPoint? LahsoBoundCrossing(TaxiRoute route, string crossingRunway, string standingRunway)
+    {
+        for (int i = 0; i < route.Segments.Count; i++)
+        {
+            TaxiRouteSegment segment = route.Segments[i];
+            bool approachLeg = (i == 0) && segment.Edge.Edge.IsRamp;
+            if (!approachLeg && !segment.Edge.Edge.MatchesRunway(standingRunway))
+            {
+                return null;
+            }
+
+            if (route.HoldShortPoints.Find(h => (h.NodeId == segment.ToNodeId) && IsHoldShortOf(h, crossingRunway)) is { } bar)
+            {
+                return bar;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsHoldShortOf(HoldShortPoint hold, string runway) =>
+        (hold.Reason == HoldShortReason.RunwayCrossing) && HoldShortAnnotator.TargetMatches(hold.TargetName, runway);
+
+    /// <summary>
+    /// The bars a route readback reads neither as a crossing nor as a stop: the bar the aircraft leaves the runway it stands on by
+    /// (<see cref="TaxiRouteReadbackSource.LeftRunwayBar"/>), and the crossing bound to the LAHSO hold it is in
+    /// (<see cref="LahsoBoundCrossing(TaxiRoute, AircraftState)"/>), which that hold's own CROSS reads.
+    /// </summary>
+    private static List<HoldShortPoint> SilentBarsOf(TaxiRouteReadbackSource source, TaxiRoute route)
+    {
+        HoldShortPoint?[] bars = [source.LeftRunwayBar, LahsoBoundCrossing(route, source.Aircraft)];
+        return [.. bars.OfType<HoldShortPoint>()];
+    }
+
+    /// <summary>
     /// Stores the route of a TAXI given at the LAHSO hold (<see cref="TryStoreTaxiAtLahsoHold"/>), with the start a TAXI makes that
     /// does not wait for the route — the expedite restated, <c>NoDelete</c> taken, the cleared taxiways set — and reads it back
     /// with the hold the aircraft stays in.
@@ -662,7 +725,10 @@ public static partial class GroundCommandHandler
         }
 
         TaxiResolution resolved = request.Resolved;
-        var readbackInputs = new TaxiReadbackInputs(resolved.OccupiedTaxiway, resolved.EndsShort, !inputs.Options.IsTaxiAuto, null, null);
+        var readbackInputs = new TaxiReadbackInputs(resolved.OccupiedTaxiway, resolved.EndsShort, !inputs.Options.IsTaxiAuto, null, null)
+        {
+            StandingRunway = StandingRunwayOf(aircraft),
+        };
         string taxiText = BuildTaxiReadback(route, inputs.Layout, request.Taxi, readbackInputs);
         string message = WithResponseNotes(
             $"{taxiText} stored; holding short of runway {display} until cleared to cross",
@@ -681,6 +747,7 @@ public static partial class GroundCommandHandler
         )
         {
             LeftRunwayBar = leftRunwayBar,
+            StandingRunway = StandingRunwayOf(aircraft),
         };
         return CommandDispatcher.Ok(message) with
         {

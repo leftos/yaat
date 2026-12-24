@@ -246,7 +246,13 @@ public static partial class GroundCommandHandler
         bool AdviseUnclearedTaxiways,
         string? ImpliedExitTaxiway,
         string? ExitClauseTaxiway
-    );
+    )
+    {
+        /// <summary>
+        /// The runway the aircraft stands on (<see cref="StandingRunwayOf"/>), whose leading roll the echo leaves out unless named.
+        /// </summary>
+        public string? StandingRunway { get; init; }
+    }
 
     /// <summary>What <see cref="ApplySpotLineUp"/> needs beyond the aircraft, the layout and the resolved route.</summary>
     /// <param name="Category">The aircraft's performance category.</param>
@@ -630,7 +636,11 @@ public static partial class GroundCommandHandler
     /// <summary>The runway crossings <see cref="CarryPriorRunwayCrossing"/> carried over to a new route.</summary>
     /// <param name="ImplicitCrossLabel">The runway the readback states the aircraft crosses, or null.</param>
     /// <param name="LeftRunwayBar">The bar the aircraft leaves the runway it stands on by, cleared and unread, or null.</param>
-    private sealed record TaxiCrossings(string? ImplicitCrossLabel, HoldShortPoint? LeftRunwayBar);
+    private sealed record TaxiCrossings(string? ImplicitCrossLabel, HoldShortPoint? LeftRunwayBar)
+    {
+        /// <summary>The runway the aircraft stood on when cleared (<see cref="StandingRunwayOf"/>), read before the route installs.</summary>
+        public string? StandingRunway { get; init; }
+    }
 
     /// <summary>
     /// Clears the runway crossings a finalised route carries over, auto-crosses and the CROSS keywords name. Returns the result the
@@ -673,7 +683,7 @@ public static partial class GroundCommandHandler
             route,
             options.KeepsHeldCrossing
         );
-        crossings = new TaxiCrossings(implicitCrossLabel, leftRunwayBar);
+        crossings = new TaxiCrossings(implicitCrossLabel, leftRunwayBar) { StandingRunway = StandingRunwayOf(aircraft) };
 
         TaxiRouteAutoCross.Apply(route, options.AutoCrossRunwayMode, options.ActiveRunways.For(groundLayout.AirportId));
         ApplyCrossKeywords(route, taxi);
@@ -1069,7 +1079,7 @@ public static partial class GroundCommandHandler
         taxiPhases.Start(ctx);
         StandTurn standTurn = JudgeStandTurn(aircraft, installed.PushBackStand, options);
 
-        string msg = TaxiReadbackMessage(prepared, route, unableEndHold);
+        string msg = TaxiReadbackMessage(prepared, route, unableEndHold, crossings.StandingRunway);
         msg = WithResponseNotes(
             msg,
             RouteWarningsFor(aircraft, route, groundLayout, inputs.Traffic, options.ResultReachesController),
@@ -1090,6 +1100,7 @@ public static partial class GroundCommandHandler
         var readbackSource = new TaxiRouteReadbackSource(route, groundLayout, asCleared, resolved.EndsShort, aircraft, options.ActiveRunways)
         {
             LeftRunwayBar = crossings.LeftRunwayBar,
+            StandingRunway = crossings.StandingRunway,
         };
         return CommandDispatcher.Ok(msg) with
         {
@@ -1106,9 +1117,10 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// The readback sentence a TAXI answers with, before its notes: already at the runway, unable to hold short where it ends, the
-    /// planned roll onto the destination, or the route read back.
+    /// planned roll onto the destination, or the route read back, its leading roll along <paramref name="standingRunway"/>, the runway
+    /// the aircraft stood on, left out unless the clearance names it.
     /// </summary>
-    private static string TaxiReadbackMessage(PreparedTaxi prepared, TaxiRoute route, HoldShortTarget? unableEndHold)
+    private static string TaxiReadbackMessage(PreparedTaxi prepared, TaxiRoute route, HoldShortTarget? unableEndHold, string? standingRunway)
     {
         TaxiResolution resolved = prepared.Resolved;
         TaxiCommand taxi = resolved.Command;
@@ -1135,6 +1147,9 @@ public static partial class GroundCommandHandler
                     prepared.Inputs.Layout,
                     taxi,
                     new TaxiReadbackInputs(resolved.OccupiedTaxiway, resolved.EndsShort, !options.IsTaxiAuto, null, null)
+                    {
+                        StandingRunway = standingRunway,
+                    }
                 );
         }
 
@@ -1190,6 +1205,7 @@ public static partial class GroundCommandHandler
                     && TaxiPathfinder.IsOnRunwayPavement(groundLayout, aircraft.Position, standingRwy) => standingRwy,
             _ => null,
         };
+        BindLahsoHoldCrossing(aircraft, route);
         string? implicitCrossLabel = null;
         HoldShortPoint? leftRunwayBar = null;
         if (priorRwy is not null)
@@ -1553,6 +1569,12 @@ public static partial class GroundCommandHandler
         /// does not cross it (<see cref="PhraseologyVerbalizer.TaxiRouteReadbackInputs.SilentBars"/>). Null otherwise.
         /// </summary>
         public HoldShortPoint? LeftRunwayBar { get; init; }
+
+        /// <summary>
+        /// The runway the aircraft stood on when cleared (<see cref="StandingRunwayOf"/>), whose leading roll the readback leaves out
+        /// unless the clearance names it (<see cref="PhraseologyVerbalizer.TaxiRouteReadbackInputs.StandingRunway"/>). Null otherwise.
+        /// </summary>
+        public string? StandingRunway { get; init; }
     }
 
     /// <summary>
@@ -1738,7 +1760,8 @@ public static partial class GroundCommandHandler
             new PhraseologyVerbalizer.RunwayEndChooser(source.Aircraft, layout, source.ActiveRunways)
         )
         {
-            SilentBars = source.LeftRunwayBar is { } leftBar ? [leftBar] : [],
+            SilentBars = SilentBarsOf(source, route),
+            StandingRunway = source.StandingRunway,
             BackTaxiRunway = BackTaxiRunway(asCleared, route, source),
         };
     }
@@ -2575,6 +2598,9 @@ public static partial class GroundCommandHandler
 
     /// <summary>Whether the aircraft stands on its runway holding (<see cref="RunwayHoldingPhase"/>, <see cref="HoldingInPositionPhase"/>).</summary>
     private static bool StandsOnRunway(AircraftState aircraft) => aircraft.Phases?.CurrentPhase is RunwayHoldingPhase or HoldingInPositionPhase;
+
+    /// <summary>The runway the aircraft stands on (<see cref="StandsOnRunway"/>), its assigned runway; null when it stands on none.</summary>
+    private static string? StandingRunwayOf(AircraftState aircraft) => StandsOnRunway(aircraft) ? aircraft.Phases?.AssignedRunway?.Designator : null;
 
     /// <summary>
     /// The runway-crossing hold short of <paramref name="route"/> a TAXI carries over as cleared for <paramref name="priorRwy"/>,
@@ -4227,7 +4253,11 @@ public static partial class GroundCommandHandler
                 && (issued(taxiway) || route.ImpliedLanes.Contains(taxiway, StringComparer.OrdinalIgnoreCase));
         }
         IReadOnlyList<string> beyondRoute = inputs.EndsShort ? [] : IssuedTaxiwaysBeyondRoute(route, layout, taxi.Path);
-        return $"Taxi via {route.ToSummary(BuildTurnHintMap(taxi), taxi.Path, Named, beyondRoute, taxi.Expedite)}";
+        var summary = new TaxiRoute.SummaryOptions(BuildTurnHintMap(taxi), taxi.Path, Named, beyondRoute, taxi.Expedite)
+        {
+            StandingRunway = inputs.StandingRunway,
+        };
+        return $"Taxi via {route.ToSummary(summary)}";
     }
 
     /// <summary>
@@ -11539,12 +11569,7 @@ public static partial class GroundCommandHandler
     /// </summary>
     public static GroundNode? ResolveRunwayHoldShortNode(AirportGroundLayout layout, HoldShortTarget target, LatLon? start)
     {
-        List<GroundNode> candidates = layout.GetRunwayHoldShortNodes(target.Target);
-        if (target.OnTaxiway is { } taxiway)
-        {
-            candidates = [.. candidates.Where(node => HoldShortAnnotator.NodeOnLocationTaxiway(layout, node.Id, taxiway))];
-        }
-
+        List<GroundNode> candidates = HoldShortCandidates(layout, target);
         if (candidates.Count == 0)
         {
             return null;
@@ -11567,6 +11592,27 @@ public static partial class GroundCommandHandler
         return RouteMaterialiser.OrderFullLengthLineupBars(layout.AirportId, target.Target, start, candidates, ShadowTest) is [GroundNode first, ..]
             ? first
             : candidates.OrderBy(node => node.Id).First();
+    }
+
+    /// <summary>
+    /// The bars of <paramref name="target"/>'s runway it can bind: for the located form, those on its location taxiway; when
+    /// that taxiway is a runway (a route along it), also the runway-edge bars painted on that runway
+    /// (<see cref="AirportGroundLayout.GetRunwayHoldShortNodes(string, IReadOnlyCollection{RunwayIdentifier})"/>). A bare target
+    /// names no runway to hold along, so it never binds a runway-edge bar.
+    /// </summary>
+    private static List<GroundNode> HoldShortCandidates(AirportGroundLayout layout, HoldShortTarget target)
+    {
+        if (target.OnTaxiway is not { } taxiway)
+        {
+            return layout.GetRunwayHoldShortNodes(target.Target);
+        }
+
+        return
+        [
+            .. layout
+                .GetRunwayHoldShortNodes(target.Target, layout.RunwaysNamedBy([taxiway]))
+                .Where(node => (node.EdgeOfRunway is not null) || HoldShortAnnotator.NodeOnLocationTaxiway(layout, node.Id, taxiway)),
+        ];
     }
 
     internal static CommandResult TryLand(AircraftState aircraft, LandCommand land, AirportGroundLayout? groundLayout)

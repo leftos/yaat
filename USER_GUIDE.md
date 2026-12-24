@@ -944,6 +944,10 @@ A `TAXI` re-issued to a rolling aircraft whose first taxiway or spot hold short 
 
 An aircraft that comes to rest past the hold-short point reports "holding position on B" after an unable call, or "unable to hold short of A, holding position on C" when none was made, never "holding short". At a runway bar the report adds the runway it is not clear of ("holding position on B, not clear of runway 28R"), and after a `TAXI` with no destination both lines end ", request further taxi". A scenario aircraft that stops beyond its preset-taxi stop still makes its ready-to-taxi call a little later, from where it stopped ("on taxiway C, with information Alpha, VFR to Livermore, ready to taxi").
 
+**Taxiing along a runway across another.** Where two runways cross, a taxi along one holds short of the other at a holding position on the runway itself (SFO, along 1L across 28R) until you give `CROSS`. `HS` and auto-cross treat it as any other crossing; the ground view's menus do not offer these positions, so type the `HS`.
+
+A clearance given to an aircraft standing on a runway that does not name that runway is read back without it ("taxi via E").
+
 **Where a taxi across a runway stops.** When such a clearance crosses a runway on the way (KOAK `TAXI D F`, KCOS `TAXI A2 C2` where the airport declares it a crossing, or CMH `TAXI E4 F3`), the aircraft does not stop on the runway centreline: it ends on the far taxiway with the whole aircraft clear of the runway, its tail and nose both 10 ft past the far hold line.
 
 The echo says so (`[holding short of 17R/35L at A2 — route ends on C2 clear of 17R/35L, no destination given]`, `crossing 17R/35L at A2 — …` once you `CROSS` it).

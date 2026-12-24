@@ -324,6 +324,8 @@ Zero or one target falls through to the chain unchanged; a runway surface is nev
 
 A runway-surface click raises `RunwaySurfaceRightClicked` with every runway under the click, nearest centerline first; the point menu then offers one "Taxi to runway" whose flyout has a tab per runway end, each listing its hold-short targets (nearest by route, nearest the click, full length at that end's threshold, labelled by taxiway), ordered by along-runway distance from the click rather than by reason, and "Warp here" warps to the nearest node.
 
+A runway-edge bar (`GroundNode.EdgeOfRunway`) is drawn across the runway it is painted on but is never one of these targets (`GroundViewModel.IsMenuBar`); an `HS` on a route along a runway is typed.
+
 A `RunwayHoldShort` node within 20 px opens its own node menu even when another node is nearer, and runway surfaces count only while runways are drawn (`ShowYaatLayout` or `ShowVideoMapOverlay`).
 
 The last fallback, snap to nearest node, is unconditional: with an aircraft selected the menu carries the taxi-route and "Warp here" items, and with nothing selected it still carries the measuring items. Deciding on press instead is what used to make a right-drag starting on a datablock, aircraft, or node fail to pan at all.

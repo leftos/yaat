@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -1223,5 +1225,55 @@ public class TaxiApproachLegTests(ITestOutputHelper output)
 
         Assert.True(laneEdge.Nodes.Contains(bend) && laneEdge.Nodes.Contains(southWest), "the lane edge is not B 120-119");
         Assert.Equal(aircraft.MagneticHeading.ToReciprocal(), GroundCommandHandler.RouteFacing(aircraft, stand.Edge, alongB));
+    }
+
+    [Fact]
+    public void ApproachLeg_ToARunwayEdgeBarAheadOnTheRunwayTheAircraftIsOn_IsPrepended()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("SFO") ?? throw new Xunit.Sdk.XunitException("no SFO layout");
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("SFO", "28R") ?? throw new Xunit.Sdk.XunitException("no SFO 28R");
+        LatLon threshold = LandingThreshold.Resolve(runway, layout);
+        double AlongFt(LatLon p) => GeoMath.AlongTrackDistanceNm(p, threshold, runway.TrueHeading) * GeoMath.FeetPerNm;
+        LatLon rest = GeoMath.ProjectPoint(threshold, runway.TrueHeading, 4947.0 / GeoMath.FeetPerNm);
+        GroundNode bar =
+            layout
+                .Nodes.Values.Where(n =>
+                    (n.EdgeOfRunway is { } paintedOn)
+                    && paintedOn.Overlaps(RunwayIdentifier.Parse("28R"))
+                    && (n.RunwayId is { } protects)
+                    && protects.Overlaps(RunwayIdentifier.Parse("1L"))
+                    && (AlongFt(n.Position) > AlongFt(rest))
+                )
+                .MinBy(n => AlongFt(n.Position))
+            ?? throw new Xunit.Sdk.XunitException("no 28R edge bar for 1L ahead");
+        double lengthFt = AircraftLength.ResolveFt("E75L");
+        TaxiRoute route =
+            TaxiPathfinder.ResolveExplicitPathDetailed(
+                layout,
+                bar.Id,
+                ["E"],
+                out PathfindingFailure? failure,
+                new ExplicitPathOptions
+                {
+                    StartPose = null,
+                    OccupiedTaxiway = null,
+                    ImpliedLeadTaxiway = null,
+                    AircraftLengthFt = lengthFt,
+                },
+                AircraftCategory.Jet,
+                WakeTurbulenceData.WakeClass.Large
+            ) ?? throw new Xunit.Sdk.XunitException($"TAXI E from #{bar.Id} resolved no route: {failure?.HumanMessage}");
+
+        TaxiRoute withLeg = TaxiApproachLeg.Prepend(layout, rest, runway.TrueHeading, route, lengthFt);
+        double barAheadFt = AlongFt(bar.Position) - AlongFt(rest);
+        output.WriteLine($"bar #{bar.Id} {barAheadFt:F0} ft ahead; segments {route.Segments.Count} -> {withLeg.Segments.Count}");
+
+        Assert.Equal(route.Segments.Count + 1, withLeg.Segments.Count);
+        Assert.True(
+            GeoMath.DistanceNm(rest, withLeg.Segments[0].Edge.FromNode.Position) * GeoMath.FeetPerNm <= AirportGroundLayout.AtNodeToleranceFt,
+            "the leg does not start at the aircraft"
+        );
+        Assert.Equal(bar.Id, withLeg.Segments[0].ToNodeId);
     }
 }

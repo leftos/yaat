@@ -176,13 +176,7 @@ public static class RouteCostFunction
         // Fix A — skip the penalty when this hold-short IS the destination (not a crossing, just lineup).
         if (nextNode.Type == GroundNodeType.RunwayHoldShort && ctx.Preference != RoutePreference.Shortest)
         {
-            bool isDestinationHoldShort =
-                ctx.Destination.Kind == DestinationKind.Runway
-                && ctx.Destination.RunwayId is { } destRunwayId
-                && nextNode.RunwayId is { } nodeRwyId
-                && nodeRwyId.Contains(destRunwayId);
-
-            if (!isDestinationHoldShort)
+            if (!IsDestinationHoldShort(nextNode, ctx))
             {
                 cost += RunwayCrossingCostNm;
             }
@@ -393,6 +387,17 @@ public static class RouteCostFunction
     /// <see cref="FirstHopHeadingBiasNmPerDeg"/> is suppressed to leave hinted routes unchanged.
     /// </summary>
     private static bool FirstWaypointHasTurnHint(SearchContext ctx) => (ctx.WaypointTurnHints is { Count: > 0 } hints) && (hints[0] is not null);
+
+    /// <summary>
+    /// Whether <paramref name="nextNode"/>, a hold-short, is the destination runway's (a lineup, not a crossing): a runway-edge
+    /// bar only when the route names the runway it is painted on (<see cref="AirportGroundLayout.IsUsableOnRoute"/>).
+    /// </summary>
+    private static bool IsDestinationHoldShort(GroundNode nextNode, SearchContext ctx) =>
+        (ctx.Destination.Kind == DestinationKind.Runway)
+        && (ctx.Destination.RunwayId is { } destRunwayId)
+        && (nextNode.RunwayId is { } nodeRwyId)
+        && nodeRwyId.Contains(destRunwayId)
+        && ctx.Layout.IsUsableOnRoute(nextNode, ctx.WaypointSequence);
 
     private static GroundNode? FindPrevNode(PartialRoute current, IGroundEdge candidate)
     {

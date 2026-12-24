@@ -2035,11 +2035,16 @@ public partial class GroundViewModel : ObservableObject
 
     /// <summary>Every runway some <c>RunwayHoldShort</c> node of <paramref name="layout"/> holds short of, each once.</summary>
     private static List<RunwayIdentifier> RunwaysWithHoldShorts(AirportGroundLayout layout) =>
-        [.. layout.Nodes.Values.Where(n => n.Type == GroundNodeType.RunwayHoldShort).Select(n => n.RunwayId).OfType<RunwayIdentifier>().Distinct()];
+        [.. layout.Nodes.Values.Where(IsMenuBar).Select(n => n.RunwayId).OfType<RunwayIdentifier>().Distinct()];
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is a hold short the menus offer: a runway-edge bar (<see cref="GroundNode.EdgeOfRunway"/>)
+    /// has no taxiway name to label it, and an HS on a route along a runway is typed.
+    /// </summary>
+    private static bool IsMenuBar(GroundNode node) => (node.Type == GroundNodeType.RunwayHoldShort) && (node.EdgeOfRunway is null);
 
     /// <summary>Whether <paramref name="node"/> is a hold short of <paramref name="runway"/>.</summary>
-    private static bool IsHoldShortOf(GroundNode node, RunwayIdentifier runway) =>
-        (node.Type == GroundNodeType.RunwayHoldShort) && (node.RunwayId is { } id) && (id == runway);
+    private static bool IsHoldShortOf(GroundNode node, RunwayIdentifier runway) => IsMenuBar(node) && (node.RunwayId is { } id) && (id == runway);
 
     /// <summary>
     /// The hold shorts <paramref name="routes"/> reach, each with its distance from the aircraft at
@@ -3085,10 +3090,7 @@ public partial class GroundViewModel : ObservableObject
             GeoMath.AlongTrackDistanceNm(node.Position.Lat, node.Position.Lon, end1.Threshold.Lat, end1.Threshold.Lon, end1.Heading)
             * GeoMath.FeetPerNm;
 
-        List<double> along =
-        [
-            .. layout.Nodes.Values.Where(n => (n.Type == GroundNodeType.RunwayHoldShort) && (n.RunwayId is { } id) && (id == runway)).Select(AlongFt),
-        ];
+        List<double> along = [.. layout.Nodes.Values.Where(n => IsMenuBar(n) && (n.RunwayId is { } id) && (id == runway)).Select(AlongFt)];
         double barFt = AlongFt(bar);
         if (barFt <= along.Min() + FullLengthWindowFt)
         {
@@ -3315,7 +3317,7 @@ public partial class GroundViewModel : ObservableObject
                 {
                     queue.Enqueue(next);
                 }
-                else if ((next.RunwayId is { } barRunway) && runways.Any(r => barRunway.Overlaps(r.Id)))
+                else if (IsMenuBar(next) && (next.RunwayId is { } barRunway) && runways.Any(r => barRunway.Overlaps(r.Id)))
                 {
                     holdShorts.Add(next);
                 }
@@ -3327,7 +3329,14 @@ public partial class GroundViewModel : ObservableObject
 
     /// <summary>The layout's <c>RunwayHoldShort</c> nodes for <paramref name="runway"/> (either end); none when no layout is loaded.</summary>
     private IEnumerable<GroundNodeDto> HoldShortNodesOf(RunwayIdentifier runway) =>
-        Layout?.Nodes.Where(n => (n.Type == "RunwayHoldShort") && (n.RunwayId is { } id) && (RunwayIdentifier.Parse(id) == runway)) ?? [];
+        Layout?.Nodes.Where(n =>
+            (n.Type == "RunwayHoldShort") && (n.RunwayId is { } id) && (RunwayIdentifier.Parse(id) == runway) && !IsEdgeBar(n.Id)
+        )
+        ?? [];
+
+    /// <summary>Whether node <paramref name="nodeId"/> is a runway-edge bar of the domain layout (<see cref="GroundNode.EdgeOfRunway"/>).</summary>
+    private bool IsEdgeBar(int nodeId) =>
+        (_domainLayout is { } layout) && layout.Nodes.TryGetValue(nodeId, out GroundNode? node) && (node.EdgeOfRunway is not null);
 
     /// <summary>
     /// <paramref name="runwayEnd"/>'s threshold on <paramref name="runway"/> and the true heading from it toward the other
@@ -3443,7 +3452,7 @@ public partial class GroundViewModel : ObservableObject
 
         foreach (GroundNode node in _domainLayout.Nodes.Values)
         {
-            if (node.Type != GroundNodeType.RunwayHoldShort)
+            if (!IsMenuBar(node))
             {
                 continue;
             }
