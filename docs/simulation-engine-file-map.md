@@ -168,7 +168,8 @@ ISoakDetector.cs               # Detector contract: Observe each SoakTickContext
 SoakTickContext.cs             # What a detector sees each sim-second (elapsed time, world snapshot, AI anomalies, caught tick exception as SoakTickException, the STARS conflict-alert and ERAM conflict sets, the log records drained that second)
 SoakSnapshot.cs                # Internal: the tick's world snapshot in ordinal callsign order, and indexed by callsign, for the detectors
 SoakCondition.cs               # SoakConditionOpen / SoakConditionUpdate, keyed by (detector id, subject key)
-FindingAggregator.cs           # Dedups conditions into findings: grace period (GraceSeconds), per-detector and per-aircraft caps, synthesized "suppressed N further findings" entries
+FindingAggregator.cs           # Dedups conditions into findings: grace period (GraceSeconds), per-detector and per-aircraft caps, synthesized "suppressed N further findings" entries; HardOrProgressStarts counts Hard/Progress starts so a host can snapshot on open
+SoakDetectorRegistry.cs        # Every soak detector by id, in tier order (HardFailure, Progress, Advisory), with its tier, a one-line description and a factory taking the FindingAggregator; Find(id) for detector flags
 Detectors/TickExceptionDetector.cs # tick-exception: one HardFailure finding carrying the stack of a caught tick exception
 Detectors/AiRejectionDetector.cs # ai-rejection: AI anomaly ledger to Progress findings; rejected commands dedup by (position, verb, reason template); StuckAircraft is ignored
 Detectors/StuckAircraftDetector.cs # stuck-aircraft: Progress findings for a movement-phase stall (departure queue exempt) and, keyed "orphan|<callsign>", for an orphaned flight receding past its last route fix

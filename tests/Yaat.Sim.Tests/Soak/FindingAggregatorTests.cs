@@ -146,6 +146,58 @@ public class FindingAggregatorTests
     }
 
     [Fact]
+    public void HardOrProgressStarts_CountsHardFailureAndProgressOpens_NotAdvisory()
+    {
+        var aggregator = new FindingAggregator();
+        Assert.Equal(0, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("hard", "S1", null, SoakTier.HardFailure, 20, "hard", null, null));
+        Assert.Equal(1, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("progress", "S2", null, SoakTier.Progress, 20, "progress", null, null));
+        Assert.Equal(2, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("advisory", "S3", null, SoakTier.Advisory, 20, "advisory", null, null));
+        Assert.Equal(2, aggregator.HardOrProgressStarts);
+    }
+
+    [Fact]
+    public void HardOrProgressStarts_CountsGraceHeldConditionWhenItStarts_NotWhileHeld()
+    {
+        var aggregator = new FindingAggregator();
+        aggregator.Open(new SoakConditionOpen("progress", "A", null, SoakTier.Progress, 5, "held", null, null));
+        Assert.Equal(0, aggregator.HardOrProgressStarts);
+        aggregator.Update(new SoakConditionUpdate("progress", "A", 8, null, null, null));
+        Assert.Equal(0, aggregator.HardOrProgressStarts);
+        aggregator.Update(new SoakConditionUpdate("progress", "A", 12, null, null, null));
+        Assert.Equal(1, aggregator.HardOrProgressStarts);
+        aggregator.Update(new SoakConditionUpdate("progress", "A", 15, null, null, null));
+        Assert.Equal(1, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("progress", "B", null, SoakTier.Progress, 5, "closed early", null, null));
+        aggregator.Close("progress", "B", 8);
+        Assert.Equal(1, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("progress", "D", null, SoakTier.Progress, 5, "closed late", null, null));
+        aggregator.Close("progress", "D", 12);
+        Assert.Equal(2, aggregator.HardOrProgressStarts);
+        aggregator.Open(new SoakConditionOpen("advisory", "C", null, SoakTier.Advisory, 5, "advisory held", null, null));
+        aggregator.Update(new SoakConditionUpdate("advisory", "C", 12, null, null, null));
+        Assert.Equal(2, aggregator.HardOrProgressStarts);
+    }
+
+    [Fact]
+    public void HardOrProgressStarts_CountsOnlyConditionsThatStart_NotCappedOrReopened()
+    {
+        var aggregator = new FindingAggregator();
+        for (int i = 0; i < FindingAggregator.MaxFindingsPerAircraftSubject + 1; i++)
+        {
+            aggregator.Open(new SoakConditionOpen("stuck", $"S{i}", "N1", SoakTier.Progress, 20 + i, "m", null, null));
+        }
+
+        Assert.Equal(FindingAggregator.MaxFindingsPerAircraftSubject, aggregator.HardOrProgressStarts);
+        Assert.Equal(1, aggregator.SuppressedByAircraft[("stuck", "N1")]);
+
+        aggregator.Open(new SoakConditionOpen("stuck", "S0", "N1", SoakTier.Progress, 30, "again", null, null));
+        Assert.Equal(FindingAggregator.MaxFindingsPerAircraftSubject, aggregator.HardOrProgressStarts);
+    }
+
+    [Fact]
     public void JsonLine_HasVersionOne_AndTheSpecFieldNames()
     {
         var aggregator = new FindingAggregator();

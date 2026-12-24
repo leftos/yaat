@@ -31,8 +31,18 @@ public sealed class FindingAggregator
     /// <summary>Conditions dropped because their detector already had <see cref="MaxFindingsPerDetector"/> stored findings.</summary>
     public IReadOnlyDictionary<string, int> SuppressedByDetector => _suppressedByDetector;
 
-    /// <summary>Conditions dropped because their aircraft already had <see cref="MaxFindingsPerAircraftSubject"/> findings for that detector.</summary>
+    /// <summary>
+    /// Conditions dropped because their aircraft already had <see cref="MaxFindingsPerAircraftSubject"/> findings for that
+    /// detector.
+    /// </summary>
     public IReadOnlyDictionary<(string DetectorId, string Aircraft), int> SuppressedByAircraft => _suppressedByAircraft;
+
+    /// <summary>
+    /// Incremented once for every HardFailure or Progress condition that starts, through any path (Open, or a grace-held
+    /// condition started later by Update or Close); never incremented for Advisory and never reset. A host compares it
+    /// before and after a second's Observe calls to learn that a Hard or Progress condition started (to take a snapshot).
+    /// </summary>
+    public int HardOrProgressStarts { get; private set; }
 
     public void Open(SoakConditionOpen condition)
     {
@@ -143,6 +153,11 @@ public sealed class FindingAggregator
         if ((open.Aircraft is { } aircraft) && !TryReserveAircraftSlot(key, aircraft))
         {
             return false;
+        }
+
+        if (open.Tier != SoakTier.Advisory)
+        {
+            HardOrProgressStarts++;
         }
 
         _open[key] = new OpenCondition(open, startAt, state.Message, state.PeakValue, state.Occurrences);
