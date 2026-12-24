@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 64;
+    public const int CurrentSchemaVersion = 65;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -651,6 +651,10 @@ public static class SnapshotSchemaMigrator
         //   move run on into at speed begins its grid on the previous move's end (the hand-off). No data transformation: a
         //   pre-64 move restores all three null, begins a grid step from the live pose on its next tick and reads its travel
         //   off the nose until then.
+
+        // V64→V65: RunwayExitPhaseDto.BacktrackStarted added, whether a forced rollout's backtrack route is built and its
+        //   rollout datum flipped to the reciprocal. An additive nullable field: a pre-65 snapshot restores it false.
+        //   No data transformation.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

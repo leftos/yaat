@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -805,6 +806,124 @@ public sealed class RunwayExitRestoreTests
         Assert.True(
             finalPosDriftFt <= firstPosDriftFt + 25.0,
             $"restored aircraft kept diverging from the live exit path ({firstPosDriftFt:F0} ft → {finalPosDriftFt:F0} ft)"
+        );
+    }
+
+    private const double BacktrackStopShortOfEndFt = 20.0;
+    private const double BacktrackEndTurnoffWindowFt = 250.0;
+
+    private static AircraftState NewGroundCrj7(RunwayInfo runway, LatLon position, double iasKts) =>
+        new()
+        {
+            Callsign = "TSTAC",
+            AircraftType = "CRJ7",
+            Position = position,
+            TrueHeading = runway.TrueHeading,
+            TrueTrack = runway.TrueHeading,
+            Altitude = runway.ElevationFt,
+            IndicatedAirspeed = iasKts,
+            IsOnGround = true,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "SFO",
+                Destination = "SFO",
+                FlightRules = "IFR",
+                Altitude = PlannedAltitude.Ifr(3000),
+            },
+        };
+
+    private static SimulationEngine NewSfoEngine() =>
+        new(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "test-sfo-backtrack-restore",
+                ScenarioName = "SFO backtrack restore",
+                RngSeed = 42,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "SFO",
+            },
+        };
+
+    /// <summary>
+    /// A forced rollout that has committed to an exit behind it and built its backtrack route — its pending commit cleared,
+    /// <see cref="RunwayExitPhase.BacktrackCommitted"/> true through the started latch alone — must still read as backtracking
+    /// after a snapshot restore, or the runway-crossing gate releases a crosser while the lander is still backing up.
+    /// </summary>
+    [Fact]
+    public void BacktrackStarted_AfterPendingCleared_SurvivesASnapshotRestore()
+    {
+        if ((TestVnasData.NavigationDb is null) || (new TestAirportGroundData().GetLayout("SFO") is not { } layout))
+        {
+            return;
+        }
+
+        RunwayInfo? runway = NavigationDatabase.Instance.GetRunway("SFO", "28L");
+        Assert.NotNull(runway);
+        SimLogBuilder.CreateForTest(_output).InitializeSimLog();
+
+        LatLon threshold = LandingThreshold.Resolve(runway, layout);
+        double landingDistanceFt = ForcedLandingProfile.LandingDistanceFt(runway, layout);
+        double AlongFt(LatLon position) => GeoMath.AlongTrackDistanceNm(position, threshold, runway.TrueHeading) * GeoMath.FeetPerNm;
+
+        List<GroundNode> endTurnoffs =
+        [
+            .. layout
+                .Nodes.Values.Where(node =>
+                    (node.Type == GroundNodeType.RunwayHoldShort)
+                    && (node.RunwayId?.Contains(runway.Designator) == true)
+                    && (AlongFt(node.Position) > landingDistanceFt - BacktrackEndTurnoffWindowFt)
+                )
+                .OrderBy(node => node.Id),
+        ];
+        Assert.NotEmpty(endTurnoffs);
+
+        SimulationEngine engine = NewSfoEngine();
+        foreach (GroundNode bar in endTurnoffs)
+        {
+            AircraftState blocker = NewGroundCrj7(runway, bar.Position, iasKts: 0);
+            blocker.Callsign = $"BLK{bar.Id}";
+            blocker.Phases = new PhaseList();
+            blocker.Phases.Add(new HoldingAfterExitPhase(runway.Designator, exitTaxiway: null, bar.Id, heldShortOfRunway: null));
+            blocker.Ground.Layout = layout;
+            engine.World.AddAircraft(blocker);
+        }
+
+        LatLon start = GeoMath.ProjectPoint(
+            new LatLon(runway.EndLatitude, runway.EndLongitude),
+            runway.TrueHeading.ToReciprocal(),
+            BacktrackStopShortOfEndFt / GeoMath.FeetPerNm
+        );
+        AircraftState aircraft = NewGroundCrj7(runway, start, iasKts: 0);
+        aircraft.Phases = new PhaseList { AssignedRunway = runway, ForcedRollout = true };
+        var exitPhase = new RunwayExitPhase();
+        aircraft.Phases.Add(exitPhase);
+        aircraft.Phases.Add(new HoldingAfterExitPhase());
+        aircraft.Ground.Layout = layout;
+        engine.World.AddAircraft(aircraft);
+
+        bool latched = false;
+        for (int t = 1; (t <= 60) && !latched; t++)
+        {
+            engine.TickOneSecond();
+            RunwayExitPhaseDto phaseDto = Assert.IsType<RunwayExitPhaseDto>(exitPhase.ToSnapshot());
+            latched = exitPhase.BacktrackCommitted && !phaseDto.BacktrackPending;
+        }
+
+        Assert.True(latched, "the forced rollout never latched its backtrack with the pending commit cleared");
+        StateSnapshotDto snapshot = JsonSerializer.Deserialize<StateSnapshotDto>(
+            JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default),
+            RecordingJsonOptions.Default
+        )!;
+
+        SimulationEngine restoredEngine = NewSfoEngine();
+        restoredEngine.RestoreFromSnapshot(snapshot);
+
+        AircraftState restored = restoredEngine.World.FindAircraft("TSTAC") ?? throw new InvalidOperationException("TSTAC was not restored");
+        RunwayExitPhase restoredExit = Assert.IsType<RunwayExitPhase>(restored.Phases?.CurrentPhase);
+        Assert.True(
+            restoredExit.BacktrackCommitted,
+            "the restored runway exit lost the backtrack latch: the crossing gate can release a crosser while the lander backs up"
         );
     }
 }
