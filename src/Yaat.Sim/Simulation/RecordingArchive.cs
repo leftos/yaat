@@ -663,6 +663,7 @@ public sealed class RecordingArchive : IDisposable
                 InitialActiveRunways = Manifest.InitialActiveRunways,
                 StudentPositionState = ReadInitialStudentPosition(),
                 InitialAtcPositions = ReadInitialAtcPositions(),
+                InitialControllerAi = ReadInitialControllerAi(),
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
                 WindGridPins = windGridPins,
@@ -682,6 +683,12 @@ public sealed class RecordingArchive : IDisposable
     /// when the recording has no snapshots or the snapshot predates the roster.
     /// </summary>
     private List<AtcPositionDto>? ReadInitialAtcPositions() => Manifest.Snapshots.Count == 0 ? null : FirstSnapshot.State.Scenario.AtcPositions;
+
+    /// <summary>
+    /// Read the controller-AI configuration from the first snapshot's scenario block, as <see cref="ReadInitialAtcPositions"/> reads
+    /// the roster: a replay publishes the AI-staffed positions from it. Null when the recording has no snapshots or ran without AI.
+    /// </summary>
+    private ControllerAiConfigDto? ReadInitialControllerAi() => Manifest.Snapshots.Count == 0 ? null : FirstSnapshot.State.Scenario.ControllerAi;
 
     /// <summary>
     /// Read the resolved student position from the first snapshot's scenario block. The scenario
@@ -791,6 +798,7 @@ public sealed class RecordingArchive : IDisposable
                 InitialActiveRunways = Manifest.InitialActiveRunways,
                 StudentPositionState = ReadInitialStudentPosition(),
                 InitialAtcPositions = ReadInitialAtcPositions(),
+                InitialControllerAi = ReadInitialControllerAi(),
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
                 WindGridPins = windGridPins,

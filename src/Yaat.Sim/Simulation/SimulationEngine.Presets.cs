@@ -435,6 +435,7 @@ public sealed partial class SimulationEngine
             // lifted the hold-for-release). It is not the student establishing two-way comms, so it
             // must not mark initial contact — the departure still checks in after takeoff.
             IsScenarioScripted = true,
+            IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
@@ -624,6 +625,7 @@ public sealed partial class SimulationEngine
             SessionStartUtc = scenario.SessionStartUtc,
             PreserveConditionals = false,
             IsScenarioScripted = true,
+            IsControllerAi = false,
             FacilityHint = scenario.StudentPosition?.FacilityId,
             StudentPosition = scenario.StudentPosition,
             ActingAs = actingAs,
@@ -804,6 +806,7 @@ public sealed partial class SimulationEngine
             SessionStartUtc = Scenario!.SessionStartUtc,
             PreserveConditionals = false,
             IsScenarioScripted = true,
+            IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
             ActingAs = identity,

@@ -187,6 +187,7 @@ public class AiAnsweredCallupE2ETests
             SessionStartUtc = engine.Scenario.SessionStartUtc,
             PreserveConditionals = false,
             IsScenarioScripted = true,
+            IsControllerAi = true,
             FacilityHint = null,
             StudentPosition = engine.Scenario.StudentPosition,
             LayoutForAirport = null,
@@ -203,8 +204,12 @@ public class AiAnsweredCallupE2ETests
         Assert.False(ac.HasControllerAcknowledgedInitialContact);
         Assert.NotEmpty(ac.PendingPilotTransmissions);
         Assert.Contains(ac.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
-        // The applied read-back arms the frequency's read-back gate: another pilot cannot cut in before it.
-        Assert.Equal("N152SP", engine.World.DefaultFrequency.AwaitingReadbackFrom);
+        // The applied read-back arms the read-back gate of the frequency the pilot is tuned to, AI Ground's since its call-up:
+        // another pilot cannot cut in before it.
+        Assert.Equal(
+            "N152SP",
+            engine.World.Frequency(SimulationWorld.FrequencyKeyFor(TestAiPositions.OakGround(_zoa).Identity)).AwaitingReadbackFrom
+        );
 
         // Replay of the same AI command from its recorded connection id lands in the same state.
         (SimulationEngine? replayEngine, List<string> _) = LoadWithAiGround(solo: false, student: null);

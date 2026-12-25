@@ -6,7 +6,7 @@ two AI positions on the air at once.
 **Owns:** requirements `RADIO-01` … `RADIO-10`.
 **Status:** partly built. The `ExchangeState` fold and one `FrequencyState` per tuned position are in (`RADIO-02`, `04`, `06`, `08`), keyed by position callsign, with the student's side on an empty default key.
 
-A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. Party line, garble, client filtering, `MON` and the retune on an AI `CT` are not built.
+A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. An AI `CT`/`FCA` and a pilot's call to an AI-staffed position retune the pilot (the `CT` half of `RADIO-07`). Party line, garble, client filtering and `MON` are not built.
 
 Every other controller-AI subsystem had a subdesign file before it was built. The radio model did
 not — it existed only as a shipped single-frequency implementation plus a steer paragraph in the
@@ -19,11 +19,8 @@ Two independent reasons, both concrete, neither hypothetical:
 1. **A single shared frequency leaks gates across positions.** With one `FrequencyState`, its
    awaiting-controller-response gate is global, so an AI Ground answer clears a gate held for a pilot
    waiting on Local's completely separate frequency.
-2. **`CT` from an AI position never releases an RV-SID heading hold.**
-   `InitialClimbPhase.UpdateRvSidHeadingHold` needs a transfer signal, and the signal it has
-   (`AircraftState.TunedPosition`, read through `IsTunedAwayFrom`) is student-scoped. An origin-neutral AI-issued `CT` never sets it, so
-   the heading hold would never release once Local starts issuing `CT` itself. The fix is a transfer
-   signal keyed on the aircraft's tuned position, which is this design.
+2. **A `CT` from an AI position has to release an RV-SID heading hold.**
+   `InitialClimbPhase.UpdateRvSidHeadingHold` needs a transfer signal, and track ownership is not one, so it keys on the aircraft's tuned position (`AircraftState.TunedPosition`, read through `IsTunedAwayFrom`): an AI-issued `CT` sets it, and the hold releases on a transfer to any position but tower cab.
 
 ## The model
 
@@ -82,9 +79,13 @@ Terminal (SAY line, tagged with frequency) + TTS (per-position speaker id, exist
 Client — filters to the monitored set (student: own position; instructor: selectable set)
 ```
 
-Direction is **aircraft state → per-position queue → filtered client render**. Nothing flows back into
-`AircraftState` from this pipeline except `TunedPosition` transitions themselves, written by `CT`,
-self-switch and handoff completion — all existing command/phase code, no new mutation paths.
+Direction is **aircraft state → per-position queue → filtered client render**. Nothing flows back into `AircraftState` from this pipeline except `TunedPosition` transitions themselves, all from existing command and phase code:
+
+- a student or AI-controller `CT`/`FCA`, and any `CT` naming the student's position (`ContactCommandHandler`);
+- a solo student's `CT`/`FCA` held by the reaction delay, which tunes the pilot `TrackOwner.Elsewhere` until it fires (`SimulationEngine.TuneOnHumanInstruction`);
+- a pilot's initial call to the student or to an AI-staffed position (`PilotAnsweringPosition.MarkInitialContact`), and the airborne check-in (`PilotProactive.TickAirborneCheckIn`);
+- the airborne spawn stamp (`SimulationEngine.TuneToSpawnOwner`);
+- the solo student's handoff accept and pointout convert (`TrackEngine.TuneToStudentOnAccept`).
 
 Client-side filtering is presentation-only: the server broadcasts every frequency somebody is
 monitoring and the client decides what to render and voice, mirroring how the client already never
@@ -280,7 +281,7 @@ this change is the case it was written for.
 - [ ] **RADIO-04** — An exchange owns its frequency until it completes or times out; other transmissions queue behind it rather than interleaving
 - [ ] **RADIO-05** — Two transmissions keyed simultaneously on one frequency garble — neither is received cleanly, and each speaker must re-request
 - [ ] **RADIO-06** — A readback that never arrives releases the frequency through a sim-tick-timed timeout, never wall-clock, through one shared code path; a communications transfer releases it through that same path, and the pilot re-prompts the receiving position
-- [ ] **RADIO-07** — An AI-issued `CT` or `MON` moves the aircraft to the receiving position's frequency, and RV-SID heading hold releases correctly on that transfer; `MON` additionally suppresses the pilot's check-in call
+- [ ] **RADIO-07** — An AI-issued `CT` or `MON` moves the aircraft to the receiving position's frequency, and RV-SID heading hold releases correctly on that transfer; `MON` additionally suppresses the pilot's check-in call (the `CT` half is built; `MON` is not)
 - [ ] **RADIO-08** — Every existing `ActiveFrequency` call site is migrated; no code path reads a single global frequency
 - [ ] **RADIO-09** — The client plays only the frequencies the human is monitoring — own position for a student, a selectable monitor set for an instructor that **defaults to every staffed frequency** and persists in `UserPreferences`
 - [ ] **RADIO-10** — `MON` exists as a canonical command with a `MONITOR` alias, is ground-only, and moves the aircraft to the receiving position's frequency without triggering a check-in call

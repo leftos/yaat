@@ -553,7 +553,7 @@ public class NavigationQueuedBlockRestoreTests
         CommandResult result = CommandDispatcher.DispatchCompound(
             parsed.Value!,
             aircraft,
-            engine.BuildDispatchContext(aircraft, false, facilityHint: null)
+            engine.BuildDispatchContext(aircraft, false, isControllerAi: false, facilityHint: null)
         );
         Assert.True(result.Success, result.Message);
     }

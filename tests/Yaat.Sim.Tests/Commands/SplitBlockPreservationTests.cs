@@ -50,6 +50,7 @@ public class SplitBlockPreservationTests : IDisposable
         ["HasTrackCommand"] = "CreateBlock",
         ["HasDeleteCommand"] = "CreateBlock",
         ["IsScenarioScripted"] = "CreateBlock",
+        ["IsControllerAi"] = "CreateBlock",
         // CreateBlock re-derives it from a ctx carrying the split block's own id (YAAT-956)
         ["TransmissionId"] = "CreateBlock",
         // The split passes the block's own facts through the ctx CreateBlock reads

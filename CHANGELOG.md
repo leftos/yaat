@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
 - Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.
 - Deleting an aircraft now removes its vTDLS entry, and TDLSDUMP clears an entry whose aircraft is already gone.
 - Taxiing traffic no longer stops for a push or pull whose path it never meets; where paths meet, the waiting aircraft holds clear of the crossing.

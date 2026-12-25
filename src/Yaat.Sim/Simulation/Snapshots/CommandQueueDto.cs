@@ -95,6 +95,10 @@ public sealed class CommandBlockDto
     // issued it. Defaults false so older snapshots deserialize as not scripted.
     public bool IsScenarioScripted { get; init; }
 
+    // Whether an AI controller's dispatch created this queued block, so a queued AI CT still retunes the pilot after a restore.
+    // Optional — defaults false so older snapshots deserialize as not AI.
+    public bool IsControllerAi { get; init; }
+
     // The resolved facility hint of the dispatch that created this block (the issuing position's facility, else the
     // student position's), so a restored block's CT resolves a callsign in the issuing facility. Additive, no schema
     // bump: null (omitted) in older snapshots, falling back to the student position's facility as before.
@@ -209,6 +213,10 @@ public sealed class DeferredDispatchDto
 
     // Optional — defaults false so older snapshots deserialize as live/controller-origin deferrals.
     public bool IsScenarioScripted { get; init; }
+
+    // Whether an AI controller's dispatch created the deferral, so a waited AI CT still retunes the pilot after a restore.
+    // Optional — defaults false so older snapshots deserialize as not AI.
+    public bool IsControllerAi { get; init; }
 
     /// <summary>
     /// A reaction delay's REPORT REACHING / LEAVING answers, one per report (<see cref="DeferredDispatch.ReportPledges"/>).

@@ -123,6 +123,14 @@ public sealed class SessionRecording
     /// </summary>
     public IReadOnlyList<AtcPositionDto>? InitialAtcPositions { get; init; }
 
+    /// <summary>
+    /// The controller-AI configuration captured at record time (read from snapshot 0's scenario block). A replay never runs the AI
+    /// brains, but it publishes the positions they staffed from this (<see cref="SimulationEngine.TickControllerAi"/>), so pilots
+    /// call, and tune to, the positions they called live. Null when the session ran without the controller AI, for recordings
+    /// without snapshots and for those written before it was captured; such a replay publishes no AI staffing.
+    /// </summary>
+    public ControllerAiConfigDto? InitialControllerAi { get; init; }
+
     public bool HasSnapshots => (Snapshots?.Count ?? 0) > 0;
 }
 

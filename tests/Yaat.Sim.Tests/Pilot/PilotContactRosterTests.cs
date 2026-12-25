@@ -240,6 +240,43 @@ public class PilotContactRosterTests
     }
 
     [Fact]
+    public void CallToAnAiPosition_TunesThePilotToIt()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig oakGround = TestAiPositions.OakGround(_zoa);
+        var roster = PilotContactRoster.Build(false, null, null, null, [oakGround], _zoa);
+        AircraftState aircraft = OakAircraft();
+
+        roster.ResolveFor(aircraft, "GND", "OAK", Eligibility(null, null), true)!.MarkInitialContact(aircraft);
+
+        Assert.Equal(oakGround.Identity, aircraft.TunedPosition);
+    }
+
+    [Fact]
+    public void CallToAnAiPositionUnderTheStudentsCallsign_PutsThePilotOnTheStudentsSide()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TrackOwner student = Resolve("OAK_GND");
+        var roster = PilotContactRoster.Build(false, student, "GND", null, [TestAiPositions.OakGround(_zoa)], _zoa);
+        AircraftState aircraft = OakAircraft();
+        aircraft.TunedPosition = TrackOwner.Elsewhere;
+        PilotAnsweringPosition answering = roster.ResolveFor(aircraft, "GND", "OAK", Eligibility(student, "GND"), false)!;
+        Assert.Equal(PilotAnsweringAgent.ControllerAi, answering.Agent);
+
+        answering.MarkInitialContact(aircraft);
+
+        Assert.Null(aircraft.TunedPosition);
+    }
+
+    [Fact]
     public void UnsetRange_GroundStudent_StillAnswersTheTowerCall()
     {
         if (_zoa is null)

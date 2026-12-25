@@ -152,7 +152,7 @@ the `REL` spawn jitter (`SpawnJitterSeconds`), the aircraft an `ADD` generated (
 
 The connection id also says **who** issued the command: an AI-controller position dispatches under
 `AiConnectionId.Format(positionId)` (`"AI:{positionId}"`, `Commands/DispatchOrigin.cs`), and the aviation arm derives
-`DispatchOrigin.ControllerAi` from it — the dispatch runs with `IsScenarioScripted: true` (not the student establishing
+`DispatchOrigin.ControllerAi` from it — the dispatch runs with `IsScenarioScripted: true` and `IsControllerAi: true` (not the student establishing
 contact) and `ApplyPostDispatch` skips two-way-comms registration and evaluator scoring. Because the origin is derived
 from the recorded connection id, a reconstruction or tape playback (the router's `Apply` under the server's `RoomHost`) replays an AI command exactly as it ran live.
 
@@ -276,6 +276,7 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
 | `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
+| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
 | `FacilityHint` | the issuing position's facility, else the student position's, which `CT` uses to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
 | `TerminalEmitter` | broadcasts SAY-class verbs to the terminal log; **null in dry-run / tests**, otherwise SAYs would fire twice |
 | `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |

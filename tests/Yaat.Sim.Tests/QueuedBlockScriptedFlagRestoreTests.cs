@@ -108,7 +108,7 @@ public class QueuedBlockScriptedFlagRestoreTests
         CommandResult result = CommandDispatcher.DispatchCompound(
             Parse(Command),
             aircraft,
-            engine.BuildDispatchContext(aircraft, scripted, facilityHint: null)
+            engine.BuildDispatchContext(aircraft, scripted, isControllerAi: false, facilityHint: null)
         );
         Assert.True(result.Success, result.Message);
 
@@ -151,7 +151,7 @@ public class QueuedBlockScriptedFlagRestoreTests
         CommandResult result = CommandDispatcher.DispatchCompound(
             Parse(command),
             aircraft,
-            engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: "O90")
+            engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: "O90")
         );
         Assert.True(result.Success, result.Message);
     }
@@ -323,7 +323,7 @@ public class QueuedBlockScriptedFlagRestoreTests
         CommandResult queued = CommandDispatcher.DispatchCompound(
             Parse(scripted),
             aircraft,
-            live.BuildDispatchContext(aircraft, true, facilityHint: null)
+            live.BuildDispatchContext(aircraft, true, isControllerAi: false, facilityHint: null)
         );
         Assert.True(queued.Success, queued.Message);
         CommandBlock original = Assert.Single(aircraft.Queue.Blocks);
@@ -332,7 +332,7 @@ public class QueuedBlockScriptedFlagRestoreTests
         CommandResult supersede = CommandDispatcher.DispatchCompound(
             Parse("FH 090"),
             aircraft,
-            live.BuildDispatchContext(aircraft, false, facilityHint: null)
+            live.BuildDispatchContext(aircraft, false, isControllerAi: false, facilityHint: null)
         );
         Assert.True(supersede.Success, supersede.Message);
 

@@ -176,6 +176,7 @@ public sealed partial class SimulationEngine
                     SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
                     PreserveConditionals = true,
                     IsScenarioScripted = block.IsScenarioScripted,
+                    IsControllerAi = block.IsControllerAi,
                     FacilityHint = Scenario?.StudentPosition?.FacilityId,
                     ScriptedArm = ScriptedArmFor(null),
                     StudentPosition = Scenario?.StudentPosition,
@@ -1529,6 +1530,59 @@ public sealed partial class SimulationEngine
         return pos.HasValue ? new LatLon(pos.Value.Lat, pos.Value.Lon) : null;
     }
 
+    /// <summary>
+    /// The replay's staffing over the configuration it was resolved from; rebuilt when the scenario, the configuration or the ARTCC
+    /// config changes.
+    /// </summary>
+    private (SimScenarioState Scenario, ControllerAiConfig Config, ArtccConfigRoot? Artcc, HeadlessAiStaffing Staffing)? _replayAiStaffing;
+
+    /// <summary>
+    /// A replay's stand-in for the AI tick's staffing step: no brain runs, but the positions the live session's AI staffed are
+    /// published from the scenario's controller-AI configuration (<see cref="SimScenarioState.ControllerAi"/>), as
+    /// <see cref="HeadlessAiStaffing"/> derives them, at the spine step the live AI published them, so pilots call, and tune to, the
+    /// positions they did live. A configuration the ARTCC config cannot resolve is logged and publishes nobody.
+    /// <para>
+    /// The limit: the replay staffs every configured AI position except a solo student's (<see cref="HeadlessAiStaffing"/>). It cannot
+    /// see which humans held positions live, so a live room that let a human hold a configured AI position would replay with the AI
+    /// there. Today only headless rooms host the AI.
+    /// </para>
+    /// </summary>
+    private void PublishReplayAiStaffing(SimScenarioState scenario, ControllerAiConfig config)
+    {
+        if (
+            _replayAiStaffing is not { } cached
+            || !ReferenceEquals(cached.Scenario, scenario)
+            || !ReferenceEquals(cached.Config, config)
+            || !ReferenceEquals(cached.Artcc, scenario.ArtccConfig)
+        )
+        {
+            cached = (scenario, config, scenario.ArtccConfig, new HeadlessAiStaffing(ResolveReplayAiPositions(scenario, config), scenario));
+            _replayAiStaffing = cached;
+        }
+
+        cached.Staffing.Refresh();
+        scenario.SetAiStaffedPositions(cached.Staffing.ActivePositions);
+    }
+
+    private List<AiPositionConfig> ResolveReplayAiPositions(SimScenarioState scenario, ControllerAiConfig config)
+    {
+        if ((scenario.ArtccConfig is not { } artcc) || string.IsNullOrWhiteSpace(scenario.PrimaryAirportId))
+        {
+            Logger.LogWarning("Replay publishes no controller-AI positions: the scenario has no ARTCC config or no primary airport");
+            return [];
+        }
+
+        try
+        {
+            return [.. AiPositionResolver.Resolve(artcc, scenario.PrimaryAirportId, config)];
+        }
+        catch (InvalidOperationException ex)
+        {
+            Logger.LogWarning(ex, "Replay publishes no controller-AI positions: they do not resolve at {Airport}", scenario.PrimaryAirportId);
+            return [];
+        }
+    }
+
     /// <summary>The controller AI hosted on this engine, or null when the session runs without one. Set by the host after load.</summary>
     public AiControllerService? ControllerAi { get; set; }
 
@@ -1536,11 +1590,22 @@ public sealed partial class SimulationEngine
     /// One AI tick over the completed second — the last spine step (<see cref="Spine.StepId.ControllerAi"/>), so it
     /// runs on every run kind that is allowed to: never in a replay (<see cref="RunProfile.RunsControllerAi"/>),
     /// because an AI-driven recording carries the AI's commands as recorded actions and re-running the brains would
-    /// double them.
+    /// double them. A replay publishes the positions the AI staffed instead (<see cref="PublishReplayAiStaffing"/>).
     /// </summary>
     public void TickControllerAi()
     {
-        if (Scenario is not { ControllerAi: not null } scenario || !RunProfile.RunsControllerAi || ControllerAi is not { } ai)
+        if (Scenario is not { ControllerAi: not null } scenario)
+        {
+            return;
+        }
+
+        if (!RunProfile.RunsControllerAi)
+        {
+            PublishReplayAiStaffing(scenario, scenario.ControllerAi);
+            return;
+        }
+
+        if (ControllerAi is not { } ai)
         {
             return;
         }

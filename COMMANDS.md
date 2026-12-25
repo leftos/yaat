@@ -1401,7 +1401,7 @@ If the aircraft is no longer cleared for takeoff before the direct fires (`CTOC`
 
 Because these build real pattern legs, `EXT` / `EXT UPWIND` / `EXT CROSSWIND` work on them — e.g. "extend upwind" delays the crosswind turn for spacing. (`MR90`/`MR180` remain single relative turns; use the named `MRC`/`MRD` tokens for pattern departures.)
 
-For a **radar-vectors SID** (e.g. NIMI6 off KOAK), the published departure heading is read from CIFP and held after liftoff while you still have the aircraft, then the filed route is picked up after you hand it off.
+For a **radar-vectors SID** (e.g. NIMI6 off KOAK), the published departure heading is read from CIFP and held after liftoff. The filed route is picked up 5 seconds after the pilot is sent to a radar position (`CT` or `FCA`; an approach, departure or center position, or any position that is not tower, ground or delivery). A handoff (`HO`) alone, or a `CT` to a tower, ground or delivery position, keeps the heading.
 
 If that published heading can't be resolved from the current FAA CIFP cycle — for example the procedure was renamed and is briefly absent from the cycle's data — the aircraft holds **runway heading** and awaits vectors instead of turning direct to the first enroute fix (FAA 7110.65 5-8-2). When a recently-superseded CIFP cycle is still cached, the published heading is recovered from it.
 

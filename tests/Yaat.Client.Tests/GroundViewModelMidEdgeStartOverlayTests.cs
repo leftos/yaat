@@ -584,6 +584,7 @@ public class GroundViewModelMidEdgeStartOverlayTests
             SessionStartUtc = DateTime.UnixEpoch,
             PreserveConditionals = false,
             IsScenarioScripted = false,
+            IsControllerAi = false,
             FacilityHint = null,
             StudentPosition = null,
             LayoutForAirport = null,

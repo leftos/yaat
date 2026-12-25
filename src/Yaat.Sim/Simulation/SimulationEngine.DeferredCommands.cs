@@ -202,7 +202,10 @@ public sealed partial class SimulationEngine
         CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, payload, survivingDeferrals);
         if (d.OvertakenBy.Count > 0)
         {
-            DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
+            DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, d.IsControllerAi, facilityHint: null) with
+            {
+                ActingAs = d.ActingAs,
+            };
             CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
         }
     }
@@ -293,6 +296,7 @@ public sealed partial class SimulationEngine
             SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
             PreserveConditionals = true,
             IsScenarioScripted = d.IsScenarioScripted,
+            IsControllerAi = d.IsControllerAi,
             ActingAs = d.ActingAs,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
@@ -162,6 +163,64 @@ public class RecordingArchiveTests : IDisposable
         baseRecording.WindGridPins?.Dispose();
         Assert.Null(full.ScenarioSidecarJson);
         Assert.Null(baseRecording.ScenarioSidecarJson);
+    }
+
+    /// <summary>
+    /// A controller-AI session's configuration rides snapshot 0 into the archive, and both recording builders read it back as
+    /// <see cref="SessionRecording.InitialControllerAi"/>, the field a replay publishes the AI-staffed positions from.
+    /// </summary>
+    [Fact]
+    public void WriteToBytes_WithAControllerAiScenario_RestoresItsConfigurationAsTheInitialControllerAi()
+    {
+        ControllerAiConfigDto config = new ControllerAiConfig
+        {
+            Seed = 9,
+            EnabledPositionIds = ["pos-ground", "pos-tower"],
+            RoleOverrides = new Dictionary<string, ControlRole>(StringComparer.Ordinal),
+            RunwayInUse = "30",
+            RunwayConfigurations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        }.ToSnapshot();
+        JsonNode state = JsonNode.Parse(JsonSerializer.Serialize(CreateMinimalSnapshot(0), RecordingJsonOptions.Default))!;
+        state["Scenario"]!["ControllerAi"] = JsonNode.Parse(JsonSerializer.Serialize(config, RecordingJsonOptions.Default));
+        StateSnapshotDto withAi = JsonSerializer.Deserialize<StateSnapshotDto>(state.ToJsonString(), RecordingJsonOptions.Default)!;
+        var recording = new SessionRecording
+        {
+            Version = 2,
+            ScenarioJson = """{"scenarioId":"test-123","name":"Test Scenario"}""",
+            RngSeed = 42,
+            Actions = [new RecordedCommand(0, "AAL100", "H270", "LF", "conn1")],
+            TotalElapsedSeconds = 5,
+            Snapshots =
+            [
+                new TimedSnapshot
+                {
+                    ElapsedSeconds = 0,
+                    ActionIndex = 0,
+                    State = withAi,
+                },
+                new TimedSnapshot
+                {
+                    ElapsedSeconds = 5,
+                    ActionIndex = 0,
+                    State = CreateMinimalSnapshot(5),
+                },
+            ],
+        };
+
+        using var ms = new MemoryStream(RecordingArchiveWriter.WriteToBytes(recording));
+        using var archive = RecordingArchive.Open(ms);
+        SessionRecording baseRecording = archive.ToBaseSessionRecording();
+        var full = archive.ToSessionRecording();
+        baseRecording.WindGridPins?.Dispose();
+        full.WindGridPins?.Dispose();
+
+        foreach (SessionRecording read in new[] { baseRecording, full })
+        {
+            Assert.NotNull(read.InitialControllerAi);
+            Assert.Equal(["pos-ground", "pos-tower"], read.InitialControllerAi.EnabledPositionIds);
+            Assert.Equal(9, read.InitialControllerAi.Seed);
+            Assert.Equal("30", read.InitialControllerAi.RunwayInUse);
+        }
     }
 
     [Fact]

@@ -886,7 +886,9 @@ In solo training, every hub connection signed in with the VATSIM CID of a CRC se
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
 
-The student's `CT` sets it to the target (the track owner for a bare `CT`), the student's `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`. It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a scripted or AI contact names the student's callsign; a student instruction never retunes it.
+The student's or an AI controller's `CT` sets it to the target (the track owner for a bare `CT`), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
+
+It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`FCA` retunes it.
 
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 

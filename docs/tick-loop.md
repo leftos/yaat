@@ -90,7 +90,7 @@ EndOfSecond    SpineOrder.EndOfSecond
                ├─ sim SamplePositionHistory                          every 5 s, 10 deep — the history trails
                ├─ sim AdvanceWeatherTimeline → host                  ungated; the live host mirrors Room.Weather
                ├─ host IssueMetars, ApplyRecordedActions
-               ├─ sim TickControllerAi                                gated by RunProfile.RunsControllerAi
+               ├─ sim TickControllerAi                                gated by RunProfile.RunsControllerAi (a replay publishes the AI-staffed positions instead)
                └─ TickCompleted event
 ```
 

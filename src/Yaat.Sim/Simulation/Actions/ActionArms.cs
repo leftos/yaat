@@ -47,6 +47,7 @@ internal static class ActionArms
         }
 
         DispatchOrigin origin = ctx.Origin;
+        bool aiOrigin = origin == DispatchOrigin.ControllerAi;
         SimScenarioState? scenario = engine.Scenario;
         double? delay = scenario is null
             ? null
@@ -70,7 +71,12 @@ internal static class ActionArms
                 compound,
                 aircraft,
                 // The issuer's identity rides a deferral this line creates (WAIT 30; TRACK), so its payload acts as the issuer.
-                engine.BuildDispatchContext(aircraft, origin == DispatchOrigin.ControllerAi, ctx.Identity?.FacilityId) with
+                engine.BuildDispatchContext(
+                    aircraft,
+                    isScenarioScripted: aiOrigin,
+                    isControllerAi: aiOrigin,
+                    facilityHint: ctx.Identity?.FacilityId
+                ) with
                 {
                     ActingAs = ctx.Identity,
                 }
@@ -166,10 +172,12 @@ internal static class ActionArms
     private static CommandResult IssueDelayed(ArmContext ctx, CompoundCommand compound, double seconds)
     {
         AircraftState aircraft = ctx.Aircraft!;
+        bool aiOrigin = ctx.Origin == DispatchOrigin.ControllerAi;
         DispatchContext dispatchContext = ctx.Engine.BuildDispatchContext(
             aircraft,
-            ctx.Origin == DispatchOrigin.ControllerAi,
-            ctx.Identity?.FacilityId
+            isScenarioScripted: aiOrigin,
+            isControllerAi: aiOrigin,
+            facilityHint: ctx.Identity?.FacilityId
         );
         bool earlierPrerequisitePends = aircraft.DeferredDispatches.Exists(PendsADryRunPrecondition);
         IssueJudgement judgement = CommandDispatcher.JudgeAtIssue(compound, aircraft, dispatchContext, earlierPrerequisitePends);
@@ -692,11 +700,12 @@ internal static class ActionArms
             .Value!;
         bool alreadyRequested = target.PendingRepeat || target.PendingRepeatCallsignOnly;
         DispatchOrigin origin = ctx.Origin;
+        bool aiOrigin = origin == DispatchOrigin.ControllerAi;
         var capture = PreDispatchCapture.BeforeDispatch(target);
         CommandResult result = CommandDispatcher.DispatchCompound(
             compound,
             target,
-            engine.BuildDispatchContext(target, origin == DispatchOrigin.ControllerAi, ctx.Identity?.FacilityId)
+            engine.BuildDispatchContext(target, isScenarioScripted: aiOrigin, isControllerAi: aiOrigin, facilityHint: ctx.Identity?.FacilityId)
         );
         engine.ApplyPostDispatch(target, compound, result, origin, capture);
         if (!result.Success)

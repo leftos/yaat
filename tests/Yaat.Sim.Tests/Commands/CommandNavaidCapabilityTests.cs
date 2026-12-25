@@ -123,7 +123,7 @@ public class CommandNavaidCapabilityTests
         CommandResult dispatched = CommandDispatcher.DispatchCompound(
             parsed.Value!,
             aircraft,
-            live.BuildDispatchContext(aircraft, false, facilityHint: null)
+            live.BuildDispatchContext(aircraft, false, isControllerAi: false, facilityHint: null)
         );
         Assert.True(dispatched.Success, dispatched.Message);
         Assert.Contains(aircraft.Queue.Blocks, b => b.SourceCommandText == "JRADO WVI090");

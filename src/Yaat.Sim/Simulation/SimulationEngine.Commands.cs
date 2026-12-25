@@ -106,6 +106,7 @@ public sealed partial class SimulationEngine
                 SourceText = compound.SourceText,
                 IsReactionDelay = true,
                 IsScenarioScripted = origin == DispatchOrigin.ControllerAi,
+                IsControllerAi = origin == DispatchOrigin.ControllerAi,
                 FacilityHint = facilityHint,
                 // The pilot's answer to each first-block REPORT REACHING / LEAVING, decided now: the readback says it and the
                 // handler obeys it when the delay fires.
@@ -115,7 +116,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
-    internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, string? facilityHint)
+    internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, bool isControllerAi, string? facilityHint)
     {
         AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
         return new DispatchContext
@@ -139,6 +140,7 @@ public sealed partial class SimulationEngine
             SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
             PreserveConditionals = false,
             IsScenarioScripted = isScenarioScripted,
+            IsControllerAi = isControllerAi,
             FacilityHint = facilityHint ?? Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
@@ -175,7 +177,7 @@ public sealed partial class SimulationEngine
             CommandResult result = CommandDispatcher.Dispatch(
                 taxi,
                 aircraft,
-                BuildDispatchContext(aircraft, isScenarioScripted: false, facilityHint: null)
+                BuildDispatchContext(aircraft, isScenarioScripted: false, isControllerAi: false, facilityHint: null)
             );
             if (result.Success)
             {

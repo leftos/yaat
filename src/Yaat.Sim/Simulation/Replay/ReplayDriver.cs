@@ -159,6 +159,13 @@ internal sealed class ReplayDriver(SimulationEngine engine)
             scenario.AtcPositions = [.. roster.Select(ResolvedAtcPosition.FromSnapshot)];
         }
 
+        // The controller-AI configuration the live session ran with: the replay never runs the brains, but publishes the positions
+        // they staffed (SimulationEngine.TickControllerAi), so pilots call the positions they called live.
+        if (recording.InitialControllerAi is { } controllerAi)
+        {
+            scenario.ControllerAi = ControllerAiConfig.FromSnapshot(controllerAi);
+        }
+
         // The strip bays, TDLS facility configurations, coordination channels and tower list airports the presets, the
         // mutations and the tick steps assume exist: the server's load builds them from the ARTCC, and the config and the
         // student position it needs are restored above. They survive the ClearSession the replay's range runs at t=0

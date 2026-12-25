@@ -285,6 +285,7 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             SessionStartUtc = DateTime.UnixEpoch,
             PreserveConditionals = false,
             IsScenarioScripted = false,
+            IsControllerAi = false,
             FacilityHint = null,
             StudentPosition = null,
             LayoutForAirport = null,

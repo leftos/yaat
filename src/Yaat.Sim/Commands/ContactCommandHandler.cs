@@ -136,24 +136,29 @@ public static class ContactCommandHandler
         // handed comms off" — e.g. InitialClimbPhase releasing a radar-vectors SID heading
         // hold — must key off the tuned position rather than Track.Owner. Any CT naming the student's position (an AI
         // Ground sending the pilot to the student tower, or the student's own CT to it) puts the pilot on the student's
-        // side (null), the one home of the student's frequency. Otherwise only the student's own CT moves the pilot off
-        // the student's frequency: a scripted or AI-controller CT is another position's transfer and leaves it. The student
+        // side (null), the one home of the student's frequency. Otherwise the student's CT and an AI position's CT (that position's
+        // transfer) move the pilot; a scenario preset's CT is no position's transfer and leaves the tuning alone. The student
         // is matched by callsign alone: a config can list the student's callsign under two facilities (ZOA's OAK_TWR under
         // NCT and O90), and a contact resolving to the other facility's entry is still the student's position.
-        if ((ctx.StudentPosition is { } student) && string.Equals(tunedTo.Callsign, student.Callsign, StringComparison.OrdinalIgnoreCase))
-        {
-            aircraft.TunedPosition = null;
-        }
-        else if (!ctx.IsScenarioScripted)
-        {
-            aircraft.TunedPosition = tunedTo;
-        }
+        RetunePilot(aircraft, ctx, tunedTo);
 
         // The student's first transfer of a ground aircraft toward the tower (a CT to a tower position, or an FCA) starts the
         // simulated tower's takeoff clock; a later transfer keeps the first stamp.
         if (!ctx.IsScenarioScripted && aircraft.IsOnGround && towardTheTower && (aircraft.Ground.LeftStudentFrequencyAtSeconds is null))
         {
             aircraft.Ground.LeftStudentFrequencyAtSeconds = ctx.ScenarioElapsedSeconds;
+        }
+    }
+
+    private static void RetunePilot(AircraftState aircraft, DispatchContext ctx, TrackOwner tunedTo)
+    {
+        if ((ctx.StudentPosition is { } student) && string.Equals(tunedTo.Callsign, student.Callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            aircraft.TunedPosition = null;
+        }
+        else if (!ctx.IsScenarioScripted || ctx.IsControllerAi)
+        {
+            aircraft.TunedPosition = tunedTo;
         }
     }
 

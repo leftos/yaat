@@ -112,6 +112,13 @@ public sealed record DispatchContext
     public required bool IsScenarioScripted { get; init; }
 
     /// <summary>
+    /// True when an AI controller issued the dispatch (<see cref="DispatchOrigin.ControllerAi"/>); <see cref="IsScenarioScripted"/> is
+    /// then true as well. It tells an AI position's transfer, which retunes the pilot (<see cref="ContactCommandHandler"/>), from a
+    /// scenario preset's, which does not. A deferred payload or a queued block inherits it from the dispatch that produced it.
+    /// </summary>
+    public required bool IsControllerAi { get; init; }
+
+    /// <summary>
     /// The facility a callsign naming positions in several facilities (<c>CT OAK_TWR</c>, listed under NCT and O90)
     /// resolves in: the issuing identity's, else the student's; null picks the first in the config.
     /// </summary>

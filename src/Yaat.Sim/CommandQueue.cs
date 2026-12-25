@@ -473,6 +473,12 @@ public class CommandBlock
     public bool IsScenarioScripted { get; init; }
 
     /// <summary>
+    /// True when an AI controller's dispatch created this block (<see cref="Commands.DispatchContext.IsControllerAi"/>), so a queued
+    /// AI <c>CT</c> still retunes the pilot when it fires, a restore included. Defaults false, so an older snapshot restores as not AI.
+    /// </summary>
+    public bool IsControllerAi { get; init; }
+
+    /// <summary>
     /// The resolved facility hint of the dispatch that created this block (<see cref="Commands.DispatchContext.FacilityHint"/>:
     /// the issuing position's facility, else the student position's), which <see cref="Commands.ContactCommandHandler"/> uses to
     /// disambiguate a callsign listed under more than one facility. Serialized because a restored block's
@@ -558,6 +564,7 @@ public class CommandBlock
             TrackApplied = TrackApplied,
             HasDeleteCommand = HasDeleteCommand,
             IsScenarioScripted = IsScenarioScripted,
+            IsControllerAi = IsControllerAi,
             FacilityHint = FacilityHint,
             TransmissionId = TransmissionId,
             IsPassed = IsPassed,
@@ -597,6 +604,7 @@ public class CommandBlock
             TrackApplied = dto.TrackApplied,
             HasDeleteCommand = dto.HasDeleteCommand,
             IsScenarioScripted = dto.IsScenarioScripted,
+            IsControllerAi = dto.IsControllerAi,
             FacilityHint = dto.FacilityHint,
             TransmissionId = dto.TransmissionId,
             IsPassed = dto.IsPassed,
@@ -1113,6 +1121,12 @@ public sealed class DeferredDispatch
     public bool IsScenarioScripted { get; init; }
 
     /// <summary>
+    /// True when an AI controller's dispatch created the deferral (<see cref="Commands.DispatchContext.IsControllerAi"/>), propagated into
+    /// the re-dispatch context so a waited or reaction-delayed AI <c>CT</c> still retunes the pilot. Defaults false.
+    /// </summary>
+    public bool IsControllerAi { get; init; }
+
+    /// <summary>
     /// The resolved facility hint of the dispatch that created this deferral (<see cref="Commands.DispatchContext.FacilityHint"/>:
     /// the issuing position's facility, else the student position's). Propagated into the re-dispatch context when the
     /// deferral fires, so a deferred <c>CT</c> resolves a callsign in the issuing facility. Defaults null, so an older
@@ -1171,6 +1185,7 @@ public sealed class DeferredDispatch
             SourceText = SourceText,
             IsReactionDelay = IsReactionDelay,
             IsScenarioScripted = IsScenarioScripted,
+            IsControllerAi = IsControllerAi,
             FacilityHint = FacilityHint,
             ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
             OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
@@ -1224,6 +1239,7 @@ public sealed class DeferredDispatch
             {
                 SourceText = dto.SourceText,
                 IsScenarioScripted = dto.IsScenarioScripted,
+                IsControllerAi = dto.IsControllerAi,
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
             };
@@ -1235,6 +1251,7 @@ public sealed class DeferredDispatch
             {
                 SourceText = dto.SourceText,
                 IsScenarioScripted = dto.IsScenarioScripted,
+                IsControllerAi = dto.IsControllerAi,
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
             };
@@ -1245,6 +1262,7 @@ public sealed class DeferredDispatch
             SourceText = dto.SourceText,
             IsReactionDelay = dto.IsReactionDelay,
             IsScenarioScripted = dto.IsScenarioScripted,
+            IsControllerAi = dto.IsControllerAi,
             FacilityHint = dto.FacilityHint,
             ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
