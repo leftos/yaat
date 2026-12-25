@@ -537,6 +537,26 @@ public class SnapshotRoundTripTests
         Assert.True(restored.BrakedByDetectorLastPass);
     }
 
+    /// <summary>
+    /// YAAT-4147: the detector's record that a swept pair held the aircraft in its last pass round-trips through a snapshot, so a
+    /// replay from a snapshot taken mid-hold keeps a routeless mover it brought to rest on its swept path; unset, it is not written.
+    /// </summary>
+    [Fact]
+    public void AircraftGroundOps_HeldBySweptPairLastPass_RoundTrips()
+    {
+        var held = new AircraftGroundOps { SpeedLimit = 0.0, HeldBySweptPairLastPass = true };
+
+        string json = JsonSerializer.Serialize(held.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = AircraftGroundOps.FromSnapshot(JsonSerializer.Deserialize<AircraftGroundOpsDto>(json, RecordingJsonOptions.Default)!, null);
+
+        Assert.True(restored.HeldBySweptPairLastPass);
+        Assert.DoesNotContain(
+            nameof(AircraftGroundOpsDto.HeldBySweptPairLastPass),
+            JsonSerializer.Serialize(new AircraftGroundOps().ToSnapshot(), RecordingJsonOptions.Default),
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void HoldAnnotation_RawRadialAndBlankInstructions_RoundTripThroughJson()
     {

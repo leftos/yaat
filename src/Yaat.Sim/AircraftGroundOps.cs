@@ -380,6 +380,14 @@ public class AircraftGroundOps
     public bool BrakedByDetectorLastPass { get; set; }
 
     /// <summary>
+    /// The <see cref="GroundConflictDetector"/> held this aircraft short of a zone it shares with a tug move's swept path in its
+    /// last pass (the mover's side of a swept push or pull pair). The next pass reads and clears it at its start, so a routeless
+    /// mover that hold brought to rest, its commanded speed cleared, keeps its swept path while it stays held. Written again by
+    /// every pass that holds it.
+    /// </summary>
+    public bool HeldBySweptPairLastPass { get; set; }
+
+    /// <summary>
     /// Display-only 1-based position in the physical departure line at this aircraft's destination-runway
     /// hold-short node, or 0 when it is not in a countable line. Re-derived every sim-second by
     /// <see cref="Simulation.SimulationEngine"/> from full world context (aircraft holding short of, or
@@ -621,6 +629,7 @@ public class AircraftGroundOps
             CrossingStopCurveCarry = CrossingStopCurveCarry,
             CrossingStopCurveBoundClosureTravelFt = CrossingStopCurveBoundClosureTravelFt,
             BrakedByDetectorLastPass = BrakedByDetectorLastPass,
+            HeldBySweptPairLastPass = HeldBySweptPairLastPass,
             RunwayQueuePosition = RunwayQueuePosition,
             RunwayQueueRunway = RunwayQueueRunway,
             RunwayQueueIntersection = RunwayQueueIntersection,
@@ -684,6 +693,7 @@ public class AircraftGroundOps
             CrossingStopCurveCarry = dto.CrossingStopCurveCarry,
             CrossingStopCurveBoundClosureTravelFt = dto.CrossingStopCurveBoundClosureTravelFt,
             BrakedByDetectorLastPass = dto.BrakedByDetectorLastPass,
+            HeldBySweptPairLastPass = dto.HeldBySweptPairLastPass,
             RunwayQueuePosition = dto.RunwayQueuePosition,
             RunwayQueueRunway = dto.RunwayQueueRunway,
             RunwayQueueIntersection = dto.RunwayQueueIntersection,

@@ -156,6 +156,14 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool BrakedByDetectorLastPass { get; init; }
 
+    /// <summary>
+    /// The ground conflict detector held the aircraft short of a tug move's swept path in its last pass, so the next pass keeps a
+    /// routeless mover it brought to rest on its swept path; optional — earlier snapshots restore false. Written only when set,
+    /// so a snapshot with no aircraft so held is byte-identical to one taken before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HeldBySweptPairLastPass { get; init; }
+
     /// <summary>1-based position in the departure line at this aircraft's destination-runway hold-short node, or 0 when not in a countable line.</summary>
     public int RunwayQueuePosition { get; init; }
 

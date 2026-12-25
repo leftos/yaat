@@ -481,6 +481,9 @@ A push off a stand whose first move turns 15°, 30° or 45° with the tail away 
 **Extended straight**:
 A straight-then-line push whose straight back is lengthened in 20 ft steps so the turn onto the lane happens clear of a parked neighbour, always turning the lane's way (docs/ground/pushback.md).
 
+**Extrapolated sweep**:
+The swept path of a mover with no route to read (a routeless mover, a moving live-traffic shadow): a straight line along its heading as far as a routed taxier's sweep reaches (`GroundConflictDetector.ExtrapolatedSweep`).
+
 **Multi-point path**:
 The last push shape tried past a parked neighbour: push straight past the lane, push turn toward it, pull forward, push adjust onto the lane, creep pull onto the mark (the planner's T5 candidate, docs/ground/pushback.md).
 
@@ -663,7 +666,7 @@ What `RunwayExitPhase` does with an aircraft stopped on the runway with no exit 
 A scenario-scripted deferred command that would end an active pushback, or that the pushback would reject once one is held, waits until the pushback phase ends (`SimulationEngine.ProcessDeferredDispatches`, docs/ground/pushback.md).
 
 **Pushback zone hold**:
-A conflict-detector stop of a running push or pull short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
+A conflict-detector stop of a running push or pull short of the zone its swept path shares with the other mover's (`GroundConflictDetector.HoldTugShortOfZone`).
 _Avoid_: pushback hold (that defers a scripted command)
 
 **Taxi edge trail**:

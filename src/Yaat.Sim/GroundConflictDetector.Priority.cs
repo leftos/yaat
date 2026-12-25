@@ -20,12 +20,13 @@
 //      only), moved further. In a convergence, runway rank does not decide for a
 //      runway crosser whose way off the runway ends before the shared node
 //      (NodePastTheFarBar). WouldDeadlock keeps its own priority test
-//      (PusherOutranksMover). A tug move against a routed taxier
-//      (TugMoverHolder) reads the tow under way (a tow that has moved the
-//      aircraft, on any leg) in place of the committed push, below the physics relation
-//      (each side judged over its last clear distance) and the runway and shadow
-//      carve-outs. For swept paths (SweptHolder) an in-zone override sits above
-//      TugMoverHolder: when exactly one side's live pose is already in the zone,
+//      (PusherOutranksMover). A tug move against a mover with a swept path
+//      (TugMoverHolder) holds the tow first against a shadow or a runway crosser
+//      (NeverYieldsToATow), then reads the tow under way (a tow that has moved the
+//      aircraft, on any leg) in place of the committed push, below the
+//      physics relation (each side judged over its last clear distance) and
+//      the runway rank carve-out. For swept paths (SweptHolder) an in-zone
+//      override sits above TugMoverHolder: when exactly one side's live pose is already in the zone,
 //      that side goes and the other holds, whatever the keys say.
 //   3. Pair-local keys, only between equal global classes: nearer the shared
 //      zone by ETA, then the right-hand rule (the mutual stop and the
@@ -514,6 +515,13 @@ public static partial class GroundConflictDetector
     private const string NeverHeldForATowReason = "never held for a tow";
 
     /// <summary>
+    /// The movers that never yield to a tow, whatever the physics: a live-traffic shadow and an aircraft crossing a runway
+    /// (<see cref="CrossingRunwayPhase"/>). A swept pair never writes a limit on either (<see cref="TugMoverHolder"/>,
+    /// <see cref="HandsSweptPairBack"/>).
+    /// </summary>
+    private static bool NeverYieldsToATow(AircraftState mover) => mover.IsShadow || IsCrossingRunway(mover);
+
+    /// <summary>
     /// Whether <paramref name="tug"/>'s move cannot stop short of a zone <paramref name="distFt"/> along its path at the towbar rate
     /// its zone hold brakes at: the least the hold may ask of it this pass (<see cref="TowbarBrakingFloorKts"/>) is above the towbar
     /// braking curve over that distance (<see cref="TugMoveBrakingLimitKts"/>). A tug at rest has a floor of 0 and can always hold.
@@ -521,9 +529,10 @@ public static partial class GroundConflictDetector
     private static bool TugCannotStopBeforeZone(AircraftState tug, double distFt) => TowbarBrakingFloorKts(tug) > TugMoveBrakingLimitKts(tug, distFt);
 
     /// <summary>
-    /// The holder of a tug move and a routed taxier whose swept paths share a zone (<see cref="ResolveSweptTugPair"/>), each
-    /// with how far along its path its last clear sample before the zone lies, where its hold would stop it: the physics relation
-    /// first (the one that cannot stop by its last clear sample goes, when only one cannot: the tug judged at the towbar rate its
+    /// The holder of a tug move and a mover whose swept paths share a zone (<see cref="ResolveSweptTugPair"/>), each with how far
+    /// along its path its last clear sample before the zone lies, where its hold would stop it: a mover that never yields to a tow
+    /// (<see cref="NeverYieldsToATow"/>: a live-traffic shadow, a runway crosser) first, the tow holds whatever the physics; then the
+    /// physics relation (the one that cannot stop by its last clear sample goes, when only one cannot: the tug judged at the towbar rate its
     /// zone hold brakes at, <see cref="TugCannotStopBeforeZone"/>, the taxier at its firm braking rate,
     /// <see cref="CannotStopBeforeZone"/>), then the carve-outs (<see cref="NeverHeldForATow"/>: the tow holds), then the order
     /// with the whole tow in place of the committed push, no zone ETA and no right-hand rule (<see cref="PriorityRules.TugMover"/>).
@@ -535,6 +544,11 @@ public static partial class GroundConflictDetector
         double taxierLastClearFt
     )
     {
+        if (NeverYieldsToATow(taxier))
+        {
+            return (tug, NeverHeldForATowReason);
+        }
+
         bool tugCannotStop = TugCannotStopBeforeZone(tug, tugLastClearFt);
         if (tugCannotStop != CannotStopBeforeZone(taxier, taxierLastClearFt))
         {
