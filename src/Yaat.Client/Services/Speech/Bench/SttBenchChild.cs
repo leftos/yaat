@@ -56,8 +56,8 @@ public static class SttBenchChild
         {
             if (log.IsEnabled(LogLevel.Information))
             {
-                log.LogInformation("{BuildSummary}", BuildInfo.LogSummary);
-                log.LogInformation("Benchmark child for {JobPath}; log file: {LogPath}", jobPath, AppLog.LogPath);
+                log.BenchChildBuildSummary(BuildInfo.LogSummary);
+                log.BenchmarkChildForLogFile(jobPath, AppLog.LogPath);
             }
 
             // Before anything touches sherpa-onnx: its statically linked C runtime binds stderr when the DLL loads.
@@ -67,19 +67,13 @@ public static class SttBenchChild
             var meters = new SttBenchMeters(gpu, memory, TimeProvider.System);
             var source = new FactorySttBenchEngineSource(engine => engine.NativeProblem());
             int exitCode = RunJobAsync(jobPath, device => SetUpNatives(log, device), source, meters).GetAwaiter().GetResult();
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.LogInformation("Benchmark child exits with {ExitCode}", exitCode);
-            }
+            log.BenchmarkChildExitsWith(exitCode);
             AppLog.Flush();
             return exitCode;
         }
         catch (Exception ex)
         {
-            if (log.IsEnabled(LogLevel.Critical))
-            {
-                log.LogCritical(ex, "The benchmark child for {JobPath} failed outside its row", jobPath);
-            }
+            log.TheBenchmarkChildForFailedOutside(ex, jobPath);
             AppLog.Flush();
             throw;
         }
@@ -116,7 +110,7 @@ public static class SttBenchChild
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "The benchmark row {Engine} {Mode} on {Device} threw", job.Engine, job.Mode, job.Device);
+            log.TheBenchmarkRowOnThrew(ex, job.Engine, job.Mode, job.Device);
             result = SttBenchResult.Failed($"bench failed: {ex.Message}", 0, null);
         }
         return WriteResult(log, job.ResultPath, result);
@@ -133,7 +127,7 @@ public static class SttBenchChild
         if ((job.Device == SttDevice.Gpu) && ((set != SherpaNativeSet.Cuda) || (cpuFallbackReason is not null)))
         {
             string reason = cpuFallbackReason ?? "the GPU runtime is not installed";
-            AppLog.CreateLogger(LogCategory).LogWarning("The GPU benchmark row is not run: {Reason}", reason);
+            AppLog.CreateLogger(LogCategory).TheGPUBenchmarkRowIsNot(reason);
             return SttBenchResult.Failed($"GPU not used: {reason}", 0, null);
         }
         return await SttBenchRunner.RunAsync(job, source, meters, CancellationToken.None).ConfigureAwait(false);
@@ -152,19 +146,19 @@ public static class SttBenchChild
             SttBenchJob? job = JsonSerializer.Deserialize(File.ReadAllText(jobPath), SttBenchJsonContext.Default.SttBenchJob);
             if (job is null)
             {
-                log.LogError("The benchmark job {JobPath} holds no job", jobPath);
+                log.TheBenchmarkJobHoldsNoJob(jobPath);
                 return null;
             }
             if (string.IsNullOrEmpty(job.ModelDirectory) || string.IsNullOrEmpty(job.ClipsDirectory) || string.IsNullOrEmpty(job.ResultPath))
             {
-                log.LogError("The benchmark job {JobPath} leaves its model folder, clips folder or result path empty", jobPath);
+                log.TheBenchmarkJobLeavesItsModel(jobPath);
                 return null;
             }
             return job;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
         {
-            log.LogError(ex, "The benchmark job {JobPath} could not be read", jobPath);
+            log.TheBenchmarkJobCouldNotBe(ex, jobPath);
             return null;
         }
     }
@@ -179,8 +173,41 @@ public static class SttBenchChild
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            log.LogError(ex, "The benchmark result could not be written to {ResultPath}", resultPath);
+            log.TheBenchmarkResultCouldNotBe(ex, resultPath);
             return ExitResultUnwritable;
         }
     }
+}
+
+internal static partial class SttBenchChildLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "{BuildSummary}")]
+    internal static partial void BenchChildBuildSummary(this ILogger logger, string buildSummary);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Benchmark child for {JobPath}; log file: {LogPath}")]
+    internal static partial void BenchmarkChildForLogFile(this ILogger logger, string jobPath, string logPath);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Benchmark child exits with {ExitCode}")]
+    internal static partial void BenchmarkChildExitsWith(this ILogger logger, int exitCode);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The benchmark child for {JobPath} failed outside its row")]
+    internal static partial void TheBenchmarkChildForFailedOutside(this ILogger logger, Exception ex, string jobPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark row {Engine} {Mode} on {Device} threw")]
+    internal static partial void TheBenchmarkRowOnThrew(this ILogger logger, Exception ex, SttEngine engine, SttMode mode, SttDevice device);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The GPU benchmark row is not run: {Reason}")]
+    internal static partial void TheGPUBenchmarkRowIsNot(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark job {JobPath} holds no job")]
+    internal static partial void TheBenchmarkJobHoldsNoJob(this ILogger logger, string jobPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark job {JobPath} leaves its model folder, clips folder or result path empty")]
+    internal static partial void TheBenchmarkJobLeavesItsModel(this ILogger logger, string jobPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark job {JobPath} could not be read")]
+    internal static partial void TheBenchmarkJobCouldNotBe(this ILogger logger, Exception ex, string jobPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark result could not be written to {ResultPath}")]
+    internal static partial void TheBenchmarkResultCouldNotBe(this ILogger logger, Exception ex, string resultPath);
 }

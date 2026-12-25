@@ -152,7 +152,7 @@ public sealed class SpeechSampleStore
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to persist speech sample to {Folder}", folder);
+            Log.FailedToPersistSpeechSampleTo(ex, folder);
             try
             {
                 if (Directory.Exists(folder))
@@ -162,7 +162,7 @@ public sealed class SpeechSampleStore
             }
             catch (Exception cleanupEx)
             {
-                Log.LogWarning(cleanupEx, "Failed to clean up partial speech sample at {Folder}", folder);
+                Log.FailedToCleanUpPartialSpeech(cleanupEx, folder);
             }
             return null;
         }
@@ -284,7 +284,7 @@ public sealed class SpeechSampleStore
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to export speech sample bundle ({Count} ids) to {Path}", ids.Count, destinationZipPath);
+            Log.FailedToExportSpeechSampleBundle(ex, ids.Count, destinationZipPath);
             return 0;
         }
     }
@@ -406,7 +406,7 @@ public sealed class SpeechSampleStore
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Skipping unreadable speech sample folder {Folder}", folder);
+            Log.SkippingUnreadableSpeechSampleFolder(ex, folder);
             return null;
         }
     }
@@ -425,7 +425,7 @@ public sealed class SpeechSampleStore
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to clear speech upload marker in {Folder}", folder);
+            Log.FailedToClearSpeechUploadMarker(ex, folder);
         }
     }
 
@@ -449,7 +449,7 @@ public sealed class SpeechSampleStore
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to delete speech sample folder {Folder}", folder);
+            Log.FailedToDeleteSpeechSampleFolder(ex, folder);
         }
     }
 
@@ -483,3 +483,24 @@ public sealed record SpeechSampleBundleManifest(
 
 /// <summary>One sample's summary inside a bundle manifest. Lets a reviewer skim the bundle without opening every session.json.</summary>
 public sealed record SpeechSampleBundleEntry(string Id, DateTime CapturedUtc, string Outcome, bool UsedLlmFallback, string? CanonicalCommand);
+
+internal static partial class SpeechSampleStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to persist speech sample to {Folder}")]
+    internal static partial void FailedToPersistSpeechSampleTo(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clean up partial speech sample at {Folder}")]
+    internal static partial void FailedToCleanUpPartialSpeech(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to export speech sample bundle ({Count} ids) to {Path}")]
+    internal static partial void FailedToExportSpeechSampleBundle(this ILogger logger, Exception ex, int count, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping unreadable speech sample folder {Folder}")]
+    internal static partial void SkippingUnreadableSpeechSampleFolder(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clear speech upload marker in {Folder}")]
+    internal static partial void FailedToClearSpeechUploadMarker(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete speech sample folder {Folder}")]
+    internal static partial void FailedToDeleteSpeechSampleFolder(this ILogger logger, Exception ex, string folder);
+}

@@ -54,10 +54,7 @@ public sealed class ArtccAirportResolver
 
         List<string> airports = ExtractUnderlyingAirports(json);
         _airportCache[artccId] = airports;
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Resolved {Count} airports for {Artcc}", airports.Count, artccId);
-        }
+        _log.ResolvedAirportsFor(airports.Count, artccId);
         return airports;
     }
 
@@ -201,4 +198,10 @@ public sealed class ArtccAirportResolver
 
         return null;
     }
+}
+
+internal static partial class ArtccAirportResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Resolved {Count} airports for {Artcc}")]
+    internal static partial void ResolvedAirportsFor(this ILogger logger, int count, string artcc);
 }

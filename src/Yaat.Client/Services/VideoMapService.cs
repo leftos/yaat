@@ -155,7 +155,7 @@ public sealed class VideoMapService
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to parse video map {Id}", mapId);
+            _log.FailedToParseVideoMap(ex, mapId);
             return null;
         }
     }
@@ -172,4 +172,10 @@ public sealed class VideoMapService
     }
 
     private sealed record CachedVideoMap(VideoMapData Data, DateTime FetchedUtc);
+}
+
+internal static partial class VideoMapServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse video map {Id}")]
+    internal static partial void FailedToParseVideoMap(this ILogger logger, Exception ex, string id);
 }

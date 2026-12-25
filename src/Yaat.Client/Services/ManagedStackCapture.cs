@@ -40,7 +40,7 @@ internal static class ManagedStackCapture
             using var dataTarget = DataTarget.CreateSnapshotAndAttach(Environment.ProcessId);
             if (dataTarget.ClrVersions.Length == 0)
             {
-                Log.LogWarning("Stack capture found no CLR in the snapshot — cannot walk managed stacks");
+                Log.StackCaptureFoundNoCLRIn();
                 return null;
             }
 
@@ -65,7 +65,7 @@ internal static class ManagedStackCapture
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Managed stack capture failed — freeze report will have no call stacks");
+            Log.ManagedStackCaptureFailedFreezeReport(ex);
             return null;
         }
     }
@@ -125,4 +125,13 @@ internal static class ManagedStackCapture
         sb.Append(frames);
         return true;
     }
+}
+
+internal static partial class ManagedStackCaptureLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stack capture found no CLR in the snapshot — cannot walk managed stacks")]
+    internal static partial void StackCaptureFoundNoCLRIn(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Managed stack capture failed — freeze report will have no call stacks")]
+    internal static partial void ManagedStackCaptureFailedFreezeReport(this ILogger logger, Exception ex);
 }

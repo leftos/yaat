@@ -162,10 +162,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (IOException ex) when (IsSharingViolation(ex))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("The STT model install lock {Path} is held by another writer", lockPath);
-            }
+            Log.TheSTTModelInstallLockIs(lockPath);
 
             return null;
         }
@@ -203,10 +200,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("STT model {Id} install cancelled", _model.Id);
-            }
+            Log.STTModelInstallCancelled(_model.Id);
 
             StatusMessage = CancelledMessage;
             DeleteDirBestEffort(stagingDir);
@@ -214,7 +208,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (Exception ex) when (!ex.Data.Contains(RefusalKey))
         {
-            Log.LogError(ex, "STT model {Id} install failed", _model.Id);
+            Log.STTModelInstallFailed(ex, _model.Id);
             StatusMessage = $"Failed: {ex.Message}";
             DeleteDirBestEffort(stagingDir);
             throw;
@@ -263,7 +257,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.LogError(ex, "Locking the STT model root {Root} to remove {Id} failed", _installRoot, _model.Id);
+                Log.LockingTheSTTModelRootTo(ex, _installRoot, _model.Id);
                 StatusMessage = $"Failed: {ex.Message}";
                 throw;
             }
@@ -308,7 +302,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to check the STT model {Id} at {Dir}", model.Id, dir);
+            Log.FailedToCheckTheSTTModel(ex, model.Id, dir);
             return false;
         }
     }
@@ -331,7 +325,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.LogWarning(ex, "Failed to lock the STT model root {Root} to recover {Id}", installRoot, model.Id);
+                Log.FailedToLockTheSTTModel(ex, installRoot, model.Id);
             }
         }
         return IsInstalledOnDisk(installRoot, model);
@@ -358,24 +352,19 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
             {
                 if (complete.Count > 1)
                 {
-                    Log.LogWarning(
-                        "Not restoring the STT model {Id}: {Count} complete old-model folders are under {Root}",
-                        model.Id,
-                        complete.Count,
-                        installRoot
-                    );
+                    Log.NotRestoringTheSTTModelComplete(model.Id, complete.Count, installRoot);
                 }
                 return;
             }
             Directory.Move(complete[0], modelDir);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Restored the STT model {Id} from the orphaned {OldDir}", model.Id, complete[0]);
+                Log.RestoredTheSTTModelFromThe(model.Id, complete[0]);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to restore the orphaned old STT model {Id} under {Root}", model.Id, installRoot);
+            Log.FailedToRestoreTheOrphanedOld(ex, model.Id, installRoot);
         }
     }
 
@@ -472,7 +461,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         {
             return rootLock;
         }
-        Log.LogWarning("Another writer holds the STT model install root {Root}; refusing", _installRoot);
+        Log.AnotherWriterHoldsTheSTTModel(_installRoot);
         StatusMessage = BusyMessage;
         var refusal = new InvalidOperationException(BusyMessage);
         refusal.Data[RefusalKey] = true;
@@ -540,7 +529,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         {
             foreach (string dir in oldModels)
             {
-                Log.LogWarning("Keeping {Dir}: no model folder is beside it, so it may hold the only good copy", dir);
+                Log.KeepingNoModelFolderIsBeside(dir);
             }
         }
         foreach (string dir in leftovers)
@@ -569,7 +558,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Swapping in the STT model {Id} at {Dir} failed; restoring the old model", _model.Id, modelDir);
+            Log.SwappingInTheSTTModelAt(ex, _model.Id, modelDir);
             if (oldMoved)
             {
                 RestoreOldModel(oldDir, modelDir);
@@ -588,7 +577,7 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to move the old STT model {Id} back; it is left at {OldDir}", _model.Id, oldDir);
+            Log.FailedToMoveTheOldSTT(ex, _model.Id, oldDir);
         }
     }
 
@@ -625,14 +614,11 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
             {
                 Directory.Delete(leftover, recursive: true);
             }
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Removed the STT model {Id} at {Dir}", _model.Id, modelDir);
-            }
+            Log.RemovedTheSTTModelAt(_model.Id, modelDir);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to remove the STT model {Id} at {Dir}", _model.Id, modelDir);
+            Log.FailedToRemoveTheSTTModel(ex, _model.Id, modelDir);
             StatusMessage = $"Failed: {ex.Message}";
             IsInstalled = IsInstalledOnDisk(_installRoot, _model);
             throw;
@@ -651,9 +637,60 @@ public sealed partial class SttModelInstaller(HttpClient http, string installRoo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to clean the STT model folder {Path}; the next install sweeps it", path);
+            Log.FailedToCleanTheSTTModel(ex, path);
         }
     }
 
     private void SetProgress(double value) => Progress = Math.Round(Math.Clamp(value, 0.0, 1.0), 3);
+}
+
+internal static partial class SttModelInstallerLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "The STT model install lock {Path} is held by another writer")]
+    internal static partial void TheSTTModelInstallLockIs(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "STT model {Id} install cancelled")]
+    internal static partial void STTModelInstallCancelled(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "STT model {Id} install failed")]
+    internal static partial void STTModelInstallFailed(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Locking the STT model root {Root} to remove {Id} failed")]
+    internal static partial void LockingTheSTTModelRootTo(this ILogger logger, Exception ex, string root, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to check the STT model {Id} at {Dir}")]
+    internal static partial void FailedToCheckTheSTTModel(this ILogger logger, Exception ex, string id, string dir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to lock the STT model root {Root} to recover {Id}")]
+    internal static partial void FailedToLockTheSTTModel(this ILogger logger, Exception ex, string root, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Not restoring the STT model {Id}: {Count} complete old-model folders are under {Root}")]
+    internal static partial void NotRestoringTheSTTModelComplete(this ILogger logger, string id, int count, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Restored the STT model {Id} from the orphaned {OldDir}")]
+    internal static partial void RestoredTheSTTModelFromThe(this ILogger logger, string id, string oldDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to restore the orphaned old STT model {Id} under {Root}")]
+    internal static partial void FailedToRestoreTheOrphanedOld(this ILogger logger, Exception ex, string id, string root);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Another writer holds the STT model install root {Root}; refusing")]
+    internal static partial void AnotherWriterHoldsTheSTTModel(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Keeping {Dir}: no model folder is beside it, so it may hold the only good copy")]
+    internal static partial void KeepingNoModelFolderIsBeside(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the STT model {Id} at {Dir} failed; restoring the old model")]
+    internal static partial void SwappingInTheSTTModelAt(this ILogger logger, Exception ex, string id, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to move the old STT model {Id} back; it is left at {OldDir}")]
+    internal static partial void FailedToMoveTheOldSTT(this ILogger logger, Exception ex, string id, string oldDir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed the STT model {Id} at {Dir}")]
+    internal static partial void RemovedTheSTTModelAt(this ILogger logger, string id, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to remove the STT model {Id} at {Dir}")]
+    internal static partial void FailedToRemoveTheSTTModel(this ILogger logger, Exception ex, string id, string dir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clean the STT model folder {Path}; the next install sweeps it")]
+    internal static partial void FailedToCleanTheSTTModel(this ILogger logger, Exception ex, string path);
 }

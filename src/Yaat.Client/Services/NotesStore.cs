@@ -47,7 +47,7 @@ public sealed class NotesStore(string path, ILogger log)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            _log.LogWarning(ex, "The notes file {Path} could not be read; starting with no notes", _path);
+            _log.TheNotesFileCouldNotBe(ex, _path);
             return "";
         }
     }
@@ -67,7 +67,16 @@ public sealed class NotesStore(string path, ILogger log)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            _log.LogWarning(ex, "The notes file {Path} could not be written", _path);
+            _log.TheNotesFileCouldNotBe2(ex, _path);
         }
     }
+}
+
+internal static partial class NotesStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notes file {Path} could not be read; starting with no notes")]
+    internal static partial void TheNotesFileCouldNotBe(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notes file {Path} could not be written")]
+    internal static partial void TheNotesFileCouldNotBe2(this ILogger logger, Exception ex, string path);
 }

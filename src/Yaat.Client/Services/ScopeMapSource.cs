@@ -224,15 +224,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
     {
         _positionMapGroupMapIds = config.MapGroupMapIds;
         WeatherAirports = config.UnderlyingAirports;
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation(
-                "Scope applied position display config for TCP {TcpCode}: {MapCount} maps, {AirportCount} weather airports",
-                config.TcpCode,
-                config.MapGroupMapIds.Count,
-                config.UnderlyingAirports.Count
-            );
-        }
+        _log.ScopeAppliedPositionDisplayConfigFor(config.TcpCode, config.MapGroupMapIds.Count, config.UnderlyingAirports.Count);
     }
 
     /// <summary>Sets the scenario's primary airport id.</summary>
@@ -442,7 +434,7 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
 
             if (dto is null)
             {
-                _log.LogWarning("No video maps for {Artcc}", keys.ArtccId);
+                _log.NoVideoMapsFor(keys.ArtccId);
                 return;
             }
 
@@ -450,14 +442,11 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
             ApplyVideoMapsDto(dto);
             applied = true;
             List<VideoMapData> data = await download(MapsToDownload(dto));
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Scope video maps loaded: {Count} maps for {Facility}", data.Count, dto.FacilityId);
-            }
+            _log.ScopeVideoMapsLoadedMapsFor(data.Count, dto.FacilityId);
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to load scope video maps for {Artcc}", keys.ArtccId);
+            _log.FailedToLoadScopeVideoMaps(ex, keys.ArtccId);
         }
         finally
         {
@@ -570,4 +559,22 @@ public sealed partial class ScopeMapSource(ServerConnection connection, VideoMap
 
     /// <summary>The keys a load reads the maps' favourites under.</summary>
     private sealed record LoadKeys(string ArtccId, string? AirportId, RadarSettingsKey? SettingsKey);
+}
+
+internal static partial class ScopeMapSourceLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Scope applied position display config for TCP {TcpCode}: {MapCount} maps, {AirportCount} weather airports"
+    )]
+    internal static partial void ScopeAppliedPositionDisplayConfigFor(this ILogger logger, string tcpCode, int mapCount, int airportCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No video maps for {Artcc}")]
+    internal static partial void NoVideoMapsFor(this ILogger logger, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scope video maps loaded: {Count} maps for {Facility}")]
+    internal static partial void ScopeVideoMapsLoadedMapsFor(this ILogger logger, int count, string facility);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load scope video maps for {Artcc}")]
+    internal static partial void FailedToLoadScopeVideoMaps(this ILogger logger, Exception ex, string artcc);
 }

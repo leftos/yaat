@@ -120,7 +120,7 @@ public static class SherpaNativeLoader
         string? dir = CApiDirectory();
         if (dir is null)
         {
-            Log.LogWarning("No sherpa-onnx C API library was found beside the app; Accurate mode is unavailable");
+            Log.NoSherpaOnnxCAPILibrary();
             return (false, NbestReason);
         }
         return NbestAvailability(dir);
@@ -132,15 +132,12 @@ public static class SherpaNativeLoader
     {
         if (!Directory.Exists(nativeDir))
         {
-            Log.LogWarning("The sherpa-onnx native folder {Dir} does not exist; Accurate mode is unavailable", nativeDir);
+            Log.TheSherpaOnnxNativeFolderDoes(nativeDir);
             return (false, NbestReason);
         }
         if (File.Exists(Path.Combine(nativeDir, FallbackMarkerName)))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("{Dir} holds the stock sherpa-onnx native, which has no n-best; Accurate mode runs Fast", nativeDir);
-            }
+            Log.HoldsTheStockSherpaOnnxNative(nativeDir);
 
             return (false, NbestReason);
         }
@@ -175,7 +172,7 @@ public static class SherpaNativeLoader
     public static void RecordCpuFallback(string reason)
     {
         _cpuFallbackReason = reason;
-        Log.LogWarning("Speech recognition runs on the CPU: {Reason}", reason);
+        Log.SpeechRecognitionRunsOnTheCPU(reason);
         CpuFallbackReasonChanged?.Invoke(null, EventArgs.Empty);
     }
 
@@ -186,7 +183,7 @@ public static class SherpaNativeLoader
         {
             return;
         }
-        Log.LogInformation("Speech recognition runs on the GPU again");
+        Log.SpeechRecognitionRunsOnTheGPU();
         CpuFallbackReasonChanged?.Invoke(null, EventArgs.Empty);
     }
 
@@ -294,7 +291,7 @@ public static class SherpaNativeLoader
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to register the sherpa-native resolver for {Assembly}", assembly.GetName().Name);
+            Log.FailedToRegisterTheSherpaNative(ex, assembly.GetName().Name);
             throw;
         }
     }
@@ -319,7 +316,7 @@ public static class SherpaNativeLoader
         }
         catch (Exception)
         {
-            Log.LogWarning("Loading the sherpa CUDA native set failed after {Count} libraries; freeing them", loaded.Count);
+            Log.LoadingTheSherpaCUDANativeSet(loaded.Count);
             FreeInReverse(loaded);
             throw;
         }
@@ -337,7 +334,7 @@ public static class SherpaNativeLoader
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to free {Path} after a failed sherpa CUDA load", loaded[i].Path);
+                Log.FailedToFreeAfterAFailed(ex, loaded[i].Path);
             }
         }
     }
@@ -415,17 +412,53 @@ public static class SherpaNativeLoader
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.LogWarning(ex, "Failed to read the sherpa-onnx {Set} native set's manifest at {Path}", setName, path);
+                Log.FailedToReadTheSherpaOnnx(ex, setName, path);
                 return;
             }
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("sherpa-onnx {Set} native set loaded: {Head} ({Path})", setName, head ?? "no HEAD line", path);
+                Log.SherpaOnnxNativeSetLoaded(setName, head ?? "no HEAD line", path);
             }
 
             return;
         }
 
-        Log.LogWarning("sherpa-onnx {Set} native set has no manifest at {Paths}", setName, string.Join(" or ", candidates));
+        Log.SherpaOnnxNativeSetHasNo(setName, string.Join(" or ", candidates));
     }
+}
+
+internal static partial class SherpaNativeLoaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No sherpa-onnx C API library was found beside the app; Accurate mode is unavailable")]
+    internal static partial void NoSherpaOnnxCAPILibrary(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sherpa-onnx native folder {Dir} does not exist; Accurate mode is unavailable")]
+    internal static partial void TheSherpaOnnxNativeFolderDoes(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Dir} holds the stock sherpa-onnx native, which has no n-best; Accurate mode runs Fast")]
+    internal static partial void HoldsTheStockSherpaOnnxNative(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech recognition runs on the CPU: {Reason}")]
+    internal static partial void SpeechRecognitionRunsOnTheCPU(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech recognition runs on the GPU again")]
+    internal static partial void SpeechRecognitionRunsOnTheGPU(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to register the sherpa-native resolver for {Assembly}")]
+    internal static partial void FailedToRegisterTheSherpaNative(this ILogger logger, Exception ex, string? assembly);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the sherpa CUDA native set failed after {Count} libraries; freeing them")]
+    internal static partial void LoadingTheSherpaCUDANativeSet(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to free {Path} after a failed sherpa CUDA load")]
+    internal static partial void FailedToFreeAfterAFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to read the sherpa-onnx {Set} native set's manifest at {Path}")]
+    internal static partial void FailedToReadTheSherpaOnnx(this ILogger logger, Exception ex, string set, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "sherpa-onnx {Set} native set loaded: {Head} ({Path})")]
+    internal static partial void SherpaOnnxNativeSetLoaded(this ILogger logger, string set, string head, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "sherpa-onnx {Set} native set has no manifest at {Paths}")]
+    internal static partial void SherpaOnnxNativeSetHasNo(this ILogger logger, string set, string paths);
 }

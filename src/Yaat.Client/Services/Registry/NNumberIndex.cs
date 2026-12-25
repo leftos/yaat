@@ -164,7 +164,7 @@ public sealed class NNumberIndex
 
         if ((tally.NoCentroid > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("N-number index: {Count} registrations dropped because their ZIP code has no centroid", tally.NoCentroid);
+            Log.NNumberIndexRegistrationsDroppedBecause(tally.NoCentroid);
         }
     }
 
@@ -247,4 +247,10 @@ public sealed class NNumberBuildTally
 
     /// <summary>Registrations with a type dropped because their ZIP code has no centroid.</summary>
     public int NoCentroid { get; internal set; }
+}
+
+internal static partial class NNumberIndexLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "N-number index: {Count} registrations dropped because their ZIP code has no centroid")]
+    internal static partial void NNumberIndexRegistrationsDroppedBecause(this ILogger logger, int count);
 }

@@ -95,7 +95,7 @@ public sealed class SwappableSttEngine(ISttEngine first) : ISttEngine
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Speech-recognition engine swapped to {Engine}", next.GetType().Name);
+            Log.SpeechRecognitionEngineSwappedTo(next.GetType().Name);
         }
 
         await DisposeOffThreadAsync(replaced).ConfigureAwait(false);
@@ -131,7 +131,7 @@ public sealed class SwappableSttEngine(ISttEngine first) : ISttEngine
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "The new speech-recognition engine failed to warm up; keeping the current one");
+            Log.TheNewSpeechRecognitionEngineFailed(ex);
             await DisposeOffThreadAsync(next).ConfigureAwait(false);
             throw;
         }
@@ -152,7 +152,7 @@ public sealed class SwappableSttEngine(ISttEngine first) : ISttEngine
                 {
                     if (Log.IsEnabled(LogLevel.Information))
                     {
-                        Log.LogInformation("A later speech-recognition engine request superseded {Engine}; discarding it", next.GetType().Name);
+                        Log.ALaterSpeechRecognitionEngineRequest(next.GetType().Name);
                     }
 
                     await DisposeOffThreadAsync(next).ConfigureAwait(false);
@@ -263,7 +263,22 @@ public sealed class SwappableSttEngine(ISttEngine first) : ISttEngine
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Disposing the speech-recognition engine {Engine} failed", engine.GetType().Name);
+                Log.DisposingTheSpeechRecognitionEngineFailed(ex, engine.GetType().Name);
             }
         });
+}
+
+internal static partial class SwappableSttEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech-recognition engine swapped to {Engine}")]
+    internal static partial void SpeechRecognitionEngineSwappedTo(this ILogger logger, string engine);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The new speech-recognition engine failed to warm up; keeping the current one")]
+    internal static partial void TheNewSpeechRecognitionEngineFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A later speech-recognition engine request superseded {Engine}; discarding it")]
+    internal static partial void ALaterSpeechRecognitionEngineRequest(this ILogger logger, string engine);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Disposing the speech-recognition engine {Engine} failed")]
+    internal static partial void DisposingTheSpeechRecognitionEngineFailed(this ILogger logger, Exception ex, string engine);
 }

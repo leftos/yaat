@@ -52,7 +52,7 @@ internal sealed class VerifiedFileDownloader(HttpClient http, TimeProvider timeP
                     || ((ex is OperationCanceledException) && !ct.IsCancellationRequested)
                 )
             {
-                Log.LogWarning(ex, "{Name}: download from {Url} failed", file.Name, url);
+                Log.DownloadFromFailed(ex, file.Name, url);
                 failures.Add($"{url}: {ex.Message}");
                 lastFailure = ex;
                 if (File.Exists(destPath))
@@ -68,10 +68,7 @@ internal sealed class VerifiedFileDownloader(HttpClient http, TimeProvider timeP
 
     private async Task DownloadVerifiedAsync(VerifiedFile file, string url, string destPath, Action<long> onBytesRead, CancellationToken ct)
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Downloading {Name} from {Url}", file.Name, url);
-        }
+        Log.DownloadingFrom(file.Name, url);
 
         using HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -127,4 +124,13 @@ internal sealed class VerifiedFileDownloader(HttpClient http, TimeProvider timeP
             throw new InvalidDataException($"{file.Name}: SHA-256 of {url} is {actual}, expected {file.Sha256}");
         }
     }
+}
+
+internal static partial class VerifiedFileDownloaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Name}: download from {Url} failed")]
+    internal static partial void DownloadFromFailed(this ILogger logger, Exception ex, string name, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading {Name} from {Url}")]
+    internal static partial void DownloadingFrom(this ILogger logger, string name, string url);
 }

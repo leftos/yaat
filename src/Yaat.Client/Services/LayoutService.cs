@@ -76,10 +76,7 @@ public sealed class LayoutService(UserPreferences preferences)
             layout.WindowGeometries[helper.WindowName] = Clone(geo);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Captured layout '{Name}' with {Count} window geometries", layout.Name, layout.WindowGeometries.Count);
-        }
+        Log.CapturedLayoutWithWindowGeometries(layout.Name, layout.WindowGeometries.Count);
         return layout;
     }
 
@@ -108,16 +105,7 @@ public sealed class LayoutService(UserPreferences preferences)
             _preferences.SetGridLayout(CloneGridLayout(layout.DataGridLayout) ?? new SavedGridLayout());
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Staged {Staged} of {Total} geometries from layout '{Name}' (grid={Grid})",
-                staged,
-                layout.WindowGeometries.Count,
-                layout.Name,
-                includeGrid
-            );
-        }
+        Log.StagedOfGeometriesFromLayoutGrid(staged, layout.WindowGeometries.Count, layout.Name, includeGrid);
     }
 
     /// <summary>
@@ -139,10 +127,7 @@ public sealed class LayoutService(UserPreferences preferences)
         // nothing can be judged, so every tab stays as it is and nothing is reported.
         if (vm.VStrips.AccessibleFacilities.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Open tabs of layout '{Name}' not applied: no accessible facilities (no room)", layout.Name);
-            }
+            Log.OpenTabsOfLayoutNotApplied(layout.Name);
             return [];
         }
 
@@ -150,16 +135,7 @@ public sealed class LayoutService(UserPreferences preferences)
         await ApplyStripsTabsAsync(vm, tabs.Strips, skipped);
         await ApplyTdlsTabsAsync(vm, tabs.Tdls, skipped);
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Applied open tabs from layout '{Name}' ({Strips} strips, {Tdls} vTDLS listed, {Skipped} skipped)",
-                layout.Name,
-                tabs.Strips.Count,
-                tabs.Tdls.Count,
-                skipped.Count
-            );
-        }
+        Log.AppliedOpenTabsFromLayoutStrips(layout.Name, tabs.Strips.Count, tabs.Tdls.Count, skipped.Count);
         return skipped;
     }
 
@@ -276,4 +252,22 @@ public sealed class LayoutService(UserPreferences preferences)
             HiddenColumns = source.HiddenColumns is null ? null : [.. source.HiddenColumns],
         };
     }
+}
+
+internal static partial class LayoutServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Captured layout '{Name}' with {Count} window geometries")]
+    internal static partial void CapturedLayoutWithWindowGeometries(this ILogger logger, string name, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Staged {Staged} of {Total} geometries from layout '{Name}' (grid={Grid})")]
+    internal static partial void StagedOfGeometriesFromLayoutGrid(this ILogger logger, int staged, int total, string name, bool grid);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Open tabs of layout '{Name}' not applied: no accessible facilities (no room)")]
+    internal static partial void OpenTabsOfLayoutNotApplied(this ILogger logger, string name);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Applied open tabs from layout '{Name}' ({Strips} strips, {Tdls} vTDLS listed, {Skipped} skipped)"
+    )]
+    internal static partial void AppliedOpenTabsFromLayoutStrips(this ILogger logger, string name, int strips, int tdls, int skipped);
 }

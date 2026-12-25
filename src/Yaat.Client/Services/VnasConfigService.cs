@@ -37,12 +37,12 @@ public sealed class VnasConfigService : IDisposable
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
                 await File.WriteAllTextAsync(CachePath, json);
-                _log.LogDebug("vNAS config fetched and cached");
+                _log.VNASConfigFetchedAndCached();
             }
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to fetch vNAS config; trying cache");
+            _log.FailedToFetchVNASConfigTrying(ex);
         }
 
         if (config is null && File.Exists(CachePath))
@@ -51,11 +51,11 @@ public sealed class VnasConfigService : IDisposable
             {
                 string json = await File.ReadAllTextAsync(CachePath);
                 config = JsonSerializer.Deserialize<VnasConfig>(json, JsonOptions);
-                _log.LogDebug("Loaded vNAS config from cache");
+                _log.LoadedVNASConfigFromCache();
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "Failed to load cached vNAS config");
+                _log.FailedToLoadCachedVNASConfig(ex);
             }
         }
 
@@ -69,22 +69,33 @@ public sealed class VnasConfigService : IDisposable
         }
         else
         {
-            _log.LogWarning("No vNAS config available; tower cab layers will be unavailable");
+            _log.NoVNASConfigAvailableTowerCab();
         }
     }
 
     /// <summary>Logs at Information the video-map and tower-cab image base URLs the vNAS config set.</summary>
-    private void LogConfigUrls()
-    {
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation(
-                "vNAS config: VideoMapBaseUrl={VideoMapBase}, TowerCabImagesBaseUrl={TowerCabBase}",
-                VideoMapBaseUrl,
-                TowerCabImagesBaseUrl
-            );
-        }
-    }
+    private void LogConfigUrls() => _log.VNASConfigVideoMapBaseUrlTowerCabImagesBaseUrl(VideoMapBaseUrl, TowerCabImagesBaseUrl);
 
     public void Dispose() => _http.Dispose();
+}
+
+internal static partial class VnasConfigServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "vNAS config fetched and cached")]
+    internal static partial void VNASConfigFetchedAndCached(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch vNAS config; trying cache")]
+    internal static partial void FailedToFetchVNASConfigTrying(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Loaded vNAS config from cache")]
+    internal static partial void LoadedVNASConfigFromCache(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load cached vNAS config")]
+    internal static partial void FailedToLoadCachedVNASConfig(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No vNAS config available; tower cab layers will be unavailable")]
+    internal static partial void NoVNASConfigAvailableTowerCab(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "vNAS config: VideoMapBaseUrl={VideoMapBase}, TowerCabImagesBaseUrl={TowerCabBase}")]
+    internal static partial void VNASConfigVideoMapBaseUrlTowerCabImagesBaseUrl(this ILogger logger, string videoMapBase, string towerCabBase);
 }

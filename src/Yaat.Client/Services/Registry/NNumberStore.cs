@@ -111,10 +111,7 @@ public sealed class NNumberStore : IDisposable
             DeleteTemp(tmpPath);
             int kept = WriteDatabase(tmpPath, entries, tally, builtUtc);
             ReplaceWithRetry(tmpPath, fullPath);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("N-number store written: {Kept} registrations at {Path}", kept, fullPath);
-            }
+            Log.NNumberStoreWrittenRegistrationsAt(kept, fullPath);
         }
         finally
         {
@@ -364,10 +361,7 @@ public sealed class NNumberStore : IDisposable
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                }
+                Log.ReplacingFailedOnAttemptRetrying(ex, path, attempt);
 
                 Thread.Sleep(MoveRetryStepMs * attempt);
             }
@@ -387,10 +381,7 @@ public sealed class NNumberStore : IDisposable
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Could not delete the temp store {Path}", tmpPath);
-            }
+            Log.CouldNotDeleteTheTempStore(ex, tmpPath);
         }
     }
 
@@ -422,4 +413,16 @@ public sealed class NNumberStore : IDisposable
 
         public bool Contains(LatLon point) => (point.Lat >= MinLat) && (point.Lat <= MaxLat) && (point.Lon >= MinLon) && (point.Lon <= MaxLon);
     }
+}
+
+internal static partial class NNumberStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "N-number store written: {Kept} registrations at {Path}")]
+    internal static partial void NNumberStoreWrittenRegistrationsAt(this ILogger logger, int kept, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the temp store {Path}")]
+    internal static partial void CouldNotDeleteTheTempStore(this ILogger logger, Exception ex, string path);
 }

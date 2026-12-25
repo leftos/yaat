@@ -256,7 +256,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to read the sherpa CUDA sentinel at {Path}", sentinelPath);
+            Log.FailedToReadTheSherpaCUDA(ex, sentinelPath);
             return false;
         }
     }
@@ -279,10 +279,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (IOException ex) when (IsSharingViolation(ex))
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("The sherpa CUDA install lock {Path} is held by another writer", lockPath);
-            }
+            Log.TheSherpaCUDAInstallLockIs(lockPath);
 
             return null;
         }
@@ -310,7 +307,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to lock the sherpa CUDA root {Root} to recover an orphaned old set", installRoot);
+            Log.FailedToLockTheSherpaCUDA(ex, installRoot);
         }
     }
 
@@ -354,7 +351,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("Sherpa CUDA native install cancelled");
+            Log.SherpaCUDANativeInstallCancelled();
             StatusMessage = "Cancelled.";
             DeleteDirBestEffort(stagingRoot);
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
@@ -362,7 +359,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Sherpa CUDA native install failed");
+            Log.SherpaCUDANativeInstallFailed(ex);
             StatusMessage = $"Failed: {ex.Message}";
             DeleteDirBestEffort(stagingRoot);
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
@@ -419,7 +416,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Log.LogError(ex, "Checking the sherpa CUDA native set at {Root} before removing it failed", _installRoot);
+                Log.CheckingTheSherpaCUDANativeSet(ex, _installRoot);
                 StatusMessage = $"Failed: {ex.Message}";
                 throw;
             }
@@ -452,14 +449,11 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to schedule the removal of the sherpa CUDA native set at {Path}", markerPath);
+            Log.FailedToScheduleTheRemovalOf(ex, markerPath);
             StatusMessage = $"Failed: {ex.Message}";
             throw;
         }
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Scheduled the removal of the sherpa CUDA native set at {Root} for the next start", _installRoot);
-        }
+        Log.ScheduledTheRemovalOfTheSherpa(_installRoot);
 
         IsRemovalScheduled = true;
         StatusMessage = ScheduledMessage;
@@ -487,10 +481,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             using FileStream? rootLock = TryLockRoot(installRoot);
             if (rootLock is null)
             {
-                Log.LogWarning(
-                    "The sherpa CUDA native set at {Root} is scheduled for removal, but another writer holds it; retrying next start",
-                    installRoot
-                );
+                Log.TheSherpaCUDANativeSetAt(installRoot);
                 return false;
             }
             if (!File.Exists(RemovalMarkerPath(installRoot)))
@@ -499,10 +490,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             }
             if (OperatingSystem.IsWindows() && NativeSetInUse(Path.Combine(installRoot, NativeDirName)))
             {
-                Log.LogWarning(
-                    "The sherpa CUDA native set at {Root} is scheduled for removal, but a process has it loaded; retrying next start",
-                    installRoot
-                );
+                Log.TheSherpaCUDANativeSetAt2(installRoot);
                 return false;
             }
             DeleteRoot(installRoot);
@@ -511,19 +499,13 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to remove the sherpa CUDA native set at {Root} as scheduled; retrying next start", installRoot);
+            Log.FailedToRemoveTheSherpaCUDA(ex, installRoot);
             return false;
         }
     }
 
     /// <summary>Logs at Information that the set scheduled for removal under the install root has been removed.</summary>
-    private static void LogRemovedAsScheduled(string installRoot)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Removed the sherpa CUDA native set at {Root}, as scheduled", installRoot);
-        }
-    }
+    private static void LogRemovedAsScheduled(string installRoot) => Log.RemovedTheSherpaCUDANativeSet(installRoot);
 
     /// <summary>The sentinel file <paramref name="installRoot"/> holds once its set is installed.</summary>
     /// <param name="installRoot">The install root.</param>
@@ -694,10 +676,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             }
             catch (IOException ex) when (IsSharingViolation(ex))
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation(ex, "{Path} refuses an exclusive open, so a process has it loaded", path);
-                }
+                Log.RefusesAnExclusiveOpenSoA(ex, path);
 
                 return true;
             }
@@ -719,7 +698,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         {
             return rootLock;
         }
-        Log.LogWarning("Another writer holds the sherpa CUDA install root {Root}; refusing", _installRoot);
+        Log.AnotherWriterHoldsTheSherpaCUDA(_installRoot);
         StatusMessage = BusyMessage;
         throw Refusal(BusyMessage);
     }
@@ -730,7 +709,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         {
             return;
         }
-        Log.LogWarning("The sherpa CUDA native set at {Root} is in use; refusing to replace or remove it", _installRoot);
+        Log.TheSherpaCUDANativeSetAt3(_installRoot);
         StatusMessage = InUseMessage;
         throw Refusal(InUseMessage);
     }
@@ -742,14 +721,11 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             DeleteRoot(_installRoot);
             IsInstalled = false;
             IsRemovalScheduled = false;
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Removed the sherpa CUDA native set at {Root}", _installRoot);
-            }
+            Log.RemovedTheSherpaCUDANativeSet2(_installRoot);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to remove the sherpa CUDA native set at {Root}", _installRoot);
+            Log.FailedToRemoveTheSherpaCUDA2(ex, _installRoot);
             StatusMessage = $"Failed: {ex.Message}";
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
             throw;
@@ -794,10 +770,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         if (File.Exists(markerPath))
         {
             File.Delete(markerPath);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("The new sherpa CUDA native set at {Root} cancels the removal scheduled for the next start", _installRoot);
-            }
+            Log.TheNewSherpaCUDANativeSet(_installRoot);
         }
         IsRemovalScheduled = false;
     }
@@ -834,11 +807,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             {
                 if (complete.Count > 1)
                 {
-                    Log.LogWarning(
-                        "Not restoring the sherpa CUDA native set: {Count} old-set folders under {Root} carry a sentinel",
-                        complete.Count,
-                        installRoot
-                    );
+                    Log.NotRestoringTheSherpaCUDANative(complete.Count, installRoot);
                 }
                 return;
             }
@@ -847,12 +816,12 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             File.WriteAllText(SentinelPath(installRoot), content);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Restored the sherpa CUDA native set from the orphaned {OldDir}", complete[0]);
+                Log.RestoredTheSherpaCUDANativeSet(complete[0]);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to restore an orphaned old sherpa CUDA native set under {Root}", installRoot);
+            Log.FailedToRestoreAnOrphanedOld(ex, installRoot);
         }
     }
 
@@ -880,7 +849,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         {
             foreach (string dir in oldSets)
             {
-                Log.LogWarning("Keeping {Dir}: no native set is beside it, so it may hold the only good copy", dir);
+                Log.KeepingNoNativeSetIsBeside(dir);
             }
         }
         foreach (string dir in leftovers)
@@ -927,7 +896,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Swapping in the sherpa CUDA native set at {Root} failed; restoring the old set", _installRoot);
+            Log.SwappingInTheSherpaCUDANative(ex, _installRoot);
             RestoreAfterFailedSwap(new SwapUndo(stagingNative, oldDir, oldSentinel, oldMoved, newInPlace));
             throw;
         }
@@ -938,7 +907,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to delete the old sherpa CUDA set sentinel under {Dir}; the next install sweeps it", oldDir);
+            Log.FailedToDeleteTheOldSherpa(ex, oldDir);
         }
         DeleteDirBestEffort(oldDir);
         DeleteDirBestEffort(stagingRoot);
@@ -965,7 +934,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         bool oldSetBack = !undo.OldMoved || RestoreStep("move the old set back", () => Directory.Move(undo.OldDir, nativeDir));
         if (!oldSetBack)
         {
-            Log.LogError("The old sherpa CUDA native set is left at {OldDir}; no sentinel was written", undo.OldDir);
+            Log.TheOldSherpaCUDANativeSet(undo.OldDir);
             return;
         }
         if (undo.OldSentinel is string oldSentinel)
@@ -984,7 +953,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Failed to restore the sherpa CUDA native set: {Step}", step);
+            Log.FailedToRestoreTheSherpaCUDA(ex, step);
             return false;
         }
     }
@@ -1064,7 +1033,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to clean the sherpa CUDA install folder {Path}; the next install sweeps it", path);
+            Log.FailedToCleanTheSherpaCUDA(ex, path);
         }
     }
 
@@ -1078,4 +1047,100 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
 
     /// <summary>What a failed swap had done, so the restore undoes exactly that.</summary>
     private sealed record SwapUndo(string StagingNative, string OldDir, string? OldSentinel, bool OldMoved, bool NewInPlace);
+}
+
+internal static partial class SherpaCudaInstallerLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to read the sherpa CUDA sentinel at {Path}")]
+    internal static partial void FailedToReadTheSherpaCUDA(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The sherpa CUDA install lock {Path} is held by another writer")]
+    internal static partial void TheSherpaCUDAInstallLockIs(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to lock the sherpa CUDA root {Root} to recover an orphaned old set")]
+    internal static partial void FailedToLockTheSherpaCUDA(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sherpa CUDA native install cancelled")]
+    internal static partial void SherpaCUDANativeInstallCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Sherpa CUDA native install failed")]
+    internal static partial void SherpaCUDANativeInstallFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Checking the sherpa CUDA native set at {Root} before removing it failed")]
+    internal static partial void CheckingTheSherpaCUDANativeSet(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to schedule the removal of the sherpa CUDA native set at {Path}")]
+    internal static partial void FailedToScheduleTheRemovalOf(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scheduled the removal of the sherpa CUDA native set at {Root} for the next start")]
+    internal static partial void ScheduledTheRemovalOfTheSherpa(this ILogger logger, string root);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The sherpa CUDA native set at {Root} is scheduled for removal, but another writer holds it; retrying next start"
+    )]
+    internal static partial void TheSherpaCUDANativeSetAt(this ILogger logger, string root);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The sherpa CUDA native set at {Root} is scheduled for removal, but a process has it loaded; retrying next start"
+    )]
+    internal static partial void TheSherpaCUDANativeSetAt2(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to remove the sherpa CUDA native set at {Root} as scheduled; retrying next start")]
+    internal static partial void FailedToRemoveTheSherpaCUDA(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed the sherpa CUDA native set at {Root}, as scheduled")]
+    internal static partial void RemovedTheSherpaCUDANativeSet(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Path} refuses an exclusive open, so a process has it loaded")]
+    internal static partial void RefusesAnExclusiveOpenSoA(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Another writer holds the sherpa CUDA install root {Root}; refusing")]
+    internal static partial void AnotherWriterHoldsTheSherpaCUDA(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sherpa CUDA native set at {Root} is in use; refusing to replace or remove it")]
+    internal static partial void TheSherpaCUDANativeSetAt3(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed the sherpa CUDA native set at {Root}")]
+    internal static partial void RemovedTheSherpaCUDANativeSet2(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to remove the sherpa CUDA native set at {Root}")]
+    internal static partial void FailedToRemoveTheSherpaCUDA2(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "The new sherpa CUDA native set at {Root} cancels the removal scheduled for the next start"
+    )]
+    internal static partial void TheNewSherpaCUDANativeSet(this ILogger logger, string root);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Not restoring the sherpa CUDA native set: {Count} old-set folders under {Root} carry a sentinel"
+    )]
+    internal static partial void NotRestoringTheSherpaCUDANative(this ILogger logger, int count, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Restored the sherpa CUDA native set from the orphaned {OldDir}")]
+    internal static partial void RestoredTheSherpaCUDANativeSet(this ILogger logger, string oldDir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to restore an orphaned old sherpa CUDA native set under {Root}")]
+    internal static partial void FailedToRestoreAnOrphanedOld(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Keeping {Dir}: no native set is beside it, so it may hold the only good copy")]
+    internal static partial void KeepingNoNativeSetIsBeside(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the sherpa CUDA native set at {Root} failed; restoring the old set")]
+    internal static partial void SwappingInTheSherpaCUDANative(this ILogger logger, Exception ex, string root);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete the old sherpa CUDA set sentinel under {Dir}; the next install sweeps it")]
+    internal static partial void FailedToDeleteTheOldSherpa(this ILogger logger, Exception ex, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The old sherpa CUDA native set is left at {OldDir}; no sentinel was written")]
+    internal static partial void TheOldSherpaCUDANativeSet(this ILogger logger, string oldDir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to restore the sherpa CUDA native set: {Step}")]
+    internal static partial void FailedToRestoreTheSherpaCUDA(this ILogger logger, Exception ex, string step);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clean the sherpa CUDA install folder {Path}; the next install sweeps it")]
+    internal static partial void FailedToCleanTheSherpaCUDA(this ILogger logger, Exception ex, string path);
 }

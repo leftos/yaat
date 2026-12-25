@@ -72,7 +72,7 @@ public sealed class SttReference
             }
             if (!Enum.GetNames<SttEngine>().Contains(raw.Engine, StringComparer.Ordinal))
             {
-                Log.LogWarning("{Path} names an unknown engine {Engine}; its entry is skipped", path, raw.Engine);
+                Log.NamesAnUnknownEngineItsEntry(path, raw.Engine);
                 continue;
             }
             entries.Add(new SttReferenceEntry(Enum.Parse<SttEngine>(raw.Engine), raw.Mode, raw.OwnerWer, raw.CallsignRecall));
@@ -105,4 +105,10 @@ public sealed class SttReference
         }
         return file.Entries is { } entries ? (file, entries) : throw new InvalidDataException($"{path} has no entries list");
     }
+}
+
+internal static partial class SttReferenceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} names an unknown engine {Engine}; its entry is skipped")]
+    internal static partial void NamesAnUnknownEngineItsEntry(this ILogger logger, string path, string engine);
 }

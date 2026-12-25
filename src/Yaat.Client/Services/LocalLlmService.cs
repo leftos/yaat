@@ -176,20 +176,17 @@ public sealed class LocalLlmService(ILlmRuntimeConfig config) : IDisposable
 
             TextGenerationResult result = await chat.SubmitAsync(userPrompt, ct).ConfigureAwait(false);
             string? raw = result?.Completion?.Trim();
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("LLM raw output for transcript: {Raw}", raw);
-            }
+            Log.LLMRawOutputForTranscript(raw);
             return string.IsNullOrEmpty(raw) ? null : raw;
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("LLM inference cancelled");
+            Log.LLMInferenceCancelled();
             return null;
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "LLM inference failed");
+            Log.LLMInferenceFailed(ex);
             return null;
         }
         finally
@@ -246,15 +243,15 @@ public sealed class LocalLlmService(ILlmRuntimeConfig config) : IDisposable
             };
             _ = await chat.SubmitAsync(".", ct).ConfigureAwait(false);
 
-            Log.LogInformation("LLM prewarm complete");
+            Log.LLMPrewarmComplete();
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("LLM prewarm cancelled");
+            Log.LLMPrewarmCancelled();
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "LLM prewarm failed; lazy-load will retry on first inference");
+            Log.LLMPrewarmFailedLazyLoadWill(ex);
         }
         finally
         {
@@ -310,10 +307,7 @@ public sealed class LocalLlmService(ILlmRuntimeConfig config) : IDisposable
 
         try
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Loading LM-Kit model from {Source} (gpuLayers={GpuLayers})", source, gpuLayers);
-            }
+            Log.LoadingLMKitModelFromGpuLayers(source, gpuLayers);
 
             // Explicit DeviceConfiguration only when the user has forced a specific layer count.
             // -1 (auto) → null → LM-Kit picks defaults based on available backends and VRAM.
@@ -351,7 +345,7 @@ public sealed class LocalLlmService(ILlmRuntimeConfig config) : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to load LM-Kit model from {Source}", source);
+            Log.FailedToLoadLMKitModel(ex, source);
             DisposeHandles();
             return false;
         }
@@ -370,4 +364,31 @@ public sealed class LocalLlmService(ILlmRuntimeConfig config) : IDisposable
         DisposeHandles();
         _inferenceLock.Dispose();
     }
+}
+
+internal static partial class LocalLlmServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "LLM raw output for transcript: {Raw}")]
+    internal static partial void LLMRawOutputForTranscript(this ILogger logger, string? raw);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM inference cancelled")]
+    internal static partial void LLMInferenceCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "LLM inference failed")]
+    internal static partial void LLMInferenceFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM prewarm complete")]
+    internal static partial void LLMPrewarmComplete(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM prewarm cancelled")]
+    internal static partial void LLMPrewarmCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LLM prewarm failed; lazy-load will retry on first inference")]
+    internal static partial void LLMPrewarmFailedLazyLoadWill(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading LM-Kit model from {Source} (gpuLayers={GpuLayers})")]
+    internal static partial void LoadingLMKitModelFromGpuLayers(this ILogger logger, string source, int gpuLayers);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load LM-Kit model from {Source}")]
+    internal static partial void FailedToLoadLMKitModel(this ILogger logger, Exception ex, string source);
 }

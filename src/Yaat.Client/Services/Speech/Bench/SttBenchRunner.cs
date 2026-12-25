@@ -235,7 +235,7 @@ public static class SttBenchRunner
     /// <summary>Logs the row's failure once, with the exception behind it when there is one, and returns the failed row.</summary>
     private static SttBenchResult Fail(SttBenchJob job, RowFailure failure, int clipCount, SttMode? loadedMode)
     {
-        Log.LogWarning(failure.Error, "bench row {Engine} {Mode} on {Device} failed: {Failure}", job.Engine, job.Mode, job.Device, failure.Text);
+        Log.BenchRowOnFailed(failure.Error, job.Engine, job.Mode, job.Device, failure.Text);
         return SttBenchResult.Failed(failure.Text, clipCount, loadedMode);
     }
 
@@ -263,4 +263,17 @@ public static class SttBenchRunner
 
     /// <summary>The line a failed row shows, and the exception behind it when there is one.</summary>
     private sealed record RowFailure(string Text, Exception? Error);
+}
+
+internal static partial class SttBenchRunnerLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "bench row {Engine} {Mode} on {Device} failed: {Failure}")]
+    internal static partial void BenchRowOnFailed(
+        this ILogger logger,
+        Exception? ex,
+        SttEngine engine,
+        SttMode mode,
+        SttDevice device,
+        string failure
+    );
 }

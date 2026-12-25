@@ -181,7 +181,7 @@ public sealed class SttEngineSuspender(
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Reloading the {Model} model after the speech benchmark failed", model);
+            Log.ReloadingTheModelAfterTheSpeech(ex, model);
         }
     }
 
@@ -193,7 +193,7 @@ public sealed class SttEngineSuspender(
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Rebuilding the speech-recognition engine after the speech benchmark failed");
+            Log.RebuildingTheSpeechRecognitionEngineAfter(ex);
         }
 
         // A swap that arrived during the rebuild (a finished download's) may still be loading; the fallback must not replace it.
@@ -203,14 +203,14 @@ public sealed class SttEngineSuspender(
             return;
         }
 
-        Log.LogError("The speech-recognition engine did not come back after the speech benchmark; building it unchecked");
+        Log.TheSpeechRecognitionEngineDidNot();
         try
         {
             await engine.SwapToLatestAsync(() => Task.FromResult(fallback()), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The unchecked speech-recognition engine failed too; push-to-talk stays off until the next engine swap");
+            Log.TheUncheckedSpeechRecognitionEngineFailed(ex);
         }
     }
 
@@ -391,7 +391,7 @@ public sealed class SttBenchService(
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "A speech benchmark listener failed");
+                Log.ASpeechBenchmarkListenerFailed(ex);
             }
         }
     }
@@ -427,4 +427,28 @@ public sealed class SttBenchService(
         _lastRun = lastRun;
         RaiseChanged();
     }
+}
+
+internal static partial class SttBenchServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reloading the {Model} model after the speech benchmark failed")]
+    internal static partial void ReloadingTheModelAfterTheSpeech(this ILogger logger, Exception ex, string model);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rebuilding the speech-recognition engine after the speech benchmark failed")]
+    internal static partial void RebuildingTheSpeechRecognitionEngineAfter(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "The speech-recognition engine did not come back after the speech benchmark; building it unchecked"
+    )]
+    internal static partial void TheSpeechRecognitionEngineDidNot(this ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "The unchecked speech-recognition engine failed too; push-to-talk stays off until the next engine swap"
+    )]
+    internal static partial void TheUncheckedSpeechRecognitionEngineFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A speech benchmark listener failed")]
+    internal static partial void ASpeechBenchmarkListenerFailed(this ILogger logger, Exception ex);
 }

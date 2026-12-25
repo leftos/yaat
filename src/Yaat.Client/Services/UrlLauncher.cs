@@ -26,7 +26,13 @@ public static class UrlLauncher
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to open URL {Url} in default browser", url);
+            Log.FailedToOpenURLInDefault(ex, url);
         }
     }
+}
+
+internal static partial class UrlLauncherLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to open URL {Url} in default browser")]
+    internal static partial void FailedToOpenURLInDefault(this ILogger logger, Exception ex, string url);
 }

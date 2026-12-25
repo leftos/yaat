@@ -67,27 +67,27 @@ public static class WeatherSaveGrid
         }
         catch (HubException ex)
         {
-            log.LogWarning(ex, "Fetching GFS wind grid {Hash} for Save Weather was refused", hash);
+            log.FetchingGFSWindGridForSave(ex, hash);
             return (null, GfsGridFetcher.RefusalReason(ex.Message));
         }
         catch (Exception ex)
             when (ex is InvalidOperationException or OperationCanceledException or IOException or TimeoutException or WebSocketException)
         {
             // Not connected, or the connection was lost (closed, timed out, transport error) while the fetch was in flight.
-            log.LogWarning(ex, "Fetching GFS wind grid {Hash} for Save Weather failed: connection lost or not connected", hash);
+            log.FetchingGFSWindGridForSave2(ex, hash);
             return (null, NotConnected);
         }
 
         if (bytes.Length > WindGridRegistry.MaxGridBytes)
         {
-            log.LogWarning("GFS wind grid {Hash} fetched for Save Weather is {Bytes} bytes, over the limit", hash, bytes.Length);
+            log.GFSWindGridFetchedForSave(hash, bytes.Length);
             return (null, GfsGridFetcher.OverUploadLimit);
         }
 
         string fetchedHash = WindGridRegistry.HashOf(bytes);
         if (!string.Equals(fetchedHash, hash, StringComparison.Ordinal))
         {
-            log.LogWarning("GFS wind grid {Hash} fetched for Save Weather hashed {FetchedHash} here", hash, fetchedHash);
+            log.GFSWindGridFetchedForSave2(hash, fetchedHash);
             return (null, HashMismatch);
         }
 
@@ -97,8 +97,26 @@ public static class WeatherSaveGrid
         }
         catch (Grib2FormatException ex)
         {
-            log.LogWarning(ex, "GFS wind grid {Hash} fetched for Save Weather did not decode", hash);
+            log.GFSWindGridFetchedForSave3(ex, hash);
             return (null, Undecodable);
         }
     }
+}
+
+internal static partial class WeatherSaveGridLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Fetching GFS wind grid {Hash} for Save Weather was refused")]
+    internal static partial void FetchingGFSWindGridForSave(this ILogger logger, Exception ex, string hash);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Fetching GFS wind grid {Hash} for Save Weather failed: connection lost or not connected")]
+    internal static partial void FetchingGFSWindGridForSave2(this ILogger logger, Exception ex, string hash);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid {Hash} fetched for Save Weather is {Bytes} bytes, over the limit")]
+    internal static partial void GFSWindGridFetchedForSave(this ILogger logger, string hash, int bytes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid {Hash} fetched for Save Weather hashed {FetchedHash} here")]
+    internal static partial void GFSWindGridFetchedForSave2(this ILogger logger, string hash, string fetchedHash);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid {Hash} fetched for Save Weather did not decode")]
+    internal static partial void GFSWindGridFetchedForSave3(this ILogger logger, Exception ex, string hash);
 }

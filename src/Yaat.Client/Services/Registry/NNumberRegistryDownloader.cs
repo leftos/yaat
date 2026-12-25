@@ -231,7 +231,7 @@ public sealed class NNumberRegistryDownloader : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not delete the registry download {Path}", path);
+            Log.CouldNotDeleteTheRegistryDownload(ex, path);
         }
     }
 
@@ -257,10 +257,7 @@ public sealed class NNumberRegistryDownloader : IDisposable
 
     private async Task DownloadFileAsync(Download download, string path, IProgress<NNumberBuildProgress>? progress, CancellationToken ct)
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Downloading {File} from {Url}", download.FileName, download.Url);
-        }
+        Log.DownloadingFrom(download.FileName, download.Url);
 
         using HttpResponseMessage response = await _http.GetAsync(download.Url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -426,4 +423,13 @@ public sealed class NNumberRegistryDownloader : IDisposable
             return read;
         }
     }
+}
+
+internal static partial class NNumberRegistryDownloaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the registry download {Path}")]
+    internal static partial void CouldNotDeleteTheRegistryDownload(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading {File} from {Url}")]
+    internal static partial void DownloadingFrom(this ILogger logger, string file, string url);
 }

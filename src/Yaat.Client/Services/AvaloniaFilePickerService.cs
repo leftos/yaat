@@ -90,10 +90,7 @@ public sealed class AvaloniaFilePickerService(TopLevel topLevel) : IFilePickerSe
 
         if (!Directory.Exists(folder))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("File picker: start folder {Folder} no longer exists; opening without one", folder);
-            }
+            Log.FilePickerStartFolderNoLonger(folder);
 
             return null;
         }
@@ -101,7 +98,7 @@ public sealed class AvaloniaFilePickerService(TopLevel topLevel) : IFilePickerSe
         IStorageFolder? start = await _topLevel.StorageProvider.TryGetFolderFromPathAsync(folder);
         if ((start is null) && (Log.IsEnabled(LogLevel.Debug)))
         {
-            Log.LogDebug("File picker: the platform gave no folder for {Folder}; opening without a start folder", folder);
+            Log.FilePickerThePlatformGaveNo(folder);
         }
 
         return start;
@@ -116,4 +113,13 @@ public sealed class AvaloniaFilePickerService(TopLevel topLevel) : IFilePickerSe
         }
         return result;
     }
+}
+
+internal static partial class AvaloniaFilePickerServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "File picker: start folder {Folder} no longer exists; opening without one")]
+    internal static partial void FilePickerStartFolderNoLonger(this ILogger logger, string folder);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "File picker: the platform gave no folder for {Folder}; opening without a start folder")]
+    internal static partial void FilePickerThePlatformGaveNo(this ILogger logger, string folder);
 }

@@ -87,10 +87,7 @@ public sealed class LocalLlmCommandMapper : ISpeechCommandMapper
         string? canonical = NormalizeOutput(raw);
         if (canonical is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("LLM output did not parse as canonical command: {Raw}", raw);
-            }
+            Log.LLMOutputDidNotParseAs(raw);
             return (null, new LlmMapperTrace(systemPrompt, userPrompt, raw, null, "output failed canonical validation"));
         }
 
@@ -101,13 +98,7 @@ public sealed class LocalLlmCommandMapper : ISpeechCommandMapper
         return (new MapResult(null, canonical, 1), new LlmMapperTrace(systemPrompt, userPrompt, raw, canonical, null));
     }
 
-    private static void LogCanonical(string canonical)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("LLM fallback produced canonical command: {Canonical}", canonical);
-        }
-    }
+    private static void LogCanonical(string canonical) => Log.LLMFallbackProducedCanonicalCommand(canonical);
 
     /// <summary>
     /// Builds the per-call user prompt the way <see cref="MapAsync"/> does. Exposed as
@@ -142,10 +133,7 @@ public sealed class LocalLlmCommandMapper : ISpeechCommandMapper
         string? canonical = NormalizeOutput(raw);
         if (canonical is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("LLM output did not parse as canonical command (override prompt path): {Raw}", raw);
-            }
+            Log.LLMOutputDidNotParseAs2(raw);
             return null;
         }
 
@@ -401,4 +389,16 @@ public sealed class LocalLlmCommandMapper : ISpeechCommandMapper
         // here is what lets MaxClauseTokens stay high enough for long taxi clauses.
         return hasAlphanumeric;
     }
+}
+
+internal static partial class LocalLlmCommandMapperLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "LLM output did not parse as canonical command: {Raw}")]
+    internal static partial void LLMOutputDidNotParseAs(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM fallback produced canonical command: {Canonical}")]
+    internal static partial void LLMFallbackProducedCanonicalCommand(this ILogger logger, string canonical);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "LLM output did not parse as canonical command (override prompt path): {Raw}")]
+    internal static partial void LLMOutputDidNotParseAs2(this ILogger logger, string raw);
 }

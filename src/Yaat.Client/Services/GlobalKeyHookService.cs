@@ -82,13 +82,13 @@ public sealed class GlobalKeyHookService : IDisposable
         try
         {
             _hookTask = _hook.RunAsync();
-            Log.LogInformation("Global keyboard hook thread launched (awaiting HookEnabled)");
+            Log.GlobalKeyboardHookThreadLaunchedAwaiting();
 
             // RunAsync only throws synchronously if the thread fails to start. If libuiohook
             // fails to install the native hook on the spawned thread, the exception lands on
             // the returned Task — observe it here so silent failures surface in the log.
             _ = _hookTask.ContinueWith(
-                t => Log.LogError(t.Exception?.Flatten(), "Global keyboard hook task faulted"),
+                t => Log.GlobalKeyboardHookTaskFaulted(t.Exception?.Flatten()),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default
@@ -96,14 +96,13 @@ public sealed class GlobalKeyHookService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to start global keyboard hook; falling back to in-window PTT capture");
+            Log.FailedToStartGlobalKeyboardHook(ex);
         }
     }
 
-    private void OnHookEnabled(object? sender, HookEventArgs e) =>
-        Log.LogInformation("Global keyboard hook enabled (libuiohook is receiving events system-wide)");
+    private void OnHookEnabled(object? sender, HookEventArgs e) => Log.GlobalKeyboardHookEnabledLibuiohookIs();
 
-    private void OnHookDisabled(object? sender, HookEventArgs e) => Log.LogInformation("Global keyboard hook disabled");
+    private void OnHookDisabled(object? sender, HookEventArgs e) => Log.GlobalKeyboardHookDisabled();
 
     private void OnKeyPressed(object? sender, KeyboardHookEventArgs e)
     {
@@ -221,7 +220,7 @@ public sealed class GlobalKeyHookService : IDisposable
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Error disposing global keyboard hook");
+                Log.ErrorDisposingGlobalKeyboardHook(ex);
             }
         })
         {
@@ -232,10 +231,34 @@ public sealed class GlobalKeyHookService : IDisposable
 
         if (!teardown.Join(TeardownTimeout))
         {
-            Log.LogWarning(
-                "Global keyboard hook teardown did not finish within {TimeoutSec}s; abandoning it so shutdown can continue",
-                TeardownTimeout.TotalSeconds
-            );
+            Log.GlobalKeyboardHookTeardownDidNot(TeardownTimeout.TotalSeconds);
         }
     }
+}
+
+internal static partial class GlobalKeyHookServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Global keyboard hook thread launched (awaiting HookEnabled)")]
+    internal static partial void GlobalKeyboardHookThreadLaunchedAwaiting(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Global keyboard hook task faulted")]
+    internal static partial void GlobalKeyboardHookTaskFaulted(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to start global keyboard hook; falling back to in-window PTT capture")]
+    internal static partial void FailedToStartGlobalKeyboardHook(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Global keyboard hook enabled (libuiohook is receiving events system-wide)")]
+    internal static partial void GlobalKeyboardHookEnabledLibuiohookIs(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Global keyboard hook disabled")]
+    internal static partial void GlobalKeyboardHookDisabled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Error disposing global keyboard hook")]
+    internal static partial void ErrorDisposingGlobalKeyboardHook(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Global keyboard hook teardown did not finish within {TimeoutSec}s; abandoning it so shutdown can continue"
+    )]
+    internal static partial void GlobalKeyboardHookTeardownDidNot(this ILogger logger, double timeoutSec);
 }

@@ -49,10 +49,7 @@ public sealed class SpeechTelemetryUploader(HttpClient http, SpeechSampleStore s
 
             if (!IsOfficialServer(serverUrl))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Speech telemetry held for the official server; connected to {Server}", serverUrl);
-                }
+                Log.SpeechTelemetryHeldForTheOfficial(serverUrl);
 
                 return 0;
             }
@@ -144,7 +141,7 @@ public sealed class SpeechTelemetryUploader(HttpClient http, SpeechSampleStore s
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Speech telemetry could not read sample {Id}; sample dropped", id);
+            Log.SpeechTelemetryCouldNotReadSample(ex, id);
             return [];
         }
     }
@@ -167,31 +164,28 @@ public sealed class SpeechTelemetryUploader(HttpClient http, SpeechSampleStore s
             int status = (int)response.StatusCode;
             if (status is 400 or 413)
             {
-                Log.LogWarning("Speech telemetry upload of {Id} rejected with {Status}; sample dropped", id, status);
+                Log.SpeechTelemetryUploadOfRejectedWith(id, status);
                 return HttpResult.Rejected;
             }
 
             if (status == 429)
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Speech telemetry daily limit reached at {Id}; the rest stay pending for a later pass", id);
-                }
+                Log.SpeechTelemetryDailyLimitReachedAt(id);
 
                 return HttpResult.Transient;
             }
 
-            Log.LogWarning("Speech telemetry upload of {Id} failed with {Status}; will retry later", id, status);
+            Log.SpeechTelemetryUploadOfFailedWith(id, status);
             return HttpResult.Transient;
         }
         catch (HttpRequestException ex)
         {
-            Log.LogWarning(ex, "Speech telemetry upload of {Id} failed; will retry later", id);
+            Log.SpeechTelemetryUploadOfFailedWill(ex, id);
             return HttpResult.Transient;
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            Log.LogWarning(ex, "Speech telemetry upload of {Id} timed out; will retry later", id);
+            Log.SpeechTelemetryUploadOfTimedOut(ex, id);
             return HttpResult.Transient;
         }
     }
@@ -202,4 +196,28 @@ public sealed class SpeechTelemetryUploader(HttpClient http, SpeechSampleStore s
         Rejected,
         Transient,
     }
+}
+
+internal static partial class SpeechTelemetryUploaderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Speech telemetry held for the official server; connected to {Server}")]
+    internal static partial void SpeechTelemetryHeldForTheOfficial(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry could not read sample {Id}; sample dropped")]
+    internal static partial void SpeechTelemetryCouldNotReadSample(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry upload of {Id} rejected with {Status}; sample dropped")]
+    internal static partial void SpeechTelemetryUploadOfRejectedWith(this ILogger logger, string id, int status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech telemetry daily limit reached at {Id}; the rest stay pending for a later pass")]
+    internal static partial void SpeechTelemetryDailyLimitReachedAt(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry upload of {Id} failed with {Status}; will retry later")]
+    internal static partial void SpeechTelemetryUploadOfFailedWith(this ILogger logger, string id, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry upload of {Id} failed; will retry later")]
+    internal static partial void SpeechTelemetryUploadOfFailedWill(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry upload of {Id} timed out; will retry later")]
+    internal static partial void SpeechTelemetryUploadOfTimedOut(this ILogger logger, Exception ex, string id);
 }

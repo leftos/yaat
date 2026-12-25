@@ -70,7 +70,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         {
             if (_isCapturing)
             {
-                Log.LogWarning("StartCapture called while already capturing; aborting prior capture");
+                Log.StartCaptureCalledWhileAlreadyCapturingAborting();
                 StopStreamUnsafe();
             }
 
@@ -81,7 +81,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
                 int deviceIndex = ResolveInputDevice(_preferences.AudioInputDevice);
                 if (deviceIndex == PortAudio.NoDevice)
                 {
-                    Log.LogError("No audio input device available");
+                    Log.NoAudioInputDeviceAvailable();
                     return false;
                 }
 
@@ -107,15 +107,12 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
                 );
                 _stream.Start();
                 _isCapturing = true;
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Audio capture started on device {Index} ({Name})", deviceIndex, info.name);
-                }
+                Log.AudioCaptureStartedOnDevice(deviceIndex, info.name);
                 return true;
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Failed to start audio capture");
+                Log.FailedToStartAudioCapture(ex);
                 StopStreamUnsafe();
                 return false;
             }
@@ -140,11 +137,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
             _capturedSamples = [];
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Audio capture stopped: {SampleCount} samples ({Seconds:F2}s)",
-                    samples.Length,
-                    samples.Length / (float)SampleRate
-                );
+                Log.AudioCaptureStoppedSamplesS(samples.Length, samples.Length / (float)SampleRate);
             }
             return samples;
         }
@@ -174,7 +167,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to enumerate input devices");
+            Log.FailedToEnumerateInputDevices(ex);
             return [];
         }
     }
@@ -204,7 +197,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to enumerate output devices");
+            Log.FailedToEnumerateOutputDevices(ex);
             return [];
         }
     }
@@ -220,7 +213,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         _portAudioInitialized = true;
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("PortAudio initialized: {Version}", PortAudio.VersionInfo.versionText);
+            Log.PortAudioInitialized(PortAudio.VersionInfo.versionText);
         }
     }
 
@@ -251,7 +244,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
             }
         }
 
-        Log.LogWarning("Preferred input device '{Preferred}' not found; falling back to default", preferred);
+        Log.PreferredInputDeviceNotFoundFalling(preferred);
         return PortAudio.DefaultInputDevice;
     }
 
@@ -299,7 +292,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Error stopping PortAudio stream");
+            Log.ErrorStoppingPortAudioStream(ex);
         }
 
         try
@@ -308,7 +301,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Error disposing PortAudio stream");
+            Log.ErrorDisposingPortAudioStream(ex);
         }
 
         _stream = null;
@@ -327,11 +320,50 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
                 }
                 catch (Exception ex)
                 {
-                    Log.LogWarning(ex, "Error terminating PortAudio");
+                    Log.ErrorTerminatingPortAudio(ex);
                 }
 
                 _portAudioInitialized = false;
             }
         }
     }
+}
+
+internal static partial class AudioCaptureServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "StartCapture called while already capturing; aborting prior capture")]
+    internal static partial void StartCaptureCalledWhileAlreadyCapturingAborting(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No audio input device available")]
+    internal static partial void NoAudioInputDeviceAvailable(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Audio capture started on device {Index} ({Name})")]
+    internal static partial void AudioCaptureStartedOnDevice(this ILogger logger, int index, string name);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to start audio capture")]
+    internal static partial void FailedToStartAudioCapture(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Audio capture stopped: {SampleCount} samples ({Seconds:F2}s)")]
+    internal static partial void AudioCaptureStoppedSamplesS(this ILogger logger, int sampleCount, float seconds);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to enumerate input devices")]
+    internal static partial void FailedToEnumerateInputDevices(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to enumerate output devices")]
+    internal static partial void FailedToEnumerateOutputDevices(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PortAudio initialized: {Version}")]
+    internal static partial void PortAudioInitialized(this ILogger logger, string version);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred input device '{Preferred}' not found; falling back to default")]
+    internal static partial void PreferredInputDeviceNotFoundFalling(this ILogger logger, string preferred);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Error stopping PortAudio stream")]
+    internal static partial void ErrorStoppingPortAudioStream(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Error disposing PortAudio stream")]
+    internal static partial void ErrorDisposingPortAudioStream(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Error terminating PortAudio")]
+    internal static partial void ErrorTerminatingPortAudio(this ILogger logger, Exception ex);
 }

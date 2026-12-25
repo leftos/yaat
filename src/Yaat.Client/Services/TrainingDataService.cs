@@ -32,7 +32,7 @@ public static class TrainingDataService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch weather profiles for {ArtccId}", artccId);
+            Log.FailedToFetchWeatherProfilesFor(ex, artccId);
             return [];
         }
     }
@@ -46,7 +46,7 @@ public static class TrainingDataService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch weather {WeatherId}", weatherId);
+            Log.FailedToFetchWeather(ex, weatherId);
             return null;
         }
     }
@@ -62,3 +62,12 @@ public sealed record WeatherProfileDto(
 );
 
 public sealed record WeatherProfileLayerDto(string Id, int Altitude, int Direction, int Speed);
+
+internal static partial class TrainingDataServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch weather profiles for {ArtccId}")]
+    internal static partial void FailedToFetchWeatherProfilesFor(this ILogger logger, Exception ex, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch weather {WeatherId}")]
+    internal static partial void FailedToFetchWeather(this ILogger logger, Exception ex, string weatherId);
+}

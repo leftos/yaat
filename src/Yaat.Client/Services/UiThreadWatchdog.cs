@@ -90,14 +90,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
             _thread.Start();
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "UI-thread watchdog started (poll {PollMs} ms, stall threshold {ThresholdMs} ms)",
-                PollIntervalMs,
-                StallWarnThresholdMs
-            );
-        }
+        Log.UIThreadWatchdogStartedPollMs(PollIntervalMs, StallWarnThresholdMs);
     }
 
     private void Loop()
@@ -110,7 +103,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "UI-thread watchdog tick failed");
+                Log.UIThreadWatchdogTickFailed(ex);
             }
 
             Thread.Sleep(PollIntervalMs);
@@ -200,14 +193,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "UI thread responsive again after {DurationMs} ms ({DurationSec:F1}s). GC during stall: gen0+{Gen0} gen1+{Gen1} gen2+{Gen2}.",
-                    durationMs,
-                    durationMs / 1000.0,
-                    gen0,
-                    gen1,
-                    gen2
-                );
+                Log.UIThreadResponsiveAgainAfterMs(durationMs, durationMs / 1000.0, gen0, gen1, gen2);
             }
         }
     }
@@ -230,9 +216,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
                 threadCount = self.Threads.Count;
             }
 
-            Log.LogWarning(
-                "UI thread STALLED: unresponsive ~{StallMs} ms. workingSet={WorkingSetMB}MB managedHeap={ManagedMB}MB "
-                    + "memLoad={MemLoadPct:F0}% ({LoadMB}/{AvailMB}MB, highThreshold={HighMB}MB) lastGCPause={LastPauseMs}ms threads={Threads}",
+            Log.UIThreadSTALLEDUnresponsiveMsWorkingSet(
                 stallMs,
                 workingSetMb,
                 managedMb,
@@ -246,7 +230,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "UI thread STALLED: unresponsive ~{StallMs} ms (diagnostics capture failed)", stallMs);
+            Log.UIThreadSTALLEDUnresponsiveMsDiagnostics(ex, stallMs);
         }
     }
 
@@ -260,7 +244,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
     /// </summary>
     private void NotifyUserOfFreeze(long stallMs)
     {
-        Log.LogError("UI thread FROZEN for ~{StallMs} ms — notifying the user. Attach {LogPath} to a bug report.", stallMs, AppLog.LogPath);
+        Log.UIThreadFROZENForMsNotifying(stallMs, AppLog.LogPath);
 
         if (!OperatingSystem.IsWindows())
         {
@@ -273,7 +257,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
         string? dumpPath = Path.GetDirectoryName(AppLog.LogPath) is { } logDir ? FreezeDumpWriter.TryWrite(logDir) : null;
         if (dumpPath is not null)
         {
-            Log.LogError("Freeze minidump written to {DumpPath} — attach it to the bug report alongside the log.", dumpPath);
+            Log.FreezeMinidumpWrittenToAttachIt(dumpPath);
         }
 
         // The message box runs on its own thread (below), so the capture never delays the user
@@ -284,7 +268,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
         string? stacks = ManagedStackCapture.TryCaptureAllThreads(_uiManagedThreadId);
         if (stacks is not null)
         {
-            Log.LogError("Managed stacks at freeze (UI thread first):\n{Stacks}", stacks);
+            Log.ManagedStacksAtFreezeUIThread(stacks);
         }
     }
 
@@ -309,7 +293,7 @@ public sealed partial class UiThreadWatchdog : IDisposable
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Failed to show the UI-freeze notification");
+                Log.FailedToShowTheUIFreeze(ex);
             }
         })
         {
@@ -323,4 +307,59 @@ public sealed partial class UiThreadWatchdog : IDisposable
     private static partial int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     public void Dispose() => _running = false;
+}
+
+internal static partial class UiThreadWatchdogLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "UI-thread watchdog started (poll {PollMs} ms, stall threshold {ThresholdMs} ms)")]
+    internal static partial void UIThreadWatchdogStartedPollMs(this ILogger logger, int pollMs, int thresholdMs);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "UI-thread watchdog tick failed")]
+    internal static partial void UIThreadWatchdogTickFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "UI thread responsive again after {DurationMs} ms ({DurationSec:F1}s). GC during stall: gen0+{Gen0} gen1+{Gen1} gen2+{Gen2}."
+    )]
+    internal static partial void UIThreadResponsiveAgainAfterMs(
+        this ILogger logger,
+        long durationMs,
+        double durationSec,
+        int gen0,
+        int gen1,
+        int gen2
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "UI thread STALLED: unresponsive ~{StallMs} ms. workingSet={WorkingSetMB}MB managedHeap={ManagedMB}MB "
+            + "memLoad={MemLoadPct:F0}% ({LoadMB}/{AvailMB}MB, highThreshold={HighMB}MB) lastGCPause={LastPauseMs}ms threads={Threads}"
+    )]
+    internal static partial void UIThreadSTALLEDUnresponsiveMsWorkingSet(
+        this ILogger logger,
+        long stallMs,
+        long workingSetMB,
+        long managedMB,
+        double memLoadPct,
+        long loadMB,
+        long availMB,
+        long highMB,
+        long lastPauseMs,
+        int threads
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "UI thread STALLED: unresponsive ~{StallMs} ms (diagnostics capture failed)")]
+    internal static partial void UIThreadSTALLEDUnresponsiveMsDiagnostics(this ILogger logger, Exception ex, long stallMs);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "UI thread FROZEN for ~{StallMs} ms — notifying the user. Attach {LogPath} to a bug report.")]
+    internal static partial void UIThreadFROZENForMsNotifying(this ILogger logger, long stallMs, string logPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Freeze minidump written to {DumpPath} — attach it to the bug report alongside the log.")]
+    internal static partial void FreezeMinidumpWrittenToAttachIt(this ILogger logger, string dumpPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Managed stacks at freeze (UI thread first):\n{Stacks}")]
+    internal static partial void ManagedStacksAtFreezeUIThread(this ILogger logger, string stacks);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to show the UI-freeze notification")]
+    internal static partial void FailedToShowTheUIFreeze(this ILogger logger, Exception ex);
 }

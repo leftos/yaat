@@ -84,7 +84,7 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Piper voice pack install failed");
+            Log.PiperVoicePackInstallFailed(ex);
             StatusMessage = $"Failed: {ex.Message}";
             SafeDeletePartial();
             throw;
@@ -110,7 +110,7 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
                 Directory.Delete(PilotVoicePack.InstallRoot, recursive: true);
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.LogInformation("Removed Piper voice pack at {Root}", PilotVoicePack.InstallRoot);
+                    Log.RemovedPiperVoicePackAt(PilotVoicePack.InstallRoot);
                 }
             }
 
@@ -154,10 +154,7 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
 
     private async Task DownloadArchiveAsync(string archivePath, CancellationToken ct)
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Downloading Piper voice pack from {Url}", DownloadUrl);
-        }
+        Log.DownloadingPiperVoicePackFrom(DownloadUrl);
         using HttpResponseMessage response = await _http.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
@@ -223,9 +220,24 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to clean partial Piper voice install dir at {Path}", partialRoot);
+            Log.FailedToCleanPartialPiperVoice(ex, partialRoot);
         }
     }
 
     private void SetProgress(double value) => Progress = Math.Round(Math.Clamp(value, 0.0, 1.0), 3);
+}
+
+internal static partial class PiperVoiceInstallerLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Piper voice pack install failed")]
+    internal static partial void PiperVoicePackInstallFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed Piper voice pack at {Root}")]
+    internal static partial void RemovedPiperVoicePackAt(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading Piper voice pack from {Url}")]
+    internal static partial void DownloadingPiperVoicePackFrom(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clean partial Piper voice install dir at {Path}")]
+    internal static partial void FailedToCleanPartialPiperVoice(this ILogger logger, Exception ex, string path);
 }

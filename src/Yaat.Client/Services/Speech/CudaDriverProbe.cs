@@ -83,7 +83,7 @@ public static class CudaDriverProbe
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "The GPU check failed; treating it as no NVIDIA driver");
+                Log.TheGPUCheckFailedTreatingIt(ex);
                 return new GpuSupport(null, null, null, null, false, NoDriverReason);
             }
         });
@@ -137,27 +137,12 @@ public static class CudaDriverProbe
         return support;
     }
 
-    private static void LogGpuCheck(GpuSupport support)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "GPU check: {Name}, compute {Major}.{Minor}, driver CUDA {Driver}: {Reason}",
-                support.DeviceName,
-                support.ComputeMajor,
-                support.ComputeMinor,
-                support.DriverCudaVersion,
-                support.Reason
-            );
-        }
-    }
+    private static void LogGpuCheck(GpuSupport support) =>
+        Log.GPUCheckComputeDriverCUDA(support.DeviceName, support.ComputeMajor, support.ComputeMinor, support.DriverCudaVersion, support.Reason);
 
     private static GpuSupport Unsupported(string reason)
     {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("GPU check: {Reason}", reason);
-        }
+        Log.GPUCheck(reason);
         return new GpuSupport(null, null, null, null, false, reason);
     }
 
@@ -169,11 +154,7 @@ public static class CudaDriverProbe
         }
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "GPU check: {Call} {Outcome}",
-                call,
-                (result is int code) ? $"returned CUresult {code}" : "is not exported by the driver"
-            );
+            Log.GPUCheck2(call, (result is int code) ? $"returned CUresult {code}" : "is not exported by the driver");
         }
         return false;
     }
@@ -256,4 +237,19 @@ public sealed class CudaDriverNativeApi : ICudaDriverApi
         ((_library != IntPtr.Zero) && NativeLibrary.TryGetExport(_library, name, out IntPtr address))
             ? Marshal.GetDelegateForFunctionPointer<T>(address)
             : null;
+}
+
+internal static partial class CudaDriverProbeLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The GPU check failed; treating it as no NVIDIA driver")]
+    internal static partial void TheGPUCheckFailedTreatingIt(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "GPU check: {Name}, compute {Major}.{Minor}, driver CUDA {Driver}: {Reason}")]
+    internal static partial void GPUCheckComputeDriverCUDA(this ILogger logger, string? name, int? major, int? minor, int? driver, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "GPU check: {Reason}")]
+    internal static partial void GPUCheck(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "GPU check: {Call} {Outcome}")]
+    internal static partial void GPUCheck2(this ILogger logger, string call, string outcome);
 }

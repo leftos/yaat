@@ -54,11 +54,11 @@ public sealed class PilotVoiceService : IAsyncDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            Log.LogInformation("Pilot voice warm-up cancelled");
+            Log.PilotVoiceWarmUpCancelled();
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Pilot voice warm-up failed; the first transmission retries the load");
+            Log.PilotVoiceWarmUpFailedThe(ex);
         }
     }
 
@@ -69,16 +69,7 @@ public sealed class PilotVoiceService : IAsyncDisposable
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "[Pilot TTS] {Callsign} source={SourceKind} speaker={SpeakerId}: {Text}",
-                dto.Callsign,
-                dto.SourceKind,
-                dto.SpeakerId,
-                dto.Text
-            );
-        }
+        Log.PilotTTSSourceSpeaker(dto.Callsign, dto.SourceKind, dto.SpeakerId, dto.Text);
         _queue.Writer.TryWrite(new PilotVoiceRequest(dto.Callsign, dto.Text, dto.SpeakerId, volume, radioFxEnabled, speechRate));
     }
 
@@ -95,7 +86,7 @@ public sealed class PilotVoiceService : IAsyncDisposable
                 catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
                 catch (Exception ex)
                 {
-                    Log.LogWarning(ex, "Failed to speak pilot transmission for {Callsign}", request.Callsign);
+                    Log.FailedToSpeakPilotTransmissionFor(ex, request.Callsign);
                 }
             }
         }
@@ -150,9 +141,7 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
                     float[] synthesized = EspeakPhonemizer.RequireSpeech(audio.Samples, $"Pilot voice for {request.Callsign}");
                     if (Log.IsEnabled(LogLevel.Debug))
                     {
-                        Log.LogDebug(
-                            "Synthesized pilot voice for {Callsign}: sid={Sid}, speed={Speed}, samples={Samples}, "
-                                + "sampleRate={SampleRate}, latencyMs={LatencyMs}",
+                        Log.SynthesizedPilotVoiceForSidSpeed(
                             request.Callsign,
                             sid,
                             gen.Speed,
@@ -202,7 +191,7 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
             string? voiceDir = TryFindVoiceDir();
             if (voiceDir is null)
             {
-                Log.LogInformation("Pilot voice pack is not installed; pilot voice remains silent.");
+                Log.PilotVoicePackIsNotInstalled();
                 return null;
             }
 
@@ -212,7 +201,7 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
             string dataDir = Path.Combine(voiceDir, PilotVoicePack.EspeakDataDirectoryName);
             if (onnxFile is null || !File.Exists(tokensPath) || !Directory.Exists(dataDir))
             {
-                Log.LogWarning("Pilot voice pack at {VoiceDir} is incomplete.", voiceDir);
+                Log.PilotVoicePackAtIsIncomplete(voiceDir);
                 return null;
             }
 
@@ -222,7 +211,7 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
             _voice = voice;
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Loaded pilot voice pack from {VoiceDir}; sample rate {SampleRate} Hz.", voiceDir, tts.SampleRate);
+                Log.LoadedPilotVoicePackFromSample(voiceDir, tts.SampleRate);
             }
             _ = Task.Run(() => Prewarm(voice), CancellationToken.None);
             return voice;
@@ -261,7 +250,7 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "Pilot voice prewarm failed.");
+            Log.PilotVoicePrewarmFailed(ex);
         }
     }
 
@@ -331,7 +320,7 @@ internal sealed class PortAudioFloatPlayer(UserPreferences preferences)
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "PortAudio output device check failed.");
+            Log.PortAudioOutputDeviceCheckFailed(ex);
             return false;
         }
     }
@@ -461,7 +450,7 @@ internal sealed class PortAudioFloatPlayer(UserPreferences preferences)
             }
         }
 
-        Log.LogWarning("Preferred output device '{Preferred}' not found; falling back to default", preferred);
+        Log.PreferredOutputDeviceNotFoundFalling(preferred);
         return PortAudio.DefaultOutputDevice;
     }
 
@@ -470,4 +459,52 @@ internal sealed class PortAudioFloatPlayer(UserPreferences preferences)
         float[] zeros = new float[floatCount];
         Marshal.Copy(zeros, 0, dest, floatCount);
     }
+}
+
+internal static partial class PilotVoiceServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pilot voice warm-up cancelled")]
+    internal static partial void PilotVoiceWarmUpCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pilot voice warm-up failed; the first transmission retries the load")]
+    internal static partial void PilotVoiceWarmUpFailedThe(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Pilot TTS] {Callsign} source={SourceKind} speaker={SpeakerId}: {Text}")]
+    internal static partial void PilotTTSSourceSpeaker(this ILogger logger, string callsign, string sourceKind, int speakerId, string text);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to speak pilot transmission for {Callsign}")]
+    internal static partial void FailedToSpeakPilotTransmissionFor(this ILogger logger, Exception ex, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Synthesized pilot voice for {Callsign}: sid={Sid}, speed={Speed}, samples={Samples}, "
+            + "sampleRate={SampleRate}, latencyMs={LatencyMs}"
+    )]
+    internal static partial void SynthesizedPilotVoiceForSidSpeed(
+        this ILogger logger,
+        string callsign,
+        int sid,
+        float speed,
+        int samples,
+        int sampleRate,
+        long latencyMs
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pilot voice pack is not installed; pilot voice remains silent.")]
+    internal static partial void PilotVoicePackIsNotInstalled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pilot voice pack at {VoiceDir} is incomplete.")]
+    internal static partial void PilotVoicePackAtIsIncomplete(this ILogger logger, string voiceDir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded pilot voice pack from {VoiceDir}; sample rate {SampleRate} Hz.")]
+    internal static partial void LoadedPilotVoicePackFromSample(this ILogger logger, string voiceDir, int sampleRate);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pilot voice prewarm failed.")]
+    internal static partial void PilotVoicePrewarmFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "PortAudio output device check failed.")]
+    internal static partial void PortAudioOutputDeviceCheckFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred output device '{Preferred}' not found; falling back to default")]
+    internal static partial void PreferredOutputDeviceNotFoundFalling(this ILogger logger, string preferred);
 }

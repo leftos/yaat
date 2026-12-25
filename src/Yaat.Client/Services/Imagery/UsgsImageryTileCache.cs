@@ -396,10 +396,7 @@ public sealed class UsgsImageryTileCache : IDisposable
         }
         catch (Exception ex)
         {
-            if (_log.IsEnabled(LogLevel.Warning))
-            {
-                _log.LogWarning(ex, "Loading the imagery tile {Key} failed", key);
-            }
+            _log.LoadingTheImageryTileFailed(ex, key);
         }
         finally
         {
@@ -522,13 +519,7 @@ public sealed class UsgsImageryTileCache : IDisposable
             _ => FetchFailure.None,
         };
 
-    private void LogAttemptFailure(TileKey key, string what, Exception? ex)
-    {
-        if (_log.IsEnabled(LogLevel.Debug))
-        {
-            _log.LogDebug(ex, "The imagery tile request for {Key} {What}", key, what);
-        }
-    }
+    private void LogAttemptFailure(TileKey key, string what, Exception? ex) => _log.TheImageryTileRequestFor(ex, key, what);
 
     private void MarkStarted(Fetch fetch)
     {
@@ -706,4 +697,13 @@ public sealed class UsgsImageryTileCache : IDisposable
         // Set once the fetch first passed the request gate; a started fetch is never cancelled by a changed wanted set.
         public bool Started { get; set; }
     }
+}
+
+internal static partial class UsgsImageryTileCacheLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the imagery tile {Key} failed")]
+    internal static partial void LoadingTheImageryTileFailed(this ILogger logger, Exception ex, TileKey key);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The imagery tile request for {Key} {What}")]
+    internal static partial void TheImageryTileRequestFor(this ILogger logger, Exception? ex, TileKey key, string what);
 }

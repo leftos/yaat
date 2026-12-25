@@ -44,7 +44,13 @@ public static class FileReveal
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to reveal {Path} in the file manager", path);
+            Log.FailedToRevealInTheFile(ex, path);
         }
     }
+}
+
+internal static partial class FileRevealLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to reveal {Path} in the file manager")]
+    internal static partial void FailedToRevealInTheFile(this ILogger logger, Exception ex, string path);
 }

@@ -27,7 +27,7 @@ public sealed class LiveWeatherService
     {
         if (airportIds.Count == 0)
         {
-            Log.LogWarning("No airport IDs provided for live weather");
+            Log.NoAirportIDsProvidedForLive();
             return null;
         }
 
@@ -43,7 +43,7 @@ public sealed class LiveWeatherService
 
         if ((metars is null || metars.Count == 0) && (fdStations is null || fdStations.Count == 0))
         {
-            Log.LogWarning("Both METAR and FD fetches failed or returned empty");
+            Log.BothMETARAndFDFetchesFailed();
             return null;
         }
 
@@ -94,7 +94,7 @@ public sealed class LiveWeatherService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch METARs");
+            Log.FailedToFetchMETARs(ex);
             return null;
         }
     }
@@ -124,7 +124,7 @@ public sealed class LiveWeatherService
             }
             catch (JsonException ex)
             {
-                Log.LogWarning(ex, "Skipping unparseable METAR element: {Element}", element.GetRawText());
+                Log.SkippingUnparseableMETARElement(ex, element.GetRawText());
             }
         }
 
@@ -136,7 +136,7 @@ public sealed class LiveWeatherService
         string? region = FdRegionMapping.GetRegion(artccId);
         if (region is null)
         {
-            Log.LogWarning("No FD region mapping for ARTCC {Artcc}", artccId);
+            Log.NoFDRegionMappingForARTCC(artccId);
             return null;
         }
 
@@ -148,7 +148,7 @@ public sealed class LiveWeatherService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch winds aloft for region {Region}", region);
+            Log.FailedToFetchWindsAloftFor(ex, region);
             return null;
         }
     }
@@ -444,4 +444,25 @@ public sealed class LiveWeatherService
             }
         }
     }
+}
+
+internal static partial class LiveWeatherServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No airport IDs provided for live weather")]
+    internal static partial void NoAirportIDsProvidedForLive(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Both METAR and FD fetches failed or returned empty")]
+    internal static partial void BothMETARAndFDFetchesFailed(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch METARs")]
+    internal static partial void FailedToFetchMETARs(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping unparseable METAR element: {Element}")]
+    internal static partial void SkippingUnparseableMETARElement(this ILogger logger, Exception ex, string element);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No FD region mapping for ARTCC {Artcc}")]
+    internal static partial void NoFDRegionMappingForARTCC(this ILogger logger, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch winds aloft for region {Region}")]
+    internal static partial void FailedToFetchWindsAloftFor(this ILogger logger, Exception ex, string region);
 }
