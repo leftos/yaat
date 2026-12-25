@@ -241,7 +241,7 @@ public sealed class Yaat3114SameVisualReissueTests
         CommandResult again = rig.SendRaw("CVA 29R");
 
         Assert.False(again.Success);
-        Assert.Equal("aircraft is rolling out after touchdown; only EL/ER/EXIT, TAXI or DEL apply", again.Message);
+        Assert.Equal("aircraft is rolling out after touchdown; only EL/ER/EXIT, runway HS, CROSS, TAXI or DEL apply", again.Message);
     }
 
     /// <summary>Exiting the runway the exit refuses CVA, as it did before.</summary>
@@ -256,7 +256,7 @@ public sealed class Yaat3114SameVisualReissueTests
         CommandResult again = rig.SendRaw("CVA 29R");
 
         Assert.False(again.Success);
-        Assert.Equal("aircraft is rolling out / exiting the runway; only EL/ER/EXIT or a new TAXI apply", again.Message);
+        Assert.Equal("aircraft is rolling out / exiting the runway; only EL/ER/EXIT, runway HS, CROSS or a new TAXI apply", again.Message);
     }
 
     /// <summary>The pattern side flown, named again, is the same clearance: CVA 29R RIGHT on right traffic changes nothing.</summary>

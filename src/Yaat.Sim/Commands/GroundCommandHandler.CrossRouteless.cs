@@ -210,7 +210,7 @@ public static partial class GroundCommandHandler
                 : PreClearOnRollout(aircraft, cross);
         }
 
-        RunwayIdentifier? ahead = exit.ParallelRunwayAhead();
+        RunwayIdentifier? ahead = exit.ParallelRunwayAhead(aircraft.Phases?.RequestedExit?.HoldShortRunway);
         if ((ahead is null) || !ahead.Value.Contains(target))
         {
             Log.CROSSRefusedInTheExitLeads(aircraft.Callsign, display, taxiway, ahead);

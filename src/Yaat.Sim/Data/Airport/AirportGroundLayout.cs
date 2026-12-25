@@ -2516,14 +2516,7 @@ public sealed class AirportGroundLayout
     /// <returns>The matching runway designators, empty when the token is not a bare number or names none.</returns>
     public IReadOnlyList<string> ResolveBareExitRunwayDesignators(string? token, LatLon from, TrueHeading landingHeading, string landingRunway)
     {
-        if (
-            (token is null)
-            || !IsBareNumber(token)
-            || Commands.CommandParser.IsRunwayDesignator(token)
-            || HasTaxiwayName(token)
-            || !int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
-            || (number is < 1 or > 36)
-        )
+        if (!TryParseBareRunwayNumber(token, out int number))
         {
             return [];
         }
@@ -2542,6 +2535,21 @@ public sealed class AirportGroundLayout
     }
 
     private static bool IsBareNumber(string token) => (token.Length > 0) && token.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// The runway number a bare-number exit token (<c>4</c>, <c>10</c>) names: false for a token that is no bare number, is written
+    /// as a runway designator, names a taxiway of this airport, or lies outside 1-36.
+    /// </summary>
+    private bool TryParseBareRunwayNumber([NotNullWhen(true)] string? token, out int number)
+    {
+        number = 0;
+        return (token is not null)
+            && IsBareNumber(token)
+            && !Commands.CommandParser.IsRunwayDesignator(token)
+            && !HasTaxiwayName(token)
+            && int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out number)
+            && (number is >= 1 and <= 36);
+    }
 
     /// <summary>Every runway end designator some runway centreline carries, normalized (<c>01L</c>, <c>28R</c>).</summary>
     private HashSet<string> RunwayEndDesignators()
@@ -3568,6 +3576,52 @@ public sealed class AirportGroundLayout
         List<GroundNode> CrossingPath
     )? FindRunwayCrossing(GroundNode landingHoldShortNode, GroundNode comeFromNode, string exitTaxiwayName, string landingRunwayDesignator) =>
         FindRunwayCrossingCore(landingHoldShortNode, comeFromNode, exitTaxiwayName, landingRunwayDesignator, parallelOnly: false);
+
+    /// <summary>A runway the exit taxiway leads across: its near and far bars, the walk to the near one and the walk across.</summary>
+    /// <param name="NearHoldShort">The runway's bar on the near side, where a pull-up holds short.</param>
+    /// <param name="FarHoldShort">The runway's bar on the far side.</param>
+    /// <param name="RunwayId">The runway crossed (both ends, e.g. "10R/28L").</param>
+    /// <param name="PullUpPath">The walk from the previous bar to <paramref name="NearHoldShort"/>.</param>
+    /// <param name="CrossingPath">The walk from <paramref name="NearHoldShort"/> to <paramref name="FarHoldShort"/>.</param>
+    public readonly record struct RunwayCrossingWalk(
+        GroundNode NearHoldShort,
+        GroundNode FarHoldShort,
+        string RunwayId,
+        List<GroundNode> PullUpPath,
+        List<GroundNode> CrossingPath
+    );
+
+    /// <summary>The most runways <see cref="FindRunwayCrossings"/> follows an exit taxiway across.</summary>
+    private const int MaxChainedRunwayCrossings = 4;
+
+    /// <summary>
+    /// Every runway the exit taxiway leads across from the exit's bar, nearest first: the first as <see cref="FindRunwayCrossing"/>
+    /// finds it, each later one walked on from the far bar of the one before. Empty when the taxiway crosses none.
+    /// </summary>
+    /// <param name="landingHoldShortNode">The hold-short the aircraft stopped at after vacating.</param>
+    /// <param name="comeFromNode">The node the aircraft arrived from (defines "forward").</param>
+    /// <param name="exitTaxiwayName">The taxiway the aircraft exited on.</param>
+    /// <param name="landingRunwayDesignator">The runway just landed on (e.g. "28L").</param>
+    public static List<RunwayCrossingWalk> FindRunwayCrossings(
+        GroundNode landingHoldShortNode,
+        GroundNode comeFromNode,
+        string exitTaxiwayName,
+        string landingRunwayDesignator
+    )
+    {
+        var crossings = new List<RunwayCrossingWalk>();
+        (GroundNode from, GroundNode behind, string left) = (landingHoldShortNode, comeFromNode, landingRunwayDesignator);
+        while (
+            (crossings.Count < MaxChainedRunwayCrossings)
+            && (FindRunwayCrossingCore(from, behind, exitTaxiwayName, left, parallelOnly: false) is { } xing)
+        )
+        {
+            crossings.Add(new RunwayCrossingWalk(xing.NearHoldShort, xing.FarHoldShort, xing.ParallelRunwayId, xing.PullUpPath, xing.CrossingPath));
+            (from, behind, left) = (xing.FarHoldShort, xing.CrossingPath[^2], RunwayIdentifier.Parse(xing.ParallelRunwayId).End1);
+        }
+
+        return crossings;
+    }
 
     private static (
         GroundNode NearHoldShort,

@@ -303,6 +303,14 @@ internal static class GoAroundHelper
             phaseList.RequestedExit = null;
         }
 
+        // An HS given on the rollout held this landing's exit short of a runway; the go-around ends that exit, so the hold-short
+        // goes, and a preference that carried nothing else goes with it.
+        if (phaseList.RequestedExit is { } requested)
+        {
+            requested.HoldShortRunway = null;
+            phaseList.RequestedExit = ExitPreference.AsExitInstruction(requested);
+        }
+
         phaseList.TaxiImpliedExit = null;
         if (phaseList.TaxiRoute is not null)
         {

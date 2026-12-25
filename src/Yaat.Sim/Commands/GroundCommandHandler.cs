@@ -10451,7 +10451,7 @@ public static partial class GroundCommandHandler
             return onAFollow;
         }
 
-        if (TryHoldShortWithExit(aircraft, hs.Target, groundLayout, activeRunways) is { } withExit)
+        if (TryHoldShortWithExit(aircraft, hs.Target, groundLayout) is { } withExit)
         {
             return withExit;
         }
@@ -10797,50 +10797,67 @@ public static partial class GroundCommandHandler
             : null;
 
     /// <summary>
-    /// <c>HS {runway}</c> during the landing rollout or the runway exit: accepted for the runway the exit path crosses, stored on
-    /// the exit preference (<see cref="ExitPreference.HoldShortRunway"/>, which makes the exit hold at that runway's near bar);
-    /// refused with the route refusal when the exit leads to no crossing of it. Null for any other target or phase.
+    /// <c>HS {runway}</c> during the landing rollout or the runway exit, for any runway the exit path crosses: stored on the exit
+    /// preference (<see cref="ExitPreference.HoldShortRunway"/>, which makes the exit hold at that runway's near bar), dropping a
+    /// crossing of that runway a <c>CROSS</c> pre-cleared. Null for any other target or phase, and for a runway the exit path does not
+    /// cross while a stored taxi route stands, which the route's own hold-short handling then judges; refused with the route
+    /// refusal when neither applies.
     /// </summary>
-    private static CommandResult? TryHoldShortWithExit(
-        AircraftState aircraft,
-        HoldShortTarget target,
-        AirportGroundLayout? groundLayout,
-        ActiveRunways activeRunways
-    )
+    private static CommandResult? TryHoldShortWithExit(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout)
     {
-        if (!IsRunwayTarget(target) || aircraft.Phases?.CurrentPhase is not (LandingPhase or RunwayExitPhase))
+        if (!IsRunwayTarget(target) || (aircraft.Phases is not { CurrentPhase: LandingPhase or RunwayExitPhase } phases))
         {
             return null;
         }
 
-        if (
-            (ResolvedLayout(aircraft, groundLayout) is not { } layout)
-            || (aircraft.Phases.AssignedRunway is not { } runway)
-            || (ExitPathForHoldShort(aircraft, layout, runway) is not { } exit)
-        )
+        if (ExitPathCrossingOf(aircraft, target, groundLayout) is not { } crossedRunwayId)
         {
-            return DescribeHoldShortFailure(ExplicitHoldShortOutcome.NotOnRoute, target);
+            return (aircraft.ActiveOrStoredTaxiRoute is null) ? DescribeHoldShortFailure(ExplicitHoldShortOutcome.NotOnRoute, target) : null;
         }
 
-        string holdTaxiway = RunwayExitPhase.HoldTaxiwayForPath(exit.Path, exit.Taxiway);
-        if (AirportGroundLayout.FindRunwayCrossing(exit.HoldShort, exit.Path[^2], holdTaxiway, runway.Designator) is not { } crossing)
+        if ((phases.PreClearedCrossing is { } cleared) && RunwayIdentifier.Parse(crossedRunwayId).Contains(cleared))
         {
-            return DescribeHoldShortFailure(ExplicitHoldShortOutcome.NotOnRoute, target);
+            phases.PreClearedCrossing = null;
         }
 
-        if (!HoldShortAnnotator.TargetMatches(crossing.RunwayId, target.MatchKey))
-        {
-            return DescribeHoldShortFailure(ExplicitHoldShortOutcome.NotOnRoute, target);
-        }
-
-        AttachExitHoldShort(aircraft.Phases, target.Target);
+        AttachExitHoldShort(phases, target.Target);
         return HoldShortReadback(target, unable: false);
     }
 
-    /// <summary>The exit path <c>HS {runway}</c> is judged against: the runway exit's committed path, else the exit the preference names ahead, else the rollout's candidate.</summary>
+    /// <summary>
+    /// The runway (both ends) <paramref name="target"/> names among every runway the exit path leads across
+    /// (<see cref="AirportGroundLayout.FindRunwayCrossings"/>); null when it names none of them or no exit path is known.
+    /// </summary>
+    private static string? ExitPathCrossingOf(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout)
+    {
+        if (
+            (ResolvedLayout(aircraft, groundLayout) is not { } layout)
+            || (aircraft.Phases?.AssignedRunway is not { } runway)
+            || (ExitPathForHoldShort(aircraft, layout, runway) is not { } exit)
+        )
+        {
+            return null;
+        }
+
+        string holdTaxiway = RunwayExitPhase.HoldTaxiwayForPath(exit.Path, exit.Taxiway);
+        return AirportGroundLayout
+            .FindRunwayCrossings(exit.HoldShort, exit.Path[^2], holdTaxiway, runway.Designator)
+            .Select(static crossing => crossing.RunwayId)
+            .FirstOrDefault(runwayId => HoldShortAnnotator.TargetMatches(runwayId, target.MatchKey));
+    }
+
+    /// <summary>An exit path an <c>HS {runway}</c> is judged against: the exit's bar, its node path (the bar last) and its taxiway.</summary>
     private readonly record struct HoldShortExitPath(GroundNode HoldShort, List<GroundNode> Path, string Taxiway);
 
-    private static HoldShortExitPath? ExitPathForHoldShort(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway)
+    /// <summary>
+    /// The exit path <c>HS {runway}</c> is judged against: the runway exit's committed path, else the exit the preference names
+    /// ahead, else the rollout's candidate. Null when none is known, and for a path of fewer than two nodes (a candidate a snapshot
+    /// restored with no path), which crosses nothing.
+    /// </summary>
+    private static HoldShortExitPath? ExitPathForHoldShort(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway) =>
+        (AnyExitPathForHoldShort(aircraft, layout, runway) is { Path.Count: >= 2 } path) ? path : null;
+
+    private static HoldShortExitPath? AnyExitPathForHoldShort(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway)
     {
         if ((aircraft.Phases?.CurrentPhase is RunwayExitPhase exit) && (exit.ExitPathForHoldShort is { } committed))
         {
@@ -10857,7 +10874,10 @@ public static partial class GroundCommandHandler
             : null;
     }
 
-    /// <summary>The exit <paramref name="token"/> finds ahead of the aircraft on <paramref name="runway"/>, as its bar, path and taxiway; null when none is ahead.</summary>
+    /// <summary>
+    /// The exit <paramref name="token"/> finds ahead of the aircraft on <paramref name="runway"/>, as its bar, path and taxiway; null
+    /// when none is ahead.
+    /// </summary>
     private static HoldShortExitPath? ResolveExitPathAhead(
         AircraftState aircraft,
         AirportGroundLayout layout,
@@ -10896,7 +10916,10 @@ public static partial class GroundCommandHandler
         return (taxiExit is { } exitFound) ? new HoldShortExitPath(exitFound.HoldShort, exitFound.Path, exitFound.Taxiway) : null;
     }
 
-    /// <summary>Stores <paramref name="runway"/> as the exit's hold-short runway on the standing exit preference, in place so a rollout sees no new instruction.</summary>
+    /// <summary>
+    /// Stores <paramref name="runway"/> as the exit's hold-short runway on the standing exit preference, in place so a rollout sees
+    /// no new instruction; with none standing, on a preference of the hold-short alone (<see cref="ExitPreference.NamesExit"/>).
+    /// </summary>
     private static void AttachExitHoldShort(PhaseList phases, string runway)
     {
         if (phases.RequestedExit is { } existing)
@@ -12092,6 +12115,13 @@ public static partial class GroundCommandHandler
             Log.ExitNewExitInstructionReplacesThe(aircraft.Callsign);
             phases.ClearStoredTaxiRoute();
             (phases.CurrentPhase as LandingPhase)?.DropSideTowardTaxiRoute();
+        }
+
+        // A later exit keeps the hold-short runway an HS set on the standing one; it takes effect only where the new exit path
+        // crosses that runway.
+        if ((preference.HoldShortRunway is null) && (phases.RequestedExit?.HoldShortRunway is { } held))
+        {
+            preference.HoldShortRunway = held;
         }
 
         phases.RequestedExit = preference;

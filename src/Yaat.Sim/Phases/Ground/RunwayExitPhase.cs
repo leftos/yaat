@@ -293,7 +293,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Aircraft.IsOnGround = true;
         _runwayId = ctx.Aircraft.Phases?.AssignedRunway?.Designator;
         _runwayHeading = ctx.Aircraft.TrueHeading;
-        _lastResolvedPreference = ctx.Aircraft.Phases?.RequestedExit;
+        _lastResolvedPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         _coastSpeed = CategoryPerformance.RolloutCoastSpeed(ctx.Category);
 
         // Infer a side toward where the arrival parks, else from the runway layout (the same side LandingPhase infers). For
@@ -517,7 +517,7 @@ public sealed class RunwayExitPhase : Phase
     private bool TickSeekingExit(PhaseContext ctx)
     {
         // Re-check preference if changed mid-phase
-        ExitPreference? currentPref = ctx.Aircraft.Phases?.RequestedExit;
+        var currentPref = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         if (currentPref != _lastResolvedPreference && _holdShortNode is null)
         {
             _lastResolvedPreference = currentPref;
@@ -1037,7 +1037,7 @@ public sealed class RunwayExitPhase : Phase
     /// </summary>
     public static AirportGroundLayout.CenterlineExitResult? FindInstructedExitAhead(PhaseContext ctx, ExitAheadSearch search)
     {
-        if (ctx.Aircraft.Phases?.RequestedExit is not { } instructed)
+        if (ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit) is not { } instructed)
         {
             return null;
         }
@@ -1944,7 +1944,8 @@ public sealed class RunwayExitPhase : Phase
     /// </summary>
     private bool TryRetargetCommittedExit(PhaseContext ctx)
     {
-        ExitPreference? newPreference = ctx.Aircraft.Phases?.RequestedExit;
+        // A preference that carries only an HS hold-short runway is no exit instruction: the committed exit stands.
+        var newPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         if (ReferenceEquals(newPreference, _committedPreference) || (newPreference is null))
         {
             return false;
@@ -2319,21 +2320,17 @@ public sealed class RunwayExitPhase : Phase
         ctx.AutoPullUpToParallel || (ctx.Aircraft.Phases?.PreClearedCrossing is not null) || (ExitHoldShortRunwayOf(ctx) is not null);
 
     /// <summary>
-    /// Whether the exit pulls up to <paramref name="crossingRunwayId"/>, the first runway its taxiway reaches: always for an
-    /// <c>HS {runway}</c> naming it; else under the scenario setting, or when that is the runway the pre-cleared crossing names,
-    /// never to a nearer runway's bar on the way to a farther one.
+    /// Whether the exit pulls up to <paramref name="crossingRunwayId"/>, the first parallel its taxiway reaches, with no
+    /// <c>HS {runway}</c> on the way (that case is <see cref="CrossingsToPullUpTo"/>'s): under the scenario setting, or when that is
+    /// the runway the pre-cleared crossing names, never to a nearer runway's bar on the way to a farther one.
     /// </summary>
-    private static bool PullsUpTo(PhaseContext ctx, string crossingRunwayId)
-    {
-        if (ExitHoldShortRunwayOf(ctx) is { } holdShortRunway)
-        {
-            return HoldShortAnnotator.TargetMatches(crossingRunwayId, holdShortRunway)
-                || RunwayIdentifier.Parse(crossingRunwayId).Contains(holdShortRunway);
-        }
+    private static bool PullsUpTo(PhaseContext ctx, string crossingRunwayId) =>
+        ctx.AutoPullUpToParallel
+        || ((ctx.Aircraft.Phases?.PreClearedCrossing is { } cleared) && RunwayIdentifier.Parse(crossingRunwayId).Contains(cleared));
 
-        return ctx.AutoPullUpToParallel
-            || ((ctx.Aircraft.Phases?.PreClearedCrossing is { } cleared) && RunwayIdentifier.Parse(crossingRunwayId).Contains(cleared));
-    }
+    /// <summary>Whether <paramref name="crossingRunwayId"/> is the runway an <c>HS {runway}</c> (<paramref name="holdShortRunway"/>) names.</summary>
+    private static bool HoldsShortOf(string crossingRunwayId, string holdShortRunway) =>
+        HoldShortAnnotator.TargetMatches(crossingRunwayId, holdShortRunway) || RunwayIdentifier.Parse(crossingRunwayId).Contains(holdShortRunway);
 
     /// <summary>The runway an <c>HS {runway}</c> given during the rollout or exit holds the exit short of, or null.</summary>
     private static string? ExitHoldShortRunwayOf(PhaseContext ctx) => ctx.Aircraft.Phases?.RequestedExit?.HoldShortRunway;
@@ -2747,7 +2744,7 @@ public sealed class RunwayExitPhase : Phase
             ctx.Aircraft.Position,
             RunwayCrossingEnd.TailOverNamer(ctx.Aircraft.Position, layout, ctx.ActiveRunways, ctx.Aircraft.Phases?.AssignedRunway)
         );
-        ApplyPreClearedCrossing(ctx, route, plan.NearHoldShort);
+        ApplyPreClearedCrossing(ctx, route, plan.NearBars);
 
         ctx.Aircraft.Ground.AssignedTaxiRoute = route;
         ctx.Aircraft.Ground.CurrentTaxiway = holdTaxiway;
@@ -2782,17 +2779,19 @@ public sealed class RunwayExitPhase : Phase
     }
 
     /// <summary>A parallel runway's crossing reachable from the exit's bar, and the pull-up route to and across it.</summary>
-    /// <param name="NearHoldShort">The parallel runway's bar the pull-up holds short at.</param>
-    /// <param name="ParallelRunwayId">The parallel runway.</param>
+    /// <param name="NearHoldShort">The runway bar the pull-up stops at: the nearest one no pre-cleared crossing clears.</param>
+    /// <param name="ParallelRunwayId">The last runway the pull-up leads across.</param>
     /// <param name="HoldTaxiway">The taxiway the pull-up walks forward on.</param>
-    /// <param name="FullPath">The node path: pull-up (landing bar → near bar), then the crossing (near → far bar).</param>
+    /// <param name="FullPath">The node path: pull-up (landing bar → near bar), then the crossing (near → far bar), per runway.</param>
     /// <param name="Segments">The route segments along <paramref name="FullPath"/>.</param>
+    /// <param name="NearBars">The near bar of each runway the pull-up leads across, nearest first.</param>
     private sealed record ParallelCrossingPlan(
         GroundNode NearHoldShort,
         string ParallelRunwayId,
         string HoldTaxiway,
         List<GroundNode> FullPath,
-        List<TaxiRouteSegment> Segments
+        List<TaxiRouteSegment> Segments,
+        List<GroundNode> NearBars
     );
 
     /// <summary>
@@ -2807,21 +2806,65 @@ public sealed class RunwayExitPhase : Phase
             return null;
         }
 
-        bool holdShort = ExitHoldShortRunwayOf(ctx) is not null;
-        if ((FindCrossingFromExit(holdTaxiway, parallelOnly: !holdShort) is not { } xing) || !PullsUpTo(ctx, xing.ParallelRunwayId))
+        if (CrossingsToPullUpTo(ctx, holdTaxiway) is not { Count: > 0 } chain)
         {
             return null;
         }
 
-        var fullPath = new List<GroundNode>(xing.PullUpPath);
-        fullPath.AddRange(xing.CrossingPath.Skip(1));
+        List<GroundNode> fullPath = ChainPath(chain);
         if (BuildRouteSegments(fullPath, holdTaxiway) is not { } segments)
         {
             Log.ExitCouldNotBuildParallelCrossing(ctx.Aircraft.Callsign);
             return null;
         }
 
-        return new ParallelCrossingPlan(xing.NearHoldShort, xing.ParallelRunwayId, holdTaxiway, fullPath, segments);
+        List<GroundNode> nearBars = [.. chain.Select(static xing => xing.NearHoldShort)];
+        return new ParallelCrossingPlan(StopBar(ctx, nearBars), chain[^1].RunwayId, holdTaxiway, fullPath, segments, nearBars);
+    }
+
+    /// <summary>
+    /// The runways the pull-up leads across, nearest first, up to the one it ends at: with an <c>HS {runway}</c> the exit's taxiway
+    /// crosses, every runway up to that one (<see cref="FindCrossingsFromExit"/>); else the first parallel, when the scenario
+    /// setting or a pre-cleared crossing pulls up to it (<see cref="PullsUpTo"/>). Null when none applies.
+    /// </summary>
+    private List<AirportGroundLayout.RunwayCrossingWalk>? CrossingsToPullUpTo(PhaseContext ctx, string holdTaxiway)
+    {
+        if (ExitHoldShortRunwayOf(ctx) is { } held)
+        {
+            List<AirportGroundLayout.RunwayCrossingWalk> all = FindCrossingsFromExit(holdTaxiway);
+            int index = all.FindIndex(xing => HoldsShortOf(xing.RunwayId, held));
+            if (index >= 0)
+            {
+                return all.GetRange(0, index + 1);
+            }
+        }
+
+        if ((FindParallelCrossingFromExit(holdTaxiway) is not { } parallel) || !PullsUpTo(ctx, parallel.ParallelRunwayId))
+        {
+            return null;
+        }
+
+        return [new(parallel.NearHoldShort, parallel.FarHoldShort, parallel.ParallelRunwayId, parallel.PullUpPath, parallel.CrossingPath)];
+    }
+
+    /// <summary>The node path along <paramref name="chain"/>: from the exit's bar to and across each runway in turn.</summary>
+    private static List<GroundNode> ChainPath(List<AirportGroundLayout.RunwayCrossingWalk> chain)
+    {
+        var path = new List<GroundNode> { chain[0].PullUpPath[0] };
+        foreach (AirportGroundLayout.RunwayCrossingWalk xing in chain)
+        {
+            path.AddRange(xing.PullUpPath.Skip(1));
+            path.AddRange(xing.CrossingPath.Skip(1));
+        }
+
+        return path;
+    }
+
+    /// <summary>The first of <paramref name="nearBars"/> the pull-up stops at: the nearest one no pre-cleared crossing clears.</summary>
+    private static GroundNode StopBar(PhaseContext ctx, List<GroundNode> nearBars)
+    {
+        string? cleared = ctx.Aircraft.Phases?.PreClearedCrossing;
+        return nearBars.FirstOrDefault(bar => (cleared is null) || (bar.RunwayId is not { } runway) || !runway.Contains(cleared)) ?? nearBars[^1];
     }
 
     /// <summary>
@@ -2834,9 +2877,13 @@ public sealed class RunwayExitPhase : Phase
     /// The parallel runway the chosen exit leads across: the one its taxiway reaches with no taxiway between (the pull-up's), or the
     /// one whose bar a too-short crossover stops the nose at. Null before the exit is chosen or when it leads to none.
     /// </summary>
-    internal RunwayIdentifier? ParallelRunwayAhead()
+    /// <param name="holdShortRunway">
+    /// The runway an <c>HS {runway}</c> holds the exit short of (<see cref="ExitPreference.HoldShortRunway"/>): with one, the first
+    /// runway of any kind the taxiway leads across, so a held runway that is not a parallel can be pre-cleared too.
+    /// </param>
+    internal RunwayIdentifier? ParallelRunwayAhead(string? holdShortRunway)
     {
-        if ((HoldTaxiway is { } holdTaxiway) && (FindParallelCrossingFromExit(holdTaxiway) is { } xing))
+        if ((HoldTaxiway is { } holdTaxiway) && (FindCrossingFromExit(holdTaxiway, parallelOnly: holdShortRunway is null) is { } xing))
         {
             return RunwayIdentifier.Parse(xing.ParallelRunwayId);
         }
@@ -2845,11 +2892,11 @@ public sealed class RunwayExitPhase : Phase
     }
 
     /// <summary>
-    /// Moves a pre-cleared crossing (<see cref="PhaseList.PreClearedCrossing"/>) onto <paramref name="route"/>'s bar at
-    /// <paramref name="nearBar"/> when it names the runway the route leads to; when it names another, drops it with the instructor's
+    /// Moves a pre-cleared crossing (<see cref="PhaseList.PreClearedCrossing"/>) onto <paramref name="route"/>'s bar among
+    /// <paramref name="nearBars"/> of the runway it names; when the route leads across no such runway, drops it with the instructor's
     /// warning. Either way the phase list no longer holds it.
     /// </summary>
-    private void ApplyPreClearedCrossing(PhaseContext ctx, TaxiRoute route, GroundNode nearBar)
+    private void ApplyPreClearedCrossing(PhaseContext ctx, TaxiRoute route, IReadOnlyList<GroundNode> nearBars)
     {
         if (ctx.Aircraft.Phases is not { PreClearedCrossing: { } cleared } phases)
         {
@@ -2857,7 +2904,7 @@ public sealed class RunwayExitPhase : Phase
         }
 
         phases.PreClearedCrossing = null;
-        if ((nearBar.RunwayId is not { } runway) || !runway.Contains(cleared))
+        if (nearBars.FirstOrDefault(bar => (bar.RunwayId is { } runway) && runway.Contains(cleared)) is not { } nearBar)
         {
             DropPreClearedCrossing(ctx, cleared);
             return;
@@ -2946,6 +2993,15 @@ public sealed class RunwayExitPhase : Phase
     }
 
     /// <summary>
+    /// Every runway the exit's bar leads across along <paramref name="holdTaxiway"/>, nearest first
+    /// (<see cref="AirportGroundLayout.FindRunwayCrossings"/>); empty before the exit is chosen or when it crosses none.
+    /// </summary>
+    private List<AirportGroundLayout.RunwayCrossingWalk> FindCrossingsFromExit(string holdTaxiway) =>
+        (_holdShortNode is { } bar) && (_runwayId is { } runwayId) && (_exitPath is { Count: >= 2 } exitPath)
+            ? AirportGroundLayout.FindRunwayCrossings(bar, exitPath[^2], holdTaxiway, runwayId)
+            : [];
+
+    /// <summary>
     /// The taxiway the exit's route continues on from its hold-short bar: its own instruction name while its edges carry it,
     /// else the last edge's name (<see cref="ContinuationTaxiwayName"/>, a runway centreline for an exit onto a runway).
     /// </summary>
@@ -2957,7 +3013,10 @@ public sealed class RunwayExitPhase : Phase
         return (edge is null) || edge.MatchesTaxiway(exitTaxiway) ? exitTaxiway : ContinuationTaxiwayName(edge, exitTaxiway);
     }
 
-    /// <summary>The committed exit path for validating an <c>HS {runway}</c>: its bar, node path and taxiway instruction; null before one is committed.</summary>
+    /// <summary>
+    /// The committed exit path for validating an <c>HS {runway}</c>: its bar, node path and taxiway instruction; null before one is
+    /// committed.
+    /// </summary>
     internal (GroundNode Bar, List<GroundNode> Path, string Taxiway)? ExitPathForHoldShort =>
         (_holdShortNode is { } bar) && (_exitPath is { Count: >= 2 } path) && (_exitTaxiway is { } taxiway) ? (bar, path, taxiway) : null;
 
@@ -3027,6 +3086,9 @@ public sealed class RunwayExitPhase : Phase
         CategoryPerformance.TaxiSpeed(category)
         * (expediting ? CategoryPerformance.GroundExpediteMultiplier(CategoryPerformance.IsSuperOrHeavy(aircraftType, category)) : 1.0);
 
+    /// <summary>The refusal of a command this phase does not take, and of an <c>HS</c> of a taxiway or a spot.</summary>
+    internal const string CommandRefusal = "aircraft is rolling out / exiting the runway; only EL/ER/EXIT, runway HS, CROSS or a new TAXI apply";
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
         return cmd switch
@@ -3037,7 +3099,7 @@ public sealed class RunwayExitPhase : Phase
             CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.Taxi or CanonicalCommandType.TaxiAuto or CanonicalCommandType.ReRouteTaxi => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is rolling out / exiting the runway; only EL/ER/EXIT or a new TAXI apply"),
+            _ => CommandAcceptance.Rejected(CommandRefusal),
         };
     }
 

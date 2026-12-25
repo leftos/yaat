@@ -576,7 +576,8 @@ public sealed class LandingPhase : Phase
             phaseList.NoExitReachTestActive = false;
         }
 
-        _originalPreference = ctx.Aircraft.Phases?.RequestedExit;
+        // A preference that carries only an HS hold-short runway is no exit instruction.
+        _originalPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         _activePreference = _originalPreference;
         _exitResolutionEnabled = _originalPreference is not null;
 
@@ -1196,7 +1197,8 @@ public sealed class LandingPhase : Phase
     /// </summary>
     private void ApplyExitPreferenceChange(AircraftState aircraft)
     {
-        ExitPreference? currentPref = aircraft.Phases?.RequestedExit;
+        // A preference that carries only an HS hold-short runway is no exit instruction: the planned exit stands as resolved.
+        var currentPref = ExitPreference.AsExitInstruction(aircraft.Phases?.RequestedExit);
         if (currentPref != _originalPreference)
         {
             TakeNewExitInstruction(aircraft, currentPref);
@@ -1916,12 +1918,33 @@ public sealed class LandingPhase : Phase
         return (cappedSpeed, cappedRate);
     }
 
+    /// <summary>
+    /// The preference the hand-off commits for the runway exit: <paramref name="active"/>, carrying the hold-short runway an
+    /// <c>HS {runway}</c> set on <paramref name="standing"/> (<see cref="ExitPreference.HoldShortRunway"/>), so the exit still holds
+    /// there; a preference of the hold-short alone when no active one is left.
+    /// </summary>
+    private static ExitPreference? WithStandingHoldShort(ExitPreference? active, ExitPreference? standing)
+    {
+        if (standing?.HoldShortRunway is not { } held)
+        {
+            return active;
+        }
+
+        if (active is null)
+        {
+            return standing.NamesExit ? new ExitPreference { HoldShortRunway = held } : standing;
+        }
+
+        active.HoldShortRunway = held;
+        return active;
+    }
+
     private bool TickHandoff(PhaseContext ctx)
     {
         // Commit relaxed preference back to the aircraft so RunwayExitPhase sees it
         if (ctx.Aircraft.Phases is not null)
         {
-            ctx.Aircraft.Phases.RequestedExit = _activePreference;
+            ctx.Aircraft.Phases.RequestedExit = WithStandingHoldShort(_activePreference, ctx.Aircraft.Phases.RequestedExit);
 
             // Commit the resolved exit so RunwayExitPhase uses it directly
             // rather than re-searching from the handoff position. Re-searching
@@ -1974,7 +1997,7 @@ public sealed class LandingPhase : Phase
         // runs AFTER TickUnable in the state machine, so if we don't check here
         // we risk clobbering the user's command with `Phases.RequestedExit = null`
         // before TickRollout ever sees it.
-        ExitPreference? userPref = ctx.Aircraft.Phases?.RequestedExit;
+        var userPref = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         if (userPref != _originalPreference)
         {
             TakeNewExitInstruction(ctx.Aircraft, userPref);
@@ -3469,6 +3492,9 @@ public sealed class LandingPhase : Phase
     /// </summary>
     internal void ResetExitCandidate() => _candidateExit = null;
 
+    /// <summary>The refusal, after touchdown, of a command this phase does not take, and of an <c>HS</c> of a taxiway or a spot.</summary>
+    internal const string GroundCommandRefusal = "aircraft is rolling out after touchdown; only EL/ER/EXIT, runway HS, CROSS, TAXI or DEL apply";
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
         if (CurrentState is State.StabilizedApproach or State.Flare)
@@ -3500,7 +3526,7 @@ public sealed class LandingPhase : Phase
             CanonicalCommandType.GoAround => _canGoAround
                 ? CommandAcceptance.Allowed
                 : CommandAcceptance.Rejected("aircraft is below the go-around speed gate after touchdown; GA is no longer available"),
-            _ => CommandAcceptance.Rejected("aircraft is rolling out after touchdown; only EL/ER/EXIT, TAXI or DEL apply"),
+            _ => CommandAcceptance.Rejected(GroundCommandRefusal),
         };
     }
 }

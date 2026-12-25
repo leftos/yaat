@@ -35,7 +35,8 @@ public class ExitBareRunwayNumberTests(ITestOutputHelper output)
         CommandResult bareResult = bare.Engine.SendCommand("UAL1", "EXIT 4");
         CommandResult paddedResult = padded.Engine.SendCommand("UAL1", "EXIT 04");
         output.WriteLine(
-            $"EXIT 4: {bareResult.Success} '{bareResult.Message}' '{bareResult.PilotReadback?.Speech.Terminal}'; EXIT 04: {paddedResult.Success} '{paddedResult.Message}'"
+            $"EXIT 4: {bareResult.Success} '{bareResult.Message}' '{bareResult.PilotReadback?.Speech.Terminal}'; "
+                + $"EXIT 04: {paddedResult.Success} '{paddedResult.Message}'"
         );
         Assert.True(bareResult.Success, bareResult.Message);
         Assert.True(paddedResult.Success, paddedResult.Message);
@@ -51,7 +52,7 @@ public class ExitBareRunwayNumberTests(ITestOutputHelper output)
         );
         Assert.True(driftFt < 1.0, $"EXIT 4 turned off {driftFt:F1} ft from where EXIT 04 does");
         Assert.NotEqual(RunwayUseKind.OnSurface, KindOn(bare.Aircraft, Nav("MSP", "17"), Layout("MSP")));
-        Assert.True(OverlapsPavement(bare.Aircraft, Nav("MSP", "04"), Layout("MSP")), "EXIT 4 did not turn onto runway 4");
+        Assert.True(OverlapsPavement(bare.Aircraft, Nav("MSP", "04")), "EXIT 4 did not turn onto runway 4");
     }
 
     /// <summary>MSP 17 landing: "EXIT 22" rewrites to runway 22 and takes that runway off 17.</summary>
@@ -71,7 +72,7 @@ public class ExitBareRunwayNumberTests(ITestOutputHelper output)
         Assert.Contains("on runway 22", result.PilotReadback?.Speech.Terminal, StringComparison.Ordinal);
 
         TickToRest(spawned);
-        Assert.True(OverlapsPavement(spawned.Aircraft, Nav("MSP", "22"), Layout("MSP")), "EXIT 22 did not turn onto runway 22");
+        Assert.True(OverlapsPavement(spawned.Aircraft, Nav("MSP", "22")), "EXIT 22 did not turn onto runway 22");
         Assert.NotEqual(RunwayUseKind.OnSurface, KindOn(spawned.Aircraft, Nav("MSP", "17"), Layout("MSP")));
     }
 
@@ -161,7 +162,8 @@ public class ExitBareRunwayNumberTests(ITestOutputHelper output)
             if (spawned.Aircraft.Phases?.CurrentPhase is HoldingAfterExitPhase or HoldingShortPhase && (spawned.Aircraft.GroundSpeed < 0.5))
             {
                 output.WriteLine(
-                    $"rest t+{t}: phase={spawned.Aircraft.Phases?.CurrentPhase?.Name} pos=({spawned.Aircraft.Position.Lat:F6},{spawned.Aircraft.Position.Lon:F6})"
+                    $"rest t+{t}: phase={spawned.Aircraft.Phases?.CurrentPhase?.Name} "
+                        + $"pos=({spawned.Aircraft.Position.Lat:F6},{spawned.Aircraft.Position.Lon:F6})"
                 );
                 return spawned.Aircraft.Position;
             }
@@ -178,7 +180,7 @@ public class ExitBareRunwayNumberTests(ITestOutputHelper output)
     private static RunwayUseKind? KindOn(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout) =>
         RunwayOccupancy.Classify(aircraft, runway, layout)?.Kind;
 
-    private static bool OverlapsPavement(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout) =>
+    private static bool OverlapsPavement(AircraftState aircraft, RunwayInfo runway) =>
         RunwayOccupancy.AnyPartOverStrictPavement(
             AircraftBody.Of(aircraft.AircraftType),
             AircraftBody.AllParts,
