@@ -27,6 +27,18 @@ product benefit).
 Consequence: cross-repo feature — detector framework + bug_bundle tooling in yaat, host + runner +
 attach mode in yaat-server — planned and landed together per house rules.
 
+## Calibration run
+
+The Ground-only baseline of [08](08-detectors-and-findings.md) "False-positive management". From the yaat-server root, derive the scenario, then run one gate call per seed (42, 43, 44), replacing `N`:
+
+```
+python -I -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); del d['aircraftGenerators']; json.dump(d,open(sys.argv[2],'w',encoding='utf-8',newline='\n'),indent=2)" ../yaat/docs/atctrainer-scenario-examples/01H08FSWF5NCDXTQMQ3BWB0BND.json .tmp/scenarios/oak-s1-departures.json
+
+pwsh -NoProfile -File tools/gate.ps1 run --cd <yaat-server root> --log .tmp/soak-calib-N.log --timeout 900 --slot heavy -- dotnet run --project tools/Yaat.SoakRunner -c Release -- run --scenario .tmp/scenarios/oak-s1-departures.json --seed N --sim-hours 2 --positions GC --runway 30 --fail-on stuck --out .tmp/soak/calib-seedN
+```
+
+The gate carries `.tmp/scenarios` to the builder, and the outputs under `.tmp/soak/` come back on passing and failing runs. Exit 2 is not by itself a failed calibration: read the findings.
+
 ## HeadlessRoom
 
 `src/Yaat.Server/Simulation/Headless/HeadlessRoom.cs` — a production-grade sibling of

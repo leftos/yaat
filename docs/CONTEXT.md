@@ -1780,6 +1780,12 @@ A kind of scenario part the vNAS format has no place for, which YAAT keeps in th
 
 ## Soak testing
 
+**Baseline (soak)**:
+A run of a scenario with no known pathology, whose findings are each checked to measure the detectors' false-positive rate.
+
+**False-positive rate**:
+Detector findings that report no sim or AI defect, divided by all HardFailure and Progress findings.
+
 **Finding**:
 One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
 _Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
@@ -1789,6 +1795,9 @@ Aircraft on the ground each yielding to the next in a closed cycle, all stopped,
 
 **Orphaned flight**:
 An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route, so nothing is going to bring it anywhere.
+
+**Positive control**:
+A run or test with a known real pathology, which a detector must report to show it can fire.
 
 **Verdict**:
 A soak run's pass or fail: fail on a tick exception, a script line that threw, or a finding whose tier reaches `--fail-on`.

@@ -28,10 +28,10 @@ exactly as they do for humans.
 A single command line:
 
 ```
-Yaat.SoakRunner run --scenario oak_ground_easy.json --seed 42 --sim-hours 4 --positions GC,LC
+Yaat.SoakRunner run --scenario 01H08FSWF5NCDXTQMQ3BWB0BND.json --seed 42 --sim-hours 4 --positions GC,LC
 ```
 
-runs a seeded 4-sim-hour KOAK session headless at maximum speed — AI Ground taxiing departures and
+runs S1-OAK-2/3/4 (in `docs/atctrainer-scenario-examples/`) as a seeded 4-sim-hour KOAK session headless at maximum speed — AI Ground taxiing departures and
 answering arrivals, AI Local sequencing takeoffs and landings — and exits with a findings report. A
 stuck-taxi bug shows up as one `stuck-aircraft` finding with a duration, a repro one-liner, and a
 replayable recording whose timeline bookmark jumps straight to the moment it happened:

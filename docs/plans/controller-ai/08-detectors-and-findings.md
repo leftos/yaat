@@ -52,10 +52,10 @@ while it persists, and close it when it resolves. One condition = **one finding*
 |---|---|
 | `stuck-aircraft` | a movement-phase stall or an orphaned flight, per the detector's own anchors (`PositionHistory` caps at 10 entries, insufficient); one condition per aircraft and kind (see below) |
 | `gridlock` | a cycle of the ground yield graph, every member at `Ground.SpeedLimit` 0, held with the same member set for more than 120 s (see below) |
-| `handoff-limbo` | handoff pending to an AI-covered or virtual position for > (AutoAcceptDelay + 60 s) |
+| `handoff-limbo` | **Not built.** Handoff pending to an AI-covered or virtual position for > (AutoAcceptDelay + 60 s) |
 | `ai-rejection` | a `CommandRejected` anomaly from the AI ledger, deduplicated by (position, verb, reason template) with the callsigns as occurrences — the AI is phase-aware by design, so a rejection is an AI bug or a dispatcher bug, both wanted; `PushbackHeld`, `CoordinationTimeout` and `UnansweredPilotRequest` anomalies map one-to-one to open/close findings |
-| `queue-stall` | departure/hold-short queue not advancing while runway ops continue; generator corridor divergence (rearmost spawn distance in `GeneratorSpawnLog` growing without bound) |
-| `scenario-completion` | **the new completion signal**: zero non-shadow aircraft AND delayed/deferred spawn queues empty AND every generator inactive or past MaxTime, sustained 60 sim-s → episode "completed". A *finite* scenario not completing within k× its nominal duration (default k = 3) is a finding; generator soaks (maxTime null) simply run out the budget |
+| `queue-stall` | **Not built.** Departure/hold-short queue not advancing while runway ops continue; generator corridor divergence (rearmost spawn distance in `GeneratorSpawnLog` growing without bound) |
+| `scenario-completion` | **Not built.** The new completion signal: zero non-shadow aircraft AND delayed/deferred spawn queues empty AND every generator inactive or past MaxTime, sustained 60 sim-s → episode "completed". A *finite* scenario not completing within k× its nominal duration (default k = 3) is a finding; generator soaks (maxTime null) simply run out the budget |
 
 **`stuck-aircraft`, the stall.** An aircraft in a movement phase (`StuckAircraftRule.IsMovementPhase`) with no ordered stop (`StuckAircraftRule.IsOrderedStop`) moves less than 50 ft net for 180 s, or 600 s when it had an `AutoYieldTarget` at any point of the stall. The message is `<phase>: no net movement for <n>s`, with ` while yielding to <callsign>` when it is yielding as the finding opens.
 
@@ -70,9 +70,9 @@ while it persists, and close it when it resolves. One condition = **one finding*
 | Detector | Signal |
 |---|---|
 | `conflict-alert` / `eram-conflict` | the active pairs in the tick context; one condition per conflict id for as long as the pair stays in the set, VFR-VFR pairs tagged |
-| `runway-occupancy` | `RunwaySafetyAdvisor` command-time advisories (from collected warnings) + landing/takeoff roll over an occupied runway |
-| `solo-evaluator` | run `SoloTrainingEvaluator.Evaluate` per tick regardless of solo mode; map `SoloTrainingEvent` severity → Advisory findings — free 7110.65 grading of the AI's control |
-| `warning-stream` | drained free-text warnings pass through as telemetry; a configurable regex escalation list promotes known-bad patterns |
+| `runway-occupancy` | **Not built.** `RunwaySafetyAdvisor` command-time advisories (from collected warnings) + landing/takeoff roll over an occupied runway |
+| `solo-evaluator` | **Not built.** Run `SoloTrainingEvaluator.Evaluate` per tick regardless of solo mode; map `SoloTrainingEvent` severity → Advisory findings — free 7110.65 grading of the AI's control |
+| `warning-stream` | **Not built.** Drained free-text warnings pass through as telemetry; a configurable regex escalation list promotes known-bad patterns |
 
 Attribution of Tier-C findings (AI misjudgment vs sim bug) is not automatable; mitigation is the
 tiering itself plus the per-command **decision log** ([03](03-decision-framework.md)) the triage
@@ -98,7 +98,7 @@ Finding schema (versioned, `"v": 1`):
 ```json
 {
   "id": "ep03-000017", "detector": "stuck-aircraft", "tier": "Progress", "severity": "Warning",
-  "scenario": "oak_ground_easy.json", "generatorSpec": null, "seed": 12345,
+  "scenario": "01H08FSWF5NCDXTQMQ3BWB0BND.json", "generatorSpec": null, "seed": 12345,
   "simTimeFirst": 4812.0, "simTimeLast": 5190.0, "durationSeconds": 378,
   "aircraft": ["N152SP"], "message": "No taxi progress for 378s in TaxiingPhase at node B4",
   "subject": "N152SP", "occurrences": [],
@@ -121,11 +121,37 @@ on the way with `SnapshotTreeDiff` → assert the finding recurs with zero diver
 
 ## False-positive management
 
-The stuck-phase allowlist is the main source — learn from `TaxiBudgetEvaluator`'s "generous budgets,
-tighten don't hand-tune" doctrine. All thresholds live in one config type with per-scenario
-overrides; H3 includes an explicit false-positive burn-down pass over real scenarios. The
-`simlog-error` detector is Error-and-above only, with no Warning allowlist (Warning-level is
-chatty at some call sites).
+The stuck-phase allowlist is the main source — learn from `TaxiBudgetEvaluator`'s "generous budgets, tighten don't hand-tune" doctrine. Thresholds are constants of each detector (`GridlockDetector`, `StuckAircraftDetector` with `StuckAircraftRule`, `PhysicsSanityDetector`) and of `FindingAggregator`; there is no shared config type and no per-scenario override (both are intent, not built).
+
+H3 includes an explicit false-positive burn-down pass over real scenarios. The `simlog-error` detector is Error-and-above only, with no Warning allowlist (Warning-level is chatty at some call sites).
+
+### Calibration baseline (Ground only)
+
+**Scenario.** S1-OAK-2/3/4 (`docs/atctrainer-scenario-examples/01H08FSWF5NCDXTQMQ3BWB0BND.json`) with `aircraftGenerators` removed: parked departures only. Seeds 42, 43 and 44, 2 sim-hours each, `--positions GC --runway 30 --fail-on stuck`; the commands are in [07](07-soak-runner.md) "Calibration run".
+
+**Classification.** Each surviving HardFailure or Progress finding is checked in its recording and classed as a sim or AI defect (true, with an issue booked) or a detector false positive (false, fixed and the run repeated). The **false-positive rate** is false findings divided by all HardFailure and Progress findings, per detector and per seed, reported with the raw count per 2 sim-hours. **The bar is zero unexplained findings.**
+
+**Result**, the same for every seed:
+
+| Detector | Findings per seed | True | False | False-positive rate |
+|---|---|---|---|---|
+| `completion-accounting`, `physics-sanity`, `simlog-error`, `tick-exception` | 0 | 0 | 0 | none (no findings) |
+| `ai-rejection` | 2 | 2 | 0 | 0% |
+| `gridlock`, `stuck-aircraft` | 0 | 0 | 0 | none (no findings) |
+
+That is 2 findings per 2 sim-hours, none false and none unexplained (rate 0%), and no Advisory findings. Across the seeds: 6 findings, 6 true. The seeds differ only by a few seconds of jitter (parked spawns, no generators), so they are close to one sample of this load. Every run exits 2 on the two Progress findings.
+
+**The two findings.** Both are `PushbackHeld` (SWA2436 and SWA969) and are true findings of an AI defect: AI Ground serves pushback requests in no order, so an early asker is starved (YAAT-4204). `ai-rejection` keeps `PushbackHeld` as Progress.
+
+The AI anomaly ledger also opened 29 `StuckAircraft` anomalies per seed for the departure queue that never drains with no Local staffed. `stuck-aircraft` raised no finding on them: the departure-queue exemption held on a 30-departure queue.
+
+**Determinism.** Seed 42 run twice gave identical findings, compared on detector, subject, aircraft and `simTimeFirst`.
+
+**Positive control.** Seed 42 with the generators left in raised 14 `stuck-aircraft` findings and no `gridlock` finding. Arrivals are trapped behind the departure queue on W, which never drains with no Local staffed: a chain, not a cycle, so `gridlock` correctly stays silent. The stalls are real, so they count as the positive control for `stuck-aircraft`. The head-on lock of opposing flows the control was meant to reproduce did not appear.
+
+`gridlock` has no positive control on real KOAK data: it is proven by `GridlockDetectorTests` only. A two-aircraft KOAK head-on forms no standoff, because the right-of-way aircraft drives through the other (YAAT-4198).
+
+**Pending:** recalibration with AI Local (CA2). This baseline covers Ground only.
 
 ## File map (yaat half)
 
