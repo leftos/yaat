@@ -9,6 +9,10 @@
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
+    - [ ] YAAT-4207 YAAT-4204 C: PushbackHeld opens on wait age, not on the third STAND BY · ships when ready
+    - [ ] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
+  - [ ] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
+  - [ ] YAAT-4209 Server recording export carries the controller-AI config and initial ATC positions · ships when ready
 
 ## YAATEdit in YAAT
 
@@ -982,7 +986,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (49/86 done)
+### 1 Defects (50/86 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -1018,8 +1022,7 @@
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 - [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
-- [ ] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point · release vNext
-- [ ] YAAT-4203 Refresh the textual ODPs to cycle 2613 · release vNext
+- [/] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point · release vNext
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1345,7 +1348,7 @@
   - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
-    - [ ] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
+    - [/] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
     - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
