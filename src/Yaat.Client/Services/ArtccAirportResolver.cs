@@ -12,6 +12,11 @@ namespace Yaat.Client.Services;
 /// /api/artccs endpoint does not support HEAD or Last-Modified.)
 /// Provides airport ID extraction and tower cab video map ID lookup.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class ArtccAirportResolver
 {
     private const string DataApiBase = "https://data-api.vnas.vatsim.net/api/artccs";

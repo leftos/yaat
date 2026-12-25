@@ -521,7 +521,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         var sources = new ArtccTabSources(
             () => false,
             NoHub,
-            (_, _, _) => Task.FromException<DownloadReport>(new NullReferenceException("a summary was null"))
+            (_, _, _) => Task.FromException<DownloadReport>(new FormatException("a summary was null"))
         );
         LoadScenarioWindow window = WindowOver(prefs, sources);
         try

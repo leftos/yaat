@@ -1307,7 +1307,9 @@ public partial class MainViewModel
 
     private async Task GiveControlAsync(string callsign, string targetInitials, ICommandTextSink sink)
     {
-        AssignableMemberDto? member = AssignableMembers.FirstOrDefault(m => m.Initials == targetInitials.ToUpperInvariant());
+        AssignableMemberDto? member = AssignableMembers.FirstOrDefault(m =>
+            string.Equals(m.Initials, targetInitials, StringComparison.OrdinalIgnoreCase)
+        );
         if (member is null)
         {
             sink.ReportError($"No room member with initials '{targetInitials}'");

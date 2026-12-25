@@ -2246,7 +2246,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
                 .Aircraft.Ground.Layout!.Nodes.Values.Where(n =>
                     (n.Type == GroundNodeType.Parking)
                     && (n.Name is { } name)
-                    && (FlightPlanParking.Parse($"/V/ PARKING {name}, 28R")?.Stand == name.ToUpperInvariant())
+                    && string.Equals(FlightPlanParking.Parse($"/V/ PARKING {name}, 28R")?.Stand, name, StringComparison.OrdinalIgnoreCase)
                 )
                 .MinBy(n => GeoMath.SignedCrossTrackDistanceNm(n.Position, threshold, runway.TrueHeading))
             ?? throw new Xunit.Sdk.XunitException("no OAK stand a parking remark can name");

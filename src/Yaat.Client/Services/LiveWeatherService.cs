@@ -12,6 +12,11 @@ namespace Yaat.Client.Services;
 /// Fetches live METARs and Winds Aloft from aviationweather.gov and assembles
 /// a <see cref="WeatherProfile"/> compatible with the existing weather pipeline.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class LiveWeatherService
 {
     private const string AwcBase = "https://aviationweather.gov/api/data";

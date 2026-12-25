@@ -32,7 +32,7 @@ using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Views;
 
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger("MainWindow");
 
@@ -4162,33 +4162,9 @@ public partial class MainWindow : Window
             AppLifetime.MarkShuttingDown();
         }
 
-        if (_isMainWindowClosing && _globalKeyHook is { } hook)
+        if (_isMainWindowClosing)
         {
-            Log.MainWindowClosingDisposingGlobalKeyHook();
-            hook.KeyDown -= OnGlobalKeyDown;
-            hook.KeyUp -= OnGlobalKeyUp;
-            hook.Dispose();
-            _globalKeyHook = null;
-            Log.MainWindowClosingGlobalKeyHookDisposed();
-        }
-
-        if (_isMainWindowClosing && _richPresence is { } richPresence)
-        {
-            // Bounded internally the same way the key hook's teardown is: closing the IPC connection
-            // must not be able to hold up shutdown on the UI thread.
-            richPresence.Dispose();
-            _richPresence = null;
-            if (DataContext is MainViewModel presenceVm)
-            {
-                presenceVm.RichPresence = null;
-            }
-        }
-
-        if (_isMainWindowClosing && _autoConnectCts is { } cts)
-        {
-            cts.Cancel();
-            cts.Dispose();
-            _autoConnectCts = null;
+            Dispose();
         }
 
         if (_isMainWindowClosing && !_sttDownloadsDisposed && DataContext is MainViewModel downloadsVm)
@@ -4205,6 +4181,42 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    /// <summary>
+    /// Disposes the global key hook, the Discord presence and the auto-connect cancellation; <see cref="OnClosing"/> calls it
+    /// once the main window is really closing. Each part is nulled as it goes, so a second call does nothing.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_globalKeyHook is { } hook)
+        {
+            Log.MainWindowClosingDisposingGlobalKeyHook();
+            hook.KeyDown -= OnGlobalKeyDown;
+            hook.KeyUp -= OnGlobalKeyUp;
+            hook.Dispose();
+            _globalKeyHook = null;
+            Log.MainWindowClosingGlobalKeyHookDisposed();
+        }
+
+        if (_richPresence is { } richPresence)
+        {
+            // Bounded internally the same way the key hook's teardown is: closing the IPC connection
+            // must not be able to hold up shutdown on the UI thread.
+            richPresence.Dispose();
+            _richPresence = null;
+            if (DataContext is MainViewModel presenceVm)
+            {
+                presenceVm.RichPresence = null;
+            }
+        }
+
+        if (_autoConnectCts is { } cts)
+        {
+            cts.Cancel();
+            cts.Dispose();
+            _autoConnectCts = null;
+        }
     }
 
     /// <summary>

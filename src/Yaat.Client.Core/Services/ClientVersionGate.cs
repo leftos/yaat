@@ -27,6 +27,11 @@ public record ClientVersionVerdict(bool IsBlocked, bool IsUpdateRecommended, str
 /// own, whereas a false block leaves the user with no way forward.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class ClientVersionGate
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };

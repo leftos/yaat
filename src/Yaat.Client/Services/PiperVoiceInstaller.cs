@@ -13,6 +13,11 @@ namespace Yaat.Client.Services;
 /// The archive is kept outside the app install directory so Velopack upgrades do not remove it.
 /// Observable state mirrors the LM-Kit model and CUDA installer flows in Settings.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A download may outlive the window that started it; disposing the lock on close would break a running install."
+)]
 public sealed partial class PiperVoiceInstaller : ObservableObject
 {
     private static readonly ILogger Log = AppLog.CreateLogger<PiperVoiceInstaller>();

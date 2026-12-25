@@ -28,6 +28,11 @@ internal static partial class BrowserSessionInterop
     internal static partial Task<int> RefreshSessionAsync();
 }
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives as long as the browser tab."
+)]
 public partial class MainView : UserControl
 {
     private static readonly ILogger Log = SimLog.CreateLogger("Yaat.VStrips.Web.MainView");

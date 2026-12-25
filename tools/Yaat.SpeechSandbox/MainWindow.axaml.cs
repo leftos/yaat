@@ -38,6 +38,11 @@ internal static class SandboxClipPath
 /// the user pastes in. This keeps iteration fast and isolates prompt/rule changes from acoustic
 /// model variability.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A dev tool window that lives for the process; its engines may still be prewarming or transcribing at close."
+)]
 public partial class MainWindow : Window
 {
     private readonly UserPreferences _preferences;

@@ -12,6 +12,11 @@ namespace Yaat.Client.Services;
 /// re-checked (via the disk HEAD/Last-Modified freshness logic) instead of being pinned for the
 /// client process lifetime.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class VideoMapService
 {
     private const string DataApiBase = "https://data-api.vnas.vatsim.net/Files/VideoMaps";

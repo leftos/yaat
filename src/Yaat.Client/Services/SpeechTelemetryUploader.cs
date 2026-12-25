@@ -18,6 +18,11 @@ namespace Yaat.Client.Services;
 /// 5xx, transport error) stops the pass and leaves the remaining samples pending for the next
 /// attempt.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class SpeechTelemetryUploader(HttpClient http, SpeechSampleStore store, UserPreferences preferences)
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SpeechTelemetryUploader>();

@@ -32,6 +32,11 @@ public sealed record GfsGridFetchResult(byte[]? Grib2, DateTime? CycleUtc, int? 
 /// </summary>
 /// <param name="handler">The HTTP handler NOMADS is reached through (<see cref="HttpClientHandler"/> in production).</param>
 /// <param name="requestTimeout">The bound on each GET and its body read (<see cref="DefaultRequestTimeout"/> in production).</param>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestTimeout)
 {
     /// <summary>The production bound on each NOMADS GET and its body read.</summary>

@@ -22,7 +22,7 @@ namespace Yaat.Client.Views.Authoring;
 /// is still chosen, its status line naming the reason. When nothing free fits, nothing is selected and the status line
 /// says the parking is unchanged.</para>
 /// </summary>
-public partial class ParkingPickerWindow : Window
+public sealed partial class ParkingPickerWindow : Window, IDisposable
 {
     /// <summary>The key the window's position and size are kept under.</summary>
     public const string GeometryKey = "ParkingPicker";
@@ -40,6 +40,7 @@ public partial class ParkingPickerWindow : Window
     private readonly Func<string, CancellationToken, Task<AirportGroundLayout?>> _loadLayout;
     private readonly GateAssignContext? _ranking;
     private readonly CancellationTokenSource _closing = new();
+    private bool _disposed;
     private readonly WindowGeometryHelper _geometry;
     private AirportGroundLayout? _layout;
     private IReadOnlyList<GateCandidate> _ranked = [];
@@ -319,8 +320,16 @@ public partial class ParkingPickerWindow : Window
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    private void OnClosed(object? sender, EventArgs e) => Dispose();
+
+    /// <summary>Cancels the load, unhooks the controls and disposes the map; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _closing.Cancel();
         _closing.Dispose();
         MapCanvas.SelectionChanged -= OnStandSelected;

@@ -170,7 +170,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     /// <summary>Gets a value indicating whether the name, colour or points differ from the route as loaded, saved or started new.</summary>
     internal bool IsDirty =>
         (Name.Trim() != _baselineName)
-        || (Color.Trim().ToUpperInvariant() != _baselineColor)
+        || !string.Equals(Color.Trim(), _baselineColor, StringComparison.OrdinalIgnoreCase)
         || !_points.Select(p => p.Point).SequenceEqual(_baselinePoints);
 
     /// <summary>Gets the library's routes: the composer's ARTCC only unless <see cref="ShowAllArtccs"/> is on.</summary>

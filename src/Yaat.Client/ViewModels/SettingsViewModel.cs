@@ -195,7 +195,7 @@ public sealed partial class KeybindRow : ObservableObject
     }
 }
 
-public partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SettingsViewModel>();
 
@@ -2847,6 +2847,17 @@ public partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void UninstallPiperVoicePack() => PiperVoice.Uninstall();
+
+    /// <summary>
+    /// Releases the STT downloads and disposes the install cancellation sources without cancelling them: an install the
+    /// window started keeps running after it closes. Harmless when called again.
+    /// </summary>
+    public void Dispose()
+    {
+        ReleaseSttDownloads();
+        _cudaInstallCts?.Dispose();
+        _piperVoiceInstallCts?.Dispose();
+    }
 
     /// <summary>
     /// Opens the on-disk speech-samples directory in the OS file explorer. The folder may not

@@ -192,13 +192,14 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
     /// starts before the kill, so a kill that blocks is bounded too. Neither is disposed while a kill runs: when the row
     /// ends first, the kill disposes them as it returns.
     /// </summary>
-    private sealed class RowKiller(ISttBenchChildProcess child, TimeProvider timeProvider)
+    private sealed class RowKiller(ISttBenchChildProcess child, TimeProvider timeProvider) : IDisposable
     {
         private readonly Lock _gate = new();
         private readonly CancellationTokenSource _killWait = new(Timeout.InfiniteTimeSpan, timeProvider);
         private bool _fired;
         private bool _killing;
         private bool _released;
+        private bool _disposed;
 
         public ISttBenchChildProcess Child => child;
 
@@ -225,7 +226,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
             }
             if (dispose)
             {
-                DisposeAll();
+                Dispose();
             }
         }
 
@@ -240,11 +241,17 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
                     return;
                 }
             }
-            DisposeAll();
+            Dispose();
         }
 
-        private void DisposeAll()
+        /// <summary>Disposes the kill wait and the child; called once the row is over and no kill runs.</summary>
+        public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
             _killWait.Dispose();
             child.Dispose();
         }

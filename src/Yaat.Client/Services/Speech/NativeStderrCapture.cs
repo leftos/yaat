@@ -200,14 +200,14 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         IntPtr original = GetStdHandle(StdErrorHandle);
         if (!CreatePipe(out SafeFileHandle read, out IntPtr write, IntPtr.Zero, 0))
         {
-            throw new ExternalException("CreatePipe failed for native stderr", Marshal.GetLastPInvokeError());
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError(), "CreatePipe failed for native stderr");
         }
         if (!SetStdHandle(StdErrorHandle, write))
         {
             int error = Marshal.GetLastPInvokeError();
             read.Dispose();
             CloseHandle(write);
-            throw new ExternalException("SetStdHandle(STD_ERROR_HANDLE) failed for native stderr", error);
+            throw new System.ComponentModel.Win32Exception(error, "SetStdHandle(STD_ERROR_HANDLE) failed for native stderr");
         }
         // A WinExe started from Explorer has no standard error to copy back to.
         bool hasOriginal = (original != IntPtr.Zero) && (original != new IntPtr(-1));
@@ -232,7 +232,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
             {
                 int error = Marshal.GetLastPInvokeError();
                 CloseAll(fds[0], fds[1], original);
-                throw new ExternalException("dup2() onto fd 2 failed for native stderr", error);
+                throw new System.ComponentModel.Win32Exception(error, "dup2() onto fd 2 failed for native stderr");
             }
             CloseFd(fds[1]);
         }
@@ -248,7 +248,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         {
             int error = Marshal.GetLastPInvokeError();
             CloseAll(original);
-            throw new ExternalException("pipe() failed for native stderr", error);
+            throw new System.ComponentModel.Win32Exception(error, "pipe() failed for native stderr");
         }
         if (fds[0] == StdErrorFd)
         {
@@ -267,7 +267,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         }
         int error = Marshal.GetLastPInvokeError();
         CloseAll([fd, .. closeOnFailure]);
-        throw new ExternalException($"fcntl(F_SETFD, FD_CLOEXEC) failed on fd {fd} for native stderr", error);
+        throw new System.ComponentModel.Win32Exception(error, $"fcntl(F_SETFD, FD_CLOEXEC) failed on fd {fd} for native stderr");
     }
 
     private static void CloseAll(params int[] fds)

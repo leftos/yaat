@@ -26,7 +26,7 @@ public sealed record ScenarioLoadResult(string? FilePath, string? ApiScenarioId,
     public IReadOnlyList<LayoutOverrideFile> LayoutOverrides { get; init; } = [];
 }
 
-public partial class LoadScenarioWindow : Window
+public sealed partial class LoadScenarioWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<LoadScenarioWindow>();
 
@@ -42,6 +42,7 @@ public partial class LoadScenarioWindow : Window
     private readonly ListBox _artccScenarioList;
     private readonly Button _downloadButton;
     private readonly CancellationTokenSource _closing = new();
+    private bool _disposed;
     private List<ArtccScenarioItem> _allArtccItems = [];
 
     // True when the ARTCC tab lists the downloaded mirror (no connection, or the hub call failed).
@@ -152,8 +153,7 @@ public partial class LoadScenarioWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
-            _closing.Cancel();
-            _closing.Dispose();
+            Dispose();
         };
 
         RebuildRecentList();
@@ -180,6 +180,18 @@ public partial class LoadScenarioWindow : Window
         {
             ScanFolder(lastFolder);
         }
+    }
+
+    /// <summary>Cancels the window's loads; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        _closing.Cancel();
+        _closing.Dispose();
     }
 
     private async Task LoadArtccScenariosAsync()

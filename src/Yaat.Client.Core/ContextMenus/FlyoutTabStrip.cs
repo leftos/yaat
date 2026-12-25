@@ -118,7 +118,7 @@ public sealed class FlyoutTabStrip : Border
     {
         foreach (TabView old in _tabs)
         {
-            old.StopSpinning();
+            old.Dispose();
         }
 
         _tabs.Clear();
@@ -226,7 +226,7 @@ public sealed class FlyoutTabStrip : Border
     }
 
     /// <summary>One tab's controls: the label, the spinner and the <c>none</c> note in a rounded box.</summary>
-    private sealed class TabView
+    private sealed class TabView : IDisposable
     {
         private readonly Control _spinner;
         private readonly TextBlock _none;
@@ -299,6 +299,9 @@ public sealed class FlyoutTabStrip : Border
             _spinning?.Dispose();
             _spinning = null;
         }
+
+        /// <summary>Stops the spinner; the tab has left the strip.</summary>
+        public void Dispose() => StopSpinning();
 
         /// <summary>Whether this tab's spinner animation is running.</summary>
         public bool IsSpinning => _spinning is not null;

@@ -102,11 +102,12 @@ public sealed class PilotVoiceService : IAsyncDisposable
             await _worker.ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
+        (_synthesizer as IDisposable)?.Dispose();
         _cts.Dispose();
     }
 }
 
-internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preferences) : IPilotVoiceSynthesizer
+internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preferences) : IPilotVoiceSynthesizer, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SherpaOnnxPilotVoiceSynthesizer>();
 
@@ -115,6 +116,8 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
 
     /// <summary>Written once by a load, read by speaks and warms on other threads; publishing one object keeps its two parts together.</summary>
     private volatile LoadedVoice? _voice;
+
+    private bool _disposed;
 
     public bool IsAvailable => TryFindVoiceDir() is not null && PortAudioFloatPlayer.HasDefaultOutputDevice();
 
@@ -255,6 +258,19 @@ internal sealed class SherpaOnnxPilotVoiceSynthesizer(UserPreferences preference
     }
 
     private static string? TryFindVoiceDir() => PilotVoicePack.FindInstalledDirectory();
+
+    /// <summary>Frees the loaded voice and the load lock; called by the service once its speak loop has drained.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        _voice?.Tts.Dispose();
+        _voice = null;
+        _loadLock.Dispose();
+    }
 
     private sealed record LoadedVoice(OfflineTts Tts, string EspeakDataDir);
 }

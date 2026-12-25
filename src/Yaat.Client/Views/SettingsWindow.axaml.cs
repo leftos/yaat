@@ -14,7 +14,7 @@ using Yaat.Client.Views.Settings;
 
 namespace Yaat.Client.Views;
 
-public partial class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SettingsWindow>();
 
@@ -250,13 +250,19 @@ public partial class SettingsWindow : Window
         try
         {
             UnblockOtherWindows();
-            _importTarget.Dispose();
-            ViewModel.ReleaseSttDownloads();
+            Dispose();
         }
         finally
         {
             base.OnClosed(e);
         }
+    }
+
+    /// <summary>Drops the staged import and releases the view model; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
+    {
+        _importTarget.Dispose();
+        ViewModel.Dispose();
     }
 
     // Settings is modal over every YAAT window, pop-outs included: each window open now gets no pointer or key input while

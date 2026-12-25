@@ -46,6 +46,11 @@ public sealed record SherpaCudaDownload(string Name, IReadOnlyList<string> Urls,
 /// <c>&lt;installRoot&gt;.lock</c> beside the root (<see cref="TryLockRoot"/>). On Windows neither replaces nor removes a set
 /// whose libraries a process has loaded.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A download may outlive the window that started it; disposing the lock on close would break a running install."
+)]
 public sealed partial class SherpaCudaInstaller : ObservableObject
 {
     /// <summary>How long one read of a download body may wait for bytes before that URL counts as failed.</summary>

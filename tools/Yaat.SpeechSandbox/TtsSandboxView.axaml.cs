@@ -27,7 +27,7 @@ namespace Yaat.SpeechSandbox;
 /// TTS model runs on CPU; sherpa-onnx + Piper LibriTTS-R medium gives ~150-200 ms warm
 /// synth latency for ATC-length utterances on commodity hardware.
 /// </summary>
-public partial class TtsSandboxView : UserControl
+public sealed partial class TtsSandboxView : UserControl, IDisposable
 {
     private readonly StringBuilder _log = new();
     private OfflineTts? _tts;
@@ -590,6 +590,16 @@ public partial class TtsSandboxView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Dispose();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// Stops playback and frees the voice and PortAudio; called when the view leaves the visual tree. The voice is
+    /// dropped, so a re-attached view needs Load again. Harmless when called again.
+    /// </summary>
+    public void Dispose()
+    {
         StopActiveStream();
         try
         {
@@ -598,7 +608,9 @@ public partial class TtsSandboxView : UserControl
         catch
         { /* shutdown best-effort */
         }
+        _activeStream = null;
         _tts?.Dispose();
+        _tts = null;
         if (_portAudioInitialized)
         {
             try
@@ -610,7 +622,6 @@ public partial class TtsSandboxView : UserControl
             }
             _portAudioInitialized = false;
         }
-        base.OnDetachedFromVisualTree(e);
     }
 
     private void SetStatus(string s) => this.FindControl<TextBlock>("TtsStatusText")!.Text = s;

@@ -45,6 +45,11 @@ public sealed record SttModelDownload(string Id, IReadOnlyList<SttModelFile> Fil
 /// <param name="installRoot">The folder models are installed under; production passes <see cref="InstallRootDefault"/>.</param>
 /// <param name="model">The model this installer manages, usually from <see cref="ReadModel"/>.</param>
 /// <param name="timeProvider">The clock the body idle timeout runs on; production passes <see cref="TimeProvider.System"/>.</param>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A download may outlive the window that started it; disposing the lock on close would break a running install."
+)]
 public sealed partial class SttModelInstaller(HttpClient http, string installRoot, SttModelDownload model, TimeProvider timeProvider)
     : ObservableObject
 {

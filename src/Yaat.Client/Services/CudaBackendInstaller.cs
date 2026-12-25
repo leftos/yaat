@@ -41,6 +41,11 @@ namespace Yaat.Client.Services;
 /// has been written — a crashed download leaves only the .partial tree, which gets cleaned up
 /// at the start of the next install attempt.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A download may outlive the window that started it; disposing the lock on close would break a running install."
+)]
 public sealed partial class CudaBackendInstaller : ObservableObject
 {
     private static readonly ILogger Log = AppLog.CreateLogger<CudaBackendInstaller>();

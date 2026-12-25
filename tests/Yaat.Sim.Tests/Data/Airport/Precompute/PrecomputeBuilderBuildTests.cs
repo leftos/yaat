@@ -28,7 +28,9 @@ public class PrecomputeBuilderBuildTests
 
             PrecomputeEntry built = PrecomputeEntryBuild.Build(store, "OAK", OakGeoJson.Value, Context(PushTargetPlannerTests.Sequential), Gate26);
 
+#pragma warning disable CA5351 // MD5 is the precompute cache key format, not a security boundary.
             string md5 = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(OakGeoJson.Value))).ToLowerInvariant();
+#pragma warning restore CA5351
             var current = PrecomputeKey.Current(
                 md5,
                 NavDataSerial,

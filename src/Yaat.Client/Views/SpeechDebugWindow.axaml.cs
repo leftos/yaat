@@ -18,13 +18,14 @@ namespace Yaat.Client.Views;
 /// header pill makes the current state visible at a glance, and a Settings shortcut deep-links
 /// to the right tab without forcing the user to navigate manually.
 /// </summary>
-public partial class SpeechDebugWindow : Window
+public sealed partial class SpeechDebugWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SpeechDebugWindow>();
 
     private readonly SpeechDebugViewModel? _viewModel;
     private WaveOutEvent? _waveOut;
     private WaveFileReader? _waveReader;
+    private bool _disposed;
 
     public SpeechDebugWindow()
     {
@@ -40,11 +41,19 @@ public partial class SpeechDebugWindow : Window
 
         new WindowGeometryHelper(this, preferences, "SpeechDebug", 1120, 720).Restore();
 
-        Closed += (_, _) =>
+        Closed += (_, _) => Dispose();
+    }
+
+    /// <summary>Stops playback and disposes the view model; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
         {
-            DisposePlayback();
-            _viewModel?.Dispose();
-        };
+            return;
+        }
+        _disposed = true;
+        DisposePlayback();
+        _viewModel?.Dispose();
     }
 
     private void WireCommonButtons()
