@@ -127,10 +127,7 @@ public sealed class SynthAudioCache(string root)
         }
         catch (IOException)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Synth-audio cache entry {Path} already exists; keeping the stored samples", path);
-            }
+            Log.SynthAudioCacheEntryAlreadyExists(path);
             return ReadExistingOrFallBack(path, samples);
         }
         finally
@@ -152,7 +149,7 @@ public sealed class SynthAudioCache(string root)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Failed to delete unreadable synth-audio cache entry {Path}", path);
+            Log.FailedToDeleteUnreadableSynthAudio(ex, path);
         }
     }
 
@@ -168,10 +165,7 @@ public sealed class SynthAudioCache(string root)
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxRenameAttempts) && !File.Exists(path))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Writing synth-audio cache entry {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                }
+                Log.WritingSynthAudioCacheEntryFailed(ex, path, attempt);
                 Thread.Sleep(RenameRetryStepMs * attempt);
             }
         }
@@ -208,13 +202,13 @@ public sealed class SynthAudioCache(string root)
     {
         if (ex is InvalidDataException or EndOfStreamException)
         {
-            Log.LogWarning(ex, "Synth-audio cache entry {Path} is not a readable WAV; deleting it and {Consequence}", path, corruptConsequence);
+            Log.SynthAudioCacheEntryIsNot(ex, path, corruptConsequence);
             Console.Error.WriteLine($"WARN: {path} is not a readable synth-audio cache entry; deleting it and {corruptConsequence}");
             TryDelete(path);
             return;
         }
 
-        Log.LogWarning(ex, "Synth-audio cache entry {Path} could not be read; {Consequence}", path, ioConsequence);
+        Log.SynthAudioCacheEntryCouldNot(ex, path, ioConsequence);
         Console.Error.WriteLine($"WARN: {path} could not be read; {ioConsequence}");
     }
 
@@ -311,4 +305,22 @@ public sealed class SynthAudioCache(string root)
             throw new InvalidDataException($"Synth-audio cache entry is missing its {expected} chunk: {path}");
         }
     }
+}
+
+internal static partial class SynthAudioCacheLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Synth-audio cache entry {Path} already exists; keeping the stored samples")]
+    internal static partial void SynthAudioCacheEntryAlreadyExists(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete unreadable synth-audio cache entry {Path}")]
+    internal static partial void FailedToDeleteUnreadableSynthAudio(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Writing synth-audio cache entry {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void WritingSynthAudioCacheEntryFailed(this ILogger logger, Exception ex, string path, int attempt);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Synth-audio cache entry {Path} is not a readable WAV; deleting it and {Consequence}")]
+    internal static partial void SynthAudioCacheEntryIsNot(this ILogger logger, Exception ex, string path, string consequence);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Synth-audio cache entry {Path} could not be read; {Consequence}")]
+    internal static partial void SynthAudioCacheEntryCouldNot(this ILogger logger, Exception ex, string path, string consequence);
 }

@@ -123,7 +123,6 @@ dotnet_diagnostic.CA1816.severity = suggestion
 dotnet_diagnostic.CA1836.severity = suggestion
 dotnet_diagnostic.CA1844.severity = suggestion
 dotnet_diagnostic.CA1847.severity = suggestion
-dotnet_diagnostic.CA1848.severity = suggestion
 dotnet_diagnostic.CA1852.severity = suggestion
 dotnet_diagnostic.CA1854.severity = suggestion
 dotnet_diagnostic.CA1862.severity = suggestion
@@ -145,80 +144,11 @@ dotnet_diagnostic.CA1310.severity = warning
 dotnet_diagnostic.CA1507.severity = warning
 dotnet_diagnostic.CA1822.severity = warning
 dotnet_diagnostic.CA1826.severity = warning
+dotnet_diagnostic.CA1848.severity = warning
 dotnet_diagnostic.CA1859.severity = warning
 dotnet_diagnostic.CA1861.severity = warning
 dotnet_diagnostic.SYSLIB1045.severity = warning
 dotnet_diagnostic.SYSLIB1054.severity = warning
-
-# CA1848 (LoggerMessage) locked at warning per folder as its YAAT-2344 part converts it.
-[src/Yaat.Sim/*.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Asdex/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Weather/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Situation/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/LiveTraffic/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/ControllerAi/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Scenarios/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Phases/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Data/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Commands/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Pilot/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Simulation/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Authoring/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Sim/Speech/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/ViewModels/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/Services/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/*.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/Views/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/Automation/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client.Core/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client.Strips/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client.Tdls/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
-
-[src/Yaat.Client/Models/**.cs]
-dotnet_diagnostic.CA1848.severity = warning
 
 # Test method names use underscores (Method_Condition_Result).
 [tests/**.cs]

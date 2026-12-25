@@ -171,7 +171,7 @@ public partial class MainView : UserControl
         catch (Exception ex)
         {
             // A missing/renamed JS hook must never take the strips UI down with it.
-            Log.LogWarning(ex, "Setting document.title failed");
+            Log.SettingDocumentTitleFailed(ex);
         }
     }
 
@@ -188,7 +188,7 @@ public partial class MainView : UserControl
         catch (Exception ex)
         {
             // Storage disabled (private mode, quota) must never take the strips UI down.
-            Log.LogWarning(ex, "Reading the saved zoom failed");
+            Log.ReadingTheSavedZoomFailed(ex);
         }
     }
 
@@ -204,7 +204,7 @@ public partial class MainView : UserControl
             if (!s_zoomSaveFailureLogged)
             {
                 s_zoomSaveFailureLogged = true;
-                Log.LogWarning(ex, "Saving the zoom failed");
+                Log.SavingTheZoomFailed(ex);
             }
         }
     }
@@ -218,7 +218,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Reading the saved bay failed");
+            Log.ReadingTheSavedBayFailed(ex);
             return null;
         }
     }
@@ -240,7 +240,7 @@ public partial class MainView : UserControl
             if (!s_baySaveFailureLogged)
             {
                 s_baySaveFailureLogged = true;
-                Log.LogWarning(ex, "Saving the selected bay failed");
+                Log.SavingTheSelectedBayFailed(ex);
             }
         }
     }
@@ -344,17 +344,12 @@ public partial class MainView : UserControl
         }
         else if (result == SessionRefresh.Refused)
         {
-            Log.LogWarning("Session refresh ({Reason}) was refused (HTTP 401): the session has expired", reason);
+            Log.SessionRefreshWasRefusedHTTP401(reason);
         }
         else if (!_refreshFailureLogged)
         {
             _refreshFailureLogged = true;
-            Log.LogWarning(
-                ex,
-                "Session refresh ({Reason}) failed (HTTP {Status}; 0 is no answer); not logged again until one succeeds",
-                reason,
-                status
-            );
+            Log.SessionRefreshFailedHTTP0Is(ex, reason, status);
         }
     }
 
@@ -427,7 +422,7 @@ public partial class MainView : UserControl
         {
             await _connection.ConnectAsync(serverUrl);
             _connectFailureLogged = false;
-            Log.LogInformation("Connected again after the connection closed");
+            Log.ConnectedAgainAfterTheConnectionClosed();
             return true;
         }
         catch (Exception ex)
@@ -435,11 +430,7 @@ public partial class MainView : UserControl
             if (!_connectFailureLogged)
             {
                 _connectFailureLogged = true;
-                Log.LogWarning(
-                    ex,
-                    "Reconnecting after the connection closed failed; retrying every {Seconds} s, not logged again until it succeeds",
-                    ConnectionRetryInterval.TotalSeconds
-                );
+                Log.ReconnectingAfterTheConnectionClosedFailed(ex, ConnectionRetryInterval.TotalSeconds);
             }
             return false;
         }
@@ -538,7 +529,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "SendCommand failed: {Command}", command);
+            Log.SendCommandFailed(ex, command);
         }
     }
 
@@ -565,7 +556,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Connect failed");
+            Log.ConnectFailed(ex);
             SetStatus($"Connect failed: {ex.Message}");
             return;
         }
@@ -592,7 +583,7 @@ public partial class MainView : UserControl
             BrowserRoomInfoDto? room = await _connection.FindRoomForMyCidAsync();
             if (room is null)
             {
-                Log.LogInformation("No active room found yet; will auto-join when one becomes available");
+                Log.NoActiveRoomFoundYetWill();
                 SetStatus("Connected — no active room yet. Waiting for one to become available...");
                 WaitForRoom(vm, initials, artcc);
                 return;
@@ -602,18 +593,12 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Auto-join lookup failed");
+            Log.AutoJoinLookupFailed(ex);
             SetStatus($"Auto-join lookup failed: {ex.Message}");
         }
     }
 
-    private static void LogConnecting(string what)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Connecting to {Server}", what);
-        }
-    }
+    private static void LogConnecting(string what) => Log.ConnectingTo(what);
 
     /// <summary>Joins the room and applies its bay config; returns how it ended and the facility the join applied.</summary>
     private async Task<(JoinOutcome Outcome, string? FacilityId)> JoinRoomAsync(VStripsViewModel vm, string roomId, string initials, string artcc)
@@ -626,7 +611,7 @@ public partial class MainView : UserControl
             if (state is null)
             {
                 _lastJoin = null;
-                Log.LogWarning("JoinRoom {RoomId} returned null state", roomId);
+                Log.JoinRoomReturnedNullState(roomId);
                 SetStatus($"JoinRoom {roomId} returned null — room may have ended");
                 return (JoinOutcome.AnsweredNull, null);
             }
@@ -634,8 +619,7 @@ public partial class MainView : UserControl
             int bayCount = state.FlightStripsConfig?.Bays?.Length ?? 0;
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Joined {RoomId} as {Initials}; scenario={Scenario}; facility={Facility}; bays={BayCount}",
+                Log.JoinedAsScenarioFacilityBays(
                     roomId,
                     initials,
                     state.ScenarioName ?? "(none)",
@@ -650,7 +634,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "JoinRoom {RoomId} failed", roomId);
+            Log.JoinRoomFailed(ex, roomId);
             SetStatus($"JoinRoom {roomId} failed: {ex.Message}");
             return (JoinOutcome.Failed, null);
         }
@@ -705,10 +689,7 @@ public partial class MainView : UserControl
         {
             return;
         }
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Reconnected; rejoining {RoomId}", last.RoomId);
-        }
+        Log.ReconnectedRejoining(last.RoomId);
         SetStatus($"Reconnected — rejoining room {last.RoomId}...");
         _ = RejoinAsync(vm, last.RoomId, last.Initials, last.Artcc);
     }
@@ -736,16 +717,92 @@ public partial class MainView : UserControl
             List<AccessibleFacilityDto> accessible = await _connection.GetAccessibleFacilitiesAsync();
             if (accessible.Exists(f => string.Equals(f.FacilityId, shownFacilityId, StringComparison.Ordinal)))
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("Rejoined {RoomId}; switching back to facility {FacilityId}", roomId, shownFacilityId);
-                }
+                Log.RejoinedSwitchingBackToFacility(roomId, shownFacilityId);
                 await vm.SwitchFacilityAsync(shownFacilityId);
             }
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Switching back to facility {FacilityId} after the rejoin failed", shownFacilityId);
+            Log.SwitchingBackToFacilityAfterThe(ex, shownFacilityId);
         }
     }
+}
+
+internal static partial class MainViewLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Setting document.title failed")]
+    internal static partial void SettingDocumentTitleFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the saved zoom failed")]
+    internal static partial void ReadingTheSavedZoomFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the zoom failed")]
+    internal static partial void SavingTheZoomFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the saved bay failed")]
+    internal static partial void ReadingTheSavedBayFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the selected bay failed")]
+    internal static partial void SavingTheSelectedBayFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Session refresh ({Reason}) was refused (HTTP 401): the session has expired")]
+    internal static partial void SessionRefreshWasRefusedHTTP401(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Session refresh ({Reason}) failed (HTTP {Status}; 0 is no answer); not logged again until one succeeds"
+    )]
+    internal static partial void SessionRefreshFailedHTTP0Is(this ILogger logger, Exception? ex, string reason, int status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connected again after the connection closed")]
+    internal static partial void ConnectedAgainAfterTheConnectionClosed(this ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Reconnecting after the connection closed failed; retrying every {Seconds} s, not logged again until it succeeds"
+    )]
+    internal static partial void ReconnectingAfterTheConnectionClosedFailed(this ILogger logger, Exception ex, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SendCommand failed: {Command}")]
+    internal static partial void SendCommandFailed(this ILogger logger, Exception ex, string command);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Connect failed")]
+    internal static partial void ConnectFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No active room found yet; will auto-join when one becomes available")]
+    internal static partial void NoActiveRoomFoundYetWill(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Auto-join lookup failed")]
+    internal static partial void AutoJoinLookupFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to {Server}")]
+    internal static partial void ConnectingTo(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "JoinRoom {RoomId} returned null state")]
+    internal static partial void JoinRoomReturnedNullState(this ILogger logger, string roomId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Joined {RoomId} as {Initials}; scenario={Scenario}; facility={Facility}; bays={BayCount}"
+    )]
+    internal static partial void JoinedAsScenarioFacilityBays(
+        this ILogger logger,
+        string roomId,
+        string initials,
+        string scenario,
+        string facility,
+        int bayCount
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "JoinRoom {RoomId} failed")]
+    internal static partial void JoinRoomFailed(this ILogger logger, Exception ex, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconnected; rejoining {RoomId}")]
+    internal static partial void ReconnectedRejoining(this ILogger logger, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rejoined {RoomId}; switching back to facility {FacilityId}")]
+    internal static partial void RejoinedSwitchingBackToFacility(this ILogger logger, string roomId, string facilityId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Switching back to facility {FacilityId} after the rejoin failed")]
+    internal static partial void SwitchingBackToFacilityAfterThe(this ILogger logger, Exception ex, string facilityId);
 }

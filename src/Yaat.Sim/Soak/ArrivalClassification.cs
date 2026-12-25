@@ -32,10 +32,7 @@ internal static class ArrivalClassification
         }
 
         bool b757 = AircraftState.NormalizedBaseType(aircraftType).StartsWith("B75", StringComparison.OrdinalIgnoreCase);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("No CWT category for {Type}; heavy-or-B757 from its base type: {IsB757}", aircraftType, b757);
-        }
+        Log.NoCWTCategoryForHeavyOr(aircraftType, b757);
 
         return b757;
     }
@@ -51,4 +48,10 @@ internal static class ArrivalClassification
             followerType,
             AircraftCategorization.Categorize(followerType)
         );
+}
+
+internal static partial class ArrivalClassificationLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No CWT category for {Type}; heavy-or-B757 from its base type: {IsB757}")]
+    internal static partial void NoCWTCategoryForHeavyOr(this ILogger logger, string type, bool isB757);
 }

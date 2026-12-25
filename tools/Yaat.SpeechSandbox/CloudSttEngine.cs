@@ -166,13 +166,7 @@ public sealed class CloudSttEngine : ICorpusSttEngine
             }
             if (!outcome.Retryable || (attempt == MaxAttempts))
             {
-                Log.LogWarning(
-                    "{Kind} model {Model}: transcription failed after {Attempts} attempt(s): {Failure}",
-                    CorpusSttEngines.KindText(_kind),
-                    _model,
-                    attempt,
-                    outcome.Failure
-                );
+                Log.ModelTranscriptionFailedAfterAttemptS(CorpusSttEngines.KindText(_kind), _model, attempt, outcome.Failure);
                 return null;
             }
             double waitSeconds = Math.Min(60.0, Math.Pow(2, attempt)) + Random.Shared.NextDouble();
@@ -281,7 +275,7 @@ public sealed class CloudSttEngine : ICorpusSttEngine
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Cloud STT cache file {Path} is unreadable; sending the clip again", path);
+            Log.CloudSTTCacheFileIsUnreadable(ex, path);
             return null;
         }
     }
@@ -296,7 +290,7 @@ public sealed class CloudSttEngine : ICorpusSttEngine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not write the cloud STT cache file {Path}", path);
+            Log.CouldNotWriteTheCloudSTT(ex, path);
         }
     }
 
@@ -349,4 +343,16 @@ public sealed class CloudSttEngine : ICorpusSttEngine
     private static InvalidDataException Invalid(string message, string body) => new($"{message}: {Excerpt(body)}");
 
     private static string Excerpt(string body) => (body.Length <= ExcerptChars) ? body : body[..ExcerptChars];
+}
+
+internal static partial class CloudSttEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Kind} model {Model}: transcription failed after {Attempts} attempt(s): {Failure}")]
+    internal static partial void ModelTranscriptionFailedAfterAttemptS(this ILogger logger, string kind, string model, int attempts, string failure);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cloud STT cache file {Path} is unreadable; sending the clip again")]
+    internal static partial void CloudSTTCacheFileIsUnreadable(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not write the cloud STT cache file {Path}")]
+    internal static partial void CouldNotWriteTheCloudSTT(this ILogger logger, Exception ex, string path);
 }
