@@ -8,7 +8,7 @@
   - [ ] YAAT-4126 Merge feat/controller-ai to main (#1468)
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
-    - [ ] YAAT-4156 YAAT-4111 brief 5: calibrate the soak detectors on a Ground-only KOAK baseline · ships when ready
+  - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
 
 ## YAATEdit in YAAT
 
@@ -224,6 +224,7 @@
 - [ ] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
 - [ ] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
 - [ ] YAAT-4173 Soak completion-accounting: exclude phantom-ghost DROP and replay-replace removals · ships when ready
+- [ ] YAAT-4205 A waited student contact (WAIT n; CT X) never arms its read-back gate on the student's frequency
 
 ## Runway exits and landing rollout
 
@@ -982,7 +983,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (49/85 done)
+### 1 Defects (49/86 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -1019,6 +1020,7 @@
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 - [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
 - [ ] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point · release vNext
+- [ ] YAAT-4203 Refresh the textual ODPs to cycle 2613 · release vNext
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1912,7 +1914,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (45/66 done)
+### 1 Defects (50/66 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -1927,11 +1929,6 @@
 - [ ] YAAT-3102 AutomationWaitForTests asserts wall-clock times (WaitFor_Exists elapsed < 1 s, timeout lower bounds)
 - [ ] YAAT-2158 Declare brotli and ruff so the Python tool tests run on a fresh venv
 - [ ] YAAT-4089 Find why the tick allocation budget fails when TickPerformanceRegressionTests runs on its own
-- [ ] YAAT-4183 Move the test pin to AIRAC 2613 and fix what it breaks · release vNext
-  - [/] YAAT-4192 YAAT-4183 A: retarget the procedure-turn family onto KCCR X19R · release vNext
-  - [/] YAAT-4193 YAAT-4183 B: retarget the DCT-on-missed family onto KCCR R19R · release vNext
-  - [/] YAAT-4194 YAAT-4183 C: retarget the CCR navaid identity, collision and ODP tests onto AHC, SAC and current ODPs · release vNext
-  - [/] YAAT-4195 YAAT-4183 D: retarget the one-off expectation updates (SAHEY5, KWMC 03, KAPC R01L, KGAO -1 ft, record count, SNS VOR13, OAK S10R) · release vNext
 
 ### 2 Refinements and rulings (3/5 done)
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
