@@ -10,7 +10,8 @@
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
     - [ ] YAAT-4207 YAAT-4204 C: PushbackHeld opens on wait age, not on the third STAND BY · ships when ready
-    - [ ] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
+    - [/] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
+    - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
   - [ ] YAAT-4209 Server recording export carries the controller-AI config and initial ATC positions · ships when ready
 
@@ -219,14 +220,13 @@
   - [ ] YAAT-3078 Correct the doc drift the SFO Local study found
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
-  - [ ] YAAT-4142 EXIT {runway}: LAHSO release, unable texts, EL/ER, bare numbers and occupancy (rest of YAAT-3043) · release vNext
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
-- [ ] YAAT-4166 StuckAircraftRule treats HeldForRelease as an ordered stop during push and taxi · ships when ready
-- [ ] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
-- [ ] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
-- [ ] YAAT-4173 Soak completion-accounting: exclude phantom-ghost DROP and replay-replace removals · ships when ready
+- [/] YAAT-4166 StuckAircraftRule treats HeldForRelease as an ordered stop during push and taxi · ships when ready
+- [/] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
+- [/] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
+- [/] YAAT-4173 Soak completion-accounting: exclude phantom-ghost DROP and replay-replace removals · ships when ready
 - [ ] YAAT-4205 A waited student contact (WAIT n; CT X) never arms its read-back gate on the student's frequency
 
 ## Runway exits and landing rollout
@@ -1348,7 +1348,6 @@
   - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
-    - [/] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
     - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
@@ -1509,7 +1508,7 @@
 - [ ] YAAT-4168 Old pushback rules deadlock a vacating taxier already inside a tow's path
 
 ### 2 Refinements and rulings (20/49 done)
-- [ ] YAAT-4147 Extrapolated sweep for movers without a taxi route, so every push pair uses the swept-path model · release vNext
+- [/] YAAT-4147 Extrapolated sweep for movers without a taxi route, so every push pair uses the swept-path model · release vNext
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -2198,7 +2197,7 @@
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
 - [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
-- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
+- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4189, YAAT-4190, YAAT-4191
 - [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4108, YAAT-4109, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246
