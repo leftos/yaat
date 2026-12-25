@@ -16,27 +16,35 @@ public static class FrdResolver
     public static LatLon? Resolve(string frdString, NavigationDatabase navDb, FixResolutionContext ctx)
     {
         (string Fix, int? Radial, int? Distance)? parsed = ParseFrd(frdString);
-        if (parsed is null)
+        return (parsed is { } frd) ? PositionFrom(frd, navDb.GetFixPosition(frd.Fix, ctx), navDb) : null;
+    }
+
+    /// <summary>
+    /// Resolves a place a scope entry, an ERAM location or a spawn names: a fix or FRD as <see cref="Resolve(string, NavigationDatabase)"/>
+    /// does, whose fix may also be an airport by any of its ids (<see cref="NavigationDatabase.GetFixOrAirportPosition"/>), so
+    /// "PAO" and "PAO090005" are placed from Palo Alto airport. Never for a token a pilot flies.
+    /// </summary>
+    public static LatLon? ResolveLocation(string frdString, NavigationDatabase navDb)
+    {
+        (string Fix, int? Radial, int? Distance)? parsed = ParseFrd(frdString);
+        return (parsed is { } frd) ? PositionFrom(frd, navDb.GetFixOrAirportPosition(frd.Fix), navDb) : null;
+    }
+
+    private static LatLon? PositionFrom((string Fix, int? Radial, int? Distance) frd, (double Lat, double Lon)? fixPos, NavigationDatabase navDb)
+    {
+        if (fixPos is not { } anchor)
         {
             return null;
         }
 
-        (string fixName, int? radial, int? distance) = parsed.Value;
-
-        (double Lat, double Lon)? fixPos = navDb.GetFixPosition(fixName, ctx);
-        if (fixPos is null)
+        if ((frd.Radial is not { } radial) || (frd.Distance is not { } distance))
         {
-            return null;
-        }
-
-        if (radial is null || distance is null)
-        {
-            return new LatLon(fixPos.Value.Lat, fixPos.Value.Lon);
+            return new LatLon(anchor.Lat, anchor.Lon);
         }
 
         // FRD radials are magnetic (AIM 4-2-10; 7110.65 4-4-3.a.1.2), referenced to the anchor's variation of record.
-        TrueHeading trueRadial = RadialConversion.ToTrue(navDb, fixName, new LatLon(fixPos.Value.Lat, fixPos.Value.Lon), radial.Value);
-        return ProjectPosition(fixPos.Value.Lat, fixPos.Value.Lon, trueRadial.Degrees, distance.Value);
+        TrueHeading trueRadial = RadialConversion.ToTrue(navDb, frd.Fix, new LatLon(anchor.Lat, anchor.Lon), radial);
+        return ProjectPosition(anchor.Lat, anchor.Lon, trueRadial.Degrees, distance);
     }
 
     public static (string Fix, int? Radial, int? Distance)? ParseFrd(string frdString)

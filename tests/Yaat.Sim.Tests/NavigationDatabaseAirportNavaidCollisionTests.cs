@@ -7,8 +7,10 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// A bare identifier shared by an airport's FAA id and a CIFP navaid (SAC: Sacramento Executive and the
-/// SACRAMENTO VORTAC) resolves to the navaid through <see cref="NavigationDatabase.GetFixPosition"/>, while
-/// <see cref="NavigationDatabase.GetAirportPosition"/> returns the airport for either the FAA or the ICAO id.
+/// SACRAMENTO VORTAC) resolves to the navaid through <see cref="NavigationDatabase.GetFixPosition(string)"/>, while
+/// <see cref="NavigationDatabase.GetAirportPosition"/> returns the airport for either the FAA or the ICAO id. A pure-letter FAA id
+/// of an airport with an ICAO id that no domestic CIFP navaid carries names no fix, unless a NavData fix of that id lies within 1 nm
+/// of the airport (IAD); the ICAO id names the airport.
 /// </summary>
 [Collection("NavDbMutator")]
 public class NavigationDatabaseAirportNavaidCollisionTests
@@ -100,18 +102,70 @@ public class NavigationDatabaseAirportNavaidCollisionTests
     [InlineData("")]
     public void GetAirportPosition_UnknownAirport_ReturnsNull(string id) => Assert.Null(NavDb.GetAirportPosition(id));
 
+    /// <summary>
+    /// The pure-letter FAA id of an airport that has an ICAO id names no fix: PAO (Palo Alto, no CIFP navaid) resolves to nothing
+    /// as a route token and is gone from the fix names, while KPAO names the airport and the airport lookups keep PAO.
+    /// </summary>
     [Fact]
-    public void GetFixPosition_AirportOnlyName_StillResolvesToTheAirport()
+    public void GetFixPosition_LetterFaaIdOfAnIcaoAirport_IsNoFix()
     {
-        // PAO (Palo Alto) names no CIFP navaid, so the bare FAA id keeps resolving to the airport.
         Assert.False(CifpNavaids.Value.ContainsKey("PAO"));
-
-        (double Lat, double Lon)? fix = NavDb.GetFixPosition("PAO");
         (double Lat, double Lon)? airport = NavDb.GetAirportPosition("PAO");
 
         Assert.NotNull(airport);
-        Assert.Equal(airport, fix);
+        Assert.Null(NavDb.GetFixPosition("PAO"));
+        Assert.Null(NavDb.ResolveFixOrFrd("PAO"));
+        Assert.Null(FrdResolver.Resolve("PAO090005", NavDb));
+        Assert.Equal(airport, NavDb.GetFixPosition("KPAO"));
         Assert.Equal(airport, NavDb.GetAirportPosition("KPAO"));
+        Assert.DoesNotContain("PAO", NavDb.AllFixNames);
+        Assert.Contains("KPAO", NavDb.AllFixNames);
+        Assert.DoesNotContain(NavDb.GetFixTuples(), fix => fix.Name == "PAO");
+    }
+
+    /// <summary>An FAA id with a digit stays a fix, whether the airport has no ICAO id (O27, 1O3) or has one (4A2 is PAAB).</summary>
+    [Theory]
+    [InlineData("O27")]
+    [InlineData("1O3")]
+    [InlineData("4A2")]
+    public void GetFixPosition_DigitLid_IsTheAirport(string lid)
+    {
+        (double Lat, double Lon)? airport = NavDb.GetAirportPosition(lid);
+
+        Assert.NotNull(airport);
+        Assert.Equal(airport, NavDb.GetFixPosition(lid));
+    }
+
+    /// <summary>
+    /// A NavData fix named like an ICAO airport's pure-letter FAA id is never used for that id unless it lies within 1 nm of the
+    /// airport (IAD): AND and BEA lie thousands of nm away, CCR 3 nm from Buchanan Field after the CONCORD VOR/DME left the CIFP.
+    /// The bare id is refused, the ICAO id is the airport.
+    /// </summary>
+    [Theory]
+    [InlineData("AND")]
+    [InlineData("BEA")]
+    [InlineData("CCR")]
+    public void GetFixPosition_NavDataFixNamedLikeAnIcaoAirportsFaaId_IsNoFix(string id)
+    {
+        Assert.False(CifpNavaids.Value.ContainsKey(id));
+
+        Assert.Null(NavDb.GetFixPosition(id));
+        Assert.Equal(NavDb.GetAirportPosition(id), NavDb.GetFixPosition("K" + id));
+    }
+
+    /// <summary>
+    /// A CIFP navaid of a foreign region never takes an ICAO airport's pure-letter FAA id: TRI is Tri-Cities, not Piarco, and PNA
+    /// Pinedale. The bare id is refused, the ICAO id is the airport.
+    /// </summary>
+    [Theory]
+    [InlineData("TRI")]
+    [InlineData("PNA")]
+    public void GetFixPosition_ForeignNavaidNamedLikeAnIcaoAirportsFaaId_IsNoFix(string id)
+    {
+        Assert.False(CifpNavaids.Value[id].IsDomesticRegion);
+
+        Assert.Null(NavDb.GetFixPosition(id));
+        Assert.Equal(NavDb.GetAirportPosition(id), NavDb.GetFixPosition("K" + id));
     }
 
     [Fact]

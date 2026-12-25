@@ -408,7 +408,7 @@ public static class AircraftGenerator
     )
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        LatLon? resolved = FrdResolver.Resolve(request.FixId, navDb);
+        LatLon? resolved = FrdResolver.ResolveLocation(request.FixId, navDb);
         if (resolved is null)
         {
             return (null, $"Could not resolve fix or FRD '{request.FixId}'");

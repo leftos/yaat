@@ -1,10 +1,10 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ContextMenus;
 
@@ -172,7 +172,7 @@ internal static partial class WarpFlyout
         };
 
     /// <summary>
-    /// The FRD box's reading: the fix or FRD the navigation data knows (<see cref="FixList.TypedFixOrFrd"/>), an FRD read back
+    /// The FRD box's reading: the place or FRD the navigation data knows (<see cref="FixList.TypedPlaceOrFrd"/>), an FRD read back
     /// under the box (<see cref="FrdReading"/>). Blank waits, and so does a partial name without digits that the fix
     /// suggestions still offer names for (<see cref="IMenuHost.SuggestFixes"/>); anything else is refused.
     /// </summary>
@@ -184,9 +184,9 @@ internal static partial class WarpFlyout
             return InlineBoxReading.Blank;
         }
 
-        if (FixList.TypedFixOrFrd(trimmed) is { } frd)
+        if (FixList.TypedPlaceOrFrd(trimmed) is { } frd)
         {
-            return (FrdReading(frd) is { } reading) ? InlineBoxReading.Reads(frd, reading) : InlineBoxReading.Reads(frd, $"{frd} · fix");
+            return InlineBoxReading.Reads(frd, FrdReading(frd) ?? $"{frd} · {PlaceKind(frd)}");
         }
 
         bool suggesting = !trimmed.Any(char.IsAsciiDigit) && (host.SuggestFixes(trimmed).Count > 0);
@@ -194,23 +194,26 @@ internal static partial class WarpFlyout
     }
 
     /// <summary>
-    /// A known fix-radial-distance read back: <c>10 NM on the 090° radial of OAK (magnetic)</c>; null for a plain fix, whose name
-    /// the menu has no lookup for.
+    /// A known fix-radial-distance read back: <c>10 NM on the 090° radial of OAK (magnetic)</c>, its anchor any place id (O88 too);
+    /// null for a plain fix or airport, whose name the menu has no lookup for.
     /// </summary>
     private static string? FrdReading(string frd)
     {
-        Match parts = FrdParts().Match(frd);
-        if ((!parts.Success) || (!FixList.IsFrd(frd)))
+        if ((!FixList.IsPlaceFrd(frd)) || (FrdResolver.ParseFrd(frd) is not (string anchor, int radial, int distance)))
         {
             return null;
         }
 
-        int distance = int.Parse(parts.Groups[3].Value, CultureInfo.InvariantCulture);
-        return $"{distance} NM on the {parts.Groups[2].Value}° radial of {parts.Groups[1].Value} (magnetic)";
+        return string.Create(CultureInfo.InvariantCulture, $"{distance} NM on the {radial:D3}° radial of {anchor} (magnetic)");
     }
 
-    [GeneratedRegex("^([A-Z]{2,5})([0-9]{3})([0-9]{3})$")]
-    private static partial Regex FrdParts();
+    /// <summary>
+    /// What a plain place is: <c>airport</c> for an id that names no fix but an airport (PAO for KPAO), else <c>fix</c>.
+    /// </summary>
+    private static string PlaceKind(string place) =>
+        (NavigationDatabase.InstanceOrNull is { } db) && (db.GetFixPosition(place) is null) && (db.GetAirportPosition(place) is not null)
+            ? "airport"
+            : "fix";
 
     /// <summary>
     /// A field's reading: typed text as <paramref name="readTyped"/> reads it; a blank one before a filled field as

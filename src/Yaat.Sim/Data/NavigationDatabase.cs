@@ -79,6 +79,15 @@ public sealed class NavigationDatabase
     // Sacramento Executive). GetAirportPosition resolves FAA and ICAO ids to this map.
     private readonly Dictionary<string, (double Lat, double Lon)> _airportPositions = new(StringComparer.OrdinalIgnoreCase);
 
+    // Pure-letter FAA ids of airports that also have an ICAO id (PAO for KPAO), kept out of _navDb: a navigation token names such an
+    // airport only by its ICAO id. A NavData fix takes one of these ids only when it lies within MaxAirportLetterIdFixOffsetNm of that
+    // airport (IAD); a farther one (CCR's leftover fix) or a foreign one never does, and no CIFP navaid of a foreign region does
+    // either. A domestic CIFP navaid still takes it (SAC is the SACRAMENTO VORTAC).
+    private readonly HashSet<string> _icaoAirportLetterIds = new(StringComparer.OrdinalIgnoreCase);
+
+    // How far from its airport's reference point a NavData fix may lie and still take that airport's pure-letter FAA id.
+    private const double MaxAirportLetterIdFixOffsetNm = 1.0;
+
     // CIFP per-airport caches (parsed on first access from the CIFP file)
     private readonly ConcurrentDictionary<string, IReadOnlyList<CifpSidProcedure>> _sidCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, IReadOnlyList<CifpStarProcedure>> _starCache = new(StringComparer.OrdinalIgnoreCase);
@@ -944,9 +953,11 @@ public sealed class NavigationDatabase
     /// <summary>
     /// Returns an airport's reference point for an FAA ("SAC") or ICAO ("KSAC") identifier.
     /// <para>
-    /// Use this wherever the identifier means an airport. <see cref="GetFixPosition"/> answers a route
+    /// Use this wherever the identifier means an airport. <see cref="GetFixPosition(string)"/> answers a route
     /// token, and a bare FAA id that also names a CIFP navaid resolves there to the navaid: "SAC" is the
-    /// SACRAMENTO VORTAC, 4.97 nm from Sacramento Executive.
+    /// SACRAMENTO VORTAC, 4.97 nm from Sacramento Executive. A pure-letter FAA id of an airport with an ICAO id
+    /// names no fix there ("PAO"; "KPAO" names the airport) unless a NavData fix of that id lies within 1 nm of the airport
+    /// ("IAD" is that fix).
     /// </para>
     /// </summary>
     /// <param name="id">The airport identifier, FAA or ICAO form, case-insensitive.</param>
@@ -966,6 +977,14 @@ public sealed class NavigationDatabase
 
         return _airportPositions.TryGetValue(key, out (double Lat, double Lon) direct) ? direct : null;
     }
+
+    /// <summary>
+    /// The position of a place a scope entry, an ERAM location or a spawn names: a fix as <see cref="GetFixPosition(string)"/>
+    /// resolves it, else an airport by any of its ids (<see cref="GetAirportPosition"/>), so a bare FAA id that names no fix
+    /// ("PAO") still names its airport. Never for a token a pilot flies, which names an airport only by its ICAO id.
+    /// </summary>
+    /// <param name="name">The fix or airport identifier, case-insensitive.</param>
+    public (double Lat, double Lon)? GetFixOrAirportPosition(string name) => GetFixPosition(name) ?? GetAirportPosition(name);
 
     /// <summary>
     /// Resolves a route token to a position, accepting either a fix name or a fix/radial/distance.
@@ -1643,8 +1662,8 @@ public sealed class NavigationDatabase
             (double Lat, double Lon)? airportPos = GetAirportPosition(departureAirport);
             if (airportPos is not null)
             {
-                // A bare token is the fix or navaid, never the airport: only the ICAO form ("KCCR") resolves to
-                // the field and is stripped here, while a bare "CCR" is the CONCORD VOR, 3.4 nm out.
+                // A bare token is the fix or navaid, never the airport: only the ICAO form ("KSAC") resolves to
+                // the field and is stripped here, while a bare "SAC" is the SACRAMENTO VORTAC, 4.97 nm out.
                 while (expanded.Count > 0)
                 {
                     (double Lat, double Lon)? fixPos = GetFixPosition(expanded[0]);
@@ -2300,74 +2319,157 @@ public sealed class NavigationDatabase
     //  NavData index building (private)
     // ──────────────────────────────────────────────
 
+    /// <summary>
+    /// Indexes one airport: its ids, elevation and name, its fix entries (the ICAO id, and the FAA id unless
+    /// <see cref="IndexAirportFaaFix"/> keeps it out) and its canonical id and reference point. An airport with no location is skipped.
+    /// </summary>
+    private void IndexAirport(Proto.Airport airport)
+    {
+        if (airport.Location is not { } loc)
+        {
+            return;
+        }
+
+        (double Lat, double Lon) pos = (loc.Lat, loc.Lon);
+        if (!string.IsNullOrEmpty(airport.FaaId))
+        {
+            IndexAirportFaaFix(airport, pos);
+            IndexAirportDetails(airport.FaaId, airport);
+        }
+
+        if (!string.IsNullOrEmpty(airport.IcaoId))
+        {
+            _navDb.TryAdd(airport.IcaoId, pos);
+            IndexAirportDetails(airport.IcaoId, airport);
+        }
+
+        IndexCanonicalAirport(airport, pos);
+    }
+
+    /// <summary>
+    /// Puts an airport's FAA id in the fix index, unless it is a pure-letter id beside an ICAO id (PAO for KPAO): a navigation token
+    /// names such an airport only by its ICAO id, so its FAA id is recorded in <see cref="_icaoAirportLetterIds"/> instead. An FAA id
+    /// with a digit (O27, 4A2) and the id of an airport with no ICAO id (HEY) stay fixes.
+    /// </summary>
+    private void IndexAirportFaaFix(Proto.Airport airport, (double Lat, double Lon) pos)
+    {
+        bool letterIdBesideIcao =
+            !string.IsNullOrEmpty(airport.IcaoId)
+            && !string.Equals(airport.FaaId, airport.IcaoId, StringComparison.OrdinalIgnoreCase)
+            && airport.FaaId.All(char.IsAsciiLetter);
+        if (letterIdBesideIcao)
+        {
+            _icaoAirportLetterIds.Add(airport.FaaId);
+        }
+        else
+        {
+            _navDb.TryAdd(airport.FaaId, pos);
+        }
+    }
+
+    private void IndexAirportDetails(string id, Proto.Airport airport)
+    {
+        _elevations.TryAdd(id, airport.Elevation);
+        if (!string.IsNullOrEmpty(airport.Name))
+        {
+            _airportNames.TryAdd(id, airport.Name);
+        }
+    }
+
+    private void IndexCanonicalAirport(Proto.Airport airport, (double Lat, double Lon) pos)
+    {
+        string canonical = !string.IsNullOrEmpty(airport.IcaoId) ? airport.IcaoId : airport.FaaId ?? "";
+        if (string.IsNullOrEmpty(canonical))
+        {
+            return;
+        }
+
+        AddAirportToSpatialIndex(canonical, pos.Lat, pos.Lon, airport.Elevation);
+        _airportPositions.TryAdd(canonical, pos);
+        if (!string.IsNullOrEmpty(airport.FaaId))
+        {
+            _airportCanonical.TryAdd(airport.FaaId, canonical);
+        }
+
+        if (!string.IsNullOrEmpty(airport.IcaoId))
+        {
+            _airportCanonical.TryAdd(airport.IcaoId, canonical);
+        }
+
+        if (!string.IsNullOrEmpty(airport.FaaId))
+        {
+            _airportFaaIds.TryAdd(airport.FaaId, airport.FaaId);
+            if (!string.IsNullOrEmpty(airport.IcaoId))
+            {
+                _airportFaaIds.TryAdd(airport.IcaoId, airport.FaaId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts the NavData fixes in the fix index. A fix sharing the pure-letter FAA id of an airport with an ICAO id
+    /// (<see cref="_icaoAirportLetterIds"/>) is indexed only when it lies within <see cref="MaxAirportLetterIdFixOffsetNm"/> of
+    /// that airport's reference point, the nearest such fix when several do; the first fix of any other id wins.
+    /// </summary>
+    private void IndexFixes(NavDataSet navData)
+    {
+        var nearAirportFixes = new Dictionary<string, ((double Lat, double Lon) Pos, double DistanceNm)>(StringComparer.OrdinalIgnoreCase);
+        foreach (Fix? fix in navData.Fixes)
+        {
+            if (fix.Location is not { } loc)
+            {
+                continue;
+            }
+
+            if (_icaoAirportLetterIds.Contains(fix.Id))
+            {
+                ConsiderNearAirportFix(fix.Id, (loc.Lat, loc.Lon), nearAirportFixes);
+            }
+            else
+            {
+                _navDb.TryAdd(fix.Id, (loc.Lat, loc.Lon));
+            }
+        }
+
+        foreach ((string id, ((double Lat, double Lon) pos, _)) in nearAirportFixes)
+        {
+            _navDb.TryAdd(id, pos);
+        }
+    }
+
+    /// <summary>
+    /// Holds <paramref name="pos"/> as the fix of the airport letter id <paramref name="id"/> when it lies within
+    /// <see cref="MaxAirportLetterIdFixOffsetNm"/> of the airport (inclusive) and nearer than any fix held for it so far.
+    /// </summary>
+    private void ConsiderNearAirportFix(
+        string id,
+        (double Lat, double Lon) pos,
+        Dictionary<string, ((double Lat, double Lon) Pos, double DistanceNm)> nearAirportFixes
+    )
+    {
+        if (GetAirportPosition(id) is not { } airport)
+        {
+            return;
+        }
+
+        double distanceNm = GeoMath.DistanceNm(airport.Lat, airport.Lon, pos.Lat, pos.Lon);
+        bool nearest =
+            (distanceNm <= MaxAirportLetterIdFixOffsetNm)
+            && (!nearAirportFixes.TryGetValue(id, out ((double Lat, double Lon) Pos, double DistanceNm) held) || (distanceNm < held.DistanceNm));
+        if (nearest)
+        {
+            nearAirportFixes[id] = (pos, distanceNm);
+        }
+    }
+
     private void BuildIndex(NavDataSet navData)
     {
         foreach (Proto.Airport? airport in navData.Airports)
         {
-            GeoPoint? loc = airport.Location;
-            if (loc is null)
-            {
-                continue;
-            }
-
-            (double Lat, double Lon) pos = (loc.Lat, loc.Lon);
-
-            if (!string.IsNullOrEmpty(airport.FaaId))
-            {
-                _navDb.TryAdd(airport.FaaId, pos);
-                _elevations.TryAdd(airport.FaaId, airport.Elevation);
-                if (!string.IsNullOrEmpty(airport.Name))
-                {
-                    _airportNames.TryAdd(airport.FaaId, airport.Name);
-                }
-            }
-
-            if (!string.IsNullOrEmpty(airport.IcaoId))
-            {
-                _navDb.TryAdd(airport.IcaoId, pos);
-                _elevations.TryAdd(airport.IcaoId, airport.Elevation);
-                if (!string.IsNullOrEmpty(airport.Name))
-                {
-                    _airportNames.TryAdd(airport.IcaoId, airport.Name);
-                }
-            }
-
-            string canonical = !string.IsNullOrEmpty(airport.IcaoId) ? airport.IcaoId : airport.FaaId ?? "";
-            if (!string.IsNullOrEmpty(canonical))
-            {
-                AddAirportToSpatialIndex(canonical, loc.Lat, loc.Lon, airport.Elevation);
-                _airportPositions.TryAdd(canonical, pos);
-                if (!string.IsNullOrEmpty(airport.FaaId))
-                {
-                    _airportCanonical.TryAdd(airport.FaaId, canonical);
-                }
-
-                if (!string.IsNullOrEmpty(airport.IcaoId))
-                {
-                    _airportCanonical.TryAdd(airport.IcaoId, canonical);
-                }
-
-                if (!string.IsNullOrEmpty(airport.FaaId))
-                {
-                    _airportFaaIds.TryAdd(airport.FaaId, airport.FaaId);
-                    if (!string.IsNullOrEmpty(airport.IcaoId))
-                    {
-                        _airportFaaIds.TryAdd(airport.IcaoId, airport.FaaId);
-                    }
-                }
-            }
+            IndexAirport(airport);
         }
 
-        foreach (Fix? fix in navData.Fixes)
-        {
-            GeoPoint? loc = fix.Location;
-            if (loc is null)
-            {
-                continue;
-            }
-
-            _navDb.TryAdd(fix.Id, (loc.Lat, loc.Lon));
-        }
+        IndexFixes(navData);
 
         int runwayCount = 0;
         foreach (Proto.Airport? airport in navData.Airports)
@@ -3545,22 +3647,22 @@ public sealed class NavigationDatabase
 
     /// <summary>
     /// Puts a CIFP navaid's position in the fix database; false when it is left out, and its name, type and declination
-    /// with it. A navaid of a foreign ICAO region only fills an ident nothing holds yet, so it never displaces a USA fix or
-    /// airport sharing its ident (TRI is Tri-Cities, not Piarco; PNA is Pinedale). A navaid of a US region places as the
+    /// with it. A navaid of a foreign ICAO region only fills an ident nothing holds yet and no US airport's FAA id names, so it
+    /// never displaces a USA fix or takes an airport's id (TRI is Tri-Cities, not Piarco; PNA is Pinedale). A navaid of a US region places as the
     /// USA ones do, whichever CIFP area files it (the Honolulu VORTAC HNL, area PAC).
     /// </summary>
     private bool PlaceNavaid(string ident, CifpNavaid info, List<string> faaOnlyAirportIds)
     {
         if (!info.IsDomesticRegion)
         {
-            return _navDb.TryAdd(ident, (info.Lat, info.Lon));
+            return !_icaoAirportLetterIds.Contains(ident) && _navDb.TryAdd(ident, (info.Lat, info.Lon));
         }
 
         // A bare FAA airport id (SAC, OAK, HEY) that also names a CIFP navaid resolves to the navaid: a route
         // token means the navaid, and airport callers use GetAirportPosition. The ICAO id (KSAC) keeps the
         // airport; an airport published with only its FAA id gains a K-prefixed id ("KHEY") so a command can
-        // still name it. NavData fixes never displace an airport, since that set carries far-away foreign
-        // fixes sharing US airport ids.
+        // still name it. With no navaid, a pure-letter FAA id of an airport with an ICAO id names only a NavData fix
+        // within 1 nm of that airport, else no fix at all (_icaoAirportLetterIds).
         if (IsNonCanonicalAirportId(ident))
         {
             _navDb[ident] = (info.Lat, info.Lon);

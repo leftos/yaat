@@ -508,7 +508,7 @@ public class DirectCompletionTests
 
     // ---- The conditions behind a finished direct are all watched while its route is flown ----
 
-    /// <summary>The radial of CCR that V6 crosses halfway from COLLI to PITTS.</summary>
+    /// <summary>The radial of LIN that V6 crosses halfway from COLLI to PITTS.</summary>
     private static string RadialBeforePitts()
     {
         static LatLon At(string fix)
@@ -517,14 +517,14 @@ public class DirectCompletionTests
             return new LatLon(lat, lon);
         }
 
-        LatLon ccr = At("CCR");
+        LatLon lin = At("LIN");
         LatLon colli = At("COLLI");
         LatLon pitts = At("PITTS");
-        double bearing = GeoMath.BearingTo(ccr, new LatLon((colli.Lat + pitts.Lat) / 2, (colli.Lon + pitts.Lon) / 2));
+        double bearing = GeoMath.BearingTo(lin, new LatLon((colli.Lat + pitts.Lat) / 2, (colli.Lon + pitts.Lon) / 2));
         int radial = Enumerable
             .Range(1, 360)
-            .MinBy(r => GeoMath.AbsBearingDifference(NavigationCommandHandler.RadialToTrue("CCR", ccr.Lat, ccr.Lon, r), bearing));
-        return $"CCR{radial:000}";
+            .MinBy(r => GeoMath.AbsBearingDifference(NavigationCommandHandler.RadialToTrue("LIN", lin.Lat, lin.Lon, r), bearing));
+        return $"LIN{radial:000}";
     }
 
     [Theory]

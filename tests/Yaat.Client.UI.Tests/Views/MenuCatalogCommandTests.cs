@@ -603,6 +603,29 @@ public class MenuCatalogCommandTests
         Assert.Equal([(Callsign, "WARP SFO 270 110", Initials)], host.Sent);
     }
 
+    /// <summary>
+    /// The FRD box takes a place as the typed WARP does: a bare airport FAA id (PAO for KPAO, which names no fix) and an FRD anchored
+    /// on one are sent, not refused.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("PAO")]
+    [InlineData("PAO090005")]
+    public void Warp_BareAirportFaaIdOrAnFrdOnIt_IsSent(string typed)
+    {
+        TestVnasData.EnsureInitialized();
+        var host = new RecordingMenuHost("");
+        List<InlineBoxRow> rows = WarpRows(Warp(WarpAircraft(), host));
+
+        rows[0].Text = typed;
+        rows[2].Text = "110";
+        PressEnter(rows[2].Input);
+
+        Assert.DoesNotContain(RefusableBox.RefusedClass, rows[0].Input.Classes);
+        (string _, string command, string _) = Assert.Single(host.Sent);
+        Assert.StartsWith($"WARP {typed} ", command);
+        Assert.EndsWith(" 110", command);
+    }
+
     /// <summary>A fix the navigation data does not know is refused inline under the FRD box; Enter in any box sends nothing.</summary>
     [AvaloniaFact]
     public void Warp_UnknownFix_RefusesInline_AndEnterSendsNothing()
@@ -856,6 +879,25 @@ public class MenuCatalogCommandTests
 
         Assert.True(rows[0].NoteLine.IsVisible, "a plain fix should read as SFO · fix");
         Assert.Equal("SFO · fix", rows[0].NoteLine.Text);
+    }
+
+    /// <summary>
+    /// The FRD box reads back what a place is: a bare airport id that names no fix (PAO for KPAO) as an airport, a fix as a fix, and
+    /// an FRD anchored on an airport id with digits (O88) as its radial breakdown.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("PAO", "PAO · airport")]
+    [InlineData("SUNOL", "SUNOL · fix")]
+    [InlineData("O88090005", "5 NM on the 090° radial of O88 (magnetic)")]
+    public void Warp_ReadingPlace_SaysWhatItIs(string typed, string reading)
+    {
+        TestVnasData.EnsureInitialized();
+        List<InlineBoxRow> rows = WarpRows(Warp(WarpAircraft(), new RecordingMenuHost("")));
+
+        rows[0].Text = typed;
+
+        Assert.True(rows[0].NoteLine.IsVisible, $"{typed} should read as {reading}");
+        Assert.Equal(reading, rows[0].NoteLine.Text);
     }
 
     /// <summary>

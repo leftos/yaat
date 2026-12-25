@@ -14,9 +14,14 @@
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
 
+### Changed
+
+- Fix arguments name an airport by its ICAO id, such as KPAO; a bare PAO is refused unless a fix of that name lies within 1 NM.
+
 ### Fixed
 
 - A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
+- A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
 - Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.
 - Deleting an aircraft now removes its vTDLS entry, and TDLSDUMP clears an entry whose aircraft is already gone.
 - Taxiing traffic no longer stops for a push or pull whose path it never meets; where paths meet, the waiting aircraft holds clear of the crossing.

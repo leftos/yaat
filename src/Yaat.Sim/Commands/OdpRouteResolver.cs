@@ -555,7 +555,8 @@ internal static partial class OdpRouteResolver
     }
 
     /// <summary>
-    /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, then for a clause that is not a referral the
+    /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, a leg naming a fix the navigation data lacks
+    /// (<see cref="RefuseUnknownLegFix"/>), then for a clause that is not a referral the
     /// heading rules (<see cref="RefuseHeading"/>), an altitude not known for the route, which otherwise resolves the path's
     /// altitudes, the clause's speed limit (<see cref="RefuseSpeedLimit"/>), a crossing the type is predicted to reach below
     /// its altitude (<see cref="OdpClimbPerformance.RefuseCrossings"/>), a climb gradient for every departure the type falls below
@@ -564,12 +565,31 @@ internal static partial class OdpRouteResolver
     private static string? RefusePath(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
     {
         string? refusal = (UnsupportedFeature(clause, path.Legs) is { } feature) ? Unsupported(place, feature) : null;
+        refusal ??= RefuseUnknownLegFix(path, place);
         if ((refusal is not null) || (clause.Referral is not null))
         {
             return refusal;
         }
 
         return RefuseLegsPath(request, clause, odp, place, ref path);
+    }
+
+    /// <summary>
+    /// The refusal of the first leg naming a fix or navaid the navigation data does not carry (<see cref="ResolveLegFix"/> finds
+    /// neither its ident nor its FRD), which YAAT cannot fly; null when every leg's fix resolves or the leg names none.
+    /// </summary>
+    private static string? RefuseUnknownLegFix(OdpPath path, OdpPlace place)
+    {
+        for (int i = 0; i < path.Legs.Count; i++)
+        {
+            (string name, (double Lat, double Lon)? position) = ResolveLegFix(path.Legs[i], TerminatorOf(path, i));
+            if ((name.Length > 0) && (position is null))
+            {
+                return $"The runway {place.Runway} obstacle departure at {place.Airport} names {name}, which YAAT cannot find in its navigation data";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

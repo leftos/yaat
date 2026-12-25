@@ -2927,7 +2927,8 @@ public static class CommandParser
 
         double lat,
             lon;
-        (double Lat, double Lon)? fixPos = FlownAliasFix.Position(navDb, posToken, ctx);
+        // A warp names a place, not a fix the pilot flies to, so a bare FAA airport id (RHV) still names its airport.
+        (double Lat, double Lon)? fixPos = FlownAliasFix.Position(navDb, posToken, ctx) ?? navDb.GetAirportPosition(posToken);
         if (fixPos is not null)
         {
             lat = fixPos.Value.Lat;
@@ -2940,7 +2941,7 @@ public static class CommandParser
                 return PR.Fail(refusal);
             }
 
-            LatLon? frd = FrdResolver.Resolve(posToken, navDb, ctx);
+            LatLon? frd = FrdResolver.Resolve(posToken, navDb, ctx) ?? FrdResolver.ResolveLocation(posToken, navDb);
             if (frd is null)
             {
                 return PR.Fail($"fix '{posToken}' not found");

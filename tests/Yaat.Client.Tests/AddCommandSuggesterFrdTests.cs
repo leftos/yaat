@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Client.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests;
 
@@ -43,6 +44,23 @@ public class AddCommandSuggesterFrdTests
         Assert.Contains("093", item.Description);
         Assert.Contains("2 nm", item.Description);
         Assert.Contains("altitude", item.Description, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// An FRD anchored on a bare airport FAA id (PAO for KPAO) previews its breakdown, as ADD itself spawns there: a spawn position
+    /// names a place, so the anchor resolves as an airport even though PAO names no fix.
+    /// </summary>
+    [Fact]
+    public void PositionSlot_FullFrd_AnchoredOnABareAirportFaaId_ShowsBreakdownPreview()
+    {
+        TestVnasData.EnsureInitialized();
+        using IDisposable navData = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb!);
+
+        ObservableCollection<SuggestionItem> suggestions = Suggest("ADD V S P @PAO090005", []);
+
+        SuggestionItem item = Assert.Single(suggestions, s => s.Text == "@PAO090005");
+        Assert.DoesNotContain("not found", item.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PAO 090", item.Description);
     }
 
     [Fact]

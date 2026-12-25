@@ -2940,7 +2940,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Resolves one measurement endpoint token via <see cref="MeasureEndpointResolver" />.</summary>
     private (RblEndpoint? Endpoint, string? Error) ResolveMeasureEndpoint(string token)
     {
-        Func<string, LatLon?>? resolveFix = _commandInput.NavDbReady ? t => FrdResolver.Resolve(t, NavigationDatabase.Instance) : null;
+        Func<string, LatLon?>? resolveFix = _commandInput.NavDbReady ? t => FrdResolver.ResolveLocation(t, NavigationDatabase.Instance) : null;
         return MeasureEndpointResolver.Resolve(token, Aircraft, resolveFix);
     }
 
@@ -3357,7 +3357,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        LatLon? resolved = FrdResolver.Resolve(fixOrFrd, NavigationDatabase.Instance);
+        LatLon? resolved = FrdResolver.ResolveLocation(fixOrFrd, NavigationDatabase.Instance);
         if (resolved is null)
         {
             _log.LogWarning("Distance reference '{Fix}' could not be resolved", fixOrFrd);

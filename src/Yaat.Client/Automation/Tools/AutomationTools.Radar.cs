@@ -72,7 +72,7 @@ public sealed partial class AutomationTools
         }
 
         string name = fix.Trim().ToUpperInvariant();
-        if (FrdResolver.Resolve(name, NavigationDatabase.Instance) is not { } centre)
+        if (FrdResolver.ResolveLocation(name, NavigationDatabase.Instance) is not { } centre)
         {
             return Task.FromResult(AppToolOutcome.Unavailable($"No fix or airport named {fix} in the navigation data."));
         }

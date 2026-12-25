@@ -65,7 +65,7 @@ public sealed partial class ScopeViewModel
 
         if (!_markerTokens.Remove(normalized))
         {
-            if ((Main.ScopeMaps.Fixes is null) || (FrdResolver.Resolve(normalized, NavigationDatabase.Instance) is null))
+            if ((Main.ScopeMaps.Fixes is null) || (FrdResolver.ResolveLocation(normalized, NavigationDatabase.Instance) is null))
             {
                 return false;
             }
@@ -164,18 +164,18 @@ public sealed partial class ScopeViewModel
     /// with CRC's symbol for it (<see cref="SymbolOf"/>).
     /// </summary>
     internal static ScopeMarker? PlaceMarker(string token, NavigationDatabase navDb) =>
-        (FrdResolver.Resolve(token, navDb) is { } position) ? new ScopeMarker(token, position, SymbolOf(token, navDb)) : null;
+        (FrdResolver.ResolveLocation(token, navDb) is { } position) ? new ScopeMarker(token, position, SymbolOf(token, navDb)) : null;
 
     /// <summary>
     /// CRC's symbol for a resolved token (<c>DisplayElementScopeMarkers.RegenerateMarkers</c>): a navdata fix first, by its id's
-    /// length, then an airport. The navigation data holds airports among its fixes, so a token is the airport when it names one,
-    /// no navaid has its name and its fix point is the airport's own. An FRD, which CRC lacks, takes the VOR ring.
+    /// length, then an airport. A token is the airport when it names one and either names no fix (a bare FAA id such as PAO) or
+    /// no navaid has its name and its fix point is the airport's own (KSJC). An FRD, which CRC lacks, takes the VOR ring.
     /// </summary>
     private static ScopeMarkerSymbol SymbolOf(string token, NavigationDatabase navDb)
     {
         if (navDb.GetFixPosition(token) is not { } fix)
         {
-            return ScopeMarkerSymbol.Vor;
+            return (navDb.GetAirportPosition(token) is null) ? ScopeMarkerSymbol.Vor : ScopeMarkerSymbol.Airport;
         }
 
         if ((navDb.GetNavaidType(token) is null) && (navDb.GetAirportPosition(token) is { } airport) && (airport == fix))

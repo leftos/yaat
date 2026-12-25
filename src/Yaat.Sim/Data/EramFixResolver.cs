@@ -17,7 +17,8 @@ public static class EramFixResolver
 
     /// <summary>
     /// The position of <paramref name="fix"/>: a lat/long when it holds a <c>/</c>, a fix looked up in
-    /// <paramref name="navDb"/> for a name of up to five characters, otherwise an FRD through <see cref="FrdResolver"/>.
+    /// <paramref name="navDb"/> for a name of up to five characters, otherwise an FRD through <see cref="FrdResolver"/>; a fix name
+    /// may be an airport by any of its ids (<see cref="NavigationDatabase.GetFixOrAirportPosition"/>).
     /// It expects a field <see cref="IsAltitudeFixForm"/> already checked; unchecked input goes through <see cref="ParseLocation"/>.
     /// </summary>
     /// <param name="fix">The fix field, upper case.</param>
@@ -32,11 +33,11 @@ public static class EramFixResolver
         }
         else if (fix.Length <= MaxFixNameLength)
         {
-            position = navDb.GetFixPosition(fix) is { } found ? new LatLon(found.Lat, found.Lon) : null;
+            position = navDb.GetFixOrAirportPosition(fix) is { } found ? new LatLon(found.Lat, found.Lon) : null;
         }
         else
         {
-            position = FrdResolver.Resolve(fix, navDb);
+            position = FrdResolver.ResolveLocation(fix, navDb);
         }
 
         if (position is null)
@@ -49,7 +50,8 @@ public static class EramFixResolver
     /// <summary>
     /// Parses an ERAM location (field 68 in its unprefixed form, <c>docs/eram/commands/QH.yaml</c> and <c>QU.yaml</c>): a
     /// fix or airport <c>aa(a)(a)(a)</c> the navigation data knows; a fix radial distance <c>aa(a)(a)(a)ddd1ddd2</c> with
-    /// the radial 001–360 and the distance 001–999; or a lat/long <see cref="ParseLatLong"/> accepts.
+    /// the radial 001–360 and the distance 001–999; or a lat/long <see cref="ParseLatLong"/> accepts. An airport is named by any of
+    /// its ids, its bare FAA id included (<see cref="NavigationDatabase.GetFixOrAirportPosition"/>).
     /// </summary>
     /// <param name="token">The location as typed, any case.</param>
     /// <param name="navDb">The navigation data the fix is looked up in.</param>
@@ -65,9 +67,9 @@ public static class EramFixResolver
         }
         if (IsFixName(upper))
         {
-            return navDb.GetFixPosition(upper) is { } fix ? new LatLon(fix.Lat, fix.Lon) : null;
+            return navDb.GetFixOrAirportPosition(upper) is { } fix ? new LatLon(fix.Lat, fix.Lon) : null;
         }
-        return IsFrdForm(upper) ? FrdResolver.Resolve(upper, navDb) : null;
+        return IsFrdForm(upper) ? FrdResolver.ResolveLocation(upper, navDb) : null;
     }
 
     /// <summary>

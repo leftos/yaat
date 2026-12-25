@@ -3105,6 +3105,10 @@ In solo training, VFR aircraft respect FAA Class B/C entry gates: Class B requir
 
 **See the [Command Reference](COMMANDS.md) for the complete list of every command, alias, syntax detail, and example.**
 
+**Airports as fixes.** To send an aircraft to an airport, use its ICAO id (`DCT KPAO`). A command that flies to a fix refuses the bare letter id (`DCT PAO`) as an unknown fix, and command completion no longer offers it. A US navaid of the same id (`SAC`), or a fix of that id within 1 NM of the airport (`IAD`), is still accepted, as are ids with a digit (`O27`) and ids of airports with no ICAO id (`HEY`).
+
+Filed routes and procedure legs follow the same rule and skip a name that does not resolve; an obstacle departure that names a missing fix is refused. The typed `WARP` command, `ADD ... @`, radar markers, `.rbl` and ERAM/CRC location fields still take the bare id. See [Fix Arguments](COMMANDS.md#fix-arguments).
+
 ### Compound Commands
 
 Compound commands let you issue a whole clearance in one line, the way you would say it on frequency: *"climb and maintain five thousand, then fly heading two-two-zero"* becomes `CM 050; FH 220`. YAAT works through the line step by step — each step starts when the previous one is done, or when its own trigger condition is met.
