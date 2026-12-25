@@ -1377,123 +1377,123 @@ public record AircraftDto
     public string NavigatingTo { get; init; } = "";
     public string CurrentPhase { get; init; } = "";
     public string AssignedRunway { get; init; } = "";
-    public bool IsOnGround { get; init; } = false;
+    public bool IsOnGround { get; init; }
     public string PhaseSequence { get; init; } = "";
     public int ActivePhaseIndex { get; init; } = -1;
     public string LandingClearance { get; init; } = "";
     public string ClearedRunway { get; init; } = "";
     public string PatternDirection { get; init; } = "";
-    public List<Yaat.Sim.NavRouteFixDto>? NavigationRoute { get; init; } = null;
+    public List<Yaat.Sim.NavRouteFixDto>? NavigationRoute { get; init; }
     public string EquipmentSuffix { get; init; } = "";
-    public int CruiseAltitude { get; init; } = 0;
-    public int CruiseSpeed { get; init; } = 0;
+    public int CruiseAltitude { get; init; }
+    public int CruiseSpeed { get; init; }
 
     // A filed Mach number in hundredths (M078 is 78) or a classified speed (SC); CruiseSpeed is 0 while either is filed.
-    public int? CruiseMach { get; init; } = null;
-    public bool IsSpeedClassified { get; init; } = false;
+    public int? CruiseMach { get; init; }
+    public bool IsSpeedClassified { get; init; }
     public string TaxiRoute { get; init; } = "";
     public string ParkingSpot { get; init; } = "";
     public string CurrentTaxiway { get; init; } = "";
-    public string? Owner { get; init; } = null;
-    public string? OwnerSectorCode { get; init; } = null;
-    public string? HandoffPeer { get; init; } = null;
-    public string? HandoffPeerSectorCode { get; init; } = null;
-    public string? PointoutStatus { get; init; } = null;
-    public string? Scratchpad1 { get; init; } = null;
-    public string? Scratchpad2 { get; init; } = null;
-    public int? TemporaryAltitude { get; init; } = null;
-    public bool IsAnnotated { get; init; } = false;
-    public string? ActiveApproachId { get; init; } = null;
-    public string? ExpectedApproach { get; init; } = null;
+    public string? Owner { get; init; }
+    public string? OwnerSectorCode { get; init; }
+    public string? HandoffPeer { get; init; }
+    public string? HandoffPeerSectorCode { get; init; }
+    public string? PointoutStatus { get; init; }
+    public string? Scratchpad1 { get; init; }
+    public string? Scratchpad2 { get; init; }
+    public int? TemporaryAltitude { get; init; }
+    public bool IsAnnotated { get; init; }
+    public string? ActiveApproachId { get; init; }
+    public string? ExpectedApproach { get; init; }
     public string CwtCode { get; init; } = "";
     public string ActiveSidId { get; init; } = "";
     public string ActiveStarId { get; init; } = "";
     public string DepartureRunway { get; init; } = "";
     public string DestinationRunway { get; init; } = "";
-    public double IndicatedAirspeed { get; init; } = 0;
-    public double Mach { get; init; } = 0;
-    public double? AssignedMach { get; init; } = null;
-    public bool SpeedMax { get; init; } = false;
-    public int WindDirection { get; init; } = 0;
-    public int WindSpeed { get; init; } = 0;
-    public List<double[]>? PositionHistory { get; init; } = null;
-    public string? PatternEntryKind { get; init; } = null;
-    public string? FollowingCallsign { get; init; } = null;
+    public double IndicatedAirspeed { get; init; }
+    public double Mach { get; init; }
+    public double? AssignedMach { get; init; }
+    public bool SpeedMax { get; init; }
+    public int WindDirection { get; init; }
+    public int WindSpeed { get; init; }
+    public List<double[]>? PositionHistory { get; init; }
+    public string? PatternEntryKind { get; init; }
+    public string? FollowingCallsign { get; init; }
 
     // Callsign of the traffic this aircraft most recently reported in sight (RTIS/RTISF).
     // Null until a successful report. Lets the client gate the "follow this traffic" menu item.
-    public string? LastReportedTrafficCallsign { get; init; } = null;
-    public string? ExitingRunwayId { get; init; } = null;
+    public string? LastReportedTrafficCallsign { get; init; }
+    public string? ExitingRunwayId { get; init; }
     public string FiledAircraftType { get; init; } = "";
-    public bool IsUnsupported { get; init; } = false;
+    public bool IsUnsupported { get; init; }
 
     // True when the ghost overlay sits on top of a real aircraft active in the scenario
     // (AID + slew). False for pure phantom STARS data blocks created by DA/VP typing
     // against a callsign with no aircraft body. The Aircraft List filter only hides
     // rows that are IsUnsupported && !IsGhostOverlay.
-    public bool IsGhostOverlay { get; init; } = false;
-    public bool HasActiveTaxiRoute { get; init; } = false;
+    public bool IsGhostOverlay { get; init; }
+    public bool HasActiveTaxiRoute { get; init; }
 
     // True while the aircraft has no active taxi route but one a TAXI sent on the landing rollout stored behind the runway exit,
     // started when the exit completes: the ground view draws it, and the menus offer GIVEWAY.
-    public bool HasStoredTaxiRoute { get; init; } = false;
+    public bool HasStoredTaxiRoute { get; init; }
 
     // True while the route the aircraft drives (the follow route for a FOLLOWG follower) has a taxiway or spot bar as its next
     // uncleared hold short ahead, a FOLLOWG follower's controller HS on its follow route included.
-    public bool HasTaxiwayHoldShortAhead { get; init; } = false;
+    public bool HasTaxiwayHoldShortAhead { get; init; }
 
     // True while that next uncleared hold short ahead is one a bare RES pre-clears (never a FOLLOWG follower's controller HS, which
     // stays until it holds there), so the menu offers RES to the rolling aircraft.
-    public bool BareResPreClearsAhead { get; init; } = false;
+    public bool BareResPreClearsAhead { get; init; }
 
     // True where the sim refuses a RES: a HOLD broke off a FOLLOWG follow and nothing comes after the hold it ends in, held short
     // ahead of it included; the menus then offer no RES.
-    public bool ResumeTaxiRefused { get; init; } = false;
+    public bool ResumeTaxiRefused { get; init; }
     public string TaxiDestination { get; init; } = "";
 
     // The shape of the turn about the assigned taxi route starts with on the taxiway the aircraft stood on, while the
     // aircraft has not finished that leg: the Yaat.Sim TaxiTurnAboutShape name ("FromFarEnd" or "InPlace"), null when none
     // is pending. TaxiTurnAboutTargetNodeId is the far node it turns the aircraft toward, null when none is pending.
     // The ground overlay draws exactly this shape from this node.
-    public string? TaxiTurnAboutShape { get; init; } = null;
-    public int? TaxiTurnAboutTargetNodeId { get; init; } = null;
+    public string? TaxiTurnAboutShape { get; init; }
+    public int? TaxiTurnAboutTargetNodeId { get; init; }
 
     // Hold-state mirror of AircraftGroundOps.Hold. HoldKind is null/empty when free
     // to move, "HoldPosition" for unconditional HOLD, "GiveWay" for a controller
     // GIVEWAY relationship (HoldYieldTarget carries the callsign in that case).
-    public string? HoldKind { get; init; } = null;
-    public string? HoldYieldTarget { get; init; } = null;
+    public string? HoldKind { get; init; }
+    public string? HoldYieldTarget { get; init; }
 
     // Callsign this aircraft is auto-yielding to (GroundConflictDetector picked it as the yielder
     // for a converging / same-edge-trailing pair). Display-only: the aircraft is slowing, not held,
     // so IsHeld stays false. Drives the "→{target} (auto)" badge.
-    public string? AutoYieldTarget { get; init; } = null;
+    public string? AutoYieldTarget { get; init; }
 
     // True when the auto-yield is a same-edge in-trail follow ("Following") vs a converging
     // give-way ("Yielding to"). Drives the right-click menu wording.
-    public bool AutoYieldIsFollowing { get; init; } = false;
+    public bool AutoYieldIsFollowing { get; init; }
 
     // True when the aircraft's push off its stand has not moved it yet and waits for an aircraft in its path
     // (StandPresence.PushWaitsOnStandForAircraft). Drives the "waiting to push" ground state and the BREAK leaf.
-    public bool PushWaitsOnStand { get; init; } = false;
+    public bool PushWaitsOnStand { get; init; }
 
     // Runway being crossed during CrossingRunwayPhase (e.g. "28R/10L"). Distinct from
     // AssignedRunway which holds the aircraft's departure / destination runway —
     // those differ when an aircraft taxis across one runway to reach a different
     // departure runway. Null otherwise.
-    public string? CrossingRunwayId { get; init; } = null;
+    public string? CrossingRunwayId { get; init; }
 
     // True while the "approaching final without a landing clearance" warning has fired on
     // the current final approach and the aircraft still lacks a landing clearance. Drives
     // the flashing red "NoLndgClnc" datablock line on the radar.
-    public bool NoLandingClearanceWarningActive { get; init; } = false;
+    public bool NoLandingClearanceWarningActive { get; init; }
 
     // The STARS CA inhibit (CA K): both conflict detectors skip the aircraft. Carried for the Scope's inhibit cue.
-    public bool IsCaInhibited { get; init; } = false;
+    public bool IsCaInhibited { get; init; }
 
     // True when a queued ONHS DEL block is armed (or per-aircraft auto-delete has been
     // requested). Drives the small auto-delete marker in the radar / tower-cab datablock.
-    public bool AutoDeletePending { get; init; } = false;
+    public bool AutoDeletePending { get; init; }
 
     // One-line human-readable status for the Aircraft List Info column, computed server-side
     // by Yaat.Sim.AircraftStatusDescriber. The client displays it verbatim; SmartStatusSeverity
@@ -1512,52 +1512,52 @@ public record AircraftDto
     // Airport id of the ground layout this aircraft is on (server AircraftGroundOps.LayoutAirportId,
     // scenario primary airport as fallback). Null when airborne / unknown. Lets the radar surface a
     // ground aircraft's speech bubble when no ground view is currently showing that airport.
-    public string? GroundAirportId { get; init; } = null;
+    public string? GroundAirportId { get; init; }
 
     // True when this departure is held for release. Drives the menu header's
     // Release (HFR) item on every view and a held badge.
-    public bool HeldForRelease { get; init; } = false;
+    public bool HeldForRelease { get; init; }
 
     // Student-scope STARS view projected by the server (StarsDatablockClassifier) relative to the
     // scenario's student position. Null when there is no student position. Drives the instructor
     // radar's optional datablock color sync, LDB/PDB marker + collapse, and leader-direction sync.
-    public Yaat.Sim.StarsDatablockColor? StudentDatablockColor { get; init; } = null;
-    public Yaat.Sim.StarsDatablockLevel? StudentDatablockLevel { get; init; } = null;
-    public int? StudentLeaderDirection { get; init; } = null;
+    public Yaat.Sim.StarsDatablockColor? StudentDatablockColor { get; init; }
+    public Yaat.Sim.StarsDatablockLevel? StudentDatablockLevel { get; init; }
+    public int? StudentLeaderDirection { get; init; }
 
     // The position symbol the student's STARS scope draws for an owner in another facility (StarsPositionSymbol),
     // shown after the owner's TCP as "3Y(1)". Null when there is no student or no ARTCC config loaded, the student is
     // on ERAM, the track is unowned, the owner is in the student's facility, or the owner is not a NAS position.
-    public string? StudentOwnerSymbol { get; init; } = null;
+    public string? StudentOwnerSymbol { get; init; }
 
     // Instructor freetext note shown as an extra datablock line on radar + ground. Instructor-only.
     public string Note { get; init; } = "";
 
     // Instructor TPA overlay on YAAT's own radar (emulates STARS *J/*P). TpaType: 0=None, 1=J-Ring,
     // 2=Cone. TpaSize is the J-Ring radius / Cone length in nm. Instructor-only; never on the student's CRC.
-    public int TpaType { get; init; } = 0;
-    public double TpaSize { get; init; } = 0;
+    public int TpaType { get; init; }
+    public double TpaSize { get; init; }
 
     // Sector code of the recipient of a pending point-out the student's own position initiated
     // (e.g. "3E"). Non-null only while that outgoing point-out is still pending; drives the "{code}*"
     // indicator on the owner/scratchpad datablock line. Instructor-only.
-    public string? PointoutToTcpCode { get; init; } = null;
+    public string? PointoutToTcpCode { get; init; }
 
     // True while the displayed altitude rounds to 000 (below the acquisition floor, AGL < 100 ft,
     // field-elevation adjusted server-side). The radar withholds the target while set (matching CRC
     // STARS coast/skip); the ground view keeps a ghost overlay visible across liftoff until it clears.
-    public bool BelowDisplayFloor { get; init; } = false;
+    public bool BelowDisplayFloor { get; init; }
 
     // True while the aircraft is established on an approach procedure being descended below the MVA
     // (on final/glideslope, or cleared for a full approach and flying it). Computed server-side via
     // PhaseList.IsEstablishedOnApproach(); the radar uses it to inhibit the MVA altitude tint.
-    public bool IsEstablishedOnApproach { get; init; } = false;
+    public bool IsEstablishedOnApproach { get; init; }
 
     // Absolute-UTC bounds of the aircraft's Call-For-Release window (CFR), or null. The client
     // evaluates these against real UTC to raise instructor-facing expiry alerts; they never affect the
     // simulation (GitHub issue #230). Kept name-for-name in sync with the server's AircraftStateDto.
-    public DateTime? CfrWindowStartUtc { get; init; } = null;
-    public DateTime? CfrWindowEndUtc { get; init; } = null;
+    public DateTime? CfrWindowStartUtc { get; init; }
+    public DateTime? CfrWindowEndUtc { get; init; }
 
     // ASDE-style surface fix shown on the Ground View datablock and the Aircraft List "Fix" column:
     // exit fix or destination per the airport's ASDE-X/SAID facility config, resolved server-side.
@@ -1568,42 +1568,42 @@ public record AircraftDto
     // AircraftState.FlightPlan.Altitude. CruiseAltitude above is the ceiling/single value;
     // BlockFloorAltitude is the block floor (null = not a block). Kept name-for-name in sync with the
     // server's AircraftStateDto so the client datablock/FPE can render blocks and VFR-on-top.
-    public int? BlockFloorAltitude { get; init; } = null;
-    public bool IsVfrOnTop { get; init; } = false;
-    public bool IsAbove { get; init; } = false;
+    public int? BlockFloorAltitude { get; init; }
+    public bool IsVfrOnTop { get; init; }
+    public bool IsAbove { get; init; }
 
     // The fix of a fix-qualified altitude (ERAM AM ALT 170/SJC/110), as typed, and the altitude in feet after it; both null
     // for every other form. Kept name-for-name in sync with the server's AircraftStateDto so the Flight Plan Editor shows
     // and resends the fix-qualified altitude unchanged.
-    public string? AltitudeFix { get; init; } = null;
-    public int? AltitudeAfterFixFeet { get; init; } = null;
+    public string? AltitudeFix { get; init; }
+    public int? AltitudeAfterFixFeet { get; init; }
 
     // Controller-assigned beacon code (server Transponder.AssignedCode) — the flight-plan squawk the
     // strip and the Flight Plan Editor's BCN box display. Distinct from BeaconCode above, which is the
     // reported/squawked code (Transponder.Code) and stays 0000 until the pilot squawks the assignment.
     // Kept name-for-name in sync with the server's AircraftStateDto.
-    public uint AssignedBeaconCode { get; init; } = 0;
+    public uint AssignedBeaconCode { get; init; }
 
     // Active-procedure geometry (hold racetracks, procedure turns, open-ended SID coded legs, military
     // route corridors, orbit circles) and queued holds' racetracks projected for the "Show nav route"
     // overlay. Kept name-for-name in sync with AircraftStateDto.
-    public List<Yaat.Sim.NavRouteShapeDto>? NavRouteShapes { get; init; } = null;
+    public List<Yaat.Sim.NavRouteShapeDto>? NavRouteShapes { get; init; }
 
     // Latched true when the pilot has been told to squawk VFR (SQVFR/SQV); the Ground view's datablock then drops
     // the assigned-vs-reported beacon-code mismatch line until a new beacon code is assigned. RPO-display
     // only. Kept name-for-name in sync with the server's AircraftStateDto.
-    public bool CommandedSquawkVfr { get; init; } = false;
+    public bool CommandedSquawkVfr { get; init; }
 
     // Destination airport STARS shows in the primary-scratchpad slot when no controller-entered
     // scratchpad is present, already gated server-side by the student area's display adaptation.
     // The datablock renders it exactly like a real SP1, mirroring what the student sees in CRC.
     // Null when suppressed. Kept name-for-name in sync with the server's AircraftStateDto.
-    public string? AutoScratchpad1 { get; init; } = null;
+    public string? AutoScratchpad1 { get; init; }
 
     // 1-based position in the departure line at this aircraft's runway hold-short node, or 0 when not in
     // a countable line. Drives the "#N" ground-datablock callsign suffix. Kept name-for-name in sync with
     // the server's AircraftStateDto.
-    public int RunwayQueuePosition { get; init; } = 0;
+    public int RunwayQueuePosition { get; init; }
 
     // Display designator of the runway this aircraft is queued for (e.g. "28R"), empty when not in a line.
     // Shown next to the ordinal on the ground datablock ("28R #3"). Kept in sync with the server's DTO.
@@ -1622,11 +1622,11 @@ public record AircraftDto
     public string MilitaryRouteAltitudeText { get; init; } = "";
 
     // True when the route is designated for MARSA operations (FAA JO 7110.65 §9-2-6.c).
-    public bool MilitaryRouteMarsa { get; init; } = false;
+    public bool MilitaryRouteMarsa { get; init; }
 
     // True when an unfired pattern entry is queued. A landing/option clearance issued in this window is
     // pre-issued against that entry, so the clearance verbs stay offered even with no arrival phase yet.
-    public bool HasQueuedPatternEntry { get; init; } = false;
+    public bool HasQueuedPatternEntry { get; init; }
 
     // ClearanceType name of a clearance already pre-issued against that queued entry, empty when none.
     public string PendingLandingClearance { get; init; } = "";
@@ -1641,138 +1641,138 @@ public record AircraftDto
     // server; null for an aircraft that is not a shadow.
     // AssumedFromLiveTraffic marks a simulated aircraft that was assumed from the feed — the only state
     // UNASSUME accepts, so the menus offer the release-to-the-feed item exactly for those.
-    public bool IsLiveTraffic { get; init; } = false;
-    public bool LiveTrafficStale { get; init; } = false;
-    public string? LiveTrafficSource { get; init; } = null;
-    public int? LiveTrafficAgeSeconds { get; init; } = null;
-    public bool AssumedFromLiveTraffic { get; init; } = false;
+    public bool IsLiveTraffic { get; init; }
+    public bool LiveTrafficStale { get; init; }
+    public string? LiveTrafficSource { get; init; }
+    public int? LiveTrafficAgeSeconds { get; init; }
+    public bool AssumedFromLiveTraffic { get; init; }
 
     // The pilot lens's turn preview onto AssignedHeading: AssignedTurnSide is the side the sim turns now (+1 right, -1 left;
     // null with no assigned heading or when already on it) and TurnRateDegPerSec the aircraft's turn rate in degrees per second.
-    public int? AssignedTurnSide { get; init; } = null;
-    public double TurnRateDegPerSec { get; init; } = 0;
+    public int? AssignedTurnSide { get; init; }
+    public double TurnRateDegPerSec { get; init; }
 
     // HasFlightPlanRecord = the sim aircraft has a flight-plan record (AircraftFlightPlan.HasFlightPlan), whatever its
     // fields; a live shadow's TAIS en-route plan can have one with no airports or route. The unlinked-shadow test reads it.
-    public bool HasFlightPlanRecord { get; init; } = false;
+    public bool HasFlightPlanRecord { get; init; }
 
     // The tug's pose while the aircraft is under tow: the direction from the nose gear out along the towbar to
     // the tug, degrees true, null when no tug is attached. Kept name-for-name in sync with the server's
     // AircraftStateDto; the ground view draws the tug from it.
-    public double? TowbarTrueHeadingDeg { get; init; } = null;
+    public double? TowbarTrueHeadingDeg { get; init; }
 
     // The speed the aircraft is commanding, knots, null when it commands none. Kept name-for-name in sync with the
     // server's AircraftStateDto; the push-route preview reads it to tell a parked or held neighbour from a creeping one.
-    public double? TargetSpeedKts { get; init; } = null;
+    public double? TargetSpeedKts { get; init; }
 
     // The runway whose bar is the next uncleared one on the taxi route, as the end to name in CROSS ("28R"), computed
     // beside the situation flags; null when the next bar is no runway crossing. Kept name-for-name in sync with the
     // server's AircraftStateDto; the quick list's Cross names and sends it.
-    public string? NextCrossingRunway { get; init; } = null;
+    public string? NextCrossingRunway { get; init; }
 
     // The named exits the arrival can make, in order along the runway, on the last miles of final and on the rollout; empty
     // when none is makeable, null when there is no list. Kept name-for-name in sync with the server's AircraftStateDto; the
     // Exit left / Exit right flyouts offer one row per exit on that side.
-    public IReadOnlyList<ExitAheadDto>? ExitsAhead { get; init; } = null;
+    public IReadOnlyList<ExitAheadDto>? ExitsAhead { get; init; }
 
     // Where the aircraft's taxi route meets other aircraft's routes, as the server's ground conflict detector predicts it: one
     // row per other aircraft (its callsign, the junction's node id and position); null when it meets none or has no route.
     // Kept name-for-name in sync with the server's AircraftStateDto.
-    public IReadOnlyList<GroundMeetPointDto>? MeetPoints { get; init; } = null;
+    public IReadOnlyList<GroundMeetPointDto>? MeetPoints { get; init; }
 
     // How the aircraft leaves the stand it is parked on, "PushBack", "TaxiOut" or "Either"; null when it is not at a
     // stand. Kept name-for-name in sync with the server's AircraftStateDto; the menus hide the push entries for a
     // taxi-out stand only.
-    public string? StandDeparture { get; init; } = null;
+    public string? StandDeparture { get; init; }
 
     // The traffic-advisory matcher's inputs the fields above do not carry, kept name-for-name in sync with the server's
     // AircraftStateDto (built there by Yaat.Sim.Commands.TrafficAdvisoryCandidate.From). TrueTrack is the ground track,
     // degrees true; IsManeuvering is the matcher's own bank test. The pattern triple is the sim's classification of the
     // active pattern or final phase (leg, side, distance to the threshold in NM): all null outside a pattern, the side null
     // on final. Sent, never re-derived on the client.
-    public double TrueTrack { get; init; } = 0;
-    public bool IsManeuvering { get; init; } = false;
-    public Yaat.Sim.Phases.PatternEntryLeg? PatternLeg { get; init; } = null;
-    public Yaat.Sim.Phases.PatternDirection? PatternSide { get; init; } = null;
-    public double? PatternDistanceNm { get; init; } = null;
+    public double TrueTrack { get; init; }
+    public bool IsManeuvering { get; init; }
+    public Yaat.Sim.Phases.PatternEntryLeg? PatternLeg { get; init; }
+    public Yaat.Sim.Phases.PatternDirection? PatternSide { get; init; }
+    public double? PatternDistanceNm { get; init; }
 
     // The deferred reports armed by REPORT, as the sim projects them (the armed pattern legs, the N-mile final and the fix);
     // null when nothing is armed. Kept name-for-name in sync with the server's AircraftStateDto.
-    public ArmedReportsDto? ArmedReports { get; init; } = null;
+    public ArmedReportsDto? ArmedReports { get; init; }
 
     // The pilot's request awaiting the controller (unanswered or on standby), null when none is open; and whether the
     // pilot has made initial contact. Kept name-for-name in sync with the server's AircraftStateDto.
-    public PendingPilotRequestDto? PendingPilotRequest { get; init; } = null;
-    public bool HasMadeInitialContact { get; init; } = false;
+    public PendingPilotRequestDto? PendingPilotRequest { get; init; }
+    public bool HasMadeInitialContact { get; init; }
 
     // The ERAM data block's line-2 inputs the YAAT Scope formats as CRC does: the interim, local interim, procedure and
     // controller-entered altitudes (hundreds of feet), the vertical-conformance latch, the flight-plan altitude an ERAM
     // viewer is sent (feet), whether Mode C was ever received, and the frozen and coast flags. Kept name-for-name in sync
     // with the server's AircraftStateDto.
-    public int? EramInterimAltitude { get; init; } = null;
-    public int? EramLocalInterimAltitude { get; init; } = null;
-    public int? EramProcedureAltitude { get; init; } = null;
-    public int? EramControllerEnteredAltitude { get; init; } = null;
-    public bool EramReachedAssignedAltitude { get; init; } = false;
-    public int? EramPlanAltitudeFeet { get; init; } = null;
-    public bool TransponderHasReportedModeC { get; init; } = false;
-    public bool EramIsFrozen { get; init; } = false;
-    public bool EramIsCoastTrack { get; init; } = false;
-    public bool EramIsCoverageCoasting { get; init; } = false;
+    public int? EramInterimAltitude { get; init; }
+    public int? EramLocalInterimAltitude { get; init; }
+    public int? EramProcedureAltitude { get; init; }
+    public int? EramControllerEnteredAltitude { get; init; }
+    public bool EramReachedAssignedAltitude { get; init; }
+    public int? EramPlanAltitudeFeet { get; init; }
+    public bool TransponderHasReportedModeC { get; init; }
+    public bool EramIsFrozen { get; init; }
+    public bool EramIsCoastTrack { get; init; }
+    public bool EramIsCoverageCoasting { get; init; }
 
     // The ERAM data block's line-3, line-4 and column-0 inputs: the controller's HSF annotations (heading, speed, free
     // text), the sector ids that marked the aircraft on frequency (VCI), whether the target is correlated, whether its
     // special-purpose code blinks, the handoff peer's Field E id token, and the recently-accepted indicator (the previous
     // owner's sector and facility ids, whether the track was force-taken, and the acceptor's Field E token), set only while its 30 s
     // window is open. Kept name-for-name in sync with the server's AircraftStateDto.
-    public string? EramAssignedHeading { get; init; } = null;
-    public string? EramAssignedSpeed { get; init; } = null;
-    public string? EramFreeText { get; init; } = null;
+    public string? EramAssignedHeading { get; init; }
+    public string? EramAssignedSpeed { get; init; }
+    public string? EramFreeText { get; init; }
 
     // Nullable as the other lists here are: the hub's source-generated JSON sets a missing init-only member to null.
-    public List<string>? EramOnFrequencySectorIds { get; init; } = null;
-    public bool EramIsCorrelated { get; init; } = false;
-    public bool EramSpcBlinking { get; init; } = false;
-    public string? EramHandoffPeerFieldE { get; init; } = null;
-    public string? EramRecentHandoffFromSectorId { get; init; } = null;
-    public string? EramRecentHandoffFromFacilityId { get; init; } = null;
-    public bool EramRecentHandoffWasForced { get; init; } = false;
-    public string? EramRecentHandoffPeerFieldE { get; init; } = null;
+    public List<string>? EramOnFrequencySectorIds { get; init; }
+    public bool EramIsCorrelated { get; init; }
+    public bool EramSpcBlinking { get; init; }
+    public string? EramHandoffPeerFieldE { get; init; }
+    public string? EramRecentHandoffFromSectorId { get; init; }
+    public string? EramRecentHandoffFromFacilityId { get; init; }
+    public bool EramRecentHandoffWasForced { get; init; }
+    public string? EramRecentHandoffPeerFieldE { get; init; }
 
     // The ERAM sectors whose Field-A dwell lock holds this track's data block, ordered ordinally by facility then sector; the
     // client compares the pairs with its own viewer's ERAM sector. Nullable as the other lists here are.
-    public List<EramSectorKey>? EramDwellLockedSectors { get; init; } = null;
+    public List<EramSectorKey>? EramDwellLockedSectors { get; init; }
 
     // The ERAM sectors whose bare QS {FLID} suppressed this track's fourth line (line 4 shows its DEST/TYPE fallback in place
     // of the HSF data), ordered ordinally by facility then sector. Nullable as the other lists here are.
-    public List<EramSectorKey>? EramFourthLineSuppressedSectors { get; init; } = null;
+    public List<EramSectorKey>? EramFourthLineSuppressedSectors { get; init; }
 
     // The label of the ERAM CRR group this track is a member of; null when it is in none. The groups arrive on
     // EramCrrGroupsChanged and RoomStateDto.EramCrrGroups.
-    public string? EramCrrGroup { get; init; } = null;
+    public string? EramCrrGroup { get; init; }
 
     // The ERAM data block's line-3 and target inputs: the pilot's CID, the destination's ERAM airport character (null when the
     // room ARTCC lists none) and the radar-target symbol the server computes. Each is null from a server that predates it. Kept
     // name-for-name in sync with the server's AircraftStateDto.
-    public string? Cid { get; init; } = null;
-    public string? EramAirportLetter { get; init; } = null;
-    public Yaat.Sim.EramTargetSymbolType? EramSymbolType { get; init; } = null;
+    public string? Cid { get; init; }
+    public string? EramAirportLetter { get; init; }
+    public Yaat.Sim.EramTargetSymbolType? EramSymbolType { get; init; }
 
     // The ERAM point outs on this track: each one's initiating and receiving sector, whether the receiver acknowledged it and
     // whether it was R-side cleared; null from a server that predates it. The Scope draws the FDB line-0 P/A mark from them.
     // Kept name-for-name in sync with the server's AircraftStateDto.
-    public List<EramPointoutDto>? EramPointouts { get; init; } = null;
+    public List<EramPointoutDto>? EramPointouts { get; init; }
 
     // The identities the client compares with the position it acts as (Yaat.Sim.TrackCoordinationView): the owner's and the
     // handoff peer's facility ids, the position that redirected the handoff, and the pending pointout's recipient and sender
     // TCP codes (null unless the pointout is pending). Kept name-for-name in sync with the server's AircraftStateDto.
-    public string? OwnerFacilityId { get; init; } = null;
-    public string? HandoffPeerFacilityId { get; init; } = null;
-    public string? HandoffRedirectedByCallsign { get; init; } = null;
-    public string? HandoffRedirectedBySectorCode { get; init; } = null;
-    public string? HandoffRedirectedByFacilityId { get; init; } = null;
-    public string? PointoutRecipientCode { get; init; } = null;
-    public string? PointoutSenderCode { get; init; } = null;
+    public string? OwnerFacilityId { get; init; }
+    public string? HandoffPeerFacilityId { get; init; }
+    public string? HandoffRedirectedByCallsign { get; init; }
+    public string? HandoffRedirectedBySectorCode { get; init; }
+    public string? HandoffRedirectedByFacilityId { get; init; }
+    public string? PointoutRecipientCode { get; init; }
+    public string? PointoutSenderCode { get; init; }
 }
 
 /// <summary>

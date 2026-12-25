@@ -57,7 +57,7 @@ public sealed class SendKeysHandler(NodeRegistry registry, TargetResolver target
 
         foreach (KeyStroke stroke in parameters.Strokes)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => Send(target, stroke), DispatcherPriority.Input);
+            await Dispatcher.UIThread.InvokeAsync(() => Send(target, stroke), DispatcherPriority.Input, cancellationToken);
         }
 
         return new SendKeysResult(target.NodeId, parameters.Strokes.Count);

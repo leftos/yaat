@@ -239,7 +239,7 @@ public class OakTaxiResolutionE2ETests(ITestOutputHelper output)
 
         // The unreachable-toward-GA1 taxiway D is dropped with a warning naming it.
         Assert.NotNull(result.Message);
-        Assert.Contains(route.Warnings, w => w.Contains("D", StringComparison.Ordinal));
+        Assert.Contains(route.Warnings, w => w.Contains('D', StringComparison.Ordinal));
     }
 
     /// <summary>

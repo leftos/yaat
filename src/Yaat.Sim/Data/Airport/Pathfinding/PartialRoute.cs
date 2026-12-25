@@ -99,26 +99,3 @@ public sealed record PartialRoute(
         throw new InvalidOperationException($"Node {nodeId} not found in partial route chain.");
     }
 }
-
-/// <summary>
-/// Priority queue entry for the A* open set. Ordered by ascending f-score.
-/// </summary>
-public sealed record SearchFrontierEntry(PartialRoute Route, double FScore) : IComparable<SearchFrontierEntry>
-{
-    public int CompareTo(SearchFrontierEntry? other)
-    {
-        if (other is null)
-        {
-            return 1;
-        }
-
-        int cmp = FScore.CompareTo(other.FScore);
-        if (cmp != 0)
-        {
-            return cmp;
-        }
-
-        // Tie-break by depth descending (prefer deeper routes — closer to goal).
-        return other.Route.Depth.CompareTo(Route.Depth);
-    }
-}

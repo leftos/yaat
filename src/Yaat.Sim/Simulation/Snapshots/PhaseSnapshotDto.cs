@@ -1477,8 +1477,8 @@ public sealed class RunwayExitPhaseDto : PhaseDto
     public int ExitWaypointIndex { get; init; }
     public required double ExitSpeed { get; init; }
     public required double TimeSinceLastLog { get; init; }
-    public required double RunwayHeadingDeg { get; init; } = 0.0;
-    public required int ExitStateValue { get; init; } = 0;
+    public required double RunwayHeadingDeg { get; init; }
+    public required int ExitStateValue { get; init; }
 
     // Latched once the aircraft is committed AND has begun the turn-off, which is what closes the window
     // for a late EL/ER/EXIT. Not `required`: absent on older snapshots, where false is the safe reading
@@ -1859,13 +1859,13 @@ public sealed class InitialClimbPhaseDto : PhaseDto
     public double? DepartureHeadingDeg { get; init; }
     public double? PhaseCompletionAltitude { get; init; }
     public required double SelfClearAltitude { get; init; }
-    public required double RunwayDerLat { get; init; } = 0.0;
-    public required double RunwayDerLon { get; init; } = 0.0;
-    public required double RunwayHeadingDeg { get; init; } = 0.0;
-    public required double VfrTurnAltitude { get; init; } = 0.0;
-    public required bool VfrTurnApplied { get; init; } = false;
-    public required bool RvSidActive { get; init; } = false;
-    public required double RvSidHandoffElapsed { get; init; } = 0.0;
+    public required double RunwayDerLat { get; init; }
+    public required double RunwayDerLon { get; init; }
+    public required double RunwayHeadingDeg { get; init; }
+    public required double VfrTurnAltitude { get; init; }
+    public required bool VfrTurnApplied { get; init; }
+    public required bool RvSidActive { get; init; }
+    public required double RvSidHandoffElapsed { get; init; }
     public bool RvSidDeferHeadingUntilMinAlt { get; init; }
     public bool RvSidHoldRunwayHeading { get; init; }
     public List<ProcedureLegDto>? DepartureProcedureLegs { get; init; }
@@ -2009,7 +2009,7 @@ public sealed class FinalApproachPhaseDto : PhaseDto
     public required bool InterceptChecked { get; init; }
     public required bool IsPatternTraffic { get; init; }
     public required bool TooHighGoAroundChecked { get; init; }
-    public required bool FasSet { get; init; } = false;
+    public required bool FasSet { get; init; }
 
     /// <summary>
     /// True once the aircraft has been commanded down to the configuration speed
@@ -2350,7 +2350,7 @@ public sealed class DownwindPhaseDto : PhaseDto
     /// the field) makes the restored leg take the assignment in force on its next tick as the baseline.</summary>
     public bool? AssignedAltitudeBaselineRecorded { get; init; }
 
-    public required bool MidfieldBroadcastIssued { get; init; } = false;
+    public required bool MidfieldBroadcastIssued { get; init; }
 
     /// <summary>One-shot per leg: the controller-armed midfield-downwind report (<c>REPORT MIDFIELD</c>) has been voiced
     /// on this downwind. Written only when true; null (omitted) otherwise and in snapshots predating the field.</summary>
@@ -2403,7 +2403,7 @@ public sealed class UpwindPhaseDto : PhaseDto
     public required double TargetLat { get; init; }
     public required double TargetLon { get; init; }
     public required double UpwindHeadingDeg { get; init; }
-    public required double MinTurnAltitude { get; init; } = 0.0;
+    public required double MinTurnAltitude { get; init; }
 
     /// <summary>Continuous-climb target (ft MSL) for a pattern-exit departure; null otherwise.</summary>
     public int? DepartureClimbTargetFt { get; init; }

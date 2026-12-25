@@ -27,7 +27,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void TickAutoTdlsQueue()
     {
-        if (Tdls.Configs.Count == 0 || Scenario is not { } scenario)
+        if (Tdls.Configs.IsEmpty || Scenario is not { } scenario)
         {
             return;
         }
@@ -52,7 +52,7 @@ public sealed partial class SimulationEngine
     {
         // A live-traffic shadow is a real departure someone else already cleared; auto-queuing it would flood
         // the PDC queue with every real flight at a TDLS airport. Manual TDLS on a shadow stays possible.
-        if (tdls.Configs.Count == 0 || ac.IsShadow)
+        if (tdls.Configs.IsEmpty || ac.IsShadow)
         {
             return null;
         }

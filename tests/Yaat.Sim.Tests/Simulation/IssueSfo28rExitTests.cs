@@ -72,12 +72,13 @@ public class IssueSfo28rExitTests(ITestOutputHelper output)
 
                 if (phase == "Runway Exit")
                 {
-                    if (!exitEntryTime.ContainsKey(callsign))
+                    if (!exitEntryTime.TryGetValue(callsign, out int entryTime))
                     {
-                        exitEntryTime[callsign] = t;
+                        entryTime = t;
+                        exitEntryTime[callsign] = entryTime;
                     }
 
-                    exitDuration[callsign] = t - exitEntryTime[callsign];
+                    exitDuration[callsign] = t - entryTime;
                 }
                 else if (exitEntryTime.ContainsKey(callsign) && !exitCompleted.ContainsKey(callsign))
                 {

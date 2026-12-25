@@ -226,9 +226,9 @@ public class CliTests
         );
         run.Handler.Respond(
             ScenarioUrl + "fails",
-            async _ =>
+            async cancellationToken =>
             {
-                await hangsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await hangsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             }
         );

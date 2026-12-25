@@ -56,11 +56,11 @@ public static class CifpParser
         {
             (string Airport, string Runway) key = (candidate.Airport, candidate.Runway);
 
-            if (fafFixes.ContainsKey(key))
+            if (fafFixes.TryGetValue(key, out string? existingFafFix))
             {
                 // Only replace if this approach has higher priority
                 FafCandidate? existingKey = fafByApproach.Values.FirstOrDefault(c =>
-                    c.Airport == candidate.Airport && c.Runway == candidate.Runway && c.FafFix == fafFixes[key]
+                    c.Airport == candidate.Airport && c.Runway == candidate.Runway && c.FafFix == existingFafFix
                 );
                 if (existingKey is not null && candidate.Priority < existingKey.Priority)
                 {
