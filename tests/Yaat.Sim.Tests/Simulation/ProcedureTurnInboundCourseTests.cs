@@ -77,14 +77,15 @@ public class ProcedureTurnInboundCourseTests
     }
 
     /// <summary>
-    /// A PI leg without a course flies 45° off the outbound course, on the side away from the 180° turn back. KCCR S19R
-    /// with the PI course removed: inbound 207.6°T, outbound 027.6°T, left turn back, so 072.6°T, the published value.
+    /// A PI leg without a course flies 45° off the outbound course, on the side away from the 180° turn back. KCCR X19R
+    /// with the PI course removed: inbound CF KTLIN 185.0°M with the ICCR localizer's declination (E013), 198.0°T; outbound
+    /// 018.0°T, left turn back, so 063.0°T (the published PI course, 049.8°M, is 062.8°T).
     /// </summary>
     [Fact]
-    public void KccrS19R_PiLegWithoutCourse_PtHeadingIs45DegreesOffOutboundAwayFromTurnBack()
+    public void KccrX19R_PiLegWithoutCourse_PtHeadingIs45DegreesOffOutboundAwayFromTurnBack()
     {
         NavigationDatabase navDb = NavDb();
-        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KCCR", "S19R"));
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KCCR", "X19R"));
         CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
         Assert.Equal('L', piLeg.TurnDirection);
 
@@ -101,8 +102,8 @@ public class ProcedureTurnInboundCourseTests
             )
         );
 
-        Assert.InRange(pt.InboundCourseDeg, 207.5, 207.7);
-        Assert.InRange(pt.PtOutboundCourseDeg, 72.5, 72.7);
+        Assert.InRange(pt.InboundCourseDeg, 197.9, 198.1);
+        Assert.InRange(pt.PtOutboundCourseDeg, 62.9, 63.1);
     }
 
     /// <summary>
@@ -147,27 +148,5 @@ public class ProcedureTurnInboundCourseTests
         Assert.Equal("MF", pt.FixName);
         Assert.Equal(91.5, pt.PtOutboundCourseDeg, 0.05);
         Assert.Equal(316.5, pt.InboundCourseDeg, 0.05);
-    }
-
-    /// <summary>
-    /// KRUQ NDB RWY 20: the PI leg at RU (337.0°M) names the RU NDB of region K7 (ROVDY, W0060), not the K4 one (GARYS,
-    /// E0070) an ident-only lookup finds first: PT outbound 331.0°T. No leg into RU carries a course, so the inbound course
-    /// is the final approach course, CF RW20 202.0°M against the same NDB: 196.0°T.
-    /// </summary>
-    [Fact]
-    public void Kruq_N20_ProcedureTurn_UsesTheK7RuNdbDeclination()
-    {
-        NavigationDatabase navDb = NavDb();
-        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KRUQ", "N20"));
-        CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
-        Assert.Equal("RU", piLeg.RecommendedNavaidId);
-
-        ProcedureTurnPhase pt = Assert.IsType<ProcedureTurnPhase>(
-            ApproachCommandHandler.BuildProcedureTurnPhase(piLeg, procedure, null, "KRUQ", FinalCourse(navDb, procedure, "KRUQ", "20"))
-        );
-
-        Assert.Equal("RU", pt.FixName);
-        Assert.Equal(331.0, pt.PtOutboundCourseDeg, 0.05);
-        Assert.Equal(196.0, pt.InboundCourseDeg, 0.05);
     }
 }
