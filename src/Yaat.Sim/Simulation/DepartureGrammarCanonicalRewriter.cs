@@ -59,10 +59,7 @@ public static partial class DepartureGrammarCanonicalRewriter
                 continue;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Pre-runway-grammar recorded command '{Old}' rewritten as '{New}'", command.Command, rewritten);
-            }
+            Log.PreRunwayGrammarRecordedCommandRewritten(command.Command, rewritten);
             actions[i] = command with { Command = rewritten };
             changed = true;
         }
@@ -143,4 +140,10 @@ public static partial class DepartureGrammarCanonicalRewriter
 
     [GeneratedRegex("^[0-9]{1,2}[LCR]?$", RegexOptions.IgnoreCase)]
     private static partial Regex Runway();
+}
+
+internal static partial class DepartureGrammarCanonicalRewriterLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pre-runway-grammar recorded command '{Old}' rewritten as '{New}'")]
+    internal static partial void PreRunwayGrammarRecordedCommandRewritten(this ILogger logger, string old, string @new);
 }

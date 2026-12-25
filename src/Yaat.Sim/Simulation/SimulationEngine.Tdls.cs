@@ -418,10 +418,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Auto-queued PDC for {Callsign} at facility {FacilityId}", queued.AircraftId, queued.FacilityId);
-        }
+        _logger.AutoQueuedPDCForAtFacility(queued.AircraftId, queued.FacilityId);
     }
 
     /// <summary>
@@ -516,4 +513,10 @@ public sealed partial class SimulationEngine
         DrainAsdexSafetyLogicConfigChangesInto(host);
         DrainDisconnectCoastClearsInto(host);
     }
+}
+
+internal static partial class SimulationEngineTdlsLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-queued PDC for {Callsign} at facility {FacilityId}")]
+    internal static partial void AutoQueuedPDCForAtFacility(this ILogger logger, string callsign, string facilityId);
 }

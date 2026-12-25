@@ -293,10 +293,7 @@ public sealed partial class LocalScenarioStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Copying the bundled scenario sidecar {Path} to working copy {Id} failed", bundledSidecarPath, id);
-            }
+            Log.CopyingTheBundledScenarioSidecarTo(ex, bundledSidecarPath, id);
         }
     }
 
@@ -421,10 +418,7 @@ public sealed partial class LocalScenarioStore
             WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "No export was recorded");
             string hash = ComputeExportHash(ComputeContentHash(scenario!), source.SidecarText);
             WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = hash });
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Recorded an export of working copy {Id} of {ArtccId}", id, artccId);
-            }
+            Log.RecordedAnExportOfWorkingCopy(id, artccId);
         }
     }
 
@@ -480,10 +474,7 @@ public sealed partial class LocalScenarioStore
             StoreFiles.WriteAtomically(BasePath(dir, id), newBaseText);
             StoreFiles.WriteAtomically(path, mergedJson);
             WriteSidecar(dir, id, sidecar with { BaseVersion = newBaseVersion, BaseContentHash = baseContentHash });
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Applied a merge to working copy {Id} of {ArtccId}", id, artccId);
-            }
+            Log.AppliedAMergeToWorkingCopy(id, artccId);
         }
 
         return new WorkingCopySaveResult(WorkingCopySaveStatus.Saved, ScenarioFileStamp.Of(mergedJson));
@@ -660,23 +651,14 @@ public sealed partial class LocalScenarioStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Mirror file {Path} could not be read", path);
-            }
+            Log.MirrorFileCouldNotBeRead(ex, path);
 
             failure = "unreadable: " + ex.Message;
             return null;
         }
     }
 
-    private static void LogVersionCorrected(string id)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("The index version of mirror {Id} was behind its file; corrected", id);
-        }
-    }
+    private static void LogVersionCorrected(string id) => Log.TheIndexVersionOfMirrorWas(id);
 
     private static ServerApplyResult ApplyLocked(string dir, string id, string body, JsonObject scenario)
     {
@@ -962,10 +944,7 @@ public sealed partial class LocalScenarioStore
     {
         string kept = IndexFileName + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture);
         File.Move(path, Path.Combine(dir, kept));
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Scenario index {Path} is corrupt; kept as {Kept} and rebuilt", path, kept);
-        }
+        Log.ScenarioIndexIsCorruptKeptAs(path, kept);
 
         return kept;
     }
@@ -1131,10 +1110,7 @@ public sealed partial class LocalScenarioStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (Log.IsEnabled(LogLevel.Warning))
-                {
-                    Log.LogWarning(ex, "Could not remove the old scenario backup {Path}", old);
-                }
+                Log.CouldNotRemoveTheOldScenario(ex, old);
             }
         }
     }
@@ -1264,12 +1240,7 @@ public sealed partial class LocalScenarioStore
     {
         if (NamesOtherArtcc(artccId, scenario) && Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "Scenario {Id} names ARTCC {Field} but was listed under {ArtccId}; it is kept in that ARTCC's folder",
-                id,
-                TextOf(scenario, "artccId"),
-                artccId
-            );
+            Log.ScenarioNamesARTCCButWasListed(id, TextOf(scenario, "artccId"), artccId);
         }
     }
 
@@ -1437,3 +1408,33 @@ public enum WorkingCopySaveStatus
 /// <param name="Status">What the save did.</param>
 /// <param name="Stamp">The copy's stamp after the call: the saved text's, or the current file's when nothing was written.</param>
 public sealed record WorkingCopySaveResult(WorkingCopySaveStatus Status, string Stamp);
+
+internal static partial class LocalScenarioStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Copying the bundled scenario sidecar {Path} to working copy {Id} failed")]
+    internal static partial void CopyingTheBundledScenarioSidecarTo(this ILogger logger, Exception ex, string path, string id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Recorded an export of working copy {Id} of {ArtccId}")]
+    internal static partial void RecordedAnExportOfWorkingCopy(this ILogger logger, string id, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applied a merge to working copy {Id} of {ArtccId}")]
+    internal static partial void AppliedAMergeToWorkingCopy(this ILogger logger, string id, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Mirror file {Path} could not be read")]
+    internal static partial void MirrorFileCouldNotBeRead(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The index version of mirror {Id} was behind its file; corrected")]
+    internal static partial void TheIndexVersionOfMirrorWas(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario index {Path} is corrupt; kept as {Kept} and rebuilt")]
+    internal static partial void ScenarioIndexIsCorruptKeptAs(this ILogger logger, string path, string kept);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove the old scenario backup {Path}")]
+    internal static partial void CouldNotRemoveTheOldScenario(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Scenario {Id} names ARTCC {Field} but was listed under {ArtccId}; it is kept in that ARTCC's folder"
+    )]
+    internal static partial void ScenarioNamesARTCCButWasListed(this ILogger logger, string id, string field, string artccId);
+}

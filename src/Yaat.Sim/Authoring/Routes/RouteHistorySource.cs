@@ -80,19 +80,13 @@ public sealed class RouteHistorySource(HttpClient http, Func<RouteHistoryEndpoin
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning("The route history search timed out");
-            }
+            Log.TheRouteHistorySearchTimedOut();
 
             return new RouteSourceResult([], TimedOutMessage);
         }
         catch (HttpRequestException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "The route history search failed");
-            }
+            Log.TheRouteHistorySearchFailed(ex);
 
             return new RouteSourceResult([], $"The YAAT server could not be reached for the route history search: {ex.Message}");
         }
@@ -130,10 +124,7 @@ public sealed class RouteHistorySource(HttpClient http, Func<RouteHistoryEndpoin
         }
         catch (JsonException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "The route history reply is not readable JSON");
-            }
+            Log.TheRouteHistoryReplyIsNot(ex);
 
             return new RouteSourceResult([], UnreadableMessage);
         }
@@ -156,4 +147,16 @@ public sealed class RouteHistorySource(HttpClient http, Func<RouteHistoryEndpoin
         ];
         return new RouteSourceResult(routes, reply.Message);
     }
+}
+
+internal static partial class RouteHistorySourceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The route history search timed out")]
+    internal static partial void TheRouteHistorySearchTimedOut(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The route history search failed")]
+    internal static partial void TheRouteHistorySearchFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The route history reply is not readable JSON")]
+    internal static partial void TheRouteHistoryReplyIsNot(this ILogger logger, Exception ex);
 }

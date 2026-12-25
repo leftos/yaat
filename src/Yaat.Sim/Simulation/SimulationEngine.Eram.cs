@@ -138,12 +138,7 @@ public sealed partial class SimulationEngine
             : EramSectorMessages.TryApply(entry.FacilityId, entry.Entry);
         if (!applied)
         {
-            _logger.LogWarning(
-                "Ignoring malformed ERAM room entry {Entry} for facility {Facility} at {Elapsed}s",
-                entry.Entry,
-                entry.FacilityId,
-                entry.ElapsedSeconds
-            );
+            _logger.IgnoringMalformedERAMRoomEntryFor(entry.Entry, entry.FacilityId, entry.ElapsedSeconds);
             return false;
         }
 
@@ -154,4 +149,10 @@ public sealed partial class SimulationEngine
 
         return true;
     }
+}
+
+internal static partial class SimulationEngineEramLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignoring malformed ERAM room entry {Entry} for facility {Facility} at {Elapsed}s")]
+    internal static partial void IgnoringMalformedERAMRoomEntryFor(this ILogger logger, string entry, string facility, double elapsed);
 }

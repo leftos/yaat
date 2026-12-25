@@ -124,7 +124,7 @@ public static class FlightStripSnapshotMapper
         StripInkDecodeResult decoded = StripInkCodec.Decode(item.Annotations);
         if (decoded.Ink is null)
         {
-            Log.LogWarning("Snapshot strip {StripId} has unreadable ink ({Reason}); restoring it without ink", item.Id, decoded.Error);
+            Log.SnapshotStripHasUnreadableInkRestoring(item.Id, decoded.Error);
         }
 
         return decoded.Ink;
@@ -132,4 +132,10 @@ public static class FlightStripSnapshotMapper
 
     /// <summary>A rack key is its 0-based rack index written out ("0", "1", …), the form <c>EnsureRack</c> creates.</summary>
     private static int ParseRackKey(string rackKey) => int.Parse(rackKey, System.Globalization.CultureInfo.InvariantCulture);
+}
+
+internal static partial class FlightStripSnapshotMapperLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Snapshot strip {StripId} has unreadable ink ({Reason}); restoring it without ink")]
+    internal static partial void SnapshotStripHasUnreadableInkRestoring(this ILogger logger, string stripId, string? reason);
 }

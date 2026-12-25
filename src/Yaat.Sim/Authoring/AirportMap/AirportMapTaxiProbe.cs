@@ -32,10 +32,7 @@ public static class AirportMapTaxiProbe
         ArgumentNullException.ThrowIfNull(layout);
         if (TaxiPathfinder.FindRoute(layout, fromNodeId, toNodeId, category, wakeClass) is not { } route)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("The editor's map has no taxi route from #{From} to #{To}", fromNodeId, toNodeId);
-            }
+            Log.TheEditorSMapHasNo(fromNodeId, toNodeId);
 
             return null;
         }
@@ -88,3 +85,9 @@ public sealed record AirportMapTaxiProbeRoute(
     double LengthFt,
     IReadOnlyList<TaxiRouteSegment> Segments
 );
+
+internal static partial class AirportMapTaxiProbeLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The editor's map has no taxi route from #{From} to #{To}")]
+    internal static partial void TheEditorSMapHasNo(this ILogger logger, int from, int to);
+}

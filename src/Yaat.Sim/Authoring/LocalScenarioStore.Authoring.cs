@@ -95,10 +95,7 @@ public sealed partial class LocalScenarioStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (Log.IsEnabled(LogLevel.Warning))
-                {
-                    Log.LogWarning(ex, "Copying the scenario sidecar of {SourceId} to {NewId} failed", sourceId, newId);
-                }
+                Log.CopyingTheScenarioSidecarOfTo(ex, sourceId, newId);
 
                 return new ScenarioSidecarCopyResult(ScenarioSidecarCopyStatus.Failed, ex.Message);
             }
@@ -256,10 +253,7 @@ public sealed partial class LocalScenarioStore
             SeedScenarioSidecar(dir, artccId, id, newId);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Made fresh copy {NewId} of server scenario {Id} of {ArtccId}", newId, id, artccId);
-        }
+        Log.MadeFreshCopyOfServerScenario(newId, id, artccId);
     }
 
     /// <summary>
@@ -285,7 +279,7 @@ public sealed partial class LocalScenarioStore
             deleted |= DeleteIfPresent(BasePath(dir, id));
             if (deleted && Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Deleted working copy {Id} of {ArtccId}", id, artccId);
+                Log.DeletedWorkingCopyOf(id, artccId);
             }
 
             return deleted;
@@ -311,7 +305,7 @@ public sealed partial class LocalScenarioStore
             deleted |= DeleteIfPresent(BasePath(dir, id));
             if (deleted && Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Discarded new working copy {Id} of {ArtccId}", id, artccId);
+                Log.DiscardedNewWorkingCopyOf(id, artccId);
             }
 
             return deleted;
@@ -660,10 +654,7 @@ public sealed partial class LocalScenarioStore
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Could not read the scenario name of {Path} while naming a copy", path);
-            }
+            Log.CouldNotReadTheScenarioName(ex, path);
 
             return null;
         }
@@ -710,7 +701,7 @@ public sealed partial class LocalScenarioStore
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Scenario {Id}: imported file's artccId {Field} differs from {ArtccId}", fileId, TextOf(scenario, "artccId"), artccId);
+            Log.ScenarioImportedFileSArtccIdDiffers(fileId, TextOf(scenario, "artccId"), artccId);
         }
     }
 
@@ -792,4 +783,25 @@ public sealed record ImportResult(ImportOutcome Outcome, string? Id, bool Overwr
     public bool ChangedOnDisk { get; init; }
 
     internal static ImportResult Rejected(string reason) => new(ImportOutcome.Rejected, null, false, false, reason, 0);
+}
+
+internal static partial class LocalScenarioStoreAuthoringLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Copying the scenario sidecar of {SourceId} to {NewId} failed")]
+    internal static partial void CopyingTheScenarioSidecarOfTo(this ILogger logger, Exception ex, string sourceId, string newId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Made fresh copy {NewId} of server scenario {Id} of {ArtccId}")]
+    internal static partial void MadeFreshCopyOfServerScenario(this ILogger logger, string newId, string id, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted working copy {Id} of {ArtccId}")]
+    internal static partial void DeletedWorkingCopyOf(this ILogger logger, string id, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Discarded new working copy {Id} of {ArtccId}")]
+    internal static partial void DiscardedNewWorkingCopyOf(this ILogger logger, string id, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the scenario name of {Path} while naming a copy")]
+    internal static partial void CouldNotReadTheScenarioName(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario {Id}: imported file's artccId {Field} differs from {ArtccId}")]
+    internal static partial void ScenarioImportedFileSArtccIdDiffers(this ILogger logger, string id, string field, string artccId);
 }

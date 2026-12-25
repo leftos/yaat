@@ -357,10 +357,7 @@ public static class HeldReleaseService
         }
 
         world.AcknowledgeControllerResponse(aircraft.Callsign);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("The release answered the release request of {Callsign}; the frequency gate is cleared", aircraft.Callsign);
-        }
+        Log.TheReleaseAnsweredTheReleaseRequest(aircraft.Callsign);
     }
 
     /// <summary>
@@ -587,4 +584,10 @@ public static class HeldReleaseService
     }
 
     private static string StripIcaoK(string id) => id is { Length: 4 } && (id[0] == 'K' || id[0] == 'k') ? id[1..] : id;
+}
+
+internal static partial class HeldReleaseServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The release answered the release request of {Callsign}; the frequency gate is cleared")]
+    internal static partial void TheReleaseAnsweredTheReleaseRequest(this ILogger logger, string callsign);
 }

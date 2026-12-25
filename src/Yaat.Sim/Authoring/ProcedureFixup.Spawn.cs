@@ -189,13 +189,7 @@ public static partial class ProcedureFixup
         return request.PositionType == SpawnPositionType.OnStar;
     }
 
-    private static void LogSkipped(string what, string command, string? error)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Procedure fixup skipped {What} {Command}: {Error}", what, command, error);
-        }
-    }
+    private static void LogSkipped(string what, string command, string? error) => Log.ProcedureFixupSkipped(what, command, error);
 
     private static List<ProcedureFixupRow> SpawnStarRows(FieldScan scan, SpawnRequest request, NavigationDatabase nav)
     {
@@ -259,4 +253,10 @@ public static partial class ProcedureFixup
     {
         public Procedure? Current => Exact is null ? OnlyVersion(Versions) : null;
     }
+}
+
+internal static partial class ProcedureFixupSpawnLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Procedure fixup skipped {What} {Command}: {Error}")]
+    internal static partial void ProcedureFixupSkipped(this ILogger logger, string what, string command, string? error);
 }

@@ -77,7 +77,7 @@ public static class GateAreaFit
         var result = new GateAreaFitResult([.. stands.Select(s => Estimate(layout, s.Node, ceiling))]);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Airport} area {Area}: {Count} stands, tightest {Tightest}", layout.AirportId, area.Area, stands.Count, result.Tightest);
+            Log.AreaStandsTightest(layout.AirportId, area.Area, stands.Count, result.Tightest);
         }
 
         return result;
@@ -88,4 +88,10 @@ public static class GateAreaFit
         double capFt = StandFit.MaxWingspanFt(layout, stand, ceiling, null);
         return new StandEstimate(stand, stand.Name?.Trim() ?? "", capFt, AboutGroup(capFt));
     }
+}
+
+internal static partial class GateAreaFitLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport} area {Area}: {Count} stands, tightest {Tightest}")]
+    internal static partial void AreaStandsTightest(this ILogger logger, string airport, string area, int count, StandEstimate? tightest);
 }

@@ -74,10 +74,7 @@ public static class RpoSheet
                 .ThenBy(a => a.AircraftId, StringComparer.Ordinal)
                 .Select(a => RowOf(a, departure: true)),
         ];
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Built RPO sheet '{SheetName}': {Arrivals} arrivals, {Departures} departures", sheetName, arrivals.Count, departures.Count);
-        }
+        Log.BuiltRPOSheetArrivalsDepartures(sheetName, arrivals.Count, departures.Count);
 
         RpoSummaryRow summary = SummaryOf(scenario, arrivals.Count, departures.Count);
         return new RpoSheetModel(sheetName, arrivals, departures, summary);
@@ -273,3 +270,9 @@ public sealed record RpoSheetModel(
     IReadOnlyList<RpoAircraftRow> Departures,
     RpoSummaryRow Summary
 );
+
+internal static partial class RpoSheetLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Built RPO sheet '{SheetName}': {Arrivals} arrivals, {Departures} departures")]
+    internal static partial void BuiltRPOSheetArrivalsDepartures(this ILogger logger, string sheetName, int arrivals, int departures);
+}

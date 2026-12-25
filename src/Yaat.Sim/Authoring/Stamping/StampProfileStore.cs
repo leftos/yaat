@@ -41,10 +41,7 @@ public sealed class StampProfileStore(string? rootDir)
                 }
 
                 problems.Add(new StoreProblem(fileName, reason));
-                if (Log.IsEnabled(LogLevel.Warning))
-                {
-                    Log.LogWarning("Stamp profile {File} is not readable: {Reason}", fileName, reason);
-                }
+                Log.StampProfileIsNotReadable(fileName, reason);
             }
         }
 
@@ -157,3 +154,9 @@ public sealed class StampProfileStore(string? rootDir)
 /// <param name="Profiles">The readable profiles, sorted by name then id.</param>
 /// <param name="Problems">One entry per file that is not a readable profile, by file name.</param>
 public sealed record StampProfileListing(IReadOnlyList<StampProfile> Profiles, IReadOnlyList<StoreProblem> Problems);
+
+internal static partial class StampProfileStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stamp profile {File} is not readable: {Reason}")]
+    internal static partial void StampProfileIsNotReadable(this ILogger logger, string file, string reason);
+}

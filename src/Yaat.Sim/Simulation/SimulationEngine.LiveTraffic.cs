@@ -28,7 +28,7 @@ public sealed partial class SimulationEngine
         {
             if (spawnState is null)
             {
-                _logger.LogWarning("Live sample for unknown aircraft {Callsign} without spawn state; ignored", callsign);
+                _logger.LiveSampleForUnknownAircraftWithout(callsign);
                 return false;
             }
 
@@ -152,10 +152,7 @@ public sealed partial class SimulationEngine
                 {
                     ac.CompletionReason = CompletionReason.Landed;
                     ac.CompletedAtSeconds = Scenario?.ElapsedSeconds;
-                    if (_logger.IsEnabled(LogLevel.Information))
-                    {
-                        _logger.LogInformation("{Callsign} (live) landed at {Airport}", ac.Callsign, Scenario?.PrimaryAirportId);
-                    }
+                    _logger.LiveLandedAt(ac.Callsign, Scenario?.PrimaryAirportId);
                 }
             }
 
@@ -445,7 +442,7 @@ public sealed partial class SimulationEngine
         {
             if (recorded.SpawnState is null)
             {
-                _logger.LogWarning("Replayed live sample for unknown aircraft {Callsign} without spawn state; ignored", recorded.Callsign);
+                _logger.ReplayedLiveSampleForUnknownAircraft(recorded.Callsign);
                 return false;
             }
 
@@ -528,4 +525,16 @@ public sealed partial class SimulationEngine
         World.AddAircraft(state);
         return state;
     }
+}
+
+internal static partial class SimulationEngineLiveTrafficLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live sample for unknown aircraft {Callsign} without spawn state; ignored")]
+    internal static partial void LiveSampleForUnknownAircraftWithout(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Callsign} (live) landed at {Airport}")]
+    internal static partial void LiveLandedAt(this ILogger logger, string callsign, string? airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Replayed live sample for unknown aircraft {Callsign} without spawn state; ignored")]
+    internal static partial void ReplayedLiveSampleForUnknownAircraft(this ILogger logger, string callsign);
 }

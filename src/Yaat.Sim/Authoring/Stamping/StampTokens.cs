@@ -37,7 +37,7 @@ public static partial class StampTokens
         };
         if ((value is null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Unknown stamp token {{{Name}}} left as written", name);
+            Log.UnknownStampTokenLeftAsWritten(name);
         }
 
         return value;
@@ -45,4 +45,10 @@ public static partial class StampTokens
 
     [GeneratedRegex(@"\{([A-Za-z]+)\}")]
     private static partial Regex TokenPattern();
+}
+
+internal static partial class StampTokensLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Unknown stamp token {{{Name}}} left as written")]
+    internal static partial void UnknownStampTokenLeftAsWritten(this ILogger logger, string name);
 }

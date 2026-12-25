@@ -27,10 +27,7 @@ public static class RouteTokens
             return new DottedToken(token, "");
         }
 
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("Route token {Token} splits at index {Dot}", token, dot);
-        }
+        Log.RouteTokenSplitsAtIndex(token, dot);
 
         return new DottedToken(token[..dot], token[dot..]);
     }
@@ -45,3 +42,9 @@ public static class RouteTokens
 /// <param name="Head">The part before the first '.', or the whole token.</param>
 /// <param name="Rest">The rest from the '.' on, or empty.</param>
 public readonly record struct DottedToken(string Head, string Rest);
+
+internal static partial class RouteTokensLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Route token {Token} splits at index {Dot}")]
+    internal static partial void RouteTokenSplitsAtIndex(this ILogger logger, string token, int dot);
+}

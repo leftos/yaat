@@ -121,13 +121,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Logs at Debug that <paramref name="callsign"/> was released in an RPO room, with no automatic takeoff clearance.</summary>
-    private void LogReleasedInRpoRoom(string callsign)
-    {
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("{Callsign} released in an RPO room: no automatic takeoff clearance", callsign);
-        }
-    }
+    private void LogReleasedInRpoRoom(string callsign) => _logger.ReleasedInAnRPORoomNo(callsign);
 
     /// <summary>Per aircraft, the last reason the simulated tower logged for keeping its departure waiting; logging only, never sim state.</summary>
     private readonly Dictionary<string, string> _simulatedTowerWaitReasons = new(StringComparer.OrdinalIgnoreCase);
@@ -207,10 +201,7 @@ public sealed partial class SimulationEngine
         }
 
         _simulatedTowerWaitReasons[callsign] = reason;
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("[Sim tower] {Callsign} waits for its takeoff clearance: {Reason}", callsign, reason);
-        }
+        _logger.SimTowerWaitsForItsTakeoff(callsign, reason);
     }
 
     private static bool IsAtItsDepartureRunway(AircraftState aircraft) =>
@@ -319,10 +310,7 @@ public sealed partial class SimulationEngine
         aircraft.HasAnnouncedLinedUpReady = true;
         if (!scenario.SoloTrainingMode)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug("{Callsign} lined up in an RPO room: call-up closed, waiting for the RPO's takeoff clearance", aircraft.Callsign);
-            }
+            _logger.LinedUpInAnRPORoom(aircraft.Callsign);
             return;
         }
 
@@ -358,19 +346,13 @@ public sealed partial class SimulationEngine
         aircraft.HasAnnouncedLinedUpReady = true;
         if (!scenario.SoloTrainingMode)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug("{Callsign} released at the spawn gate in an RPO room: waiting for the RPO's takeoff clearance", aircraft.Callsign);
-            }
+            _logger.ReleasedAtTheSpawnGateIn(aircraft.Callsign);
             return;
         }
 
         aircraft.Ground.ReleasedForDeparture = true;
         aircraft.Ground.ReleasedAtSeconds = scenario.ElapsedSeconds;
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("{Callsign} released at the spawn gate: the released departure's takeoff clock starts", aircraft.Callsign);
-        }
+        _logger.ReleasedAtTheSpawnGateThe(aircraft.Callsign);
     }
 
     /// <summary>
@@ -406,7 +388,7 @@ public sealed partial class SimulationEngine
         );
         if (!parsed.IsSuccess)
         {
-            _logger.LogWarning("Auto-CTO parse failed for released departure {Callsign}", aircraft.Callsign);
+            _logger.AutoCTOParseFailedForReleased(aircraft.Callsign);
             return;
         }
 
@@ -569,12 +551,7 @@ public sealed partial class SimulationEngine
     {
         if (!timedResult.IsSuccess)
         {
-            _logger.LogWarning(
-                "Timed preset parse failed for {Callsign}: \"{Command}\" — {Reason}",
-                preset.Callsign,
-                preset.Command,
-                timedResult.Reason
-            );
+            _logger.TimedPresetParseFailedFor(preset.Callsign, preset.Command, timedResult.Reason);
             EmitTerminal("Warning", preset.Callsign, $"[Preset] Unparseable: {preset.Command}");
             return;
         }
@@ -656,7 +633,7 @@ public sealed partial class SimulationEngine
         ParseResult<ParsedCommand> globalResult = CommandParser.Parse(command);
         if (!globalResult.IsSuccess)
         {
-            _logger.LogWarning("Unknown trigger command: {Cmd} — {Reason}", command, globalResult.Reason);
+            _logger.UnknownTriggerCommand(command, globalResult.Reason);
             return;
         }
 
@@ -678,7 +655,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        _logger.LogWarning("Trigger command has no handler: {Cmd}", command);
+        _logger.TriggerCommandHasNoHandler(command);
     }
 
     /// <summary>
@@ -767,7 +744,7 @@ public sealed partial class SimulationEngine
         );
         if (!presetResult.IsSuccess)
         {
-            _logger.LogWarning("Preset parse failed for {Callsign}: \"{Command}\" — {Reason}", aircraft.Callsign, command, presetResult.Reason);
+            _logger.PresetParseFailedFor(aircraft.Callsign, command, presetResult.Reason);
             EmitTerminal("Warning", aircraft.Callsign, $"[Preset] Unparseable: {command}");
             return;
         }
@@ -888,7 +865,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        _logger.LogWarning("[Preset] {Callsign}: \"{Command}\" could not apply — {Message}", aircraft.Callsign, command, outcome.Message);
+        _logger.PresetCouldNotApply(aircraft.Callsign, command, outcome.Message);
         EmitTerminal("Warning", aircraft.Callsign, $"[Preset] could not apply: {outcome.Message}");
     }
 
@@ -979,4 +956,40 @@ public sealed partial class SimulationEngine
     }
 
     // --- Replay helpers ---
+}
+
+internal static partial class SimulationEnginePresetsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} released in an RPO room: no automatic takeoff clearance")]
+    internal static partial void ReleasedInAnRPORoomNo(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Sim tower] {Callsign} waits for its takeoff clearance: {Reason}")]
+    internal static partial void SimTowerWaitsForItsTakeoff(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} lined up in an RPO room: call-up closed, waiting for the RPO's takeoff clearance")]
+    internal static partial void LinedUpInAnRPORoom(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} released at the spawn gate in an RPO room: waiting for the RPO's takeoff clearance")]
+    internal static partial void ReleasedAtTheSpawnGateIn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} released at the spawn gate: the released departure's takeoff clock starts")]
+    internal static partial void ReleasedAtTheSpawnGateThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Auto-CTO parse failed for released departure {Callsign}")]
+    internal static partial void AutoCTOParseFailedForReleased(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Timed preset parse failed for {Callsign}: \"{Command}\" — {Reason}")]
+    internal static partial void TimedPresetParseFailedFor(this ILogger logger, string callsign, string command, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unknown trigger command: {Cmd} — {Reason}")]
+    internal static partial void UnknownTriggerCommand(this ILogger logger, string cmd, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Trigger command has no handler: {Cmd}")]
+    internal static partial void TriggerCommandHasNoHandler(this ILogger logger, string cmd);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preset parse failed for {Callsign}: \"{Command}\" — {Reason}")]
+    internal static partial void PresetParseFailedFor(this ILogger logger, string callsign, string command, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Preset] {Callsign}: \"{Command}\" could not apply — {Message}")]
+    internal static partial void PresetCouldNotApply(this ILogger logger, string callsign, string command, string? message);
 }

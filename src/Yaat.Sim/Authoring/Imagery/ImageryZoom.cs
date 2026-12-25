@@ -32,12 +32,15 @@ public static class ImageryZoom
         int z = (int)Math.Round(Math.Log2(scale), MidpointRounding.AwayFromZero);
         if (z < MinZoom)
         {
-            if (Log.IsEnabled(LogLevel.Trace))
-            {
-                Log.LogTrace("Map zoom {Zoom} at {Lat} is below tile zoom {Min}", viewportZoom, latDeg, MinZoom);
-            }
+            Log.MapZoomAtIsBelowTile(viewportZoom, latDeg, MinZoom);
             return null;
         }
         return Math.Min(z, MaxZoom);
     }
+}
+
+internal static partial class ImageryZoomLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Map zoom {Zoom} at {Lat} is below tile zoom {Min}")]
+    internal static partial void MapZoomAtIsBelowTile(this ILogger logger, double zoom, double lat, int min);
 }

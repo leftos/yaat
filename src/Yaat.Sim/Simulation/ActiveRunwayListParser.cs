@@ -187,7 +187,7 @@ public static partial class ActiveRunwayListParser
         ActiveRunways runways = FromTokenLists(byAirport, source, warnings);
         foreach (string warning in warnings)
         {
-            logger.LogWarning("{Warning}", warning);
+            logger.ActiveRunwayListWarning(warning);
         }
 
         return runways;
@@ -249,4 +249,10 @@ public static partial class ActiveRunwayListParser
 
     [GeneratedRegex(@"^(?<use>[DA])?(?<rwy>(?:0?[1-9]|[12][0-9]|3[0-6])[LRC]?)$", RegexOptions.IgnoreCase)]
     private static partial Regex RunwayToken();
+}
+
+internal static partial class ActiveRunwayListParserLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void ActiveRunwayListWarning(this ILogger logger, string warning);
 }

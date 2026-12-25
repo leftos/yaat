@@ -74,7 +74,7 @@ public static class TowerListSnapshotMapper
 
         if (dropped.Count > 0)
         {
-            Log.LogWarning("{Count} tower list(s) in the snapshot could not be restored: {Lists}", dropped.Count, string.Join(", ", dropped));
+            Log.TowerListSInTheSnapshot(dropped.Count, string.Join(", ", dropped));
         }
     }
 }
@@ -108,4 +108,10 @@ public sealed class TowerListEntryDto
 
     /// <summary>The scenario's elapsed second at which the aircraft came into range. The P-list's sort key.</summary>
     public required double EnteredAtSeconds { get; init; }
+}
+
+internal static partial class TowerListSnapshotMapperLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} tower list(s) in the snapshot could not be restored: {Lists}")]
+    internal static partial void TowerListSInTheSnapshot(this ILogger logger, int count, string lists);
 }

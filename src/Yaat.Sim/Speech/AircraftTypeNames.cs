@@ -90,7 +90,7 @@ public static class AircraftTypeNames
         string path = Path.Combine(AppContext.BaseDirectory, "Speech", "Data", "aircraft-types.tsv");
         if (!File.Exists(path))
         {
-            Log.LogWarning("aircraft-types.tsv not found at {Path}; type-name map will be empty", path);
+            Log.AircraftTypesTsvNotFoundAt(path);
             return new Data(new Dictionary<string, string>(), new Dictionary<string, string>(), LoadAliases());
         }
 
@@ -130,10 +130,7 @@ public static class AircraftTypeNames
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Loaded {ManufacturerCount} ICAO type manufacturers and {FamilyCount} families", mfr.Count, fam.Count);
-        }
+        Log.LoadedICAOTypeManufacturersAndFamilies(mfr.Count, fam.Count);
         return new Data(mfr, fam, LoadAliases());
     }
 
@@ -143,7 +140,7 @@ public static class AircraftTypeNames
         var aliases = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(path))
         {
-            Log.LogWarning("aircraft-type-aliases.tsv not found at {Path}; spoken alias map will be empty", path);
+            Log.AircraftTypeAliasesTsvNotFound(path);
             return aliases;
         }
 
@@ -172,10 +169,7 @@ public static class AircraftTypeNames
             list.Add(name);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Loaded spoken alias names for {AliasCount} ICAO types", aliases.Count);
-        }
+        Log.LoadedSpokenAliasNamesForICAO(aliases.Count);
         return aliases;
     }
 
@@ -184,4 +178,19 @@ public static class AircraftTypeNames
         IReadOnlyDictionary<string, string> Family,
         IReadOnlyDictionary<string, List<string>> Aliases
     );
+}
+
+internal static partial class AircraftTypeNamesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "aircraft-types.tsv not found at {Path}; type-name map will be empty")]
+    internal static partial void AircraftTypesTsvNotFoundAt(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {ManufacturerCount} ICAO type manufacturers and {FamilyCount} families")]
+    internal static partial void LoadedICAOTypeManufacturersAndFamilies(this ILogger logger, int manufacturerCount, int familyCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "aircraft-type-aliases.tsv not found at {Path}; spoken alias map will be empty")]
+    internal static partial void AircraftTypeAliasesTsvNotFound(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded spoken alias names for {AliasCount} ICAO types")]
+    internal static partial void LoadedSpokenAliasNamesForICAO(this ILogger logger, int aliasCount);
 }

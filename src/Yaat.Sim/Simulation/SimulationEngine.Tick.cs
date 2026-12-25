@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Commands;
@@ -208,12 +209,7 @@ public sealed partial class SimulationEngine
         foreach (CommandBlock block in failed)
         {
             string source = string.IsNullOrEmpty(block.SourceCommandText) ? "(no source text)" : block.SourceCommandText;
-            _logger.LogWarning(
-                "[Restore] {Callsign}: could not rehydrate queued block '{Description}' from '{Source}' — dropping it",
-                aircraft.Callsign,
-                block.Description,
-                source
-            );
+            _logger.RestoreCouldNotRehydrateQueuedBlock(aircraft.Callsign, block.Description, source);
             aircraft.PendingWarnings.Add($"{aircraft.Callsign} queued command lost after restore: {block.Description}");
             aircraft.Queue.Blocks.Remove(block);
         }
@@ -472,12 +468,7 @@ public sealed partial class SimulationEngine
         plan.AltitudeFixPassed = true;
         if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(
-                "{Callsign} passed altitude fix {Fix}; ERAM altitude now {Feet} ft",
-                ac.Callsign,
-                plan.Altitude.AltitudeFix,
-                plan.EramAltitudeFeet
-            );
+            _logger.PassedAltitudeFixERAMAltitudeNow(ac.Callsign, plan.Altitude.AltitudeFix, plan.EramAltitudeFeet);
         }
     }
 
@@ -568,32 +559,26 @@ public sealed partial class SimulationEngine
                 {
                     ac.Approach.HasReportedFieldInSight = true;
                     ac.PendingNotifications.Add($"{ac.Callsign} has the field in sight");
-                    if (_logger.IsEnabled(LogLevel.Information))
-                    {
-                        _logger.LogInformation(
-                            "Field acquisition: {Callsign} acquired {Airport} at t={T}s (alt={Alt}ft, vis={Vis}sm, ceil={Ceil}ft AGL)",
-                            ac.Callsign,
-                            airport,
-                            scenario.ElapsedSeconds,
-                            ac.Altitude,
-                            visibilitySm,
-                            primaryCeilingForLogs
-                        );
-                    }
+                    _logger.FieldAcquisitionAcquiredAtTS(
+                        ac.Callsign,
+                        airport,
+                        scenario.ElapsedSeconds,
+                        ac.Altitude,
+                        visibilitySm,
+                        primaryCeilingForLogs
+                    );
                 }
                 else
                 {
                     if (_logger.IsEnabled(LogLevel.Debug))
                     {
-                        _logger.LogDebug(
-                            "Field acquisition attempt failed: {Callsign} cannot see {Airport} at t={T}s (alt={Alt}ft, "
-                                + "vis={Vis}sm, ceil={Ceil}ft AGL, bank={Bank}°)",
+                        _logger.FieldAcquisitionAttemptFailed(
                             ac.Callsign,
                             airport,
                             scenario.ElapsedSeconds,
                             ac.Altitude,
-                            visibilitySm,
-                            primaryCeilingForLogs,
+                            visibilitySm?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
+                            primaryCeilingForLogs?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                             ac.BankAngle
                         );
                     }
@@ -632,15 +617,7 @@ public sealed partial class SimulationEngine
                 {
                     ac.Approach.HasReportedFieldInSight = false;
                     fieldLostThisTick = true;
-                    _logger.LogWarning(
-                        "Field loss: {Callsign} lost sight of {Airport} at t={T}s (alt={Alt}ft, vis={Vis}sm, ceil={Ceil}ft AGL)",
-                        ac.Callsign,
-                        airport,
-                        scenario.ElapsedSeconds,
-                        ac.Altitude,
-                        visibilitySm,
-                        primaryCeilingForLogs
-                    );
+                    _logger.FieldLossLostSightOfAt(ac.Callsign, airport, scenario.ElapsedSeconds, ac.Altitude, visibilitySm, primaryCeilingForLogs);
 
                     // AIM §5-5-11.a.3 disjunction: still following with the traffic in sight →
                     // legal steady state (§7-4-3.c.2 NOTE — the field report was never required
@@ -682,17 +659,13 @@ public sealed partial class SimulationEngine
                                 scenario.RpoShowPilotSpeech,
                                 PilotResponder.BuildTrafficInSight(ac, followCs)
                             );
-                            if (_logger.IsEnabled(LogLevel.Information))
-                            {
-                                _logger.LogInformation(
-                                    "Traffic acquisition: {Callsign} acquired {Target} at t={T}s (dist={Dist}nm, maxRange={MaxRange}nm)",
-                                    ac.Callsign,
-                                    followCs,
-                                    scenario.ElapsedSeconds,
-                                    acquireTrafficResult.DistanceNm,
-                                    acquireTrafficResult.MaxRangeNm
-                                );
-                            }
+                            _logger.TrafficAcquisitionAcquiredAtTS(
+                                ac.Callsign,
+                                followCs,
+                                scenario.ElapsedSeconds,
+                                acquireTrafficResult.DistanceNm,
+                                acquireTrafficResult.MaxRangeNm
+                            );
                         }
                     }
                     else
@@ -710,13 +683,7 @@ public sealed partial class SimulationEngine
                         if (!maintainTrafficResult.Acquired)
                         {
                             ac.Approach.HasReportedTrafficInSight = false;
-                            _logger.LogWarning(
-                                "Traffic loss: {Callsign} lost sight of {Target} at t={T}s ({Reason})",
-                                ac.Callsign,
-                                followCs,
-                                scenario.ElapsedSeconds,
-                                maintainTrafficResult.Reason
-                            );
+                            _logger.TrafficLossLostSightOfAt(ac.Callsign, followCs, scenario.ElapsedSeconds, maintainTrafficResult.Reason);
                             // Consequence (transmission, follow handback, or end-of-visual when
                             // nothing else is in sight) is owned by VisualApproachHelper — the
                             // same handler CheckLeadLifecycle routes to, so the loss event gets
@@ -727,15 +694,7 @@ public sealed partial class SimulationEngine
                 }
                 else
                 {
-                    if (_logger.IsEnabled(LogLevel.Debug))
-                    {
-                        _logger.LogDebug(
-                            "Traffic acquisition attempt: {Callsign} following {Target}, but target not found at t={T}s",
-                            ac.Callsign,
-                            followCs,
-                            scenario.ElapsedSeconds
-                        );
-                    }
+                    _logger.TrafficAcquisitionAttemptFollowingButTarget(ac.Callsign, followCs, scenario.ElapsedSeconds);
                 }
             }
 
@@ -755,12 +714,7 @@ public sealed partial class SimulationEngine
                 )
             )
             {
-                _logger.LogWarning(
-                    "Visual reference lost: {Callsign} has neither the field nor traffic in sight on {Approach} at t={T}s — ending the visual",
-                    ac.Callsign,
-                    ac.Phases?.ActiveApproach?.ApproachId,
-                    scenario.ElapsedSeconds
-                );
+                _logger.VisualReferenceLostHasNeitherThe(ac.Callsign, ac.Phases?.ActiveApproach?.ApproachId, scenario.ElapsedSeconds);
                 RunWithHoldLifted(ac, ctx => VisualApproachHelper.EndVisualLostReference(ctx, false, false, null));
             }
         }
@@ -849,12 +803,7 @@ public sealed partial class SimulationEngine
 
                 if (_logger.IsEnabled(LogLevel.Information))
                 {
-                    _logger.LogInformation(
-                        "Conflict alert cleared: {CallsignA} <-> {CallsignB} at t={T}s",
-                        cleared.CallsignA,
-                        cleared.CallsignB,
-                        Scenario?.ElapsedSeconds ?? 0
-                    );
+                    _logger.ConflictAlertClearedAtTS(cleared.CallsignA, cleared.CallsignB, Scenario?.ElapsedSeconds ?? 0);
                 }
             }
         }
@@ -888,20 +837,12 @@ public sealed partial class SimulationEngine
         conflicts[pair.Id] = conflict;
         if (latched)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug("Conflict alert re-detected under a latched CASUP: {CallsignA} <-> {CallsignB}", pair.CallsignA, pair.CallsignB);
-            }
+            _logger.ConflictAlertReDetectedUnderA(pair.CallsignA, pair.CallsignB);
             return;
         }
 
         newConflicts.Add(conflict);
-        _logger.LogWarning(
-            "Conflict alert detected: {CallsignA} <-> {CallsignB} at t={T}s",
-            pair.CallsignA,
-            pair.CallsignB,
-            Scenario?.ElapsedSeconds ?? 0
-        );
+        _logger.ConflictAlertDetectedAtTS(pair.CallsignA, pair.CallsignB, Scenario?.ElapsedSeconds ?? 0);
     }
 
     /// <summary>Drops each latched <c>CASUP</c> suppression whose pair left the hysteresis box or stopped being eligible.</summary>
@@ -1109,12 +1050,7 @@ public sealed partial class SimulationEngine
         };
         conflicts[pair.Id] = conflict;
 
-        _logger.LogWarning(
-            "ERAM STCA detected: {CallsignA} <-> {CallsignB} at t={T}s",
-            pair.CallsignA,
-            pair.CallsignB,
-            Scenario?.ElapsedSeconds ?? 0
-        );
+        _logger.ERAMSTCADetectedAtTS(pair.CallsignA, pair.CallsignB, Scenario?.ElapsedSeconds ?? 0);
         return (conflict, EramUpsert.Opened);
     }
 
@@ -1207,7 +1143,7 @@ public sealed partial class SimulationEngine
 
         if ((toDelete.Count > 0) && _logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug("AutoDelete: {Count} aircraft pending deletion at t={T}s", toDelete.Count, scenario.ElapsedSeconds);
+            _logger.AutoDeleteAircraftPendingDeletionAtT(toDelete.Count, scenario.ElapsedSeconds);
         }
 
         foreach (AircraftState ac in toDelete)
@@ -1228,11 +1164,7 @@ public sealed partial class SimulationEngine
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
-                    _logger.LogDebug(
-                        "AutoDelete: {Callsign} marked for deletion (phase={Phase})",
-                        ac.Callsign,
-                        ac.Phases?.CurrentPhase?.GetType().Name ?? "none"
-                    );
+                    _logger.AutoDeleteMarkedForDeletionPhase(ac.Callsign, ac.Phases?.CurrentPhase?.GetType().Name ?? "none");
                 }
                 toDelete.Add(ac);
             }
@@ -1325,16 +1257,7 @@ public sealed partial class SimulationEngine
 
         RegisterDisconnectCoast(ac);
         RemoveFromWorld(ac.Callsign);
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Auto-deleted {Callsign} (mode={Mode}) in scenario '{Name}' at t={T}s",
-                ac.Callsign,
-                mode,
-                scenario.ScenarioName,
-                scenario.ElapsedSeconds
-            );
-        }
+        _logger.AutoDeletedModeInScenarioAt(ac.Callsign, mode, scenario.ScenarioName, scenario.ElapsedSeconds);
     }
 
     /// <summary>
@@ -1568,7 +1491,7 @@ public sealed partial class SimulationEngine
     {
         if ((scenario.ArtccConfig is not { } artcc) || string.IsNullOrWhiteSpace(scenario.PrimaryAirportId))
         {
-            Logger.LogWarning("Replay publishes no controller-AI positions: the scenario has no ARTCC config or no primary airport");
+            Logger.ReplayPublishesNoControllerAIPositions();
             return [];
         }
 
@@ -1578,7 +1501,7 @@ public sealed partial class SimulationEngine
         }
         catch (InvalidOperationException ex)
         {
-            Logger.LogWarning(ex, "Replay publishes no controller-AI positions: they do not resolve at {Airport}", scenario.PrimaryAirportId);
+            Logger.ReplayPublishesNoControllerAIPositions2(ex, scenario.PrimaryAirportId);
             return [];
         }
     }
@@ -1985,8 +1908,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        ExitCapacityLog.LogDebug(
-            "[ExitCapacity] {Callsign} ({Type}, CWT {Cwt}): exit {Twy} off {Rwy} refused ({Reason}), taking a later exit; inside: {Occupants}",
+        ExitCapacityLog.ExitCapacityCWTExitOffRefusedTaking(
             arrival.Callsign,
             arrival.AircraftType,
             WakeTurbulenceData.GetCwt(arrival.AircraftType) ?? "?",
@@ -2090,4 +2012,136 @@ public sealed partial class SimulationEngine
     /// <summary>The engine's <see cref="PhaseContext.TryReserveSoloParkingInitialCallupSlot"/>, built once.</summary>
     private Func<double, bool> TryReserveSoloParkingInitialCallupSlotLive =>
         field ??= nowSeconds => TryReserveSoloParkingInitialCallupSlot(nowSeconds);
+}
+
+internal static partial class SimulationEngineTickLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[Restore] {Callsign}: could not rehydrate queued block '{Description}' from '{Source}' — dropping it"
+    )]
+    internal static partial void RestoreCouldNotRehydrateQueuedBlock(this ILogger logger, string callsign, string description, string source);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} passed altitude fix {Fix}; ERAM altitude now {Feet} ft")]
+    internal static partial void PassedAltitudeFixERAMAltitudeNow(this ILogger logger, string callsign, string? fix, int? feet);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Field acquisition: {Callsign} acquired {Airport} at t={T}s (alt={Alt}ft, vis={Vis}sm, ceil={Ceil}ft AGL)"
+    )]
+    internal static partial void FieldAcquisitionAcquiredAtTS(
+        this ILogger logger,
+        string callsign,
+        string airport,
+        double t,
+        double alt,
+        double? vis,
+        int? ceil
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Field loss: {Callsign} lost sight of {Airport} at t={T}s (alt={Alt}ft, vis={Vis}sm, ceil={Ceil}ft AGL)"
+    )]
+    internal static partial void FieldLossLostSightOfAt(
+        this ILogger logger,
+        string callsign,
+        string airport,
+        double t,
+        double alt,
+        double? vis,
+        int? ceil
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Traffic acquisition: {Callsign} acquired {Target} at t={T}s (dist={Dist}nm, maxRange={MaxRange}nm)"
+    )]
+    internal static partial void TrafficAcquisitionAcquiredAtTS(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double t,
+        double dist,
+        double maxRange
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Traffic loss: {Callsign} lost sight of {Target} at t={T}s ({Reason})")]
+    internal static partial void TrafficLossLostSightOfAt(
+        this ILogger logger,
+        string callsign,
+        string target,
+        double t,
+        VisualAcquisitionFailure reason
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Traffic acquisition attempt: {Callsign} following {Target}, but target not found at t={T}s")]
+    internal static partial void TrafficAcquisitionAttemptFollowingButTarget(this ILogger logger, string callsign, string target, double t);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Visual reference lost: {Callsign} has neither the field nor traffic in sight on {Approach} at t={T}s — ending the visual"
+    )]
+    internal static partial void VisualReferenceLostHasNeitherThe(this ILogger logger, string callsign, string? approach, double t);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Conflict alert cleared: {CallsignA} <-> {CallsignB} at t={T}s")]
+    internal static partial void ConflictAlertClearedAtTS(this ILogger logger, string callsignA, string callsignB, double t);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Conflict alert re-detected under a latched CASUP: {CallsignA} <-> {CallsignB}")]
+    internal static partial void ConflictAlertReDetectedUnderA(this ILogger logger, string callsignA, string callsignB);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Conflict alert detected: {CallsignA} <-> {CallsignB} at t={T}s")]
+    internal static partial void ConflictAlertDetectedAtTS(this ILogger logger, string callsignA, string callsignB, double t);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ERAM STCA detected: {CallsignA} <-> {CallsignB} at t={T}s")]
+    internal static partial void ERAMSTCADetectedAtTS(this ILogger logger, string callsignA, string callsignB, double t);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "AutoDelete: {Count} aircraft pending deletion at t={T}s")]
+    internal static partial void AutoDeleteAircraftPendingDeletionAtT(this ILogger logger, int count, double t);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "AutoDelete: {Callsign} marked for deletion (phase={Phase})")]
+    internal static partial void AutoDeleteMarkedForDeletionPhase(this ILogger logger, string callsign, string phase);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-deleted {Callsign} (mode={Mode}) in scenario '{Name}' at t={T}s")]
+    internal static partial void AutoDeletedModeInScenarioAt(this ILogger logger, string callsign, string? mode, string name, double t);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Replay publishes no controller-AI positions: the scenario has no ARTCC config or no primary airport"
+    )]
+    internal static partial void ReplayPublishesNoControllerAIPositions(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Replay publishes no controller-AI positions: they do not resolve at {Airport}")]
+    internal static partial void ReplayPublishesNoControllerAIPositions2(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[ExitCapacity] {Callsign} ({Type}, CWT {Cwt}): exit {Twy} off {Rwy} refused ({Reason}), taking a later exit; inside: {Occupants}"
+    )]
+    internal static partial void ExitCapacityCWTExitOffRefusedTaking(
+        this ILogger logger,
+        string callsign,
+        string type,
+        string cwt,
+        string twy,
+        string rwy,
+        string reason,
+        string occupants
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Field acquisition attempt failed: {Callsign} cannot see {Airport} at t={T}s (alt={Alt}ft, "
+            + "vis={Vis}sm, ceil={Ceil}ft AGL, bank={Bank}°)"
+    )]
+    internal static partial void FieldAcquisitionAttemptFailed(
+        this ILogger logger,
+        string callsign,
+        string airport,
+        double t,
+        double alt,
+        string vis,
+        string ceil,
+        double bank
+    );
 }

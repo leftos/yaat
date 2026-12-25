@@ -130,7 +130,7 @@ public static class StripPresets
         kept.InsertRange(blockAt < 0 ? kept.Count : blockAt, block);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Wrote {Count} strip presets beside {Kept} others", block.Count, kept.Count - block.Count);
+            Log.WroteStripPresetsBesideOthers(block.Count, kept.Count - block.Count);
         }
         return kept;
     }
@@ -717,4 +717,10 @@ public static class StripPresets
             _secondsAfterGate = 0;
         }
     }
+}
+
+internal static partial class StripPresetsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Wrote {Count} strip presets beside {Kept} others")]
+    internal static partial void WroteStripPresetsBesideOthers(this ILogger logger, int count, int kept);
 }

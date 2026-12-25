@@ -56,7 +56,7 @@ public sealed partial class RouteFinder(IReadOnlyList<IRouteSource> sources, Nav
         }
         catch (Exception ex) when (!((ex is OperationCanceledException) && ct.IsCancellationRequested))
         {
-            Log.LogWarning(ex, "Route source {Source} failed", source.Name);
+            Log.RouteSourceFailed(ex, source.Name);
             return ([], new RouteSourceFailure(source.Name, ex.Message));
         }
     }
@@ -154,7 +154,7 @@ public sealed partial class RouteFinder(IReadOnlyList<IRouteSource> sources, Nav
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Dropping route {Route}: {Reason}", routeText, unresolved is null ? "expands to no fixes" : $"unknown fix {unresolved}");
+            Log.DroppingRoute(routeText, unresolved is null ? "expands to no fixes" : $"unknown fix {unresolved}");
         }
 
         return false;
@@ -164,4 +164,13 @@ public sealed partial class RouteFinder(IReadOnlyList<IRouteSource> sources, Nav
         (string.Equals(fix, query.Departure, StringComparison.OrdinalIgnoreCase))
         || (string.Equals(fix, query.Destination, StringComparison.OrdinalIgnoreCase))
         || (_navDb.GetFixPosition(fix) is not null);
+}
+
+internal static partial class RouteFinderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route source {Source} failed")]
+    internal static partial void RouteSourceFailed(this ILogger logger, Exception ex, string source);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Dropping route {Route}: {Reason}")]
+    internal static partial void DroppingRoute(this ILogger logger, string route, string reason);
 }

@@ -85,7 +85,7 @@ public static class AirlineDirectory
         var byIcao = new Dictionary<string, AirlineRecord>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(path))
         {
-            Log.LogWarning("airlines.tsv not found at {Path}; the airline directory will be empty", path);
+            Log.AirlinesTsvNotFoundAtThe(path);
             return new Data(records, byIcao);
         }
 
@@ -121,4 +121,10 @@ public static class AirlineDirectory
     }
 
     private sealed record Data(IReadOnlyList<AirlineRecord> Records, IReadOnlyDictionary<string, AirlineRecord> ByIcao);
+}
+
+internal static partial class AirlineDirectoryLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "airlines.tsv not found at {Path}; the airline directory will be empty")]
+    internal static partial void AirlinesTsvNotFoundAtThe(this ILogger logger, string path);
 }

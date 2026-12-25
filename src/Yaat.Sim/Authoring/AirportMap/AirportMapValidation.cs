@@ -72,15 +72,7 @@ public static partial class AirportMapValidation
         ArgumentNullException.ThrowIfNull(inputs);
         if (FindUnreadableFeature(document) is { } unreadable)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(
-                    "Validating {Airport}: feature {Feature} could not be parsed: {Message}",
-                    airportId,
-                    unreadable.FeatureIndex,
-                    unreadable.Message
-                );
-            }
+            Log.ValidatingFeatureCouldNotBeParsed(airportId, unreadable.FeatureIndex, unreadable.Message);
 
             return new AirportMapValidationResult(null, [unreadable]);
         }
@@ -95,10 +87,7 @@ public static partial class AirportMapValidation
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Live validation runs after every edit: the parser's whole surface over user-edited input is reported, never thrown.
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Validating {Airport}: the map did not parse", airportId);
-            }
+            Log.ValidatingTheMapDidNotParse(ex, airportId);
 
             return new AirportMapValidationResult(
                 null,
@@ -132,10 +121,7 @@ public static partial class AirportMapValidation
             );
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Validated {Airport}: {FeatureCount} features, {IssueCount} issues", airportId, document.Features.Count, issues.Count);
-        }
+        Log.ValidatedFeaturesIssues(airportId, document.Features.Count, issues.Count);
 
         return new AirportMapValidationResult(layout, issues) { DisconnectedStands = FindDisconnectedStands(layout), Fillets = fillets };
     }
@@ -253,4 +239,16 @@ public static partial class AirportMapValidation
 
     [GeneratedRegex(@"#(\d+)")]
     private static partial Regex NodeIdRegex();
+}
+
+internal static partial class AirportMapValidationLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Validating {Airport}: feature {Feature} could not be parsed: {Message}")]
+    internal static partial void ValidatingFeatureCouldNotBeParsed(this ILogger logger, string airport, int? feature, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Validating {Airport}: the map did not parse")]
+    internal static partial void ValidatingTheMapDidNotParse(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Validated {Airport}: {FeatureCount} features, {IssueCount} issues")]
+    internal static partial void ValidatedFeaturesIssues(this ILogger logger, string airport, int featureCount, int issueCount);
 }

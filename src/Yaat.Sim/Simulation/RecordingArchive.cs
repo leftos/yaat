@@ -333,12 +333,7 @@ public sealed class RecordingArchive : IDisposable
             throw new WindGridLimitException(CountRefusal(hashes.Count));
         }
 
-        return RegisterWindGridEntries(
-            hashes,
-            ReadWindGrid,
-            (hash, ex) =>
-                Log.LogWarning(ex, "Recorded GFS wind grid {Hash} cannot be read or decoded; skipped, its weather flies the FD wind layers", hash)
-        );
+        return RegisterWindGridEntries(hashes, ReadWindGrid, (hash, ex) => Log.RecordedGFSWindGridCannotBe(ex, hash));
     }
 
     /// <summary>
@@ -423,21 +418,12 @@ public sealed class RecordingArchive : IDisposable
         switch (read.Problem)
         {
             case WindGridEntryProblem.Missing:
-                Log.LogWarning(
-                    "Recording lists GFS wind grid {Hash} but has no {Entry} entry; skipped, its weather flies the FD wind layers",
-                    hash,
-                    read.EntryName
-                );
+                Log.RecordingListsGFSWindGridBut(hash, read.EntryName);
                 return null;
             case WindGridEntryProblem.TooLarge:
                 throw new WindGridLimitException(SizeRefusal(hash));
             case WindGridEntryProblem.WrongHash:
-                Log.LogWarning(
-                    "Recorded GFS wind grid entry {Entry} holds bytes hashing to {Actual}, not {Hash}; skipped, its weather flies the FD wind layers",
-                    read.EntryName,
-                    read.ActualHash,
-                    hash
-                );
+                Log.RecordedGFSWindGridEntryHolds(read.EntryName, read.ActualHash, hash);
                 return null;
             default:
                 return read.Grib2;
@@ -508,10 +494,7 @@ public sealed class RecordingArchive : IDisposable
         }
         catch (Exception ex) when (ex is (InvalidOperationException or InvalidDataException or IOException) and not ObjectDisposedException)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Recorded GFS wind grid {Hash} cannot be read for its size check; the load skips it with a warning", hash);
-            }
+            Log.RecordedGFSWindGridCannotBe2(ex, hash);
             return false;
         }
     }
@@ -1035,4 +1018,31 @@ public sealed class RecordingArchive : IDisposable
         using var reader = new StreamReader(entryStream);
         return reader.ReadToEnd();
     }
+}
+
+internal static partial class RecordingArchiveLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Recorded GFS wind grid {Hash} cannot be read or decoded; skipped, its weather flies the FD wind layers"
+    )]
+    internal static partial void RecordedGFSWindGridCannotBe(this ILogger logger, Exception ex, string hash);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Recording lists GFS wind grid {Hash} but has no {Entry} entry; skipped, its weather flies the FD wind layers"
+    )]
+    internal static partial void RecordingListsGFSWindGridBut(this ILogger logger, string hash, string entry);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Recorded GFS wind grid entry {Entry} holds bytes hashing to {Actual}, not {Hash}; skipped, its weather flies the FD wind layers"
+    )]
+    internal static partial void RecordedGFSWindGridEntryHolds(this ILogger logger, string entry, string? actual, string hash);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Recorded GFS wind grid {Hash} cannot be read for its size check; the load skips it with a warning"
+    )]
+    internal static partial void RecordedGFSWindGridCannotBe2(this ILogger logger, Exception ex, string hash);
 }

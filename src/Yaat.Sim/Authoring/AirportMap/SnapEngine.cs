@@ -194,16 +194,7 @@ public static class SnapEngine
 
     private static SnapResult ToResult(Candidate snap)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Snap to {Kind} feature {Feature} vertex {Vertex} at {Distance:F1} ft",
-                snap.Kind,
-                snap.FeatureIndex,
-                snap.VertexIndex,
-                snap.DistanceFt
-            );
-        }
+        Log.SnapToFeatureVertexAtFt(snap.Kind, snap.FeatureIndex, snap.VertexIndex, snap.DistanceFt);
 
         return new SnapResult(
             snap.Position,
@@ -268,4 +259,10 @@ public static class SnapEngine
             throw new ArgumentOutOfRangeException(paramName, position, "A snap position needs a finite longitude and latitude");
         }
     }
+}
+
+internal static partial class SnapEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Snap to {Kind} feature {Feature} vertex {Vertex} at {Distance:F1} ft")]
+    internal static partial void SnapToFeatureVertexAtFt(this ILogger logger, SnapTargetKind kind, int feature, int vertex, double distance);
 }

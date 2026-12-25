@@ -80,24 +80,11 @@ public sealed partial class SimulationEngine
 
         if (derived is null)
         {
-            _logger.LogWarning(
-                "replay-fidelity: ADD '{Args}' at t={Seconds} derived no aircraft ({Error}); spawning the recorded {Recorded} instead",
-                args,
-                Scenario?.ElapsedSeconds ?? 0,
-                generationError ?? "(no message)",
-                recorded.Callsign
-            );
+            _logger.ReplayFidelityADDAtTDerived(args, Scenario?.ElapsedSeconds ?? 0, generationError ?? "(no message)", recorded.Callsign);
         }
         else
         {
-            _logger.LogWarning(
-                "replay-fidelity: ADD '{Args}' at t={Seconds} derived {Derived} where the live session recorded {Recorded}; "
-                    + "spawning the recorded aircraft instead",
-                args,
-                Scenario?.ElapsedSeconds ?? 0,
-                derived.Callsign,
-                recorded.Callsign
-            );
+            _logger.ReplayFidelityADDAtTDerived2(args, Scenario?.ElapsedSeconds ?? 0, derived.Callsign, recorded.Callsign);
             RemoveFromWorld(derived.Callsign);
             BeaconCodePool.Release(derived.Transponder.AssignedCode);
         }
@@ -561,4 +548,20 @@ public sealed partial class SimulationEngine
             World.Weather = parseResult.Profile;
         }
     }
+}
+
+internal static partial class SimulationEngineRecordedAppliersLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "replay-fidelity: ADD '{Args}' at t={Seconds} derived no aircraft ({Error}); spawning the recorded {Recorded} instead"
+    )]
+    internal static partial void ReplayFidelityADDAtTDerived(this ILogger logger, string args, double seconds, string error, string recorded);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "replay-fidelity: ADD '{Args}' at t={Seconds} derived {Derived} where the live session recorded {Recorded}; "
+            + "spawning the recorded aircraft instead"
+    )]
+    internal static partial void ReplayFidelityADDAtTDerived2(this ILogger logger, string args, double seconds, string derived, string recorded);
 }

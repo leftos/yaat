@@ -44,10 +44,7 @@ public static partial class ScenarioSearch
         [
             .. matched.Select(m => new ScenarioSearchHit(m.Source.Copy, m.Source.Document.Scenario.Name, m.Aircraft.Id, m.Aircraft.AircraftId)),
         ];
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Search matched {Count} aircraft", hits.Count);
-        }
+        Log.SearchMatchedAircraft(hits.Count);
 
         return new ScenarioSearchResult(hits, null);
     }
@@ -102,10 +99,7 @@ public static partial class ScenarioSearch
             );
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Planned {Count} changes to {Field} over {Matched} aircraft", changes.Count, spec.Field, matched.Count);
-        }
+        Log.PlannedChangesToOverAircraft(changes.Count, spec.Field, matched.Count);
 
         return new ScenarioReplacePlan(changes, null);
     }
@@ -150,10 +144,7 @@ public static partial class ScenarioSearch
             StripCallsignRename.Rename(scenario, renames);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Applied {Count} changes to {ScenarioId}", applied, scenario.Id);
-        }
+        Log.AppliedChangesTo(applied, scenario.Id);
 
         return applied;
     }
@@ -198,10 +189,7 @@ public static partial class ScenarioSearch
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Route check found {Count} new issues", issues.Count);
-        }
+        Log.RouteCheckFoundNewIssues(issues.Count);
 
         return new ScenarioRouteCheck(issues, null);
     }
@@ -407,4 +395,19 @@ public static partial class ScenarioSearch
         string limit = $"took longer than {MatchTimeout.TotalSeconds:0} s on {aircraft.AircraftId} in {scenario.Name}";
         return $"{which}: the pattern \"{value}\" {limit}; the search stopped.";
     }
+}
+
+internal static partial class ScenarioSearchLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Search matched {Count} aircraft")]
+    internal static partial void SearchMatchedAircraft(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Planned {Count} changes to {Field} over {Matched} aircraft")]
+    internal static partial void PlannedChangesToOverAircraft(this ILogger logger, int count, ScenarioSearchField field, int matched);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Applied {Count} changes to {ScenarioId}")]
+    internal static partial void AppliedChangesTo(this ILogger logger, int count, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Route check found {Count} new issues")]
+    internal static partial void RouteCheckFoundNewIssues(this ILogger logger, int count);
 }

@@ -857,10 +857,7 @@ public static class SnapshotSchemaMigrator
 
         if (scenario.PrimaryAirportId is not { Length: > 0 } primaryAirportId)
         {
-            Log.LogWarning(
-                "Snapshot before schema 36 has an ASDE-X safety-logic configuration or alerts "
-                    + "but no primary airport to file them under; dropping them"
-            );
+            Log.SnapshotBeforeSchema36HasAn();
             scenario.LegacyAsdexSafetyLogicConfig = null;
             scenario.ActiveAsdexAlerts = null;
             return;
@@ -921,4 +918,14 @@ public static class SnapshotSchemaMigrator
 
         return (phases.CurrentIndex >= 0) && (phases.CurrentIndex < list.Count) && (list[phases.CurrentIndex] is AtParkingPhaseDto);
     }
+}
+
+internal static partial class SnapshotSchemaMigratorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Snapshot before schema 36 has an ASDE-X safety-logic configuration or alerts "
+            + "but no primary airport to file them under; dropping them"
+    )]
+    internal static partial void SnapshotBeforeSchema36HasAn(this ILogger logger);
 }

@@ -29,10 +29,7 @@ public static partial class ProcedureFixup
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Procedure fixup of scenario {ScenarioId} rewrote {Count} fields", scenario.Id, changes.Count);
-        }
+        Log.ProcedureFixupOfScenarioRewroteFields(scenario.Id, changes.Count);
         return changes;
     }
 
@@ -135,4 +132,10 @@ public static partial class ProcedureFixup
                 break;
         }
     }
+}
+
+internal static partial class ProcedureFixupApplyLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Procedure fixup of scenario {ScenarioId} rewrote {Count} fields")]
+    internal static partial void ProcedureFixupOfScenarioRewroteFields(this ILogger logger, string scenarioId, int count);
 }

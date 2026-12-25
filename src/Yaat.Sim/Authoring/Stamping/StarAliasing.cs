@@ -45,7 +45,7 @@ public static class StarAliasing
         List<StarAliasReplacement> replacements = Collapse(original, tokens, lastAlias);
         if ((replacements.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("STAR aliases replaced {Count} route tokens", replacements.Count);
+            Log.STARAliasesReplacedRouteTokens(replacements.Count);
         }
 
         return new StarAliasResult(RouteTokens.Join(tokens), replacements, rejected);
@@ -104,3 +104,9 @@ public sealed record StarAliasResult(string RouteText, IReadOnlyList<StarAliasRe
 /// <param name="NewToken">The token after it.</param>
 /// <param name="Alias">The last alias that rewrote it.</param>
 public sealed record StarAliasReplacement(int TokenIndex, string OldToken, string NewToken, StarAlias Alias);
+
+internal static partial class StarAliasingLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "STAR aliases replaced {Count} route tokens")]
+    internal static partial void STARAliasesReplacedRouteTokens(this ILogger logger, int count);
+}

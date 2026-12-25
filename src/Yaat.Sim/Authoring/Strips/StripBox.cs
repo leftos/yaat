@@ -47,12 +47,15 @@ public sealed class StripBox
         StripBox? box = All.FirstOrDefault(b => b.Canonical.Equals(canonical, StringComparison.OrdinalIgnoreCase));
         if (box is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("No strip box for canonical {Box}", canonical);
-            }
+            Log.NoStripBoxForCanonical(canonical);
         }
 
         return box;
     }
+}
+
+internal static partial class StripBoxLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No strip box for canonical {Box}")]
+    internal static partial void NoStripBoxForCanonical(this ILogger logger, string box);
 }

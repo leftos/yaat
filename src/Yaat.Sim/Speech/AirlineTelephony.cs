@@ -73,7 +73,7 @@ public static class AirlineTelephony
         string path = Path.Combine(AppContext.BaseDirectory, "Speech", "Data", "airlines.tsv");
         if (!File.Exists(path))
         {
-            Log.LogWarning("airlines.tsv not found at {Path}; airline telephony map will be empty", path);
+            Log.AirlinesTsvNotFoundAtAirline(path);
             return new Data(new Dictionary<string, string>(), new Dictionary<string, IReadOnlyList<string>>());
         }
 
@@ -113,14 +113,7 @@ public static class AirlineTelephony
             icaos.Add(icao);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Loaded {IcaoCount} airline ICAOs covering {TelephonyCount} distinct telephonies",
-                icaoToTelephony.Count,
-                telephonyToIcaos.Count
-            );
-        }
+        Log.LoadedAirlineICAOsCoveringDistinctTelephonies(icaoToTelephony.Count, telephonyToIcaos.Count);
 
         var frozenTelephony = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<string, List<string>> kvp in telephonyToIcaos)
@@ -135,4 +128,13 @@ public static class AirlineTelephony
         IReadOnlyDictionary<string, string> IcaoToTelephony,
         IReadOnlyDictionary<string, IReadOnlyList<string>> TelephonyToIcaos
     );
+}
+
+internal static partial class AirlineTelephonyLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "airlines.tsv not found at {Path}; airline telephony map will be empty")]
+    internal static partial void AirlinesTsvNotFoundAtAirline(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {IcaoCount} airline ICAOs covering {TelephonyCount} distinct telephonies")]
+    internal static partial void LoadedAirlineICAOsCoveringDistinctTelephonies(this ILogger logger, int icaoCount, int telephonyCount);
 }

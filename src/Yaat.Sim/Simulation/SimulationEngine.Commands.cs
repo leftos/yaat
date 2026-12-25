@@ -187,7 +187,7 @@ public sealed partial class SimulationEngine
             else
             {
                 failed++;
-                _logger.LogWarning("[TaxiAll] {Callsign}: failed — {Message}", aircraft.Callsign, result.Message);
+                _logger.TaxiAllFailed(aircraft.Callsign, result.Message);
             }
         }
 
@@ -196,13 +196,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Logs at Information that TAXIALL taxied <paramref name="aircraft"/>, with the dispatch's message.</summary>
-    private void LogTaxiAllTaxied(AircraftState aircraft, CommandResult result)
-    {
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("[TaxiAll] {Callsign}: {Message}", aircraft.Callsign, result.Message);
-        }
-    }
+    private void LogTaxiAllTaxied(AircraftState aircraft, CommandResult result) => _logger.TaxiAll(aircraft.Callsign, result.Message);
 
     /// <summary>
     /// Post-dispatch bookkeeping for a controller-issued command: two-way-comms registration and, in
@@ -731,7 +725,7 @@ public sealed partial class SimulationEngine
     {
         if (!Callsign.IsValid(callsign))
         {
-            _logger.LogWarning("AmendFlightPlan rejected invalid callsign '{Callsign}'", callsign);
+            _logger.AmendFlightPlanRejectedInvalidCallsign(callsign);
             return new CommandResult(false, $"{InvalidCallsignRefusalPrefix}{callsign}'");
         }
 
@@ -1077,10 +1071,7 @@ public sealed partial class SimulationEngine
         }
         if (!ac.FlightPlan.HasFlightPlan)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug("RequestNewBeaconCode for {Callsign} draws no code: no flight plan", callsign);
-            }
+            _logger.RequestNewBeaconCodeForDrawsNoCodeNo(callsign);
             return 0;
         }
 
@@ -1089,4 +1080,19 @@ public sealed partial class SimulationEngine
         ac.Transponder.AssignCode(newCode, assignedByFacilityId, assignedBySectorId);
         return newCode;
     }
+}
+
+internal static partial class SimulationEngineCommandsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TaxiAll] {Callsign}: failed — {Message}")]
+    internal static partial void TaxiAllFailed(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[TaxiAll] {Callsign}: {Message}")]
+    internal static partial void TaxiAll(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "AmendFlightPlan rejected invalid callsign '{Callsign}'")]
+    internal static partial void AmendFlightPlanRejectedInvalidCallsign(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "RequestNewBeaconCode for {Callsign} draws no code: no flight plan")]
+    internal static partial void RequestNewBeaconCodeForDrawsNoCodeNo(this ILogger logger, string callsign);
 }

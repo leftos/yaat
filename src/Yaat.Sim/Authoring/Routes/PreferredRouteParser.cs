@@ -112,7 +112,7 @@ internal static class PreferredRouteParser
     {
         if ((missingColumns.Count > 0) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Preferred routes: the file's header lacks the columns {Columns}", string.Join(", ", missingColumns));
+            Log.PreferredRoutesTheFileSHeader(string.Join(", ", missingColumns));
         }
     }
 
@@ -146,12 +146,12 @@ internal static class PreferredRouteParser
     {
         if ((malformed > 0) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Preferred routes: skipped {Malformed} malformed rows of {Rows}", malformed, dataRows);
+            Log.PreferredRoutesSkippedMalformedRowsOf(malformed, dataRows);
         }
 
         if ((unknownTypes.Count > 0) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Preferred routes: dropped rows of unknown route types {Types}", string.Join(", ", unknownTypes));
+            Log.PreferredRoutesDroppedRowsOfUnknown(string.Join(", ", unknownTypes));
         }
     }
 
@@ -276,4 +276,16 @@ internal static class PreferredRouteParser
 
         private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
     }
+}
+
+internal static partial class PreferredRouteParserLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred routes: the file's header lacks the columns {Columns}")]
+    internal static partial void PreferredRoutesTheFileSHeader(this ILogger logger, string columns);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred routes: skipped {Malformed} malformed rows of {Rows}")]
+    internal static partial void PreferredRoutesSkippedMalformedRowsOf(this ILogger logger, int malformed, int rows);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred routes: dropped rows of unknown route types {Types}")]
+    internal static partial void PreferredRoutesDroppedRowsOfUnknown(this ILogger logger, string types);
 }

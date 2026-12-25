@@ -256,15 +256,8 @@ public sealed class ActionRouter
 
     private static readonly CommandResult Applied = new(true);
 
-    private static void WarnOnRefusedRecord(RecordedAction record, CommandResult result)
-    {
-        Log.LogWarning(
-            "replay-fidelity: {Record} at t={Seconds} was applied live but refused on replay — {Message}",
-            record,
-            record.ElapsedSeconds,
-            result.Message ?? "(no message)"
-        );
-    }
+    private static void WarnOnRefusedRecord(RecordedAction record, CommandResult result) =>
+        Log.ReplayFidelityAtTWasApplied(record, record.ElapsedSeconds, result.Message ?? "(no message)");
 
     /// <summary>One pass through the router: the action, the host applying it, and the record it came from (null when fresh).</summary>
     private readonly record struct Routing(ActionInput Input, IActionHost Host, RecordedCommand? Record)
@@ -560,8 +553,7 @@ public sealed class ActionRouter
 
         if (record.Accepted is bool accepted && accepted != result.Success)
         {
-            Log.LogWarning(
-                "replay-fidelity: '{Command}' for {Callsign} at t={Seconds} was {LiveVerdict} live but {ReplayVerdict} on replay — {Message}",
+            Log.ReplayFidelityForAtTWas(
                 record.Command,
                 record.Callsign,
                 record.ElapsedSeconds,
@@ -577,13 +569,30 @@ public sealed class ActionRouter
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "replay: '{Command}' for {Callsign} at t={Seconds} was rejected — {Message}",
-                record.Command,
-                record.Callsign,
-                record.ElapsedSeconds,
-                result.Message ?? "(no message)"
-            );
+            Log.ReplayForAtTWasRejected(record.Command, record.Callsign, record.ElapsedSeconds, result.Message ?? "(no message)");
         }
     }
+}
+
+internal static partial class ActionRouterLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "replay-fidelity: {Record} at t={Seconds} was applied live but refused on replay — {Message}")]
+    internal static partial void ReplayFidelityAtTWasApplied(this ILogger logger, RecordedAction record, double seconds, string message);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "replay-fidelity: '{Command}' for {Callsign} at t={Seconds} was {LiveVerdict} live but {ReplayVerdict} on replay — {Message}"
+    )]
+    internal static partial void ReplayFidelityForAtTWas(
+        this ILogger logger,
+        string command,
+        string callsign,
+        double seconds,
+        string liveVerdict,
+        string replayVerdict,
+        string message
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "replay: '{Command}' for {Callsign} at t={Seconds} was rejected — {Message}")]
+    internal static partial void ReplayForAtTWasRejected(this ILogger logger, string command, string callsign, double seconds, string message);
 }

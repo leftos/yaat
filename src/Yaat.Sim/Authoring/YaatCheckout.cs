@@ -55,10 +55,7 @@ public static class YaatCheckout
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Reading the checkout folder {Folder} failed", root);
-            }
+            Log.ReadingTheCheckoutFolderFailed(ex, root);
 
             return NotACheckout($"Reading {root} failed: {ex.Message}");
         }
@@ -67,4 +64,10 @@ public static class YaatCheckout
     }
 
     private static YaatCheckoutCheck NotACheckout(string problem) => new(false, null, problem);
+}
+
+internal static partial class YaatCheckoutLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the checkout folder {Folder} failed")]
+    internal static partial void ReadingTheCheckoutFolderFailed(this ILogger logger, Exception ex, string folder);
 }

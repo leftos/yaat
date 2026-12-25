@@ -54,10 +54,7 @@ public static class ConsolidationVerbCanonicalRewriter
                 continue;
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Pre-CONS recorded command '{Old}' rewritten as '{New}'", command.Command, rewritten);
-            }
+            Log.PreCONSRecordedCommandRewrittenAs(command.Command, rewritten);
             actions[i] = command with { Command = rewritten };
             changed = true;
         }
@@ -119,4 +116,10 @@ public static class ConsolidationVerbCanonicalRewriter
 
         return verb.Equals("CON+", StringComparison.OrdinalIgnoreCase) ? "CONS+" : null;
     }
+}
+
+internal static partial class ConsolidationVerbCanonicalRewriterLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pre-CONS recorded command '{Old}' rewritten as '{New}'")]
+    internal static partial void PreCONSRecordedCommandRewrittenAs(this ILogger logger, string old, string @new);
 }

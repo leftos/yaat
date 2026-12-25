@@ -267,10 +267,7 @@ public sealed class ScenarioEditSession
         string? reason = LocalScenarioStore.CheckScenario(text, out _);
         if (reason is not null)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Save of scenario {Id} refused: {Reason}", ScenarioId, reason);
-            }
+            Log.SaveOfScenarioRefused(ScenarioId, reason);
 
             return ScenarioSavePreparation.Skip(new ScenarioSaveResult(ScenarioSaveOutcome.Refused, reason));
         }
@@ -923,7 +920,7 @@ public sealed class ScenarioSidecarOnly
                 continue;
             }
 
-            Log.LogWarning("Active runways: {Airport} names an airport another key already names; its runways are dropped", airport);
+            Log.ActiveRunwaysNamesAnAirportAnother(airport);
         }
 
         return runways;
@@ -1027,4 +1024,16 @@ internal sealed record ScenarioSidecarOnlyWrite(
 
     /// <summary>Gets a value indicating whether the write sets a key.</summary>
     public bool Sets => (ActiveRunwayTokens is not null) || (StudentLowestPosition is not null);
+}
+
+internal static partial class ScenarioEditSessionLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Save of scenario {Id} refused: {Reason}")]
+    internal static partial void SaveOfScenarioRefused(this ILogger logger, string id, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Active runways: {Airport} names an airport another key already names; its runways are dropped"
+    )]
+    internal static partial void ActiveRunwaysNamesAnAirportAnother(this ILogger logger, string airport);
 }

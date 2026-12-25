@@ -70,10 +70,7 @@ public static class StripCommandText
         if (error is not null)
         {
             command = null;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Strip step {Kind} not written: {Error}", step.Kind, error);
-            }
+            Log.StripStepNotWritten(step.Kind, error);
             return false;
         }
 
@@ -220,4 +217,10 @@ public static class StripCommandText
     }
 
     private static string CollapseWhitespace(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+}
+
+internal static partial class StripCommandTextLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip step {Kind} not written: {Error}")]
+    internal static partial void StripStepNotWritten(this ILogger logger, StripStepKind kind, string error);
 }

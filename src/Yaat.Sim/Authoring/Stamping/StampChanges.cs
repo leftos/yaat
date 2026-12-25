@@ -27,10 +27,7 @@ public static class StampChanges
         ArgumentNullException.ThrowIfNull(after);
         var changes = new List<StampChange>();
         Node("", ToNode(before), ToNode(after), changes);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Stamp changed {Count} fields of {Callsign}", changes.Count, after.AircraftId);
-        }
+        Log.StampChangedFieldsOf(changes.Count, after.AircraftId);
 
         return changes;
     }
@@ -155,4 +152,10 @@ public static class StampChanges
     private static string Text(JsonNode? node) => node?.ToJsonString() ?? "null";
 
     private static string Escape(string key) => key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+}
+
+internal static partial class StampChangesLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stamp changed {Count} fields of {Callsign}")]
+    internal static partial void StampChangedFieldsOf(this ILogger logger, int count, string callsign);
 }

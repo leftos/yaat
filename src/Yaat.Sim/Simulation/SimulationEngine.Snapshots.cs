@@ -28,10 +28,7 @@ public sealed partial class SimulationEngine
         List<FrequencySnapshotDto> frequencies = CaptureFrequencies();
         if (World.Weather is { WindGrid: not null, WindGridHash: null } unnamedGridWeather)
         {
-            Logger.LogWarning(
-                "Weather '{Name}' flies a GFS wind grid that has no hash; a restore of this snapshot flies the FD wind layers",
-                unnamedGridWeather.Name
-            );
+            Logger.WeatherFliesAGFSWindGrid(unnamedGridWeather.Name);
         }
 
         return new StateSnapshotDto
@@ -88,7 +85,7 @@ public sealed partial class SimulationEngine
         ActiveRunways runways = ActiveRunwayListParser.FromTokenLists(byAirport, "Snapshot active runways", warnings);
         foreach (string warning in warnings)
         {
-            Logger.LogWarning("{Warning}", warning);
+            Logger.SnapshotRestoreWarning(warning);
         }
 
         return runways;
@@ -844,4 +841,16 @@ public sealed partial class SimulationEngine
         );
 
     // --- Scenario loading ---
+}
+
+internal static partial class SimulationEngineSnapshotsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Weather '{Name}' flies a GFS wind grid that has no hash; a restore of this snapshot flies the FD wind layers"
+    )]
+    internal static partial void WeatherFliesAGFSWindGrid(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void SnapshotRestoreWarning(this ILogger logger, string warning);
 }

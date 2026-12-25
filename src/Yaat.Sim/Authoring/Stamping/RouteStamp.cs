@@ -102,10 +102,7 @@ public static class RouteStamp
     // An unchanged copy of the aircraft with why the stamp skipped it.
     private static StampResult Skipped(ScenarioAircraft aircraft, StampProfile profile, string reason, StampSkip skip)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Stamp {Profile} skipped {Callsign}: {Reason}", profile.Name, aircraft.AircraftId, reason);
-        }
+        Log.StampSkipped(profile.Name, aircraft.AircraftId, reason);
 
         return new StampResult(Copy(aircraft), [], [], reason, skip);
     }
@@ -320,10 +317,7 @@ public static class RouteStamp
                 warnings.Add($"No free callsign was found in {CallsignAttempts} tries; {copy.AircraftId} is kept");
             }
 
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stamp picked {Type} {Callsign}", copy.AircraftType, copy.AircraftId);
-            }
+            Log.StampPicked(copy.AircraftType, copy.AircraftId);
 
             return true;
         }
@@ -407,7 +401,7 @@ internal static class StarAliasChecks
 
         if ((found.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("STAR alias checks raised {Count} warnings", found.Count);
+            Log.STARAliasChecksRaisedWarnings(found.Count);
         }
 
         warnings.AddRange(found);
@@ -604,10 +598,7 @@ internal static class StampChecks
         (double lat, double lon) = positions[0];
         double trueCourse = GeoMath.BearingTo(lat, lon, positions[^1].Lat, positions[^1].Lon);
         double course = MagneticDeclination.TrueToMagnetic(trueCourse, lat, lon, magneticModelDateUtc);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Stamped route {Route} flies magnetic course {Course:0.0}", route, course);
-        }
+        Log.StampedRouteFliesMagneticCourse(route, course);
 
         return course;
     }
@@ -651,4 +642,19 @@ internal static class StampChecks
             warnings.Add($"The airborne start at {altitude:0} ft is above the filed cruise of {plan.CruiseAltitude} ft");
         }
     }
+}
+
+internal static partial class RouteStampLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stamp {Profile} skipped {Callsign}: {Reason}")]
+    internal static partial void StampSkipped(this ILogger logger, string profile, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stamp picked {Type} {Callsign}")]
+    internal static partial void StampPicked(this ILogger logger, string type, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "STAR alias checks raised {Count} warnings")]
+    internal static partial void STARAliasChecksRaisedWarnings(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stamped route {Route} flies magnetic course {Course:0.0}")]
+    internal static partial void StampedRouteFliesMagneticCourse(this ILogger logger, string route, double course);
 }

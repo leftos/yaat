@@ -132,18 +132,7 @@ internal static class NavdataRoutePairer
         }
 
         List<Candidate> ranked = Rank(MergeTwins(survivors));
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Navdata routes {Departure}-{Destination}: {Sids} SIDs x {Stars} STARs, {Survivors} plausible, {Offered} offered",
-                query.Departure,
-                query.Destination,
-                sids.Count,
-                stars.Count,
-                survivors.Count,
-                ranked.Count
-            );
-        }
+        Log.NavdataRoutesSIDsXSTARsPlausible(query.Departure, query.Destination, sids.Count, stars.Count, survivors.Count, ranked.Count);
 
         return [.. ranked.Select(candidate => ToFoundRoute(candidate, sourceName))];
     }
@@ -403,10 +392,7 @@ internal static class NavdataRoutePairer
 
                 if (nonRnav && HasLongDirectLeg(ctx, text, sid))
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug("Navdata route {Route} dropped: a direct leg is longer than its navaid classes allow", text);
-                    }
+                    Log.NavdataRouteDroppedADirectLeg(text);
 
                     continue;
                 }
@@ -582,7 +568,7 @@ internal static class NavdataRoutePairer
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Navdata join fix {Fix} dropped: {Reason}", fix, navDb.IsVfrWaypoint(fix) ? "a VFR waypoint" : "an RNAV-only waypoint");
+                Log.NavdataJoinFixDropped(fix, navDb.IsVfrWaypoint(fix) ? "a VFR waypoint" : "an RNAV-only waypoint");
             }
         }
 
@@ -633,10 +619,7 @@ internal static class NavdataRoutePairer
         {
             if (ctx.NavDb.GetFixPosition(fix) is not { } position)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Navdata route {Route} dropped: the navdata does not know its fix {Fix}", routeText, fix);
-                }
+                Log.NavdataRouteDroppedTheNavdataDoes(routeText, fix);
 
                 return null;
             }
@@ -754,4 +737,30 @@ internal static class NavdataRoutePairer
             ),
         ];
     }
+}
+
+internal static partial class NavdataRoutePairerLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Navdata routes {Departure}-{Destination}: {Sids} SIDs x {Stars} STARs, {Survivors} plausible, {Offered} offered"
+    )]
+    internal static partial void NavdataRoutesSIDsXSTARsPlausible(
+        this ILogger logger,
+        string departure,
+        string destination,
+        int sids,
+        int stars,
+        int survivors,
+        int offered
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Navdata route {Route} dropped: a direct leg is longer than its navaid classes allow")]
+    internal static partial void NavdataRouteDroppedADirectLeg(this ILogger logger, string route);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Navdata join fix {Fix} dropped: {Reason}")]
+    internal static partial void NavdataJoinFixDropped(this ILogger logger, string fix, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Navdata route {Route} dropped: the navdata does not know its fix {Fix}")]
+    internal static partial void NavdataRouteDroppedTheNavdataDoes(this ILogger logger, string route, string fix);
 }

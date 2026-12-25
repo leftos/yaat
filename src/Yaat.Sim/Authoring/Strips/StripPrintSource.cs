@@ -110,10 +110,7 @@ public static class StripPrintSource
             result = new StripPrintResult(StripPrintSourceKind.None, null, null, null, null, null);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Strip print source of {Callsign}: {Source}", aircraft.AircraftId, result.Source);
-        }
+        Log.StripPrintSourceOf(aircraft.AircraftId, result.Source);
 
         return result;
     }
@@ -208,4 +205,10 @@ public static class StripPrintSource
 
         return fields;
     }
+}
+
+internal static partial class StripPrintSourceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip print source of {Callsign}: {Source}")]
+    internal static partial void StripPrintSourceOf(this ILogger logger, string callsign, StripPrintSourceKind source);
 }

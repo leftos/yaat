@@ -109,7 +109,7 @@ public static class StripViewAtTime
         StripView view = state.ToView();
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count + external.Count, view.Description);
+            Log.StripViewAtSOverSteps(timeSeconds, owned.Count + external.Count, view.Description);
         }
 
         return view;
@@ -319,4 +319,10 @@ public static class StripViewAtTime
                 _ => "No strip",
             };
     }
+}
+
+internal static partial class StripViewAtTimeLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip view at {Time}s over {Steps} steps: {Description}")]
+    internal static partial void StripViewAtSOverSteps(this ILogger logger, int time, int steps, string description);
 }

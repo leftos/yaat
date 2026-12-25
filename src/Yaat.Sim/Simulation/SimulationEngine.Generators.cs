@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -147,12 +148,7 @@ public sealed partial class SimulationEngine
 
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation(
-                    "Generator '{Id}' {Transition} at t={T}s",
-                    config.Id,
-                    isActive ? "activated" : "deactivated",
-                    scenario.ElapsedSeconds
-                );
+                _logger.GeneratorAtTS(config.Id, isActive ? "activated" : "deactivated", scenario.ElapsedSeconds);
             }
             state.WasActive = isActive;
         }
@@ -215,12 +211,7 @@ public sealed partial class SimulationEngine
             // No room within the corridor cap — wait and retry so the average rate is preserved.
             if (rearmost is null)
             {
-                _logger.LogWarning(
-                    "Generator '{Id}' cannot place arrival: InitialDistance {Init}nm exceeds MaxDistance {Max}nm",
-                    gen.Config.Id,
-                    gen.Config.InitialDistance,
-                    gen.Config.MaxDistance
-                );
+                _logger.GeneratorCannotPlaceArrivalInitialDistanceNm(gen.Config.Id, gen.Config.InitialDistance, gen.Config.MaxDistance);
             }
             gen.NextSpawnSeconds = scenario.ElapsedSeconds + SpawnRetryBackoffSeconds;
             return;
@@ -278,8 +269,7 @@ public sealed partial class SimulationEngine
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(
-                    "Generator '{Id}' holds its spawn at {Dist:F1}nm: {Callsign} is {Lateral:F2}nm / {Vertical:F0}ft from the spawn point",
+                _logger.GeneratorHoldsItsSpawnAtNm(
                     gen.Config.Id,
                     distanceNm,
                     other.Callsign,
@@ -698,8 +688,7 @@ public sealed partial class SimulationEngine
         aircraft.Targets.TargetSpeed = desiredKts;
         if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(
-                "Arrival spacing restores {Callsign} ({Role}) from {Ias:F0} kt to {Target:F0} kt at {Dist:F1}nm",
+            _logger.ArrivalSpacingRestoresFromKtTo(
                 aircraft.Callsign,
                 isStreamLead ? "stream lead" : "follower",
                 aircraft.IndicatedAirspeed,
@@ -1470,16 +1459,14 @@ public sealed partial class SimulationEngine
         StampProtectionCeiling(follower, ceiling, displaced);
         if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(
-                "[SameRunwayProtection] {Follower} ({Dist:F1}nm) behind {Leader}: followerEta={FollowerEta:F0}s leaderEta={LeaderEta:F0}s "
-                    + "required={Required:F0}s → ceiling {Ceiling:F0}kt (vref {Vref:F0}, scheduled {Scheduled:F0}, fas={Fas:F0}, tower={Tower})",
+            _logger.SameRunwayProtectionCeilingStamped(
                 follower.Callsign,
                 followerDistanceNm,
                 leader.Callsign,
                 followerEta,
                 leaderEta,
                 required,
-                follower.Targets.SpeedCeiling,
+                follower.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(null)",
                 vref,
                 scheduled,
                 finalApproachSpeed,
@@ -1727,7 +1714,7 @@ public sealed partial class SimulationEngine
 
         if (state is null)
         {
-            _logger.LogWarning("Generator '{Id}' spawn failed at t={T}s: {Error}", gen.Config.Id, scenario.ElapsedSeconds, error);
+            _logger.GeneratorSpawnFailedAtTS(gen.Config.Id, scenario.ElapsedSeconds, error);
             return null;
         }
 
@@ -1748,18 +1735,7 @@ public sealed partial class SimulationEngine
 
         EmitTerminal("System", state.Callsign, $"[Spawn] Generated ({gen.Config.Id})");
 
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Generator '{Id}' spawned {Callsign} ({Type}) at {Dist:F1}nm on RWY {Runway}, t={T}s",
-                gen.Config.Id,
-                state.Callsign,
-                state.AircraftType,
-                distanceNm,
-                gen.Config.Runway,
-                scenario.ElapsedSeconds
-            );
-        }
+        _logger.GeneratorSpawnedAtNmOnRWY(gen.Config.Id, state.Callsign, state.AircraftType, distanceNm, gen.Config.Runway, scenario.ElapsedSeconds);
 
         return state;
     }
@@ -1841,9 +1817,7 @@ public sealed partial class SimulationEngine
             }
         }
 
-        _logger.LogWarning(
-            "Generator '{Id}': no spawn point clear of Class B/C and existing traffic after {Attempts} attempts "
-                + "(bearing {From}-{To}, {MinD}-{MaxD}nm, {MinA}-{MaxA}ft)",
+        _logger.GeneratorNoSpawnPointClearOf(
             generatorId,
             VfrSpawnSiting.MaxSpawnAttempts,
             bearingFrom,
@@ -1869,14 +1843,14 @@ public sealed partial class SimulationEngine
         string? airportId = scenario.PrimaryAirportId;
         if (string.IsNullOrEmpty(airportId))
         {
-            _logger.LogWarning("VFR arrival generator '{Id}' skipped: scenario has no primary airport", config.Id);
+            _logger.VFRArrivalGeneratorSkippedScenarioHas(config.Id);
             return null;
         }
 
         (double Lat, double Lon)? airportPos = NavigationDatabase.Instance.GetAirportPosition(airportId);
         if (airportPos is null)
         {
-            _logger.LogWarning("VFR arrival generator '{Id}': primary airport '{Airport}' not in navdata", config.Id, airportId);
+            _logger.VFRArrivalGeneratorPrimaryAirportNot(config.Id, airportId);
             return null;
         }
 
@@ -1919,7 +1893,7 @@ public sealed partial class SimulationEngine
         );
         if (state is null)
         {
-            _logger.LogWarning("VFR arrival generator '{Id}' spawn failed at t={T}s: {Error}", config.Id, scenario.ElapsedSeconds, error);
+            _logger.VFRArrivalGeneratorSpawnFailedAt(config.Id, scenario.ElapsedSeconds, error);
             return null;
         }
 
@@ -1935,7 +1909,7 @@ public sealed partial class SimulationEngine
         ArrivalRouteResolver.PopulateNavigationRoute(state, directTo, routeWarnings);
         foreach (string warning in routeWarnings)
         {
-            _logger.LogWarning("VFR arrival generator '{Id}': {Warning}", config.Id, warning);
+            _logger.VFRArrivalGenerator(config.Id, warning);
         }
 
         PointAtFirstRouteFix(state);
@@ -1962,20 +1936,16 @@ public sealed partial class SimulationEngine
         double elapsedSeconds
     )
     {
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "VFR arrival generator '{Id}' spawned {Callsign} ({Type}) {Dist:F1}nm on the {Brg:F0} radial at {Alt:F0}ft, direct {Direct}, t={T}s",
-                generatorId,
-                state.Callsign,
-                state.AircraftType,
-                site.DistanceNm,
-                site.BearingMagnetic,
-                site.AltitudeFt,
-                directTo,
-                elapsedSeconds
-            );
-        }
+        _logger.VFRArrivalGeneratorSpawnedNmOn(
+            generatorId,
+            state.Callsign,
+            state.AircraftType,
+            site.DistanceNm,
+            site.BearingMagnetic,
+            site.AltitudeFt,
+            directTo,
+            elapsedSeconds
+        );
     }
 
     /// <summary>
@@ -1990,14 +1960,14 @@ public sealed partial class SimulationEngine
         string? airportId = scenario.PrimaryAirportId;
         if (string.IsNullOrEmpty(airportId))
         {
-            _logger.LogWarning("Overflight generator '{Id}' skipped: scenario has no primary airport", config.Id);
+            _logger.OverflightGeneratorSkippedScenarioHasNo(config.Id);
             return null;
         }
 
         (double Lat, double Lon)? airportPos = NavigationDatabase.Instance.GetAirportPosition(airportId);
         if (airportPos is null)
         {
-            _logger.LogWarning("Overflight generator '{Id}': primary airport '{Airport}' not in navdata", config.Id, airportId);
+            _logger.OverflightGeneratorPrimaryAirportNotIn(config.Id, airportId);
             return null;
         }
 
@@ -2058,7 +2028,7 @@ public sealed partial class SimulationEngine
         );
         if (state is null)
         {
-            _logger.LogWarning("Overflight generator '{Id}' spawn failed at t={T}s: {Error}", config.Id, scenario.ElapsedSeconds, error);
+            _logger.OverflightGeneratorSpawnFailedAtT(config.Id, scenario.ElapsedSeconds, error);
             return null;
         }
 
@@ -2077,9 +2047,7 @@ public sealed partial class SimulationEngine
         EmitTerminal("System", state.Callsign, $"[Spawn] Generated overflight ({config.Id})");
         if (_logger.IsEnabled(LogLevel.Information))
         {
-            _logger.LogInformation(
-                "Overflight generator '{Id}' spawned {Callsign} ({Type}) {Dist:F1}nm on the {Brg:F0} radial at {Alt:F0}ft, "
-                    + "exiting on the {Exit:F0} radial at {ExitDist:F0}nm, t={T}s",
+            _logger.OverflightGeneratorSpawnedNmOnThe(
                 config.Id,
                 state.Callsign,
                 state.AircraftType,
@@ -2109,14 +2077,7 @@ public sealed partial class SimulationEngine
 
         if (snapped is null)
         {
-            _logger.LogWarning(
-                "Overflight generator '{Id}': altitude band {Min}-{Max}ft contains no VFR cruising altitude for a "
-                    + "{Course:F0} magnetic course; spawning at the rolled altitude. Widen the band or disable snapHemisphericAltitude.",
-                config.Id,
-                config.AltitudeMin,
-                config.AltitudeMax,
-                courseMagnetic
-            );
+            _logger.OverflightGeneratorAltitudeBandFtContains(config.Id, config.AltitudeMin, config.AltitudeMax, courseMagnetic);
             return rolledAltitudeFt;
         }
 
@@ -2366,4 +2327,152 @@ public sealed partial class SimulationEngine
             EmitTerminal("System", state.Callsign, msg);
         }
     }
+}
+
+internal static partial class SimulationEngineGeneratorsLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Generator '{Id}' {Transition} at t={T}s")]
+    internal static partial void GeneratorAtTS(this ILogger logger, string id, string transition, double t);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Generator '{Id}' cannot place arrival: InitialDistance {Init}nm exceeds MaxDistance {Max}nm")]
+    internal static partial void GeneratorCannotPlaceArrivalInitialDistanceNm(this ILogger logger, string id, double init, double max);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Generator '{Id}' holds its spawn at {Dist:F1}nm: {Callsign} is {Lateral:F2}nm / {Vertical:F0}ft from the spawn point"
+    )]
+    internal static partial void GeneratorHoldsItsSpawnAtNm(
+        this ILogger logger,
+        string id,
+        double dist,
+        string callsign,
+        double lateral,
+        double vertical
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Arrival spacing restores {Callsign} ({Role}) from {Ias:F0} kt to {Target:F0} kt at {Dist:F1}nm"
+    )]
+    internal static partial void ArrivalSpacingRestoresFromKtTo(
+        this ILogger logger,
+        string callsign,
+        string role,
+        double ias,
+        double target,
+        double dist
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Generator '{Id}' spawn failed at t={T}s: {Error}")]
+    internal static partial void GeneratorSpawnFailedAtTS(this ILogger logger, string id, double t, string? error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Generator '{Id}' spawned {Callsign} ({Type}) at {Dist:F1}nm on RWY {Runway}, t={T}s")]
+    internal static partial void GeneratorSpawnedAtNmOnRWY(
+        this ILogger logger,
+        string id,
+        string callsign,
+        string type,
+        double dist,
+        string runway,
+        double t
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Generator '{Id}': no spawn point clear of Class B/C and existing traffic after {Attempts} attempts "
+            + "(bearing {From}-{To}, {MinD}-{MaxD}nm, {MinA}-{MaxA}ft)"
+    )]
+    internal static partial void GeneratorNoSpawnPointClearOf(
+        this ILogger logger,
+        string id,
+        int attempts,
+        double from,
+        double to,
+        double minD,
+        double maxD,
+        double minA,
+        double maxA
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VFR arrival generator '{Id}' skipped: scenario has no primary airport")]
+    internal static partial void VFRArrivalGeneratorSkippedScenarioHas(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VFR arrival generator '{Id}': primary airport '{Airport}' not in navdata")]
+    internal static partial void VFRArrivalGeneratorPrimaryAirportNot(this ILogger logger, string id, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VFR arrival generator '{Id}' spawn failed at t={T}s: {Error}")]
+    internal static partial void VFRArrivalGeneratorSpawnFailedAt(this ILogger logger, string id, double t, string? error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VFR arrival generator '{Id}': {Warning}")]
+    internal static partial void VFRArrivalGenerator(this ILogger logger, string id, string warning);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "VFR arrival generator '{Id}' spawned {Callsign} ({Type}) {Dist:F1}nm on the {Brg:F0} radial at {Alt:F0}ft, direct {Direct}, t={T}s"
+    )]
+    internal static partial void VFRArrivalGeneratorSpawnedNmOn(
+        this ILogger logger,
+        string id,
+        string callsign,
+        string type,
+        double dist,
+        double brg,
+        double alt,
+        string direct,
+        double t
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Overflight generator '{Id}' skipped: scenario has no primary airport")]
+    internal static partial void OverflightGeneratorSkippedScenarioHasNo(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Overflight generator '{Id}': primary airport '{Airport}' not in navdata")]
+    internal static partial void OverflightGeneratorPrimaryAirportNotIn(this ILogger logger, string id, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Overflight generator '{Id}' spawn failed at t={T}s: {Error}")]
+    internal static partial void OverflightGeneratorSpawnFailedAtT(this ILogger logger, string id, double t, string? error);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Overflight generator '{Id}' spawned {Callsign} ({Type}) {Dist:F1}nm on the {Brg:F0} radial at {Alt:F0}ft, "
+            + "exiting on the {Exit:F0} radial at {ExitDist:F0}nm, t={T}s"
+    )]
+    internal static partial void OverflightGeneratorSpawnedNmOnThe(
+        this ILogger logger,
+        string id,
+        string callsign,
+        string type,
+        double dist,
+        double brg,
+        double alt,
+        double exit,
+        double exitDist,
+        double t
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Overflight generator '{Id}': altitude band {Min}-{Max}ft contains no VFR cruising altitude for a "
+            + "{Course:F0} magnetic course; spawning at the rolled altitude. Widen the band or disable snapHemisphericAltitude."
+    )]
+    internal static partial void OverflightGeneratorAltitudeBandFtContains(this ILogger logger, string id, double min, double max, double course);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[SameRunwayProtection] {Follower} ({Dist:F1}nm) behind {Leader}: followerEta={FollowerEta:F0}s leaderEta={LeaderEta:F0}s "
+            + "required={Required:F0}s → ceiling {Ceiling:F0}kt (vref {Vref:F0}, scheduled {Scheduled:F0}, fas={Fas:F0}, tower={Tower})"
+    )]
+    internal static partial void SameRunwayProtectionCeilingStamped(
+        this ILogger logger,
+        string follower,
+        double dist,
+        string leader,
+        double followerEta,
+        double leaderEta,
+        double required,
+        string ceiling,
+        double vref,
+        double scheduled,
+        double fas,
+        bool tower
+    );
 }

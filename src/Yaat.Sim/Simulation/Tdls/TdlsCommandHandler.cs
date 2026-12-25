@@ -40,7 +40,7 @@ public static class TdlsCommandHandler
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "TDLS command handler threw for {Type} callsign={Callsign}", parsed.GetType().Name, callsign);
+            Log.TDLSCommandHandlerThrewForCallsign(ex, parsed.GetType().Name, callsign);
             return new CommandResult(false, $"TDLS command error: {ex.Message}");
         }
     }
@@ -216,10 +216,7 @@ public static class TdlsCommandHandler
         }
 
         engine.World.AcknowledgeControllerResponse(callsign);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("TDLSS answered the clearance request of {Callsign} at {Facility}", callsign, facility);
-        }
+        Log.TDLSSAnsweredTheClearanceRequestOf(callsign, facility);
     }
 
     // ── TDLSW — mark Sent → Wilco ─────────────────────────────────
@@ -564,4 +561,13 @@ public static class TdlsCommandHandler
         }
         return sid.Transitions.FirstOrDefault(t => string.Equals(t.Id, transitionId, StringComparison.Ordinal));
     }
+}
+
+internal static partial class TdlsCommandHandlerLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "TDLS command handler threw for {Type} callsign={Callsign}")]
+    internal static partial void TDLSCommandHandlerThrewForCallsign(this ILogger logger, Exception ex, string type, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "TDLSS answered the clearance request of {Callsign} at {Facility}")]
+    internal static partial void TDLSSAnsweredTheClearanceRequestOf(this ILogger logger, string callsign, string facility);
 }

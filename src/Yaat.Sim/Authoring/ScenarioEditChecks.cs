@@ -261,10 +261,7 @@ public static partial class ScenarioEditChecks
         AddOverflightGenerators(scenario, issues);
         AddEmptyScenario(scenario, issues);
         AddGroundMaps(scenario, inputs, issues);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Live checks of {ScenarioId}: {Count} findings", scenario.Id, issues.Count);
-        }
+        Log.LiveChecksOfFindings(scenario.Id, issues.Count);
 
         return issues;
     }
@@ -444,7 +441,7 @@ public static partial class ScenarioEditChecks
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s strip steps failed", scenario.Id, aircraft.AircraftId);
+            Log.LiveChecksOfCheckingSStrip(ex, scenario.Id, aircraft.AircraftId);
             issues.Add(
                 new ScenarioEditIssue(
                     ScenarioEditIssueSeverity.NotChecked,
@@ -510,7 +507,7 @@ public static partial class ScenarioEditChecks
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s TAXI failed", scenario.Id, first.Aircraft.AircraftId);
+            Log.LiveChecksOfCheckingSTAXI(ex, scenario.Id, first.Aircraft.AircraftId);
             return StartsOnTheGround(first.Aircraft)
                 ? NotChecked(first.Aircraft, first.Preset, $"Not checked: the check failed ({ex.Message})")
                 : null;
@@ -761,7 +758,7 @@ public static partial class ScenarioEditChecks
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s hold for release failed", scenario.Id, aircraft.AircraftId);
+                Log.LiveChecksOfCheckingSHold(ex, scenario.Id, aircraft.AircraftId);
             }
         }
     }
@@ -872,7 +869,7 @@ public static partial class ScenarioEditChecks
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Live checks of {ScenarioId}: resolving direct-to {DirectTo} failed", scenario.Id, directTo);
+            Log.LiveChecksOfResolvingDirectTo(ex, scenario.Id, directTo);
             return ScenarioFinding(ScenarioEditIssueSeverity.NotChecked, field, $"Not checked: the check failed ({ex.Message})");
         }
     }
@@ -948,7 +945,7 @@ public static partial class ScenarioEditChecks
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Live checks of {ScenarioId}: checking {Callsign}'s parking spot failed", scenario.Id, aircraft.AircraftId);
+                Log.LiveChecksOfCheckingSParking(ex, scenario.Id, aircraft.AircraftId);
                 issues.Add(
                     Issue(
                         ScenarioEditIssueSeverity.NotChecked,
@@ -1077,4 +1074,25 @@ public static partial class ScenarioEditChecks
         string? presetId,
         string message
     ) => new(severity, aircraft.Id, aircraft.AircraftId, field, presetId, message);
+}
+
+internal static partial class ScenarioEditChecksLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Live checks of {ScenarioId}: {Count} findings")]
+    internal static partial void LiveChecksOfFindings(this ILogger logger, string scenarioId, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live checks of {ScenarioId}: checking {Callsign}'s strip steps failed")]
+    internal static partial void LiveChecksOfCheckingSStrip(this ILogger logger, Exception ex, string scenarioId, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live checks of {ScenarioId}: checking {Callsign}'s TAXI failed")]
+    internal static partial void LiveChecksOfCheckingSTAXI(this ILogger logger, Exception ex, string scenarioId, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live checks of {ScenarioId}: checking {Callsign}'s hold for release failed")]
+    internal static partial void LiveChecksOfCheckingSHold(this ILogger logger, Exception ex, string scenarioId, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live checks of {ScenarioId}: resolving direct-to {DirectTo} failed")]
+    internal static partial void LiveChecksOfResolvingDirectTo(this ILogger logger, Exception ex, string scenarioId, string directTo);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live checks of {ScenarioId}: checking {Callsign}'s parking spot failed")]
+    internal static partial void LiveChecksOfCheckingSParking(this ILogger logger, Exception ex, string scenarioId, string callsign);
 }

@@ -83,23 +83,13 @@ public static class TrafficCallsignNormalizer
         return result;
     }
 
-    private static void LogNotOnFrequency(string icao)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("[Speech] TrafficCallsign: {Icao} is not on frequency, tokens left as spoken", icao);
-        }
-    }
+    private static void LogNotOnFrequency(string icao) => Log.SpeechTrafficCallsignIsNotOnFrequency(icao);
 
     private static void LogCollapsed(List<string> tokens, int callsignStart, CallsignParser.ParsedCallsign parsed)
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Speech] TrafficCallsign: \"{Spoken}\" → {Icao}",
-                string.Join(' ', tokens.GetRange(callsignStart, parsed.TokensConsumed)),
-                parsed.IcaoCallsign
-            );
+            Log.SpeechTrafficCallsign(string.Join(' ', tokens.GetRange(callsignStart, parsed.TokensConsumed)), parsed.IcaoCallsign);
         }
     }
 
@@ -143,4 +133,13 @@ public static class TrafficCallsignNormalizer
         }
         return true;
     }
+}
+
+internal static partial class TrafficCallsignNormalizerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] TrafficCallsign: {Icao} is not on frequency, tokens left as spoken")]
+    internal static partial void SpeechTrafficCallsignIsNotOnFrequency(this ILogger logger, string icao);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] TrafficCallsign: \"{Spoken}\" → {Icao}")]
+    internal static partial void SpeechTrafficCallsign(this ILogger logger, string spoken, string icao);
 }

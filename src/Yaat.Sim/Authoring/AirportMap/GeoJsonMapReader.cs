@@ -66,15 +66,7 @@ public static partial class GeoJsonMapReader
         }
 
         var document = new AirportMapDocument(read.ToImmutable(), foreign.ToImmutable());
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Read airport map: {FeatureCount} features, {ForeignCount} foreign members, {CommentLines} comment lines skipped",
-                document.Features.Count,
-                document.ForeignMembers.Count,
-                comments.Count
-            );
-        }
+        Log.ReadAirportMapFeaturesForeignMembers(document.Features.Count, document.ForeignMembers.Count, comments.Count);
 
         return (document, comments);
     }
@@ -270,3 +262,12 @@ public static partial class GeoJsonMapReader
 /// when there is none.
 /// </param>
 public readonly record struct MapCommentLines(int Count, string? First);
+
+internal static partial class GeoJsonMapReaderLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Read airport map: {FeatureCount} features, {ForeignCount} foreign members, {CommentLines} comment lines skipped"
+    )]
+    internal static partial void ReadAirportMapFeaturesForeignMembers(this ILogger logger, int featureCount, int foreignCount, int commentLines);
+}

@@ -42,10 +42,7 @@ public static partial class ProcedureFixup
             copies.Add(AnalyzeCopy(store, artccId, entry, openCopies, navigation));
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Procedure fixup of ARTCC {ArtccId} analysed {Copies} working copies", artccId, copies.Count);
-        }
+        Log.ProcedureFixupOfARTCCAnalysedWorking(artccId, copies.Count);
         return new ProcedureFixupArtccPlan(copies);
     }
 
@@ -103,7 +100,7 @@ public static partial class ProcedureFixup
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Procedure fixup analysis of working copy {Id} threw", entry.Id);
+            Log.ProcedureFixupAnalysisOfWorkingCopy(ex, entry.Id);
             return new ProcedureFixupCopy(entry.Id, "", null, ex.Message);
         }
     }
@@ -130,7 +127,7 @@ public static partial class ProcedureFixup
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Procedure fixup write of working copy {Id} threw", id);
+            Log.ProcedureFixupWriteOfWorkingCopy(ex, id);
             return new ProcedureFixupCopyOutcome(id, "", ScenarioCopyWriteOutcome.Failed, [], ex.Message);
         }
     }
@@ -193,17 +190,35 @@ public static partial class ProcedureFixup
     {
         if (outcome.Outcome is ScenarioCopyWriteOutcome.Failed or ScenarioCopyWriteOutcome.SkippedCorrupt)
         {
-            Log.LogWarning("Procedure fixup did not write working copy {Id}: {Outcome} {Reason}", outcome.CopyId, outcome.Outcome, outcome.Reason);
+            Log.ProcedureFixupDidNotWriteWorking(outcome.CopyId, outcome.Outcome, outcome.Reason);
         }
-        else if (Log.IsEnabled(LogLevel.Information))
+        else
         {
-            Log.LogInformation(
-                "Procedure fixup of working copy {Id}: {Outcome}, {Changes} fields {Reason}",
-                outcome.CopyId,
-                outcome.Outcome,
-                outcome.Changes.Count,
-                outcome.Reason
-            );
+            Log.ProcedureFixupOfWorkingCopyFields(outcome.CopyId, outcome.Outcome, outcome.Changes.Count, outcome.Reason);
         }
     }
+}
+
+internal static partial class ProcedureFixupArtccLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Procedure fixup of ARTCC {ArtccId} analysed {Copies} working copies")]
+    internal static partial void ProcedureFixupOfARTCCAnalysedWorking(this ILogger logger, string artccId, int copies);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Procedure fixup analysis of working copy {Id} threw")]
+    internal static partial void ProcedureFixupAnalysisOfWorkingCopy(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Procedure fixup write of working copy {Id} threw")]
+    internal static partial void ProcedureFixupWriteOfWorkingCopy(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Procedure fixup did not write working copy {Id}: {Outcome} {Reason}")]
+    internal static partial void ProcedureFixupDidNotWriteWorking(this ILogger logger, string id, ScenarioCopyWriteOutcome outcome, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Procedure fixup of working copy {Id}: {Outcome}, {Changes} fields {Reason}")]
+    internal static partial void ProcedureFixupOfWorkingCopyFields(
+        this ILogger logger,
+        string id,
+        ScenarioCopyWriteOutcome outcome,
+        int changes,
+        string? reason
+    );
 }

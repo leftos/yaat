@@ -72,10 +72,7 @@ public static class ScenarioAircraftFactory
         }
 
         copy.AircraftId = UniqueCallsign(scenario, source.AircraftId);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Duplicated aircraft {Source} as {Copy}", source.AircraftId, copy.AircraftId);
-        }
+        Log.DuplicatedAircraftAs(source.AircraftId, copy.AircraftId);
 
         return copy;
     }
@@ -117,4 +114,10 @@ public static class ScenarioAircraftFactory
 
         return (callsign, 1, "D1");
     }
+}
+
+internal static partial class ScenarioAircraftFactoryLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Duplicated aircraft {Source} as {Copy}")]
+    internal static partial void DuplicatedAircraftAs(this ILogger logger, string source, string copy);
 }

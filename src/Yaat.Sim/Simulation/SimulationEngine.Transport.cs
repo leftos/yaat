@@ -42,10 +42,7 @@ public sealed partial class SimulationEngine
 
         scenario.IsPaused = true;
         MarkSimStateChanged();
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Scenario '{Name}' paused", scenario.ScenarioName);
-        }
+        _logger.ScenarioPaused(scenario.ScenarioName);
         return new CommandResult(true, "Simulation paused");
     }
 
@@ -59,10 +56,7 @@ public sealed partial class SimulationEngine
 
         scenario.IsPaused = false;
         MarkSimStateChanged();
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Scenario '{Name}' resumed", scenario.ScenarioName);
-        }
+        _logger.ScenarioResumed(scenario.ScenarioName);
         return new CommandResult(true, "Simulation resumed");
     }
 
@@ -84,11 +78,20 @@ public sealed partial class SimulationEngine
         }
 
         scenario.SimRate = clampedRate;
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Sim rate set to {Rate}x for scenario '{Name}'", clampedRate, scenario.ScenarioName);
-        }
+        _logger.SimRateSetToXFor(clampedRate, scenario.ScenarioName);
         MarkSimStateChanged();
         return new CommandResult(true, null);
     }
+}
+
+internal static partial class SimulationEngineTransportLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario '{Name}' paused")]
+    internal static partial void ScenarioPaused(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario '{Name}' resumed")]
+    internal static partial void ScenarioResumed(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sim rate set to {Rate}x for scenario '{Name}'")]
+    internal static partial void SimRateSetToXFor(this ILogger logger, int rate, string name);
 }
