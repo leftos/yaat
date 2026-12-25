@@ -39,7 +39,7 @@ public class RunwayCrossingGateBackTaxiTests(ITestOutputHelper output)
         }
 
         AircraftState taxier = staged.Taxier;
-        Send(staged, "TAXI 28R L");
+        Send(staged, "TAXI 28R L CROSS 1R");
         bool sawTheTurn = false;
         bool onL = false;
         for (int t = 0; (t <= 300) && !onL; t++)
@@ -371,7 +371,7 @@ public class RunwayCrossingGateBackTaxiTests(ITestOutputHelper output)
     /// <summary>Sends <c>TAXI E</c> and ticks until the aircraft taxis, at most 30 s.</summary>
     private AircraftState TaxiE(Staged staged)
     {
-        Send(staged, "TAXI E");
+        Send(staged, "TAXI E CROSS 1L");
         AircraftState taxier = staged.Taxier;
         SfoGroundHarness.TickUntil(staged.Ground.Engine, () => taxier.Phases?.CurrentPhase is TaxiingPhase, 30, null);
         Assert.IsType<TaxiingPhase>(taxier.Phases?.CurrentPhase);
