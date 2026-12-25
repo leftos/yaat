@@ -12,8 +12,10 @@ namespace Yaat.Sim.Soak.Detectors;
 /// (<see cref="StuckAircraftRule.IsMovementPhase"/>) with no ordered stop (<see cref="StuckAircraftRule.IsOrderedStop"/>) that
 /// moves less than <see cref="StuckAircraftRule.MovedFt"/> net over <see cref="StuckAircraftRule.StuckAfterSeconds"/>, or over
 /// <see cref="StuckAircraftRule.YieldingStuckAfterSeconds"/> when it yielded (an <see cref="AircraftGroundOps.AutoYieldTarget"/>)
-/// at any point of the stall, anchored and reset as the rule does. A departure whose yield chain (or follow lead) ends at one
-/// holding short of the departure bar of its own runway is queued for departure and exempt. An orphaned flight is an airborne
+/// at any point of the stall, anchored and reset as the rule does. A departure whose chain ends at one holding short of the
+/// departure bar of its own runway is queued for departure and exempt: the chain follows each aircraft's yield target (or follow
+/// lead), else the ground conflict detector's wait-for edges from it (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>, the
+/// blockers its last pass stopped it for), each of which must lead to the bar. An orphaned flight is an airborne
 /// aircraft holding its altitude, heading and speed while its distance to the last fix of its route keeps rising for
 /// <see cref="OrphanAfterSeconds"/>.
 /// One condition per aircraft and kind, owned by the callsign; reads the snapshot only.
@@ -26,6 +28,9 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
     public const double OrphanHeadingBandDeg = 5.0;
     public const double OrphanSpeedBandKts = 10.0;
     private const string OrphanPrefix = "orphan|";
+
+    /// <summary>The longest chain walked before a departure is judged not queued.</summary>
+    private const int MaxChainLength = 64;
 
     private readonly Dictionary<string, StallTrack> _stalls = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OrphanTrack> _orphans = new(StringComparer.Ordinal);
@@ -62,24 +67,71 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
     }
 
     /// <summary>
-    /// Whether the end of the aircraft's chain (<see cref="ChainNext"/>, followed through the snapshot) holds short of the
-    /// departure bar of the aircraft's own departure runway. A chain that repeats an aircraft is a cycle, never exempt.
+    /// Whether the aircraft's chain, followed through the snapshot (<see cref="ChainReachesBar"/>), ends at one holding short of the
+    /// departure bar of the aircraft's own departure runway (<see cref="OwnDepartureRunway"/>).
     /// </summary>
-    private static bool IsQueuedForDeparture(AircraftState aircraft, IReadOnlyDictionary<string, AircraftState> byCallsign)
-    {
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { aircraft.Callsign };
-        AircraftState end = aircraft;
-        while ((ChainNext(end) is { } target) && byCallsign.TryGetValue(target, out AircraftState? next))
-        {
-            if (!visited.Add(next.Callsign))
-            {
-                return false;
-            }
+    private static bool IsQueuedForDeparture(AircraftState aircraft, IReadOnlyDictionary<string, AircraftState> byCallsign) =>
+        (OwnDepartureRunway(aircraft) is { } own)
+        && ChainReachesBar(aircraft, new ChainWalk(own, byCallsign, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { aircraft.Callsign }, []));
 
-            end = next;
+    /// <summary>
+    /// Whether the chain from <paramref name="at"/> ends at the bar holder of the walk's runway: through its
+    /// <see cref="ChainNext"/> when it has one, else through every wait-for blocker (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>),
+    /// each distinct one of which must be that holder or a departure for the same runway and lead on to the holder. A chain that repeats an
+    /// aircraft (a cycle), outgrows <see cref="MaxChainLength"/>, names an aircraft not in the snapshot, or ends with no next, is not
+    /// queued.
+    /// </summary>
+    private static bool ChainReachesBar(AircraftState at, ChainWalk walk)
+    {
+        if (IsBarHolder(at, walk.Runway))
+        {
+            return true;
         }
 
-        return !ReferenceEquals(end, aircraft) && DepartsFromBarRunway(aircraft, end);
+        if (walk.Path.Count > MaxChainLength)
+        {
+            return false;
+        }
+
+        if (ChainNext(at) is { } target)
+        {
+            return walk.ByCallsign.TryGetValue(target, out AircraftState? next) && StepReachesBar(next, walk);
+        }
+
+        return (at.Ground.WaitBlockersLastPass is { Count: > 0 } blockers)
+            && blockers.Distinct(StringComparer.OrdinalIgnoreCase).All(b => WaitStepReachesBar(b, walk));
+    }
+
+    /// <summary>A wait-for hop to <paramref name="blocker"/>: it must be the bar holder or a departure for the walk's runway.</summary>
+    private static bool WaitStepReachesBar(string blocker, ChainWalk walk) =>
+        walk.ByCallsign.TryGetValue(blocker, out AircraftState? next)
+        && (IsBarHolder(next, walk.Runway) || (OwnDepartureRunway(next)?.Overlaps(walk.Runway) ?? false))
+        && StepReachesBar(next, walk);
+
+    /// <summary>
+    /// Walks on from <paramref name="next"/>: true at once when the walk has already shown it reaches the bar
+    /// (<see cref="ChainWalk.Reaches"/>), false when it is already on the walk's path (a cycle).
+    /// </summary>
+    private static bool StepReachesBar(AircraftState next, ChainWalk walk)
+    {
+        if (walk.Reaches.Contains(next.Callsign))
+        {
+            return true;
+        }
+
+        if (!walk.Path.Add(next.Callsign))
+        {
+            return false;
+        }
+
+        bool reaches = ChainReachesBar(next, walk);
+        walk.Path.Remove(next.Callsign);
+        if (reaches)
+        {
+            walk.Reaches.Add(next.Callsign);
+        }
+
+        return reaches;
     }
 
     /// <summary>
@@ -90,12 +142,11 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
         aircraft.Ground.AutoYieldTarget ?? (aircraft.Phases?.CurrentPhase as FollowingPhase)?.TargetCallsign;
 
     /// <summary>
-    /// The chain's end holds short at the bar its taxi route ends at (<see cref="HoldShortReason.DestinationRunway"/>), and that bar's
-    /// runway is the stalled aircraft's own departure runway (<see cref="OwnDepartureRunway"/>).
+    /// The aircraft holds short at the bar its taxi route ends at (<see cref="HoldShortReason.DestinationRunway"/>), and that bar's
+    /// runway is <paramref name="own"/>, the stalled aircraft's own departure runway.
     /// </summary>
-    private static bool DepartsFromBarRunway(AircraftState departure, AircraftState end) =>
-        (end.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { Reason: HoldShortReason.DestinationRunway, TargetName: { } barRunway } })
-        && (OwnDepartureRunway(departure) is { } own)
+    private static bool IsBarHolder(AircraftState aircraft, RunwayIdentifier own) =>
+        (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { Reason: HoldShortReason.DestinationRunway, TargetName: { } barRunway } })
         && own.Overlaps(RunwayIdentifier.Parse(barRunway));
 
     /// <summary>
@@ -212,6 +263,17 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
             CloseIfOpen(OrphanPrefix + callsign, now);
         }
     }
+
+    /// <summary>
+    /// One queued-for-departure walk: the stalled aircraft's departure runway, the snapshot, the callsigns on the path, and the
+    /// callsigns already shown to reach the bar (only a true result is kept: a false one fails the walk).
+    /// </summary>
+    private sealed record ChainWalk(
+        RunwayIdentifier Runway,
+        IReadOnlyDictionary<string, AircraftState> ByCallsign,
+        HashSet<string> Path,
+        HashSet<string> Reaches
+    );
 
     private sealed class StallTrack(LatLon anchor, double anchorAtSeconds, bool yielded)
     {

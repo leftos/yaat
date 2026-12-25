@@ -281,6 +281,74 @@ public class StuckAircraftDetectorTests
         Assert.All(findings, f => Assert.Equal(600, f.SimTimeFirst));
     }
 
+    [Fact]
+    public void WaitEdgeToTheBarHolder_IsExempt()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState taxier = DepartureTaxier("AAL1", Oak28R().Runway, null);
+        taxier.Ground.WaitBlockersLastPass = ["UAL3"];
+
+        Assert.Empty(Run([taxier, holding], 700));
+    }
+
+    [Fact]
+    public void WaitEdgeToADepartureForAnotherRunway_Opens()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState other = DepartureTaxier("SWA2", Oak28L(), "UAL3");
+        AircraftState taxier = DepartureTaxier("AAL1", Oak28R().Runway, null);
+        taxier.Ground.WaitBlockersLastPass = ["SWA2"];
+
+        AssertStuck(Run([taxier, other, holding], 181), "AAL1", 180, "Taxiing: no net movement for 180s");
+    }
+
+    [Fact]
+    public void WaitEdgeToAnArrival_Opens()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState arrival = DepartureTaxier("SWA2", null, "UAL3");
+        AircraftState taxier = DepartureTaxier("AAL1", Oak28R().Runway, null);
+        taxier.Ground.WaitBlockersLastPass = ["SWA2"];
+
+        AssertStuck(Run([taxier, arrival, holding], 181), "AAL1", 180, "Taxiing: no net movement for 180s");
+    }
+
+    [Fact]
+    public void WaitEdgesToTheBarHolderAndToOneNotQueued_Opens()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState linedUp = OnGround("SWA2", GeoMath.ProjectPoint(Oak28R().Bar.Position, new TrueHeading(0), 0.3), new LinedUpAndWaitingPhase());
+        AircraftState taxier = DepartureTaxier("AAL1", Oak28R().Runway, null);
+        taxier.Ground.WaitBlockersLastPass = ["UAL3", "SWA2"];
+
+        AssertStuck(Run([taxier, linedUp, holding], 181), "AAL1", 180, "Taxiing: no net movement for 180s");
+    }
+
+    [Fact]
+    public void WaitEdgesAtEachOther_AreNotExempt()
+    {
+        AircraftState first = DepartureTaxier("AAL1", Oak28R().Runway, null);
+        AircraftState second = DepartureTaxier("SWA2", Oak28R().Runway, null);
+        first.Ground.WaitBlockersLastPass = ["SWA2"];
+        second.Ground.WaitBlockersLastPass = ["AAL1"];
+
+        IReadOnlyList<SoakFinding> findings = Run([first, second], 181);
+
+        Assert.Equal(["AAL1", "SWA2"], findings.Select(f => f.SubjectKey));
+        Assert.All(findings, f => Assert.Equal(180, f.SimTimeFirst));
+    }
+
+    [Fact]
+    public void BarHolderWithItsOwnYieldTarget_EndsTheChainExempt()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        holding.Ground.AutoYieldTarget = "SWA2";
+        AircraftState linedUp = OnGround("SWA2", GeoMath.ProjectPoint(Oak28R().Bar.Position, new TrueHeading(0), 0.3), new LinedUpAndWaitingPhase());
+        AircraftState taxier = DepartureTaxier("AAL1", Oak28R().Runway, "UAL3");
+
+        Assert.Empty(Run([taxier, linedUp, holding], 700));
+    }
+
     private static (AircraftState Aircraft, LatLon Fix) Orphan()
     {
         TestVnasData.EnsureInitialized();
