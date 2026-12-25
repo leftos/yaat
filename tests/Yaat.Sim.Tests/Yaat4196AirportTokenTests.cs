@@ -155,17 +155,37 @@ public class Yaat4196AirportTokenTests
     }
 
     /// <summary>
-    /// The committed KCCR obstacle departure flies direct CCR VOR/DME, which the pinned navigation data no longer carries: the
-    /// departure is refused, and so never offered, rather than flown to Buchanan Field.
+    /// The pinned navigation data less the fix HOCUT, which the committed KACV runway 32 obstacle departure (one leg, "ACV R-250 to
+    /// HOCUT INT") names. No committed obstacle departure names a fix the pinned data lacks, so the database is rebuilt from the
+    /// pinned NavData without it.
+    /// </summary>
+    private static readonly Lazy<NavigationDatabase> NavDbWithoutHocut = new(() =>
+    {
+        Yaat.Sim.Proto.NavDataSet navData = PinnedNavData.Value.Clone();
+        foreach (Yaat.Sim.Proto.Fix hocut in navData.Fixes.Where(f => f.Id == "HOCUT").ToList())
+        {
+            navData.Fixes.Remove(hocut);
+        }
+
+        return new NavigationDatabase(navData, TestVnasData.GetCifpPath() ?? throw new InvalidOperationException("No pinned CIFP."));
+    });
+
+    /// <summary>
+    /// An obstacle departure leg naming a fix the navigation data lacks is refused, and so never offered, rather than flown somewhere
+    /// else: the committed KACV runway 32 departure flies to HOCUT INT, here judged against the pinned data without HOCUT.
     /// </summary>
     [Fact]
     public void Odp_LegNamingAFixTheNavigationDataLacks_IsRefused()
     {
-        var request = new OdpRequest("KCCR", "KCCR", "SAC", "IFR", "N123AB", null, "C172", "KSAC");
+        var request = new OdpRequest("KACV", "KACV", "ACV V27 OED", "IFR", "N123AB", 9000, "C172", "KMFR");
+        Assert.NotNull(NavDb.GetFixPosition("HOCUT"));
+        Assert.DoesNotContain("cannot find in its navigation data", OdpAvailability.Odp(request, "32").Refusal ?? "");
 
-        OdpCheck check = OdpAvailability.Odp(request, "19R");
+        using IDisposable _ = NavigationDatabase.ScopedOverride(NavDbWithoutHocut.Value);
+        Assert.Null(NavigationDatabase.Instance.GetFixPosition("HOCUT"));
+        OdpCheck check = OdpAvailability.Odp(request, "32");
 
-        Assert.Equal("The runway 19R obstacle departure at KCCR names CCR, which YAAT cannot find in its navigation data", check.Refusal);
+        Assert.Equal("The runway 32 obstacle departure at KACV names HOCUT, which YAAT cannot find in its navigation data", check.Refusal);
     }
 
     [Fact]
