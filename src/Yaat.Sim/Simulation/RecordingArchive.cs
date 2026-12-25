@@ -134,7 +134,9 @@ public sealed class RecordingArchive : IDisposable
     /// the pilot's filed altitude (<see cref="FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude"/>) has its shadow
     /// spawn states, <c>ADD</c> spawns and generated-aircraft spawns seeded from their plans by
     /// <see cref="FiledAltitudeSpawnStateRewriter"/>; and one whose first snapshot predates the climb-via cap
-    /// (<see cref="FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap"/>) has those spawns' caps seeded after it.
+    /// (<see cref="FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap"/>) has those spawns' caps seeded after it; and one whose
+    /// first snapshot predates the CONS / CONS+ verbs (<see cref="ConsolidationVerbCanonicalRewriter.PredatesConsVerb"/>) has its
+    /// CON / CON+ text rewritten by <see cref="ConsolidationVerbCanonicalRewriter"/>, so it replays as the consolidation it was.
     /// </summary>
     public List<RecordedAction> ReadActions()
     {
@@ -153,6 +155,10 @@ public sealed class RecordingArchive : IDisposable
         {
             _ = FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions);
         }
+        if (ActionsPredateConsVerb)
+        {
+            _ = ConsolidationVerbCanonicalRewriter.RewriteRecordedCommands(actions);
+        }
 
         return actions;
     }
@@ -164,6 +170,10 @@ public sealed class RecordingArchive : IDisposable
     /// <summary>Whether the first snapshot, as written, predates the climb-via cap; false when there are no snapshots.</summary>
     private bool ActionsPredateClimbViaCap =>
         (Manifest.Snapshots.Count > 0) && FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(FirstSnapshot.State.SchemaVersion);
+
+    /// <summary>Whether the first snapshot, as written, predates the CONS / CONS+ verbs; false when there are no snapshots.</summary>
+    private bool ActionsPredateConsVerb =>
+        (Manifest.Snapshots.Count > 0) && ConsolidationVerbCanonicalRewriter.PredatesConsVerb(FirstSnapshot.State.SchemaVersion);
 
     /// <summary>Whether the first snapshot, as written, predates the CTO/LUAW runway grammar; false when there are no snapshots.</summary>
     private bool ActionsPredateCtoRunwayGrammar =>

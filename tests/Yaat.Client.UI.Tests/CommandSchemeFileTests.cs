@@ -56,6 +56,40 @@ public class CommandSchemeFileTests
     }
 
     [Fact]
+    public void Deserialize_OldFullSchemeExport_MovesConsolidationToCons_AndConToContact()
+    {
+        // A full-scheme export from a build before CONS: Consolidate was CON, Consolidate (Full) CON+, Contact CT / CONT.
+        var old = CommandScheme.Default();
+        old.Patterns[CanonicalCommandType.Consolidate].Aliases = ["CON"];
+        old.Patterns[CanonicalCommandType.ConsolidateFull].Aliases = ["CON+"];
+        old.Patterns[CanonicalCommandType.Contact].Aliases = ["CT", "CONT"];
+
+        CommandSchemeImport import = CommandSchemeFile.Deserialize(CommandSchemeFile.Serialize(old));
+
+        Assert.Equal(["CONS"], import.Verbs[CanonicalCommandType.Consolidate]);
+        Assert.Equal(["CONS+"], import.Verbs[CanonicalCommandType.ConsolidateFull]);
+        Assert.Equal(CommandScheme.Default().Patterns[CanonicalCommandType.Contact].Aliases, import.Verbs[CanonicalCommandType.Contact]);
+        var imported = new CommandScheme { Patterns = import.Verbs.ToDictionary(kvp => kvp.Key, kvp => new CommandPattern { Aliases = kvp.Value }) };
+        Assert.Equal(CanonicalCommandType.Contact, CommandSchemeParser.Parse("CON OAK_TWR", imported)?.Type);
+        Assert.Equal(CanonicalCommandType.Consolidate, CommandSchemeParser.Parse("CONS 1T 1F", imported)?.Type);
+    }
+
+    [Theory]
+    [InlineData("""{ "verbs": { "Contact": ["ct", "CONT"] } }""", "Contact", "CT,CONT,CON,CONTACT")]
+    [InlineData("""{ "verbs": { "Contact": ["CT", "CONT", "X"], "Consolidate": ["CON"] } }""", "Contact", "CT,CONT,X,CON,CONTACT")]
+    [InlineData("""{ "verbs": { "Contact": ["CT"], "FlyHeading": ["FH", "CON"], "Consolidate": ["CON"] } }""", "Contact", "CT,CONTACT")]
+    [InlineData("""{ "verbs": { "Contact": ["CT"], "Consolidate": ["CON"] } }""", "Contact", "CT,CON,CONTACT")]
+    [InlineData("""{ "verbs": { "Consolidate": ["CONS"] } }""", "Consolidate", "CONS")]
+    [InlineData("""{ "verbs": { "Consolidate": ["CON", "CC"] } }""", "Consolidate", "CONS,CC")]
+    [InlineData("""{ "verbs": { "ConsolidateFull": ["CON+"] } }""", "ConsolidateFull", "CONS+")]
+    public void Deserialize_RetiredAliases_AreMigrated(string json, string command, string expected)
+    {
+        CommandSchemeImport import = CommandSchemeFile.Deserialize(json);
+
+        Assert.Equal(expected.Split(','), import.Verbs[Enum.Parse<CanonicalCommandType>(command)]);
+    }
+
+    [Fact]
     public void Deserialize_MalformedJson_Throws() => Assert.Throws<JsonException>(() => CommandSchemeFile.Deserialize("{ \"verbs\": "));
 
     [Fact]

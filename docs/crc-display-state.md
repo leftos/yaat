@@ -328,7 +328,7 @@ Two helpers that wrap `PositionRegistry` mutations with the required broadcasts:
 
 A STARS keyboard entry that changes sim or room state goes through `RoomEngine.RecordAndDispatch` as the typed verb's canonical text under the position's `AS {tcp}` prefix (`CrcClientState.DispatchCrc`), so it is a `RecordedCommand` a rewind or a bundle export re-applies.
 
-Such entries are the track verbs, the F13 coordination entries (`DispatchCoordination` — the sender's single list is filled in so the text names it), and the console consolidation forms `C{receiving}{sending}[+]` / bare `C` (`CON` / `CON+` / `DECON`).
+Such entries are the track verbs, the F13 coordination entries (`DispatchCoordination` — the sender's single list is filled in so the text names it), and the console consolidation forms `C{receiving}{sending}[+]` / bare `C` (`CONS` / `CONS+` / `DECON`).
 
 A CRC client's position is synced onto its RPO connection the same way — `RoomEngine.SyncCrcPositionToRpo` issues that connection's own `AS {code}`. The router does not echo to the terminal, so the `[CRC] … consolidated` action line stays a `BroadcastStarsAction` of the handler.
 

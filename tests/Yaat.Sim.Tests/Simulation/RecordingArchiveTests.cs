@@ -1507,6 +1507,37 @@ public class RecordingArchiveTests : IDisposable
     }
 
     /// <summary>
+    /// Snapshot schema 66 moved consolidation from CON / CON+ to CONS / CONS+ and made CON a contact alias. A recording made
+    /// before it replays its CON text, after any AS prefix, as the consolidation it was; from 66 on CON is a contact and stays.
+    /// </summary>
+    [Theory]
+    [InlineData(65, "CONS 1T 1F", "CONS+ 1N 1R", "AS NCT_APP CONS 1T 1F", "CONS OAK_TWR")]
+    [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, "CON 1T 1F", "CON+ 1N 1R", "AS NCT_APP CON 1T 1F", "CON OAK_TWR")]
+    public void ReadActionsForReplay_RewritesConToConsOnlyForAPre66Recording(
+        int firstSnapshotSchema,
+        string expectedBasic,
+        string expectedFull,
+        string expectedPrefixed,
+        string expectedContact
+    )
+    {
+        SessionRecording recording = CreateTestRecording(1, scenarioSidecarJson: null);
+        recording.Actions.Clear();
+        recording.Actions.AddRange([
+            new RecordedCommand(1, "", "CON 1T 1F", "LF", "conn1"),
+            new RecordedCommand(2, "", "CON+ 1N 1R", "LF", "conn1"),
+            new RecordedCommand(3, "", "AS NCT_APP CON 1T 1F", "LF", "conn1"),
+            new RecordedCommand(4, "N4", "CON OAK_TWR", "LF", "conn1"),
+        ]);
+        recording.Snapshots![0].State.SchemaVersion = firstSnapshotSchema;
+
+        using var archive = RecordingArchive.Open(new MemoryStream(RecordingArchiveWriter.WriteToBytes(recording)));
+
+        List<string> commands = [.. archive.ReadActionsForReplay().OfType<RecordedCommand>().Select(c => c.Command)];
+        Assert.Equal([expectedBasic, expectedFull, expectedPrefixed, expectedContact], commands);
+    }
+
+    /// <summary>
     /// Before snapshot schema 55 a recorded shadow spawn state carried no pilot filed altitude: a recording made before it
     /// reads its spawn state seeded from the plan's altitude, so the replayed shadow climbs to it once assumed. From 55 on a
     /// null is what was recorded (the feed filed none when the shadow spawned) and stays null.

@@ -8,7 +8,7 @@ using Yaat.Sim.Tests.ControllerAi;
 namespace Yaat.Sim.Tests.Simulation.Actions;
 
 /// <summary>
-/// The <c>CON</c> / <c>CON+</c> / <c>DECON</c> arms, one body on every run kind. A basic consolidation records the
+/// The <c>CONS</c> / <c>CONS+</c> / <c>DECON</c> arms, one body on every run kind. A basic consolidation records the
 /// override; a full one also moves the sender's whole block — the sender plus every descendant nobody attends — onto the
 /// receiver, transferring owned tracks and redirecting in-progress handoffs. Whether a descendant is attended is engine
 /// state, so the tests set it through the recorded attendance the live room writes. Uses the real NCT hierarchy from the
@@ -57,7 +57,7 @@ public class ConsolidationArmTests
         AircraftState ac = engine.FindAircraft(AiTestFixture.Callsign)!;
         ac.Track.Owner = Nct4Q;
 
-        ActionOutcome outcome = engine.Actions.Apply(Recorded("CON 2B 4U"), host);
+        ActionOutcome outcome = engine.Actions.Apply(Recorded("CONS 2B 4U"), host);
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         Assert.Equal("Basic consolidation: 4U → 2B", outcome.Result.Message);
@@ -69,6 +69,25 @@ public class ConsolidationArmTests
         Assert.True(ac.Track.Owner!.MatchesPosition(Nct4Q));
         Assert.Equal(1, host.ConsolidationChanges);
         Assert.Empty(engine.Scenario!.ActionLog);
+    }
+
+    [Fact]
+    public void Consolidate_LegacyConRecording_RewrittenForReplay_RecordsTheOverride()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        // A pre-schema-66 tape wrote consolidation as CON, now a contact alias; its load rewrite keeps it a consolidation.
+        List<RecordedAction> legacy = [Recorded("CON 2B 4U")];
+        Assert.True(ConsolidationVerbCanonicalRewriter.RewriteRecordedCommands(legacy));
+
+        ActionOutcome outcome = engine.Actions.Apply((RecordedCommand)legacy[0], new AttendanceActionHost());
+
+        Assert.True(outcome.Result.Success, outcome.Result.Message);
+        Assert.Equal(new ActionTrace(RecordedCommandKind.Consolidate, ActionScope.Global), outcome.Trace);
+        Assert.Equal(TcpId(engine, "2B"), engine.ConsolidationState.GetOverride(TcpId(engine, "4U"))!.ReceivingTcpId);
     }
 
     [Fact]
@@ -85,7 +104,7 @@ public class ConsolidationArmTests
         ac.Track.HandoffPeer = Nct4U;
         ac.Track.HandoffInitiatedAt = engine.Scenario!.ElapsedSeconds;
 
-        ActionOutcome outcome = engine.Actions.Apply(Recorded("CON+ 2B 4U"), host);
+        ActionOutcome outcome = engine.Actions.Apply(Recorded("CONS+ 2B 4U"), host);
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         Assert.Equal("Full consolidation: 4U → 2B (1 track(s) transferred, 0 handoff(s) redirected)", outcome.Result.Message);
@@ -113,7 +132,7 @@ public class ConsolidationArmTests
         ac.Track.Owner = Nct4Q;
         ac.Track.HandoffPeer = Nct4U;
 
-        ActionOutcome outcome = engine.Actions.Apply(Recorded("CON+ 2B 4U"), host);
+        ActionOutcome outcome = engine.Actions.Apply(Recorded("CONS+ 2B 4U"), host);
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         Assert.Equal("Full consolidation: 4U → 2B (0 track(s) transferred, 1 handoff(s) redirected)", outcome.Result.Message);
@@ -132,9 +151,9 @@ public class ConsolidationArmTests
 
         var host = new AttendanceActionHost();
 
-        ActionOutcome unknown = engine.Actions.Apply(Recorded("CON 2B 6Q"), host);
-        ActionOutcome first = engine.Actions.Apply(Recorded("CON 2B 4U"), host);
-        ActionOutcome loop = engine.Actions.Apply(Recorded("CON 4U 2B"), host);
+        ActionOutcome unknown = engine.Actions.Apply(Recorded("CONS 2B 6Q"), host);
+        ActionOutcome first = engine.Actions.Apply(Recorded("CONS 2B 4U"), host);
+        ActionOutcome loop = engine.Actions.Apply(Recorded("CONS 4U 2B"), host);
 
         Assert.False(unknown.Result.Success);
         Assert.Equal("Unknown position: 6Q", unknown.Result.Message);
@@ -154,7 +173,7 @@ public class ConsolidationArmTests
         }
 
         var host = new AttendanceActionHost();
-        engine.Actions.Apply(Recorded("CON 2B 4U"), host);
+        engine.Actions.Apply(Recorded("CONS 2B 4U"), host);
 
         ActionOutcome outcome = engine.Actions.Apply(Recorded("DECON 4U"), host);
 

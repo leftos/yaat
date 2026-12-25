@@ -967,8 +967,8 @@ public static class CommandDescriber
             },
             AddAircraftCommand cmd => $"ADD {cmd.Args}",
             ConsolidateCommand cmd => cmd.Full
-                ? $"CON+ {cmd.ReceivingTcpCode} {cmd.SendingTcpCode}"
-                : $"CON {cmd.ReceivingTcpCode} {cmd.SendingTcpCode}",
+                ? $"CONS+ {cmd.ReceivingTcpCode} {cmd.SendingTcpCode}"
+                : $"CONS {cmd.ReceivingTcpCode} {cmd.SendingTcpCode}",
             DeconsolidateCommand cmd => $"DECON {cmd.TcpCode}",
             UnsupportedCommand cmd => cmd.RawText,
             _ => command.ToString() ?? "?",

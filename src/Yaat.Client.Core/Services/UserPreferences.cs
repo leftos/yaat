@@ -3810,12 +3810,12 @@ public sealed partial class UserPreferences
 
     private static CommandScheme? FromSaved(SavedCommandScheme s)
     {
-        var patterns = new Dictionary<CanonicalCommandType, CommandPattern>();
+        var lists = new Dictionary<CanonicalCommandType, List<string>>();
 
         var defaults = CommandScheme.Default();
         foreach ((CanonicalCommandType type, CommandPattern? pattern) in defaults.Patterns)
         {
-            patterns[type] = new CommandPattern { Aliases = [.. pattern.Aliases] };
+            lists[type] = [.. pattern.Aliases];
         }
 
         foreach ((string? key, SavedPattern? sp) in s.Patterns)
@@ -3832,13 +3832,14 @@ public sealed partial class UserPreferences
                 continue;
             }
 
-            if (patterns.TryGetValue(type, out CommandPattern? existing))
+            if (lists.ContainsKey(type))
             {
-                existing.Aliases = aliases;
+                lists[type] = aliases;
             }
         }
 
-        return new CommandScheme { Patterns = patterns };
+        CommandSchemeFile.MigrateRetiredAliases(lists);
+        return new CommandScheme { Patterns = lists.ToDictionary(kvp => kvp.Key, kvp => new CommandPattern { Aliases = kvp.Value }) };
     }
 
     private static SavedCommandScheme ToSaved(CommandScheme scheme)

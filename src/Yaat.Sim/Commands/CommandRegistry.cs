@@ -1553,7 +1553,7 @@ public static class CommandRegistry
                 "Track Operations",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 false,
-                ["CT", "CONT"],
+                ["CT", "CONT", "CON", "CONTACT"],
                 [
                     O(null, [], "Contact next controller (auto-resolves to handoff target)"),
                     O("Position", [R("position", "TCP code or position callsign")], "Contact specific position"),
@@ -3073,7 +3073,7 @@ public static class CommandRegistry
                 "Consolidation",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 true,
-                ["CON"],
+                ["CONS"],
                 [O(null, [R("positions", "position IDs")], "Consolidate positions")]
             ),
             Cmd(
@@ -3082,7 +3082,7 @@ public static class CommandRegistry
                 "Consolidation",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 true,
-                ["CON+"],
+                ["CONS+"],
                 [O(null, [R("positions", "position IDs")], "Full consolidate positions")]
             ),
             Cmd(

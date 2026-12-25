@@ -675,7 +675,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Inhibit conflict alert | `CAINH` | `CAI` | — |
 | Suppress conflict alert pair | `CASUP UAL123` | — | STARS only; toggles the pair's active alert |
 | Inhibit duplicate-beacon indication | `DBINH` | — | STARS owner slew on a DB-flagged track |
-| Contact next controller | `CT OAK_TWR` / `CT 121.9` / `CT 3O` / `CT` | `CONT` | — |
+| Contact next controller | `CT OAK_TWR` / `CT 121.9` / `CT 3O` / `CT` | `CONT`, `CON`, `CONTACT` | — |
 | Frequency change approved | `FCA` | — | — |
 | Cleared Bravo airspace | `CLBRV` | `CBRV`, `BRAVO` | — |
 | Remain outside Bravo airspace (solo training) | `RMOB` / `RMOB 5` | — | Optional minutes to expect clearance, 1 to 60 |
@@ -797,8 +797,8 @@ These mutate ASDE-X display state only; they never change the underlying scenari
 | Command | Primary | Aliases | Concatenated |
 |---------|---------|---------|-------------|
 | Active position | `AS 2B` | — | — |
-| Consolidate | `CON 1T 1F` | — | — |
-| Consolidate full | `CON+ 1T 1F` | — | — |
+| Consolidate | `CONS 1T 1F` | — | — |
+| Consolidate full | `CONS+ 1T 1F` | — | — |
 | Deconsolidate | `DECON 1F` | — | — |
 
 ### Sim Control
@@ -2387,7 +2387,7 @@ Changing your active position also updates the radar display:
 | `CAINH` / `CAI` | Toggle conflict alert inhibit on/off |
 | `CASUP UAL123` | Toggle the suppression of the active STARS conflict alert between this aircraft and UAL123 (either side of the pair suffices); a second CASUP restores it. Refused when the pair has no active STARS alert. The suppression ends with that alert, so a later conflict alerts again. Suppressing acknowledges the alert. ERAM STCA is not affected (use ERAM `CO`). Meant for an alert whose separation the sim cannot see (visual separation, dependent approaches). For aircraft routinely operating without standard separation (MARSA, formation), use `CAINH`. |
 | `DBINH` | Inhibit the flashing duplicate-beacon indication on the owner's data block (what the owner's slew does in STARS) |
-| `CT` | Tell pilot to contact the next controller — auto-resolves to the just-accepted handoff target |
+| `CT` | Tell pilot to contact the next controller — auto-resolves to the just-accepted handoff target (`CONT`, `CON` and `CONTACT` are aliases of `CT` in every form below) |
 | `CT OAK_TWR` / `CT CONT OAK_TWR` | Tell pilot to contact a specific position by callsign (use to disambiguate when two positions share a STARS scope, e.g. OAK_TWR vs OAK_GND on 3O) |
 | `CT 121.9` | Tell pilot to contact a position by frequency in MHz (±5 kHz tolerance covers 25 kHz and 8.33 kHz spacing) |
 | `CT 3O` | Tell pilot to contact a position by TCP code; first match wins on ambiguity, prefer callsign or frequency forms when multiple positions share a TCP |
@@ -2581,8 +2581,8 @@ Consolidation commands manage STARS position consolidation, allowing one control
 
 | Command | Effect |
 |---------|--------|
-| `CON 1T 1F` | Consolidate positions 1T and 1F (1T absorbs 1F's airspace) |
-| `CON+ 1T 1F` | Full consolidation — includes all display settings and map groups |
+| `CONS 1T 1F` | Consolidate positions 1T and 1F (1T absorbs 1F's airspace) |
+| `CONS+ 1T 1F` | Full consolidation — includes all display settings and map groups |
 | `DECON 1F` | Deconsolidate position 1F (restore it as an independent position) |
 
 These are global commands — no aircraft selection is needed. TCP codes follow the same format as track operations (e.g., "2B" = subset 2, sector B).
@@ -2798,7 +2798,7 @@ These commands don't require an aircraft selection:
 | `RDDEL [listId]` | Delete an existing coordination release |
 | `RDPOS [listId] <line>` | Move a coordination release to a line |
 | `RDTXT [/listId] <text>` | Set a held release's message text |
-| `CON` / `CON+` / `DECON` | Consolidation commands (see [Consolidation](#consolidation)) |
+| `CONS` / `CONS+` / `DECON` | Consolidation commands (see [Consolidation](#consolidation)) |
 | `TAXIALL 30` | Taxi every parked aircraft to runway 30, each auto-routed |
 | `HFR <airport>` / `HFROFF <airport>` / `REL <airport>` | Arm, disarm and release hold-for-release (see [Hold for Release](#hold-for-release-hfr--rel)); a malformed one answers its usage error, e.g. `HFR requires an airport` or `HFROFF syntax: HFROFF {airport} [minutes 1-30]` |
 | `ARWY [airport] <runways>` | Set or show the room's active runways (see [Active Runways](#active-runways-arwy)) |

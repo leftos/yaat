@@ -17,6 +17,7 @@
 ### Changed
 
 - Fix arguments name an airport by its ICAO id, such as KPAO; a bare PAO is refused unless a fix of that name lies within 1 NM.
+- CON and CONTACT now hand an aircraft off like CT; consolidation is typed CONS and CONS+, and older recordings and saved settings are converted.
 
 ### Fixed
 

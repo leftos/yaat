@@ -108,7 +108,7 @@ log and the router ignores it from a record.
 | `Strip` | `STRIP*`, `AN`, `SEPM`, `HSC` … (`TrackEngine.IsStripCommand`) | Callsign | Sim: `StripCommandHandler.Handle` (bakes the id a creating verb minted) | Text |
 | `Coordination` | `RD`, `RDH`, `RDR`, `RDACK`, `RDDEL`, `RDPOS`, `RDTXT` | Aircraft | Sim: `CoordinationCommandHandler.Handle` | Text |
 | `GlobalCoordination` | `RDAUTO` | Position | Sim: `CoordinationCommandHandler.HandleGlobal` | Text |
-| `Consolidate` / `Deconsolidate` | `CON` / `CON+` / `DECON` | Global | Sim: `SimulationEngine.Consolidate` / `Deconsolidate` | Text |
+| `Consolidate` / `Deconsolidate` | `CONS` / `CONS+` / `DECON` | Global | Sim: `SimulationEngine.Consolidate` / `Deconsolidate` | Text |
 | `SpawnNow` / `SpawnDelay` | `SPAWN` / `SPAWNDELAY` | Callsign | Sim: `SimulationEngine.SpawnNow` / `SpawnDelay` | Text |
 | `SquawkAll` | `SQALL` / `SNALL` / `SSALL` | Global | Sim: `SimulationEngine.SquawkAll` | Text |
 | `AcceptAllHandoffs` / `InitiateHandoffAll` | `ACCEPTALL` / `HOALL` | Position | Sim: `TrackEngine.DispatchGlobal` | Text |
@@ -300,8 +300,8 @@ conflicts, a `DROP` of a ghost lifts the overlay (`OnGhostOverlayRemoved`) or de
 `ACCEPTALL` / `HOALL`, `GHOST` and `RPOSLOC` / `RPOSMOVE` are the `GlobalTrack`, `GhostTrack` and `Reposition`
 arms over `TrackEngine.DispatchGlobal` / `CreateGhostTrack` / `RepositionToLocation` / `RepositionMove`; `CAACK` is a
 table arm like every other verb (`AcknowledgeConflictAlert`, over the conflict-alert set the `TrackDispatchContext`
-carries), so a preset, a triggered block and a deferred payload acknowledge exactly as the router's `Track` arm does; `CON` / `CON+` / `DECON` are the `Consolidate` / `Deconsolidate` arms over
-`SimulationEngine.Consolidate` / `Deconsolidate` (the canonical full form is `CON+ {receiving} {sending}` — `ConsolidationCanonicalRoundTripTests`; the CRC console's `C{receiving}{sending}[+]` and bare `C` are issued as that text through `RecordAndDispatch`, so a console consolidation is recorded and moves the sender's consolidated block exactly as the typed form does). yaat-server has no track handler of its own — a CRC click is issued as
+carries), so a preset, a triggered block and a deferred payload acknowledge exactly as the router's `Track` arm does; `CONS` / `CONS+` / `DECON` are the `Consolidate` / `Deconsolidate` arms over
+`SimulationEngine.Consolidate` / `Deconsolidate` (the canonical full form is `CONS+ {receiving} {sending}` — `ConsolidationCanonicalRoundTripTests`; the CRC console's `C{receiving}{sending}[+]` and bare `C` are issued as that text through `RecordAndDispatch`, so a console consolidation is recorded and moves the sender's consolidated block exactly as the typed form does). yaat-server has no track handler of its own — a CRC click is issued as
 `AS {tcp} <verb>` text through the same router; its test harness's `TrackCommandSeam` wraps the leaves for tests that act
 on a resolved aircraft directly.
 Add a track verb once, in `TrackEngine.Dispatch`, and test it in `Yaat.Sim.Tests`.

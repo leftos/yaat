@@ -10,7 +10,7 @@ namespace Yaat.Sim.Simulation.Actions;
 public enum ActionScope
 {
     /// <summary>
-    /// Addressed to the room or the world — nothing is resolved (<c>SQALL</c>, <c>TAXIALL</c>, <c>ADD</c>, <c>CON</c>, <c>HFR</c>).
+    /// Addressed to the room or the world — nothing is resolved (<c>SQALL</c>, <c>TAXIALL</c>, <c>ADD</c>, <c>CONS</c>, <c>HFR</c>).
     /// </summary>
     Global,
 

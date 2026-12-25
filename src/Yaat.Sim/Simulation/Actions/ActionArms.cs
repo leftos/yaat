@@ -951,7 +951,7 @@ internal static class ActionArms
     }
 
     /// <summary>
-    /// <c>CON</c> / <c>CON+</c>. Which of the sender's descendants move with a full consolidation depends on CRC
+    /// <c>CONS</c> / <c>CONS+</c>. Which of the sender's descendants move with a full consolidation depends on CRC
     /// attendance, which the engine carries on every run kind (<see cref="SimulationEngine.Attendance"/>).
     /// </summary>
     public static CommandResult Consolidate(ArmContext ctx) => ConsolidationChanged(ctx, ctx.Engine.Consolidate((ConsolidateCommand)ctx.Parsed!));
