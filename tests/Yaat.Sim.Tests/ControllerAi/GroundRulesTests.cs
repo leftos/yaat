@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -1464,6 +1465,210 @@ public class GroundRulesTests
     }
 
     private const string AskingStand = "RON10";
+
+    /// <summary>
+    /// The soak's defect (YAAT-4204): two jets on one OAK ramp both wait for a push behind a third aircraft's tow, and the
+    /// earlier asker has the later callsign. Once the tow is gone Ground pushes the earlier asker first: first come, first
+    /// served, not callsign order.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoWaitingBehindAPusher_TheEarlierAskerWithTheLaterCallsignIsPushedFirst()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON10", "RON9"), _zoa, 7, [ground]);
+        AircraftState later = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState earlier = PushbackRequested(engine, SecondCallsign, 180);
+        Assert.True(string.CompareOrdinal(earlier.Callsign, later.Callsign) > 0, "the earlier asker must sort after the later one");
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 200);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(later)!;
+        LatLon between = Midpoint(layout.FindParkingByName("RON9")!, layout.FindParkingByName("RON10")!);
+        AircraftState pusher = Pusher(layout, "OAK", between, pushedBackFrom: null);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            rule.Evaluate(probe.Scope([later, earlier, pusher], now + t));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("PUSH", StringComparison.Ordinal));
+        AiCommandRequest? firstPush = null;
+        for (int t = 31; (t <= 60) && (firstPush is null); t++)
+        {
+            rule.Evaluate(probe.Scope([later, earlier], now + t));
+            firstPush = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(firstPush);
+        Assert.Equal(earlier.Callsign, firstPush.Callsign);
+    }
+
+    /// <summary>
+    /// Two jets on one OAK ramp ask for a push a second apart, the earlier with the longer think time. The later asker is not
+    /// pushed while the earlier is still thinking: the earlier is pushed first.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoAskersOnOneRampASecondApart_TheEarlierIsPushedFirstThoughItThinksLonger()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        var rule = new PushOffStandRule();
+        // A second callsign whose think time differs from the first's by more than the second between the asks.
+        string otherCallsign = OtherAskerCallsigns.First(callsign =>
+            Math.Abs(AiPacing.ThinkTimeSeconds(callsign, rule.Name) - AiPacing.ThinkTimeSeconds(AiTestFixture.Callsign, rule.Name)) > 1.5
+        );
+        string scenario = TwoJetsAt("RON9", "RON10").Replace(SecondCallsign, otherCallsign, StringComparison.Ordinal);
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        AircraftState first = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState second = PushbackRequested(engine, otherCallsign, 180);
+        double firstThink = AiPacing.ThinkTimeSeconds(first.Callsign, rule.Name);
+        double secondThink = AiPacing.ThinkTimeSeconds(second.Callsign, rule.Name);
+        (AircraftState slow, AircraftState quick) = firstThink > secondThink ? (first, second) : (second, first);
+        Assert.True(Math.Abs(firstThink - secondThink) > 1, $"think times {firstThink:F1} s and {secondThink:F1} s are too close to tell");
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(slow, PilotPendingRequestKind.Pushback, now);
+        AskedAt(quick, PilotPendingRequestKind.Pushback, now + 1);
+        var probe = new RuleProbe(engine, ground);
+
+        AiCommandRequest? firstPush = null;
+        for (int t = 1; (t <= 20) && (firstPush is null); t++)
+        {
+            rule.Evaluate(probe.Scope([first, second], now + t));
+            firstPush = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(firstPush);
+        Assert.Equal(slow.Callsign, firstPush.Callsign);
+    }
+
+    /// <summary>
+    /// A jet holding after its push asks to taxi after a parked jet on another stand asked for its push: Ground answers the
+    /// aircraft stopped on the movement area first.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_ReadyToTaxiAfterItsPush_IsServedBeforeAnEarlierPushbackRequestFromAParkedJet()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("S7", "25"), _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        AircraftState pushed = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState parked = PushbackRequested(engine, SecondCallsign, 180);
+        AiCommandRequest push = FirstAnswer(new RuleProbe(engine, ground), new PushOffStandRule(), engine, [pushed]);
+        Assert.StartsWith("PUSH ", push.Canonical, StringComparison.Ordinal);
+        Assert.True(engine.SendCommand(pushed.Callsign, push.Canonical).Success, push.Canonical);
+        int budget = 400 + (int)InitialCallupCall.PostPushSetupDelaySeconds(AircraftCategory.Jet);
+        AiTestFixture.TickUntil(
+            engine,
+            pushed.Callsign,
+            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
+            budget
+        );
+        Assert.IsType<HoldingAfterPushbackPhase>(pushed.Phases!.CurrentPhase);
+        PilotPendingRequest pushRequest = Assert.IsType<PilotPendingRequest>(parked.PendingPilotRequest);
+        Assert.True(
+            pushRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback },
+            $"{parked.Callsign}: {pushRequest.Kind} {pushRequest.ResponseState}"
+        );
+        Assert.True(pushRequest.FirstRequestedAtSeconds < pushed.PendingPilotRequest!.FirstRequestedAtSeconds);
+
+        var brain = new GroundBrain(ground);
+        var sink = new RecordingAiCommandSink();
+        double now = engine.Scenario!.ElapsedSeconds + AiPacing.ThinkMaxSeconds;
+        brain.Tick(AiTestFixture.Context(engine, [pushed, parked], [ground], now, [], sink));
+        brain.Tick(AiTestFixture.Context(engine, [pushed, parked], [ground], now + AiPacing.ThinkMaxSeconds, [], sink));
+
+        AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
+        Assert.Equal(pushed.Callsign, first.Callsign);
+        Assert.StartsWith("TAXIAUTO ", first.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An aircraft taxiing toward a runway crossing bar, still moving, and a parked aircraft that asked to taxi before the
+    /// crossing came up: Ground clears the moving aircraft's crossing first.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_CrossingForAnAircraftMovingToItsBar_IsServedBeforeAnEarlierTaxiRequestFromAParkedAircraft()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        string scenario = AddSecondJet(
+            AiTestFixture.ParkedAtOak,
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace("\"parking\": \"SIG1\"", "\"parking\": \"MTN1\"", StringComparison.Ordinal)
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftState parked = engine.FindAircraft(SecondCallsign)!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser)!;
+        AiTestFixture.TickUntil(
+            engine,
+            crosser.Callsign,
+            ac =>
+                (TaxiRouteProgress.NextUnclearedCrossing(ac, layout) is { DistanceFt: <= RunwayCrossingRule.PreClearDistanceFt })
+                && (ac.GroundSpeed > 1),
+            900
+        );
+        Assert.IsType<AtParkingPhase>(parked.Phases!.CurrentPhase);
+
+        var brain = new GroundBrain(ground);
+        var sink = new RecordingAiCommandSink();
+        double now = engine.Scenario!.ElapsedSeconds;
+        // The parked aircraft asked before the crossing came up, timed so its think time ends between the two ticks below.
+        AskedAt(parked, PilotPendingRequestKind.Taxi, now - AiPacing.ThinkTimeSeconds(parked.Callsign, "answer-taxi-out") + 0.5);
+        brain.Tick(AiTestFixture.Context(engine, [crosser, parked], [ground], now, [], sink));
+        Assert.Empty(sink.Issued);
+        brain.Tick(AiTestFixture.Context(engine, [crosser, parked], [ground], now + AiPacing.ThinkMaxSeconds, [], sink));
+
+        AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
+        Assert.Equal(crosser.Callsign, first.Callsign);
+        Assert.StartsWith("CROSS ", first.Canonical, StringComparison.Ordinal);
+    }
+
+    private static readonly string[] OtherAskerCallsigns = ["N154SP", "N155SP", "N156SP", "N157SP", "N158SP", "N159SP"];
+
+    /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
+    private static void AskedAt(AircraftState aircraft, PilotPendingRequestKind kind, double atSeconds)
+    {
+        PilotPendingRequest? old = aircraft.PendingPilotRequest;
+        aircraft.PendingPilotRequest = new PilotPendingRequest
+        {
+            Kind = kind,
+            FirstRequestedAtSeconds = atSeconds,
+            LastRequestedAtSeconds = atSeconds,
+            NextFollowUpDueSeconds = atSeconds + 600,
+            LastPilotLine = old?.LastPilotLine ?? $"{kind} request",
+            LastPilotLineTts = old?.LastPilotLineTts ?? $"{kind} request",
+            FacilityCallName = old?.FacilityCallName,
+        };
+    }
 
     private static AirportGroundLayout OakLayout() =>
         new TestAirportGroundData().GetLayout("OAK") ?? throw new InvalidOperationException("OAK layout missing");

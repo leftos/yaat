@@ -50,7 +50,7 @@ tracks only *what I last said and what I'm waiting for*; the guards read the wor
 `AiPacing` per position:
 
 - Minimum inter-transmission gap (default ~5 s, jittered ±2 s).
-- Per-decision think time: 2–8 s from event observation to transmission.
+- Per-decision think time: 2–8 s from event observation to transmission; for an answer to a pilot request, from the request's first ask.
 - At most **one transmission per position per tick**.
 
 Result: no every-tick spam, realistic cadence, bounded per-tick work.
@@ -101,7 +101,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 - **Pacing is constants, not config** (`AiPacing`): `MinGapSeconds` 5 jittered ± 2 s from `AiRng`, `ThinkMinSeconds`/`ThinkMaxSeconds`
   2–8 s from `FinalApproachSpeedVariety.UnitInterval(callsign, rule)` (stateless), and `IssuedThisTick` — one transmission per position
   per tick. `AiRuleScope.TryIssue` is the single emission path: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
-  Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight.
+  Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight. An answer to a pilot request goes through `TryAnswer`, which runs the think time from the request's first ask and never issues on the tick the rule first notices it.
 - **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued},
   `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command whose outcome never arrives counts as
   rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the

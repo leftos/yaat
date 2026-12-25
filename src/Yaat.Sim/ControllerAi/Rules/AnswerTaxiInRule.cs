@@ -10,7 +10,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// (the readback tells the pilot where it is actually going). A taxi-in request that names no spot is left unanswered
 /// for the instructor to assign one.
 /// </summary>
-public sealed class AnswerTaxiInRule : IDecisionRule
+public sealed class AnswerTaxiInRule : IQueueServingRule
 {
     private static readonly ILogger Log = SimLog.CreateLogger("AnswerTaxiInRule");
 
@@ -19,49 +19,52 @@ public sealed class AnswerTaxiInRule : IDecisionRule
 
     public string Name => "answer-taxi-in";
 
-    public void Evaluate(AiRuleScope scope)
+    public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
+
+    public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.TaxiIn;
+
+    public void BeginPass(AiRuleScope scope)
     {
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            AiAircraftMemo memo = scope.MemoFor(aircraft);
             if (!Applies(aircraft))
             {
-                memo.ForgetObservation(Name);
-                continue;
-            }
-
-            if (!memo.CanAct(scope.Now) || (aircraft.PendingPilotRequest?.ParkingName is not { } requested))
-            {
-                continue;
-            }
-
-            HashSet<string> taken = ArrivalParkingPicker.TakenSpots(scope.Tick.Snapshot, aircraft.Callsign);
-            string? parking = requested;
-            string why = $"taxi-in request answered with the parking the pilot asked for, {requested}";
-            if (taken.Contains(requested))
-            {
-                parking = ArrivalParkingPicker.Pick(
-                    aircraft,
-                    scope.Tick.LayoutFor(aircraft),
-                    scope.Tick.Snapshot,
-                    1,
-                    scope.Tick.NavDb.AirportSidecars
-                );
-                why = $"{requested} is taken; re-picked {parking}";
-            }
-
-            if (parking is null)
-            {
-                LogLeftForInstructorOnce(aircraft.Callsign, requested);
-                continue;
-            }
-
-            if (scope.TryIssue(aircraft, memo, $"TAXIAUTO @{parking}", new AiIntent(Name, why)))
-            {
-                memo.Intent = GroundIntent.TaxiInIssued;
+                scope.MemoFor(aircraft).ForgetObservation(Name);
             }
         }
     }
+
+    public void Serve(AiRuleScope scope, QueuedRequest entry)
+    {
+        AircraftState aircraft = entry.Aircraft;
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        if (!memo.CanAct(scope.Now) || (aircraft.PendingPilotRequest is not { ParkingName: { } requested } request))
+        {
+            return;
+        }
+
+        HashSet<string> taken = ArrivalParkingPicker.TakenSpots(scope.Tick.Snapshot, aircraft.Callsign);
+        string? parking = requested;
+        string why = $"taxi-in request answered with the parking the pilot asked for, {requested}";
+        if (taken.Contains(requested))
+        {
+            parking = ArrivalParkingPicker.Pick(aircraft, scope.Tick.LayoutFor(aircraft), scope.Tick.Snapshot, 1, scope.Tick.NavDb.AirportSidecars);
+            why = $"{requested} is taken; re-picked {parking}";
+        }
+
+        if (parking is null)
+        {
+            LogLeftForInstructorOnce(aircraft.Callsign, requested);
+            return;
+        }
+
+        if (scope.TryAnswer(aircraft, memo, $"TAXIAUTO @{parking}", new AiIntent(Name, why), request))
+        {
+            memo.Intent = GroundIntent.TaxiInIssued;
+        }
+    }
+
+    public void EndPass(AiRuleScope scope) { }
 
     private void LogLeftForInstructorOnce(string callsign, string requested)
     {

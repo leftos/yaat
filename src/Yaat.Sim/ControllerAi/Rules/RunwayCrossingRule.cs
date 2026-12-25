@@ -13,7 +13,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// request is a <see cref="AiAnomalyKind.CoordinationTimeout"/>. A crossing the AutoCrossRunwayMode setting pre-cleared
 /// never shows an uncleared bar, so standing approval needs no special case.
 /// </summary>
-public sealed class RunwayCrossingRule : IDecisionRule
+public sealed class RunwayCrossingRule : IQueueServingRule
 {
     /// <summary>How far before an uncleared crossing bar Ground pre-clears it instead of letting the aircraft stop.</summary>
     public const double PreClearDistanceFt = 500;
@@ -23,74 +23,112 @@ public sealed class RunwayCrossingRule : IDecisionRule
 
     public const double CoordinationTimeoutSeconds = 120;
 
+    /// <summary>The aircraft whose crossing request timed out on this pass.</summary>
+    private readonly HashSet<string> _timedOut = new(StringComparer.Ordinal);
+
     public string Name => "runway-crossing";
 
-    public void Evaluate(AiRuleScope scope)
+    public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
+
+    public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.Crossing;
+
+    public void BeginPass(AiRuleScope scope)
     {
-        var timedOut = new HashSet<string>(StringComparer.Ordinal);
+        _timedOut.Clear();
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
+            if (scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Crossing))
+            {
+                continue;
+            }
+
             AiAircraftMemo memo = scope.MemoFor(aircraft);
-            AirportGroundLayout? layout = scope.Tick.LayoutFor(aircraft);
-            PendingHoldShort? pending = TaxiRouteProgress.NextUnclearedCrossing(aircraft, layout);
-            if (pending is null || (pending.DistanceFt > PreClearDistanceFt))
+            memo.ForgetObservation(Name);
+            if (memo.Intent is GroundIntent.CrossingRequested or GroundIntent.CrossingIssued)
             {
-                memo.ForgetObservation(Name);
-                if (memo.Intent is GroundIntent.CrossingRequested or GroundIntent.CrossingIssued)
-                {
-                    memo.Intent = GroundIntent.None;
-                    memo.PendingCrossingNodeId = null;
-                }
-
-                continue;
-            }
-
-            HoldShortPoint bar = pending.Point;
-            string target = bar.TargetName ?? "";
-            string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
-            RunwayInfo? pavement = RunwayCrossingGate.PavementFor(target, scope.Tick.RunwaysFor(airport));
-            if (pavement is null || !memo.CanAct(scope.Now))
-            {
-                continue;
-            }
-
-            string end = TaxiRouteProgress.CrossingEnd(aircraft, target, layout, scope.Tick.Scenario.ActiveRunways);
-            if (CabStaffing.LocalIsStaffed(scope, airport))
-            {
-                AskLocal(scope, aircraft, memo, bar, end, timedOut);
-                continue;
-            }
-
-            if (!RunwayCrossingGate.IsClear(aircraft, pavement, scope.Tick.Snapshot, CrossingSiteFor(aircraft, bar, layout), out string? blocked))
-            {
-                continue;
-            }
-
-            var intent = new AiIntent(
-                Name,
-                $"combined position, runway {end} clear ({(blocked.Length == 0 ? "no traffic" : blocked)}); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}"
-            );
-            if (scope.TryIssue(aircraft, memo, $"CROSS {end}", intent))
-            {
-                memo.Intent = GroundIntent.CrossingIssued;
-                memo.PendingCrossingNodeId = bar.NodeId;
+                memo.Intent = GroundIntent.None;
+                memo.PendingCrossingNodeId = null;
             }
         }
-
-        scope.CloseVanished(AiAnomalyKind.CoordinationTimeout, timedOut);
     }
+
+    public void Serve(AiRuleScope scope, QueuedRequest entry)
+    {
+        AircraftState aircraft = entry.Aircraft;
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        AirportGroundLayout? layout = scope.Tick.LayoutFor(aircraft);
+        if (!memo.CanAct(scope.Now) || (CrossingAheadOf(scope, aircraft, layout) is not { } crossing))
+        {
+            return;
+        }
+
+        if (CabStaffing.LocalIsStaffed(scope, crossing.Airport))
+        {
+            AskLocal(scope, aircraft, memo, crossing.Bar, crossing.End);
+            return;
+        }
+
+        CrossingSite site = CrossingSiteFor(aircraft, crossing.Bar, layout);
+        if (!RunwayCrossingGate.IsClear(aircraft, crossing.Pavement, scope.Tick.Snapshot, site, out string? blocked))
+        {
+            return;
+        }
+
+        var intent = new AiIntent(Name, CombinedClearWhy(aircraft, crossing.End, blocked));
+        if (scope.TryIssue(aircraft, memo, $"CROSS {crossing.End}", intent))
+        {
+            memo.Intent = GroundIntent.CrossingIssued;
+            memo.PendingCrossingNodeId = crossing.Bar.NodeId;
+        }
+    }
+
+    /// <summary>
+    /// The crossing a combined-position clearance names: the next uncleared bar, its runway's pavement, the end spoken and the
+    /// airport.
+    /// </summary>
+    private sealed record CrossingAhead(HoldShortPoint Bar, RunwayInfo Pavement, string End, string? Airport);
+
+    /// <summary>
+    /// The aircraft's next uncleared crossing with its runway's pavement and the end to name; null when there is none or the
+    /// runway is unknown.
+    /// </summary>
+    private static CrossingAhead? CrossingAheadOf(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout? layout)
+    {
+        if (TaxiRouteProgress.NextUnclearedCrossing(aircraft, layout) is not { } pending)
+        {
+            return null;
+        }
+
+        string target = pending.Point.TargetName ?? "";
+        string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
+        if (RunwayCrossingGate.PavementFor(target, scope.Tick.RunwaysFor(airport)) is not { } pavement)
+        {
+            return null;
+        }
+
+        string end = TaxiRouteProgress.CrossingEnd(aircraft, target, layout, scope.Tick.Scenario.ActiveRunways);
+        return new CrossingAhead(pending.Point, pavement, end, airport);
+    }
+
+    private static string CombinedClearWhy(AircraftState aircraft, string end, string blocked)
+    {
+        string traffic = blocked.Length == 0 ? "no traffic" : blocked;
+        return $"combined position, runway {end} clear ({traffic}); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
+    }
+
+    public void EndPass(AiRuleScope scope) => scope.CloseVanished(AiAnomalyKind.CoordinationTimeout, _timedOut);
 
     /// <summary>
     /// One paced terminal request per bar (the think time and the position's gap apply as to any transmission); after the
     /// timeout the anomaly opens and Ground asks again, once per timeout, rather than going silent.
     /// </summary>
-    private void AskLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, HoldShortPoint bar, string end, HashSet<string> timedOut)
+    private void AskLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, HoldShortPoint bar, string end)
     {
         bool fresh = (memo.Intent != GroundIntent.CrossingRequested) || (memo.PendingCrossingNodeId != bar.NodeId);
         bool overdue = !fresh && (scope.Now - memo.CoordinationRequestedAtSeconds >= CoordinationTimeoutSeconds);
         if (overdue)
         {
-            timedOut.Add(aircraft.Callsign);
+            _timedOut.Add(aircraft.Callsign);
             scope.Tick.Anomalies.Open(
                 AiAnomalyKind.CoordinationTimeout,
                 scope.Position.PositionId,

@@ -8,6 +8,8 @@ jurisdiction and handoff flow in [02](02-positions-and-handoffs.md). Reviewed ag
 
 ## Rules (priority order)
 
+The numbers label the rules; they are not the serving order. Rules 0, 1, 2 and 4 serve one request queue (see "Request queue" in the CA1 implementation notes), and rule 5 runs after it.
+
 1. **Answer ready-to-taxi.** Open `Taxi` pilot request → the **facility runway-in-use**
    (scenario/room configuration if present; else resolved once per weather update into shared AI
    state read by both Ground and Local — never per-aircraft): the usable runway most nearly aligned
@@ -75,6 +77,22 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
+- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers and every crossing rule 2 would clear.
+
+  `GroundBrain` walks it in order and asks each entry's owning rule to serve it; pacing lets only the first transmission through. Watchdogs run before the walk and rule 5 after it.
+
+  Urgency tiers, most urgent first:
+
+  1. An aircraft whose tail is still inside a runway, asking to taxi; a crossing for an aircraft moving to its bar.
+  2. An aircraft stopped on the movement area: at a bar, holding after its push, after its runway exit or a `CLRWY`, or on a taxiway.
+  3. Any other taxi request (a stand, spot or ramp).
+  4. A pushback request.
+
+  Within a tier crossings come first, by distance to the bar, then pilot requests by first ask; the callsign breaks ties. A request first asked more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
+
+  The think time of an answer to a pilot request runs from its first ask (`AiRuleScope.TryAnswer`), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
+
+  A held entry reserves nothing: a later entry can still be served while it waits.
 - **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand and the stand's noun (`STBY company B738 pushing off gate S5`), and one with no clear target is bare.
 
   It also answers `STBY` (logged "{callsigns} taxiing into the same alley", said as "DAL A321 taxiing into the alley behind you", or "traffic …" for two or more) while a ground taxier's remaining route, active or stored for the end of a rollout, reaches the stand's alley within `PushOffStandRule.InboundHorizonFt` = 1,000 ft along the route from its position.

@@ -43,7 +43,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on this
 /// one — and any wait does at the <see cref="StandbysBeforeAnomaly"/>th standby for the same request.</para>
 /// </summary>
-public sealed class PushOffStandRule : IDecisionRule
+public sealed class PushOffStandRule : IQueueServingRule
 {
     /// <summary>The ramp area around a stand with no lead-out lane, feet from the stand node to the other pusher.</summary>
     public const double RampAreaRadiusFt = 600.0;
@@ -59,20 +59,39 @@ public sealed class PushOffStandRule : IDecisionRule
     /// <summary>Each aircraft waiting on its pushback request, by callsign: what its last passes found.</summary>
     private readonly Dictionary<string, PushbackWait> _waits = new(StringComparer.Ordinal);
 
+    /// <summary>The aircraft the rule still holds on this pass (asking, or with a pending AI push to re-check).</summary>
+    private readonly HashSet<string> _asking = new(StringComparer.Ordinal);
+
     public string Name => "push-off-stand";
 
-    public void Evaluate(AiRuleScope scope)
+    public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
+
+    public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.Pushback;
+
+    /// <summary>Re-checks pending AI pushes and forgets the think time of aircraft that are not pushback entries of the queue.</summary>
+    public void BeginPass(AiRuleScope scope)
     {
-        var asking = new HashSet<string>(StringComparer.Ordinal);
+        _asking.Clear();
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (Visit(scope, aircraft))
+            if (!scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Pushback) && Visit(scope, aircraft))
             {
-                asking.Add(aircraft.Callsign);
+                _asking.Add(aircraft.Callsign);
             }
         }
+    }
 
-        foreach (string gone in _waits.Keys.Where(callsign => !asking.Contains(callsign)).ToList())
+    public void Serve(AiRuleScope scope, QueuedRequest entry)
+    {
+        if (Visit(scope, entry.Aircraft))
+        {
+            _asking.Add(entry.Aircraft.Callsign);
+        }
+    }
+
+    public void EndPass(AiRuleScope scope)
+    {
+        foreach (string gone in _waits.Keys.Where(callsign => !_asking.Contains(callsign)).ToList())
         {
             _waits.Remove(gone);
         }
@@ -113,6 +132,7 @@ public sealed class PushOffStandRule : IDecisionRule
                     Memo = memo,
                     Layout = layout,
                     Wait = wait,
+                    Request = request,
                 }
             );
         }
@@ -171,6 +191,7 @@ public sealed class PushOffStandRule : IDecisionRule
             Memo = memo,
             Layout = layout,
             Wait = wait,
+            Request = request,
         };
         RecheckPending(ask, stand, standNode, pending);
     }
@@ -255,7 +276,7 @@ public sealed class PushOffStandRule : IDecisionRule
     private void IssuePush(Ask ask, PrecomputedPushTarget target)
     {
         var intent = new AiIntent(Name, $"pushback requested; {target.Command}");
-        if (ask.Scope.TryIssue(ask.Aircraft, ask.Memo, target.Command, intent))
+        if (ask.Scope.TryAnswer(ask.Aircraft, ask.Memo, target.Command, intent, ask.Request))
         {
             ask.Memo.Intent = GroundIntent.PushIssued;
         }
@@ -268,7 +289,7 @@ public sealed class PushOffStandRule : IDecisionRule
     private void WithdrawPendingPush(Ask ask, string reason)
     {
         var intent = new AiIntent(Name, $"pushback requested; hold position: {reason}");
-        if (ask.Scope.TryIssue(ask.Aircraft, ask.Memo, "HP", intent))
+        if (ask.Scope.TryAnswer(ask.Aircraft, ask.Memo, "HP", intent, ask.Request))
         {
             ask.Memo.Intent = GroundIntent.None;
         }
@@ -327,7 +348,7 @@ public sealed class PushOffStandRule : IDecisionRule
         }
 
         List<AircraftState> pushers = [.. ask.Scope.Tick.Snapshot.Where(other => IsPusherHere(ask, other))];
-        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: false))
+        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: false) || BehindAThinkingAsker(ask, standNode))
         {
             return;
         }
@@ -340,6 +361,58 @@ public sealed class PushOffStandRule : IDecisionRule
         }
 
         IssuePush(ask, target);
+    }
+
+    /// <summary>
+    /// Whether a pushback entry ahead of this one in the queue, on a stand in the same ramp area, is still inside its think
+    /// time (which runs from its first ask): the push then waits silently for it, so a later asker with a shorter think time
+    /// never jumps it.
+    /// </summary>
+    private bool BehindAThinkingAsker(Ask ask, GroundNode standNode)
+    {
+        foreach (QueuedRequest entry in ask.Scope.GroundQueue.Entries)
+        {
+            if (ReferenceEquals(entry.Aircraft, ask.Aircraft))
+            {
+                return false;
+            }
+
+            if ((entry.Kind == QueuedRequestKind.Pushback) && StillThinking(ask.Scope, entry) && StandInRampArea(ask, standNode, entry.Aircraft))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool StillThinking(AiRuleScope scope, QueuedRequest entry) =>
+        (entry.FirstAskSeconds is { } asked) && (scope.Now < asked + AiPacing.ThinkTimeSeconds(entry.Aircraft.Callsign, Name));
+
+    /// <summary>
+    /// Whether <paramref name="other"/> is parked on a stand of the same ramp area as <paramref name="standNode"/>: the same
+    /// ground layout, and the stands' lead-out lanes in one lane family, or — when either stand has no lead-out lane —
+    /// within <see cref="RampAreaRadiusFt"/> of each other (the test <see cref="InRampArea"/> makes for a pusher).
+    /// </summary>
+    private static bool StandInRampArea(Ask ask, GroundNode standNode, AircraftState other)
+    {
+        if (
+            !ReferenceEquals(ask.Scope.Tick.LayoutFor(other), ask.Layout)
+            || (other.Ground.ParkingSpot is not { } spot)
+            || (ask.Layout.FindParkingByName(spot) is not { } otherStand)
+        )
+        {
+            return false;
+        }
+
+        string? standLane = RampLaneReposition.LeadOutLane(standNode);
+        string? otherLane = RampLaneReposition.LeadOutLane(otherStand);
+        if ((standLane is null) || (otherLane is null))
+        {
+            return GeoMath.DistanceNm(standNode.Position, otherStand.Position) * GeoMath.FeetPerNm <= RampAreaRadiusFt;
+        }
+
+        return InLaneFamily(ask.Layout, standLane, otherLane);
     }
 
     /// <summary>
@@ -619,7 +692,7 @@ public sealed class PushOffStandRule : IDecisionRule
 
         Log.PushbackHeld(aircraft.Callsign, reason.Logged);
         string canonical = reason.Said is { } said ? $"STBY {said}" : "STBY";
-        if (!ask.Scope.TryIssue(aircraft, ask.Memo, canonical, new AiIntent(Name, $"pushback requested; standby: {reason.Logged}")))
+        if (!ask.Scope.TryAnswer(aircraft, ask.Memo, canonical, new AiIntent(Name, $"pushback requested; standby: {reason.Logged}"), ask.Request))
         {
             return;
         }
@@ -913,7 +986,7 @@ public sealed class PushOffStandRule : IDecisionRule
     /// </summary>
     private readonly record struct HoldReason(string Logged, string? Said);
 
-    /// <summary>One answer's inputs: the evaluation, the asking aircraft, its memo, its layout and its wait.</summary>
+    /// <summary>One answer's inputs: the evaluation, the asking aircraft, its memo, its layout, its wait and its pushback request.</summary>
     private readonly record struct Ask
     {
         public required AiRuleScope Scope { get; init; }
@@ -925,6 +998,8 @@ public sealed class PushOffStandRule : IDecisionRule
         public required AirportGroundLayout Layout { get; init; }
 
         public required PushbackWait Wait { get; init; }
+
+        public required PilotPendingRequest Request { get; init; }
     }
 
     /// <summary>A target pass: the target to push to (null when none is clear), every outcome as listed, and whether the wait is hopeless.</summary>
