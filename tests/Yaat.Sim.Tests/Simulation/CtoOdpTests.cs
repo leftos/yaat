@@ -1843,24 +1843,6 @@ public class CtoOdpTests
     }
 
     [Theory]
-    [InlineData("19R")]
-    [InlineData("1L")]
-    public void Concord_RouteInsideTheOnCourseSector_FliesDirectCcrThenOnCourse(string runway)
-    {
-        AircraftState ac = Spawn("KCCR", $"I S P {runway} CCR.SAC");
-
-        CommandResult result = Cto(ac, $"CTO ODP{runway}", null);
-
-        Assert.True(result.Success, result.Message);
-        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
-        Assert.Equal(ProcedureLegType.DirectToFix, leg.Type);
-        Assert.Equal("CCR", leg.FixName);
-        Assert.Equal(TurnDirection.Left, leg.Turn);
-        Assert.True(leg.JoinsRouteAhead);
-    }
-
-    [Theory]
-    [InlineData("19R", false)]
     [InlineData("1L", true)]
     public void Concord_RouteOutsideTheOnCourseSector_ReachesCcrAtOrAbove3400(string runway, bool holds) =>
         AssertFliesTheClimbHold(new ClimbHoldCase("KCCR", $"I S P {runway} CCR.ALTAM", runway, "CCR", 3400, "ALTAM"), holds);
@@ -2233,11 +2215,11 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Ccr1L_TurnRight_IsRefused()
+    public void Firebaugh12_TurnLeft_IsRefused()
     {
-        AircraftState ac = Spawn("KCCR", "I S P 1L CCR.SAC");
+        AircraftState ac = Spawn("F34", "I S P 12 SNS");
 
-        AssertRefused(ac, "CTO ODP1L TR", $"Unable right turn, the runway 1L obstacle departure at {AirportOf(ac)} turns left", null);
+        AssertRefused(ac, "CTO ODP12 TL", $"Unable left turn, the runway 12 obstacle departure at {AirportOf(ac)} turns right", null);
     }
 
     [Fact]

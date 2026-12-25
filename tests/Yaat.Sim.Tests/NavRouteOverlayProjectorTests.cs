@@ -367,20 +367,20 @@ public class NavRouteOverlayProjectorTests
         );
 
     /// <summary>
-    /// An obstacle departure's climb in a holding pattern (the KCCR 19R HA leg) draws its racetrack around the
+    /// An obstacle departure's climb in a holding pattern (the KHAF 12 HA leg) draws its racetrack around the
     /// hold fix, not a vector to it.
     /// </summary>
     [Fact]
     public void BuildShapes_DepartureClimbHold_DrawsTheRacetrackAroundTheFix()
     {
-        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.CcrHoldPath(), null, "KCCR", null);
-        LatLon ccr = Assert.IsType<LatLon>(legs[1].FixPosition);
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.OsiHoldPath(), null, "KHAF", null);
+        LatLon osi = Assert.IsType<LatLon>(legs[1].FixPosition);
         var ac = new AircraftState
         {
             Callsign = "TEST9",
             AircraftType = "C172",
-            Position = GeoMath.ProjectPoint(ccr, new TrueHeading(180), 0.5),
-            Altitude = 2500,
+            Position = GeoMath.ProjectPoint(osi, ProcedureLegResolverTests.FromCcrLayout(180), 0.5),
+            Altitude = 4200,
             Phases = new PhaseList(),
         };
         ac.Phases.Add(DepartureOnLeg(legs, 1, ac.Position));
@@ -391,7 +391,7 @@ public class NavRouteOverlayProjectorTests
         List<LatLon> points = [.. racetrack.Points.Select(p => new LatLon(p[0], p[1]))];
         double lengthNm = points.Zip(points.Skip(1), GeoMath.DistanceNm).Sum();
         Assert.True(lengthNm > 0, "the racetrack has no length");
-        Assert.True(points.Min(p => GeoMath.DistanceNm(p, ccr)) < 0.01, "the racetrack does not pass through CCR");
+        Assert.True(points.Min(p => GeoMath.DistanceNm(p, osi)) < 0.01, "the racetrack does not pass through OSI");
         Assert.DoesNotContain(shapes, s => s.Kind == NavRouteShapeKind.CodedLegVector);
     }
 
