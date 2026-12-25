@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Models;
@@ -157,7 +158,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning("A pref set turns range data blocks {Value} degrees, which the scope does not take; keeping {Current}", degrees, RdbOffset);
+        Log.APrefSetTurnsRangeData(degrees, RdbOffset);
     }
 
     /// <summary>
@@ -171,11 +172,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning(
-            "A pref set draws vectors on '{Value}', which the scope does not take; keeping {Current}",
-            word,
-            ScopeVectorOwnerships.NameOf(VectorOwnership)
-        );
+        Log.APrefSetDrawsVectorsOn(word, ScopeVectorOwnerships.NameOf(VectorOwnership));
     }
 
     private static string? PinOrKept(string? value, Func<string, bool> isValid, string? kept, string what)
@@ -185,7 +182,7 @@ public sealed partial class ScopeViewModel
             return value;
         }
 
-        Log.LogWarning("A pref set pins {What} '{Value}', which the scope does not take; keeping {Current}", what, value, kept ?? "the band's");
+        Log.APrefSetPinsWhichThe(what, value, kept ?? "the band's");
         return kept;
     }
 
@@ -197,12 +194,29 @@ public sealed partial class ScopeViewModel
             return value;
         }
 
-        Log.LogWarning(
-            "A pref set pins {What} {Value}, which the scope does not take; keeping {Current}",
+        Log.APrefSetPinsWhichTheScope(
             what,
-            given,
-            (object?)kept ?? "the band's"
+            Convert.ToString(given, CultureInfo.InvariantCulture) ?? "(null)",
+            kept is { } current ? Convert.ToString(current, CultureInfo.InvariantCulture) ?? "(null)" : "the band's"
         );
         return kept;
     }
+}
+
+internal static partial class ScopeViewModelBandsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "A pref set turns range data blocks {Value} degrees, which the scope does not take; keeping {Current}"
+    )]
+    internal static partial void APrefSetTurnsRangeData(this ILogger logger, int value, ScopeRdbOffset current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set draws vectors on '{Value}', which the scope does not take; keeping {Current}")]
+    internal static partial void APrefSetDrawsVectorsOn(this ILogger logger, string value, string current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set pins {What} '{Value}', which the scope does not take; keeping {Current}")]
+    internal static partial void APrefSetPinsWhichThe(this ILogger logger, string what, string value, string current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set pins {What} {Value}, which the scope does not take; keeping {Current}")]
+    internal static partial void APrefSetPinsWhichTheScope(this ILogger logger, string what, string value, string current);
 }

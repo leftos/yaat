@@ -247,7 +247,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Applied spawn plan: {Count} aircraft, seed {Seed}", applied?.Final.Assignments.Count ?? 0, Seed);
+            Log.AppliedSpawnPlanAircraftSeed(applied?.Final.Assignments.Count ?? 0, Seed);
         }
 
         ClearPreview();
@@ -356,7 +356,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Cannot write spawn plan {Path}", path);
+            Log.CannotWriteSpawnPlan(ex, path);
             PlanError = $"Cannot write the plan file: {ex.Message}";
             return false;
         }
@@ -377,7 +377,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
         if (read.Plan is not { } plan)
         {
             PlanError = read.Error;
-            Log.LogWarning("Spawn plan {Path} not loaded: {Error}", path, read.Error);
+            Log.SpawnPlanNotLoaded(path, read.Error);
             return false;
         }
 
@@ -512,7 +512,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
         HasPreview = true;
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Spawn plan preview over {Scenario}: {Count} assigned, {Slots} slots", scenario.Id, PreviewRows.Count, PreviewSlots.Count);
+            Log.SpawnPlanPreviewOverAssignedSlots(scenario.Id, PreviewRows.Count, PreviewSlots.Count);
         }
     }
 
@@ -548,4 +548,19 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
     }
 
     private sealed record PlanComputation(IReadOnlyList<int> Slots, SpawnScheduleResult Raw, SpawnScheduleResult Final, int NewLengthSec);
+}
+
+internal static partial class SpawnPlannerViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applied spawn plan: {Count} aircraft, seed {Seed}")]
+    internal static partial void AppliedSpawnPlanAircraftSeed(this ILogger logger, int count, int seed);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot write spawn plan {Path}")]
+    internal static partial void CannotWriteSpawnPlan(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Spawn plan {Path} not loaded: {Error}")]
+    internal static partial void SpawnPlanNotLoaded(this ILogger logger, string path, string? error);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Spawn plan preview over {Scenario}: {Count} assigned, {Slots} slots")]
+    internal static partial void SpawnPlanPreviewOverAssignedSlots(this ILogger logger, string scenario, int count, int slots);
 }

@@ -328,10 +328,7 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         if (!deleted)
         {
             Message = "This profile hasn't been saved, so there is nothing to delete.";
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Stamp profile {Id} was not deleted: no such file", id);
-            }
+            Log.StampProfileWasNotDeletedNo(id);
 
             return;
         }
@@ -351,7 +348,7 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Stamp profile editor: could not {Verb} profile {Id}", verb, id);
+            Log.StampProfileEditorCouldNotProfile(ex, verb, id);
             Message = $"Couldn't {verb} the profile: {ex.Message}";
             return false;
         }
@@ -365,4 +362,13 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
             target.Add(item);
         }
     }
+}
+
+internal static partial class StampProfileEditorViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stamp profile {Id} was not deleted: no such file")]
+    internal static partial void StampProfileWasNotDeletedNo(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stamp profile editor: could not {Verb} profile {Id}")]
+    internal static partial void StampProfileEditorCouldNotProfile(this ILogger logger, Exception ex, string verb, string id);
 }

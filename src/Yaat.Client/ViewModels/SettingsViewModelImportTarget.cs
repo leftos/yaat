@@ -168,7 +168,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         using var stream = new MemoryStream(content);
         if (FavoriteExport.ImportFile(_favorites, fileName, stream, mode) is null)
         {
-            Log.LogWarning("The staged favorites file {File} imported into the staged copy but not into the favorites store", fileName);
+            Log.TheStagedFavoritesFileImportedInto(fileName);
         }
     }
 
@@ -193,7 +193,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Staging a copy of the favorites store in {Folder} failed; deleting the partial copy", root);
+            Log.StagingACopyOfTheFavorites(ex, root);
             DeleteFolder(root);
             throw;
         }
@@ -221,10 +221,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Staged a copy of the favorites store in {Folder}", root);
-        }
+        Log.StagedACopyOfTheFavorites(root);
 
         return new FavoriteStore(root);
     }
@@ -264,7 +261,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not read the owner of the staged favorites copy {Folder}; keeping it for a later session", folder);
+            Log.CouldNotReadTheOwnerOf(ex, folder);
             return true;
         }
 
@@ -290,10 +287,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         }
         catch (Win32Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Could not check whether process {ProcessId} is running; treating it as running", processId);
-            }
+            Log.CouldNotCheckWhetherProcessIs(ex, processId);
 
             return true;
         }
@@ -323,7 +317,34 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not delete the staged favorites copy {Folder}; a later YAAT session deletes it", folder);
+            Log.CouldNotDeleteTheStagedFavorites(ex, folder);
         }
     }
+}
+
+internal static partial class SettingsViewModelImportTargetLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The staged favorites file {File} imported into the staged copy but not into the favorites store"
+    )]
+    internal static partial void TheStagedFavoritesFileImportedInto(this ILogger logger, string file);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Staging a copy of the favorites store in {Folder} failed; deleting the partial copy")]
+    internal static partial void StagingACopyOfTheFavorites(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Staged a copy of the favorites store in {Folder}")]
+    internal static partial void StagedACopyOfTheFavorites(this ILogger logger, string folder);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Could not read the owner of the staged favorites copy {Folder}; keeping it for a later session"
+    )]
+    internal static partial void CouldNotReadTheOwnerOf(this ILogger logger, Exception ex, string folder);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not check whether process {ProcessId} is running; treating it as running")]
+    internal static partial void CouldNotCheckWhetherProcessIs(this ILogger logger, Exception ex, int processId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the staged favorites copy {Folder}; a later YAAT session deletes it")]
+    internal static partial void CouldNotDeleteTheStagedFavorites(this ILogger logger, Exception ex, string folder);
 }

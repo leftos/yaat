@@ -59,12 +59,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning(
-            "A declutter level of {Value} is not one the scope takes (0 to {Max}); keeping {Current}",
-            level,
-            MaxDeclutterLevel,
-            DeclutterLevel
-        );
+        Log.ADeclutterLevelOfIsNot(level, MaxDeclutterLevel, DeclutterLevel);
     }
 
     /// <summary>Steps the declutter level to the next one, 0 after <see cref="MaxDeclutterLevel"/>, as ERAM's Ctrl+Shift+D does.</summary>
@@ -72,4 +67,10 @@ public sealed partial class ScopeViewModel
 
     // The CRR view shows or hides with the level.
     partial void OnDeclutterLevelChanged(int value) => SyncViewCollections();
+}
+
+internal static partial class ScopeViewModelDeclutterLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A declutter level of {Value} is not one the scope takes (0 to {Max}); keeping {Current}")]
+    internal static partial void ADeclutterLevelOfIsNot(this ILogger logger, int value, int max, int current);
 }

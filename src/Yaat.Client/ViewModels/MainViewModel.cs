@@ -1845,7 +1845,7 @@ public partial class MainViewModel : ObservableObject
             _ = _sttSwapScheduler
                 .RequestAsync()
                 .ContinueWith(
-                    t => _log.LogError(t.Exception, "Swapping in the engine after speech came on during an unloaded swap failed"),
+                    t => _log.SwappingInTheEngineAfterSpeech(t.Exception),
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
                     TaskScheduler.Default
@@ -1896,7 +1896,7 @@ public partial class MainViewModel : ObservableObject
             {
                 _ = SwapSttEngineAsync()
                     .ContinueWith(
-                        t => _log.LogError(t.Exception, "Swapping in the downloaded speech-recognition model failed"),
+                        t => _log.SwappingInTheDownloadedSpeechRecognition(t.Exception),
                         CancellationToken.None,
                         TaskContinuationOptions.OnlyOnFaulted,
                         TaskScheduler.Default
@@ -2196,7 +2196,7 @@ public partial class MainViewModel : ObservableObject
         {
             if (!await startupLoads.EnsureNavigationDatabaseAsync())
             {
-                _log.LogError("NavData or CIFP data unavailable — navigation database not initialized");
+                _log.NavDataOrCIFPDataUnavailableNavigation();
                 StatusText = "Navigation data unavailable — live weather and fix lookups are disabled";
                 return;
             }
@@ -2223,14 +2223,14 @@ public partial class MainViewModel : ObservableObject
 
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.LogInformation("Navdata loaded: {Count} fixes, CIFP initialized", navDb.Count);
+                _log.NavdataLoadedFixesCIFPInitialized(navDb.Count);
             }
 
             StatusText = "Navigation data loaded";
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Navdata initialization failed");
+            _log.NavdataInitializationFailed(ex);
             StatusText = $"Navigation data failed to load ({ex.Message}) — live weather is disabled";
         }
     }
@@ -2275,7 +2275,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Update check failed");
+            _log.UpdateCheckFailed(ex);
             return UpdateCheckResult.Failed(ex.Message);
         }
         finally
@@ -2317,7 +2317,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to download/apply update");
+            _log.FailedToDownloadApplyUpdate(ex);
             IsDownloadingUpdate = false;
         }
     }
@@ -2771,7 +2771,7 @@ public partial class MainViewModel : ObservableObject
                 CommandCaretIndex = CommandText.Length;
                 if (_log.IsEnabled(LogLevel.Information))
                 {
-                    _log.LogInformation("Speech populated command box ({Source}): {CommandText}", source, CommandText);
+                    _log.SpeechPopulatedCommandBox(source, CommandText);
                 }
             }
 
@@ -2993,7 +2993,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (GlobalSinkHandlerFor(parsed.Type) is not { } handler)
         {
-            _log.LogError("Global command {Type} has no handler", parsed.Type);
+            _log.GlobalCommandHasNoHandler(parsed.Type);
             sink.ReportError($"{parsed.Type} has no global command handler");
             return;
         }
@@ -3074,7 +3074,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "{Verb} failed", verb);
+            _log.Failed(ex, verb);
             sink.ReportError($"{verb} error: {ex.Message}");
         }
         sink.ClearInput();
@@ -3126,7 +3126,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "{Verb} failed", verb);
+            _log.Failed(ex, verb);
             sink.ReportError($"{verb} error: {ex.Message}");
         }
         sink.ClearInput();
@@ -3192,7 +3192,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "BM failed");
+            _log.BMFailed(ex);
             sink.ReportError($"BM error: {ex.Message}");
         }
     }
@@ -3275,7 +3275,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Pause/resume failed");
+            _log.PauseResumeFailed(ex);
             StatusText = $"Pause error: {ex.Message}";
         }
     }
@@ -3304,7 +3304,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "SimRate change failed");
+            _log.SimRateChangeFailed(ex);
             StatusText = $"SimRate error: {ex.Message}";
         }
     }
@@ -3353,14 +3353,14 @@ public partial class MainViewModel : ObservableObject
 
         if (!_commandInput.NavDbReady)
         {
-            _log.LogWarning("Cannot set distance reference — navdata not loaded");
+            _log.CannotSetDistanceReferenceNavdataNot();
             return;
         }
 
         LatLon? resolved = FrdResolver.ResolveLocation(fixOrFrd, NavigationDatabase.Instance);
         if (resolved is null)
         {
-            _log.LogWarning("Distance reference '{Fix}' could not be resolved", fixOrFrd);
+            _log.DistanceReferenceCouldNotBeResolved(fixOrFrd);
             StatusText = $"Unknown fix: {fixOrFrd}";
             return;
         }
@@ -3450,7 +3450,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "View command failed: {Cmd}", command);
+            _log.ViewCommandFailed(ex, command);
             StatusText = $"Command error: {ex.Message}";
             return null;
         }
@@ -3488,7 +3488,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-accept delay");
+            _log.FailedToSetAutoAcceptDelay(ex);
         }
     }
 
@@ -3500,7 +3500,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set command run delay");
+            _log.FailedToSetCommandRunDelay(ex);
         }
     }
 
@@ -3514,7 +3514,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-delete mode");
+            _log.FailedToSetAutoDeleteMode(ex);
         }
     }
 
@@ -3525,12 +3525,12 @@ public partial class MainViewModel : ObservableObject
             CommandResultDto result = await _connection.SetDepartureAutoDeleteDistanceAsync(distanceNm);
             if (!result.Success)
             {
-                _log.LogWarning("Server refused departure auto-delete distance {Distance}: {Reason}", distanceNm, result.Message);
+                _log.ServerRefusedDepartureAutoDeleteDistance(distanceNm, result.Message);
             }
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set departure auto-delete distance");
+            _log.FailedToSetDepartureAutoDelete(ex);
         }
     }
 
@@ -3573,7 +3573,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-accept delay");
+            _log.FailedToSetAutoAcceptDelay(ex);
         }
     }
 
@@ -3585,7 +3585,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set command run delay");
+            _log.FailedToSetCommandRunDelay(ex);
         }
     }
 
@@ -3597,7 +3597,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set live traffic ceiling");
+            _log.FailedToSetLiveTrafficCeiling(ex);
         }
     }
 
@@ -3619,10 +3619,7 @@ public partial class MainViewModel : ObservableObject
             return false;
         }
 
-        if (_log.IsEnabled(LogLevel.Debug))
-        {
-            _log.LogDebug("Session settings push for {Key}: the typed value is kept while it waits to be sent", key);
-        }
+        _log.SessionSettingsPushForTheTyped(key);
 
         return true;
     }
@@ -3645,10 +3642,7 @@ public partial class MainViewModel : ObservableObject
             SessionCommandRunDelayMaxSeconds = dto.CommandRunDelayMaxSeconds;
         }
 
-        if (_log.IsEnabled(LogLevel.Debug))
-        {
-            _log.LogDebug("Run-delay push while the pair waits: applied min={ApplyMin} max={ApplyMax}", applyMin, applyMax);
-        }
+        _log.RunDelayPushWhileThePair(applyMin, applyMax);
     }
 
     private void OnSessionSettingsChanged(SessionSettingsDto dto) => Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplySessionSettings(dto));
@@ -4000,7 +3994,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set live traffic");
+            _log.FailedToSetLiveTraffic(ex);
             return;
         }
 
@@ -4047,7 +4041,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Set live traffic filter failed");
+            _log.SetLiveTrafficFilterFailed(ex);
             StatusText = $"Live traffic filter error: {ex.Message}";
         }
     }
@@ -4210,7 +4204,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set DCT validation mode");
+            _log.FailedToSetDCTValidationMode(ex);
         }
     }
 
@@ -4222,7 +4216,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set RPO pilot-speech rendering");
+            _log.FailedToSetRPOPilotSpeech(ex);
         }
     }
 
@@ -4238,7 +4232,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-cleared-to-land");
+            _log.FailedToSetAutoClearedTo(ex);
         }
     }
 
@@ -4264,7 +4258,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-cross-runway");
+            _log.FailedToSetAutoCrossRunway(ex);
         }
     }
 
@@ -4276,7 +4270,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto-pull-up-to-parallel");
+            _log.FailedToSetAutoPullUp(ex);
         }
     }
 
@@ -4288,7 +4282,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto go-arounds");
+            _log.FailedToSetAutoGoArounds(ex);
         }
     }
 
@@ -4300,7 +4294,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set run scenario strip moves");
+            _log.FailedToSetRunScenarioStrip(ex);
         }
     }
 
@@ -4312,7 +4306,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto rejected takeoff on occupied runway");
+            _log.FailedToSetAutoRejectedTakeoff(ex);
         }
     }
 
@@ -4324,7 +4318,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto arrival spacing on occupied runway");
+            _log.FailedToSetAutoArrivalSpacing(ex);
         }
     }
 
@@ -4404,4 +4398,112 @@ public partial class MainViewModel : ObservableObject
             _preferences.SetCommandHistory(scenarioId, CommandHistory);
         }
     }
+}
+
+internal static partial class MainViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the engine after speech came on during an unloaded swap failed")]
+    internal static partial void SwappingInTheEngineAfterSpeech(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the downloaded speech-recognition model failed")]
+    internal static partial void SwappingInTheDownloadedSpeechRecognition(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "NavData or CIFP data unavailable — navigation database not initialized")]
+    internal static partial void NavDataOrCIFPDataUnavailableNavigation(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Navdata loaded: {Count} fixes, CIFP initialized")]
+    internal static partial void NavdataLoadedFixesCIFPInitialized(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Navdata initialization failed")]
+    internal static partial void NavdataInitializationFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Update check failed")]
+    internal static partial void UpdateCheckFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to download/apply update")]
+    internal static partial void FailedToDownloadApplyUpdate(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech populated command box ({Source}): {CommandText}")]
+    internal static partial void SpeechPopulatedCommandBox(this ILogger logger, string? source, string commandText);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Global command {Type} has no handler")]
+    internal static partial void GlobalCommandHasNoHandler(this ILogger logger, CanonicalCommandType type);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Verb} failed")]
+    internal static partial void Failed(this ILogger logger, Exception ex, string verb);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "BM failed")]
+    internal static partial void BMFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Pause/resume failed")]
+    internal static partial void PauseResumeFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "SimRate change failed")]
+    internal static partial void SimRateChangeFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot set distance reference — navdata not loaded")]
+    internal static partial void CannotSetDistanceReferenceNavdataNot(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Distance reference '{Fix}' could not be resolved")]
+    internal static partial void DistanceReferenceCouldNotBeResolved(this ILogger logger, string fix);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "View command failed: {Cmd}")]
+    internal static partial void ViewCommandFailed(this ILogger logger, Exception ex, string cmd);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto-accept delay")]
+    internal static partial void FailedToSetAutoAcceptDelay(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set command run delay")]
+    internal static partial void FailedToSetCommandRunDelay(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto-delete mode")]
+    internal static partial void FailedToSetAutoDeleteMode(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Server refused departure auto-delete distance {Distance}: {Reason}")]
+    internal static partial void ServerRefusedDepartureAutoDeleteDistance(this ILogger logger, double? distance, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set departure auto-delete distance")]
+    internal static partial void FailedToSetDepartureAutoDelete(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set live traffic ceiling")]
+    internal static partial void FailedToSetLiveTrafficCeiling(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Session settings push for {Key}: the typed value is kept while it waits to be sent")]
+    internal static partial void SessionSettingsPushForTheTyped(this ILogger logger, SessionSettingKey key);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Run-delay push while the pair waits: applied min={ApplyMin} max={ApplyMax}")]
+    internal static partial void RunDelayPushWhileThePair(this ILogger logger, bool applyMin, bool applyMax);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set live traffic")]
+    internal static partial void FailedToSetLiveTraffic(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Set live traffic filter failed")]
+    internal static partial void SetLiveTrafficFilterFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set DCT validation mode")]
+    internal static partial void FailedToSetDCTValidationMode(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set RPO pilot-speech rendering")]
+    internal static partial void FailedToSetRPOPilotSpeech(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto-cleared-to-land")]
+    internal static partial void FailedToSetAutoClearedTo(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto-cross-runway")]
+    internal static partial void FailedToSetAutoCrossRunway(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto-pull-up-to-parallel")]
+    internal static partial void FailedToSetAutoPullUp(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto go-arounds")]
+    internal static partial void FailedToSetAutoGoArounds(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set run scenario strip moves")]
+    internal static partial void FailedToSetRunScenarioStrip(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto rejected takeoff on occupied runway")]
+    internal static partial void FailedToSetAutoRejectedTakeoff(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set auto arrival spacing on occupied runway")]
+    internal static partial void FailedToSetAutoArrivalSpacing(this ILogger logger, Exception ex);
 }

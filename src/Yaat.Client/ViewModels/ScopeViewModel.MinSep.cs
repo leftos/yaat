@@ -196,7 +196,7 @@ public sealed partial class ScopeViewModel
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Min sep {A}/{B} cleared: invalid track data", a.Callsign, b.Callsign);
+                Log.MinSepClearedInvalidTrackData(a.Callsign, b.Callsign);
             }
 
             ClearMinSep();
@@ -224,4 +224,10 @@ public sealed partial class ScopeViewModel
             ClearMinSep();
         }
     }
+}
+
+internal static partial class ScopeViewModelMinSepLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Min sep {A}/{B} cleared: invalid track data")]
+    internal static partial void MinSepClearedInvalidTrackData(this ILogger logger, string a, string b);
 }

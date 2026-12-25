@@ -90,7 +90,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to refresh online controllers");
+            _log.FailedToRefreshOnlineControllers(ex);
         }
     }
 
@@ -107,4 +107,10 @@ public partial class MainViewModel
             ControllerGroups.Add(new ControllerGroupVm(group.Key, group.First().FacilityName, ordered, _collapsedControllerFacilities));
         }
     }
+}
+
+internal static partial class MainViewModelControllersLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh online controllers")]
+    internal static partial void FailedToRefreshOnlineControllers(this ILogger logger, Exception ex);
 }

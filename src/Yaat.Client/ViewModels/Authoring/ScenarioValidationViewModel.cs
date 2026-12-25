@@ -259,10 +259,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario editor: the navdata load failed; {ScenarioId} is not checked again", _session.ScenarioId);
-            }
+            Log.ScenarioEditorTheNavdataLoadFailed(ex, _session.ScenarioId);
 
             return;
         }
@@ -296,10 +293,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario editor: the live checks of {ScenarioId} failed", _session.ScenarioId);
-            }
+            Log.ScenarioEditorTheLiveChecksOf(ex, _session.ScenarioId);
 
             issues =
             [
@@ -409,10 +403,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario editor: fetching the ground map of {AirportId} failed; its ground-map checks are not run", airportId);
-            }
+            Log.ScenarioEditorFetchingTheGroundMap(ex, airportId);
 
             return new GroundMapCheckResult(airportId, GroundMapOutcome.FetchFailed, Error: null, Issues: [], Exception: null);
         }
@@ -426,10 +417,7 @@ public sealed partial class ScenarioValidationViewModel(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario editor: fetching the layout of {AirportId} failed; its TAXI presets are not checked", airportId);
-            }
+            Log.ScenarioEditorFetchingTheLayoutOf(ex, airportId);
 
             return null;
         }
@@ -479,4 +467,25 @@ public sealed partial class ScenarioValidationViewModel(
 
         public string? GetSourceGeoJson(string airportId) => null;
     }
+}
+
+internal static partial class ScenarioValidationViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: the navdata load failed; {ScenarioId} is not checked again")]
+    internal static partial void ScenarioEditorTheNavdataLoadFailed(this ILogger logger, Exception ex, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: the live checks of {ScenarioId} failed")]
+    internal static partial void ScenarioEditorTheLiveChecksOf(this ILogger logger, Exception ex, string scenarioId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Scenario editor: fetching the ground map of {AirportId} failed; its ground-map checks are not run"
+    )]
+    internal static partial void ScenarioEditorFetchingTheGroundMap(this ILogger logger, Exception ex, string airportId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Scenario editor: fetching the layout of {AirportId} failed; its TAXI presets are not checked"
+    )]
+    internal static partial void ScenarioEditorFetchingTheLayoutOf(this ILogger logger, Exception ex, string airportId);
 }

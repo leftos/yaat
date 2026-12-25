@@ -1612,13 +1612,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
 
     private bool IsCurrentResync(int seq) => !_disposed && (seq == Volatile.Read(ref _resyncSeq));
 
-    private static void LogFailure(Exception ex, string what)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Scenario browser: {What} failed", what);
-        }
-    }
+    private static void LogFailure(Exception ex, string what) => Log.ScenarioBrowserFailed(ex, what);
 
     // A command run: its kind and how many notices it raised (guarded by _noticeGate).
     private class NoticeRun(string kind)
@@ -1698,4 +1692,10 @@ public enum LeaveStep
     /// closed it): what is open now is judged again.
     /// </summary>
     Changed,
+}
+
+internal static partial class ScenarioBrowserViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario browser: {What} failed")]
+    internal static partial void ScenarioBrowserFailed(this ILogger logger, Exception ex, string what);
 }

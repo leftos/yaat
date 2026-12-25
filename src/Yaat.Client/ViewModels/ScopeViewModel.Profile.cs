@@ -54,7 +54,7 @@ public sealed partial class ScopeViewModel
     {
         if (!ScopeProfilePicker.TryParseKind(kind, out ScopeProfileKind parsed))
         {
-            Log.LogWarning("A pref set names unknown profile '{Kind}'; keeping {Current}", kind, ProfileKind);
+            Log.APrefSetNamesUnknownProfile(kind, ProfileKind);
             return "";
         }
 
@@ -76,7 +76,7 @@ public sealed partial class ScopeViewModel
     {
         if (!ScopeProfilePicker.TryParseDatablock(name, out ScopeDatablockKind parsed))
         {
-            Log.LogWarning("A pref set names unknown datablock '{Datablock}'; keeping {Current}", name, DatablockKind);
+            Log.APrefSetNamesUnknownDatablock(name, DatablockKind);
             return "";
         }
 
@@ -165,11 +165,7 @@ public sealed partial class ScopeViewModel
         OrderViews([.. ScopeProfilePicker.Order(_allViews, profile.Views, view => view.Name, unknown)]);
         if (unknown.Count > 0)
         {
-            Log.LogWarning(
-                "Scope profile '{Profile}' names unknown buttons or views {Names}; skipping them",
-                profile.Name,
-                string.Join(", ", unknown)
-            );
+            Log.ScopeProfileNamesUnknownButtonsOr(profile.Name, string.Join(", ", unknown));
         }
     }
 
@@ -185,4 +181,16 @@ public sealed partial class ScopeViewModel
         _openViews.Sort((a, b) => Array.IndexOf(_allViews, a).CompareTo(Array.IndexOf(_allViews, b)));
         SyncViewCollections();
     }
+}
+
+internal static partial class ScopeViewModelProfileLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set names unknown profile '{Kind}'; keeping {Current}")]
+    internal static partial void APrefSetNamesUnknownProfile(this ILogger logger, string kind, ScopeProfileKind current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set names unknown datablock '{Datablock}'; keeping {Current}")]
+    internal static partial void APrefSetNamesUnknownDatablock(this ILogger logger, string datablock, ScopeDatablockKind current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope profile '{Profile}' names unknown buttons or views {Names}; skipping them")]
+    internal static partial void ScopeProfileNamesUnknownButtonsOr(this ILogger logger, string profile, string names);
 }

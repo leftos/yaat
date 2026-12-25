@@ -151,7 +151,7 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
         int written = _sampleStore.ExportBundle(ids, destinationPath);
         if (written == 0)
         {
-            Log.LogWarning("Failed to write speech sample bundle ({Count} ids) to {Path}", ids.Count, destinationPath);
+            Log.FailedToWriteSpeechSampleBundle(ids.Count, destinationPath);
         }
         return written;
     }
@@ -484,4 +484,10 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
         string line = "#" + rank.ToString(CultureInfo.InvariantCulture) + " " + hypothesis.Text;
         return hypothesis.Score is { } score ? line + "  (" + score.ToString("F2", CultureInfo.InvariantCulture) + ")" : line;
     }
+}
+
+internal static partial class SpeechDebugViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to write speech sample bundle ({Count} ids) to {Path}")]
+    internal static partial void FailedToWriteSpeechSampleBundle(this ILogger logger, int count, string path);
 }

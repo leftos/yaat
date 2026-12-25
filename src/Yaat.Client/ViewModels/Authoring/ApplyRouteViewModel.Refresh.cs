@@ -112,7 +112,7 @@ public sealed partial class ApplyRouteViewModel
         RefreshStatus = $"{written} updated, {total - written} left unchanged.";
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Refresh callsigns and routes: {Written} updated, {Unchanged} left unchanged", written, total - written);
+            Log.RefreshCallsignsAndRoutesUpdatedLeft(written, total - written);
         }
     }
 
@@ -235,4 +235,10 @@ public sealed partial class ApplyRouteViewModel
 
     // One aircraft of a refresh: its id, its index and aircraft as the document held them, its stamp, and why it is left unchanged.
     private sealed record RefreshStamp(string AircraftId, int Index, ScenarioAircraft? Before, StampResult? Result, string? Reason);
+}
+
+internal static partial class ApplyRouteViewModelRefreshLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Refresh callsigns and routes: {Written} updated, {Unchanged} left unchanged")]
+    internal static partial void RefreshCallsignsAndRoutesUpdatedLeft(this ILogger logger, int written, int unchanged);
 }

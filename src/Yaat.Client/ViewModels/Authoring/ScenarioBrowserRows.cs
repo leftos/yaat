@@ -45,10 +45,7 @@ internal static class ScenarioBrowserRows
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Listing the scenarios of {ArtccId} failed", artccId);
-            }
+            Log.ListingTheScenariosOfFailed(ex, artccId);
 
             return new ScenarioBrowserSnapshot(artccId, [], [], [$"{artccId}: {ex.Message}"]);
         }
@@ -148,13 +145,7 @@ internal static class ScenarioBrowserRows
         }
     }
 
-    private static void LogNoName(string artccId, string id, string reason)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Working copy {Id} of {ArtccId} is listed by its id: {Reason}", id, artccId, reason);
-        }
-    }
+    private static void LogNoName(string artccId, string id, string reason) => Log.WorkingCopyOfIsListedBy(id, artccId, reason);
 
     private static string? ProblemOf(ILookup<string, string> problems, params string[] fileNames)
     {
@@ -164,4 +155,13 @@ internal static class ScenarioBrowserRows
 
     private static ScenarioBrowserRowViewModel[] ByName(ScenarioBrowserRowViewModel[] rows) =>
         [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Id, StringComparer.Ordinal)];
+}
+
+internal static partial class ScenarioBrowserRowsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Listing the scenarios of {ArtccId} failed")]
+    internal static partial void ListingTheScenariosOfFailed(this ILogger logger, Exception ex, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Working copy {Id} of {ArtccId} is listed by its id: {Reason}")]
+    internal static partial void WorkingCopyOfIsListedBy(this ILogger logger, string id, string artccId, string reason);
 }

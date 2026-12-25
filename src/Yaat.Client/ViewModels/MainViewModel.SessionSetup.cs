@@ -192,7 +192,7 @@ public partial class MainViewModel
         ];
         if (choices.Count == 0)
         {
-            _log.LogWarning("Positions-you-work question skipped: no choice for own level {Own} among {Choices}", positions.Own, positions.Choices);
+            _log.PositionsYouWorkQuestionSkippedNo(positions.Own, positions.Choices);
             return;
         }
 
@@ -285,7 +285,7 @@ public partial class MainViewModel
                 {
                     if (_log.IsEnabled(LogLevel.Debug))
                     {
-                        _log.LogDebug("Solo training reply for scenario {Sent} dropped: scenario {Now} is loaded now", scenarioId, ActiveScenarioId);
+                        _log.SoloTrainingReplyForScenarioDropped(scenarioId, ActiveScenarioId);
                     }
 
                     return;
@@ -296,7 +296,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set solo training mode");
+            _log.FailedToSetSoloTrainingMode(ex);
         }
     }
 
@@ -308,7 +308,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Setting the lowest position worked to {Level} failed", level);
+            _log.SettingTheLowestPositionWorkedTo(ex, level);
             return new CommandResultDto(false, ex.Message);
         }
     }
@@ -339,7 +339,7 @@ public partial class MainViewModel
             return;
         }
 
-        _log.LogWarning("Server refused the lowest position worked {Level}: {Reason}", level, result.Message);
+        _log.ServerRefusedTheLowestPositionWorked(level, result.Message);
         Dispatcher.UIThread.Post(() =>
         {
             _isApplyingSessionSettings = true;
@@ -356,4 +356,22 @@ public partial class MainViewModel
         _appliedStudentLowestWorkedLevel = lowest;
         SessionStudentLowestWorkedLevel = lowest;
     }
+}
+
+internal static partial class MainViewModelSessionSetupLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Positions-you-work question skipped: no choice for own level {Own} among {Choices}")]
+    internal static partial void PositionsYouWorkQuestionSkippedNo(this ILogger logger, string own, List<string> choices);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Solo training reply for scenario {Sent} dropped: scenario {Now} is loaded now")]
+    internal static partial void SoloTrainingReplyForScenarioDropped(this ILogger logger, string? sent, string? now);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set solo training mode")]
+    internal static partial void FailedToSetSoloTrainingMode(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Setting the lowest position worked to {Level} failed")]
+    internal static partial void SettingTheLowestPositionWorkedTo(this ILogger logger, Exception ex, string level);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Server refused the lowest position worked {Level}: {Reason}")]
+    internal static partial void ServerRefusedTheLowestPositionWorked(this ILogger logger, string level, string? reason);
 }

@@ -178,7 +178,7 @@ public static class SpawnPlanFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Cannot read spawn plan {Path}", path);
+            Log.CannotReadSpawnPlan(ex, path);
             return new SpawnPlanReadResult(null, $"Cannot read the plan file: {ex.Message}");
         }
 
@@ -283,4 +283,10 @@ public static class SpawnPlanFile
 
         return (plan.PlanningLengthSec <= 0) ? "The plan's planning length must be more than zero." : null;
     }
+}
+
+internal static partial class SpawnPlanLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot read spawn plan {Path}")]
+    internal static partial void CannotReadSpawnPlan(this ILogger logger, Exception ex, string path);
 }

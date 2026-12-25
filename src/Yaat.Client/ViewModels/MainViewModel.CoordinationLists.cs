@@ -32,8 +32,14 @@ public partial class MainViewModel
         {
             if (!RundownRows.IsKnownStatus(status))
             {
-                _log.LogWarning("Unknown coordination status {Status}; its row draws as steady list text", status);
+                _log.UnknownCoordinationStatusItsRowDraws(status);
             }
         }
     }
+}
+
+internal static partial class MainViewModelCoordinationListsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unknown coordination status {Status}; its row draws as steady list text")]
+    internal static partial void UnknownCoordinationStatusItsRowDraws(this ILogger logger, string status);
 }

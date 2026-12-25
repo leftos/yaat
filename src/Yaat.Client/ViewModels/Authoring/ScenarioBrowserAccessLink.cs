@@ -54,7 +54,13 @@ public sealed class ScenarioBrowserAccessLink : IDisposable
     {
         if (Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning(faulted.Exception?.GetBaseException(), "Re-reading the editable ARTCCs after connecting failed");
+            Log.ReReadingTheEditableARTCCsAfter(faulted.Exception?.GetBaseException());
         }
     }
+}
+
+internal static partial class ScenarioBrowserAccessLinkLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Re-reading the editable ARTCCs after connecting failed")]
+    internal static partial void ReReadingTheEditableARTCCsAfter(this ILogger logger, Exception? ex);
 }

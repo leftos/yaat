@@ -211,7 +211,7 @@ public sealed partial class ProcedureFixupViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Procedure fixup analysis of {ArtccId} failed", ArtccId);
+            Log.ProcedureFixupAnalysisOfFailed(ex, ArtccId);
             outcome = new AnalysisOutcome([], AnalysedOf(request), ex.Message);
         }
 
@@ -291,7 +291,7 @@ public sealed partial class ProcedureFixupViewModel : ObservableObject, IDisposa
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Procedure fixup of {ArtccId}: a stale analysis result was dropped", ArtccId);
+            Log.ProcedureFixupOfAStaleAnalysis(ArtccId);
         }
 
         return true;
@@ -573,4 +573,13 @@ public sealed partial class ProcedureFixupRowViewModel(string copyId, ProcedureF
             IsSelected = false;
         }
     }
+}
+
+internal static partial class ProcedureFixupViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Procedure fixup analysis of {ArtccId} failed")]
+    internal static partial void ProcedureFixupAnalysisOfFailed(this ILogger logger, Exception ex, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Procedure fixup of {ArtccId}: a stale analysis result was dropped")]
+    internal static partial void ProcedureFixupOfAStaleAnalysis(this ILogger logger, string artccId);
 }

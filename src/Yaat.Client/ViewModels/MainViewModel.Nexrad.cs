@@ -49,7 +49,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Decoding the NEXRAD picture ({Bytes} bytes) failed; drawing none", dto.Image?.Length ?? 0);
+            _log.DecodingTheNEXRADPictureBytesFailed(ex, dto.Image?.Length ?? 0);
             return null;
         }
     }
@@ -61,4 +61,10 @@ public partial class MainViewModel
             Nexrad = picture;
         }
     }
+}
+
+internal static partial class MainViewModelNexradLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Decoding the NEXRAD picture ({Bytes} bytes) failed; drawing none")]
+    internal static partial void DecodingTheNEXRADPictureBytesFailed(this ILogger logger, Exception ex, int bytes);
 }

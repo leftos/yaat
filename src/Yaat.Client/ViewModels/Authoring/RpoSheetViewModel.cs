@@ -164,10 +164,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Writing the RPO sheet for {ArtccId} to {Path} failed", ArtccId, path);
-            }
+            Log.WritingTheRPOSheetForTo(ex, ArtccId, path);
 
             return $"Couldn't write the RPO sheet: {ex.Message}";
         }
@@ -186,10 +183,7 @@ public sealed partial class RpoSheetViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                if (Log.IsEnabled(LogLevel.Warning))
-                {
-                    Log.LogWarning(ex, "RPO sheet: working copy {Id} of {ArtccId} could not be read; skipped", copy.Id, ArtccId);
-                }
+                Log.RPOSheetWorkingCopyOfCould(ex, copy.Id, ArtccId);
 
                 skipped.Add(copy.Name);
             }
@@ -253,4 +247,13 @@ public sealed partial class RpoSheetCopyViewModel(string id, string name, bool r
 
     /// <summary>Gets the text beside the name: the id, or "(unreadable)" for a copy whose file is not a scenario.</summary>
     public string DetailText => IsReadable ? Id : "(unreadable)";
+}
+
+internal static partial class RpoSheetViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the RPO sheet for {ArtccId} to {Path} failed")]
+    internal static partial void WritingTheRPOSheetForTo(this ILogger logger, Exception ex, string artccId, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RPO sheet: working copy {Id} of {ArtccId} could not be read; skipped")]
+    internal static partial void RPOSheetWorkingCopyOfCould(this ILogger logger, Exception ex, string id, string artccId);
 }

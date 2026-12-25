@@ -252,7 +252,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Route composer: listing the video maps of {ArtccId} failed", ArtccId);
+            Log.RouteComposerListingTheVideoMaps(ex, ArtccId);
             MessageText = $"Could not load the video maps of {ArtccId}: {ex.Message}";
             return;
         }
@@ -316,7 +316,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Route composer: loading the video map {MapId} failed", layer.MapId);
+            Log.RouteComposerLoadingTheVideoMap(ex, layer.MapId);
             MessageText = $"Could not load the video map {layer.Name}: {ex.Message}";
             layer.IsEnabled = false;
             return;
@@ -479,7 +479,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Route composer: switching to route {RouteId} failed", picked.Id);
+            Log.RouteComposerSwitchingToRouteFailed(ex, picked.Id);
             SelectWithoutLoading(LoadedRow());
             MessageText = $"Couldn't switch routes: {ex.Message}";
         }
@@ -547,7 +547,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Route composer: could not {Verb} route {Name}", verb, name);
+            Log.RouteComposerCouldNotRoute(ex, verb, name);
             MessageText = $"Couldn't {verb} {name}: {ex.Message}";
             return false;
         }
@@ -562,7 +562,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
 
         _corruptShown = true;
         string names = string.Join(", ", corruptFiles);
-        Log.LogWarning("Route composer: could not read route files {Files}", names);
+        Log.RouteComposerCouldNotReadRoute(names);
         MessageText = $"Couldn't read route files: {names}";
     }
 
@@ -727,4 +727,22 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     private static partial Regex ColorPattern();
 
     private sealed record Edit(ImmutableArray<RouteComposerPoint> Points, int? Selected);
+}
+
+internal static partial class RouteComposerViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route composer: listing the video maps of {ArtccId} failed")]
+    internal static partial void RouteComposerListingTheVideoMaps(this ILogger logger, Exception ex, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route composer: loading the video map {MapId} failed")]
+    internal static partial void RouteComposerLoadingTheVideoMap(this ILogger logger, Exception ex, string mapId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route composer: switching to route {RouteId} failed")]
+    internal static partial void RouteComposerSwitchingToRouteFailed(this ILogger logger, Exception ex, string routeId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route composer: could not {Verb} route {Name}")]
+    internal static partial void RouteComposerCouldNotRoute(this ILogger logger, Exception ex, string verb, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route composer: could not read route files {Files}")]
+    internal static partial void RouteComposerCouldNotReadRoute(this ILogger logger, string files);
 }

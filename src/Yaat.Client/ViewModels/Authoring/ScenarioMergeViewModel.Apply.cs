@@ -109,7 +109,7 @@ public sealed partial class ScenarioMergeViewModel
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Merge window: the merge so far does not read as a scenario; the merged aircraft editor stays closed");
+            Log.MergeWindowTheMergeSoFar(ex);
             ApplyError = $"Can't edit the merged aircraft {CallsignOf(itemKey)}: {ex.Message}";
         }
 
@@ -156,7 +156,7 @@ public sealed partial class ScenarioMergeViewModel
         CloseMergedAircraft();
         if (_completion.TrySetResult(null))
         {
-            Log.LogInformation("Merge window: cancelled; nothing written");
+            Log.MergeWindowCancelledNothingWritten();
         }
     }
 
@@ -226,10 +226,7 @@ public sealed partial class ScenarioMergeViewModel
         if ((unplaced ?? Refusal(merged)) is { } refusal)
         {
             ApplyError = refusal;
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Merge window: Apply refused: {Reason}", refusal);
-            }
+            Log.MergeWindowApplyRefused(refusal);
 
             return null;
         }
@@ -243,7 +240,7 @@ public sealed partial class ScenarioMergeViewModel
         var result = new ScenarioMergeResult(merged, warnings);
         if (!_completion.TrySetResult(result) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Merge window: scenario {Id} was written after the window had already ended", Request.ScenarioId);
+            Log.MergeWindowScenarioWasWrittenAfter(Request.ScenarioId);
         }
 
         return result;
@@ -266,7 +263,7 @@ public sealed partial class ScenarioMergeViewModel
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Merge window: the checks at Apply failed");
+            Log.MergeWindowTheChecksAtApply(ex);
             ApplyError = "Couldn't check the merged scenario: " + ex.Message;
             return null;
         }
@@ -283,20 +280,14 @@ public sealed partial class ScenarioMergeViewModel
         }
         catch (ScenarioMineChangedException)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Merge window: Apply refused, scenario {Id} changed on disk since the window opened", Request.ScenarioId);
-            }
+            Log.MergeWindowApplyRefusedScenarioChanged(Request.ScenarioId);
 
             ApplyError = MineChangedOnDiskError;
             return false;
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Merge window: writing the merged scenario {Id} failed", Request.ScenarioId);
-            }
+            Log.MergeWindowWritingTheMergedScenario(ex, Request.ScenarioId);
 
             ApplyError = "Couldn't write the merged scenario: " + ex.Message;
             return false;
@@ -624,3 +615,30 @@ public sealed partial class ScenarioMergeViewModel
 /// </summary>
 /// <param name="message">Why the write was refused.</param>
 public sealed class ScenarioMineChangedException(string message) : Exception(message);
+
+internal static partial class ScenarioMergeViewModelApplyLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Merge window: the merge so far does not read as a scenario; the merged aircraft editor stays closed"
+    )]
+    internal static partial void MergeWindowTheMergeSoFar(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Merge window: cancelled; nothing written")]
+    internal static partial void MergeWindowCancelledNothingWritten(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Merge window: Apply refused: {Reason}")]
+    internal static partial void MergeWindowApplyRefused(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: scenario {Id} was written after the window had already ended")]
+    internal static partial void MergeWindowScenarioWasWrittenAfter(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: the checks at Apply failed")]
+    internal static partial void MergeWindowTheChecksAtApply(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Merge window: Apply refused, scenario {Id} changed on disk since the window opened")]
+    internal static partial void MergeWindowApplyRefusedScenarioChanged(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: writing the merged scenario {Id} failed")]
+    internal static partial void MergeWindowWritingTheMergedScenario(this ILogger logger, Exception ex, string id);
+}

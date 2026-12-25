@@ -73,7 +73,7 @@ public static class ArrivalGeneratorsSaveAs
         }
         catch (HubException ex)
         {
-            Log.LogWarning(ex, "Save As refused by the server");
+            Log.SaveAsRefusedByTheServer(ex);
             vm.StatusMessage = SaveAsFailedPrefix + GfsGridFetcher.RefusalReason(ex.Message);
             return null;
         }
@@ -130,4 +130,10 @@ public static class ArrivalGeneratorsSaveAs
 
         return obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
+}
+
+internal static partial class ArrivalGeneratorsSaveAsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Save As refused by the server")]
+    internal static partial void SaveAsRefusedByTheServer(this ILogger logger, Exception ex);
 }

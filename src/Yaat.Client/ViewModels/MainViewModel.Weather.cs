@@ -342,10 +342,7 @@ public partial class MainViewModel
 
         try
         {
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Loading weather from {Path}", filePath);
-            }
+            _log.LoadingWeatherFrom(filePath);
 
             string fileJson = await File.ReadAllTextAsync(filePath);
             PreparedWeather prepared = await PrepareSavedWeatherAsync(fileJson);
@@ -361,12 +358,12 @@ public partial class MainViewModel
             else
             {
                 StatusText = result.Message ?? "Weather load failed";
-                _log.LogWarning("Weather load failed: {Message}", result.Message);
+                _log.WeatherLoadFailed(result.Message);
             }
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Weather load error");
+            _log.WeatherLoadError(ex);
             StatusText = $"Weather error: {ex.Message}";
         }
     }
@@ -378,10 +375,7 @@ public partial class MainViewModel
     {
         try
         {
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Loading weather from API: {Name}", displayName);
-            }
+            _log.LoadingWeatherFromAPI(displayName);
 
             PreparedWeather prepared = await PrepareSavedWeatherAsync(json);
             CommandResultDto result = await _connection.LoadWeatherAsync(prepared.Json, reconstructMetars: true);
@@ -398,12 +392,12 @@ public partial class MainViewModel
             else
             {
                 StatusText = result.Message ?? "Weather load failed";
-                _log.LogWarning("Weather load failed: {Message}", result.Message);
+                _log.WeatherLoadFailed(result.Message);
             }
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Weather load error");
+            _log.WeatherLoadError(ex);
             StatusText = $"Weather error: {ex.Message}";
         }
     }
@@ -444,7 +438,7 @@ public partial class MainViewModel
             WindsAloftReport report = WindsAloftSource.ForLiveLoad(profile, windGrid);
             if (report.Warning is { } warning)
             {
-                _log.LogWarning("{Warning}", warning);
+                _log.WeatherWarning(warning);
                 AddWarningEntry(warning);
             }
 
@@ -460,12 +454,12 @@ public partial class MainViewModel
             else
             {
                 StatusText = result.Message ?? "Live weather load failed";
-                _log.LogWarning("Live weather load failed: {Message}", result.Message);
+                _log.LiveWeatherLoadFailed(result.Message);
             }
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Live weather error");
+            _log.LiveWeatherError(ex);
             StatusText = $"Live weather error: {ex.Message}";
         }
     }
@@ -508,12 +502,12 @@ public partial class MainViewModel
             GfsGridFetchResult dropped = await gridTask;
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.LogInformation("GFS grid fetch stopped without live weather to go with it ({Outcome})", dropped.FailureReason ?? "fetched");
+                _log.GFSGridFetchStoppedWithoutLive(dropped.FailureReason ?? "fetched");
             }
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "GFS grid fetch faulted");
+            _log.GFSGridFetchFaulted(ex);
         }
     }
 
@@ -589,11 +583,7 @@ public partial class MainViewModel
         string? savedHash = SavedWeatherGrid.NamedHash(extract.Json);
         if (!string.Equals(savedHash, hash, StringComparison.Ordinal))
         {
-            _log.LogWarning(
-                "Saved weather names GFS wind grid {SavedHash}, but the server stored its bytes as {Hash}; using the server's",
-                savedHash,
-                hash
-            );
+            _log.SavedWeatherNamesGFSWindGrid(savedHash, hash);
         }
 
         // The server decoded these bytes to accept them, so the run is read from the same decode.
@@ -627,7 +617,7 @@ public partial class MainViewModel
         string localHash = WindGridRegistry.HashOf(grib2);
         if (!string.Equals(localHash, hash, StringComparison.Ordinal))
         {
-            _log.LogWarning("GFS wind grid hashed {LocalHash} here but the server returned {Hash}; using the server's", localHash, hash);
+            _log.GFSWindGridHashedHereBut(localHash, hash);
         }
 
         return (hash, null);
@@ -637,7 +627,7 @@ public partial class MainViewModel
     private void WarnGfsUnavailable(string reason, bool hasFdLayers)
     {
         string warning = GfsGridFetcher.WarningText(reason, hasFdLayers);
-        _log.LogWarning("{Warning}", warning);
+        _log.WeatherWarning(warning);
         AddWarningEntry(warning);
     }
 
@@ -712,7 +702,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Clear weather error");
+            _log.ClearWeatherError(ex);
             StatusText = $"Weather error: {ex.Message}";
         }
     }
@@ -754,7 +744,7 @@ public partial class MainViewModel
             if (saved.StrippedReason is { } reason)
             {
                 string warning = $"Saved without its GFS grid: {reason}";
-                _log.LogWarning("{Warning}", warning);
+                _log.WeatherWarning(warning);
                 AddWarningEntry(warning);
                 StatusText = warning;
             }
@@ -765,7 +755,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Save weather error");
+            _log.SaveWeatherError(ex);
             StatusText = $"Save error: {ex.Message}";
         }
     }
@@ -1131,4 +1121,49 @@ public partial class MainViewModel
 
         return result;
     }
+}
+
+internal static partial class MainViewModelWeatherLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading weather from {Path}")]
+    internal static partial void LoadingWeatherFrom(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weather load failed: {Message}")]
+    internal static partial void WeatherLoadFailed(this ILogger logger, string? message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Weather load error")]
+    internal static partial void WeatherLoadError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading weather from API: {Name}")]
+    internal static partial void LoadingWeatherFromAPI(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void WeatherWarning(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live weather load failed: {Message}")]
+    internal static partial void LiveWeatherLoadFailed(this ILogger logger, string? message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Live weather error")]
+    internal static partial void LiveWeatherError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "GFS grid fetch stopped without live weather to go with it ({Outcome})")]
+    internal static partial void GFSGridFetchStoppedWithoutLive(this ILogger logger, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "GFS grid fetch faulted")]
+    internal static partial void GFSGridFetchFaulted(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Saved weather names GFS wind grid {SavedHash}, but the server stored its bytes as {Hash}; using the server's"
+    )]
+    internal static partial void SavedWeatherNamesGFSWindGrid(this ILogger logger, string? savedHash, string hash);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid hashed {LocalHash} here but the server returned {Hash}; using the server's")]
+    internal static partial void GFSWindGridHashedHereBut(this ILogger logger, string localHash, string hash);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Clear weather error")]
+    internal static partial void ClearWeatherError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Save weather error")]
+    internal static partial void SaveWeatherError(this ILogger logger, Exception ex);
 }

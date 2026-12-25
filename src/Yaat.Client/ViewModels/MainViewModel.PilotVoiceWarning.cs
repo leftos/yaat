@@ -86,7 +86,7 @@ public partial class MainViewModel
                 }
             })
             .ContinueWith(
-                t => _log.LogError(t.Exception, "Warming the pilot voice failed"),
+                t => _log.WarmingThePilotVoiceFailed(t.Exception),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted,
                 TaskScheduler.Default
@@ -137,4 +137,10 @@ public partial class MainViewModel
         PilotVoiceWarningChoice choice = await PilotVoiceWarningPrompt();
         return ApplyPilotVoiceWarningChoice(choice);
     }
+}
+
+internal static partial class MainViewModelPilotVoiceWarningLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Warming the pilot voice failed")]
+    internal static partial void WarmingThePilotVoiceFailed(this ILogger logger, Exception? ex);
 }

@@ -373,7 +373,7 @@ public sealed partial class RouteFinderViewModel : ObservableObject, IDisposable
         {
             if (Log.IsEnabled(LogLevel.Warning))
             {
-                Log.LogWarning(ex, "Find Route failed for {Callsign}", Callsign);
+                Log.FindRouteFailedFor(ex, Callsign);
             }
 
             await OnUiAsync(() =>
@@ -686,4 +686,10 @@ public sealed class RouteFinderRowViewModel(FoundRoute route)
         };
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}
+
+internal static partial class RouteFinderViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Find Route failed for {Callsign}")]
+    internal static partial void FindRouteFailedFor(this ILogger logger, Exception ex, string callsign);
 }

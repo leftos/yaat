@@ -81,7 +81,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Toggle playback failed");
+            _log.TogglePlaybackFailed(ex);
             StatusText = $"Playback error: {ex.Message}";
         }
     }
@@ -115,7 +115,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "TakeControl failed");
+            _log.TakeControlFailed(ex);
             StatusText = $"Take control error: {ex.Message}";
         }
     }
@@ -135,10 +135,7 @@ public partial class MainViewModel
         // Every timeline jump (buttons, scrub, markers, bookmarks) comes through here; the server refuses RewindTo mid-load.
         if (IsRoomLoading)
         {
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Rewind to {Seconds}s not sent: a scenario is loading in the room", targetSeconds);
-            }
+            _log.RewindToSNotSentA(targetSeconds);
 
             const string loading = "Rewind unavailable while a scenario loads";
             sink.ReportError(loading);
@@ -173,13 +170,7 @@ public partial class MainViewModel
         return outcome;
     }
 
-    private void LogRewindRefusedForRemoteJump(double targetSeconds, string who)
-    {
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Rewind to {Seconds}s not sent: {Who}'s jump is running in the room", targetSeconds, who);
-        }
-    }
+    private void LogRewindRefusedForRemoteJump(double targetSeconds, string who) => _log.RewindToSNotSentS(targetSeconds, who);
 
     /// <summary>A test seam: replaces the server's <c>RewindTo</c> call of a jump. Null = ask the connected server.</summary>
     internal Func<double, Task<RewindResultDto?>>? RewindSender { get; set; }
@@ -221,7 +212,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Rewind failed");
+            _log.RewindFailed(ex);
             string error = $"Rewind error: {ex.Message}";
             sink.ReportError(error);
             return new RewindOutcome(false, error);
@@ -336,7 +327,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Save recording failed");
+            _log.SaveRecordingFailed(ex);
             StatusText = $"Save recording error: {ex.Message}";
         }
         finally
@@ -351,7 +342,7 @@ public partial class MainViewModel
                 }
                 catch (Exception ex)
                 {
-                    _log.LogError(ex, "Failed to unpause after save recording");
+                    _log.FailedToUnpauseAfterSaveRecording(ex);
                 }
             }
         }
@@ -394,7 +385,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Save bug report bundle failed");
+            _log.SaveBugReportBundleFailed(ex);
             StatusText = $"Save bug report bundle error: {ex.Message}";
         }
     }
@@ -557,7 +548,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Could not retrieve session server log");
+            _log.CouldNotRetrieveSessionServerLog(ex);
             return null;
         }
     }
@@ -654,7 +645,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Export surface temp data failed");
+            _log.ExportSurfaceTempDataFailed(ex);
             StatusText = $"Export temp data error: {ex.Message}";
         }
     }
@@ -685,7 +676,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Reset surface temp data failed");
+            _log.ResetSurfaceTempDataFailed(ex);
             StatusText = $"Reset temp data error: {ex.Message}";
         }
     }
@@ -833,7 +824,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogDebug(ex, "Timeline marker refresh failed");
+            _log.TimelineMarkerRefreshFailed(ex);
         }
         finally
         {
@@ -926,7 +917,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Load recording file pick failed");
+            _log.LoadRecordingFilePickFailed(ex);
             StatusText = $"Load recording error: {ex.Message}";
         }
     }
@@ -969,7 +960,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Load recording failed");
+            _log.LoadRecordingFailed(ex);
             string error = $"Load recording error: {ex.Message}";
             StatusText = error;
             return new RecordingLoadOutcome(false, error);
@@ -995,7 +986,7 @@ public partial class MainViewModel
             {
                 // A failed terminal fetch must not cost us the scope rebuild, which is the part that
                 // actually matters — apply the recording with an empty tape and say so.
-                _log.LogWarning(ex, "Failed to fetch the terminal log after another client loaded a recording");
+                _log.FailedToFetchTheTerminalLog(ex);
                 terminalLog = [];
             }
 
@@ -1045,10 +1036,7 @@ public partial class MainViewModel
         }
         else
         {
-            _log.LogWarning(
-                "The recording result for '{Scenario}' carried no session settings; the session's current ones stay",
-                result.ScenarioName
-            );
+            _log.TheRecordingResultForCarriedNo(result.ScenarioName);
         }
 
         ScopeMaps.ShowMvaHintsDefault = _preferences.GetMvaHintDefault(_studentPositionType);
@@ -1119,3 +1107,57 @@ public readonly record struct RecordingLoadOutcome(bool Loaded, string Status);
 
 /// <summary>How a rewind ended: whether the sim moved, and the status line it ended on.</summary>
 public readonly record struct RewindOutcome(bool Rewound, string Status);
+
+internal static partial class MainViewModelTimelineLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Toggle playback failed")]
+    internal static partial void TogglePlaybackFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "TakeControl failed")]
+    internal static partial void TakeControlFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rewind to {Seconds}s not sent: a scenario is loading in the room")]
+    internal static partial void RewindToSNotSentA(this ILogger logger, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rewind to {Seconds}s not sent: {Who}'s jump is running in the room")]
+    internal static partial void RewindToSNotSentS(this ILogger logger, double seconds, string who);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rewind failed")]
+    internal static partial void RewindFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Save recording failed")]
+    internal static partial void SaveRecordingFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to unpause after save recording")]
+    internal static partial void FailedToUnpauseAfterSaveRecording(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Save bug report bundle failed")]
+    internal static partial void SaveBugReportBundleFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not retrieve session server log")]
+    internal static partial void CouldNotRetrieveSessionServerLog(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Export surface temp data failed")]
+    internal static partial void ExportSurfaceTempDataFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reset surface temp data failed")]
+    internal static partial void ResetSurfaceTempDataFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Timeline marker refresh failed")]
+    internal static partial void TimelineMarkerRefreshFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Load recording file pick failed")]
+    internal static partial void LoadRecordingFilePickFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Load recording failed")]
+    internal static partial void LoadRecordingFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch the terminal log after another client loaded a recording")]
+    internal static partial void FailedToFetchTheTerminalLog(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The recording result for '{Scenario}' carried no session settings; the session's current ones stay"
+    )]
+    internal static partial void TheRecordingResultForCarriedNo(this ILogger logger, string? scenario);
+}

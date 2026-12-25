@@ -309,13 +309,7 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Gate areas for {Airport}: {Count} in {File}, {Carried} edits carried",
-                AirportId,
-                _areaBaseline.Target.Count,
-                _areaBaseline.File,
-                carried.Count
-            );
+            Log.GateAreasForInEditsCarried(AirportId, _areaBaseline.Target.Count, _areaBaseline.File, carried.Count);
         }
     }
 
@@ -619,4 +613,10 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
             || (!SameNames(s.Airlines, State.Airlines))
             || (s.MaxAdg != State.MaxAdg);
     }
+}
+
+internal static partial class AirportEditorViewModelGateAreasLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Gate areas for {Airport}: {Count} in {File}, {Carried} edits carried")]
+    internal static partial void GateAreasForInEditsCarried(this ILogger logger, string? airport, int count, string? file, int carried);
 }

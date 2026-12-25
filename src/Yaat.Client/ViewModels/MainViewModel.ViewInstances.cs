@@ -108,7 +108,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to list airports for ARTCC '{Artcc}'", _preferences.ArtccId);
+            _log.FailedToListAirportsForARTCC(ex, _preferences.ArtccId);
             return [];
         }
     }
@@ -278,4 +278,10 @@ public partial class MainViewModel
         // An extra Ground View window is always visible, so opening or closing one changes whether the
         // radar should surface that airport's ground speech bubbles.
         OnPropertyChanged(nameof(GroundShownAirportId));
+}
+
+internal static partial class MainViewModelViewInstancesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to list airports for ARTCC '{Artcc}'")]
+    internal static partial void FailedToListAirportsForARTCC(this ILogger logger, Exception ex, string artcc);
 }

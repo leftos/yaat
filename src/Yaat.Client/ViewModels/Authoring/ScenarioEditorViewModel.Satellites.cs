@@ -156,7 +156,7 @@ public sealed partial class ScenarioEditorViewModel
             return;
         }
 
-        Log.LogWarning("Flight Strip Editor link: the selected aircraft has no preset {PresetId}", presetId);
+        Log.FlightStripEditorLinkTheSelected(presetId);
     }
 
     /// <summary>Stops refreshing a Flight Strip Editor whose window closed; one that is no longer the current one is ignored.</summary>
@@ -446,4 +446,10 @@ public sealed partial class ScenarioEditorViewModel
     }
 
     private void CloseSatellites() => SatellitesClosing?.Invoke(this, EventArgs.Empty);
+}
+
+internal static partial class ScenarioEditorViewModelSatellitesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Flight Strip Editor link: the selected aircraft has no preset {PresetId}")]
+    internal static partial void FlightStripEditorLinkTheSelected(this ILogger logger, string presetId);
 }

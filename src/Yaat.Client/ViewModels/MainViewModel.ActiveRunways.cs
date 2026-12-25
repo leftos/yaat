@@ -158,7 +158,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Active runways answer '{Command}' failed", command);
+            _log.ActiveRunwaysAnswerFailed2(ex, command);
             return new CommandResultDto(false, ex.Message);
         }
     }
@@ -242,4 +242,10 @@ public partial class MainViewModel
         RoomToweredAirports = [];
         CloseSessionSetup();
     }
+}
+
+internal static partial class MainViewModelActiveRunwaysLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Active runways answer '{Command}' failed")]
+    internal static partial void ActiveRunwaysAnswerFailed2(this ILogger logger, Exception ex, string command);
 }

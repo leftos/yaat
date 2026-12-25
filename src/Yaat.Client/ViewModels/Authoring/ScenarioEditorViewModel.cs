@@ -859,10 +859,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
 
         if (_disposed || !ReferenceEquals(Session, before))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(failure, "Scenario editor: the reload of {Id} was overtaken; its read is dropped", id);
-            }
+            Log.ScenarioEditorTheReloadOfWas(failure, id);
 
             return false;
         }
@@ -1012,9 +1009,9 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         {
             aircraft.Selected = target;
         }
-        else if (Log.IsEnabled(LogLevel.Debug))
+        else
         {
-            Log.LogDebug("Scenario editor: the aircraft {AircraftId} is no longer in the scenario; nothing selected", id);
+            Log.ScenarioEditorTheAircraftIsNo(id);
         }
     }
 
@@ -1070,11 +1067,17 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         return string.IsNullOrWhiteSpace(name) ? session.ScenarioId : name;
     }
 
-    private static void LogFailure(Exception ex, string what)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Scenario editor: {What} failed", what);
-        }
-    }
+    private static void LogFailure(Exception ex, string what) => Log.ScenarioEditorFailed(ex, what);
+}
+
+internal static partial class ScenarioEditorViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: the reload of {Id} was overtaken; its read is dropped")]
+    internal static partial void ScenarioEditorTheReloadOfWas(this ILogger logger, Exception? ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: the aircraft {AircraftId} is no longer in the scenario; nothing selected")]
+    internal static partial void ScenarioEditorTheAircraftIsNo(this ILogger logger, string aircraftId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: {What} failed")]
+    internal static partial void ScenarioEditorFailed(this ILogger logger, Exception ex, string what);
 }

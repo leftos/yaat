@@ -162,8 +162,14 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Active position change failed");
+            _log.ActivePositionChangeFailed(ex);
             StatusText = $"AS error: {ex.Message}";
         }
     }
+}
+
+internal static partial class MainViewModelActivePositionLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Active position change failed")]
+    internal static partial void ActivePositionChangeFailed(this ILogger logger, Exception ex);
 }

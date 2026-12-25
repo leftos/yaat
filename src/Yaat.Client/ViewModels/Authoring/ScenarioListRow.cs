@@ -34,9 +34,15 @@ internal static class ScenarioListRow
 
         if (log.IsEnabled(LogLevel.Debug))
         {
-            log.LogDebug("Scenario editor: a {Kind} row at {Index} no longer wraps its item; nothing written", typeof(T).Name, index);
+            log.ScenarioEditorARowAtNo(typeof(T).Name, index);
         }
 
         return true;
     }
+}
+
+internal static partial class ScenarioListRowLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: a {Kind} row at {Index} no longer wraps its item; nothing written")]
+    internal static partial void ScenarioEditorARowAtNo(this ILogger logger, string kind, int index);
 }

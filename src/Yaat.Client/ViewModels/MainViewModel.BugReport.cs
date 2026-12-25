@@ -55,7 +55,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "File bug report bundle failed");
+            _log.FileBugReportBundleFailed(ex);
             DeletePartialBundle(bundlePath);
             attachmentName = null;
             bundlePath = null;
@@ -98,7 +98,16 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to delete the partial bug report bundle {Path}", bundlePath);
+            _log.FailedToDeleteThePartialBug(ex, bundlePath);
         }
     }
+}
+
+internal static partial class MainViewModelBugReportLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "File bug report bundle failed")]
+    internal static partial void FileBugReportBundleFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete the partial bug report bundle {Path}")]
+    internal static partial void FailedToDeleteThePartialBug(this ILogger logger, Exception ex, string path);
 }

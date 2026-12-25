@@ -211,7 +211,7 @@ public sealed partial class ScopeViewModel
         {
             if (token is null)
             {
-                Log.LogWarning("A pref set's marker list holds a null entry; skipped");
+                Log.APrefSetSMarkerList();
                 continue;
             }
 
@@ -224,4 +224,10 @@ public sealed partial class ScopeViewModel
 
         RebuildMarkers();
     }
+}
+
+internal static partial class ScopeViewModelMarkersLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's marker list holds a null entry; skipped")]
+    internal static partial void APrefSetSMarkerList(this ILogger logger);
 }

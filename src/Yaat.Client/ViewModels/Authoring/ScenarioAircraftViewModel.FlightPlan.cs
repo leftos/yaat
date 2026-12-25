@@ -186,10 +186,7 @@ public sealed partial class ScenarioAircraftViewModel
     {
         if (!string.Equals(Selected?.Id, aircraftId, StringComparison.Ordinal))
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning("Scenario editor: Find Route's Apply skipped: aircraft {Id} is no longer the selected one", aircraftId);
-            }
+            Log.ScenarioEditorFindRouteSApply(aircraftId);
 
             return;
         }
@@ -249,4 +246,10 @@ public sealed partial class ScenarioAircraftViewModel
 
         return int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && (value >= 0);
     }
+}
+
+internal static partial class ScenarioAircraftViewModelFlightPlanLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: Find Route's Apply skipped: aircraft {Id} is no longer the selected one")]
+    internal static partial void ScenarioEditorFindRouteSApply(this ILogger logger, string id);
 }
