@@ -65,7 +65,7 @@ internal static partial class StoreFilesLog
 
   A method whose body was only a dropped guard and a log call, and that holds a comment, is left as a block body, which IDE0022 refuses: rewrite it as an expression body by hand. A dropped guard that sat in an `else` branch leaves an unbraced `else` before the log call, which IDE0011 refuses: add the braces by hand.
 
-  Two log classes in one namespace can get methods of the same name, which CS0121 refuses as an ambiguous call where one project sees the other's internals: rename one side's methods with a prefix naming its type. In a `.axaml.cs` file the codemod names the class from the file name (`MainWindowaxamlLog`): rename it to `{Type}Log`. Add the folder's `.editorconfig` section with the conversion.
+  Two log classes in one namespace can get methods of the same name, which CS0121 refuses as an ambiguous call where one project sees the other's internals: rename one side's methods with a prefix naming its type. In a `.axaml.cs` file the codemod names the class from the file name (`MainWindowaxamlLog`): rename it to `{Type}Log`. It passes over a null-conditional `logger?.LogWarning(…)` call without a SKIP line, so only the build's CA1848 errors show it: convert it by hand, keeping the `?.`. Add the folder's `.editorconfig` section with the conversion.
 
 ```bash
 dotnet run --project tools/Yaat.LoggerMessageCodemod -c Release -- --project <csproj> --include <repo-relative glob> [--include <glob>...] [--dry-run]
