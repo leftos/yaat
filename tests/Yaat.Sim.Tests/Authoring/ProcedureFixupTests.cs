@@ -363,7 +363,7 @@ public sealed class ProcedureFixupTests
 
         Assert.Equal(ProcedureFixupAction.List, row.Action);
         Assert.Equal("SID CNDEL5 is not in the current data at KSFO under any version; choose a procedure by hand", row.Reason);
-        Assert.Equal(["SAHEY4", "SSTIK5", "WESLA5"], row.Candidates);
+        Assert.Equal(["SAHEY5", "SSTIK5", "WESLA5"], row.Candidates);
     }
 
     [Fact]

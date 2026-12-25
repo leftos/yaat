@@ -43,17 +43,19 @@ public class FinalApproachCourseExtractorTests
     // ───────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Extract_KccrS19R_VorFinal_ConvertsWithStationDeclination()
+    public void Extract_KoakS10R_VorFinal_ConvertsWithStationDeclination()
     {
-        // CF RW19R 171.7°M referenced to the CCR VOR, whose station declination is E017 (the KCCR airport record says
-        // E013): the facility's variation of record applies (AIM 1-1-17b.5(j)(1)), so 188.7°T.
-        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("CCR", "S19R", "19R");
+        // CF RW10R 107.9°M referenced to the OAK VOR, whose station declination is E017 (the KOAK airport record says
+        // E014): the facility's variation of record applies (AIM 1-1-17b.5(j)(1)), so 124.9°T (the airport's would give 121.9°T).
+        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("OAK", "S10R", "10R");
         Assert.NotNull(loaded);
         (NavigationDatabase? navDb, CifpApproachProcedure? procedure, RunwayInfo? runway) = loaded.Value;
+        Assert.Equal(14.0, navDb.GetAirportMagneticVariation("KOAK"));
+        Assert.Equal(17.0, navDb.GetStationDeclination("OAK"));
 
         FinalApproachCourseResult result = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
 
-        Assert.InRange(result.Course.Degrees, 188.6, 188.8);
+        Assert.InRange(result.Course.Degrees, 124.8, 125.0);
     }
 
     [Fact]
@@ -87,15 +89,12 @@ public class FinalApproachCourseExtractorTests
     }
 
     [Fact]
-    public void Extract_KccrS19R_VorOffset_ReturnsOffsetCourse()
+    public void Extract_KoakS10R_VorOffset_ReturnsOffsetCourse()
     {
-        // KCCR VOR Rwy 19R: published final approach course is 171.7° magnetic via the CCR VOR.
-        // Runway 19R magnetic heading is ~190°. The approach is offset by ~18°.
-        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("CCR", "S19R", "19R");
-        if (loaded is null)
-        {
-            return;
-        }
+        // KOAK VOR Rwy 10R: published final approach course is 107.9° magnetic via the OAK VOR, 124.9°T.
+        // Runway 10R true heading is ~112°T. The approach is offset by ~13°.
+        (NavigationDatabase NavDb, CifpApproachProcedure Procedure, RunwayInfo Runway)? loaded = Load("OAK", "S10R", "10R");
+        Assert.NotNull(loaded);
         (NavigationDatabase? navDb, CifpApproachProcedure? procedure, RunwayInfo? runway) = loaded.Value;
 
         FinalApproachCourseResult result = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
@@ -104,11 +103,15 @@ public class FinalApproachCourseExtractorTests
         double diff = Math.Abs(GeoMath.SignedBearingDifference(result.Course.Degrees, runway.TrueHeading.Degrees));
         Assert.True(
             diff > 10.0,
-            $"KCCR S19R is offset; FAC {result.Course.Degrees:F1}° vs runway {runway.TrueHeading.Degrees:F1}° (diff {diff:F1}°) — expected >10°"
+            $"KOAK S10R is offset; FAC {result.Course.Degrees:F1}° vs runway {runway.TrueHeading.Degrees:F1}° (diff {diff:F1}°) — expected >10°"
         );
 
-        // RW19R is a runway pseudo-fix, so no parallel-offset anchor
-        Assert.Null(result.AnchorLat);
+        // YEGGU lies 0.064 nm off 10R's extended centreline, past ParallelOffsetCrossTrackNm (0.05), so the extractor anchors on it.
+        Assert.NotNull(result.AnchorLat);
+        Assert.NotNull(result.AnchorLon);
+        (double yegguLat, double yegguLon) = navDb.GetFixPosition("YEGGU") ?? throw new InvalidOperationException("YEGGU missing");
+        Assert.Equal(yegguLat, result.AnchorLat.Value, 6);
+        Assert.Equal(yegguLon, result.AnchorLon.Value, 6);
     }
 
     [Fact]

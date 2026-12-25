@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// YAAT-4008: a charted SID's direct-to-fix leg that follows its opening heading legs is flown with its published turn, even the
-/// long way. KWMC FESKO1 runway 02 climbs on a 023.6 heading (VA) and then turns left direct FESKO (DF, turn L) though FESKO lies
+/// long way. KWMC FESKO2 runway 03 climbs on a 027.6 heading (VA) and then turns left direct FESKO (DF, turn L) though FESKO lies
 /// to the right of that heading; the same SID flown as the KWMC obstacle departure ("Use FESKO DEPARTURE") turns the same way.
 /// The departure procedure owns only the turn: once it is complete it hands over with the DF's fix the route's first target, so
 /// the route flies the fix with its published restrictions (KJFK SKORR6 runway 31L: SKORR at or below 210 knots).
@@ -29,9 +29,9 @@ public class Yaat4008SidDfPublishedTurnTests
     }
 
     [Fact]
-    public void Fesko1Rwy02_ShortWayIsRight_FliesThePublishedLeftTurnToFesko()
+    public void Fesko2Rwy03_ShortWayIsRight_FliesThePublishedLeftTurnToFesko()
     {
-        AircraftState ac = Spawn("KWMC", "I S P 2 FESKO1.FESKO");
+        AircraftState ac = Spawn("KWMC", "I S P 3 FESKO2.FESKO");
         AssertTheShortWayFromTheCifpIsRight(ac);
 
         Assert.True(Cto(ac, "CTO").Success);
@@ -40,14 +40,14 @@ public class Yaat4008SidDfPublishedTurnTests
     }
 
     [Fact]
-    public void Wmc2_ReferralOdp_FliesTheFesko1PublishedLeftTurnToFesko()
+    public void Wmc3_ReferralOdp_FliesTheFesko2PublishedLeftTurnToFesko()
     {
-        AircraftState ac = Spawn("KWMC", "I S P 2 FESKO");
+        AircraftState ac = Spawn("KWMC", "I S P 3 FESKO");
 
-        CommandResult result = Cto(ac, "CTO ODP2");
+        CommandResult result = Cto(ac, "CTO ODP3");
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("FESKO1", Assert.Single(ac.Phases!.Phases.OfType<InitialClimbPhase>()).DepartureSidId);
+        Assert.Equal("FESKO2", Assert.Single(ac.Phases!.Phases.OfType<InitialClimbPhase>()).DepartureSidId);
         AssertTurnsLeftAndReachesFesko(ac);
     }
 
@@ -233,14 +233,14 @@ public class Yaat4008SidDfPublishedTurnTests
     private static double RightWay(double headingTrueDeg, double bearingTrueDeg) => (((bearingTrueDeg - headingTrueDeg) % 360.0) + 360.0) % 360.0;
 
     /// <summary>
-    /// The runway 02 transition as the CIFP codes it (VA then DF FESKO turn left), and the turn from the VA heading at the departure
+    /// The runway 03 transition as the CIFP codes it (VA then DF FESKO turn left), and the turn from the VA heading at the departure
     /// end to the bearing to FESKO: shorter to the right, so a left turn is the published long way.
     /// </summary>
     private void AssertTheShortWayFromTheCifpIsRight(AircraftState ac)
     {
-        CifpSidProcedure? sid = NavigationDatabase.Instance.GetSid("KWMC", "FESKO1");
+        CifpSidProcedure? sid = NavigationDatabase.Instance.GetSid("KWMC", "FESKO2");
         Assert.NotNull(sid);
-        Assert.True(sid.RunwayTransitions.TryGetValue("RW02", out CifpTransition? runway), "FESKO1 must carry the RW02 transition");
+        Assert.True(sid.RunwayTransitions.TryGetValue("RW03", out CifpTransition? runway), "FESKO2 must carry the RW03 transition");
         CifpLeg va = runway.Legs[0];
         CifpLeg df = runway.Legs[1];
         Assert.Equal(CifpPathTerminator.VA, va.PathTerminator);
