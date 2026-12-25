@@ -220,7 +220,6 @@
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
-- [/] YAAT-4165 Soak detectors: prove the departure-queue chain and the gridlock cycle on a real KOAK queue · ships when ready
 - [ ] YAAT-4166 StuckAircraftRule treats HeldForRelease as an ordered stop during push and taxi · ships when ready
 - [ ] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
 - [ ] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
@@ -276,7 +275,7 @@
 - [ ] YAAT-2098 Plan the landing rollout's exit-turn lead with the per-type main-gear radius
 - [ ] YAAT-4182 Solo evaluator: model a LAHSO lander that exits onto the crossing runway
 
-### 3 Hygiene and tests (2/12 done)
+### 3 Hygiene and tests (2/13 done)
 - [ ] YAAT-1348 Pin YAAT-1328's landing-planner exit skip, FindExitBehind skip and no-exit-fits fallback with tests
 - [ ] YAAT-1279 Make the exit-angle chain's edge choice independent of edge order (parallel edges, per-node rank)
 - [ ] YAAT-1294 Make the exit angle a plain double once every exit is measured (drop RunwayExitSpeed)
@@ -286,6 +285,7 @@
 - [ ] YAAT-1990 Make the landed-leader spacing test prove the live rollout, not the radar floor, sets the interval
 - [ ] YAAT-1376 Stop OakPreferLaterOnsideExitTests counting P's south-side bar as an on-side exit
 - [ ] YAAT-4174 Docs disagree on whether a standing EL/ER is strict for a taxiway exit
+- [ ] YAAT-4202 Test HS across a later exit-path runway and CROSS of a held non-parallel runway during the exit (YAAT-4162 gaps)
 
 ### No milestone
 - [ ] YAAT-2215 LineUpPhase faults at an airport with no ground layout
@@ -693,7 +693,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (50/66 done)
+### 1 Defects (50/68 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
@@ -707,6 +707,8 @@
 - [ ] YAAT-3774 Use a CA or VA first leg's altitude when the missed fixes publish none
 - [ ] YAAT-3791 Predict the intercept timeout for a JLOC/JFAC flown on present heading
 - [ ] YAAT-3793 Report the overshoot of a vectored CAPP that carries a crossing ahead of its join
+- [ ] YAAT-4200 A hold cuts an assigned speed to the type's holding speed (C172 90 to 82) while the readback says 90
+- [ ] YAAT-4201 Go-around and direct-to disagree on where inside the FAF starts (procedure FAF vs runway-table FAF or 5 nm)
 
 ### 2 Refinements and rulings (5/29 done)
 - [ ] YAAT-1854 Decide what a HOLD or a different approach does to a pending deferred approach clearance
@@ -1016,7 +1018,7 @@
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 - [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
-- [ ] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point
+- [ ] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point · release vNext
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1329,7 +1331,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4141 vTDLS: deleting an aircraft leaves its entry stuck in the list · release vNext
 - [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
 - [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
 
@@ -1343,8 +1344,7 @@
   - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
-    - [/] YAAT-4186 YAAT-4108 S1: fold FrequencyState's read-back and response gates into one ExchangeState list (still one frequency) · ships when ready
-    - [ ] YAAT-4187 YAAT-4108 S2: one FrequencyState per position (RADIO-02, 04, 06, 08) · ships when ready
+    - [/] YAAT-4187 YAAT-4108 S2: one FrequencyState per position (RADIO-02, 04, 06, 08) · ships when ready
     - [ ] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
@@ -1423,8 +1423,9 @@
 
 ## Ground traffic: follow, give-way and conflicts
 
-### 1 Defects (3/5 done)
+### 1 Defects (3/6 done)
 - [ ] YAAT-3916 The taxier's predicted swept path fouls parked neighbours on taxi-outs the flown path clears (E3K beside E2, FDX440)
+- [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it
 
 ### 2 Refinements and rulings (1/2 done)
 - [ ] YAAT-3917 TAXI A after a push at KSFO E3K beside E2 turns within the parked aircraft's floor and is not held
@@ -1929,8 +1930,8 @@
 - [ ] YAAT-4183 Move the test pin to AIRAC 2613 and fix what it breaks · release vNext
   - [/] YAAT-4192 YAAT-4183 A: retarget the procedure-turn family onto KCCR X19R · release vNext
   - [/] YAAT-4193 YAAT-4183 B: retarget the DCT-on-missed family onto KCCR R19R · release vNext
-  - [ ] YAAT-4194 YAAT-4183 C: retarget the CCR navaid identity, collision and ODP tests onto AHC, SAC and current ODPs · release vNext
-  - [ ] YAAT-4195 YAAT-4183 D: retarget the one-off expectation updates (SAHEY5, KWMC 03, KAPC R01L, KGAO -1 ft, record count, SNS VOR13, OAK S10R) · release vNext
+  - [/] YAAT-4194 YAAT-4183 C: retarget the CCR navaid identity, collision and ODP tests onto AHC, SAC and current ODPs · release vNext
+  - [/] YAAT-4195 YAAT-4183 D: retarget the one-off expectation updates (SAHEY5, KWMC 03, KAPC R01L, KGAO -1 ft, record count, SNS VOR13, OAK S10R) · release vNext
 
 ### 2 Refinements and rulings (3/5 done)
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
@@ -2199,7 +2200,7 @@
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
 - [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
-- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4186, YAAT-4187, YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
+- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4187, YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
 - [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4108, YAAT-4109, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246
