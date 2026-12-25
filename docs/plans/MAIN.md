@@ -216,7 +216,6 @@
   - [ ] YAAT-3079 Add the Task Index rows the SFO Local study found missing
   - [ ] YAAT-3080 Record the SFO Local probe lessons in the test-harness and landing docs
   - [ ] YAAT-4142 EXIT {runway}: LAHSO release, unable texts, EL/ER, bare numbers and occupancy (rest of YAAT-3043) · release vNext
-    - [/] YAAT-4162 YAAT-4142 P3: bare runway numbers and the hold-short readback for EXIT {runway} · release vNext
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
@@ -1346,7 +1345,6 @@
   - [ ] YAAT-327 Soak-test solo training: detect idle pilots, missing check-ins and broken call/response sequences · ships when ready
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
-    - [/] YAAT-4187 YAAT-4108 S2: one FrequencyState per position (RADIO-02, 04, 06, 08) · ships when ready
     - [ ] YAAT-4188 YAAT-4108 S3: an AI CT tunes the pilot (RADIO-07, CT half) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
@@ -2197,7 +2195,7 @@
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
 - [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
-- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4187, YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
+- [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4188, YAAT-4189, YAAT-4190, YAAT-4191
 - [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4108, YAAT-4109, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246
