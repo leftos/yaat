@@ -3,7 +3,7 @@
   "airport": "9K2",
   "icao": "PFKK",
   "artcc": "ZAN",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "AK-1",
   "procedures": [
     {
@@ -37,13 +37,30 @@
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": null,
+      "vcoa": {
+        "airport": "Kokhanok",
+        "atOrAbove": 2700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2700,
+          "visibilitySm": 3
+        },
+        "text": "All Runways: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
       "notes": []
     },
     {
       "runway": "25",
-      "text": "Rwy 25: climb on a heading between 260° CW to 067° from DER. VCOA all runways: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
-      "textHash": "0f7cfab3b2d5569b9732124b9f60d4e2cb0b5fa30ef888e4af1c258cc420fdae",
+      "text": "Rwy 25: climb on a heading between 260° CW to 067° from DER.",
+      "textHash": "0d5ff636fc6724d5f9ce8a55b8fdf4d2319058bfe9d113b2f9163dfccb66c021",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -79,17 +96,17 @@
           "ceilingFt": 2700,
           "visibilitySm": 3
         },
-        "text": "Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
+        "text": "All Runways: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Kokhanok airport at or above 2700 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
-      "notes": [
-        {
-          "vcoa_atc_approval": "VCOA all runways: obtain ATC approval for VCOA when requesting IFR clearance"
-        }
-      ]
+      "notes": []
     }
   ]
 }

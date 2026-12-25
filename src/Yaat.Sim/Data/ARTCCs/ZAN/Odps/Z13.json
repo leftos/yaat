@@ -3,7 +3,7 @@
   "airport": "Z13",
   "icao": "PFZK",
   "artcc": "ZAN",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "AK-1",
   "procedures": [
     {
@@ -22,7 +22,7 @@
       "assignedHeading": null,
       "referral": {
         "name": "CABOT ONE",
-        "sidId": null
+        "sidId": "CABOT1"
       },
       "notAuthorised": null,
       "orNextClause": false,
@@ -51,7 +51,7 @@
       "assignedHeading": null,
       "referral": {
         "name": "CABOT ONE",
-        "sidId": null
+        "sidId": "CABOT1"
       },
       "notAuthorised": null,
       "orNextClause": false,

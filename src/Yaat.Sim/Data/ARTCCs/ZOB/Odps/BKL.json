@@ -3,7 +3,7 @@
   "airport": "BKL",
   "icao": "KBKL",
   "artcc": "ZOB",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "EC-2",
   "procedures": [
     {
@@ -22,7 +22,7 @@
       "assignedHeading": null,
       "referral": {
         "name": "ZEYOU",
-        "sidId": "ZEYOU1"
+        "sidId": "ZEYOU2"
       },
       "notAuthorised": null,
       "orNextClause": false,

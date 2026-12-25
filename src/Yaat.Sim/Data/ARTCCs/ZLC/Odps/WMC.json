@@ -3,7 +3,7 @@
   "airport": "WMC",
   "icao": "KWMC",
   "artcc": "ZLC",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SW-4",
   "procedures": [
     {
@@ -22,7 +22,7 @@
       "assignedHeading": null,
       "referral": {
         "name": "FESKO",
-        "sidId": "FESKO1"
+        "sidId": "FESKO2"
       },
       "notAuthorised": null,
       "orNextClause": false,

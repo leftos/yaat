@@ -3,16 +3,16 @@
   "airport": "DMA",
   "icao": "KDMA",
   "artcc": "ZAB",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SW-4",
   "procedures": [
     {
       "runway": "13",
-      "text": "Rwy 13, climb to 5700 and track 125°, intercept DMA R-122 to WUDAR (DMA R-122/16 DME) expect RADAR vectors.",
-      "textHash": "7bb88855bf676bfd475d6dc01af6c0c2022cf51f48211fd179862b116239c76d",
+      "text": "Rwy 13, climb to 5700 and track 128°, intercept DMA TACAN R-122 to WUDAR (DMA R-122/16 DME) expect RADAR vectors.",
+      "textHash": "4ba8b616e709b6ff8cc554ef75dc78f2f5edf505c58af0a7c8c73cd4126e7007",
       "status": "partial",
       "guards": [],
-      "unparsed": "track 125° | /16 DME",
+      "unparsed": "track 128° | /16 DME",
       "legs": [
         {
           "type": "CF",
@@ -31,7 +31,7 @@
           "altitude": null,
           "hold": null,
           "speedMaxKias": null,
-          "source": "intercept DMA R-122 to WUDAR",
+          "source": "intercept DMA TACAN R-122 to WUDAR",
           "interceptAfter": false,
           "interceptAirway": null
         },
@@ -79,8 +79,8 @@
     },
     {
       "runway": "31",
-      "text": "Rwy 31, climb to 5500 and track 308°, intercept DMA R-313 to OTUKE (DMA R-313/16.4 DME) expect RADAR vectors.",
-      "textHash": "831b280644012bf6b1d88557d6f774ad907f1a5e7609b19b4e34fd960466b423",
+      "text": "Rwy 31, climb to 5500 and track 308°, intercept DMA TACAN R-313 to OTUKE (DMA R-313/16.4 DME) expect RADAR vectors.",
+      "textHash": "243b00805f2172d6025eb358e9ca951b3e38f60c8ddcc7d435226db79b369ebe",
       "status": "partial",
       "guards": [],
       "unparsed": "track 308° | /16 | 4 DME",
@@ -102,7 +102,7 @@
           "altitude": null,
           "hold": null,
           "speedMaxKias": null,
-          "source": "intercept DMA R-313 to OTUKE",
+          "source": "intercept DMA TACAN R-313 to OTUKE",
           "interceptAfter": false,
           "interceptAirway": null
         },

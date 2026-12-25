@@ -44,6 +44,7 @@
 - A stand given to an arrival during its landing rollout is no longer picked for a second arrival, by AI Ground or by that arrival's pilot.
 - Where two ground aircraft meet, one order decides who waits in every case, and an aircraft crossing a runway clears it before taxiing traffic.
 - In solo sessions, pilots handed to another position no longer hold up your frequency; each position's pilots take turns only with each other.
+- Textual ODPs follow the FAA's current edition; at Buchanan Field (KCCR), runways 1L/R and 32L/R now refer to the CONCORD ONE departure.
 
 ## v0.22.1-beta [2026/12/21]
 

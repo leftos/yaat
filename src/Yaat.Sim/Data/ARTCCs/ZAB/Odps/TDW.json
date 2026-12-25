@@ -3,13 +3,13 @@
   "airport": "TDW",
   "icao": "KTDW",
   "artcc": "ZAB",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SC-2",
   "procedures": [
     {
       "runway": "35",
-      "text": "Rwy 35, climb heading 004° to 5500 before turning left.",
-      "textHash": "5d91cf621ab5eddf6542bc2293a34b7a479d737539912a31b94f5f1cf795efc5",
+      "text": "Rwy 35: climb on heading 352° to 4300 before turning left.",
+      "textHash": "438db4980d7b68e4b23943e9d1286a89f1efacef7986d7250d228f669820ac50",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -17,19 +17,19 @@
         {
           "type": "VA",
           "turn": null,
-          "heading": 4,
+          "heading": 352,
           "course": null,
           "fix": null,
           "navaid": null,
           "radial": null,
           "dme": null,
           "altitude": {
-            "atOrAbove": 5500,
+            "atOrAbove": 4300,
             "atOrBelow": null
           },
           "hold": null,
           "speedMaxKias": null,
-          "source": "heading 004° to 5500",
+          "source": "on heading 352° to 4300",
           "interceptAfter": false,
           "interceptAirway": null
         }
@@ -49,7 +49,24 @@
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": null,
+      "vcoa": {
+        "airport": "Tradewind",
+        "atOrAbove": 4800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1300,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 17, 35: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Tradewind airport at or above 4800 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
       "notes": []
     }
   ]
