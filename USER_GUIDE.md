@@ -924,6 +924,10 @@ While the aircraft is on the runway it exited onto, holding there included, that
 
 It stops clear of 28R and short of 28L, holds for taxi instructions, and reports *clear of runway 28R on runway 1L*. `CROSS 28L` then takes it on across 28L, read back *"cross runway two eight left at runway one left"*. See [Command Reference](COMMANDS.md).
 
+**Bare runway numbers.** `EXIT 4` or `EXIT 30` means that runway when the airport has no taxiway of that name and one such runway crosses ahead. If both 1L and 1R cross ahead, `EXIT 1` changes nothing and the pilot asks *"say again, runway one left or one right?"*; re-issue it with the side.
+
+**Holding short after the exit.** While a lander is rolling out or exiting, `HS 28L` (alone, or as `EXIT D, HS 28L`) is accepted for any runway its exit path crosses. It taxis up and holds at that runway's bar, even with the parallel pull-up setting off, and reads back *"hold short of runway two eight left"*. A later `EXIT` keeps the hold-short, and `CROSS 28L` clears it.
+
 **Turning onto the hold-short runway after `LAHSO`.** `EXIT 1L` (or `EL 1L`/`ER 1L`) to a lander holding short of 1L clears it to turn onto 1L, not to cross it. Stopped, the hold ends and it turns, reading back *"left on runway one left"*. Still rolling, it takes the turn if it can make it at the normal exit speed, else says *"unable runway one left"* and keeps holding short.
 
 Every other exit is still limited by the hold-short point, and crossing 1L still takes `CROSS`: a `TAXI` across 1L given after `EXIT 1L` waits for it.
@@ -4423,7 +4427,7 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
 
   A bare `CROSS` then takes it across without a prior TAXI. **On by default**; the aircraft still always waits for an explicit CROSS before entering the parallel.
 
-  Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared).
+  Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared). With an `HS` set on the exit, `CROSS` also works for any runway on the exit path up to the held one.
 
   After the exit, `CROSS 19R` is accepted when the first runway hold line ahead on the exit taxiway is 19R's, however far: the aircraft taxis to it, crosses and holds past the far side. A bare `CROSS` crosses whichever runway's line is first ahead.
 - **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, low approach, cleared for the option, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first:

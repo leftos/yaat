@@ -13,6 +13,21 @@ public sealed class ExitPreference
 {
     public ExitSide? Side { get; init; }
     public string? Taxiway { get; init; }
+
+    /// <summary>
+    /// The runway a rollout or exit <c>HS {runway}</c> named: the exit leads on past its bar to that runway's near hold-short,
+    /// where the aircraft holds. Null when no exit hold-short was given.
+    /// </summary>
+    public string? HoldShortRunway { get; set; }
+
+    /// <summary>
+    /// Whether this names an exit (a side, a taxiway or a runway): false for one that carries only <see cref="HoldShortRunway"/>,
+    /// an <c>HS {runway}</c> given with no exit instructed, which leaves the planned exit as it was resolved.
+    /// </summary>
+    public bool NamesExit => (Side is not null) || (Taxiway is not null);
+
+    /// <summary><paramref name="preference"/> when it names an exit (<see cref="NamesExit"/>), else null.</summary>
+    public static ExitPreference? AsExitInstruction(ExitPreference? preference) => (preference?.NamesExit == true) ? preference : null;
 }
 
 /// <summary>

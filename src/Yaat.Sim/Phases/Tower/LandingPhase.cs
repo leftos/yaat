@@ -256,7 +256,11 @@ public sealed class LandingPhase : Phase
     private bool _restoredActiveIsRequestedExit;
 
     /// <summary>The currently committed candidate exit chosen by the rollout planner. Null before resolution.</summary>
-    public ResolvedExitInfo? CandidateExit => _candidateExit;
+    public ResolvedExitInfo? CandidateExit
+    {
+        get => _candidateExit;
+        internal set => _candidateExit = value;
+    }
 
     /// <summary>The inferred preferred side from runway/parking layout, or null if undetermined.</summary>
     public ExitSide? InferredSide => _inferredSide;
@@ -319,8 +323,10 @@ public sealed class LandingPhase : Phase
             CandidateExitStopsTailInside = _candidateExit?.StopsTailInsideRunwayLine,
             ActivePreferenceSide = (int?)_activePreference?.Side,
             ActivePreferenceTaxiway = _activePreference?.Taxiway,
+            ActivePreferenceHoldShortRunway = _activePreference?.HoldShortRunway,
             OriginalPreferenceSide = (int?)_originalPreference?.Side,
             OriginalPreferenceTaxiway = _originalPreference?.Taxiway,
+            OriginalPreferenceHoldShortRunway = _originalPreference?.HoldShortRunway,
             ExitResolutionEnabled = _exitResolutionEnabled,
             UnableBroadcast = _unableBroadcast,
             OriginalPreferenceIsRequestedExit = (_originalPreference is not null) && ReferenceEquals(_originalPreference, requestedExit),
@@ -470,20 +476,22 @@ public sealed class LandingPhase : Phase
         phase._sideBeforeTaxiRoute = (ExitSide?)dto.SideBeforeTaxiRouteValue;
         phase._runwayExitSideResolved = dto.RunwayExitSideResolved;
         phase._runwayExitSide = (ExitSide?)dto.RunwayExitSideValue;
-        if (dto.ActivePreferenceSide.HasValue || dto.ActivePreferenceTaxiway is not null)
+        if (dto.ActivePreferenceSide.HasValue || dto.ActivePreferenceTaxiway is not null || dto.ActivePreferenceHoldShortRunway is not null)
         {
             phase._activePreference = new ExitPreference
             {
                 Side = dto.ActivePreferenceSide.HasValue ? (ExitSide)dto.ActivePreferenceSide.Value : null,
                 Taxiway = dto.ActivePreferenceTaxiway,
+                HoldShortRunway = dto.ActivePreferenceHoldShortRunway,
             };
         }
-        if (dto.OriginalPreferenceSide.HasValue || dto.OriginalPreferenceTaxiway is not null)
+        if (dto.OriginalPreferenceSide.HasValue || dto.OriginalPreferenceTaxiway is not null || dto.OriginalPreferenceHoldShortRunway is not null)
         {
             phase._originalPreference = new ExitPreference
             {
                 Side = dto.OriginalPreferenceSide.HasValue ? (ExitSide)dto.OriginalPreferenceSide.Value : null,
                 Taxiway = dto.OriginalPreferenceTaxiway,
+                HoldShortRunway = dto.OriginalPreferenceHoldShortRunway,
             };
         }
         if (groundLayout is not null)
@@ -572,7 +580,8 @@ public sealed class LandingPhase : Phase
             phaseList.NoExitReachTestActive = false;
         }
 
-        _originalPreference = ctx.Aircraft.Phases?.RequestedExit;
+        // A preference that carries only an HS hold-short runway is no exit instruction.
+        _originalPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         _activePreference = _originalPreference;
         _exitResolutionEnabled = _originalPreference is not null;
 
@@ -583,7 +592,7 @@ public sealed class LandingPhase : Phase
             _inferredSide = ArrivalExitSide.Resolve(ctx.Aircraft, assignedRunway, ctx.GroundLayout, _plan.RunwayHeading);
             if ((_inferredSide is not null) && (_activePreference?.Taxiway is null))
             {
-                _activePreference = new ExitPreference { Side = _inferredSide.Value };
+                _activePreference = new ExitPreference { Side = _inferredSide.Value, HoldShortRunway = _activePreference?.HoldShortRunway };
             }
         }
 
@@ -1192,7 +1201,8 @@ public sealed class LandingPhase : Phase
     /// </summary>
     private void ApplyExitPreferenceChange(AircraftState aircraft)
     {
-        ExitPreference? currentPref = aircraft.Phases?.RequestedExit;
+        // A preference that carries only an HS hold-short runway is no exit instruction: the planned exit stands as resolved.
+        var currentPref = ExitPreference.AsExitInstruction(aircraft.Phases?.RequestedExit);
         if (currentPref != _originalPreference)
         {
             TakeNewExitInstruction(aircraft, currentPref);
@@ -1912,12 +1922,33 @@ public sealed class LandingPhase : Phase
         return (cappedSpeed, cappedRate);
     }
 
+    /// <summary>
+    /// The preference the hand-off commits for the runway exit: <paramref name="active"/>, carrying the hold-short runway an
+    /// <c>HS {runway}</c> set on <paramref name="standing"/> (<see cref="ExitPreference.HoldShortRunway"/>), so the exit still holds
+    /// there; a preference of the hold-short alone when no active one is left.
+    /// </summary>
+    private static ExitPreference? WithStandingHoldShort(ExitPreference? active, ExitPreference? standing)
+    {
+        if (standing?.HoldShortRunway is not { } held)
+        {
+            return active;
+        }
+
+        if (active is null)
+        {
+            return standing.NamesExit ? new ExitPreference { HoldShortRunway = held } : standing;
+        }
+
+        active.HoldShortRunway = held;
+        return active;
+    }
+
     private bool TickHandoff(PhaseContext ctx)
     {
         // Commit relaxed preference back to the aircraft so RunwayExitPhase sees it
         if (ctx.Aircraft.Phases is not null)
         {
-            ctx.Aircraft.Phases.RequestedExit = _activePreference;
+            ctx.Aircraft.Phases.RequestedExit = WithStandingHoldShort(_activePreference, ctx.Aircraft.Phases.RequestedExit);
 
             // Commit the resolved exit so RunwayExitPhase uses it directly
             // rather than re-searching from the handoff position. Re-searching
@@ -1970,7 +2001,7 @@ public sealed class LandingPhase : Phase
         // runs AFTER TickUnable in the state machine, so if we don't check here
         // we risk clobbering the user's command with `Phases.RequestedExit = null`
         // before TickRollout ever sees it.
-        ExitPreference? userPref = ctx.Aircraft.Phases?.RequestedExit;
+        var userPref = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         if (userPref != _originalPreference)
         {
             TakeNewExitInstruction(ctx.Aircraft, userPref);
@@ -2012,7 +2043,9 @@ public sealed class LandingPhase : Phase
     private void RelaxPreferenceToSide()
     {
         ExitSide? keepSide = _originalPreference?.Side;
-        _activePreference = keepSide is not null ? new ExitPreference { Side = keepSide } : null;
+        _activePreference = keepSide is not null
+            ? new ExitPreference { Side = keepSide, HoldShortRunway = _originalPreference?.HoldShortRunway }
+            : null;
         _exitResolutionEnabled = false;
     }
 
@@ -3463,6 +3496,9 @@ public sealed class LandingPhase : Phase
     /// </summary>
     internal void ResetExitCandidate() => _candidateExit = null;
 
+    /// <summary>The refusal, after touchdown, of a command this phase does not take.</summary>
+    internal const string GroundCommandRefusal = "aircraft is rolling out after touchdown; only EL/ER/EXIT, runway HS, CROSS, TAXI or DEL apply";
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
         if (CurrentState is State.StabilizedApproach or State.Flare)
@@ -3486,6 +3522,7 @@ public sealed class LandingPhase : Phase
             CanonicalCommandType.ExitLeft => CommandAcceptance.Allowed,
             CanonicalCommandType.ExitRight => CommandAcceptance.Allowed,
             CanonicalCommandType.ExitTaxiway => CommandAcceptance.Allowed,
+            CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.Taxi => CommandAcceptance.Allowed,
             CanonicalCommandType.TaxiAuto => CommandAcceptance.Allowed,
             CanonicalCommandType.ReRouteTaxi => CommandAcceptance.Allowed,
@@ -3493,7 +3530,7 @@ public sealed class LandingPhase : Phase
             CanonicalCommandType.GoAround => _canGoAround
                 ? CommandAcceptance.Allowed
                 : CommandAcceptance.Rejected("aircraft is below the go-around speed gate after touchdown; GA is no longer available"),
-            _ => CommandAcceptance.Rejected("aircraft is rolling out after touchdown; only EL/ER/EXIT, TAXI or DEL apply"),
+            _ => CommandAcceptance.Rejected(GroundCommandRefusal),
         };
     }
 }

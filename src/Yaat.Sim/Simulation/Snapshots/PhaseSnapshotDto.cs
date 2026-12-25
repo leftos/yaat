@@ -57,6 +57,12 @@ public sealed class PhaseListDto
     public int? RequestedExit { get; init; }
     public string? RequestedExitTaxiway { get; init; }
 
+    // The runway an HS given during the rollout or exit holds the exit short of (PhaseList.RequestedExit.HoldShortRunway). Not
+    // `required`: absent on older snapshots, where none is held short; and not written while null, so a snapshot with none —
+    // every snapshot 0 — serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RequestedExitHoldShortRunway { get; init; }
+
     // The runway a CROSS on the rollout or during the runway exit pre-clears (PhaseList.PreClearedCrossing). Not `required`: absent
     // on older snapshots, where none is stored; and not written while null, so a snapshot with none stored — every snapshot 0 —
     // serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).
@@ -2124,6 +2130,14 @@ public sealed class LandingPhaseDto : PhaseDto
     public string? ActivePreferenceTaxiway { get; init; }
     public int? OriginalPreferenceSide { get; init; }
     public string? OriginalPreferenceTaxiway { get; init; }
+
+    // The runway an HS given during the rollout holds the exit short of (ExitPreference.HoldShortRunway). Not `required` and
+    // not written while null, so a snapshot with none — every snapshot 0 — serializes as it did before the fields existed.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ActivePreferenceHoldShortRunway { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OriginalPreferenceHoldShortRunway { get; init; }
     public bool ExitResolutionEnabled { get; init; }
 
     // The crew has told the controller it is unable to make the exit the controller named, so it does not say it again

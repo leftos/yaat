@@ -210,10 +210,13 @@ public static partial class GroundCommandHandler
                 : PreClearOnRollout(aircraft, cross);
         }
 
-        RunwayIdentifier? ahead = exit.ParallelRunwayAhead();
-        if ((ahead is null) || !ahead.Value.Contains(target))
+        List<RunwayIdentifier> ahead = exit.RunwaysCrossableAhead(aircraft.Phases?.RequestedExit?.HoldShortRunway);
+        if (!ahead.Exists(runway => runway.Contains(target)))
         {
-            Log.CROSSRefusedInTheExitLeads(aircraft.Callsign, display, taxiway, ahead);
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.CROSSRefusedInTheExitLeads(aircraft.Callsign, display, taxiway, (ahead.Count == 0) ? "none" : string.Join(", ", ahead));
+            }
 
             return new CommandResult(false, $"CROSS {display}: exit {taxiway} does not lead to runway {display}");
         }
@@ -230,22 +233,22 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// <c>CROSS {runway}</c> on the rollout before an exit is chosen: stored (<see cref="PhaseList.PreClearedCrossing"/>) for the
     /// exit to apply, with the exit pick biased toward that runway's side as an EL/ER sets it, unless an exit instruction already
-    /// stands. Read back as the crossing alone; no taxiway is known yet. Null when the runway is no parallel of the landing runway
-    /// (the landing runway itself, a LAHSO runway), so the caller's refusal stands.
+    /// stands (<see cref="ExitPreference.NamesExit"/>); a hold-short alone is kept on the biased preference. With an exit instructed
+    /// that holds short of a runway (<see cref="ExitPreference.HoldShortRunway"/>), a CROSS of that runway is stored too, with no
+    /// bias, once it is on that exit's path. Read back as the crossing alone; no taxiway is known yet. Null when the runway is
+    /// neither (the landing runway itself, a LAHSO runway), so the caller's refusal stands.
     /// </summary>
     private static CommandResult? PreClearOnRollout(AircraftState aircraft, CrossRunwayCommand cross)
     {
         string target = cross.RunwayIds[0];
         PhaseList phases = aircraft.Phases!;
-        if (SideToward(phases.AssignedRunway?.Designator, target) is not { } side)
+        if (SideToward(phases.AssignedRunway?.Designator, target) is { } side)
+        {
+            BiasExitTowardCrossing(phases, side);
+        }
+        else if (!IsHeldRunwayOnExitPath(aircraft, target))
         {
             return null;
-        }
-
-        if (phases.RequestedExit is null)
-        {
-            phases.RequestedExit = new ExitPreference { Side = side };
-            phases.CrossExitPreference = phases.RequestedExit;
         }
 
         phases.PreClearedCrossing = target;
@@ -256,6 +259,36 @@ public static partial class GroundCommandHandler
                 ? new HandlerReadback(CanonicalCommandType.CrossRunway, new PilotSpeechText(terminal, spoken))
                 : null;
         return CommandDispatcher.Ok($"Cross {target}") with { PilotReadback = readback };
+    }
+
+    /// <summary>
+    /// Biases the exit pick toward <paramref name="side"/>, a rollout <c>CROSS</c>'s runway side, as an EL/ER sets it, unless a
+    /// standing preference names an exit; a standing hold-short (<see cref="ExitPreference.HoldShortRunway"/>) is carried onto it.
+    /// </summary>
+    private static void BiasExitTowardCrossing(PhaseList phases, ExitSide side)
+    {
+        if (phases.RequestedExit?.NamesExit == true)
+        {
+            return;
+        }
+
+        phases.RequestedExit = new ExitPreference { Side = side, HoldShortRunway = phases.RequestedExit?.HoldShortRunway };
+        phases.CrossExitPreference = phases.RequestedExit;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="target"/> is the runway an instructed exit holds short of (<see cref="ExitPreference.HoldShortRunway"/>
+    /// on a preference that names an exit) and that exit's path leads across it (<see cref="ExitPathCrossingOf"/>).
+    /// </summary>
+    private static bool IsHeldRunwayOnExitPath(AircraftState aircraft, string target)
+    {
+        if (aircraft.Phases?.RequestedExit is not { NamesExit: true, HoldShortRunway: { } held })
+        {
+            return false;
+        }
+
+        return (ExitPathCrossingOf(aircraft, new HoldShortTarget(held, null, IsSpot: false), null) is { } crossed)
+            && RunwayIdentifier.Parse(crossed).Contains(target);
     }
 
     /// <summary>
@@ -536,7 +569,7 @@ internal static partial class GroundCommandHandlerCrossRoutelessLog
     internal static partial void CrossingFromBarAlong(this ILogger logger, string callsign, RunwayIdentifier rwy, int bar, string twy, string path);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Rwy} refused in the exit: {Twy} leads to {Ahead}")]
-    internal static partial void CROSSRefusedInTheExitLeads(this ILogger logger, string callsign, string rwy, string twy, RunwayIdentifier? ahead);
+    internal static partial void CROSSRefusedInTheExitLeads(this ILogger logger, string callsign, string rwy, string twy, string ahead);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: CROSS {Rwy} stored in the exit onto {Twy}")]
     internal static partial void CROSSStoredInTheExitOnto(this ILogger logger, string callsign, string rwy, string twy);
