@@ -299,7 +299,7 @@ public sealed partial class SimulationEngine
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
+            SpeechContextFor = ac => DispatchSpeechContextFor(ac, d.IsScenarioScripted),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
         };
     }

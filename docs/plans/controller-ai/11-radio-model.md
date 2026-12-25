@@ -4,7 +4,9 @@
 [`12-milestone-v1-scope.md`](./12-milestone-v1-scope.md). Ships before CA2, because CA2 is what puts
 two AI positions on the air at once.
 **Owns:** requirements `RADIO-01` … `RADIO-10`.
-**Status:** designed, not built.
+**Status:** partly built. The `ExchangeState` fold and one `FrequencyState` per tuned position are in (`RADIO-02`, `04`, `06`, `08`), keyed by position callsign, with the student's side on an empty default key.
+
+A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. Party line, garble, client filtering, `MON` and the retune on an AI `CT` are not built.
 
 Every other controller-AI subsystem had a subdesign file before it was built. The radio model did
 not — it existed only as a shipped single-frequency implementation plus a steer paragraph in the
@@ -14,10 +16,9 @@ not — it existed only as a shipped single-frequency implementation plus a stee
 
 Two independent reasons, both concrete, neither hypothetical:
 
-1. **The shared gate leaks across positions.** `SimulationWorld.ActiveFrequency` is one object. Its
+1. **A single shared frequency leaks gates across positions.** With one `FrequencyState`, its
    awaiting-controller-response gate is global, so an AI Ground answer clears a gate held for a pilot
-   waiting on Local's completely separate frequency. This is already on record in the CA0/CA1 v1
-   limitations list — it is latent only because exactly one AI position can talk today.
+   waiting on Local's completely separate frequency.
 2. **`CT` from an AI position never releases an RV-SID heading hold.**
    `InitialClimbPhase.UpdateRvSidHeadingHold` needs a transfer signal, and the signal it has
    (`AircraftState.TunedPosition`, read through `IsTunedAwayFrom`) is student-scoped. An origin-neutral AI-issued `CT` never sets it, so
@@ -56,13 +57,12 @@ sealed class FrequencyState { /* existing per-channel queue/gate, internals unch
 
 sealed class SimulationWorld
 {
-    // replaces: public FrequencyState ActiveFrequency { get; } = new();
-    public IReadOnlyDictionary<string, FrequencyState> Frequencies => _frequencies; // key: PositionId
-    private readonly Dictionary<string, FrequencyState> _frequencies = new(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, FrequencyState> Frequencies => _frequencies; // key: position callsign
+    private readonly SortedDictionary<string, FrequencyState> _frequencies = new(StringComparer.OrdinalIgnoreCase);
 }
 ```
 
-Each `AiPositionConfig.PositionId` gets its own instance. `AircraftState.TunedPosition` selects which
+Each position callsign gets its own instance, and no tuned position reads the default key. `AircraftState.TunedPosition` selects which
 instance an aircraft's `PendingPilotTransmissions` drain into. Cost is one dictionary lookup per drain
 and one new persisted field; there is no downside once two AI-staffed positions exist, which CA2
 introduces by design.
@@ -73,7 +73,7 @@ introduces by design.
 AircraftState.TunedPosition (persisted)
         │  selects
         ▼
-World.Frequencies[positionId]  ←── PendingPilotTransmissions drained here (existing per-aircraft queue)
+World.Frequencies[callsign]    ←── PendingPilotTransmissions drained here (existing per-aircraft queue)
         │  TryDequeueReady(elapsedSeconds) — airtime + exchange-lock gates
         ▼
 Terminal (SAY line, tagged with frequency) + TTS (per-position speaker id, existing mechanism)
@@ -110,14 +110,14 @@ audio for the wrong reason, and would break the moment a position is staffed.
 | Item | Persisted? | Why |
 |---|---|---|
 | `AircraftState.TunedPosition` | **Yes** — `AircraftSnapshotDto.TunedPosition`, null by default; schema 48 replaced the `HasLeftStudentFrequency` bool with it | Control-flow state: it drives which position's `CT`/handoff releases the RV-SID heading hold and who the pilot's next proactive call addresses. A field that defaults cleanly, with old data correct under that default, needs no migration step per the project's snapshot rule — an old recording with no concept of multiple frequencies is correctly read as "everyone tuned to the one position that existed." `TunedPosition` generalizes the `HasLeftStudentFrequency` flag it replaced (a true flag migrates to `TrackOwner.Elsewhere`). |
-| `World.Frequencies` / `FrequencyState` contents (queue, gates, activity meter) | **Yes**, like today's `ActiveFrequency`: `StateSnapshotDto.Frequency` (`FrequencyState.ToSnapshot`) and `StateSnapshotDto.FrequencyTransmissions` | A rewind resumes the queued lines, awaited read-backs, next free second and load band. The per-aircraft `PendingPilotTransmissions` that drain into the queue stay transient. |
+| `World.Frequencies` / `FrequencyState` contents (queue, gates, activity meter) | **Yes**, `StateSnapshotDto.Frequencies`, one `FrequencySnapshotDto` per key (schema 65) | A rewind resumes the queued lines, awaited read-backs, next free second and load band. The per-aircraft `PendingPilotTransmissions` that drain into the queue stay transient. |
 
 The governing rule, which is the line the codebase already draws between `Ground.LayoutAirportId` (persisted identity) and `Ground.Layout` (re-resolved, `[JsonIgnore]`): **anything that changes what a human or the AI would decide next must be persisted; anything that only changes how quickly or in what order an already-decided thing is announced stays transient.**
 
 The frequency queue and its gates are the one exception the table records: they only order announcements, but they are persisted so a rewind resumes the queued lines and awaited read-backs exactly, which recordings need to replay byte for byte.
 
 Determinism hazards specific to this subsystem: `Frequencies` is a keyed collection, so any iteration
-over it that feeds a simulation decision must sort by an explicit key (position id) — never rely on
+over it that feeds a simulation decision must sort by an explicit key (the position callsign) — never rely on
 `Dictionary` enumeration order. Exchange timeouts must be sim-tick-counted, never wall-clock: soak runs
 at ~420× realtime, so a wall-clock timeout fires at the wrong simulated moment *and* breaks replay.
 
@@ -180,14 +180,14 @@ exactly one active exchange per aircraft at all times.
 ### Anti-pattern: a frequency that belongs to code instead of to a position id
 
 Threading a `FrequencyState` reference — or worse, a bespoke enum — through brain and phase code to
-mean "the frequency this call is on," derived ad hoc per call site. The existing single
-`ActiveFrequency` singleton already shows the failure mode: call sites accumulate implicit assumptions
+mean "the frequency this call is on," derived ad hoc per call site. A single
+global frequency shows the failure mode: call sites accumulate implicit assumptions
 about "the one frequency," and generalizing later means auditing every call site instead of changing
 one dictionary key. It also breaks replay safety — a frequency selected by code-path identity rather
 than by persisted aircraft state cannot be reconstructed consistently between a live run and its
 replay.
 
-Always resolve as `AircraftState.TunedPosition → World.Frequencies[positionId]`: one lookup, one
+Always resolve as `AircraftState.TunedPosition → SimulationWorld.FrequencyKeyFor → World.Frequencies[key]`: one lookup, one
 source of truth, matching how `Track.Owner` already resolves radar jurisdiction.
 
 ### MONITOR is a transfer, not a second frequency
@@ -265,7 +265,7 @@ Settled in design review; not negotiable at implementation time without revisiti
 2. **Then the `ExchangeState` fold, alone.** Collapse the awaited read-backs and
    the awaiting-controller-response gate into one lock while the frequency is *still global*. This is a
    behaviour-preserving refactor and must be validated against the existing recordings as such.
-3. **Then the per-position keying.** `World.Frequencies[positionId]` plus `AircraftState.TunedPosition`.
+3. **Then the per-position keying.** `World.Frequencies[key]` plus `AircraftState.TunedPosition`.
 
 Steps 2 and 3 are separate commits, never one. Both change how transmissions are ordered, so shipping
 them together leaves any replay divergence with two candidate causes and no cheap way to bisect. This
@@ -305,7 +305,7 @@ this change is the case it was written for.
 
 ## Source references
 
-- `src/Yaat.Sim/Pilot/FrequencyState.cs`, `SimulationWorld.cs` — the current single-frequency model
+- `src/Yaat.Sim/Pilot/FrequencyState.cs`, `SimulationWorld.cs` — the per-position frequency model
 - [`docs/solo-training-pilot-speech.md`](../../solo-training-pilot-speech.md) — the radio/airtime
   pipeline and its documented v1 limitations
 - [`docs/snapshots-and-replay.md`](../../snapshots-and-replay.md) — the snapshot/migration rules the

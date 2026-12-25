@@ -97,20 +97,48 @@ public sealed class FrequencyState
     /// </summary>
     public void AcknowledgeControllerResponse(string callsign)
     {
+        if (ReleaseResponseHeldBy(callsign))
+        {
+            Log.ControllerAcknowledgedReleasingAwaitingControllerResponse(callsign);
+        }
+    }
+
+    /// <summary>
+    /// Releases the awaiting-controller-response gate <paramref name="callsign"/> holds because its aircraft left this
+    /// frequency, by a transfer to another position or by leaving the world: the controller here will never answer it, so
+    /// holding other pilots for the timeout would only silence them.
+    /// </summary>
+    public void ReleaseControllerResponseFrom(string callsign)
+    {
+        if (ReleaseResponseHeldBy(callsign))
+        {
+            Log.AircraftLeftReleasingAwaitingControllerResponse(callsign);
+        }
+    }
+
+    /// <summary>Whether this frequency holds an awaited read-back for <paramref name="transmission"/> itself, matched by reference.</summary>
+    public bool AwaitsReadback(PilotTransmission transmission) =>
+        _exchanges.Exists(exchange =>
+            (exchange.Phase == ExchangePhase.AwaitingReadback) && ReferenceEquals(exchange.ReadbackTransmission, transmission)
+        );
+
+    /// <summary>Releases the response exchange when <paramref name="callsign"/> holds it, keeping its since-time.</summary>
+    private bool ReleaseResponseHeldBy(string callsign)
+    {
         int index = ResponseIndex();
         if (index < 0)
         {
-            return;
+            return false;
         }
 
         ExchangeState response = _exchanges[index];
         if (string.IsNullOrWhiteSpace(callsign) || !string.Equals(response.HeldByCallsign, callsign, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return false;
         }
 
-        Log.ControllerAcknowledgedReleasingAwaitingControllerResponse(callsign);
         _exchanges[index] = ExchangeState.Response(null, response.SinceSeconds, false);
+        return true;
     }
 
     public void Enqueue(PilotTransmission transmission) => _pending.Enqueue(transmission);
@@ -656,6 +684,9 @@ internal static partial class FrequencyStateLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Controller acknowledged {Callsign}; releasing awaiting-controller-response gate")]
     internal static partial void ControllerAcknowledgedReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Callsign} left the frequency; releasing awaiting-controller-response gate")]
+    internal static partial void AircraftLeftReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
 
     [LoggerMessage(
         Level = LogLevel.Information,

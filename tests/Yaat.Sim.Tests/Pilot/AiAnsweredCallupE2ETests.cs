@@ -204,7 +204,7 @@ public class AiAnsweredCallupE2ETests
         Assert.NotEmpty(ac.PendingPilotTransmissions);
         Assert.Contains(ac.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
         // The applied read-back arms the frequency's read-back gate: another pilot cannot cut in before it.
-        Assert.Equal("N152SP", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N152SP", engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         // Replay of the same AI command from its recorded connection id lands in the same state.
         (SimulationEngine? replayEngine, List<string> _) = LoadWithAiGround(solo: false, student: null);

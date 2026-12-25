@@ -300,12 +300,12 @@ public class RunwaySpawnCallE2ETests
         Assert.Equal(PilotPendingRequestKind.Release, run.Aircraft.PendingPilotRequest!.Kind);
         Assert.True(run.Aircraft.Ground.HeldForRelease);
         Assert.False(run.Aircraft.HasMadeInitialContact, "a release request is not the initial contact");
-        Assert.Equal("N513SJ", run.Engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal("N513SJ", run.Engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         CommandResult released = run.Engine.SendCommand("N513SJ", "REL N513SJ");
         Assert.True(released.Success, released.Message);
         Assert.False(run.Aircraft.PendingPilotRequest!.IsOpen);
-        Assert.Null(run.Engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Null(run.Engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         int saidBeforeTakeoff = run.Terminal.Count;
         Assert.True(TickUntil(run, () => !run.Aircraft.IsOnGround, 120) > 0, "never departed after the release");

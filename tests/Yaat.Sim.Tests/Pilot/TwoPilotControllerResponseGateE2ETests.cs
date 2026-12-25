@@ -87,7 +87,7 @@ public sealed class TwoPilotControllerResponseGateE2ETests
         for (int t = 1; t <= totalSeconds; t++)
         {
             engine.TickOneSecond();
-            string? current = engine.World.ActiveFrequency.AwaitingControllerResponseTo;
+            string? current = engine.World.DefaultFrequency.AwaitingControllerResponseTo;
             if (current != lastGate)
             {
                 gateTimeline.Add((engine.Scenario.ElapsedSeconds, current));

@@ -25,7 +25,7 @@ platforms the product ships on.
 Three capabilities in a forced sequence.
 
 **The radio model comes first** because it is a hard technical dependency, established two independent
-ways: the single shared `ActiveFrequency` lets one position's response clear a gate held for a pilot on
+ways: a single shared frequency lets one position's response clear a gate held for a pilot on
 another's frequency, and `InitialClimbPhase.UpdateRvSidHeadingHold` needs a transfer signal keyed on
 `TunedPosition` that an origin-neutral AI-issued `CT` never sets today. See
 [`11-radio-model.md`](./11-radio-model.md).

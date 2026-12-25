@@ -62,8 +62,8 @@ public sealed class SayAgainReplayTests(ITestOutputHelper output)
         Assert.True(engine.SendCommand(Name, "AGAIN").Success);
         // The read-back holds the frequency until t=11, so the repeat materialises behind it and waits, unaired.
         Assert.Empty(engine.World.DrainReadyPilotTransmissions(10, rngSeed: 1, studentPosition: engine.Scenario?.StudentPosition));
-        Assert.Equal(1, engine.World.ActiveFrequency.PendingCount);
-        Assert.True(engine.World.ActiveFrequency.HasPendingFrom(Name));
+        Assert.Equal(1, engine.World.DefaultFrequency.PendingCount);
+        Assert.True(engine.World.DefaultFrequency.HasPendingFrom(Name));
         Assert.True(aircraft.PendingRepeat);
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
@@ -215,7 +215,7 @@ public sealed class SayAgainReplayTests(ITestOutputHelper output)
         Tick(live, 10);
         Assert.True(live.SendCommand(Second, "SQ 4322").Success);
         Tick(live, 10);
-        Assert.Null(live.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Null(live.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         int snapshotSecond = (int)live.Scenario.ElapsedSeconds;
         string snapshotJson = JsonSerializer.Serialize(live.CaptureSnapshot(), RecordingJsonOptions.Default);

@@ -54,7 +54,26 @@ public sealed class SimulationWorld
 
     public WeatherProfile? Weather { get; set; }
     public AirportGroundLayout? GroundLayout { get; set; }
-    public FrequencyState ActiveFrequency { get; } = new();
+
+    /// <summary>
+    /// The frequency key of the student's side and of a room's single frequency: an aircraft with no
+    /// <see cref="AircraftState.TunedPosition"/> drains onto it (<see cref="FrequencyKeyFor"/>).
+    /// </summary>
+    public const string DefaultFrequencyKey = "";
+
+    private readonly SortedDictionary<string, FrequencyState> _frequencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [DefaultFrequencyKey] = new FrequencyState(),
+    };
+
+    /// <summary>
+    /// One <see cref="FrequencyState"/> per position, keyed by <see cref="FrequencyKeyFor"/> and enumerated in key order, so
+    /// every pass over the frequencies that feeds the sim runs in the same order on every host and replay.
+    /// </summary>
+    public IReadOnlyDictionary<string, FrequencyState> Frequencies => _frequencies;
+
+    /// <summary>The frequency of <see cref="DefaultFrequencyKey"/>: the student's side, and the one frequency of a solo or RPO room.</summary>
+    public FrequencyState DefaultFrequency => _frequencies[DefaultFrequencyKey];
 
     /// <summary>
     /// Student TCP. Handoff accepts to this position do not trigger ONHO conditions.
@@ -138,9 +157,8 @@ public sealed class SimulationWorld
             if (removed > 0)
             {
                 Log.AddAircraftReplacedPreExistingEntryEntries(aircraft.Callsign, removed);
-                // The replaced entry's awaited read-backs can never arrive either; drop them instead of holding the
-                // frequency for them.
-                ActiveFrequency.ForgetAircraft(aircraft.Callsign);
+                // The replaced entry's exchanges can never complete either; release them instead of holding a frequency.
+                ReleaseDepartedAircraft(aircraft.Callsign);
             }
 
             // Same-callsign respawn after a removal: drop any stale completed record so the
@@ -193,8 +211,8 @@ public sealed class SimulationWorld
                 }
 
                 _aircraft.RemoveAt(i);
-                // Its awaited read-backs can never arrive now; drop them instead of holding the frequency for them.
-                ActiveFrequency.ForgetAircraft(ac.Callsign);
+                // Its exchanges can never complete now; release them instead of holding a frequency for them.
+                ReleaseDepartedAircraft(ac.Callsign);
             }
         }
     }
@@ -510,32 +528,134 @@ public sealed class SimulationWorld
     }
 
     /// <summary>
-    /// Arms the read-back gate for the exact transmissions <paramref name="readbacks"/> the sim just queued as a
-    /// controller instruction's read-back, in order. Each is matched by reference, so a pilot's own earlier read-back
-    /// (even to the same callsign) neither satisfies nor clears the gate armed for the instruction's read-back.
+    /// Arms the read-back gate on the frequency of <paramref name="frequencyKey"/> — the one the instruction was spoken on,
+    /// which the read-back is spoken on too, even when the instruction retuned the pilot — for the exact transmissions
+    /// <paramref name="readbacks"/> the sim just queued as a controller instruction's read-back, in order. Each is matched
+    /// by reference, so a pilot's own earlier read-back (even to the same callsign) neither satisfies nor clears the gate
+    /// armed for the instruction's read-back.
     /// </summary>
-    public void ExpectPilotReadback(IEnumerable<PilotTransmission> readbacks, double elapsedSeconds) =>
-        ActiveFrequency.ExpectReadback(readbacks, elapsedSeconds);
+    public void ExpectPilotReadback(string frequencyKey, IEnumerable<PilotTransmission> readbacks, double elapsedSeconds) =>
+        Frequency(frequencyKey).ExpectReadback(readbacks, elapsedSeconds);
 
     /// <summary>
     /// Clears the awaiting-controller-response gate when the controller dispatches a
     /// command to <paramref name="callsign"/> in solo-training mode. If the command also
     /// produces a readback the readback gate independently takes over for ordering;
     /// either way other pilots' proactive transmissions are no longer held by the
-    /// controller-response gate for this callsign.
+    /// controller-response gate for this callsign, on whichever frequency holds it.
     /// </summary>
-    public void AcknowledgeControllerResponse(string callsign) => ActiveFrequency.AcknowledgeControllerResponse(callsign);
+    public void AcknowledgeControllerResponse(string callsign)
+    {
+        foreach (FrequencyState frequency in _frequencies.Values)
+        {
+            frequency.AcknowledgeControllerResponse(callsign);
+        }
+    }
 
     /// <summary>
-    /// Records one controller transmission on the active frequency, <paramref name="durationSeconds"/> long and ending at
+    /// Records one controller transmission on the frequency of <paramref name="frequencyKey"/>, <paramref name="durationSeconds"/> long and ending at
     /// <paramref name="elapsedSeconds"/>, the second it was dispatched: one per successful command dispatch, however many
     /// commands it chained.
     /// </summary>
-    public void RecordControllerTransmission(double elapsedSeconds, double durationSeconds) =>
-        ActiveFrequency.ActivityMeter.Record(elapsedSeconds - durationSeconds, durationSeconds);
+    public void RecordControllerTransmission(string frequencyKey, double elapsedSeconds, double durationSeconds) =>
+        Frequency(frequencyKey).ActivityMeter.Record(elapsedSeconds - durationSeconds, durationSeconds);
 
     /// <summary>
-    /// Drains every aircraft's pending pilot transmissions into the frequency queue, then dequeues whatever may speak at
+    /// The frequency key of a pilot tuned to <paramref name="tunedPosition"/>: the position's callsign, its own key for
+    /// <see cref="TrackOwner.Elsewhere"/>, and <see cref="DefaultFrequencyKey"/> for none (the student's side).
+    /// </summary>
+    public static string FrequencyKeyFor(TrackOwner? tunedPosition) =>
+        (tunedPosition?.Callsign is { Length: > 0 } callsign) ? callsign : DefaultFrequencyKey;
+
+    /// <summary>The frequency of <paramref name="key"/>, created quiet the first time a key is used.</summary>
+    public FrequencyState Frequency(string key)
+    {
+        if (!_frequencies.TryGetValue(key, out FrequencyState? frequency))
+        {
+            frequency = new FrequencyState();
+            _frequencies[key] = frequency;
+        }
+
+        return frequency;
+    }
+
+    /// <summary>The frequency <paramref name="aircraft"/> is tuned to (<see cref="FrequencyKeyFor"/>).</summary>
+    public FrequencyState FrequencyFor(AircraftState aircraft) => Frequency(FrequencyKeyFor(aircraft.TunedPosition));
+
+    /// <summary>Empties every frequency: the default one is cleared in place, every other key is dropped.</summary>
+    public void ClearFrequencies()
+    {
+        foreach (string key in _frequencies.Keys.Where(k => k != DefaultFrequencyKey).ToList())
+        {
+            _frequencies.Remove(key);
+        }
+
+        DefaultFrequency.Clear();
+    }
+
+    /// <summary>
+    /// The one path that releases an aircraft that left the world from every frequency: its awaited read-backs are dropped
+    /// and the controller-response gate it holds is released, since neither can ever complete.
+    /// </summary>
+    private void ReleaseDepartedAircraft(string callsign)
+    {
+        foreach (FrequencyState frequency in _frequencies.Values)
+        {
+            frequency.ForgetAircraft(callsign);
+            frequency.ReleaseControllerResponseFrom(callsign);
+        }
+    }
+
+    /// <summary>
+    /// Releases the controller-response gate each frequency holds for an aircraft now tuned to another key: a transfer
+    /// moved it, so the controller here will not answer it. A read-back it owes on the old frequency stays awaited there,
+    /// queued, since the pilot reads back the instruction on the frequency it was given on. Runs in key order.
+    /// </summary>
+    private void ReleaseRetunedAircraft()
+    {
+        foreach (KeyValuePair<string, FrequencyState> entry in _frequencies)
+        {
+            if (
+                (entry.Value.AwaitingControllerResponseTo is { } holder)
+                && (FindAircraft(holder) is { } aircraft)
+                && !string.Equals(FrequencyKeyFor(aircraft.TunedPosition), entry.Key, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                entry.Value.ReleaseControllerResponseFrom(holder);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Moves every aircraft's pending pilot transmissions onto a frequency: an awaited read-back onto the frequency that
+    /// awaits it, every other line onto the frequency the aircraft is tuned to.
+    /// </summary>
+    private void EnqueuePendingPilotTransmissions()
+    {
+        foreach (AircraftState ac in _aircraft)
+        {
+            if (ac.PendingPilotTransmissions.Count == 0)
+            {
+                continue;
+            }
+
+            FrequencyState tuned = FrequencyFor(ac);
+            foreach (PilotTransmission transmission in ac.PendingPilotTransmissions)
+            {
+                (FrequencyAwaiting(transmission) ?? tuned).Enqueue(transmission);
+            }
+
+            ac.PendingPilotTransmissions.Clear();
+        }
+    }
+
+    /// <summary>The first frequency, in key order, that awaits <paramref name="transmission"/> as a read-back, or null.</summary>
+    private FrequencyState? FrequencyAwaiting(PilotTransmission transmission) =>
+        _frequencies.Values.FirstOrDefault(frequency => frequency.AwaitsReadback(transmission));
+
+    /// <summary>
+    /// Drains every aircraft's pending pilot transmissions into the frequency queues, releases the gates of aircraft a
+    /// transfer moved, then dequeues, frequency by frequency in key order, whatever may speak at
     /// <paramref name="elapsedSeconds"/>. <paramref name="rngSeed"/> is the scenario seed the frequency feeds a held
     /// check-in's butt-in draw, so a replay keys the same pilot at the same second. <paramref name="studentPosition"/> is
     /// the student's position, against which a pilot's tuned position says whether a pending say again is dropped.
@@ -545,25 +665,17 @@ public sealed class SimulationWorld
         var result = new List<PilotTransmission>();
         lock (_lock)
         {
-            foreach (AircraftState ac in _aircraft)
-            {
-                if (ac.PendingPilotTransmissions.Count > 0)
-                {
-                    foreach (PilotTransmission transmission in ac.PendingPilotTransmissions)
-                    {
-                        ActiveFrequency.Enqueue(transmission);
-                    }
-
-                    ac.PendingPilotTransmissions.Clear();
-                }
-            }
-
+            EnqueuePendingPilotTransmissions();
+            ReleaseRetunedAircraft();
             MaterializePendingRepeats(studentPosition);
 
-            while (ActiveFrequency.TryDequeueReady(elapsedSeconds, rngSeed) is { } transmission)
+            foreach (FrequencyState frequency in _frequencies.Values)
             {
-                RecordLastPilotTransmission(transmission, elapsedSeconds);
-                result.Add(transmission);
+                while (frequency.TryDequeueReady(elapsedSeconds, rngSeed) is { } transmission)
+                {
+                    RecordLastPilotTransmission(transmission, elapsedSeconds);
+                    result.Add(transmission);
+                }
             }
         }
 
@@ -587,19 +699,23 @@ public sealed class SimulationWorld
 
             if (ac.IsTunedAwayFrom(studentPosition))
             {
-                // A copy already waiting for airtime goes with the request.
-                ActiveFrequency.RemoveRepeatsFrom(ac.Callsign);
+                // A copy already waiting for airtime, on whichever frequency, goes with the request.
+                foreach (FrequencyState frequency in _frequencies.Values)
+                {
+                    frequency.RemoveRepeatsFrom(ac.Callsign);
+                }
+
                 ac.PendingRepeat = false;
                 ac.PendingRepeatCallsignOnly = false;
                 continue;
             }
 
-            if (ActiveFrequency.HasPendingFrom(ac.Callsign))
+            if (_frequencies.Values.Any(frequency => frequency.HasPendingFrom(ac.Callsign)))
             {
                 continue;
             }
 
-            ActiveFrequency.Enqueue(PilotRepeat.BuildPendingRepeat(ac));
+            FrequencyFor(ac).Enqueue(PilotRepeat.BuildPendingRepeat(ac));
         }
     }
 
@@ -644,7 +760,7 @@ public sealed class SimulationWorld
                 ac.PendingRepeatCallsignOnly = false;
             }
 
-            ActiveFrequency.Clear();
+            ClearFrequencies();
         }
     }
 

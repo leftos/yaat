@@ -205,7 +205,7 @@ public class ActionRouterTests
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         Assert.Contains(ac.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
-        Assert.Equal("UAL123", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("UAL123", engine.World.DefaultFrequency.AwaitingReadbackFrom);
         Assert.Empty(engine.Scenario.ActionLog);
     }
 
@@ -218,7 +218,7 @@ public class ActionRouterTests
         engine.Actions.Apply(Recorded("UAL123", "FH 270"));
 
         Assert.Empty(ac.PendingPilotTransmissions);
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Fact]

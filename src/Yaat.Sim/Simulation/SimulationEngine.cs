@@ -265,13 +265,13 @@ public sealed partial class SimulationEngine
             (Scenario is not { SoloTrainingMode: true } scenario)
             || !entry.Kind.StartsWith("Say", StringComparison.Ordinal)
             || string.IsNullOrWhiteSpace(entry.Callsign)
-            || (World.FindAircraft(entry.Callsign) is null)
+            || (World.FindAircraft(entry.Callsign) is not { } aircraft)
         )
         {
             return;
         }
 
-        World.ActiveFrequency.ActivityMeter.Record(scenario.ElapsedSeconds, FrequencyState.EstimateAirtimeSeconds(entry.Message));
+        World.FrequencyFor(aircraft).ActivityMeter.Record(scenario.ElapsedSeconds, FrequencyState.EstimateAirtimeSeconds(entry.Message));
     }
 
     // --- Snapshots ---

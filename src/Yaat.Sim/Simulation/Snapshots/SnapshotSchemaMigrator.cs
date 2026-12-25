@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 64;
+    public const int CurrentSchemaVersion = 65;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -312,7 +312,8 @@ public static class SnapshotSchemaMigrator
         // V38→V39: StateSnapshotDto.FrequencyTransmissionTimes (the second each transmission started, the meter then
         //   counting transmissions) replaced by FrequencyTransmissions (start and duration, the meter now judging dead air).
         //   Each stored time becomes a LegacyTransmissionSeconds transmission from that second; a snapshot without times
-        //   restores an empty meter. The legacy field is nulled so a rewritten snapshot drops it.
+        //   restores an empty meter. The legacy field is nulled so a rewritten snapshot drops it. (V65 moves the result under
+        //   the default frequency key, below.)
         if (snapshot.SchemaVersion < 39)
         {
             MigrateLegacyFrequencyTransmissionTimes(snapshot);
@@ -655,6 +656,14 @@ public static class SnapshotSchemaMigrator
         // V64 (no bump): CommandBlockDto.FacilityHint and DeferredDispatchDto.FacilityHint added;
         // an older snapshot reads null, which falls back to the student position's facility as before.
 
+        // V64→V65: StateSnapshotDto.Frequency and FrequencyTransmissions (the one frequency's queue, gates and meter) replaced
+        //   by Frequencies, one FrequencySnapshotDto per position key. The old single frequency was the default key's
+        //   (SimulationWorld.DefaultFrequencyKey), so both legacy members move under it unchanged and are nulled.
+        if (snapshot.SchemaVersion < 65)
+        {
+            MigrateLegacySingleFrequency(snapshot);
+        }
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 
@@ -731,13 +740,33 @@ public static class SnapshotSchemaMigrator
     {
         if (snapshot.LegacyFrequencyTransmissionTimes is { Count: > 0 } times)
         {
-            snapshot.FrequencyTransmissions =
+            snapshot.LegacyFrequencyTransmissions =
             [
                 .. times.Select(start => new FrequencyTransmissionDto { Start = start, Duration = LegacyTransmissionSeconds }),
             ];
         }
 
         snapshot.LegacyFrequencyTransmissionTimes = null;
+    }
+
+    /// <summary>Moves a pre-V65 snapshot's single frequency under the default frequency key.</summary>
+    private static void MigrateLegacySingleFrequency(StateSnapshotDto snapshot)
+    {
+        if ((snapshot.LegacyFrequency is not null) || (snapshot.LegacyFrequencyTransmissions is not null))
+        {
+            snapshot.Frequencies =
+            [
+                new FrequencySnapshotDto
+                {
+                    Key = SimulationWorld.DefaultFrequencyKey,
+                    Transmissions = snapshot.LegacyFrequencyTransmissions,
+                    State = snapshot.LegacyFrequency,
+                },
+            ];
+        }
+
+        snapshot.LegacyFrequency = null;
+        snapshot.LegacyFrequencyTransmissions = null;
     }
 
     /// <summary>Gives each fix a pre-V37 aircraft carries with a crossing stamp and a speed restriction that stamp as its speed stamp.</summary>

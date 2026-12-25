@@ -850,6 +850,9 @@ A row of `ReadbackAgreementTests` that dispatches one transmission and requires 
 **Exchange**:
 An awaited read-back or controller response held on a frequency, one `ExchangeState` in `FrequencyState`'s list.
 
+**Frequency key**:
+Which position's `FrequencyState` a pilot speaks on: the callsign of its tuned position, or the empty default key for the student's side (`SimulationWorld.FrequencyKeyFor`).
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 
@@ -860,7 +863,7 @@ A readback clause a command handler builds itself and returns on `CommandResult.
 A clause spoken as its canonical text in every load band because it has no shorter form that keeps its meaning (a military route clearance, the Class B clearance, LAHSO, a cross-fix restriction with a speed, a circling approach clearance, CVA, airborne FOLLOW, PTAC); only the callsign position or an acknowledgement word may change.
 
 **Load band**:
-How busy the solo frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
+How busy a frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
 
 **Lowest position worked**:
 The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the session flyout's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
@@ -872,7 +875,7 @@ Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, Nu
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
 
 **Readback gate**:
-The hold on the solo frequency between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
+The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
 
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.

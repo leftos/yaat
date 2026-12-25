@@ -83,13 +83,13 @@ public class DeliveryClearanceRequestE2ETests
         run.Engine.InitializeFromArtcc();
         Tick(run.Engine, 30);
         Assert.True(run.Aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Clearance }, "no open clearance request");
-        Assert.Equal("N152SP", run.Engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal("N152SP", run.Engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         SendPdc(run);
 
         Assert.Equal(PilotPendingRequestResponseState.Satisfied, run.Aircraft.PendingPilotRequest!.ResponseState);
         Assert.NotNull(run.Aircraft.Ground.ClearanceObtainedAtSeconds);
-        Assert.Null(run.Engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Null(run.Engine.World.DefaultFrequency.AwaitingControllerResponseTo);
         Tick(run.Engine, (int)PilotRequestTracker.NormalFollowUpDelaySeconds + 30);
         Assert.Single(PilotLines(run), e => e.Message.Contains("IFR to", StringComparison.Ordinal));
     }

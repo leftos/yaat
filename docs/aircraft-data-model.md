@@ -175,7 +175,7 @@ the SignalR `AircraftUpdated` / `AircraftSpawned` deserialization.
 - **`GetSnapshot` (`SimulationWorld.cs`)** returns a shallow `List` copy — a new list whose elements are the **live mutable** `AircraftState` instances. It is the read-only view every broadcast/projection iterates.
 - **Drain surface** — `DrainAllWarnings`, `DrainAllNotifications`, `DrainAllPilotSpeech` (returns `(Callsign, PilotSpeechText)`), `DrainAllPilotReadbacks`, `DrainReadyPilotTransmissions`, `DrainAllApproachScores` (`SimulationWorld.cs`) each empty the corresponding per-aircraft transient list under the lock.
 
-  The frequency airtime serialization (`ActiveFrequency.Enqueue` / `TryDequeueReady`, plus `ExpectPilotReadback` / `AcknowledgeControllerResponse`) lives here too — see [solo-training-pilot-speech.md](solo-training-pilot-speech.md).
+  The frequency airtime serialization (one `FrequencyState` per position in `Frequencies`, drained by `DrainReadyPilotTransmissions`, plus `ExpectPilotReadback` / `AcknowledgeControllerResponse`) lives here too — see [solo-training-pilot-speech.md](solo-training-pilot-speech.md).
 
 ## Adding a field to an aircraft — checklist
 

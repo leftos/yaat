@@ -8,7 +8,8 @@ using Yaat.Sim.Tests.ControllerAi;
 namespace Yaat.Sim.Tests.Commands;
 
 /// <summary>
-/// <see cref="AircraftState.TunedPosition"/>: the position the pilot is tuned to. A CT tunes it to the target, an FCA to
+/// <see cref="AircraftState.TunedPosition"/>: the position the pilot is tuned to. A CT tunes it to the target (a CT to the
+/// student's own position leaves it on the student's side, null), an FCA to
 /// <see cref="TrackOwner.Elsewhere"/>; no other instruction, human or AI-controller, tunes it. A handoff the student accepts
 /// from another position in solo training tunes it back to the student (null). "Left the student's frequency" is a tuned
 /// position that is not the student's (<see cref="AircraftState.IsTunedAwayFrom"/>).
@@ -389,7 +390,7 @@ public class TunedPositionTests
 
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "CT").Success);
 
-        Assert.Equal(student, aircraft.TunedPosition);
+        Assert.Null(aircraft.TunedPosition);
         Assert.False(aircraft.IsTunedAwayFrom(student));
     }
 }

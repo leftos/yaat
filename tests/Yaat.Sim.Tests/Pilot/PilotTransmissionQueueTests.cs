@@ -84,7 +84,7 @@ public sealed class PilotTransmissionQueueTests
             "[N100AA] descend and maintain five thousand, november one zero zero alpha alpha.",
             PilotTransmissionKind.Readback
         );
-        world.ExpectPilotReadback([.. readback.PendingPilotTransmissions], elapsedSeconds: 10);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [.. readback.PendingPilotTransmissions], elapsedSeconds: 10);
 
         List<PilotTransmission> drained = world.DrainReadyPilotTransmissions(elapsedSeconds: 10, rngSeed: 1, studentPosition: null);
 
@@ -104,7 +104,7 @@ public sealed class PilotTransmissionQueueTests
         // Controller spoke to N100AA at t=10 but the readback never lands (e.g. aircraft
         // deleted between dispatch and drain). Without a timeout the gate would silence
         // every other pilot forever.
-        world.ExpectPilotReadback([NewTransmission("N100AA")], elapsedSeconds: 10);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [NewTransmission("N100AA")], elapsedSeconds: 10);
 
         List<PilotTransmission> blocked = world.DrainReadyPilotTransmissions(elapsedSeconds: 12, rngSeed: 1, studentPosition: null);
         Assert.Empty(blocked);
@@ -395,7 +395,7 @@ public sealed class PilotTransmissionQueueTests
     private static void OccupyFrequency(SimulationEngine engine, double seconds)
     {
         double now = engine.Scenario!.ElapsedSeconds;
-        engine.World.ActiveFrequency.ActivityMeter.Record(now - seconds, seconds);
+        engine.World.DefaultFrequency.ActivityMeter.Record(now - seconds, seconds);
     }
 
     [Fact]
@@ -446,8 +446,8 @@ public sealed class PilotTransmissionQueueTests
         Assert.DoesNotContain(expected, quiet);
         engine.Scenario!.ElapsedSeconds = second;
         // 17.5 s at the start of the window: 70.8% dead air, Quiet before the controller speaks.
-        engine.World.ActiveFrequency.ActivityMeter.Record(second - 60, 17.5);
-        Assert.Equal(FrequencyLoadBand.Quiet, engine.World.ActiveFrequency.PeekLoadBand(second));
+        engine.World.DefaultFrequency.ActivityMeter.Record(second - 60, 17.5);
+        Assert.Equal(FrequencyLoadBand.Quiet, engine.World.DefaultFrequency.PeekLoadBand(second));
 
         CommandResult result = engine.SendCommand("N0004A", "FH 270");
 
@@ -456,7 +456,7 @@ public sealed class PilotTransmissionQueueTests
         // not a Quiet one.
         PilotTransmission transmission = Assert.Single(aircraft.PendingPilotTransmissions);
         Assert.StartsWith(expected + ", ", transmission.SpeechText);
-        Assert.Equal(FrequencyLoadBand.Normal, engine.World.ActiveFrequency.PeekLoadBand(second));
+        Assert.Equal(FrequencyLoadBand.Normal, engine.World.DefaultFrequency.PeekLoadBand(second));
     }
 
     [Fact]
@@ -683,7 +683,7 @@ public sealed class PilotTransmissionQueueTests
         // canonical read-back of what it said.
         double duration = Assert.Single(aircraft.PendingPilotTransmissions).CanonicalAirtimeSeconds;
         Assert.True(duration > 1.0, $"duration {duration} is the minimum, not the instruction's length");
-        Assert.Equal([new FrequencyTransmission(30 - duration, duration)], engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Equal([new FrequencyTransmission(30 - duration, duration)], engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -706,7 +706,7 @@ public sealed class PilotTransmissionQueueTests
             engine.World.DrainReadyPilotTransmissions(elapsedSeconds: 40, rngSeed: 1, studentPosition: engine.Scenario?.StudentPosition)
         );
 
-        Assert.Equal(new FrequencyTransmission(40, queued.CanonicalAirtimeSeconds), engine.World.ActiveFrequency.ActivityMeter.Transmissions[^1]);
+        Assert.Equal(new FrequencyTransmission(40, queued.CanonicalAirtimeSeconds), engine.World.DefaultFrequency.ActivityMeter.Transmissions[^1]);
         Assert.Equal(PilotTransmissionKind.Readback, spoken.Kind);
     }
 
@@ -738,7 +738,7 @@ public sealed class PilotTransmissionQueueTests
                 new FrequencyTransmission(30 - controller, controller),
                 new FrequencyTransmission(30, FrequencyState.EstimateAirtimeSeconds(answer.Message)),
             ],
-            engine.World.ActiveFrequency.ActivityMeter.Transmissions.OrderBy(t => t.Start)
+            engine.World.DefaultFrequency.ActivityMeter.Transmissions.OrderBy(t => t.Start)
         );
     }
 
@@ -756,7 +756,7 @@ public sealed class PilotTransmissionQueueTests
         Assert.True(engine.SendCommand("N123AB", "STBY").Success);
 
         Assert.Empty(aircraft.PendingPilotTransmissions);
-        Assert.Equal([new FrequencyTransmission(29, 1.0)], engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Equal([new FrequencyTransmission(29, 1.0)], engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -781,7 +781,7 @@ public sealed class PilotTransmissionQueueTests
 
         TerminalEntry entry = Assert.Single(engine.DrainTerminalEntries(), e => e.Kind == "Say");
         Assert.Equal("TIMER", entry.Callsign);
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -808,7 +808,7 @@ public sealed class PilotTransmissionQueueTests
 
         TerminalEntry entry = Assert.Single(engine.DrainTerminalEntries(), e => e.Kind == "Say");
         Assert.Equal("N123AB", entry.Callsign);
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -835,7 +835,7 @@ public sealed class PilotTransmissionQueueTests
 
         // The bare host echoes the dequeued read-back as a SAY line; the meter holds it once, from the dequeue.
         Assert.StartsWith("Say", Assert.Single(echoes).Kind, StringComparison.Ordinal);
-        Assert.Equal([new FrequencyTransmission(31, readback.CanonicalAirtimeSeconds)], engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Equal([new FrequencyTransmission(31, readback.CanonicalAirtimeSeconds)], engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -849,7 +849,7 @@ public sealed class PilotTransmissionQueueTests
 
         Assert.True(engine.SendCommand("N123AB", "SHDG").Success);
 
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -866,7 +866,7 @@ public sealed class PilotTransmissionQueueTests
 
         Assert.True(result.Success, result.Message);
         // One transmission however many commands it chains.
-        FrequencyTransmission controller = Assert.Single(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        FrequencyTransmission controller = Assert.Single(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
         Assert.Equal(30, controller.End);
     }
 
@@ -883,7 +883,7 @@ public sealed class PilotTransmissionQueueTests
         CommandResult result = engine.SendCommand("N123AB", "DM 5000");
 
         Assert.True(result.Success, result.Message);
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -900,7 +900,7 @@ public sealed class PilotTransmissionQueueTests
         CommandResult result = engine.SendCommand("N123AB", "CVA 28R");
 
         Assert.False(result.Success);
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]

@@ -21,8 +21,7 @@ Nothing in the codebase answers "which position is responsible for this aircraft
 
 - **Radar roles (Approach/Center):** trivially `Track.Owner` — the real machinery scopes for free;
   radar brains act only on tracks their identity owns.
-- **Tower-cab roles** (no per-aircraft tuned-frequency field exists — `FrequencyState` is only a
-  busy-meter): deterministic inference from phase family + location + `RunwayOccupancy.ClassifyBest`:
+- **Tower-cab roles** (`AircraftState.TunedPosition` records only a transfer to a position, so an untuned ground aircraft carries no role): deterministic inference from phase family + location + `RunwayOccupancy.ClassifyBest`:
   - **Ground** owns: `AtParking` with an open taxi request, pushback phases, taxiing phases,
     holding-short **not** at the departure runway, **aircraft crossing a runway under a
     Local-approved crossing** (§3-1-3.a/c — the crosser stays on Ground's frequency; Local

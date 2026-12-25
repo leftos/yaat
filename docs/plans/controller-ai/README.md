@@ -178,8 +178,8 @@ Future (noted, not planned): a nightly xUnit `[Trait("Category","Soak")]` wrappe
   to an AI tower working the cab alone; an aircraft inside the tower's arrival side never makes an airborne check-in
   with a student radar position (`TowerCabPhases.IsArrivalSide`). With the AI on in an instructor room, human
   commands get pilot read-backs and pilot calls reach the terminal/TTS (AIM 4-4-7) — intended: an AI-staffed room is
-  a solo-style room. v1 limitations (MAIN.md follow-ups): one shared frequency/airtime model (an AI Ground's answer
-  clears the awaiting-response gate held for a pilot waiting on tower); first-by-id between two same-type AI positions
+  a solo-style room. v1 limitations (MAIN.md follow-ups): pilots with no tuned position share one frequency whichever
+  position answers them; first-by-id between two same-type AI positions
   at one airport; the AI Ground's own §2-1-17.a duty to transfer the pilot to tower (`CT`/"monitor tower") is CA2
   brain work and a soak anomaly; `AiPositionResolver` must never hand a taxi request a Clearance Delivery radio name
   (AIM TBL 4-2-1 — `_DEL` stays out of Ground by default) nor a departure check-in an "…Approach" name for a `DEP`
@@ -188,9 +188,8 @@ Future (noted, not planned): a nightly xUnit `[Trait("Category","Soak")]` wrappe
   randomly assigned unique speaker id via `BroadcastPilotTransmission`'s speaker-id mechanism; the instruction text
   comes from the phraseology rules.
 - **Per-frequency radio model before CA2 (user steer 2026-09-01).** Several AI positions run concurrently by design
-  (brains tick Ground → Local → Approach → Center; plan 02's coordination bus is off-frequency), but the radio is one
-  shared `SimulationWorld.ActiveFrequency`, so every pilot and controller transmission competes for the same airtime
-  and the readback gate is global. Before two AI positions talk to pilots at once (CA2), land a milestone that gives
+  (brains tick Ground → Local → Approach → Center; plan 02's coordination bus is off-frequency), and each tuned position has its own
+  `FrequencyState` (`SimulationWorld.Frequencies`, [11-radio-model.md](11-radio-model.md) for what is still unbuilt). Before two AI positions talk to pilots at once (CA2), land a milestone that gives
   each aircraft a `TunedPosition` (set at spawn by the responsible position, by `CT`, by the AIM 4-3-14.a self-switch
   to tower at the hold-short, by handoff + `CT`; snapshotted), keys `FrequencyState` per position (replacing the student-scoped
   `IsTunedAwayFrom` test), and tags pilot and AI-controller transmissions with their frequency so the client
