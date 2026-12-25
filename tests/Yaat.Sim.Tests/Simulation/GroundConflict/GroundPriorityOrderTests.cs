@@ -144,8 +144,8 @@ public class GroundPriorityOrderTests
                     (crosser.Ground.SpeedLimit is null) || (crosser.Ground.SpeedLimit > 0.0),
                     $"t={second}: the crosser was stopped before it passed the junction (limit {FormatLimit(crosser)})"
                 );
-                Assert.True(
-                    !string.Equals(crosser.Ground.AutoYieldTarget, taxier.Callsign, StringComparison.OrdinalIgnoreCase),
+                Assert.False(
+                    string.Equals(crosser.Ground.AutoYieldTarget, taxier.Callsign, StringComparison.OrdinalIgnoreCase),
                     $"t={second}: the crosser yielded to the taxier before it passed the junction"
                 );
                 string? convergenceCurve = crosserLimits

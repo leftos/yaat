@@ -74,7 +74,7 @@ public sealed class RunwayExitPullUpAtSpeedTests(ITestOutputHelper output)
         // From the latch, the hand-off tick, the landing runway stays vacated until the aircraft holds at the parallel bar.
         foreach (Second s in run.Seconds.Skip(run.HandOff))
         {
-            Assert.True(s.Vacating == false, $"t={s.T}: {s.Phase?.Name} is still vacating its landing runway ({s.Vacating})");
+            Assert.False(s.Vacating, $"t={s.T}: {s.Phase?.Name} is still vacating its landing runway ({s.Vacating})");
         }
     }
 

@@ -1119,7 +1119,7 @@ public class MenuCatalogCommandTests
             Dispatcher.UIThread.RunJobs();
 
             InlineBoxRow frd = WarpRows(warpHere)[0];
-            AutoCompleteBox fixBox = Assert.IsAssignableFrom<AutoCompleteBox>(frd.Input);
+            AutoCompleteBox fixBox = Assert.IsType<AutoCompleteBox>(frd.Input, exactMatch: false);
             TextBox inner = fixBox.GetVisualDescendants().OfType<TextBox>().First();
             Assert.True(inner.IsFocused, "the FRD box did not take focus when the Warp flyout opened");
             Assert.Equal((0, 9), (Math.Min(inner.SelectionStart, inner.SelectionEnd), Math.Max(inner.SelectionStart, inner.SelectionEnd)));
@@ -1613,7 +1613,7 @@ public class MenuCatalogCommandTests
 
         MenuItem item = Assert.IsType<MenuItem>(MenuCatalog.Get(id).Build(aircraft, Context(), host));
         item.IsSubMenuOpen = true;
-        FlyoutPanelHost holder = Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header);
+        FlyoutPanelHost holder = Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false);
         FixRow row = Assert.Single(holder.GetLogicalDescendants().OfType<FixRow>(), r => r.Fix == Fix);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -1674,7 +1674,9 @@ public class MenuCatalogCommandTests
             m => m.Header as string == "Hold at fix…"
         );
         item.IsSubMenuOpen = true;
-        Assert.IsType<HoldPatternFlyoutPanel>(Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header).Child);
+        Assert.IsType<HoldPatternFlyoutPanel>(
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false).Child
+        );
         Assert.DoesNotContain(
             "Hold at fix…",
             SharedMenuGroups.Hold(ifr with { FlightRules = "VFR" }, Context(), host).Items.OfType<MenuItem>().Select(m => m.Header as string)
@@ -2127,7 +2129,7 @@ public class MenuCatalogCommandTests
             QuickCommandStrip.OpenSubmenu(button);
             Dispatcher.UIThread.RunJobs();
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
-            Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+            Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
             TextBox box = Assert.IsType<TextBox>(row.Input);
@@ -2210,7 +2212,7 @@ public class MenuCatalogCommandTests
 
     /// <summary>The left edge of <paramref name="control"/> in its top level.</summary>
     private static double LeftEdge(Control control) =>
-        Assert.NotNull(control.TranslatePoint(default, Assert.IsAssignableFrom<Visual>(TopLevel.GetTopLevel(control)))).X;
+        Assert.NotNull(control.TranslatePoint(default, Assert.IsType<Visual>(TopLevel.GetTopLevel(control), exactMatch: false))).X;
 
     /// <summary>The Squawk… entry, which a quick-command list can name, builds the same flyout, so its strip button opens it.</summary>
     [AvaloniaFact]
@@ -2702,8 +2704,9 @@ public class MenuCatalogCommandTests
 
         MenuItem item = Assert.IsType<MenuItem>(MenuCatalog.Get(id).Build(aircraft, Context(), host));
         item.IsSubMenuOpen = true;
-        FixValueFlyoutPanel panel = Assert.IsAssignableFrom<FixValueFlyoutPanel>(
-            Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header).Child
+        FixValueFlyoutPanel panel = Assert.IsType<FixValueFlyoutPanel>(
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false).Child,
+            exactMatch: false
         );
         TextBox value = (panel is CrossFixFlyoutPanel cross) ? cross.AltitudeBox : Assert.IsType<DepartFixFlyoutPanel>(panel).HeadingBox;
         value.Text = "110";
@@ -2727,7 +2730,7 @@ public class MenuCatalogCommandTests
         Assert.Equal("Join airway…", item.Header as string);
         item.IsSubMenuOpen = true;
         JoinAirwayFlyoutPanel panel = Assert.IsType<JoinAirwayFlyoutPanel>(
-            Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header).Child
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false).Child
         );
         panel.Rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -2928,7 +2931,7 @@ public class MenuCatalogCommandTests
         Assert.Equal(label, item.Header as string);
         item.IsSubMenuOpen = true;
         JoinRadialFlyoutPanel panel = Assert.IsType<JoinRadialFlyoutPanel>(
-            Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header).Child
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false).Child
         );
         panel.RadialBox.Text = radial;
         panel.RadialBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
@@ -2960,7 +2963,7 @@ public class MenuCatalogCommandTests
         Assert.Equal("PTAC…", item.Header as string);
         item.IsSubMenuOpen = true;
         PtacFlyoutPanel panel = Assert.IsType<PtacFlyoutPanel>(
-            Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header).Child
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(item.Items.OfType<MenuItem>()).Header, exactMatch: false).Child
         );
         panel.HeadingBox.Text = "280";
         panel.AltitudeBox.Text = "025";
@@ -3054,7 +3057,7 @@ public class MenuCatalogCommandTests
         List<MenuItem> children = ClearedForTakeoffChildItems(host);
         MenuItem custom = children[^1];
         TakeoffFlyoutRow row = Assert.IsType<TakeoffFlyoutRow>(custom.Header);
-        Control view = Assert.IsAssignableFrom<Control>(custom.HeaderTemplate?.Build(row));
+        Control view = Assert.IsType<Control>(custom.HeaderTemplate?.Build(row), exactMatch: false);
         TextBox box = view.GetLogicalDescendants().OfType<TextBox>().Single(b => b.Name == TakeoffFlyout.CustomBoxName);
 
         Assert.Equal(TakeoffRowInput.Custom, row.Input);

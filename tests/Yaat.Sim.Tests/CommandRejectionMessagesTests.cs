@@ -61,7 +61,7 @@ public sealed class CommandRejectionMessagesTests : IDisposable
         CanonicalCommandType.SquawkStandbyAll,
     ];
 
-    public static IEnumerable<object[]> AllCommandTypes() => CommandRegistry.All.Keys.Select(t => new object[] { t });
+    public static TheoryData<CanonicalCommandType> AllCommandTypes() => [.. CommandRegistry.All.Keys];
 
     [Theory]
     [MemberData(nameof(AllCommandTypes))]

@@ -704,7 +704,7 @@ public class ReportWhenFlyoutTests
             QuickCommandStrip.OpenSubmenu(button);
             Dispatcher.UIThread.RunJobs();
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
-            Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+            Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(row.Input.IsKeyboardFocusWithin, $"{focusedBox} did not take focus when the strip opened {id}'s flyout");

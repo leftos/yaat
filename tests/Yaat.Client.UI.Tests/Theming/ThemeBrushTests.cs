@@ -29,24 +29,24 @@ public class ThemeBrushTests
             window.Show();
             App.ApplyTheme(AppThemeMode.Dark);
             var dark = Color.Parse("#E08A8A");
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color);
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color);
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(border.BorderBrush).Color);
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(border.Background).Color);
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(path.Stroke).Color);
-            Assert.Equal(dark, Assert.IsAssignableFrom<ISolidColorBrush>(path.Fill).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(text.Foreground, exactMatch: false).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(button.Foreground, exactMatch: false).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(border.BorderBrush, exactMatch: false).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(border.Background, exactMatch: false).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(path.Stroke, exactMatch: false).Color);
+            Assert.Equal(dark, Assert.IsType<ISolidColorBrush>(path.Fill, exactMatch: false).Color);
 
             App.ApplyTheme(AppThemeMode.Light);
             var light = Color.Parse("#C62828");
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color);
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color);
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(border.BorderBrush).Color);
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(border.Background).Color);
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(path.Stroke).Color);
-            Assert.Equal(light, Assert.IsAssignableFrom<ISolidColorBrush>(path.Fill).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(text.Foreground, exactMatch: false).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(button.Foreground, exactMatch: false).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(border.BorderBrush, exactMatch: false).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(border.Background, exactMatch: false).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(path.Stroke, exactMatch: false).Color);
+            Assert.Equal(light, Assert.IsType<ISolidColorBrush>(path.Fill, exactMatch: false).Color);
 
             ThemeBrush.SetForegroundKey(text, null);
-            Assert.NotEqual(light, Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color);
+            Assert.NotEqual(light, Assert.IsType<ISolidColorBrush>(text.Foreground, exactMatch: false).Color);
         }
         finally
         {

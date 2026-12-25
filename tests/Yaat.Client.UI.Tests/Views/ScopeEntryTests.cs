@@ -5337,7 +5337,7 @@ public class ScopeEntryTests
     private static IReadOnlyList<string> RowsOf(ScopeViewModel scope, string viewName)
     {
         scope.SetViewOpen(viewName, true);
-        return Assert.IsAssignableFrom<ScopeTextListViewModel>(scope.DockViews.Single(v => v.Name == viewName)).Rows;
+        return Assert.IsType<ScopeTextListViewModel>(scope.DockViews.Single(v => v.Name == viewName), exactMatch: false).Rows;
     }
 
     [AvaloniaFact]

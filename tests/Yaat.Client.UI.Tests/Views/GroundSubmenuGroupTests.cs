@@ -179,7 +179,7 @@ public class GroundSubmenuGroupTests
         Assert.Equal(12, where.FontSize);
         holdShortView.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         holdShortView.Arrange(new Rect(holdShortView.DesiredSize));
-        Panel holdShortName = Assert.IsAssignableFrom<Panel>(where.Parent);
+        Panel holdShortName = Assert.IsType<Panel>(where.Parent, exactMatch: false);
         // The badge leads the name panel, the name follows it.
         TextBlock holdShortBar = Assert.IsType<TextBlock>(holdShortName.Children[1]);
         Assert.True(
@@ -209,13 +209,13 @@ public class GroundSubmenuGroupTests
         // Give way to's rows lead with a mark: ■ in grey for a parked aircraft, ▶ in the ground teal for a moving one.
         TextBlock parkedMark = Assert.IsType<TextBlock>(Assert.IsType<Grid>(groundView).Children[0]);
         Assert.Equal("■", parkedMark.Text);
-        Assert.Equal(PaletteColor.Of(GroundTrafficLook.ParkedKey), Assert.IsAssignableFrom<ISolidColorBrush>(parkedMark.Foreground).Color);
+        Assert.Equal(PaletteColor.Of(GroundTrafficLook.ParkedKey), Assert.IsType<ISolidColorBrush>(parkedMark.Foreground, exactMatch: false).Color);
         Control movingView = RowView(TrafficRow(Item(tree, "Give way to…"), "SWA300"));
         TextBlock movingMark = Assert.IsType<TextBlock>(Assert.IsType<Grid>(movingView).Children[0]);
         Assert.Equal("▶", movingMark.Text);
         Assert.Equal(
             PaletteColor.Of(QuickCommandStrip.FamilyKey(QuickCommandGlyphFamily.Ground)),
-            Assert.IsAssignableFrom<ISolidColorBrush>(movingMark.Foreground).Color
+            Assert.IsType<ISolidColorBrush>(movingMark.Foreground, exactMatch: false).Color
         );
 
         // Follow's rows lead with the Follow glyph instead, no mark, and stack the state the same way.

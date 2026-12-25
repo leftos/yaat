@@ -167,7 +167,7 @@ public class StripPrintSourceTests
             (StripPrintSourceKind.DaPreset, "p0", "DA 4304 C172 045", 30),
             (result.Source, result.PresetId, result.PresetText, result.FiringTimeSeconds)
         );
-        IReadOnlyList<string> fields = Assert.IsAssignableFrom<IReadOnlyList<string>>(result.Fields);
+        IReadOnlyList<string> fields = Assert.IsType<IReadOnlyList<string>>(result.Fields, exactMatch: false);
         Assert.Equal("1", fields[StripMutations.FieldIdxRevision]);
         Assert.Equal("4304", fields[StripMutations.FieldIdxBeacon]);
         Assert.Equal(StripMutations.FormatRequestedAltitude(PlannedAltitude.Vfr(4500)), fields[StripMutations.FieldIdxReqAlt]);

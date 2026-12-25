@@ -135,7 +135,7 @@ public class ShortBranchExitTests(ITestOutputHelper output)
         GroundNode bar = layout.Nodes[holding.HoldShortNodeId!.Value];
         output.WriteLine($"exited on {exitTaxiway}, holding at HS #{bar.Id} ({bar.RunwayId}) {CrossTrackFt(runway, bar.Position):F0} ft from 35L");
         Assert.Equal("B1", exitTaxiway);
-        Assert.True(bar.RunwayId?.Contains("35L") == true, $"HS #{bar.Id} belongs to {bar.RunwayId}");
+        Assert.True(bar.RunwayId?.Contains("35L"), $"HS #{bar.Id} belongs to {bar.RunwayId}");
         Assert.Contains(bar.Edges, edge => edge.MatchesTaxiway("B1"));
         AssertClearOfEveryRunway(layout, runway, bar);
         Assert.False(RunwayOnPavement(layout, aircraft.Position), "the aircraft holds on a runway");

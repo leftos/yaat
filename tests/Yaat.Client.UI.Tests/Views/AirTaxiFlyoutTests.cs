@@ -851,13 +851,13 @@ public class AirTaxiFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Layout(flyout);
     }
 
     private static IInputElement? Focused(MenuFlyout flyout) =>
-        TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
+        TopLevel.GetTopLevel(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false))?.FocusManager?.GetFocusedElement();
 
     private static string? FocusedCommand(MenuFlyout flyout) =>
         ((Focused(flyout) as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault() is { } row)

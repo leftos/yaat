@@ -52,7 +52,7 @@ public class FavoritesFlyoutRebuildTests
     private static string? EditorCommandText(FavoritesBarView view)
     {
         Flyout flyout = Assert.Single(view.OpenEditorFlyouts);
-        Control content = Assert.IsAssignableFrom<Control>(flyout.Content);
+        Control content = Assert.IsType<Control>(flyout.Content, exactMatch: false);
         return content.GetLogicalDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == CommandBoxPlaceholder).Text;
     }
 

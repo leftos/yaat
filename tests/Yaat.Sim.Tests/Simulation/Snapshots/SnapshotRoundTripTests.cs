@@ -844,7 +844,7 @@ public class SnapshotRoundTripTests
 
         string json = JsonSerializer.Serialize(route.ToSnapshot(), RecordingJsonOptions.Default);
         JsonArray holds = Assert.IsType<JsonArray>(JsonNode.Parse(json)?["HoldShortPoints"]);
-        Assert.True(holds[0]?["EndsNoDestinationRoute"]?.GetValue<bool>() == true, json);
+        Assert.True(holds[0]?["EndsNoDestinationRoute"]?.GetValue<bool>(), json);
         Assert.Null(holds[1]?["EndsNoDestinationRoute"]);
 
         TaxiRoute restored = Assert.IsType<TaxiRoute>(

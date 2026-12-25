@@ -50,7 +50,7 @@ public class AircraftMenuThemeTests
 
             // The state line under the title is part of the block: shaded, in the subtle color, and the block ends with a
             // divider rule.
-            MenuItem state = Assert.IsAssignableFrom<MenuItem>(menu.Items[1]);
+            MenuItem state = Assert.IsType<MenuItem>(menu.Items[1], exactMatch: false);
             Assert.Equal(ColorOf(Resource(menu, ThemeKeys.SurfaceRaised)), ColorOf(LayoutRoot(state).Background));
             Assert.Equal(ColorOf(Resource(menu, ThemeKeys.TextSubtle)), ColorOf(HeaderPresenter(state).Foreground));
             Assert.Equal(ColorOf(Resource(menu, ThemeKeys.Divider)), ColorOf(LayoutRoot(state).BorderBrush));
@@ -283,7 +283,7 @@ public class AircraftMenuThemeTests
 
             double header = TitleFontSize(menu, "menu-header-title");
             double section = TitleFontSize(menu, "menu-section");
-            double body = Assert.IsAssignableFrom<MenuItem>(menu.Items[^1]).FontSize;
+            double body = Assert.IsType<MenuItem>(menu.Items[^1], exactMatch: false).FontSize;
             Assert.True((header >= body) && (body >= section), $"header {header}, body {body}, section {section}");
             Assert.Equal(Math.Max(8, size - 1), section);
             Assert.Equal(size + 2, header);
@@ -408,7 +408,7 @@ public class AircraftMenuThemeTests
     }
 
     private static IBrush Resource(StyledElement scope, string key) =>
-        Assert.IsAssignableFrom<IBrush>(scope.TryFindResource(key, scope.ActualThemeVariant, out object? value) ? value : null);
+        Assert.IsType<IBrush>(scope.TryFindResource(key, scope.ActualThemeVariant, out object? value) ? value : null, exactMatch: false);
 
     private static Color? ColorOf(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
 

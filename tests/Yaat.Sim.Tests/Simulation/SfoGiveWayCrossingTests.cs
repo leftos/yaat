@@ -59,7 +59,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
 
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft(HeldCallsign));
             AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
-            Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign) == true, "test setup: UAL2237 gives way to UAL926 at t=2098");
+            Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign), "test setup: UAL2237 gives way to UAL926 at t=2098");
 
             GroundConflictDetector.GiveWayJunction? junction = GroundConflictDetector.GiveWayJunctionOf(held, traffic);
             Assert.True(junction is { TrafficPast: false }, "test setup: the routes should meet at a node UAL926 has still to clear");
@@ -502,7 +502,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 int start = HoldShortOfFAtL(engine, held);
                 CommandResult result = engine.SendCommand(HeldCallsign, $"{HeadOnFromTheJunction} GIVEWAY UAL926");
                 Assert.True(result.Success, result.Message);
-                Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign) == true, "test setup: UAL2237 should give way to UAL926");
+                Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign), "test setup: UAL2237 should give way to UAL926");
 
                 AssertHeldUntilTheTailPassesTheStartNode(engine, held, traffic, start, () => held.Ground.Hold?.IsGiveWayFor(TrafficCallsign) == true);
             }
@@ -913,7 +913,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 Assert.Equal(0, route.CurrentSegmentIndex);
                 CommandResult giveWay = engine.SendCommand(HeldCallsign, "GIVEWAY UAL926");
                 Assert.True(giveWay.Success, giveWay.Message);
-                Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign) == true, "test setup: UAL2237 should give way to UAL926");
+                Assert.True(held.Ground.Hold?.IsGiveWayFor(TrafficCallsign), "test setup: UAL2237 should give way to UAL926");
 
                 const int ReleaseWithinSeconds = 5;
                 int? releasedAt = null;
@@ -1046,7 +1046,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 );
                 Assert.True(firstReleaseAt is not null, "both still give way to each other after 120 s");
                 Assert.True(held.Ground.Hold is null, "UAL2237, sorting first, should go");
-                Assert.True(traffic.Ground.Hold?.IsGiveWayFor(HeldCallsign) == true, "UAL926 should keep holding for UAL2237");
+                Assert.True(traffic.Ground.Hold?.IsGiveWayFor(HeldCallsign), "UAL926 should keep holding for UAL2237");
             }
         );
     }

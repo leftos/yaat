@@ -35,13 +35,14 @@ public class TaxiCoverageSfoGridTests(ITestOutputHelper output)
     // departure proxy on that direction.
     private static readonly string[] DepartureRunways = ["28R", "28L", "10L"];
 
-    public static IEnumerable<object[]> AllParkingToRunways()
+    public static TheoryData<string, TaxiPair> AllParkingToRunways()
     {
+        var rows = new TheoryData<string, TaxiPair>();
         TestVnasData.EnsureInitialized();
         AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("SFO");
         if (layout is null)
         {
-            yield break;
+            return rows;
         }
 
         foreach (GroundNode? parking in layout.Nodes.Values.Where(n => n.Type == GroundNodeType.Parking).OrderBy(n => n.Id))
@@ -63,9 +64,11 @@ public class TaxiCoverageSfoGridTests(ITestOutputHelper output)
                     Category: AircraftCategory.Jet,
                     AircraftType: TaxiCoverageData.DefaultJetType
                 );
-                yield return new object[] { pair.PairId, pair };
+                rows.Add(pair.PairId, pair);
             }
         }
+
+        return rows;
     }
 
     [Theory]

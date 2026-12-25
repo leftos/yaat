@@ -515,8 +515,10 @@ public partial class DirectToFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key)
     {
-        IInputElement? focused = TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
-        Assert.IsAssignableFrom<Control>(focused).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        IInputElement? focused = TopLevel
+            .GetTopLevel(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false))
+            ?.FocusManager?.GetFocusedElement();
+        Assert.IsType<Control>(focused, exactMatch: false).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Dispatcher.UIThread.RunJobs();
         Layout(flyout);
     }

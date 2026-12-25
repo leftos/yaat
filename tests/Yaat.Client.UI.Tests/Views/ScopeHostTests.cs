@@ -273,7 +273,7 @@ public class ScopeHostTests
     private static TTile HideToTheShowTile<TTile>(MainViewModel main, ScopeHost host, Window window)
         where TTile : Control
     {
-        Control bar = Assert.IsAssignableFrom<Control>(Slot(host, "BarSlot").Content);
+        Control bar = Assert.IsType<Control>(Slot(host, "BarSlot").Content, exactMatch: false);
 
         main.RunScopeCommand(".scope bar hide");
         Settle(window);

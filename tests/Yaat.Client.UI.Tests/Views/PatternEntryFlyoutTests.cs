@@ -280,7 +280,7 @@ public class PatternEntryFlyoutTests
         QuickCommandStrip.OpenSubmenu(button);
         Dispatcher.UIThread.RunJobs();
         MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
-        Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+        Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Runway 30", FocusedRow(window));

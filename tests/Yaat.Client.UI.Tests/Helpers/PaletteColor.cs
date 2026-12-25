@@ -13,9 +13,9 @@ internal static class PaletteColor
     {
         Application app = Application.Current!;
         Assert.True(app.TryGetResource(key, variant ?? app.ActualThemeVariant, out object? value), $"{key} is not a resource");
-        return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
+        return Assert.IsType<ISolidColorBrush>(value, exactMatch: false).Color;
     }
 
     /// <summary>The color of <paramref name="brush"/>, which must be a solid brush.</summary>
-    public static Color Of(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+    public static Color Of(IBrush? brush) => Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
 }

@@ -728,7 +728,7 @@ public class TaxiToRunwayFlyoutTests
             peer => (peer.GetAutomationControlType() == AutomationControlType.TabItem) && (peer.GetName() == "12, none")
         );
 
-        Assert.IsAssignableFrom<IInvokeProvider>(tab.GetProvider<IInvokeProvider>()).Invoke();
+        Assert.IsType<IInvokeProvider>(tab.GetProvider<IInvokeProvider>(), exactMatch: false).Invoke();
 
         Assert.Equal(TabIndex(panel, "28R"), panel.Strip.SelectedIndex);
         Assert.Equal([Runway10L], search.Asked);
@@ -1059,7 +1059,7 @@ public class TaxiToRunwayFlyoutTests
     private static void PressTab(MenuFlyout flyout, TaxiToRunwayPanel panel, string label, MouseButton button)
     {
         Control tab = TabView(panel, label);
-        TopLevel popup = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(tab));
+        TopLevel popup = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(tab), exactMatch: false);
         Point centre = Assert.NotNull(tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), popup));
         popup.MouseDown(centre, button);
         popup.MouseUp(centre, button);
@@ -1082,7 +1082,7 @@ public class TaxiToRunwayFlyoutTests
     /// <summary>Presses <paramref name="key"/> with <paramref name="modifiers"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key, KeyModifiers modifiers)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(
             new KeyEventArgs
             {
@@ -1105,12 +1105,12 @@ public class TaxiToRunwayFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the top level holding <paramref name="visual"/>.</summary>
     private static void PressIn(Visual visual, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(FocusedIn(visual));
+        Control focused = Assert.IsType<Control>(FocusedIn(visual), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         LayoutAround(visual);
     }
 
-    private static IInputElement? Focused(MenuFlyout flyout) => FocusedIn(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child));
+    private static IInputElement? Focused(MenuFlyout flyout) => FocusedIn(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false));
 
     private static IInputElement? FocusedIn(Visual visual) => TopLevel.GetTopLevel(visual)?.FocusManager?.GetFocusedElement();
 

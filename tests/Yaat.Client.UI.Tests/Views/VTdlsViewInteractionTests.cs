@@ -1582,7 +1582,7 @@ public class VTdlsViewInteractionTests
 
     /// <summary>A menu item's label: its header text, or the label in front of the control it hosts.</summary>
     private static string MenuLabel(MenuItem item) =>
-        item.Header as string ?? Assert.IsAssignableFrom<Panel>(item.Header).Children.OfType<TextBlock>().First().Text ?? "";
+        item.Header as string ?? Assert.IsType<Panel>(item.Header, exactMatch: false).Children.OfType<TextBlock>().First().Text ?? "";
 
     /// <summary>Types into the Temp. Dep Freqs box with the keyboard and commits it with Enter, as a controller does.</summary>
     private static TextBox TypeTempDepFreqs(MenuFlyout flyout, string text)

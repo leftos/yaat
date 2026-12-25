@@ -402,7 +402,7 @@ public class RunwayPaintSnapTests(ITestOutputHelper output)
 
         foreach (GroundNode node in SnappedNodes(layout))
         {
-            Assert.True(node.IsShortBar == false, $"snapped bar #{node.Id} ({node.RunwayId}) is not marked a hold line");
+            Assert.False(node.IsShortBar, $"snapped bar #{node.Id} ({node.RunwayId}) is not marked a hold line");
             RunwayRectangle rect = RectOf(layout, node);
             double crossFt = CrossFt(rect, node.Position);
             double standoffFt = rect.HoldShortNm * GeoMath.FeetPerNm;

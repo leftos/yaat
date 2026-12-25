@@ -26,7 +26,7 @@ internal static class JoinFlyoutHarness
     {
         MenuItem entry = Assert.IsType<MenuItem>(MenuCatalog.Get(id).Build(aircraft, FixValueFlyoutHarness.Context(), host));
         entry.IsSubMenuOpen = true;
-        return Assert.IsType<TPanel>(Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header).Child);
+        return Assert.IsType<TPanel>(Assert.IsType<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header, exactMatch: false).Child);
     }
 
     /// <summary>Presses Enter in <paramref name="box"/>.</summary>
@@ -47,8 +47,10 @@ internal static class JoinFlyoutHarness
         /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
         public void Press(Key key)
         {
-            IInputElement? focused = TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(Flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
-            Assert.IsAssignableFrom<Control>(focused).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+            IInputElement? focused = TopLevel
+                .GetTopLevel(Assert.IsType<Visual>(Flyout.Popup.Child, exactMatch: false))
+                ?.FocusManager?.GetFocusedElement();
+            Assert.IsType<Control>(focused, exactMatch: false).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
             Dispatcher.UIThread.RunJobs();
             Layout(Flyout);
         }
@@ -75,7 +77,7 @@ internal static class JoinFlyoutHarness
             QuickCommandStrip.OpenSubmenu(button);
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
             Layout(flyout);
-            FlyoutPanelHost holder = Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(flyout.Items.OfType<MenuItem>()).Header);
+            FlyoutPanelHost holder = Assert.IsType<FlyoutPanelHost>(Assert.Single(flyout.Items.OfType<MenuItem>()).Header, exactMatch: false);
             return new OpenedFlyout<TPanel>(window, menu, flyout, Assert.IsType<TPanel>(holder.Child));
         }
         catch

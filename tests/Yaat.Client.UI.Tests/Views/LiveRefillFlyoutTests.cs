@@ -977,7 +977,7 @@ public class LiveRefillFlyoutTests
     private static ScrollViewer FlyoutScroll(MenuFlyout flyout) =>
         Assert.Single(FlyoutVisuals(flyout).OfType<ScrollViewer>(), viewer => viewer.Name == GroundTrafficFlyout.FollowListName);
 
-    private static Panel FollowPanel(MenuFlyout flyout) => Assert.IsAssignableFrom<Panel>(FlyoutScroll(flyout).Content);
+    private static Panel FollowPanel(MenuFlyout flyout) => Assert.IsType<Panel>(FlyoutScroll(flyout).Content, exactMatch: false);
 
     private static Button FollowRow(MenuFlyout flyout, string callsign) =>
         FollowPanel(flyout).Children.OfType<Button>().Single(button => RowOf(button).Traffic.Callsign == callsign);
@@ -1037,7 +1037,7 @@ public class LiveRefillFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout and returns what holds it after.</summary>
     private static IInputElement? Press(MenuFlyout flyout, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Layout(flyout);
         return Focused(flyout);

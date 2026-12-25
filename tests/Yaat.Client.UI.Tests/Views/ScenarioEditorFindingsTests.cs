@@ -134,7 +134,7 @@ public class ScenarioEditorFindingsTests
 
             Assert.True(general.FindControl<Expander>("GeneratorsSection")!.IsExpanded);
             Control row = general.FindControl<ItemsControl>("VfrArrivalGeneratorList")!.ContainerFromIndex(1)!;
-            Visual focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
+            Visual focused = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
             Assert.True(row.IsVisualAncestorOf(focused));
             TextBlock hint = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "GeneratorIssueText");
             Assert.True(hint.IsEffectivelyVisible);

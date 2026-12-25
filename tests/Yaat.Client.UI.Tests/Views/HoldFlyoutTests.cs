@@ -30,7 +30,7 @@ public class HoldFlyoutTests
     {
         MenuItem entry = Assert.IsType<MenuItem>(MenuCatalog.Get(id).Build(aircraft, FixValueFlyoutHarness.Context(), host));
         entry.IsSubMenuOpen = true;
-        return Assert.IsType<TPanel>(Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header).Child);
+        return Assert.IsType<TPanel>(Assert.IsType<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header, exactMatch: false).Child);
     }
 
     private static LatLon Position(string fix)

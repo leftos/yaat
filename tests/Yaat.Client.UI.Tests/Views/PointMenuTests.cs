@@ -115,7 +115,7 @@ public class PointMenuTests
             HeadlessWindowExtensions.PumpDispatcher();
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
             Assert.True(flyout.IsOpen);
-            Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+            Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
             HeadlessWindowExtensions.PumpDispatcher();
 
             InlineBoxRow frd = flyout.Items.OfType<MenuItem>().Select(m => m.Header).OfType<InlineBoxRow>().First();
@@ -152,7 +152,7 @@ public class PointMenuTests
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessWindowExtensions.PumpDispatcher();
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
-            Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+            Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
             HeadlessWindowExtensions.PumpDispatcher();
 
             InlineBoxRow frd = flyout.Items.OfType<MenuItem>().Select(m => m.Header).OfType<InlineBoxRow>().First();

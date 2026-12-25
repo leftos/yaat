@@ -123,6 +123,12 @@ dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.CA1720.severity = none
 
+# xUnit1004 skips are parked on issues; xUnit1044-1046 are Test Explorer serialization, and the suite runs from the CLI.
+dotnet_diagnostic.xUnit1004.severity = none
+dotnet_diagnostic.xUnit1044.severity = none
+dotnet_diagnostic.xUnit1045.severity = none
+dotnet_diagnostic.xUnit1046.severity = none
+
 # Raised to warning by their YAAT-116 part.
 dotnet_diagnostic.CA1036.severity = warning
 dotnet_diagnostic.CA1305.severity = warning
@@ -151,6 +157,10 @@ dotnet_diagnostic.CA2249.severity = warning
 dotnet_diagnostic.CA2263.severity = warning
 dotnet_diagnostic.SYSLIB1045.severity = warning
 dotnet_diagnostic.SYSLIB1054.severity = warning
+dotnet_diagnostic.xUnit1042.severity = warning
+dotnet_diagnostic.xUnit2022.severity = warning
+dotnet_diagnostic.xUnit2025.severity = warning
+dotnet_diagnostic.xUnit2032.severity = warning
 
 # Test method names use underscores (Method_Condition_Result).
 [tests/**.cs]

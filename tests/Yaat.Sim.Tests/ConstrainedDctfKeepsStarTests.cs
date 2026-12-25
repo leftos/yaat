@@ -376,7 +376,7 @@ public class ConstrainedDctfKeepsStarTests
     {
         OakesHarness harness = BuildOakesRw12Harness();
         AircraftState aircraft = harness.Aircraft;
-        ParsedCommand mach = Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse("MACH .70").Value);
+        ParsedCommand mach = Assert.IsType<ParsedCommand>(CommandParser.Parse("MACH .70").Value, exactMatch: false);
         double dispatchIas = aircraft.IndicatedAirspeed;
         Assert.True(WindInterpolator.MachToIas(0.70, aircraft.Altitude) > dispatchIas + 4, "premise: the Mach's IAS is above the dispatch IAS");
 

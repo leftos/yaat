@@ -437,7 +437,7 @@ public class ScopeViewTearoffTests
             PressTitle(window, card);
 
             Border outline = OutlineOf(window)!;
-            Assert.Equal(Color.Parse("#E0B84A"), Assert.IsAssignableFrom<ISolidColorBrush>(outline.BorderBrush).Color);
+            Assert.Equal(Color.Parse("#E0B84A"), Assert.IsType<ISolidColorBrush>(outline.BorderBrush, exactMatch: false).Color);
             Assert.Equal(new Thickness(1), outline.BorderThickness);
             Assert.Null(outline.Background);
             Assert.Equal(size, outline.Bounds.Size);

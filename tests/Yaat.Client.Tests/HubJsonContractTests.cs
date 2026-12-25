@@ -26,8 +26,9 @@ public class HubJsonContractTests
 {
     private static readonly Assembly CoreAssembly = typeof(YaatHubJsonContext).Assembly;
 
-    public static IEnumerable<object[]> CoreInvokeReturnTypes()
+    public static TheoryData<string, Type> CoreInvokeReturnTypes()
     {
+        var rows = new TheoryData<string, Type>();
         var seen = new HashSet<Type>();
 
         foreach (MethodInfo method in typeof(ServerConnection).GetMethods(BindingFlags.Public | BindingFlags.Instance))
@@ -49,8 +50,10 @@ public class HubJsonContractTests
                 continue;
             }
 
-            yield return [method.Name, payload];
+            rows.Add(method.Name, payload);
         }
+
+        return rows;
     }
 
     [Theory]

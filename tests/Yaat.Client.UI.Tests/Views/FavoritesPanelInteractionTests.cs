@@ -496,7 +496,7 @@ public class FavoritesPanelInteractionTests
 
     private static Button EditFlyoutButton(FavoritesBarView view, string content) =>
         Assert
-            .IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content)
+            .IsType<Control>(Assert.Single(view.OpenEditorFlyouts).Content, exactMatch: false)
             .GetLogicalDescendants()
             .OfType<Button>()
             .Single(b => (b.Content as string) == content);
@@ -509,7 +509,7 @@ public class FavoritesPanelInteractionTests
 
     private static CheckBox EditFlyoutCheckBox(FavoritesBarView view, string content) =>
         Assert
-            .IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content)
+            .IsType<Control>(Assert.Single(view.OpenEditorFlyouts).Content, exactMatch: false)
             .GetLogicalDescendants()
             .OfType<CheckBox>()
             .Single(c => (c.Content as string) == content);
@@ -1330,7 +1330,7 @@ public class FavoritesPanelInteractionTests
             List<string> buttons =
             [
                 .. Assert
-                    .IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content)
+                    .IsType<Control>(Assert.Single(view.OpenEditorFlyouts).Content, exactMatch: false)
                     .GetLogicalDescendants()
                     .OfType<Button>()
                     .Select(b => b.Content as string ?? ""),
@@ -1693,7 +1693,7 @@ public class FavoritesPanelInteractionTests
         {
             bar.OpenAddFlyoutForCommand("FH 270");
             Dispatcher.UIThread.RunJobs();
-            Control content = Assert.IsAssignableFrom<Control>(Assert.Single(bar.OpenEditorFlyouts).Content);
+            Control content = Assert.IsType<Control>(Assert.Single(bar.OpenEditorFlyouts).Content, exactMatch: false);
             content.GetLogicalDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Label (e.g. FH 270)").Text = "FPI-BarAdded";
             content
                 .GetLogicalDescendants()

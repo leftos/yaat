@@ -79,7 +79,7 @@ public class ScopeHostBarScaleTests
             Assert.Equal(2 * tile.Bounds.Width, drawn.Width, 3);
             Assert.Equal(2 * tile.Bounds.Height, drawn.Height, 3);
 
-            Visual hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(Centre(tile, window)));
+            Visual hit = Assert.IsType<Visual>(window.InputHitTest(Centre(tile, window)), exactMatch: false);
             Assert.True((hit == tile) || hit.GetVisualAncestors().Contains(tile), $"the click hit {hit.GetType().Name}, not the tile");
         }
         finally
@@ -126,7 +126,7 @@ public class ScopeHostBarScaleTests
             Press(window, toolbar.Find(EramButtonType.BrightnessMenu)!);
 
             Assert.Equal(EramButtonType.BrightnessMenu, toolbar.OpenMenu);
-            EramToolbarButton item = Assert.IsAssignableFrom<EramToolbarButton>(toolbar.MenuButtons[0]);
+            EramToolbarButton item = Assert.IsType<EramToolbarButton>(toolbar.MenuButtons[0], exactMatch: false);
             Assert.True(item.IsEffectivelyVisible);
             Assert.Equal(2 * item.Bounds.Height, RenderedSize(item, host).Height, 3);
             Assert.Equal(2 * item.Bounds.Width, RenderedSize(item, host).Width, 3);
@@ -173,7 +173,7 @@ public class ScopeHostBarScaleTests
         {
             main.RunScopeCommand(".scope bar hide");
             Settle(window);
-            Control tile = Assert.IsAssignableFrom<Control>(host.FindControl<ContentControl>("ShowSlot")!.Content);
+            Control tile = Assert.IsType<Control>(host.FindControl<ContentControl>("ShowSlot")!.Content, exactMatch: false);
             Size atFull = RenderedSize(tile, host);
 
             main.Preferences.SetScopeBarScales(ScalesWith(profile, 200, 100));
@@ -422,7 +422,7 @@ public class ScopeHostBarScaleTests
         return (main, scope, host, window);
     }
 
-    private static Control Bar(ScopeHost host) => Assert.IsAssignableFrom<Control>(host.FindControl<ContentControl>("BarSlot")!.Content);
+    private static Control Bar(ScopeHost host) => Assert.IsType<Control>(host.FindControl<ContentControl>("BarSlot")!.Content, exactMatch: false);
 
     private static RowDefinition BarRow(ScopeHost host) => host.FindControl<Grid>("HostGrid")!.RowDefinitions[0];
 

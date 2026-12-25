@@ -109,7 +109,7 @@ public class ThemePinTests
     private static Color Resolve(Control from, string key)
     {
         Assert.True(from.TryFindResource(key, from.ActualThemeVariant, out object? value), key + " does not resolve");
-        return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
+        return Assert.IsType<ISolidColorBrush>(value, exactMatch: false).Color;
     }
 
     [AvaloniaFact]

@@ -37,7 +37,8 @@ public class EuroScopeCopxFlyoutTests
         aircraft.NavigationRoute = [.. flown];
     }
 
-    private static List<Button> Buttons(Popup popup) => [.. Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<Button>()];
+    private static List<Button> Buttons(Popup popup) =>
+        [.. Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<Button>()];
 
     private static string TextOf(Button button) => button.GetLogicalDescendants().OfType<TextBlock>().First().Text ?? "";
 
@@ -88,7 +89,7 @@ public class EuroScopeCopxFlyoutTests
 
     private static (TopLevel Top, Point At) Middle(Control control)
     {
-        TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(control));
+        TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(control), exactMatch: false);
         Point? at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), top);
         Assert.NotNull(at);
         return (top, at.Value);
@@ -111,7 +112,10 @@ public class EuroScopeCopxFlyoutTests
             ["BDEGA - BDEGA4", "CORKK - BDEGA4", "BRIXX - BDEGA4", "CEPIN - I28R", "AXMUL - I28R", "KSFO  - direct", "Enter name"],
             Rows(popup)
         );
-        Assert.Contains(Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "COPX point");
+        Assert.Contains(
+            Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBlock>(),
+            t => t.Text == "COPX point"
+        );
     }
 
     [AvaloniaTheory]
@@ -155,7 +159,7 @@ public class EuroScopeCopxFlyoutTests
         Click(Row(popup, "Enter name"));
 
         Assert.NotNull(entry);
-        TextBox box = Assert.Single(Assert.IsAssignableFrom<Control>(entry.Child).GetLogicalDescendants().OfType<TextBox>());
+        TextBox box = Assert.Single(Assert.IsType<Control>(entry.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBox>());
         Assert.Equal("", box.Text);
         box.Text = typed;
         box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
@@ -199,7 +203,7 @@ public class EuroScopeCopxFlyoutTests
         (Window window, Popup popup) = Open(aircraft, host);
         try
         {
-            ScrollViewer scroll = Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<ScrollViewer>().First();
+            ScrollViewer scroll = Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<ScrollViewer>().First();
             scroll.Offset = new Vector(0, 90);
             Dispatcher.UIThread.RunJobs();
             Button corkk = Row(popup, "CORKK - BDEGA4");
@@ -309,7 +313,7 @@ public class EuroScopeCopxFlyoutTests
         (Window window, Popup popup) = Open(aircraft, new RecordingMenuHost(""));
         try
         {
-            ScrollViewer scroll = Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<ScrollViewer>().First();
+            ScrollViewer scroll = Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             Assert.Equal(0, scroll.Offset.Y);
             Assert.StartsWith(flown[0], Rows(popup)[0], StringComparison.Ordinal);
@@ -485,7 +489,7 @@ public class EuroScopeCopxFlyoutTests
         try
         {
             Popup popup = Assert.IsType<Popup>(view.ActiveEntryPopup);
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(popup.Child!));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(popup.Child!), exactMatch: false);
 
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();

@@ -44,9 +44,9 @@ public class AppThemeTests
         {
             window.Show();
             App.ApplyTheme(AppThemeMode.Light);
-            Assert.Equal(Color.Parse("#F4F5F7"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
+            Assert.Equal(Color.Parse("#F4F5F7"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
             App.ApplyTheme(AppThemeMode.Dark);
-            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
+            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
         }
         finally
         {

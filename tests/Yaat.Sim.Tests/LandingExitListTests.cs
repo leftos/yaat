@@ -46,7 +46,7 @@ public class LandingExitListTests
         /// <summary>Stages the same aircraft afresh, for a judgement that must not see an earlier one's refusal.</summary>
         public required Func<Staged> Restage { get; init; }
 
-        public IReadOnlyList<ExitAheadDto> List() => Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(Phase.ListExitsAhead(Aircraft));
+        public IReadOnlyList<ExitAheadDto> List() => Assert.IsType<IReadOnlyList<ExitAheadDto>>(Phase.ListExitsAhead(Aircraft), exactMatch: false);
 
         /// <summary>Whether <c>EL</c>/<c>ER &lt;twy&gt;</c> is accepted, judged on a fresh staging.</summary>
         public bool Accepts(string taxiway, ExitSide side)
@@ -304,7 +304,7 @@ public class LandingExitListTests
             string aircraftBefore = Json(aircraft.ToSnapshot());
             ResolvedExitInfo? candidateBefore = landing.CandidateExit;
 
-            IReadOnlyList<ExitAheadDto> list = Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(landing.ListExitsAhead(aircraft));
+            IReadOnlyList<ExitAheadDto> list = Assert.IsType<IReadOnlyList<ExitAheadDto>>(landing.ListExitsAhead(aircraft), exactMatch: false);
 
             Assert.Equal(phaseBefore, Json(landing.ToSnapshot()));
             Assert.Equal(aircraftBefore, Json(aircraft.ToSnapshot()));
@@ -1141,11 +1141,11 @@ public class LandingExitListTests
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraftType);
 
-        IReadOnlyList<ExitAheadDto> forecast = Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(final.Forecast());
+        IReadOnlyList<ExitAheadDto> forecast = Assert.IsType<IReadOnlyList<ExitAheadDto>>(final.Forecast(), exactMatch: false);
         TouchdownForecast touchdown = FinalApproachExitForecast.ProjectTouchdown(final.Aircraft, final.Layout, null, 0)!;
         TickUntil(final.Engine, () => IsRollingOut(final.Aircraft), 180, "the rollout");
         var landing = (LandingPhase)final.Aircraft.Phases!.CurrentPhase!;
-        IReadOnlyList<ExitAheadDto> rollout = Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(landing.ListExitsAhead(final.Aircraft));
+        IReadOnlyList<ExitAheadDto> rollout = Assert.IsType<IReadOnlyList<ExitAheadDto>>(landing.ListExitsAhead(final.Aircraft), exactMatch: false);
 
         double firm = CategoryPerformance.FirmBrakingRate(category);
         bool Borderline((string Taxiway, ExitSide Side) exit)
@@ -1202,7 +1202,7 @@ public class LandingExitListTests
             return;
         }
 
-        IReadOnlyList<ExitAheadDto> unrequested = Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(final.Forecast());
+        IReadOnlyList<ExitAheadDto> unrequested = Assert.IsType<IReadOnlyList<ExitAheadDto>>(final.Forecast(), exactMatch: false);
         Assert.DoesNotContain(unrequested, row => row.Planned);
         ExitAheadDto pick = unrequested[^1];
 
@@ -1325,7 +1325,7 @@ public class LandingExitListTests
 
         TickUntil(final.Engine, () => IsRollingOut(aircraft), 60, "the rollout");
         var landing = (LandingPhase)aircraft.Phases!.CurrentPhase!;
-        IReadOnlyList<ExitAheadDto> stored = Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(aircraft.Situation.ExitsAhead);
+        IReadOnlyList<ExitAheadDto> stored = Assert.IsType<IReadOnlyList<ExitAheadDto>>(aircraft.Situation.ExitsAhead, exactMatch: false);
         Assert.Equal(landing.ListExitsAhead(aircraft)!, stored);
 
         TickUntil(final.Engine, () => aircraft.Phases?.CurrentPhase is RunwayExitPhase, 180, "the runway exit");

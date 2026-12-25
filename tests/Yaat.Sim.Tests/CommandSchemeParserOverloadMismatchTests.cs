@@ -32,10 +32,12 @@ public sealed class CommandSchemeParserOverloadMismatchTests : IDisposable
 
     public void Dispose() => _navDbScope.Dispose();
 
-    public static IEnumerable<object[]> RequiredArgVerbs() =>
-        CommandRegistry
-            .All.Values.Where(d => d.ArgMode == ArgMode.Required && d.DefaultAliases.Length > 0)
-            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+    public static TheoryData<CanonicalCommandType, string> RequiredArgVerbs() =>
+        [
+            .. CommandRegistry
+                .All.Values.Where(d => d.ArgMode == ArgMode.Required && d.DefaultAliases.Length > 0)
+                .Select(d => (d.Type, d.DefaultAliases[0])),
+        ];
 
     /// <summary>
     /// Condition-prefix verbs (LV/AT/ATFN/ONHO/GIVEWAY/BEHIND/GW) trigger compound-parse
@@ -51,10 +53,12 @@ public sealed class CommandSchemeParserOverloadMismatchTests : IDisposable
         CanonicalCommandType.GiveWay,
     ];
 
-    public static IEnumerable<object[]> NoArgVerbs() =>
-        CommandRegistry
-            .All.Values.Where(d => d.ArgMode == ArgMode.None && d.DefaultAliases.Length > 0 && !ConditionPrefixVerbs.Contains(d.Type))
-            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+    public static TheoryData<CanonicalCommandType, string> NoArgVerbs() =>
+        [
+            .. CommandRegistry
+                .All.Values.Where(d => d.ArgMode == ArgMode.None && d.DefaultAliases.Length > 0 && !ConditionPrefixVerbs.Contains(d.Type))
+                .Select(d => (d.Type, d.DefaultAliases[0])),
+        ];
 
     [Theory]
     [MemberData(nameof(RequiredArgVerbs))]

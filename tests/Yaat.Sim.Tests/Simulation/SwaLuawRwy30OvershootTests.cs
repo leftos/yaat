@@ -104,7 +104,7 @@ public class SwaLuawRwy30OvershootTests(ITestOutputHelper output)
             AircraftState? ac = engine.FindAircraft("SWA1261");
             Assert.NotNull(ac);
             Assert.True(
-                ac.Phases?.Phases.Any(p => p is LineUpPhase or TakeoffPhase or InitialClimbPhase) == true,
+                ac.Phases?.Phases.Any(p => p is LineUpPhase or TakeoffPhase or InitialClimbPhase),
                 "SWA1261 should have a lineup/takeoff chain after CTO"
             );
 

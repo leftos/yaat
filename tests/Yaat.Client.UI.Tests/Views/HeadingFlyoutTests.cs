@@ -543,8 +543,10 @@ public class HeadingFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key, KeyModifiers modifiers)
     {
-        IInputElement? focused = TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
-        Control control = Assert.IsAssignableFrom<Control>(focused);
+        IInputElement? focused = TopLevel
+            .GetTopLevel(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false))
+            ?.FocusManager?.GetFocusedElement();
+        Control control = Assert.IsType<Control>(focused, exactMatch: false);
         control.RaiseEvent(
             new KeyEventArgs
             {

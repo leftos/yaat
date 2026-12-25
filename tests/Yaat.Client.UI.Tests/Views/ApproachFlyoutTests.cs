@@ -1076,13 +1076,13 @@ public class ApproachFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Layout(flyout);
     }
 
     private static IInputElement? Focused(MenuFlyout flyout) =>
-        TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
+        TopLevel.GetTopLevel(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false))?.FocusManager?.GetFocusedElement();
 
     /// <summary>The row button holding the flyout's focus, or null when focus is on no row.</summary>
     private static Button? FocusedButton(MenuFlyout flyout) =>

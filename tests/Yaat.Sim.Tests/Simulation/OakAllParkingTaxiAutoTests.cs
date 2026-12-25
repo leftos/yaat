@@ -48,19 +48,22 @@ public class OakAllParkingTaxiAutoTests(ITestOutputHelper output)
         return new SimulationEngine(groundData, PushPlanStore.CreateShipped());
     }
 
-    public static IEnumerable<object[]> AllOakParking()
+    public static TheoryData<string, int> AllOakParking()
     {
+        var rows = new TheoryData<string, int>();
         TestVnasData.EnsureInitialized();
         AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("OAK");
         if (layout is null)
         {
-            yield break;
+            return rows;
         }
 
         foreach (GroundNode? node in layout.Nodes.Values.Where(n => n.Type == GroundNodeType.Parking).OrderBy(n => n.Id))
         {
-            yield return new object[] { node.Name ?? $"node{node.Id}", node.Id };
+            rows.Add(node.Name ?? $"node{node.Id}", node.Id);
         }
+
+        return rows;
     }
 
     [Theory]

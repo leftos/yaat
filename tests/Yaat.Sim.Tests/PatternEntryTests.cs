@@ -830,7 +830,7 @@ public sealed class PatternEntryTests : IDisposable
         }
         else
         {
-            Assert.IsAssignableFrom(expectedPhase, phases[1]);
+            Assert.IsType(expectedPhase, phases[1], exactMatch: false);
         }
     }
 

@@ -358,7 +358,7 @@ public class RunwayAndAltitudeArgumentTests
         CompoundParseResult? canonical = CommandSchemeParser.ParseCompound(typed, CommandScheme.Default());
         Assert.NotNull(canonical);
 
-        ParsedCommand cmd = Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse(canonical.CanonicalString).Value);
+        ParsedCommand cmd = Assert.IsType<ParsedCommand>(CommandParser.Parse(canonical.CanonicalString).Value, exactMatch: false);
         int hundreds = cmd switch
         {
             TemporaryAltitudeCommand ta => ta.AltitudeHundreds,
@@ -642,7 +642,7 @@ public class RunwayAndAltitudeArgumentTests
     {
         string canonical = CommandDescriber.DescribeCommand(BuildAltitudeWriterCommand(writer, feet));
 
-        ParsedCommand parsed = Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse(canonical).Value);
+        ParsedCommand parsed = Assert.IsType<ParsedCommand>(CommandParser.Parse(canonical).Value, exactMatch: false);
         Assert.Equal(feet, WrittenAltitudeOf(parsed));
     }
 
@@ -762,7 +762,7 @@ public class RunwayAndAltitudeArgumentTests
 
     private static void AssertRoundTrips(string input, string expectedCanonical)
     {
-        ParsedCommand cmd = Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse(input).Value);
+        ParsedCommand cmd = Assert.IsType<ParsedCommand>(CommandParser.Parse(input).Value, exactMatch: false);
         string canonical = CommandDescriber.DescribeCommand(cmd);
 
         Assert.Equal(expectedCanonical, canonical);

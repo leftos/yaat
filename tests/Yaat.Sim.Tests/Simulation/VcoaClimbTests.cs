@@ -189,7 +189,7 @@ public sealed class VcoaClimbTests
         for (int second = 0; second < 5; second++)
         {
             engine.TickOneSecond();
-            Assert.True(Dto(phase).VcoaCrossing == true, $"went back to the orbit {second + 1} s after the bearing drifted");
+            Assert.True(Dto(phase).VcoaCrossing, $"went back to the orbit {second + 1} s after the bearing drifted");
             Assert.Equal(0, phase.ActiveLegIndex);
         }
     }
@@ -328,7 +328,7 @@ public sealed class VcoaClimbTests
         _output.WriteLine($"staged 0.8 nm west: {staging}");
         engine.TickOneSecond();
 
-        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.True(Dto(phase).VcoaCrossing, "went back to the orbit");
         Assert.Equal(0, phase.ActiveLegIndex);
         Assert.NotNull(ac.Targets.TargetTrueHeading);
         Assert.True(
@@ -356,7 +356,7 @@ public sealed class VcoaClimbTests
         _output.WriteLine($"case A (unlatched): {staging}");
         engine.TickOneSecond();
 
-        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.True(Dto(phase).VcoaCrossing, "went back to the orbit");
         Assert.Equal(0, phase.ActiveLegIndex);
         Assert.NotNull(ac.Targets.TargetTrueHeading);
         Assert.True(
@@ -369,7 +369,7 @@ public sealed class VcoaClimbTests
         _output.WriteLine($"case B (latched): {staging}");
         engine.TickOneSecond();
 
-        Assert.True(Dto(phase).VcoaCrossing == true, "went back to the orbit");
+        Assert.True(Dto(phase).VcoaCrossing, "went back to the orbit");
         Assert.Equal(0, phase.ActiveLegIndex);
         Assert.NotNull(ac.Targets.TargetTrueHeading);
         var toField = new TrueHeading(GeoMath.BearingTo(ac.Position, arp));

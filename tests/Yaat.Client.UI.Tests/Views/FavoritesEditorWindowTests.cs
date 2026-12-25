@@ -25,7 +25,7 @@ public class FavoritesEditorWindowTests
     {
         ListBox? favorites = editor.FindControl<ListBox>("FavoritesList");
         Assert.NotNull(favorites);
-        return [.. Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(favorites.ItemsSource)];
+        return [.. Assert.IsType<IEnumerable<ListBoxItem>>(favorites.ItemsSource, exactMatch: false)];
     }
 
     private static string RowText(ListBoxItem row) => string.Join(" ", ((StackPanel)row.Content!).Children.OfType<TextBlock>().Select(t => t.Text));
@@ -53,7 +53,7 @@ public class FavoritesEditorWindowTests
         {
             ListBox? containers = editor.FindControl<ListBox>("ContainersList");
             Assert.NotNull(containers);
-            var items = Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(containers.ItemsSource).ToList();
+            var items = Assert.IsType<IEnumerable<ListBoxItem>>(containers.ItemsSource, exactMatch: false).ToList();
 
             // Global is always the first container; the named set and the orphans view are present.
             Assert.Equal(store.GlobalSet.Id, items[0].Tag as string);
@@ -90,7 +90,7 @@ public class FavoritesEditorWindowTests
         {
             ListBox? containers = editor.FindControl<ListBox>("ContainersList");
             Assert.NotNull(containers);
-            var items = Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(containers.ItemsSource).ToList();
+            var items = Assert.IsType<IEnumerable<ListBoxItem>>(containers.ItemsSource, exactMatch: false).ToList();
             ListBoxItem setRow = items.Single(i => string.Equals(i.Tag as string, set.Id, StringComparison.Ordinal));
             CheckBox checkbox = ((StackPanel)setRow.Content!).Children.OfType<CheckBox>().Single();
 
@@ -281,7 +281,7 @@ public class FavoritesEditorWindowTests
     private static void SelectContainer(FavoritesEditorWindow editor, string containerId)
     {
         ListBox containers = editor.FindControl<ListBox>("ContainersList")!;
-        var items = Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(containers.ItemsSource).ToList();
+        var items = Assert.IsType<IEnumerable<ListBoxItem>>(containers.ItemsSource, exactMatch: false).ToList();
         containers.SelectedItem = items.Single(i => string.Equals(i.Tag as string, containerId, StringComparison.Ordinal));
         Dispatcher.UIThread.RunJobs();
     }

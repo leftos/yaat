@@ -437,7 +437,7 @@ public class LineUpRestoreRoundTripTests(ITestOutputHelper output)
     /// </summary>
     private static StateSnapshotDto RoundTripEditingLineUp(StateSnapshotDto snapshot, Action<JsonObject> editLineUp)
     {
-        JsonNode node = Assert.IsAssignableFrom<JsonNode>(JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default));
+        JsonNode node = Assert.IsType<JsonNode>(JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default), exactMatch: false);
         List<JsonObject> lineUps = [.. LineUpPhaseObjects(node)];
         Assert.NotEmpty(lineUps);
         foreach (JsonObject lineUp in lineUps)

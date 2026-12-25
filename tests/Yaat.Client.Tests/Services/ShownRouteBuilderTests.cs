@@ -166,7 +166,7 @@ public class ShownRouteBuilderTests
     private static List<string> RenderTokens(DrawnWaypoint waypoint) =>
         [
             .. Assert
-                .IsAssignableFrom<IReadOnlyList<IReadOnlyList<NavRouteRestrictionToken>>>(waypoint.RestrictionTokens)
+                .IsType<IReadOnlyList<IReadOnlyList<NavRouteRestrictionToken>>>(waypoint.RestrictionTokens, exactMatch: false)
                 .Select(line => string.Join(" ", line.Select(t => t.Latent ? $"~{t.Text}~" : t.Text))),
         ];
 }

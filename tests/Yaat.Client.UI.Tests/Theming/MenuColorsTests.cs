@@ -83,7 +83,7 @@ public class MenuColorsTests
             window.Show();
 
             button.SetThemedResource("ButtonBackgroundPointerOver", ThemeKeys.Hover);
-            ISolidColorBrush brush = Assert.IsAssignableFrom<ISolidColorBrush>(button.Resources["ButtonBackgroundPointerOver"]);
+            ISolidColorBrush brush = Assert.IsType<ISolidColorBrush>(button.Resources["ButtonBackgroundPointerOver"], exactMatch: false);
             Assert.Equal(PaletteColor.Of(ThemeKeys.Hover, ThemeVariant.Dark), brush.Color);
 
             app.RequestedThemeVariant = ThemeVariant.Light;

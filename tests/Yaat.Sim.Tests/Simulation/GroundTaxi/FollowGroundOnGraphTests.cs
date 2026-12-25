@@ -3204,10 +3204,7 @@ public class FollowGroundOnGraphTests(ITestOutputHelper output)
         engine.World.AddAircraft(follower);
         engine.World.AddAircraft(FollowCornerGeometry.SpawnAtStand(layout, LeadCallsign));
         Assert.False(RunwayOccupancy.IsOnPavement(follower, runway), "the follower starts on 28R's pavement");
-        Assert.True(
-            FollowingPhase.RunwayInsideHoldLine(follower, layout)?.Id.Overlaps(runway.Id) == true,
-            "the follower is not inside 28R's hold line"
-        );
+        Assert.True(FollowingPhase.RunwayInsideHoldLine(follower, layout)?.Id.Overlaps(runway.Id), "the follower is not inside 28R's hold line");
         CommandResult result = engine.SendCommand(FollowerCallsign, $"FOLLOWG {LeadCallsign}");
         Assert.True(result.Success, result.Message);
 

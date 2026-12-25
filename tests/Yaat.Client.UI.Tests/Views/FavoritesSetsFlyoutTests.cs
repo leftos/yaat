@@ -395,7 +395,7 @@ public class FavoritesSetsFlyoutTests
     }
 
     private static Control OpenFlyoutContent(FavoritesBarView view) =>
-        Assert.IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content);
+        Assert.IsType<Control>(Assert.Single(view.OpenEditorFlyouts).Content, exactMatch: false);
 
     private static Button FlyoutButton(Control content, string text) =>
         content.GetLogicalDescendants().OfType<Button>().Single(b => (b.Content as string) == text);
@@ -757,7 +757,7 @@ public class FavoritesSetsFlyoutTests
 
             view.OpenAddFlyoutForCommand("FH 180");
             Dispatcher.UIThread.RunJobs();
-            Control content = Assert.IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content);
+            Control content = Assert.IsType<Control>(Assert.Single(view.OpenEditorFlyouts).Content, exactMatch: false);
             content.GetLogicalDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Label (e.g. FH 270)").Text = "FSF-QuickAdd";
             content
                 .GetLogicalDescendants()

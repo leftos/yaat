@@ -70,7 +70,7 @@ public partial class PushThenTaxiSweepTests(ITestOutputHelper output)
     private static readonly Lazy<IReadOnlyList<object[]>> AllCases = new(BuildAllCases);
 
     /// <summary>Every (airport, stand, lane) the sweep pushes.</summary>
-    public static IEnumerable<object[]> SweepCases() => AllCases.Value;
+    public static TheoryData<string, string, string> SweepCases() => [.. AllCases.Value.Select(c => ((string)c[0], (string)c[1], (string)c[2]))];
 
     /// <summary>Counts the sweep's pushes and taxi clearances at each airport, and how long enumerating them took.</summary>
     [Fact]

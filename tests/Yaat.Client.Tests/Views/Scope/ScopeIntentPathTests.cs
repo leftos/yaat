@@ -160,7 +160,11 @@ public class ScopeIntentPathTests
         Assert.Equal(
             "A100",
             Assert
-                .Single(Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<IReadOnlyList<NavRouteRestrictionToken>>>(segment.Fixes[0].Restrictions)))
+                .Single(
+                    Assert.Single(
+                        Assert.IsType<IReadOnlyList<IReadOnlyList<NavRouteRestrictionToken>>>(segment.Fixes[0].Restrictions, exactMatch: false)
+                    )
+                )
                 .Text
         );
         Assert.Null(segment.Fixes[1].Restrictions);

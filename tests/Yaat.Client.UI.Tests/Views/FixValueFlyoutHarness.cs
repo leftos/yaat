@@ -54,8 +54,9 @@ internal static class FixValueFlyoutHarness
     {
         MenuItem entry = Assert.IsType<MenuItem>(MenuCatalog.Get(id).Build(aircraft, Context(), host));
         entry.IsSubMenuOpen = true;
-        return Assert.IsAssignableFrom<FixValueFlyoutPanel>(
-            Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header).Child
+        return Assert.IsType<FixValueFlyoutPanel>(
+            Assert.IsType<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header, exactMatch: false).Child,
+            exactMatch: false
         );
     }
 
@@ -74,8 +75,10 @@ internal static class FixValueFlyoutHarness
         /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
         public void Press(Key key)
         {
-            IInputElement? focused = TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(Flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
-            Assert.IsAssignableFrom<Control>(focused).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+            IInputElement? focused = TopLevel
+                .GetTopLevel(Assert.IsType<Visual>(Flyout.Popup.Child, exactMatch: false))
+                ?.FocusManager?.GetFocusedElement();
+            Assert.IsType<Control>(focused, exactMatch: false).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
             Dispatcher.UIThread.RunJobs();
             Layout(Flyout);
         }
@@ -101,8 +104,8 @@ internal static class FixValueFlyoutHarness
             QuickCommandStrip.OpenSubmenu(button);
             MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
             Layout(flyout);
-            FlyoutPanelHost holder = Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(flyout.Items.OfType<MenuItem>()).Header);
-            return new OpenedFlyout(window, menu, flyout, Assert.IsAssignableFrom<FixValueFlyoutPanel>(holder.Child));
+            FlyoutPanelHost holder = Assert.IsType<FlyoutPanelHost>(Assert.Single(flyout.Items.OfType<MenuItem>()).Header, exactMatch: false);
+            return new OpenedFlyout(window, menu, flyout, Assert.IsType<FixValueFlyoutPanel>(holder.Child, exactMatch: false));
         }
         catch
         {

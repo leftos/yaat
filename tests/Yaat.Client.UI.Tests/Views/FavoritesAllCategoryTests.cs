@@ -85,7 +85,7 @@ public class FavoritesAllCategoryTests
     private static Control OpenEditorContent(FavoritesBarView view)
     {
         Flyout flyout = Assert.Single(view.OpenEditorFlyouts);
-        return Assert.IsAssignableFrom<Control>(flyout.Content);
+        return Assert.IsType<Control>(flyout.Content, exactMatch: false);
     }
 
     private static Button FavoriteButton(TabControl tabs, string header, string favoriteId) =>
@@ -148,7 +148,7 @@ public class FavoritesAllCategoryTests
             Dispatcher.UIThread.RunJobs();
 
             ComboBox categoryBox = OpenEditorContent(view).GetLogicalDescendants().OfType<ComboBox>().Single();
-            FavoriteCommandCategory[] offered = [.. Assert.IsAssignableFrom<IEnumerable<FavoriteCommandCategory>>(categoryBox.ItemsSource)];
+            FavoriteCommandCategory[] offered = [.. Assert.IsType<IEnumerable<FavoriteCommandCategory>>(categoryBox.ItemsSource, exactMatch: false)];
             Assert.Equal(
                 [
                     FavoriteCommandCategory.Air,

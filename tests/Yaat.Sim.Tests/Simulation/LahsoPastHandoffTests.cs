@@ -1079,7 +1079,7 @@ public class LahsoPastHandoffTests(ITestOutputHelper output)
 
         CommandResult clandf = setup.Engine.SendCommand(Callsign, "CLANDF");
         Assert.True(clandf.Success, $"CLANDF failed: {clandf.Message}");
-        Assert.True(setup.Aircraft.Phases?.ForceLanding == true, "the forced landing must be in force");
+        Assert.True(setup.Aircraft.Phases?.ForceLanding, "the forced landing must be in force");
 
         LandingPhase landing = setup.Aircraft.Phases!.Phases.OfType<LandingPhase>().Single();
         double limitNm = LandingPhase.LahsoStopLimitNm(setup.Target.DistFromThresholdNm, setup.Aircraft.AircraftType);
@@ -1132,7 +1132,10 @@ public class LahsoPastHandoffTests(ITestOutputHelper output)
 
             if (sawLanding && (current is not LandingPhase))
             {
-                Assert.False(setup.Aircraft.Phases?.ForcedRollout == true, $"t+{t}s: the runway exit was handed a forced rollout in {current?.Name}");
+                Assert.False(
+                    setup.Aircraft.Phases?.ForcedRollout ?? false,
+                    $"t+{t}s: the runway exit was handed a forced rollout in {current?.Name}"
+                );
             }
 
             if ((current is RunwayHoldingPhase) && (setup.Aircraft.GroundSpeed < 0.5))

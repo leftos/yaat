@@ -27,7 +27,7 @@ public class PopupTopmostTests
 
         menu.Open(border);
 
-        Popup popup = Assert.IsAssignableFrom<Popup>(menu.Parent);
+        Popup popup = Assert.IsType<Popup>(menu.Parent, exactMatch: false);
         Assert.True(popup.Topmost, "a context menu's popup must be topmost while open");
 
         menu.Close();

@@ -727,10 +727,13 @@ public sealed class StarsDcbSubmenuTests : IDisposable
             FocusCanvas(window, view);
             view.OnFieldClicked("UAL238", ScopeFieldAction.OpenAltitudeMenu, default, KeyModifiers.None);
             Settle(window);
-            ScopeDataPopupBase popup = Assert.IsAssignableFrom<ScopeDataPopupBase>(view.ActiveFieldPopup);
+            ScopeDataPopupBase popup = Assert.IsType<ScopeDataPopupBase>(view.ActiveFieldPopup, exactMatch: false);
             Assert.True(popup.IsOpen);
             // The key goes in where the popup holds the focus; its route tunnels through the window, as the app's does.
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(Assert.IsAssignableFrom<Control>(popup.Popup.Child)));
+            TopLevel top = Assert.IsType<TopLevel>(
+                TopLevel.GetTopLevel(Assert.IsType<Control>(popup.Popup.Child, exactMatch: false)),
+                exactMatch: false
+            );
 
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Settle(window);
