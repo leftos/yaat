@@ -93,6 +93,28 @@ public class CompletionAccountingDetectorTests
     }
 
     [Fact]
+    public void PhantomGhostVanish_MakesNoFinding()
+    {
+        AircraftState aircraft = Aircraft("N1");
+        aircraft.Ghost.IsUnsupported = true;
+
+        Assert.Empty(Vanish(aircraft));
+    }
+
+    [Fact]
+    public void OverlayGhostVanish_OpensOneFinding()
+    {
+        AircraftState aircraft = Aircraft("N1");
+        aircraft.Ghost.IsUnsupported = true;
+        aircraft.Ghost.IsOverlay = true;
+
+        SoakFinding finding = Assert.Single(Vanish(aircraft));
+
+        Assert.Equal("N1", finding.SubjectKey);
+        Assert.Equal(SoakTier.HardFailure, finding.Tier);
+    }
+
+    [Fact]
     public void OnhsDelThroughTheEngine_OpensOneFinding()
     {
         SimulationEngine engine = Engine();

@@ -44,7 +44,7 @@ while it persists, and close it when it resolves. One condition = **one finding*
 | `tick-exception` | catch around `AdvanceOneSecond`; exception type + stack in finding data; ends the episode |
 | `simlog-error` | captured records at `LogLevel.Error` or above, keyed by (level, category, message template); no aircraft owns them; the message is the first record's text and exception first line, the peak a record count; lower levels are ignored |
 | `physics-sanity` | per aircraft, keyed `<kind>\|<callsign>`: `nonfinite` (lat, lon, altitude, IAS, ground speed, true heading), `altitude` (below −1,000 ft or above 70,000 ft), `speed` (GS above 700 kt), `teleport` (moved more than max(3 × GS / 3600, 0.5) NM in one second; skipped on first sight, for a shadow including the second it is assumed, a respawn, or a `WARP`/`WARPG`) |
-| `completion-accounting` | an aircraft that left the world with `CompletionReason` still Active, found by diffing the previous second's aircraft references against the snapshot (the DEL-without-completion-stamp gap); live-traffic shadows excluded |
+| `completion-accounting` | an aircraft that left the world with `CompletionReason` still Active, found by diffing the previous second's aircraft references against the snapshot (the DEL-without-completion-stamp gap); live-traffic shadows and unsupported ghost tracks that are not overlays (`AircraftGhostTrack`) excluded |
 
 ### Tier B — Progress (Warning)
 
@@ -59,9 +59,11 @@ while it persists, and close it when it resolves. One condition = **one finding*
 
 **`stuck-aircraft`, the stall.** An aircraft in a movement phase (`StuckAircraftRule.IsMovementPhase`) with no ordered stop (`StuckAircraftRule.IsOrderedStop`) moves less than 50 ft net for 180 s, or 600 s when it had an `AutoYieldTarget` at any point of the stall. The message is `<phase>: no net movement for <n>s`, with ` while yielding to <callsign>` when it is yielding as the finding opens.
 
-**Departure-queue exemption.** A stalled aircraft in `TaxiingPhase` or `FollowingPhase` is exempt when its yield chain (`AutoYieldTarget`, else the `FollowingPhase` lead) ends at an aircraft holding short at the `DestinationRunway` bar of its own departure runway. That runway is `RunwaySpawnCall.RunwayOf`, else a follower's lead departure runway. An aircraft with neither steps to the aircraft the ground conflict detector stopped it for on the last pass (`AircraftGroundOps.WaitBlockersLastPass`), and every such blocker must itself be the bar holder or a departure for the same runway that leads on to it. The walk ends exempt at the first bar holder; a chain that loops, or runs past 64 steps, is never exempt.
+**Departure-queue exemption.** A stalled aircraft in `TaxiingPhase` or `FollowingPhase` is exempt when its yield chain (`AutoYieldTarget`, else the `FollowingPhase` lead) ends at an aircraft holding short at the `DestinationRunway` bar of its own departure runway. That runway is `RunwaySpawnCall.RunwayOf`, else a follower's lead departure runway; a follower whose flight plan does not depart its airport (`FollowingPhase.DepartsFromThisAirport`) has none, so is not exempt.
 
-**`stuck-aircraft`, the orphaned flight.** Subject key `orphan|<callsign>`. An airborne aircraft with a route stays within 100 ft, 5 degrees of heading and 10 kt of IAS of where the window began, while its distance to the last route fix strictly rises for 20 minutes.
+An aircraft with no yield target or lead steps to the aircraft the ground conflict detector stopped it for on the last pass (`AircraftGroundOps.WaitBlockersLastPass`), and every such blocker must itself be the bar holder or a departure for the same runway that leads on to it. The walk ends exempt at the first bar holder; a chain that loops, or runs past 64 steps, is never exempt.
+
+**`stuck-aircraft`, the orphaned flight.** Subject key `orphan|<callsign>`. An airborne aircraft stays within 100 ft, 5 degrees of heading and 10 kt of IAS of where the window began, while its distance to a reference point strictly rises for 20 minutes. The point is the last route fix, or, with an empty route and an assigned heading, the flight-plan destination airport; with neither there is no orphan finding.
 
 **`gridlock`.** The yield graph runs each aircraft to its `AutoYieldTarget`. The subject key is the member callsigns, sorted and joined by `+`; aircraft whose yield path reaches the cycle are attached as occurrences. The condition closes when the set breaks. Livelock is not detected.
 

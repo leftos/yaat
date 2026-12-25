@@ -6,13 +6,14 @@ namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Watchdog: an aircraft in a movement phase that makes no net progress for <see cref="StuckAfterSeconds"/> is stuck —
-/// a pathfinder loop, a give-way deadlock, a phase that never completes. Stops the controller ordered (HOLD / GIVEWAY,
-/// a hold for release) are sequencing, not stalls (7110.65 §3-8-1), and never count — except a GIVEWAY still pending on
-/// the landing runway (<see cref="AircraftState.HasGiveWayPendingOnLandingRunway"/>), which never stops the aircraft
-/// there and would hide a real stall: an arrival that stops on its exit under one is stuck like any other. A stop the
-/// ground-conflict detector imposed (the aircraft is yielding to traffic ahead) is routine in a departure queue and only
-/// counts after <see cref="YieldingStuckAfterSeconds"/> — and a stall that yielded at any point keeps that longer
-/// threshold, since the detector releases its limit a moment before the aircraft actually rolls. Phases that
+/// a pathfinder loop, a give-way deadlock, a phase that never completes. Stops the controller ordered (HOLD / GIVEWAY) are
+/// sequencing, not stalls (7110.65 §3-8-1), and never count — except a GIVEWAY still pending on the landing runway
+/// (<see cref="AircraftState.HasGiveWayPendingOnLandingRunway"/>), which never stops the aircraft there and would hide a real
+/// stall: an arrival that stops on its exit under one is stuck like any other. A hold for release never exempts a movement-phase
+/// aircraft: holding short is not a movement phase, so a held aircraft at the runway is never judged, while one held during
+/// pushback or taxi is. A stop the ground-conflict detector imposed (the aircraft is yielding to traffic ahead) is routine in a
+/// departure queue and only counts after <see cref="YieldingStuckAfterSeconds"/> — and a stall that yielded at any point keeps
+/// that longer threshold, since the detector releases its limit a moment before the aircraft actually rolls. Phases that
 /// legitimately wait for a command (parking, hold-short, LUAW, the ground holds) and airborne holds are never stuck.
 /// </summary>
 public sealed class StuckAircraftRule : IDecisionRule
@@ -71,11 +72,12 @@ public sealed class StuckAircraftRule : IDecisionRule
     }
 
     /// <summary>
-    /// A stop the controller ordered (HOLD / GIVEWAY, a hold for release), which is sequencing rather than a stall — except a
-    /// GIVEWAY still pending on the landing runway (<see cref="AircraftState.HasGiveWayPendingOnLandingRunway"/>).
+    /// A stop the controller ordered (HOLD / GIVEWAY), which is sequencing rather than a stall — except a GIVEWAY still pending
+    /// on the landing runway (<see cref="AircraftState.HasGiveWayPendingOnLandingRunway"/>). A hold for release never exempts a
+    /// movement-phase aircraft: holding short is not a movement phase, so a held aircraft at the runway is never judged, while
+    /// one held during pushback or taxi is.
     /// </summary>
-    public static bool IsOrderedStop(AircraftState aircraft) =>
-        ((aircraft.Ground.Hold is not null) && !aircraft.HasGiveWayPendingOnLandingRunway) || aircraft.Ground.HeldForRelease;
+    public static bool IsOrderedStop(AircraftState aircraft) => (aircraft.Ground.Hold is not null) && !aircraft.HasGiveWayPendingOnLandingRunway;
 
     /// <summary>Phases whose whole point is to move the aircraft; anything else is allowed to sit still.</summary>
     public static bool IsMovementPhase(Phases.Phase? phase) =>

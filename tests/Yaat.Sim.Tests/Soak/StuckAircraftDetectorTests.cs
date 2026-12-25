@@ -89,6 +89,15 @@ public class StuckAircraftDetectorTests
     public void StoppedTaxier_179s_MakesNoFinding() => Assert.Empty(Run([StoppedTaxier()], 179));
 
     [Fact]
+    public void HeldForReleaseTaxier_181s_Opens()
+    {
+        AircraftState taxier = StoppedTaxier();
+        taxier.Ground.HeldForRelease = true;
+
+        AssertStuck(Run([taxier], 181), "AAL1", 180, "Taxiing: no net movement for 180s");
+    }
+
+    [Fact]
     public void Moving50Ft_ResetsTheStall()
     {
         AircraftState taxier = StoppedTaxier();
@@ -200,6 +209,32 @@ public class StuckAircraftDetectorTests
         AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
         AircraftState follower = OnGround("AAL1", GeoMath.ProjectPoint(Oak28R().Bar.Position, new TrueHeading(90), 0.2), new FollowingPhase("UAL3"));
         follower.Phases!.AssignedRunway = Oak28R().Runway;
+
+        Assert.Empty(Run([follower, holding], 700));
+    }
+
+    [Fact]
+    public void FollowerWithAFlightPlanForAnotherAirportBehindALeadHoldingShort_OpensAt600s()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState follower = OnGround("AAL1", GeoMath.ProjectPoint(Oak28R().Bar.Position, new TrueHeading(90), 0.2), new FollowingPhase("UAL3"));
+        follower.Phases!.AssignedRunway = Oak28R().Runway;
+        follower.FlightPlan.Departure = "KSFO";
+        follower.FlightPlan.Destination = "KOAK";
+        follower.Ground.AutoYieldTarget = "UAL3";
+
+        AssertStuck(Run([follower, holding], 601), "AAL1", 600, "Following UAL3: no net movement for 600s while yielding to UAL3");
+    }
+
+    [Fact]
+    public void VfrLocalFollowerBehindALeadHoldingShort_IsExempt()
+    {
+        AircraftState holding = HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+        AircraftState follower = OnGround("AAL1", GeoMath.ProjectPoint(Oak28R().Bar.Position, new TrueHeading(90), 0.2), new FollowingPhase("UAL3"));
+        follower.Phases!.AssignedRunway = Oak28R().Runway;
+        follower.FlightPlan.Departure = "";
+        follower.FlightPlan.Destination = "";
+        follower.Ground.AutoYieldTarget = "UAL3";
 
         Assert.Empty(Run([follower, holding], 700));
     }
@@ -498,5 +533,72 @@ public class StuckAircraftDetectorTests
                 }
             )
         );
+    }
+
+    private static IReadOnlyList<SoakFinding> RunFlying(AircraftState aircraft) =>
+        Run(
+            [aircraft],
+            1300,
+            t =>
+            {
+                if (t > 0)
+                {
+                    FlyOneSecond(aircraft);
+                }
+            }
+        );
+
+    [Fact]
+    public void OrphanOnAnAssignedHeadingWithAnEmptyRoute_OpensFromItsDestinationAt1200s()
+    {
+        (AircraftState aircraft, _) = Orphan();
+        (double Lat, double Lon) koak =
+            NavigationDatabase.Instance.GetAirportPosition("KOAK") ?? throw new InvalidOperationException("no KOAK position");
+        var destination = new LatLon(koak.Lat, koak.Lon);
+        aircraft.Targets.NavigationRoute.Clear();
+        aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(90);
+        double distanceAtOpen = 0;
+        IReadOnlyList<SoakFinding> findings = Run(
+            [aircraft],
+            1201,
+            t =>
+            {
+                if (t > 0)
+                {
+                    FlyOneSecond(aircraft);
+                }
+
+                if (t == 1200)
+                {
+                    distanceAtOpen = GeoMath.DistanceNm(aircraft.Position, destination);
+                }
+            }
+        );
+
+        string expected = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"orphaned: 8000 ft, hdg 90, 250 kt, {distanceAtOpen:F1} nm from KOAK and rising for 1200s"
+        );
+        AssertStuck(findings, "orphan|AAL1", 1200, expected);
+    }
+
+    [Fact]
+    public void OrphanWithAnEmptyRouteAndNoAssignedHeading_MakesNoFinding()
+    {
+        (AircraftState aircraft, _) = Orphan();
+        aircraft.Targets.NavigationRoute.Clear();
+
+        Assert.Empty(RunFlying(aircraft));
+    }
+
+    [Fact]
+    public void OrphanOnAnAssignedHeadingWithAnEmptyDestination_MakesNoFinding()
+    {
+        (AircraftState aircraft, _) = Orphan();
+        aircraft.Targets.NavigationRoute.Clear();
+        aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(90);
+        aircraft.FlightPlan.Destination = "";
+
+        Assert.Empty(RunFlying(aircraft));
     }
 }

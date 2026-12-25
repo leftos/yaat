@@ -1,5 +1,6 @@
 using System.Globalization;
 using Yaat.Sim.ControllerAi.Rules;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -16,8 +17,8 @@ namespace Yaat.Sim.Soak.Detectors;
 /// departure bar of its own runway is queued for departure and exempt: the chain follows each aircraft's yield target (or follow
 /// lead), else the ground conflict detector's wait-for edges from it (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>, the
 /// blockers its last pass stopped it for), each of which must lead to the bar. An orphaned flight is an airborne
-/// aircraft holding its altitude, heading and speed while its distance to the last fix of its route keeps rising for
-/// <see cref="OrphanAfterSeconds"/>.
+/// aircraft holding its altitude, heading and speed while its distance to the last fix of its route — or, with an empty route
+/// and an assigned heading, to its flight-plan destination — keeps rising for <see cref="OrphanAfterSeconds"/>.
 /// One condition per aircraft and kind, owned by the callsign; reads the snapshot only.
 /// </summary>
 public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakDetector
@@ -151,16 +152,21 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
 
     /// <summary>
     /// The departure runway of an aircraft taxiing out or following: its phases' runway (<see cref="RunwaySpawnCall.RunwayOf"/>), else,
-    /// following with none of its own, the end of the lead's departure bar it takes (<see cref="FollowingPhase.LeadDeparture"/>).
+    /// following with none of its own, the lead's departure bar it latched (<see cref="FollowingPhase.LeadDeparture"/>). A following
+    /// aircraft whose flight plan does not depart its airport (<c>FollowingPhase.DepartsFromThisAirport</c>) has none.
     /// Null in any other phase: an arrival keeps its landing runway assigned through the runway exit and clear-runway phases.
     /// </summary>
     private static RunwayIdentifier? OwnDepartureRunway(AircraftState aircraft) =>
         aircraft.Phases?.CurrentPhase switch
         {
             TaxiingPhase => RunwaySpawnCall.RunwayOf(aircraft)?.Id,
-            FollowingPhase following => RunwaySpawnCall.RunwayOf(aircraft)?.Id ?? LeadDepartureRunway(following),
+            FollowingPhase following when DepartsFromThisAirport(aircraft) => RunwaySpawnCall.RunwayOf(aircraft)?.Id
+                ?? LeadDepartureRunway(following),
             _ => null,
         };
+
+    private static bool DepartsFromThisAirport(AircraftState aircraft) =>
+        FollowingPhase.DepartsFromThisAirport(aircraft.FlightPlan, aircraft.Ground.Layout?.AirportId ?? aircraft.AirportId);
 
     private static RunwayIdentifier? LeadDepartureRunway(FollowingPhase following) =>
         following.LeadDeparture is { } lead ? RunwayIdentifier.Parse(lead.RunwayEnd) : null;
@@ -208,19 +214,17 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
     private void ObserveOrphan(AircraftState aircraft, double now)
     {
         string subject = OrphanPrefix + aircraft.Callsign;
-        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
-        if (aircraft.IsOnGround || (route.Count == 0))
+        if (aircraft.IsOnGround || (OrphanReference(aircraft) is not { } reference))
         {
             _orphans.Remove(aircraft.Callsign);
             CloseIfOpen(subject, now);
             return;
         }
 
-        NavigationTarget fix = route[^1];
-        double distanceNm = GeoMath.DistanceNm(aircraft.Position, fix.Position);
-        if (!_orphans.TryGetValue(aircraft.Callsign, out OrphanTrack? track) || !track.Holds(aircraft, fix.Name, distanceNm))
+        double distanceNm = GeoMath.DistanceNm(aircraft.Position, reference.Position);
+        if (!_orphans.TryGetValue(aircraft.Callsign, out OrphanTrack? track) || !track.Holds(aircraft, reference.Name, distanceNm))
         {
-            _orphans[aircraft.Callsign] = new OrphanTrack(aircraft, fix.Name, distanceNm, now);
+            _orphans[aircraft.Callsign] = new OrphanTrack(aircraft, reference.Name, distanceNm, now);
             CloseIfOpen(subject, now);
             return;
         }
@@ -232,10 +236,34 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
             string message = string.Create(
                 CultureInfo.InvariantCulture,
                 $"orphaned: {aircraft.Altitude:F0} ft, hdg {aircraft.TrueHeading.Degrees:F0}, {aircraft.IndicatedAirspeed:F0} kt, "
-                    + $"{distanceNm:F1} nm from {fix.Name} and rising for {rising:F0}s"
+                    + $"{distanceNm:F1} nm from {reference.Name} and rising for {rising:F0}s"
             );
             Open(subject, aircraft.Callsign, now, message);
         }
+    }
+
+    /// <summary>
+    /// The point the aircraft's distance is measured to, and the name it goes by: the last fix of its route; with an empty
+    /// route and an assigned heading (a forgotten vector), its flight-plan destination's airport; null when neither applies.
+    /// </summary>
+    private static (string Name, LatLon Position)? OrphanReference(AircraftState aircraft)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        if (route.Count > 0)
+        {
+            NavigationTarget fix = route[^1];
+            return (fix.Name, fix.Position);
+        }
+
+        if (
+            (aircraft.Targets.AssignedMagneticHeading is null)
+            || (NavigationDatabase.Instance.GetAirportPosition(aircraft.FlightPlan.Destination) is not { } airport)
+        )
+        {
+            return null;
+        }
+
+        return (aircraft.FlightPlan.Destination, new LatLon(airport.Lat, airport.Lon));
     }
 
     private void Open(string subject, string callsign, double now, string message) =>
@@ -284,7 +312,7 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
         public bool YieldedDuringStall { get; set; } = yielded;
     }
 
-    private sealed class OrphanTrack(AircraftState anchor, string fixName, double distanceNm, double startedAtSeconds)
+    private sealed class OrphanTrack(AircraftState anchor, string referenceName, double distanceNm, double startedAtSeconds)
     {
         private readonly double _altitudeFt = anchor.Altitude;
         private readonly TrueHeading _heading = anchor.TrueHeading;
@@ -294,9 +322,9 @@ public sealed class StuckAircraftDetector(FindingAggregator aggregator) : ISoakD
 
         public double LastDistanceNm { get; set; } = distanceNm;
 
-        /// <summary>Still the same flight state: the same last fix, within every band of the anchor, distance strictly rising.</summary>
-        public bool Holds(AircraftState aircraft, string fix, double distance) =>
-            string.Equals(fix, fixName, StringComparison.Ordinal)
+        /// <summary>Still the same flight state: the same reference point, within every band of the anchor, distance strictly rising.</summary>
+        public bool Holds(AircraftState aircraft, string reference, double distance) =>
+            string.Equals(reference, referenceName, StringComparison.Ordinal)
             && (Math.Abs(aircraft.Altitude - _altitudeFt) <= OrphanAltitudeBandFt)
             && (aircraft.TrueHeading.AbsAngleTo(_heading) <= OrphanHeadingBandDeg)
             && (Math.Abs(aircraft.IndicatedAirspeed - _iasKts) <= OrphanSpeedBandKts)

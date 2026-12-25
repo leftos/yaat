@@ -1801,7 +1801,7 @@ _Avoid_: anomaly (the controller AI's own ledger entry, which a detector may tur
 Aircraft on the ground each yielding to the next in a closed cycle, all stopped, for long enough that the soak harness reports it.
 
 **Orphaned flight**:
-An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route, so nothing is going to bring it anywhere.
+An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route (or, with an empty route and an assigned heading, its flight-plan destination), so nothing is going to bring it anywhere.
 
 **Positive control**:
 A run or test with a known real pathology, which a detector must report to show it can fire.

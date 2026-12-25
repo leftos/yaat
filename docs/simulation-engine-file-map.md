@@ -172,9 +172,9 @@ FindingAggregator.cs           # Dedups conditions into findings: grace period (
 SoakDetectorRegistry.cs        # Every soak detector by id, in tier order (HardFailure, Progress, Advisory), with its tier, a one-line description and a factory taking the FindingAggregator; Find(id) for detector flags
 Detectors/TickExceptionDetector.cs # tick-exception: one HardFailure finding carrying the stack of a caught tick exception
 Detectors/AiRejectionDetector.cs # ai-rejection: AI anomaly ledger to Progress findings; rejected commands dedup by (position, verb, reason template); StuckAircraft is ignored
-Detectors/StuckAircraftDetector.cs # stuck-aircraft: Progress findings for a movement-phase stall (departure queue exempt) and, keyed "orphan|<callsign>", for an orphaned flight receding past its last route fix
+Detectors/StuckAircraftDetector.cs # stuck-aircraft: Progress findings for a movement-phase stall (departure queue exempt) and, keyed "orphan|<callsign>", for an orphaned flight receding past its last route fix (empty route with an assigned heading: its flight-plan destination)
 Detectors/GridlockDetector.cs  # gridlock: a Progress finding for a stopped cycle of the ground yield graph, keyed by its sorted callsigns joined by '+'; aircraft whose yield path reaches it are occurrences
-Detectors/CompletionAccountingDetector.cs # completion-accounting: a HardFailure finding for an aircraft that left the world still Active (no completion record), found by diffing the previous tick's references; shadows excluded
+Detectors/CompletionAccountingDetector.cs # completion-accounting: a HardFailure finding for an aircraft that left the world still Active (no completion record), found by diffing the previous tick's references; shadows and non-overlay unsupported ghosts excluded
 Detectors/SeparationDetector.cs # conflict-alert and eram-conflict: an Advisory finding per conflict id while the pair is in the STARS or ERAM conflict set, VFR-VFR pairs tagged
 Detectors/PhysicsSanityDetector.cs # physics-sanity: HardFailure findings keyed "<kind>|<callsign>" for non-finite state, altitude or ground speed out of bounds, and a one-second teleport that no shadow, respawn or WARP/WARPG explains
 Detectors/SimLogErrorDetector.cs # simlog-error: a HardFailure finding per (level, category, message template) of captured Error-or-above log records, counting repeats

@@ -7,7 +7,9 @@ namespace Yaat.Sim.Soak.Detectors;
 /// references; one that is no longer in the snapshot (removed, or replaced by a same-callsign spawn) while its
 /// <see cref="AircraftState.CompletionReason"/> is still Active is a silent despawn, since the world records an exit only
 /// for a stamped aircraft. One instant HardFailure finding per despawn, keyed and owned by the callsign. Live-traffic
-/// shadows are not completions and are skipped. An aircraft spawned and removed inside one second is never seen.
+/// shadows are not completions and are skipped. A pure phantom ghost track (<see cref="AircraftGhostTrack.IsUnsupported"/>
+/// without <see cref="AircraftGhostTrack.IsOverlay"/>) is dropped without completing and is skipped; an overlay ghost on a real
+/// aircraft is still reported. An aircraft spawned and removed inside one second is never seen.
 /// </summary>
 public sealed class CompletionAccountingDetector(FindingAggregator aggregator) : ISoakDetector
 {
@@ -38,7 +40,10 @@ public sealed class CompletionAccountingDetector(FindingAggregator aggregator) :
         // Every despawn is opened and closed on the second it is seen, so nothing is left open.
     }
 
-    private static bool IsSilentDespawn(AircraftState aircraft) => !aircraft.IsShadow && (aircraft.CompletionReason == CompletionReason.Active);
+    private static bool IsSilentDespawn(AircraftState aircraft) =>
+        !aircraft.IsShadow && (aircraft.CompletionReason == CompletionReason.Active) && !IsPurePhantom(aircraft);
+
+    private static bool IsPurePhantom(AircraftState aircraft) => aircraft.Ghost.IsUnsupported && !aircraft.Ghost.IsOverlay;
 
     private void Report(AircraftState aircraft, double atSeconds)
     {
