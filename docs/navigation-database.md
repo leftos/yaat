@@ -207,16 +207,16 @@ The CIFP loaders resolve the ident the file holds an airport under with one help
 
 ### A bare id shared by an airport and a navaid is the navaid
 
-About 450 airport FAA ids are also CIFP navaid ids (`SAC`, `OAK`, `CCR`, `LKV`). `GetFixPosition` resolves such a bare id to the **navaid**, including for an airport whose only id is its FAA id (`AZN`, `HEY`, `HGT`, `TNV`); for those, the index build adds `K<id>` as the airport's name when that key is otherwise free (user ruling 2026-09-28), so `DCT KHEY` reaches Hanchey and `DCT HEY` the HANCHEY navaid.
+About 450 airport FAA ids are also CIFP navaid ids (`SAC`, `OAK`, `LKV`). `GetFixPosition` resolves such a bare id to the **navaid**, including for an airport whose only id is its FAA id (`AZN`, `HEY`, `HGT`, `TNV`); for those, the index build adds `K<id>` as the airport's name when that key is otherwise free (user ruling 2026-09-28), so `DCT KHEY` reaches Hanchey and `DCT HEY` the HANCHEY navaid.
 
 A standalone TACAN or DME wins a bare id the same way: `DOB` is the DME, and the FAA-only airport keeps its K-form (`KDOB`). An ILS/DME never enters this contest, being no fix.
 
-So `DCT CCR` flies to the CONCORD VOR and `DCT KCCR` to Buchanan Field; scenario spawns and paths written with a bare colliding id sit on the navaid (LKV is 20.5 nm from its field, SAC 4.97 nm).
+So `DCT SAC` flies to the SACRAMENTO VORTAC and `DCT KSAC` to Sacramento Executive; scenario spawns and paths written with a bare colliding id sit on the navaid (LKV is 20.5 nm from its field, SAC 4.97 nm).
 
 A caller that means the airport never uses `GetFixPosition`:
 
 - **`GetAirportPosition(id)`** takes the FAA or ICAO form and returns the airport reference point. Weather and METAR interpolation, the tower list, visual acquisition, the generators, auto-delete, the live-traffic scope and the SWIM slicer use it.
-- **Route tokens are always fixes** (user ruling 2026-09-28). A US flight plan's route field never names its own airports: `NIMI6 OAK V6 SAC` to KSAC ends at the SACRAMENTO VORTAC, with "direct the field" implied after it, and a first token `CCR` from KCCR is the CONCORD VOR. Only the explicit ICAO form (`KCCR`) in a route is the airport. Route callers resolve every token with `GetFixPosition` / `ResolveFixOrFrd`. A bare id that names no navaid still resolves to the airport (`PAO`, `MRY`).
+- **Route tokens are always fixes** (user ruling 2026-09-28). A US flight plan's route field never names its own airports: `NIMI6 OAK V6 SAC` to KSAC ends at the SACRAMENTO VORTAC, with "direct the field" implied after it, and a first token `SAC` from KSAC is the SACRAMENTO VORTAC. Only the explicit ICAO form (`KSAC`) in a route is the airport. Route callers resolve every token with `GetFixPosition` / `ResolveFixOrFrd`. A bare id that names no navaid still resolves to the airport (`PAO`, `MRY`).
 
 ## Procedure-version resolution
 

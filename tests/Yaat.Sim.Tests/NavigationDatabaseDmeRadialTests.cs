@@ -39,7 +39,7 @@ public class NavigationDatabaseDmeRadialTests
     {
         Assert.True(NavDb.IsDmeRadialNavaid("OAK")); // OAKLAND VOR/DME
         Assert.True(NavDb.IsDmeRadialNavaid("SFO")); // SAN FRANCISCO VOR/DME
-        Assert.True(NavDb.IsDmeRadialNavaid("CCR")); // CONCORD VOR/DME
+        Assert.True(NavDb.IsDmeRadialNavaid("AHC")); // AMEDEE VOR/DME
         Assert.True(NavDb.IsDmeRadialNavaid("SGD")); // SAUSALITO VORTAC
         Assert.False(NavDb.IsDmeRadialNavaid("VCV")); // VICTORVILLE VOR, no DME
         Assert.False(NavDb.IsDmeRadialNavaid("BUD")); // BUDD VOR, no DME
@@ -57,7 +57,7 @@ public class NavigationDatabaseDmeRadialTests
     {
         IReadOnlyDictionary<string, CifpNavaid> navaids = CifpParser.ParseNavaids(TestVnasData.GetCifpPath()!);
 
-        string[] idents = ["OAK", "SFO", "CCR", "SGD", "VCV", "BUD"];
+        string[] idents = ["OAK", "SFO", "AHC", "SGD", "VCV", "BUD"];
         foreach (string ident in idents)
         {
             Assert.Equal(NavDb.IsDmeRadialNavaid(ident), navaids[ident].Capabilities.HasFlag(NavaidCapability.Radial | NavaidCapability.Distance));

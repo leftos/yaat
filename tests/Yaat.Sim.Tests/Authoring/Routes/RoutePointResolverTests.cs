@@ -249,14 +249,14 @@ public class RoutePointResolverTests
     [Fact]
     public void LatLonTwentyFourNmFromATerminalNavaid_AnchorsOnIt()
     {
-        // CCR is a terminal-class VOR/DME: 24 NM is inside the 25 NM a terminal class serves.
-        Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume("CCR"));
+        // AHC is a terminal-class VOR/DME: 24 NM is inside the 25 NM a terminal class serves.
+        Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume("AHC"));
         LatLon? click = null;
         for (int radial = 5; (radial <= 360) && (click is null); radial += 5)
         {
             LatLon candidate =
-                FrdResolver.Resolve($"CCR{radial:D3}024", NavDb) ?? throw new InvalidOperationException($"CCR{radial:D3}024 unresolved");
-            if ((NearestDmeRadial(candidate) is { Name: "CCR" } nearest) && (nearest.DistanceNm <= RoutePointResolver.TerminalAnchorRangeNm))
+                FrdResolver.Resolve($"AHC{radial:D3}024", NavDb) ?? throw new InvalidOperationException($"AHC{radial:D3}024 unresolved");
+            if ((NearestDmeRadial(candidate) is { Name: "AHC" } nearest) && (nearest.DistanceNm <= RoutePointResolver.TerminalAnchorRangeNm))
             {
                 click = candidate;
             }
@@ -266,7 +266,7 @@ public class RoutePointResolverTests
         RoutePointResult result = RoutePointResolver.Anchor(click.Value, NavDb);
 
         Assert.Null(result.Failure);
-        Assert.Matches("^CCR[0-9]{6}$", result.Text);
+        Assert.Matches("^AHC[0-9]{6}$", result.Text);
     }
 
     [Fact]
@@ -299,17 +299,17 @@ public class RoutePointResolverTests
     [Fact]
     public void NearestNavaidBeyondItsTerminalRange_AnchorsOnAFartherLowOrHighNavaid()
     {
-        // Under 26 NM south-east of CCR: CCR (terminal) is the nearest DME-radial navaid and is beyond the 25 NM its class
-        // serves, while SJC (low) is the first navaid inside the 40 NM a low or high class serves.
-        var click = new LatLon(37.75, -121.65);
+        // About 26 NM from AHC: AHC (terminal) is the nearest DME-radial navaid and is beyond the 25 NM its class
+        // serves, while FMG is the first navaid inside the 40 NM a low or high class serves.
+        var click = new LatLon(40.051, -119.66);
         NearbyFix? nearest = NearestDmeRadial(click);
         NearbyFix? anchoring = AnchoringNavaid(click);
         Assert.NotNull(nearest);
-        Assert.Equal("CCR", nearest.Name);
+        Assert.Equal("AHC", nearest.Name);
         Assert.Equal(NavaidServiceVolume.Terminal, NavDb.GetNavaidServiceVolume(nearest.Name));
         Assert.True(nearest.DistanceNm > RoutePointResolver.TerminalAnchorRangeNm);
         Assert.NotNull(anchoring);
-        Assert.Equal("SJC", anchoring.Name);
+        Assert.Equal("FMG", anchoring.Name);
         Assert.True(NavDb.GetNavaidServiceVolume(anchoring.Name) is NavaidServiceVolume.Low or NavaidServiceVolume.High);
         Assert.True(anchoring.DistanceNm <= RoutePointResolver.LowHighAnchorRangeNm);
         Assert.True(anchoring.DistanceNm > nearest.DistanceNm);
@@ -317,7 +317,7 @@ public class RoutePointResolverTests
         RoutePointResult result = RoutePointResolver.Anchor(click, NavDb);
 
         Assert.Null(result.Failure);
-        Assert.Matches("^SJC[0-9]{6}$", result.Text);
+        Assert.Matches("^FMG[0-9]{6}$", result.Text);
     }
 
     [Fact]

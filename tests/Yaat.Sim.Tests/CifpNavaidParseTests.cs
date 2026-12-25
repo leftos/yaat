@@ -92,7 +92,7 @@ public class CifpNavaidParseTests
     {
         int withoutVor = Navaids.Value.Values.Count(navaid => navaid.Type is "TACAN" or "DME" or "ILS/DME");
 
-        Assert.Equal(1266, withoutVor);
+        Assert.Equal(1267, withoutVor);
     }
 
     /// <summary>The NUQ record with its DME position blanked holds no position at either column, so it is skipped.</summary>

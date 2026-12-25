@@ -1352,7 +1352,7 @@ The pilot reads back `obstacle departure procedure`, with `, heading 330` when o
 - **Speed limits.** The legs' published speed limits are flown as a speed ceiling from liftoff (takeoff, initial climb, then the procedure) until the aircraft is established on the leg (on a leg flown along a navaid's radial, within 10 degrees and 0.5 NM of the line), at the limit's altitude, at the climb hold's exit altitude or at the leg's end, then it accelerates back to its normal speed.
   - It slows early for a later leg's lower limit (an in-hold limit from 3 minutes before the hold fix).
   - `SPD` above the limit in force is refused `Unable, departure procedure speed limit {limit} knots`; `SPD` at or below it is flown and outlives the limit; `SPDN` and `SPEEDF` override it.
-  - A `CFIX` speed above a limit is refused with the same text where the limit applies at the crossing fix: any fix in the airborne takeoff or an initial climb with no route queued; on the procedure, a speed above the lowest limit still held from the active leg up to the fix's leg, and the leg after the fix when its lower limit is in force on arrival (the aircraft slows to it before the fix; an ended limit, such as an altitude limit the aircraft is above or one a heading cancelled, does not count). A 90-knot in-hold limit on the leg after a fix refuses `CFIX CCR 034 120` below the hold exit altitude and accepts it at or above.
+  - A `CFIX` speed above a limit is refused with the same text where the limit applies at the crossing fix: any fix in the airborne takeoff or an initial climb with no route queued; on the procedure, a speed above the lowest limit still held from the active leg up to the fix's leg, and the leg after the fix when its lower limit is in force on arrival (the aircraft slows to it before the fix; an ended limit, such as an altitude limit the aircraft is above or one a heading cancelled, does not count). A 90-knot in-hold limit on the leg after a fix refuses `CFIX OSI 051 120` below the hold exit altitude and accepts it at or above.
   - A fix on the route after the procedure is accepted, and the held ceiling caps the speed until the limit releases.
   - In a typed compound block an earlier command that releases the limit (`H270, SPD 115`, `H270, CFIX SFO 034 115`) clears the later speed, as it does when the block is queued.
   - The refusal names the limit that binds.
@@ -1822,7 +1822,7 @@ A `CAPP` issued on a vector steeper than that table (judged on the track made go
 
 **Hold-in-lieu:** When a procedure includes a hold-in-lieu of procedure turn at an IAF, `CAPP` or `JAPP` to that IAF (by route, `DCT` or `AT`) flies one circuit, starting when the aircraft reaches the fix, at the hold leg's published minimum altitude (KMRY I10R at ZEBED: 2,600) whatever crossing was given there, climbing to it when below; a `DM`/`CM` in the hold still wins. The fixes past the hold follow it, and until then the nav route lists them. `CAPPSI`/`JAPPSI`, a heading that intercepts the final approach course and a NoPT segment fly no circuit.
 
-**Procedure turn (PI):** When the published approach has a charted procedure turn (e.g. KCCR S19R via the COLLI transition), `CAPP` automatically engages it per AIM 5-4-9.1 when **any** of the following is true: (a) the aircraft is entering via the PI-bearing transition (e.g. CCR is in the nav route as the PT anchor), (b) you issued `DCT <fix>` to the PT anchor as part of CAPP, or (c) the aircraft's heading vs the inbound FAC exceeds 90° (no straight-in possible).
+**Procedure turn (PI):** When the published approach has a charted procedure turn (e.g. KCCR X19R via the KTLIN transition), `CAPP` automatically engages it per AIM 5-4-9.1 when **any** of the following is true: (a) the aircraft is entering via the PI-bearing transition (e.g. KTLIN is in the nav route as the PT anchor), (b) you issued `DCT <fix>` to the PT anchor as part of CAPP, or (c) the aircraft's heading vs the inbound FAC exceeds 90° (no straight-in possible).
 
 The aircraft crosses the fix, flies the published outbound radial, executes the 45°/180° course reversal at the published PT altitude (capped at 200 KIAS, AIM 5-4-9.a.3), and intercepts inbound on the FAC.
 
@@ -1994,7 +1994,7 @@ DCT SUNOL
 DCT SUNOL CEDES MYCOB
 ```
 
-An identifier that names both an airport and a navaid means the navaid: `DCT CCR` flies to the CONCORD VOR, `DCT KCCR` to Buchanan Field. Use the ICAO form (`KSAC`, `KOAK`) for the airport.
+An identifier that names both an airport and a navaid means the navaid: `DCT SAC` flies to the SACRAMENTO VORTAC, `DCT KSAC` to Sacramento Executive. Use the ICAO form (`KSAC`, `KOAK`) for the airport.
 
 Fixes can also be specified as [FRD](#fix-radial-distance-frd) strings in the format `{fix}{radial:3}{distance:3}`:
 

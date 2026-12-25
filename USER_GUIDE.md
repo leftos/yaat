@@ -3212,7 +3212,7 @@ If you find the punctuation hard to read, you can use `AND` in place of `,` and 
 
 #### Airport or navaid?
 
-When an identifier names both an airport and a navaid, the bare id is the navaid: `DCT CCR` flies to the CONCORD VOR, and `DCT KCCR` flies to Buchanan Field. The same goes for scenario spawn positions and routes written with a bare id, so write the ICAO form (`KSAC`, `KOAK`) when you mean the airport.
+When an identifier names both an airport and a navaid, the bare id is the navaid: `DCT SAC` flies to the SACRAMENTO VORTAC, and `DCT KSAC` flies to Sacramento Executive. The same goes for scenario spawn positions and routes written with a bare id, so write the ICAO form (`KSAC`, `KOAK`) when you mean the airport.
 
 #### Use `LV` and `AT` for triggers
 

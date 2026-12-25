@@ -117,40 +117,40 @@ public class NavigationDatabaseAirportNavaidCollisionTests
     [Fact]
     public void ExpandRouteForNavigation_BareFirstTokenNamingTheDeparture_IsTheNavaidAndKept()
     {
-        // CCR names both Buchanan Field (KCCR) and the CONCORD VOR, ~3.4 nm north of it. A bare route token is
-        // always the navaid, so leading a route from KCCR it lies outside the departure vicinity and stays.
-        (double Lat, double Lon) vor = NavDb.GetFixPosition("CCR")!.Value;
-        (double Lat, double Lon) airport = NavDb.GetAirportPosition("KCCR")!.Value;
+        // SAC names both Sacramento Executive (KSAC) and the SACRAMENTO VORTAC, ~5 nm from it. A bare route token is
+        // always the navaid, so leading a route from KSAC it lies outside the departure vicinity and stays.
+        (double Lat, double Lon) vor = NavDb.GetFixPosition("SAC")!.Value;
+        (double Lat, double Lon) airport = NavDb.GetAirportPosition("KSAC")!.Value;
         Assert.True(GeoMath.DistanceNm(vor.Lat, vor.Lon, airport.Lat, airport.Lon) > 3.0);
 
-        IReadOnlyList<string> expanded = NavDb.ExpandRouteForNavigation("CCR SAC", "KCCR");
+        IReadOnlyList<string> expanded = NavDb.ExpandRouteForNavigation("SAC LIN", "KSAC");
 
-        Assert.Equal(["CCR", "SAC"], expanded);
+        Assert.Equal(["SAC", "LIN"], expanded);
     }
 
     [Fact]
     public void ExpandRouteForNavigation_SameNameAfterTheAirportToken_IsTheNavaid()
     {
-        IReadOnlyList<string> expanded = NavDb.ExpandRouteForNavigation("KCCR CCR SAC", "KCCR");
+        IReadOnlyList<string> expanded = NavDb.ExpandRouteForNavigation("KSAC SAC LIN", "KSAC");
 
-        Assert.Equal(["CCR", "SAC"], expanded);
+        Assert.Equal(["SAC", "LIN"], expanded);
     }
 
     [Fact]
-    public void ResolveDepartureRoute_KccrCcrSac_FirstTargetIsTheConcordVor()
+    public void ResolveDepartureRoute_KsacSacLin_FirstTargetIsTheSacramentoVortac()
     {
-        CifpNavaid vor = CifpNavaids.Value["CCR"];
+        CifpNavaid vor = CifpNavaids.Value["SAC"];
         using IDisposable _ = NavigationDatabase.ScopedOverride(NavDb);
         var aircraft = new AircraftState
         {
             Callsign = "UAL123",
             AircraftType = "B738",
-            Position = new LatLon(37.99, -122.057),
+            Position = new LatLon(KsacLat, KsacLon),
             FlightPlan = new AircraftFlightPlan
             {
                 FlightRules = "IFR",
-                Route = "KCCR CCR SAC",
-                Departure = "KCCR",
+                Route = "KSAC SAC LIN",
+                Departure = "KSAC",
                 Destination = "KSMF",
             },
         };
@@ -158,25 +158,25 @@ public class NavigationDatabaseAirportNavaidCollisionTests
         DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft, null);
 
         Assert.NotNull(result);
-        Assert.Equal(["CCR", "SAC"], result.Targets.Select(t => t.Name));
-        AssertWithin((result.Targets[0].Position.Lat, result.Targets[0].Position.Lon), (vor.Lat, vor.Lon), 0.1, "CCR target vs CONCORD VOR");
+        Assert.Equal(["SAC", "LIN"], result.Targets.Select(t => t.Name));
+        AssertWithin((result.Targets[0].Position.Lat, result.Targets[0].Position.Lon), (vor.Lat, vor.Lon), 0.1, "SAC target vs SACRAMENTO VORTAC");
     }
 
     [Fact]
     public void ResolveDepartureRoute_FrdToken_IsFlownAtItsFixRadialDistance()
     {
-        LatLon expected = FrdResolver.Resolve("SAC090020", NavDb)!.Value;
+        LatLon expected = FrdResolver.Resolve("LIN090020", NavDb)!.Value;
         using IDisposable _ = NavigationDatabase.ScopedOverride(NavDb);
         var aircraft = new AircraftState
         {
             Callsign = "UAL123",
             AircraftType = "B738",
-            Position = new LatLon(37.99, -122.057),
+            Position = new LatLon(KsacLat, KsacLon),
             FlightPlan = new AircraftFlightPlan
             {
                 FlightRules = "IFR",
-                Route = "KCCR CCR SAC SAC090020",
-                Departure = "KCCR",
+                Route = "KSAC SAC LIN LIN090020",
+                Departure = "KSAC",
                 Destination = "KRNO",
             },
         };
@@ -184,8 +184,8 @@ public class NavigationDatabaseAirportNavaidCollisionTests
         DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft, null);
 
         Assert.NotNull(result);
-        Assert.Equal(["CCR", "SAC", "SAC090020"], result.Targets.Select(t => t.Name));
-        AssertWithin((result.Targets[2].Position.Lat, result.Targets[2].Position.Lon), (expected.Lat, expected.Lon), 0.1, "SAC090020 target");
+        Assert.Equal(["SAC", "LIN", "LIN090020"], result.Targets.Select(t => t.Name));
+        AssertWithin((result.Targets[2].Position.Lat, result.Targets[2].Position.Lon), (expected.Lat, expected.Lon), 0.1, "LIN090020 target");
     }
 
     // Airports published with only their FAA id, which a CIFP navaid also carries.

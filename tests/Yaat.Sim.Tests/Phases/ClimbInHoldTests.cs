@@ -13,14 +13,14 @@ namespace Yaat.Sim.Tests.Phases;
 
 /// <summary>
 /// YAAT-3884: a climb in a holding pattern (<see cref="HoldingPatternPhase.ClimbToAltitudeFt"/>), built from the
-/// committed Buchanan Field (KCCR) runway 19R obstacle departure: "climb in CCR VOR/DME holding pattern (hold N, left turns,
-/// 191° inbound) to cross CCR VOR/DME at or above 3400". The hold is left on a crossing of the fix at or above the altitude,
+/// committed Hayward (KHAF) runway 12 obstacle departure: "Continue climb in OSI holding pattern (hold southeast, left turns,
+/// 321° inbound) to cross OSI VOR/DME at or above 5100". The hold is left on a crossing of the fix at or above the altitude,
 /// an aircraft already that high on arrival does not hold, the holding speeds of AIM 5-3-8.j (TBL 5-3-24) are not flown,
 /// and the speed ceiling is 310 KIAS while the hold runs (TBL 5-3-24 exception 6), restored after.
 /// </summary>
 public sealed class ClimbInHoldTests
 {
-    private const string Fix = "CCR";
+    private const string Fix = "OSI";
     private const string Piston = "C172";
     private const string Jet = "A320";
     private const double ArrivalNm = 0.6;
@@ -34,15 +34,15 @@ public sealed class ClimbInHoldTests
     }
 
     /// <summary>
-    /// A piston reaching CCR below 3,400 ft enters the hold and leaves it only on a crossing of CCR at or above 3,400 ft:
+    /// A piston reaching OSI below 5,100 ft enters the hold and leaves it only on a crossing of OSI at or above 5,100 ft:
     /// reaching the altitude away from the fix flies on to it.
     /// </summary>
     [Fact]
     public void PistonArrivingBelow_HoldsUntilACrossingAtOrAboveTheAltitude()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        HoldingPatternPhase phase = CcrHold();
-        AircraftState ac = AddClimbing(engine, "CIH01", Piston, new Start(AltitudeFt: 1_500, Ias: 100, DistanceNm: 3, TargetFt: 5_000), phase);
+        HoldingPatternPhase phase = OsiHold();
+        AircraftState ac = AddClimbing(engine, "CIH01", Piston, new Start(AltitudeFt: 3_200, Ias: 100, DistanceNm: 3, TargetFt: 6_700), phase);
 
         double arrivalAltitudeFt = -1;
         double reachedAwayFromFixNm = -1;
@@ -76,13 +76,13 @@ public sealed class ClimbInHoldTests
         Assert.NotEqual(HoldingPatternPhase.HoldState.NavigatingToFix, phase.State);
     }
 
-    /// <summary>An aircraft reaching CCR at 4,000 ft, above the 3,400 ft altitude, completes at the fix with no entry flown.</summary>
+    /// <summary>An aircraft reaching OSI at 5,700 ft, above the 5,100 ft altitude, completes at the fix with no entry flown.</summary>
     [Fact]
     public void ArrivingAtOrAbove_CompletesAtTheFixWithNoEntry()
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        HoldingPatternPhase phase = CcrHold();
-        AircraftState ac = AddClimbing(engine, "CIH02", Piston, new Start(AltitudeFt: 4_000, Ias: 100, DistanceNm: 3, TargetFt: 4_000), phase);
+        HoldingPatternPhase phase = OsiHold();
+        AircraftState ac = AddClimbing(engine, "CIH02", Piston, new Start(AltitudeFt: 5_700, Ias: 100, DistanceNm: 3, TargetFt: 5_700), phase);
 
         HoldingPatternPhase.HoldState stateAtEnd = phase.State;
         for (int second = 0; (second < 900) && (phase.Status != PhaseStatus.Completed); second++)
@@ -102,15 +102,16 @@ public sealed class ClimbInHoldTests
     /// <summary>
     /// A jet entering the hold level below the altitude, then climbing in it: its target speed is never reduced to a
     /// holding speed of TBL 5-3-24 (200 / 230 / 265 KIAS), the speed ceiling is min(its own, 310 KIAS) while the hold runs,
-    /// and its own ceiling comes back when the hold ends.
+    /// and its own ceiling comes back when the hold ends. The hold sits at MENDO (F34), outside the Class B 200-knot shelf, so
+    /// no airspace speed limit caps the ceiling below 310 KIAS.
     /// </summary>
     [Fact]
     public void ClimbingInTheHold_FliesNoHoldingSpeedUnderA310Ceiling()
     {
         const double ownCeilingKts = 330;
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        HoldingPatternPhase phase = CcrHold();
-        AircraftState ac = AddClimbing(engine, "CIH03", Jet, new Start(AltitudeFt: 2_000, Ias: 220, DistanceNm: 6, TargetFt: 2_000), phase);
+        HoldingPatternPhase phase = OsiHold(5_100, fixName: "MENDO", airport: "F34");
+        AircraftState ac = AddClimbing(engine, "CIH03", Jet, new Start(AltitudeFt: 3_700, Ias: 220, DistanceNm: 6, TargetFt: 3_700), phase);
         ac.Targets.SpeedCeiling = ownCeilingKts;
 
         double[] holdingSpeeds = [200.0, 230.0, 265.0];
@@ -121,8 +122,8 @@ public sealed class ClimbInHoldTests
             engine.TickOneSecond();
             if ((!climbIssued) && (phase.State != HoldingPatternPhase.HoldState.NavigatingToFix))
             {
-                ac.Targets.TargetAltitude = 5_000;
-                ac.Targets.AssignedAltitude = 5_000;
+                ac.Targets.TargetAltitude = 6_700;
+                ac.Targets.AssignedAltitude = 6_700;
                 climbIssued = true;
             }
 
@@ -149,8 +150,8 @@ public sealed class ClimbInHoldTests
     {
         const double ownCeilingKts = 330;
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        HoldingPatternPhase phase = CcrHold();
-        AircraftState ac = AddClimbing(engine, "CIH04", Piston, new Start(AltitudeFt: 1_500, Ias: 100, DistanceNm: 3, TargetFt: 5_000), phase);
+        HoldingPatternPhase phase = OsiHold();
+        AircraftState ac = AddClimbing(engine, "CIH04", Piston, new Start(AltitudeFt: 3_200, Ias: 100, DistanceNm: 3, TargetFt: 6_700), phase);
         ac.Targets.SpeedCeiling = ownCeilingKts;
 
         for (int second = 0; (second < 900) && (phase.State == HoldingPatternPhase.HoldState.NavigatingToFix); second++)
@@ -206,8 +207,8 @@ public sealed class ClimbInHoldTests
     {
         const double ownCeilingKts = 330;
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
-        HoldingPatternPhase phase = CcrHold();
-        AircraftState ac = AddClimbing(engine, "CIH05", Piston, new Start(AltitudeFt: 1_500, Ias: 100, DistanceNm: 3, TargetFt: 5_000), phase);
+        HoldingPatternPhase phase = OsiHold();
+        AircraftState ac = AddClimbing(engine, "CIH05", Piston, new Start(AltitudeFt: 3_200, Ias: 100, DistanceNm: 3, TargetFt: 6_700), phase);
         ac.Targets.SpeedCeiling = ownCeilingKts;
 
         for (int second = 0; (second < 900) && (phase.State == HoldingPatternPhase.HoldState.NavigatingToFix); second++)
@@ -234,13 +235,13 @@ public sealed class ClimbInHoldTests
     [Fact]
     public void PendingClimbHoldSkipped_KeepsTheCeilingItNeverSet()
     {
-        HoldingPatternPhase phase = CcrHold();
+        HoldingPatternPhase phase = OsiHold();
         var ac = new AircraftState
         {
             Callsign = "CIH06",
             AircraftType = Piston,
             Position = FixPosition(),
-            Altitude = 2_000,
+            Altitude = 3_700,
             IsOnGround = false,
             Phases = new PhaseList(),
         };
@@ -265,7 +266,7 @@ public sealed class ClimbInHoldTests
     /// <summary>
     /// AIM 5-3-8.j.4.a: a climb hold timed by altitude (<see cref="HoldingPatternPhase.LegTimeByAltitude"/>, given a
     /// 1-minute <see cref="HoldingPatternPhase.LegLength"/>) times an outbound leg begun above 14,000 ft at 1.5 minutes and
-    /// one begun at or below at 1 minute. The CCR hold's published geometry, flown level below a 20,000 ft climb altitude,
+    /// one begun at or below at 1 minute. The OSI hold's published geometry, flown level below a 20,000 ft climb altitude,
     /// with no wind so the leg time is the timer.
     /// </summary>
     [Theory]
@@ -276,7 +277,7 @@ public sealed class ClimbInHoldTests
     {
         SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
         engine.World.Weather = null;
-        HoldingPatternPhase phase = CcrHold(climbToFt: 20_000);
+        HoldingPatternPhase phase = OsiHold(climbToFt: 20_000);
         AircraftState ac = AddClimbing(engine, "CIH07", Jet, new Start(AltitudeFt: altitudeFt, Ias: 210, DistanceNm: 6, TargetFt: altitudeFt), phase);
 
         for (int second = 0; (second < 1_200) && (phase.State != HoldingPatternPhase.HoldState.Outbound); second++)
@@ -296,7 +297,7 @@ public sealed class ClimbInHoldTests
     [Fact]
     public void PlainHold_WritesNoClimbFields()
     {
-        HoldingPatternPhase climb = CcrHold();
+        HoldingPatternPhase climb = OsiHold();
         var plain = new HoldingPatternPhase
         {
             FixName = climb.FixName,
@@ -337,30 +338,34 @@ public sealed class ClimbInHoldTests
     private static LatLon FixPosition() => HoldingInboundCourseTests.FixPosition(Fix);
 
     /// <summary>
-    /// The KCCR runway 19R climb hold as the committed Odps file codes it: its HA leg's fix, inbound course (magnetic,
-    /// turned true with the declination a published hold course is read with, as the approach's hold-in-lieu is), turn and
-    /// at-or-above altitude, 3,400 ft. Minute legs timed by altitude, the entry picked from the course to the fix.
+    /// The KHAF runway 12 climb hold as the committed Odps file codes it (<see cref="ProcedureLegResolverTests.OsiHoldPath"/>):
+    /// its HA leg's fix, inbound course (magnetic, turned true with the declination a published hold course is read with, as the
+    /// approach's hold-in-lieu is), turn and at-or-above altitude, 5,100 ft. Minute legs timed by altitude, the entry picked from
+    /// the course to the fix.
     /// </summary>
-    private static HoldingPatternPhase CcrHold() => CcrHold(3_400);
+    private static HoldingPatternPhase OsiHold() => OsiHold(5_100);
 
-    /// <summary>The KCCR runway 19R climb hold (<see cref="CcrHold()"/>) climbing to <paramref name="climbToFt"/>.</summary>
-    private static HoldingPatternPhase CcrHold(double climbToFt)
+    /// <summary>
+    /// The KHAF runway 12 climb hold (<see cref="OsiHold()"/>) climbing to <paramref name="climbToFt"/>. A
+    /// <paramref name="fixName"/> builds OSI's coded hold geometry (inbound 321, left turns) at that fix instead, its course
+    /// turned true with the declination read at that fix for <paramref name="airport"/>.
+    /// </summary>
+    private static HoldingPatternPhase OsiHold(double climbToFt, string fixName = Fix, string airport = "KHAF")
     {
-        OdpAirport ccr = Assert.IsType<OdpAirport>(NavigationDatabase.Instance.Odps.For("KCCR"));
-        OdpLegEntry ha = ccr.ClausesFor("19R").SelectMany(c => c.Legs).Single(l => l.Type == "HA");
+        OdpLegEntry ha = ProcedureLegResolverTests.OsiHoldPath().Legs.Single(l => l.Type == "HA");
         OdpHoldEntry hold = Assert.IsType<OdpHoldEntry>(ha.Hold);
         Assert.Equal(Fix, ha.Fix?.Ident);
-        Assert.Equal(191, hold.InboundCourse);
+        Assert.Equal(321, hold.InboundCourse);
         Assert.Equal("L", hold.Turn);
         int altitudeFt = Assert.IsType<int>(ha.Altitude?.AtOrAbove?.Feet);
-        Assert.Equal(3_400, altitudeFt);
+        Assert.Equal(5_100, altitudeFt);
 
-        LatLon fix = FixPosition();
-        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(Fix, null, "KCCR", fix);
+        LatLon fix = HoldingInboundCourseTests.FixPosition(fixName);
+        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(fixName, null, airport, fix);
         TrueHeading inboundTrue = new MagneticHeading(Assert.IsType<double>(hold.InboundCourse)).ToTrue(declination);
         return new HoldingPatternPhase
         {
-            FixName = Fix,
+            FixName = fixName,
             FixLat = fix.Lat,
             FixLon = fix.Lon,
             InboundCourse = (int)Math.Round(inboundTrue.Degrees) % 360,
@@ -373,17 +378,24 @@ public sealed class ClimbInHoldTests
         };
     }
 
-    /// <summary>Where an aircraft starts: <see cref="DistanceNm"/> south of CCR, flying north toward it.</summary>
+    /// <summary>
+    /// Where an aircraft starts: <see cref="DistanceNm"/> out from the hold fix, flying toward it, on the bearing 28° anticlockwise
+    /// of the hold's inbound course (<see cref="ProcedureLegResolverTests.RelativeToHoldInbound"/>).
+    /// </summary>
     private sealed record Start(double AltitudeFt, double Ias, double DistanceNm, double TargetFt);
 
     private static AircraftState AddClimbing(SimulationEngine engine, string callsign, string type, Start start, HoldingPatternPhase phase)
     {
-        var heading = new TrueHeading(0);
+        TrueHeading heading = ProcedureLegResolverTests.RelativeToHoldInbound(152);
         var ac = new AircraftState
         {
             Callsign = callsign,
             AircraftType = type,
-            Position = GeoMath.ProjectPoint(FixPosition(), new TrueHeading(180), start.DistanceNm),
+            Position = GeoMath.ProjectPoint(
+                new LatLon(phase.FixLat, phase.FixLon),
+                ProcedureLegResolverTests.RelativeToHoldInbound(-28),
+                start.DistanceNm
+            ),
             TrueHeading = heading,
             TrueTrack = heading,
             Altitude = start.AltitudeFt,
@@ -393,7 +405,7 @@ public sealed class ClimbInHoldTests
             {
                 FlightRules = "IFR",
                 HasFlightPlan = true,
-                Departure = "CCR",
+                Departure = "HAF",
                 Destination = "SAC",
             },
         };

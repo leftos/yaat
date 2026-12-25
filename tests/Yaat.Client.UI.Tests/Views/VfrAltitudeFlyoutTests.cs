@@ -26,8 +26,8 @@ public class VfrAltitudeFlyoutTests
     private const string Callsign = "N302AB";
     private const string Initials = "AB";
 
-    /// <summary>A field at 0 ft.</summary>
-    private const string SeaLevelField = "KGAO";
+    /// <summary>A field below sea level (-1 ft).</summary>
+    private const string BelowSeaLevelField = "KGAO";
 
     /// <summary>A field at 1,000 ft.</summary>
     private const string ThousandFootField = "KSWO";
@@ -45,7 +45,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Track090AtSeaLevel_OutlinesThreeAndFive_NotFour()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 2000), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 2000), new RecordingMenuHost(""));
 
         AssertOutlined(open.Panel, outlined: [3, 5], plain: [4]);
     }
@@ -53,7 +53,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Track270AtSeaLevel_OutlinesFourAndSix_NotFive()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 270, 2000), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 270, 2000), new RecordingMenuHost(""));
 
         AssertOutlined(open.Panel, outlined: [4, 6], plain: [5]);
     }
@@ -79,19 +79,19 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Track1799VersusTrack1800_FlipsOddToEven()
     {
-        using (Opened east = OpenStrip(Aircraft(SeaLevelField, 0, 179.9, 2000), new RecordingMenuHost("")))
+        using (Opened east = OpenStrip(Aircraft(BelowSeaLevelField, -1, 179.9, 2000), new RecordingMenuHost("")))
         {
             AssertOutlined(east.Panel, outlined: [5], plain: [6]);
         }
 
-        using Opened west = OpenStrip(Aircraft(SeaLevelField, 0, 180.0, 2000), new RecordingMenuHost(""));
+        using Opened west = OpenStrip(Aircraft(BelowSeaLevelField, -1, 180.0, 2000), new RecordingMenuHost(""));
         AssertOutlined(west.Panel, outlined: [6], plain: [5]);
     }
 
     [AvaloniaFact]
     public void At4200_ThousandFourIsMarkedNow()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost(""));
 
         Assert.Contains(VfrAltitudePanel.NowClass, open.Panel.ThousandCell(4).Classes);
         Assert.All(
@@ -104,7 +104,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Thousand17_Offers17500_Disables17600To17900_NoThousand18()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost(""));
 
         Click(open.Panel.ThousandCell(17));
 
@@ -122,7 +122,7 @@ public class VfrAltitudeFlyoutTests
     public void ThousandThenHundred_SendsTheModesCommand(VfrAltitudeMode mode, double altitude, string expected)
     {
         var host = new RecordingMenuHost("");
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, altitude), host);
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, altitude), host);
 
         Click(open.Panel.Toggle(mode));
         Click(open.Panel.ThousandCell(5));
@@ -136,7 +136,7 @@ public class VfrAltitudeFlyoutTests
     public void HeaderBeforeTheHundred_ShowsTheValueAndCommand()
     {
         var host = new RecordingMenuHost("");
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), host);
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), host);
 
         Click(open.Panel.Toggle(VfrAltitudeMode.AtOrAbove));
         Click(open.Panel.ThousandCell(5));
@@ -150,7 +150,7 @@ public class VfrAltitudeFlyoutTests
     public void LiveTick_TrackTurns090To270_MovesTheOutlines_KeepsTheMode()
     {
         var host = new RecordingMenuHost("");
-        AircraftModel aircraft = Aircraft(SeaLevelField, 0, 90, 4200);
+        AircraftModel aircraft = Aircraft(BelowSeaLevelField, -1, 90, 4200);
         using Opened open = OpenStrip(aircraft, host);
         Click(open.Panel.Toggle(VfrAltitudeMode.AtOrBelow));
         Click(open.Panel.ThousandCell(5));
@@ -172,7 +172,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Field1050_NoThousandZero_Floor1100()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost("") { FieldElevation = 1050 });
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost("") { FieldElevation = 1050 });
 
         Assert.DoesNotContain(0, open.Panel.Thousands);
         Click(open.Panel.ThousandCell(1));
@@ -185,7 +185,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Field0_ThousandZeroListed_HundredZeroDisabled()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost(""));
 
         Assert.Contains(0, open.Panel.Thousands);
         Click(open.Panel.ThousandCell(0));
@@ -198,7 +198,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void At4700_ThousandFourIsMarkedNow()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4700), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4700), new RecordingMenuHost(""));
 
         Assert.Contains(VfrAltitudePanel.NowClass, open.Panel.ThousandCell(4).Classes);
         Assert.DoesNotContain(VfrAltitudePanel.NowClass, open.Panel.ThousandCell(5).Classes);
@@ -213,7 +213,7 @@ public class VfrAltitudeFlyoutTests
     [InlineData(0, 17, 500, "17,500 maintain · CM 17500")]
     public void Header_ShowsOnlyAnOfferedValue(double field, int thousand, int hundred, string header)
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost("") { FieldElevation = field });
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost("") { FieldElevation = field });
 
         Click(open.Panel.ThousandCell(thousand));
         open.Panel.Hover(hundred);
@@ -226,7 +226,7 @@ public class VfrAltitudeFlyoutTests
     public void MaintainAtTheCurrentAltitude_SendsCm()
     {
         var host = new RecordingMenuHost("");
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 5500), host);
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 5500), host);
 
         Click(open.Panel.ThousandCell(5));
         Click(open.Panel.HundredCell(500));
@@ -268,7 +268,7 @@ public class VfrAltitudeFlyoutTests
     public void Keyboard_Escape_ClosesTheFlyout_MenuStaysOpen()
     {
         var host = new RecordingMenuHost("");
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), host);
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), host);
 
         Press(open.Flyout, Key.Escape);
 
@@ -281,7 +281,7 @@ public class VfrAltitudeFlyoutTests
     [AvaloniaFact]
     public void Reopen_ClearsThePickedThousand()
     {
-        using Opened open = OpenStrip(Aircraft(SeaLevelField, 0, 90, 4200), new RecordingMenuHost(""));
+        using Opened open = OpenStrip(Aircraft(BelowSeaLevelField, -1, 90, 4200), new RecordingMenuHost(""));
         Click(open.Panel.ThousandCell(5));
         Press(open.Flyout, Key.Escape);
 

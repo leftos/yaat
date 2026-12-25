@@ -147,7 +147,7 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
     public void ClimbMaintainThenGoAroundBelowTheFloor_FiredFromCondition_IsRefusedWhole()
     {
         AircraftState ac = OnLeg(BuildEngine(), ApproachLeg.ProcedureTurn);
-        Assert.True(Dispatch(ac, Parse("AT CCR CM 003, GA")).Success);
+        Assert.True(Dispatch(ac, Parse("AT KTLIN CM 003, GA")).Success);
         CommandBlock block = Assert.Single(ac.Queue.Blocks);
         var before = Before.Of(ac);
 

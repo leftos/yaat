@@ -379,18 +379,18 @@ public class MenuCatalogCommandTests
     }
 
     /// <summary>
-    /// An expectation naming more than one procedure (KSFO <c>R19R</c>: R19RY and R19RZ) builds no Cleared {expected
+    /// An expectation naming more than one procedure (KAPC <c>R01L</c>: R01LY and R01LZ) builds no Cleared {expected
     /// approach} item, so its label never names a procedure bare <c>CAPP</c> might not pick.
     /// </summary>
     [AvaloniaFact]
     public void ClearedExpectedApproach_ExpectationNamingTwoProcedures_BuildsNoItem()
     {
         TestVnasData.EnsureInitialized();
-        Assert.Equal(2, NavigationDatabase.Instance.ResolveApproachCandidates("KSFO", "R19R").Count);
+        Assert.Equal(2, NavigationDatabase.Instance.ResolveApproachCandidates("KAPC", "R01L").Count);
         var aircraft = new FakeMenuAircraft
         {
-            Destination = "KSFO",
-            ExpectedApproach = "R19R",
+            Destination = "KAPC",
+            ExpectedApproach = "R01L",
             FlightRules = "IFR",
         };
 

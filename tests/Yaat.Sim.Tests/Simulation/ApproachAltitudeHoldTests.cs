@@ -569,16 +569,16 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
             .Max();
 
     /// <summary>
-    /// A DM below the published floor on the approach's fixes (KCCR VOR RWY 19R cleared direct FAWNE, at or above 2,500) is held
-    /// until approach navigation sequences FAWNE; then the hold is released and the published profile resumes.
+    /// A DM below the published floor on the approach's fixes (KCCR LDA RWY 19R cleared direct JOANS, at or above 2,000) is held
+    /// until approach navigation sequences JOANS; then the hold is released and the published profile resumes.
     /// </summary>
     [Fact]
     public void DescendBelowPublishedFloor_OnApproachNavigation_IsHeldUntilTheNextFix()
     {
         SimulationEngine engine = BuildEngine();
-        LatLon fawne = FixPosition("FAWNE");
-        var inbound = new TrueHeading(GeoMath.BearingTo(fawne, FixPosition("HUKVI")));
-        var setup = new ApproachSetup("KCCR", "S19R", "FAWNE", GeoMath.ProjectPoint(fawne, inbound.ToReciprocal(), 5.0), inbound, 4000, 13.0);
+        LatLon joans = FixPosition("JOANS");
+        var inbound = new TrueHeading(GeoMath.BearingTo(joans, FixPosition("ZUKOP")));
+        var setup = new ApproachSetup("KCCR", "X19R", "JOANS", GeoMath.ProjectPoint(joans, inbound.ToReciprocal(), 5.0), inbound, 4000, 13.0);
         AircraftState ac = AddClearedForApproach<ApproachNavigationPhase>(engine, setup);
         ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(ac.Phases!.CurrentPhase);
         output.WriteLine(string.Join(", ", nav.Fixes.Select(f => $"{f.Name} {f.Altitude?.Type} {f.Altitude?.Altitude1Ft}")));
@@ -614,7 +614,7 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A DM below the procedure turn's minimum (KCCR VOR RWY 19R at CCR) is held on the leg to the fix, then released at
+    /// A DM below the procedure turn's minimum (KCCR LDA RWY 19R at KTLIN) is held on the leg to the fix, then released at
     /// the fix (AIM 5-4-7.f): past it the published minimum resumes rather than staying under the controller's altitude.
     /// </summary>
     [Fact]
