@@ -15,7 +15,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// loads at once, recents are local entries shared with File → Recent Scenarios, a missing file is
 /// marked and not loadable, and Remove drops an entry.
 /// </summary>
-public class LoadScenarioWindowTests : IDisposable
+public sealed class LoadScenarioWindowTests : IDisposable
 {
     private readonly List<string> _tempDirs = [];
 

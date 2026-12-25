@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests;
 /// See https://github.com/leftos/yaat/issues/273.
 /// </summary>
 [Collection("NavDbMutator")]
-public class StarSingleDigitRunwayTransitionTests : IDisposable
+public sealed class StarSingleDigitRunwayTransitionTests : IDisposable
 {
     private readonly IDisposable _scope;
 

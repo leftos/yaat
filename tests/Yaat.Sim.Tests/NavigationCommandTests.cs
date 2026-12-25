@@ -8,7 +8,7 @@ using Yaat.Sim.Phases;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class NavigationCommandTests : IDisposable
+public sealed class NavigationCommandTests : IDisposable
 {
     private static readonly string[] RouteZoeeeCasstBepea = ["ZOEEE", "CASST", "BEPEA"];
     private static readonly string[] RouteAlphaBravoCharlie = ["ALPHA", "BRAVO", "CHARLIE"];

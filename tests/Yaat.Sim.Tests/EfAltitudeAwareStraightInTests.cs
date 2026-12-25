@@ -25,7 +25,7 @@ namespace Yaat.Sim.Tests;
 /// Uses OAK 28R (heading 292°, right traffic → pattern side NNE), mirroring
 /// <see cref="ErbElbNoDistanceTests"/>.
 /// </summary>
-public class EfAltitudeAwareStraightInTests : IDisposable
+public sealed class EfAltitudeAwareStraightInTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

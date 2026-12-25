@@ -10,7 +10,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class AirborneFollowTests : IDisposable
+public sealed class AirborneFollowTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

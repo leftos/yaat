@@ -16,6 +16,8 @@ namespace Yaat.Sim.Tests.Simulation.Snapshots;
 
 public class SnapshotRoundTripTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     public SnapshotRoundTripTests()
     {
         // FlightPhysics_UpdateSpeed_NullDesiredDecelRateUsesDefault makes two
@@ -1297,7 +1299,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1530,7 +1532,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1657,7 +1659,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1737,7 +1739,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1776,10 +1778,7 @@ public class SnapshotRoundTripTests
             }
             """;
 
-        SessionRecording? recording = JsonSerializer.Deserialize<SessionRecording>(
-            json,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-        );
+        SessionRecording? recording = JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson);
 
         Assert.NotNull(recording);
         Assert.Equal(1, recording.Version);

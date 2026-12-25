@@ -17,7 +17,7 @@ namespace Yaat.Sim.Tests;
 /// re-intercept the computed track so it rolls out on centerline.
 /// </summary>
 [Collection("NavDbMutator")]
-public class Issue242NarrowPatternOvershootTests : IDisposable
+public sealed class Issue242NarrowPatternOvershootTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

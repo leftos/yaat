@@ -14,7 +14,7 @@ using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
-public class RecordingArchiveTests : IDisposable
+public sealed class RecordingArchiveTests : IDisposable
 {
     private readonly IDisposable _isolation;
 

@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests;
 /// PhaseRunner.Tick, exactly as SimulationEngine.TickPhysics does.
 /// </summary>
 [Collection("NavDbMutator")]
-public class ForcedLandingTests : IDisposable
+public sealed class ForcedLandingTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

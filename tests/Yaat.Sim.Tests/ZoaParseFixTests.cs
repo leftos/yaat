@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests;
 /// alias additions, SAY comma handling, bare CAPP/JFAC, $ taxi prefix,
 /// TRACK/ACCEPT/TG optional args, SP alias, HOLD flexibility, AT bare, WAIT fix.
 /// </summary>
-public class ZoaParseFixTests : IDisposable
+public sealed class ZoaParseFixTests : IDisposable
 {
     // NavigationDatabase that resolves any of the fix names used in this test file.
     private static readonly NavigationDatabase Fixes = TestNavDbFactory.WithFixNames(

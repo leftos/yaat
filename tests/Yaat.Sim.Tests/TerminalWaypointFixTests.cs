@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests;
 /// aircraft whose destination, then departure, is that airport, and is refused everywhere else with today's message.
 /// NavData stays first: every name it holds resolves exactly where it does today.
 /// </summary>
-public class TerminalWaypointFixTests : IDisposable
+public sealed class TerminalWaypointFixTests : IDisposable
 {
     // CFBMS, KBCT terminal waypoint: N26 21 57.92 W080 11 56.18.
     private const double CfbmsLat = 26.3661;

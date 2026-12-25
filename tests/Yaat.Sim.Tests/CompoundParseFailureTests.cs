@@ -5,7 +5,7 @@ using Yaat.Sim.Data;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class CompoundParseFailureTests : IDisposable
+public sealed class CompoundParseFailureTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
     private static readonly NavigationDatabase NavDb = TestNavDbFactory.WithFixNames("KLIDE", "BRIXX");

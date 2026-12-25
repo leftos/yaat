@@ -12,7 +12,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// they can spot commands that mistakenly wipe queued instructions (the same
 /// failure class that hid the RTIS-wipes-ERD bug for so long).
 /// </summary>
-public class QueueClearWarningTests : IDisposable
+public sealed class QueueClearWarningTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

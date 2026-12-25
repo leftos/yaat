@@ -26,7 +26,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// CRC's dimmed main buttons, its live tiles act through the classic bar's own path, and DONE or Esc returns to the Main
 /// page.
 /// </summary>
-public class StarsDcbSubmenuTests : IDisposable
+public sealed class StarsDcbSubmenuTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

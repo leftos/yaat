@@ -27,7 +27,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// again after an unload; shared by every Scope window; recorded in a pref set and switched by a pref-set load, but never
 /// by the automatic saved-state restore.
 /// </summary>
-public class ScopeProfilePickTests : IDisposable
+public sealed class ScopeProfilePickTests : IDisposable
 {
     private static readonly string[] PositionTypes = ["GND", "TWR", "APP", "CTR"];
 

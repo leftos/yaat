@@ -22,7 +22,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// spinners step the Scope's history and vector, PTL OWN and PTL ALL pick the vector ownership, DWELL ON toggles hover
 /// dwell, and TPA/ATPA opens its submenu, which DONE or Esc leaves for the Aux page.
 /// </summary>
-public class StarsDcbAuxTests : IDisposable
+public sealed class StarsDcbAuxTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

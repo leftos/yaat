@@ -9,7 +9,7 @@ namespace Yaat.Client.Tests;
 /// The typed-send splitter resolves a fix the way the server's parse does: given the target's airports, a fix that is
 /// only a CIFP terminal waypoint of its destination (CFBMS at KBCT) splits off the command after it.
 /// </summary>
-public class TypedChainTerminalWaypointTests : IDisposable
+public sealed class TypedChainTerminalWaypointTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
     private readonly IDisposable _navDbScope;

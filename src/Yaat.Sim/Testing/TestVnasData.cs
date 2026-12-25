@@ -18,6 +18,8 @@ namespace Yaat.Sim.Testing;
 /// </summary>
 public static class TestVnasData
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private static string _testDataDir = Path.Combine(AppContext.BaseDirectory, "TestData");
     private static bool _initialized;
     private static readonly Lock _lock = new();
@@ -270,7 +272,7 @@ public static class TestVnasData
             );
         }
 
-        T? table = JsonSerializer.Deserialize<T>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        T? table = JsonSerializer.Deserialize<T>(File.ReadAllText(path), CaseInsensitiveJson);
         if ((table is null) || (table.Count == 0))
         {
             throw new InvalidOperationException($"Aircraft test data at {path} holds no entries.");

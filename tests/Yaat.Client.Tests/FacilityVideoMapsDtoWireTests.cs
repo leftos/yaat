@@ -11,6 +11,9 @@ namespace Yaat.Client.Tests;
 /// </summary>
 public class FacilityVideoMapsDtoWireTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     [Fact]
     public void ServerShape_CarriesTheZoaGeoMaps_ThroughTheHubContext()
     {
@@ -38,7 +41,7 @@ public class FacilityVideoMapsDtoWireTests
                 },
             },
         };
-        string json = JsonSerializer.Serialize(serverShape, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        string json = JsonSerializer.Serialize(serverShape, WebJson);
 
         FacilityVideoMapsDto? dto = JsonSerializer.Deserialize(json, YaatHubJsonContext.Default.FacilityVideoMapsDto);
         FacilityVideoMapsDto? again = JsonSerializer.Deserialize(
@@ -103,6 +106,6 @@ public class FacilityVideoMapsDtoWireTests
     private static ArtccConfigRoot LoadZoa() =>
         JsonSerializer.Deserialize<ArtccConfigRoot>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "zoa.json")),
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            CaseInsensitiveJson
         )!;
 }

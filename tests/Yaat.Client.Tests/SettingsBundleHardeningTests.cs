@@ -12,7 +12,7 @@ namespace Yaat.Client.Tests;
 /// point at curated ids or huggingface.co, zip reads are bounded, null entries and unknown JSON fail naming the file, and
 /// favorite sets that reuse an existing id are clashes whose final ids follow into the imported layouts.
 /// </summary>
-public class SettingsBundleHardeningTests : IDisposable
+public sealed class SettingsBundleHardeningTests : IDisposable
 {
     private const string MacrosEntryName = "macros.yaat-macros.json";
 

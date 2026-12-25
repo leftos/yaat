@@ -24,7 +24,7 @@ namespace Yaat.Sim.Tests;
 /// The crosswind axis is perpendicular to the runway. Aircraft with negative
 /// projection on this axis are on the wrong side and need a midfield crossing.
 /// </summary>
-public class PatternEntryTests : IDisposable
+public sealed class PatternEntryTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

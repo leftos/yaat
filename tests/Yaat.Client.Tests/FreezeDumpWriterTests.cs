@@ -9,7 +9,7 @@ namespace Yaat.Client.Tests;
 /// walk. Runs against the test process itself; a stub would not catch a broken P/Invoke signature
 /// or flag combination.
 /// </summary>
-public class FreezeDumpWriterTests : IDisposable
+public sealed class FreezeDumpWriterTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"yaat-freeze-dump-test-{Guid.NewGuid():N}");
 

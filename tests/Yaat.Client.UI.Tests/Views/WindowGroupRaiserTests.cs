@@ -11,7 +11,7 @@ namespace Yaat.Client.UI.Tests.Views;
 // visual raise itself is not observable — these tests assert on the GroupRaised hook and
 // the candidate/order computation instead. Headless posts Activated at Input priority
 // (RunJobs required after Show), and Deactivated only fires on Hide().
-public class WindowGroupRaiserTests : IDisposable
+public sealed class WindowGroupRaiserTests : IDisposable
 {
     public WindowGroupRaiserTests()
     {

@@ -9,7 +9,7 @@ using Yaat.Sim.Phases.Tower;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class VisualApproachCommandTests : IDisposable
+public sealed class VisualApproachCommandTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

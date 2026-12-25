@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// phase-less aircraft fell through to the None-dimension ClearConflictingBlocks fast path that wipes the
 /// ENTIRE queue — the same N435C/S2-OAK-5 regression class the transparent set was widened to fix.
 /// </summary>
-public class ForceCommandQueuePreservationTests : IDisposable
+public sealed class ForceCommandQueuePreservationTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

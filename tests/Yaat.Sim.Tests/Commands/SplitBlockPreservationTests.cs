@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// CreateBlock from the kept commands or explicitly copied from the block being replaced — and a
 /// NEW property added to CommandBlock fails the reflection pin below until someone decides which.
 /// </summary>
-public class SplitBlockPreservationTests : IDisposable
+public sealed class SplitBlockPreservationTests : IDisposable
 {
     private readonly IDisposable _navScope;
 

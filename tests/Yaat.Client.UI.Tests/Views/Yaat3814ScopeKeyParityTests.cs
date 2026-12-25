@@ -21,7 +21,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// ERAM's Shift+F2 and Shift+F7 type QD and WR: QD runs CRC's altitude limits or altimeter request (YAAT-4058), WR runs
 /// CRC's weather request (YAAT-4056), and Ctrl+PgUp and Ctrl+PgDn move the caret to the previous and next field.
 /// </summary>
-public class Yaat3814ScopeKeyParityTests : IDisposable
+public sealed class Yaat3814ScopeKeyParityTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

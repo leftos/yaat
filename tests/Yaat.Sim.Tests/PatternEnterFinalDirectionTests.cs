@@ -6,7 +6,7 @@ using Yaat.Sim.Phases;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class PatternEnterFinalDirectionTests : IDisposable
+public sealed class PatternEnterFinalDirectionTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

@@ -21,7 +21,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// the assigned altitude, cancelling climb via, descend via, earlier crossings, floors and ceilings and expedite, accepted
 /// and refused by the phases as CM is. Unlike PTAC PA it never keeps an earlier assigned altitude. Real KOAK navdata.
 /// </summary>
-public class PresentAltitudeCommandTests : IDisposable
+public sealed class PresentAltitudeCommandTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

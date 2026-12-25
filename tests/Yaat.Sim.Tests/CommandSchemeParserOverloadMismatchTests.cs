@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests;
 /// rejection-message contract because the test enumerates the entire registry.
 /// </summary>
 [Collection("NavDbMutator")]
-public class CommandSchemeParserOverloadMismatchTests : IDisposable
+public sealed class CommandSchemeParserOverloadMismatchTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
     private readonly IDisposable _navDbScope;

@@ -5,7 +5,7 @@ using Yaat.Client.Services;
 namespace Yaat.Client.UI.Tests;
 
 // Each test starts on its own fresh preferences file, and FavoriteStore instances use throwaway roots.
-public class UserPreferencesFavoriteSetTests : IDisposable
+public sealed class UserPreferencesFavoriteSetTests : IDisposable
 {
     private readonly string _storeRoot = Path.Combine(Path.GetTempPath(), "yaat-favmigration-tests", Guid.NewGuid().ToString("N"));
 

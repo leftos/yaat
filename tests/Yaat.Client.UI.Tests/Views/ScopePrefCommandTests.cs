@@ -21,7 +21,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// The <c>.scope pref</c> verbs: a Scope captures its display state as a pref set and applies one back, and save, saveas,
 /// load, rename and delete work per facility through the pref-set store, each echoing once.
 /// </summary>
-public class ScopePrefCommandTests : IDisposable
+public sealed class ScopePrefCommandTests : IDisposable
 {
     private const string BadName = "Bad pref set name: x/y (1-16 of A-Z 0-9 - _)";
 

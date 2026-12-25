@@ -6,7 +6,7 @@ namespace Yaat.Client.UI.Tests;
 
 // ModuleInit's startup sweep must never reap a sibling test process's folder before that process has written its pid
 // marker: a run creates the folder a moment before the marker, and dotnet test starts the assemblies concurrently.
-public class ModuleInitSweepTests : IDisposable
+public sealed class ModuleInitSweepTests : IDisposable
 {
     private const string PidMarker = ".yaat-pid";
 

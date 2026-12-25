@@ -7,6 +7,8 @@ namespace Yaat.CifpInspector;
 
 public static class Program
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     public static int Main(string[] args)
     {
         if (args.Length == 0)
@@ -284,7 +286,7 @@ public static class Program
                     TransitionCount = a.Transitions.Count,
                     a.HasHoldInLieu,
                 });
-            Console.WriteLine(JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(rows, IndentedJson));
             return;
         }
 
@@ -303,7 +305,7 @@ public static class Program
     {
         if (json)
         {
-            Console.WriteLine(JsonSerializer.Serialize(a, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(a, IndentedJson));
             return;
         }
 
@@ -405,7 +407,7 @@ public static class Program
                     LastBeforeCa = LegSummary(finalByLastBeforeCa),
                 },
             };
-            Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(report, IndentedJson));
             return;
         }
 
@@ -601,7 +603,7 @@ public static class Program
                     CommonLegCount = s.CommonLegs.Count,
                     IsRadarVectors = IsRadarVectorsSidLocal(s),
                 });
-            Console.WriteLine(JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(rows, IndentedJson));
             return;
         }
 
@@ -622,7 +624,7 @@ public static class Program
     {
         if (json)
         {
-            Console.WriteLine(JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(s, IndentedJson));
             return;
         }
 
@@ -682,7 +684,7 @@ public static class Program
                     RunwayTransitions = s.RunwayTransitions.Keys.ToArray(),
                     CommonLegCount = s.CommonLegs.Count,
                 });
-            Console.WriteLine(JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(rows, IndentedJson));
             return;
         }
 
@@ -701,7 +703,7 @@ public static class Program
     {
         if (json)
         {
-            Console.WriteLine(JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(s, IndentedJson));
             return;
         }
 

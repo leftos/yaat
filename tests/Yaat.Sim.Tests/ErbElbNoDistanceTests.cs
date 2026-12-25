@@ -22,7 +22,7 @@ namespace Yaat.Sim.Tests;
 /// - crosswind heading = 202° (SSW) → pattern side is SSW of runway
 /// - base heading = 22° (NNE, turning left onto final)
 /// </summary>
-public class ErbElbNoDistanceTests : IDisposable
+public sealed class ErbElbNoDistanceTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

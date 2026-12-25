@@ -8,7 +8,7 @@ namespace Yaat.Sim.Tests;
 /// When CFIX is the first command in a compound, subsequent blocks without an explicit
 /// condition should get an implicit AT {fixname} prefix.
 /// </summary>
-public class CfixImplicitAtTests : IDisposable
+public sealed class CfixImplicitAtTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
     private readonly IDisposable _navDbScope;

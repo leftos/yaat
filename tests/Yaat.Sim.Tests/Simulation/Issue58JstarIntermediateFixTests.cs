@@ -20,10 +20,12 @@ namespace Yaat.Sim.Tests.Simulation;
 /// </summary>
 public class Issue58JstarIntermediateFixTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private static SessionRecording LoadRecording(string path)
     {
         string json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<SessionRecording>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        return JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson)!;
     }
 
     private SimulationEngine BuildEngine()

@@ -9,7 +9,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// <c>current-position/{CALLSIGN}.json</c>, an extra window #n in <c>current-position/{CALLSIGN}#n.json</c>; a scenario with
 /// no student position keeps the same slots in <c>current-scenario/{id}.json</c> and <c>current-scenario/{id}#n.json</c>.
 /// </summary>
-public class ScopeStateSlotTests : IDisposable
+public sealed class ScopeStateSlotTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-scope-slot-tests", Guid.NewGuid().ToString("N"));
 

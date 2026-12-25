@@ -11,7 +11,7 @@ namespace Yaat.Client.Tests;
 /// preferences file that still carries the removed always-on-top key loads and drops it. Tests share the per-process
 /// preferences.json and put the focus and dialect keys back when they end.
 /// </summary>
-public class DialectKeyPreferenceTests : IDisposable
+public sealed class DialectKeyPreferenceTests : IDisposable
 {
     private static readonly string PreferencesPath = YaatPaths.Combine("preferences.json");
 

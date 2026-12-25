@@ -17,7 +17,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// queue including the still-pending ERD. The user later reissued ERD at
 /// t=1400 because the original was silently lost.
 /// </summary>
-public class TransparentCommandQueuePreservationTests : IDisposable
+public sealed class TransparentCommandQueuePreservationTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

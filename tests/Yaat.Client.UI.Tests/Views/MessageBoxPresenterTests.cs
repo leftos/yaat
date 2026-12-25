@@ -21,7 +21,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// box shows never-activated and non-modal with its owner disabled; outside it the box is a modal dialog.
 /// The assembly runs its tests serially, so flipping the process-wide flag cannot leak; each test restores it.
 /// </summary>
-public class MessageBoxPresenterTests : IDisposable
+public sealed class MessageBoxPresenterTests : IDisposable
 {
     public void Dispose() => AutomationMode.IsEnabled = false;
 

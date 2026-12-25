@@ -18,7 +18,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// The Import / Export hub opens on the tab it was asked for, with the preselected items ticked, and shows an entry a
 /// newer client wrote as a row that cannot be ticked.
 /// </summary>
-public class ImportExportWindowTests : IDisposable
+public sealed class ImportExportWindowTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-importexport-window-tests", Guid.NewGuid().ToString("N"));
 

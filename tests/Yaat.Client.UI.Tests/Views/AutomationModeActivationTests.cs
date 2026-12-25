@@ -15,7 +15,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// never-activated. The assembly runs its tests serially (<c>xunit.runner.json</c>), so flipping
 /// the process-wide flag here cannot leak into a concurrently running test; each test restores it.
 /// </summary>
-public class AutomationModeActivationTests : IDisposable
+public sealed class AutomationModeActivationTests : IDisposable
 {
     public AutomationModeActivationTests()
     {

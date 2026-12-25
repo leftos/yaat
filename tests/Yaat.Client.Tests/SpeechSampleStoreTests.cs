@@ -16,6 +16,12 @@ namespace Yaat.Client.Tests;
 /// </summary>
 public sealed class SpeechSampleStoreTests : IDisposable
 {
+    private static readonly JsonSerializerOptions CamelCaseEnumStringJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-sst-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -280,12 +286,7 @@ public sealed class SpeechSampleStoreTests : IDisposable
 
         ZipArchiveEntry sessionEntry = zip.GetEntry($"samples/{id}/session.json")!;
         using Stream sessionStream = sessionEntry.Open();
-        var jsonOpts = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            Converters = { new JsonStringEnumConverter() },
-        };
-        SpeechSession? sessionRoundTrip = JsonSerializer.Deserialize<SpeechSession>(sessionStream, jsonOpts);
+        SpeechSession? sessionRoundTrip = JsonSerializer.Deserialize<SpeechSession>(sessionStream, CamelCaseEnumStringJson);
         Assert.NotNull(sessionRoundTrip);
         Assert.Equal(id, sessionRoundTrip!.SampleId);
         Assert.Equal("FH 270", sessionRoundTrip.CanonicalCommand);

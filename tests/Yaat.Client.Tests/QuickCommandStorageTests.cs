@@ -14,7 +14,7 @@ namespace Yaat.Client.Tests;
 /// Tests share the per-process preferences.json (ModuleInit redirects it to a temp folder; this assembly runs its test
 /// classes one at a time), and each test resets every stored list when it ends.
 /// </summary>
-public class QuickCommandStorageTests : IDisposable
+public sealed class QuickCommandStorageTests : IDisposable
 {
     private static readonly string PreferencesPath = YaatPaths.Combine("preferences.json");
 

@@ -10,7 +10,7 @@ namespace Yaat.Sim.Tests;
 /// "cm 020, dct vpcol oak30num vpmid, at oak30num cm 014" naturally.
 /// </summary>
 [Collection("NavDbMutator")]
-public class CommaBeforeConditionTests : IDisposable
+public sealed class CommaBeforeConditionTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
 

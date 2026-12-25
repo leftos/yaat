@@ -23,7 +23,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// TDM, the Scope's top-down mode: the <c>.scope tdm</c> verb, the TDM button and Ctrl+Shift+T turn it on and off; while it is
 /// on the Scope draws ground targets and the TDM-only maps; pref sets and the saved state keep it.
 /// </summary>
-public class ScopeTdmTests : IDisposable
+public sealed class ScopeTdmTests : IDisposable
 {
     private const string TdmUsage = "Usage: .scope tdm <on|off>";
 

@@ -27,7 +27,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// The ERAM bar under the ERAM Scope profile: CRC's Master Toolbar in a bar row of its own height, its menus expanding as
 /// CRC's do, and each live button acting through the classic bar's own path.
 /// </summary>
-public class EramBarTests : IDisposable
+public sealed class EramBarTests : IDisposable
 {
     /// <summary>A host wide enough for every menu to open right of its button.</summary>
     private const double WideWidth = 2400;

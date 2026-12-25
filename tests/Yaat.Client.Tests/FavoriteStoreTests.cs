@@ -8,7 +8,7 @@ namespace Yaat.Client.Tests;
 /// FavoriteStore unit tests. Every test gets its own throwaway root directory, so tests are
 /// isolated from each other and from the per-process YAAT_APPDATA_DIR.
 /// </summary>
-public class FavoriteStoreTests : IDisposable
+public sealed class FavoriteStoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-favstore-tests", Guid.NewGuid().ToString("N"));
 

@@ -12,6 +12,8 @@ namespace Yaat.Sim.Tests.Simulation;
 /// </summary>
 public class SimulationEngineReplayTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private const string RecordingPath = "TestData/oak-taxi-recording.json";
 
     // NKS2904 starts at parking 11: lat ~37.7107, lon ~-122.2171
@@ -26,7 +28,7 @@ public class SimulationEngineReplayTests
         }
 
         string json = File.ReadAllText(RecordingPath);
-        return JsonSerializer.Deserialize<SessionRecording>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        return JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson);
     }
 
     private static SimulationEngine? BuildEngine()

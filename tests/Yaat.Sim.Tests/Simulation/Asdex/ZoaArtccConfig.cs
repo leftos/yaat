@@ -9,10 +9,12 @@ namespace Yaat.Sim.Tests.Simulation.Asdex;
 /// </summary>
 public static class ZoaArtccConfig
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private static readonly Lazy<ArtccConfigRoot> Lazy = new(() =>
         JsonSerializer.Deserialize<ArtccConfigRoot>(
             File.ReadAllText(Path.Combine(TickRecorder.FindRepoRoot(), "docs", "vnas-artcc-config-examples", "zoa.json")),
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            CaseInsensitiveJson
         )!
     );
 

@@ -16,7 +16,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// 3, 4 and 8 minutes and HIST 0 to 10 dots; a VECTOR click flips OWN and ALL, a setting that never pins; pref sets and the
 /// saved state keep OWN or ALL and the two pins.
 /// </summary>
-public class ScopeVectorHistTests : IDisposable
+public sealed class ScopeVectorHistTests : IDisposable
 {
     private const string VectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
