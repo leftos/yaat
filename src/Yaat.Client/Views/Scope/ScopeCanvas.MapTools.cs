@@ -292,7 +292,7 @@ public sealed partial class ScopeCanvas
             ? PatternRunwayChoices.ReadRoomActiveRunways(
                 tokens,
                 "the Scope's Ctrl+hover sector slices",
-                warning => Log.LogWarning("{Warning}", warning)
+                warning => Log.SectorSliceActiveRunwaysWarning(warning)
             )
             : ActiveRunways.Empty;
 
@@ -306,4 +306,10 @@ public sealed partial class ScopeCanvas
         string? Star,
         string? Runway
     );
+}
+
+internal static partial class ScopeCanvasMapToolsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void SectorSliceActiveRunwaysWarning(this ILogger logger, string warning);
 }

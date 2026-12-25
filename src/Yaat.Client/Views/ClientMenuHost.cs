@@ -442,7 +442,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
         _roomActiveRunways ??= PatternRunwayChoices.ReadRoomActiveRunways(
             main.RoomActiveRunways,
             "Pattern entry active runways",
-            warning => Log.LogWarning("{Warning}", warning)
+            warning => Log.PatternEntryActiveRunwaysWarning(warning)
         );
         return PatternRunwayChoices.ActiveArrivalEnds(_roomActiveRunways, airportId);
     }
@@ -517,7 +517,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if (FindAircraft(main, aircraft, callsign) is not { } ac)
         {
-            Log.LogWarning("Edit flight plan: {Callsign} is no longer in the aircraft list; no editor opened", callsign);
+            Log.EditFlightPlanIsNoLonger(callsign);
             return;
         }
 
@@ -532,7 +532,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if (FindAircraft(callsign) is not { } ac)
         {
-            Log.LogWarning("Draw taxi route: {Callsign} is no longer in the aircraft list; no route drawing started", callsign);
+            Log.DrawTaxiRouteIsNoLonger(callsign);
             return;
         }
 
@@ -548,7 +548,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if (FindAircraft(callsign) is not { } ac)
         {
-            Log.LogWarning("Draw heading: {Callsign} is no longer in the aircraft list; no heading started", callsign);
+            Log.DrawHeadingIsNoLongerIn(callsign);
             return;
         }
 
@@ -565,7 +565,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if (FindAircraft(callsign) is not { } ac)
         {
-            Log.LogWarning("Draw route: {Callsign} is no longer in the aircraft list; no route drawing started", callsign);
+            Log.DrawRouteIsNoLongerIn(callsign);
             return;
         }
 
@@ -582,7 +582,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if (FindAircraft(callsign) is not { } ac)
         {
-            Log.LogWarning("Push route: {Callsign} is no longer in the aircraft list; no tug move started", callsign);
+            Log.PushRouteIsNoLongerIn(callsign);
             return;
         }
 
@@ -802,7 +802,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         if ((problem is not null) && WarnedQuickCommandTexts.TryAdd(text, true))
         {
-            Log.LogWarning("Custom quick command '{Text}' will be sent as '{Sent}': {Problem}", text, sent, problem);
+            Log.CustomQuickCommandWillBeSent(text, sent, problem);
         }
     }
 
@@ -832,4 +832,28 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     {
         public void Dispose() => main.AircraftModelUpdated -= onUpdate;
     }
+}
+
+internal static partial class ClientMenuHostLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void PatternEntryActiveRunwaysWarning(this ILogger logger, string warning);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Edit flight plan: {Callsign} is no longer in the aircraft list; no editor opened")]
+    internal static partial void EditFlightPlanIsNoLonger(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Draw taxi route: {Callsign} is no longer in the aircraft list; no route drawing started")]
+    internal static partial void DrawTaxiRouteIsNoLonger(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Draw heading: {Callsign} is no longer in the aircraft list; no heading started")]
+    internal static partial void DrawHeadingIsNoLongerIn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Draw route: {Callsign} is no longer in the aircraft list; no route drawing started")]
+    internal static partial void DrawRouteIsNoLongerIn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Push route: {Callsign} is no longer in the aircraft list; no tug move started")]
+    internal static partial void PushRouteIsNoLongerIn(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Custom quick command '{Text}' will be sent as '{Sent}': {Problem}")]
+    internal static partial void CustomQuickCommandWillBeSent(this ILogger logger, string text, string sent, string problem);
 }

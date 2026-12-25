@@ -51,7 +51,7 @@ public partial class SpeechBenchmarkWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Opening the speech benchmark window failed");
+            Log.OpeningTheSpeechBenchmarkWindowFailed(ex);
         }
     }
 
@@ -121,4 +121,10 @@ public partial class SpeechBenchmarkWindow : Window
 
         public Task ResumeAsync(CancellationToken ct) => Task.CompletedTask;
     }
+}
+
+internal static partial class SpeechBenchmarkWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Opening the speech benchmark window failed")]
+    internal static partial void OpeningTheSpeechBenchmarkWindowFailed(this ILogger logger, Exception ex);
 }

@@ -156,7 +156,7 @@ public static class FavoriteExport
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
-            Log.LogWarning(ex, "Could not read favorites zip");
+            Log.CouldNotReadFavoritesZip(ex);
             return null;
         }
 
@@ -373,8 +373,17 @@ public static class FavoriteExport
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Skipping malformed favorites import entry");
+            Log.SkippingMalformedFavoritesImportEntry(ex);
             return null;
         }
     }
+}
+
+internal static partial class FavoriteExportLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read favorites zip")]
+    internal static partial void CouldNotReadFavoritesZip(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping malformed favorites import entry")]
+    internal static partial void SkippingMalformedFavoritesImportEntry(this ILogger logger, Exception ex);
 }

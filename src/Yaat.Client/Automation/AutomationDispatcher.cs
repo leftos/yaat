@@ -84,7 +84,7 @@ public sealed class AutomationDispatcher
         }
         catch (JsonException ex)
         {
-            Log.LogDebug(ex, "Automation request is not valid JSON");
+            Log.AutomationRequestIsNotValidJSON(ex);
             return Fail(UnknownId, AutomationErrorCodes.InvalidParam, $"Invalid JSON: {ex.Message}", RequestShapeHint);
         }
 
@@ -154,13 +154,13 @@ public sealed class AutomationDispatcher
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Automation method {Method} (request {Id}) cancelled", handler.Method, id);
+                Log.AutomationMethodRequestCancelled(handler.Method, id);
             }
             throw;
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Automation method {Method} (request {Id}) failed", handler.Method, id);
+            Log.AutomationMethodRequestFailed(ex, handler.Method, id);
             return AutomationResponse.Failure(
                 id,
                 new AutomationError(ex.Message, AutomationErrorCodes.Internal, "See the client log for the stack trace.", null)
@@ -181,4 +181,16 @@ public sealed class AutomationDispatcher
 
     private static string Fail(string id, string code, string message, string? hint) =>
         ProtocolSerializer.Serialize(AutomationResponse.Failure(id, new AutomationError(message, code, hint, null)));
+}
+
+internal static partial class AutomationDispatcherLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation request is not valid JSON")]
+    internal static partial void AutomationRequestIsNotValidJSON(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation method {Method} (request {Id}) cancelled")]
+    internal static partial void AutomationMethodRequestCancelled(this ILogger logger, string method, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Automation method {Method} (request {Id}) failed")]
+    internal static partial void AutomationMethodRequestFailed(this ILogger logger, Exception ex, string method, string id);
 }

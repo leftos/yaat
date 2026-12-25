@@ -39,7 +39,16 @@ public static class WindowActivationExtensions
     {
         if (window.WindowState == WindowState.Minimized)
         {
-            Log.LogWarning("'{Title}' is minimized in automation mode; left minimized, since restoring it would activate it", window.Title);
+            Log.IsMinimizedInAutomationModeLeft(window.Title);
         }
     }
+}
+
+internal static partial class WindowActivationExtensionsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "'{Title}' is minimized in automation mode; left minimized, since restoring it would activate it"
+    )]
+    internal static partial void IsMinimizedInAutomationModeLeft(this ILogger logger, string? title);
 }

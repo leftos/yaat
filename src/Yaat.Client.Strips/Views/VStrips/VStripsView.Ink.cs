@@ -636,13 +636,7 @@ public partial class VStripsView
     private void CloseInkMenu() => _shownStripMenu?.Hide();
 
     // An early return from ShowInkNotice leaves a trace naming the strip, so a notice that never shows is diagnosable.
-    private static void LogInkNoticeMissed(string? stripId, string reason)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Ink notice for strip {StripId} not shown: {Reason}", stripId, reason);
-        }
-    }
+    private static void LogInkNoticeMissed(string? stripId, string reason) => Log.InkNoticeForStripNotShown(stripId, reason);
 
     // The pen point and the strip's top edge in the notice layer's coordinates; false when the strip has left the tree.
     private static bool TryMapNoticePoint(Control strip, Point atInStrip, Visual layer, out Point at, out double stripTop)
@@ -658,4 +652,10 @@ public partial class VStripsView
         stripTop = origin.Y;
         return true;
     }
+}
+
+internal static partial class VStripsViewInkLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Ink notice for strip {StripId} not shown: {Reason}")]
+    internal static partial void InkNoticeForStripNotShown(this ILogger logger, string? stripId, string reason);
 }

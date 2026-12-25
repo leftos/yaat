@@ -99,7 +99,7 @@ public partial class SpeechDebugWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to play speech sample {Path}", path);
+            Log.FailedToPlaySpeechSample(ex, path);
             SetPlaybackStatus("Playback failed (see log)");
             DisposePlayback();
         }
@@ -128,7 +128,7 @@ public partial class SpeechDebugWindow : Window
         bool ok = _viewModel.ExportSingle(path);
         if (!ok)
         {
-            Log.LogWarning("Single-sample export to {Path} returned false", path);
+            Log.SingleSampleExportToReturnedFalse(path);
         }
     }
 
@@ -147,10 +147,7 @@ public partial class SpeechDebugWindow : Window
         }
 
         int written = _viewModel.ExportSelectedBundle(path);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Exported {Count} speech samples to {Path}", written, path);
-        }
+        Log.ExportedSpeechSamplesTo(written, path);
     }
 
     private async Task<string?> PromptForBundlePath(string suggestedName)
@@ -179,7 +176,7 @@ public partial class SpeechDebugWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "WaveOut dispose threw");
+            Log.WaveOutDisposeThrew(ex);
         }
         try
         {
@@ -187,9 +184,27 @@ public partial class SpeechDebugWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "WaveFileReader dispose threw");
+            Log.WaveFileReaderDisposeThrew(ex);
         }
         _waveOut = null;
         _waveReader = null;
     }
+}
+
+internal static partial class SpeechDebugWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to play speech sample {Path}")]
+    internal static partial void FailedToPlaySpeechSample(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Single-sample export to {Path} returned false")]
+    internal static partial void SingleSampleExportToReturnedFalse(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Exported {Count} speech samples to {Path}")]
+    internal static partial void ExportedSpeechSamplesTo(this ILogger logger, int count, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "WaveOut dispose threw")]
+    internal static partial void WaveOutDisposeThrew(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "WaveFileReader dispose threw")]
+    internal static partial void WaveFileReaderDisposeThrew(this ILogger logger, Exception ex);
 }

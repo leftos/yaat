@@ -557,10 +557,7 @@ public partial class GroundView : UserControl
     {
         if (FindMainViewModel() is not { } main)
         {
-            MenuLog.LogWarning(
-                "Point right-click with {Callsign} selected: the ground view has no main view model, so only the view's items open",
-                selected.Callsign
-            );
+            MenuLog.PointRightClickWithSelectedThe(selected.Callsign);
             return SectionMenu(section);
         }
 
@@ -608,7 +605,7 @@ public partial class GroundView : UserControl
 
         if (FindMainViewModel() is not { } main)
         {
-            MenuLog.LogWarning("Right-click on {Callsign}: the ground view has no main view model, so no aircraft menu opens", callsign);
+            MenuLog.RightClickOnTheGroundView(callsign);
             return;
         }
 
@@ -777,11 +774,7 @@ public partial class GroundView : UserControl
     {
         if (vm.GetNode(holdShortNodeId) is not { } holdShort)
         {
-            MenuLog.LogWarning(
-                "Threshold click on {RunwayEnd}: hold-short node {NodeId} is not in the ground layout, so no menu opens",
-                runwayEnd,
-                holdShortNodeId
-            );
+            MenuLog.ThresholdClickOnHoldShortNode(runwayEnd, holdShortNodeId);
             return null;
         }
 
@@ -905,7 +898,7 @@ public partial class GroundView : UserControl
         }
         catch (Exception ex)
         {
-            MenuLog.LogError(ex, "Push route: sending the drawn move for {Callsign} failed", callsign);
+            MenuLog.PushRouteSendingTheDrawnMove(ex, callsign);
         }
     }
 
@@ -1320,4 +1313,28 @@ public partial class GroundView : UserControl
         scroller.Offset = scroller.Offset.WithX(scroller.Offset.X - (Math.Sign(delta) * 40 * sensitivity));
         e.Handled = true;
     }
+}
+
+internal static partial class GroundViewLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Point right-click with {Callsign} selected: the ground view has no main view model, so only the view's items open"
+    )]
+    internal static partial void PointRightClickWithSelectedThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Right-click on {Callsign}: the ground view has no main view model, so no aircraft menu opens"
+    )]
+    internal static partial void RightClickOnTheGroundView(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Threshold click on {RunwayEnd}: hold-short node {NodeId} is not in the ground layout, so no menu opens"
+    )]
+    internal static partial void ThresholdClickOnHoldShortNode(this ILogger logger, string runwayEnd, int nodeId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Push route: sending the drawn move for {Callsign} failed")]
+    internal static partial void PushRouteSendingTheDrawnMove(this ILogger logger, Exception ex, string? callsign);
 }

@@ -516,7 +516,7 @@ public sealed class EramBar : UserControl
             }
             else
             {
-                Log.LogWarning("ERAM bar: a PREF tray pref-set button has no set name; PREFSET leaves it out");
+                Log.ERAMBarAPREFTrayPref();
             }
         }
     }
@@ -948,4 +948,10 @@ public sealed class EramBar : UserControl
             }
         }
     }
+}
+
+internal static partial class EramBarLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ERAM bar: a PREF tray pref-set button has no set name; PREFSET leaves it out")]
+    internal static partial void ERAMBarAPREFTrayPref(this ILogger logger);
 }

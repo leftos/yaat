@@ -511,7 +511,7 @@ public sealed partial class UserPreferences
             || !PreferenceProperties.Value.TryGetValue(key, out JsonPropertyInfo? property)
         )
         {
-            Log.LogWarning("Ignored imported preference '{Key}': it is not a preference a settings bundle carries", key);
+            Log.IgnoredImportedPreferenceItIsNot(key);
             return false;
         }
 
@@ -521,25 +521,20 @@ public sealed partial class UserPreferences
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Ignored imported preference '{Key}': its value is not a {Type}", key, property.PropertyType.Name);
+            Log.IgnoredImportedPreferenceItsValueIs(ex, key, property.PropertyType.Name);
             return false;
         }
 
         if (!rule.Accepts(parsed))
         {
-            Log.LogWarning("Ignored imported preference '{Key}' = {Value}: it must be {Rule}", key, value?.ToJsonString(), rule.Description);
+            Log.IgnoredImportedPreferenceItMustBe(key, value?.ToJsonString(), rule.Description);
             parsed = null;
             return false;
         }
 
         if (IsOffStepBarScale(key, parsed))
         {
-            Log.LogWarning(
-                "Ignored imported preference '{Key}' = {Value}: it must be a multiple of {Step}",
-                key,
-                value?.ToJsonString(),
-                BarScaleStepPercent
-            );
+            Log.IgnoredImportedPreferenceItMustBe2(key, value?.ToJsonString(), BarScaleStepPercent);
             parsed = null;
             return false;
         }
@@ -579,10 +574,28 @@ public sealed partial class UserPreferences
             }
         }
 
-        Log.LogWarning("Ignored imported command run delay: minimum {Min} s is above maximum {Max} s", min, max);
+        Log.IgnoredImportedCommandRunDelayMinimum(min, max);
     }
 
     /// <summary>Whether a bundled preference's value goes into an export: a model source that names a local file does not.</summary>
     internal static bool IsExportable(string key, JsonNode? value) =>
         !ModelSourceKeys.Contains(key) || ((value is JsonValue json) && json.TryGetValue(out string? source) && IsExportableModelSource(source));
+}
+
+internal static partial class UserPreferencesBundleLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored imported preference '{Key}': it is not a preference a settings bundle carries")]
+    internal static partial void IgnoredImportedPreferenceItIsNot(this ILogger logger, string key);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored imported preference '{Key}': its value is not a {Type}")]
+    internal static partial void IgnoredImportedPreferenceItsValueIs(this ILogger logger, Exception ex, string key, string type);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored imported preference '{Key}' = {Value}: it must be {Rule}")]
+    internal static partial void IgnoredImportedPreferenceItMustBe(this ILogger logger, string key, string? value, string rule);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored imported preference '{Key}' = {Value}: it must be a multiple of {Step}")]
+    internal static partial void IgnoredImportedPreferenceItMustBe2(this ILogger logger, string key, string? value, int step);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored imported command run delay: minimum {Min} s is above maximum {Max} s")]
+    internal static partial void IgnoredImportedCommandRunDelayMinimum(this ILogger logger, int min, int max);
 }

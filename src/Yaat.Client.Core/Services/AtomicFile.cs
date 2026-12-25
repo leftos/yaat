@@ -33,13 +33,16 @@ public static class AtomicFile
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Replacing {Path} failed on attempt {Attempt}; retrying", path, attempt);
-                }
+                Log.ReplacingFailedOnAttemptRetrying(ex, path, attempt);
 
                 Thread.Sleep(RetryStepMs * attempt);
             }
         }
     }
+}
+
+internal static partial class AtomicFileLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
 }

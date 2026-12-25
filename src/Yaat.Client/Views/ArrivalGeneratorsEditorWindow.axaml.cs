@@ -56,7 +56,7 @@ public partial class ArrivalGeneratorsEditorWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Apply arrival generators error");
+            Log.ApplyArrivalGeneratorsError(ex);
             vm.StatusMessage = $"Apply error: {ex.Message}";
         }
     }
@@ -96,15 +96,24 @@ public partial class ArrivalGeneratorsEditorWindow : Window
 
             await File.WriteAllTextAsync(path, merged);
             vm.StatusMessage = $"Saved to {path}";
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Scenario with edited generators saved to {Path}", path);
-            }
+            Log.ScenarioWithEditedGeneratorsSavedTo(path);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Save As failed");
+            Log.SaveAsFailed(ex);
             vm.StatusMessage = $"Save error: {ex.Message}";
         }
     }
+}
+
+internal static partial class ArrivalGeneratorsEditorWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Apply arrival generators error")]
+    internal static partial void ApplyArrivalGeneratorsError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario with edited generators saved to {Path}")]
+    internal static partial void ScenarioWithEditedGeneratorsSavedTo(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Save As failed")]
+    internal static partial void SaveAsFailed(this ILogger logger, Exception ex);
 }

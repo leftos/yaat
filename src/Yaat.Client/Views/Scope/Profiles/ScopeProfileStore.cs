@@ -88,7 +88,7 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
         string retired = Path.Combine(rootDir, RetiredEuroScopeFileName);
         if (File.Exists(retired))
         {
-            log.LogWarning("Ignoring scope profile {Path}: the EuroScope profile is now the Radar's EUROSCOPE datablock setting", retired);
+            log.IgnoringScopeProfileTheEuroScopeProfile(retired);
         }
     }
 
@@ -102,7 +102,7 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogWarning(ex, "Could not write the shipped scope profile {Path}", path);
+            log.CouldNotWriteTheShippedScope(ex, path);
         }
     }
 
@@ -117,7 +117,7 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogWarning(ex, "Could not read scope profile {Path}; using the shipped profile", path);
+            log.CouldNotReadScopeProfileUsing(ex, path);
             return shipped;
         }
 
@@ -212,7 +212,7 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
 
         if (filled && log.IsEnabled(LogLevel.Debug))
         {
-            log.LogDebug("Scope profile {Path} holds bands that name no unowned template; using the shipped bands' templates", path);
+            log.ScopeProfileHoldsBandsThatName(path);
         }
     }
 
@@ -232,12 +232,12 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
             }
             catch (JsonException ex)
             {
-                log.LogWarning("Scope profile {Path} holds bands that do not read ({Reason}); using the shipped bands", path, ex.Message);
+                log.ScopeProfileHoldsBandsThatDo(path, ex.Message);
             }
         }
         else if (bands is null)
         {
-            log.LogWarning("Scope profile {Path} holds no bands; using the shipped bands", path);
+            log.ScopeProfileHoldsNoBandsUsing(path);
         }
         else
         {
@@ -253,18 +253,18 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
     /// </summary>
     private void SetCorruptAside(string path, ScopeProfileKind kind, string? reason)
     {
-        log.LogWarning("Scope profile {Path} is not a profile ({Reason}); using the shipped profile", path, reason);
+        log.ScopeProfileIsNotAProfile(path, reason);
         try
         {
             File.Move(path, path + ".bak", overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogError(ex, "Could not set the corrupt scope profile {Path} aside; leaving it in place", path);
+            log.CouldNotSetTheCorruptScope(ex, path);
             return;
         }
 
-        log.LogWarning("Kept the corrupt scope profile {Path} at {Backup}", path, path + ".bak");
+        log.KeptTheCorruptScopeProfileAt(path, path + ".bak");
         WriteShipped(kind);
     }
 
@@ -277,13 +277,13 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
         ScopeProfile result = profile;
         if (!ScopeProfilePicker.TryParseKind(profile.Kind, out _))
         {
-            log.LogWarning("Scope profile {Path} names unknown kind '{Kind}'; using '{Shipped}'", path, profile.Kind, shipped.Kind);
+            log.ScopeProfileNamesUnknownKindUsing(path, profile.Kind, shipped.Kind);
             result = result with { Kind = shipped.Kind };
         }
 
         if ((profile.Bands.Count == 0) || !profile.Bands.All(IsBand))
         {
-            log.LogWarning("Scope profile {Path} holds no bands or a band the scope does not take; using the shipped bands", path);
+            log.ScopeProfileHoldsNoBandsOr(path);
             result = result with { Bands = shipped.Bands };
         }
 
@@ -298,4 +298,49 @@ public sealed class ScopeProfileStore(string rootDir, ILogger log)
         && (band.VectorMin >= 0)
         && (band.History >= 0)
         && (band.MaxNm is null or > 0);
+}
+
+internal static partial class ScopeProfileStoreLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Ignoring scope profile {Path}: the EuroScope profile is now the Radar's EUROSCOPE datablock setting"
+    )]
+    internal static partial void IgnoringScopeProfileTheEuroScopeProfile(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not write the shipped scope profile {Path}")]
+    internal static partial void CouldNotWriteTheShippedScope(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read scope profile {Path}; using the shipped profile")]
+    internal static partial void CouldNotReadScopeProfileUsing(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Scope profile {Path} holds bands that name no unowned template; using the shipped bands' templates"
+    )]
+    internal static partial void ScopeProfileHoldsBandsThatName(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope profile {Path} holds bands that do not read ({Reason}); using the shipped bands")]
+    internal static partial void ScopeProfileHoldsBandsThatDo(this ILogger logger, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope profile {Path} holds no bands; using the shipped bands")]
+    internal static partial void ScopeProfileHoldsNoBandsUsing(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope profile {Path} is not a profile ({Reason}); using the shipped profile")]
+    internal static partial void ScopeProfileIsNotAProfile(this ILogger logger, string path, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not set the corrupt scope profile {Path} aside; leaving it in place")]
+    internal static partial void CouldNotSetTheCorruptScope(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Kept the corrupt scope profile {Path} at {Backup}")]
+    internal static partial void KeptTheCorruptScopeProfileAt(this ILogger logger, string path, string backup);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope profile {Path} names unknown kind '{Kind}'; using '{Shipped}'")]
+    internal static partial void ScopeProfileNamesUnknownKindUsing(this ILogger logger, string path, string kind, string shipped);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Scope profile {Path} holds no bands or a band the scope does not take; using the shipped bands"
+    )]
+    internal static partial void ScopeProfileHoldsNoBandsOr(this ILogger logger, string path);
 }

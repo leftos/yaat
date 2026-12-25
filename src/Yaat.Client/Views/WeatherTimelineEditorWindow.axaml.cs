@@ -48,7 +48,7 @@ public partial class WeatherTimelineEditorWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Apply weather error");
+            Log.ApplyWeatherError(ex);
         }
     }
 
@@ -77,14 +77,23 @@ public partial class WeatherTimelineEditorWindow : Window
         {
             string json = vm.BuildJson();
             await File.WriteAllTextAsync(path, json);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Weather saved to {Path}", path);
-            }
+            Log.WeatherSavedTo(path);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Save weather error");
+            Log.SaveWeatherError(ex);
         }
     }
+}
+
+internal static partial class WeatherTimelineEditorWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Apply weather error")]
+    internal static partial void ApplyWeatherError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Weather saved to {Path}")]
+    internal static partial void WeatherSavedTo(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Save weather error")]
+    internal static partial void SaveWeatherError(this ILogger logger, Exception ex);
 }

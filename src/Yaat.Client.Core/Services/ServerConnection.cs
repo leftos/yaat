@@ -160,10 +160,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         }
 
         string hubUrl = serverUrl.TrimEnd('/') + "/hubs/training";
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Connecting to {Url}", hubUrl);
-        }
+        _log.ConnectingTo(hubUrl);
 
         _connection = new HubConnectionBuilder()
             .WithUrl(
@@ -310,30 +307,27 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
 
         _connection.Reconnecting += error =>
         {
-            _log.LogWarning(error, "Connection lost, reconnecting");
+            _log.ConnectionLostReconnecting(error);
             Reconnecting?.Invoke(error);
             return Task.CompletedTask;
         };
 
         _connection.Reconnected += connectionId =>
         {
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Reconnected with id {Id}", connectionId);
-            }
+            _log.ReconnectedWithId(connectionId);
             Reconnected?.Invoke(connectionId);
             return Task.CompletedTask;
         };
 
         _connection.Closed += error =>
         {
-            _log.LogWarning(error, "Connection closed permanently");
+            _log.ConnectionClosedPermanently(error);
             Closed?.Invoke(error);
             return Task.CompletedTask;
         };
 
         await _connection.StartAsync(ct);
-        _log.LogInformation("Connected");
+        _log.Connected();
         Connected?.Invoke();
 
         StartHeartbeat();
@@ -350,7 +344,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
 
         await _connection.DisposeAsync();
         _connection = null;
-        _log.LogInformation("Disconnected");
+        _log.Disconnected();
     }
 
     // --- Room lifecycle ---
@@ -436,10 +430,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     {
         EnsureConnected();
         int byteSize = System.Text.Encoding.UTF8.GetByteCount(request.ScenarioJson);
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Sending scenario JSON to server ({ByteSize} bytes)", byteSize);
-        }
+        _log.SendingScenarioJSONToServerBytes(byteSize);
         return await _connection!.InvokeAsync<LoadScenarioResultDto>("LoadScenario", request);
     }
 
@@ -2903,3 +2894,27 @@ public record SurfaceTempDataExportDto(string FacilityId, string Json);
 /// receiver acknowledged it, and whether it was R-side cleared.
 /// </summary>
 public record EramPointoutDto(EramSectorKey From, EramSectorKey To, bool Acknowledged, bool RSideCleared);
+
+internal static partial class ServerConnectionLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to {Url}")]
+    internal static partial void ConnectingTo(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection lost, reconnecting")]
+    internal static partial void ConnectionLostReconnecting(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconnected with id {Id}")]
+    internal static partial void ReconnectedWithId(this ILogger logger, string? id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection closed permanently")]
+    internal static partial void ConnectionClosedPermanently(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connected")]
+    internal static partial void Connected(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Disconnected")]
+    internal static partial void Disconnected(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sending scenario JSON to server ({ByteSize} bytes)")]
+    internal static partial void SendingScenarioJSONToServerBytes(this ILogger logger, int byteSize);
+}

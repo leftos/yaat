@@ -206,7 +206,7 @@ public partial class RundownsWindow : Window
             _monoFont = (this.TryFindResource("MonoFont", out object? font) && (font is FontFamily family)) ? family : null;
             if (_monoFont is null)
             {
-                Log.LogWarning("MonoFont resource not found; the Rundowns rows draw in the default font");
+                Log.MonoFontResourceNotFoundTheRundowns();
             }
         }
 
@@ -237,10 +237,7 @@ public partial class RundownsWindow : Window
         CoordinationItemHubDto? item = list?.Items.FirstOrDefault(i => i.Id == row.ItemId);
         if ((list is null) || (item is null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Rundowns row {ListId}/{ItemId} is no longer in the room's lists", row.ListId, row.ItemId);
-            }
+            Log.RundownsRowIsNoLongerIn(row.ListId, row.ItemId);
 
             return;
         }
@@ -283,4 +280,13 @@ public partial class RundownsWindow : Window
         menu.Placement = PlacementMode.Pointer;
         menu.Open(ListsPanel);
     }
+}
+
+internal static partial class RundownsWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "MonoFont resource not found; the Rundowns rows draw in the default font")]
+    internal static partial void MonoFontResourceNotFoundTheRundowns(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Rundowns row {ListId}/{ItemId} is no longer in the room's lists")]
+    internal static partial void RundownsRowIsNoLongerIn(this ILogger logger, string listId, string itemId);
 }

@@ -39,10 +39,7 @@ public partial class ScopeView
         CoordinationItemHubDto? item = list?.Items.FirstOrDefault(i => i.Id == row.ItemId);
         if ((list is null) || (item is null))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("RUNDOWN row {ListId}/{ItemId} is no longer in the room's lists", row.ListId, row.ItemId);
-            }
+            Log.RUNDOWNRowIsNoLongerIn(row.ListId, row.ItemId);
 
             return;
         }
@@ -87,4 +84,10 @@ public partial class ScopeView
             vm.SelectedAircraft = null;
         }
     }
+}
+
+internal static partial class ScopeViewMenusLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "RUNDOWN row {ListId}/{ItemId} is no longer in the room's lists")]
+    internal static partial void RUNDOWNRowIsNoLongerIn(this ILogger logger, string listId, string itemId);
 }

@@ -1768,7 +1768,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         _parsedColors[preference] = (value, color);
         if ((color is null) && !string.IsNullOrWhiteSpace(value) && _warnedColors.Add((preference, value)))
         {
-            Log.LogWarning("Scope: {Pref} colour {Value} does not parse; using the default", preference, value);
+            Log.ScopeColourDoesNotParseUsing(preference, value);
         }
 
         return color;
@@ -1938,4 +1938,10 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         _lastFrame = null;
         InvalidateVisual();
     }
+}
+
+internal static partial class ScopeCanvasLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope: {Pref} colour {Value} does not parse; using the default")]
+    internal static partial void ScopeColourDoesNotParseUsing(this ILogger logger, string pref, string value);
 }

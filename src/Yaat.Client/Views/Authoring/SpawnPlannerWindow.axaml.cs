@@ -176,7 +176,7 @@ public partial class SpawnPlannerWindow : Window
 
     private void ShowPickerFailure(Exception ex, string action)
     {
-        Log.LogError(ex, "Spawn planner: the {Action} picker failed", action);
+        Log.SpawnPlannerThePickerFailed(ex, action);
         _viewModel.PlanError = PickerErrorPrefix + ex.Message;
     }
 
@@ -195,7 +195,7 @@ public partial class SpawnPlannerWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Spawn planner: could not remember the plan folder {Folder}", folder);
+            Log.SpawnPlannerCouldNotRememberThe(ex, folder);
             if (planSucceeded)
             {
                 _viewModel.PlanError = FolderErrorPrefix + ex.Message;
@@ -210,4 +210,13 @@ public partial class SpawnPlannerWindow : Window
         Graph.Detach();
         _viewModel.Dispose();
     }
+}
+
+internal static partial class SpawnPlannerWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Spawn planner: the {Action} picker failed")]
+    internal static partial void SpawnPlannerThePickerFailed(this ILogger logger, Exception ex, string action);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Spawn planner: could not remember the plan folder {Folder}")]
+    internal static partial void SpawnPlannerCouldNotRememberThe(this ILogger logger, Exception ex, string folder);
 }

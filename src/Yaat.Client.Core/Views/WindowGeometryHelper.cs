@@ -279,8 +279,7 @@ public sealed class WindowGeometryHelper
 
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "{Window} apply ({Mode}): saved={Saved} resolved={Resolved} screens=[{Screens}]",
+                Log.ApplySavedResolvedScreens(
                     _windowName,
                     isStartupRestore ? "startup" : "profile",
                     Describe(geo),
@@ -313,7 +312,7 @@ public sealed class WindowGeometryHelper
         }
         else
         {
-            Log.LogWarning("{Window} apply: no screens reported; setting size only (saved={Saved})", _windowName, Describe(geo));
+            Log.ApplyNoScreensReportedSettingSize(_windowName, Describe(geo));
             _window.Width = geo.Width;
             _window.Height = geo.Height;
             StoreNormalGeometry(new NormalWindowGeometry(new PixelPoint(geo.X, geo.Y), geo.Width, geo.Height));
@@ -374,12 +373,7 @@ public sealed class WindowGeometryHelper
         _requestedMaximized = geo.IsMaximized;
         if ((geo.IsMaximized || geo.IsMinimized || (_window.WindowState != WindowState.Normal)) && Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "{Window} automation mode: applying {Saved} with the window state left at {State}, since changing it would activate the window",
-                _windowName,
-                Describe(geo),
-                _window.WindowState
-            );
+            Log.AutomationModeApplyingWithTheWindow(_windowName, Describe(geo), _window.WindowState);
         }
     }
 
@@ -443,7 +437,7 @@ public sealed class WindowGeometryHelper
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("{Window} post-open verify skipped: state={State}", _windowName, _window.WindowState);
+                Log.PostOpenVerifySkippedState(_windowName, _window.WindowState);
             }
 
             return;
@@ -452,7 +446,7 @@ public sealed class WindowGeometryHelper
         ScreenInfo[] screens = GetScreenSnapshot();
         if (screens.Length == 0)
         {
-            Log.LogWarning("{Window} post-open verify skipped: no screens reported", _windowName);
+            Log.PostOpenVerifySkippedNoScreens(_windowName);
             return;
         }
 
@@ -467,16 +461,7 @@ public sealed class WindowGeometryHelper
             return;
         }
 
-        Log.LogWarning(
-            "{Window} landed at {Position} {Width}x{Height} instead of {Resolved} (saved={Saved}, screens=[{Screens}]); re-applying",
-            _windowName,
-            actualPosition,
-            actualWidth,
-            actualHeight,
-            resolved,
-            Describe(saved),
-            DescribeScreens(screens)
-        );
+        Log.LandedAtXInsteadOfSaved(_windowName, actualPosition, actualWidth, actualHeight, resolved, Describe(saved), DescribeScreens(screens));
 
         _window.Width = resolved.Width;
         _window.Height = resolved.Height;
@@ -484,13 +469,8 @@ public sealed class WindowGeometryHelper
     }
 
     /// <summary>Logs at Debug that the post-open verify found the window where its geometry was resolved to.</summary>
-    private void LogVerifyOk(PixelPoint actualPosition, double actualWidth, double actualHeight)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Window} post-open verify OK at {Position} {Width}x{Height}", _windowName, actualPosition, actualWidth, actualHeight);
-        }
-    }
+    private void LogVerifyOk(PixelPoint actualPosition, double actualWidth, double actualHeight) =>
+        Log.PostOpenVerifyOKAtX(_windowName, actualPosition, actualWidth, actualHeight);
 
     private ScreenInfo[] GetScreenSnapshot()
     {
@@ -676,12 +656,7 @@ public sealed class WindowGeometryHelper
         {
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "{Window} moved to {Position} within {Seconds:0}s of opening",
-                    _windowName,
-                    e.Point,
-                    EarlyMoveLogWindow.TotalSeconds
-                );
+                Log.MovedToWithinSOfOpening(_windowName, e.Point, EarlyMoveLogWindow.TotalSeconds);
             }
         }
 
@@ -798,15 +773,14 @@ public sealed class WindowGeometryHelper
     {
         if (_isClosed)
         {
-            Log.LogWarning("{Window} save skipped ({Trigger}): window is closed and can no longer report its position", _windowName, trigger);
+            Log.SaveSkippedWindowIsClosedAnd(_windowName, trigger);
             return;
         }
 
         SavedWindowGeometry geo = CreateSavedGeometry();
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Window} save: {Saved} (state={State}, was={Previous}, trigger={Trigger})",
+            Log.SaveStateWasTrigger(
                 _windowName,
                 Describe(geo),
                 _window.WindowState,
@@ -869,7 +843,7 @@ public sealed class WindowGeometryHelper
     {
         if (_window.PlatformImpl is null)
         {
-            Log.LogWarning("{Window} has no platform surface; keeping last known geometry {Geometry}", _windowName, _lastNormalGeometry);
+            Log.NoPlatformSurfaceKeepingLastGeometry(_windowName, _lastNormalGeometry.ToString());
             return _lastNormalGeometry;
         }
 
@@ -901,4 +875,69 @@ public sealed class WindowGeometryHelper
     }
 
     private readonly record struct NormalWindowGeometry(PixelPoint Position, double Width, double Height);
+}
+
+internal static partial class WindowGeometryHelperLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Window} has no platform surface; keeping last known geometry {Geometry}")]
+    internal static partial void NoPlatformSurfaceKeepingLastGeometry(this ILogger logger, string window, string geometry);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Window} apply ({Mode}): saved={Saved} resolved={Resolved} screens=[{Screens}]")]
+    internal static partial void ApplySavedResolvedScreens(
+        this ILogger logger,
+        string window,
+        string mode,
+        string saved,
+        WindowGeometryHelper.ResolvedGeometry resolved,
+        string screens
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Window} apply: no screens reported; setting size only (saved={Saved})")]
+    internal static partial void ApplyNoScreensReportedSettingSize(this ILogger logger, string window, string saved);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "{Window} automation mode: applying {Saved} with the window state left at {State}, since changing it would activate the window"
+    )]
+    internal static partial void AutomationModeApplyingWithTheWindow(this ILogger logger, string window, string saved, WindowState state);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Window} post-open verify skipped: state={State}")]
+    internal static partial void PostOpenVerifySkippedState(this ILogger logger, string window, WindowState state);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Window} post-open verify skipped: no screens reported")]
+    internal static partial void PostOpenVerifySkippedNoScreens(this ILogger logger, string window);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Window} landed at {Position} {Width}x{Height} instead of {Resolved} (saved={Saved}, screens=[{Screens}]); re-applying"
+    )]
+    internal static partial void LandedAtXInsteadOfSaved(
+        this ILogger logger,
+        string window,
+        PixelPoint position,
+        double width,
+        double height,
+        WindowGeometryHelper.ResolvedGeometry resolved,
+        string saved,
+        string screens
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Window} post-open verify OK at {Position} {Width}x{Height}")]
+    internal static partial void PostOpenVerifyOKAtX(this ILogger logger, string window, PixelPoint position, double width, double height);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Window} moved to {Position} within {Seconds:0}s of opening")]
+    internal static partial void MovedToWithinSOfOpening(this ILogger logger, string window, PixelPoint position, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Window} save skipped ({Trigger}): window is closed and can no longer report its position")]
+    internal static partial void SaveSkippedWindowIsClosedAnd(this ILogger logger, string window, string trigger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Window} save: {Saved} (state={State}, was={Previous}, trigger={Trigger})")]
+    internal static partial void SaveStateWasTrigger(
+        this ILogger logger,
+        string window,
+        string saved,
+        WindowState state,
+        string previous,
+        string trigger
+    );
 }

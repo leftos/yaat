@@ -67,10 +67,7 @@ public sealed class BrowserStripsTransport : IStripsTransport, IAsyncDisposable
         // Identify as a vStrips position tool so the server exempts this connection from the
         // mentor/instructor connect gate (students use vStrips/vTDLS like CRC).
         string hubUrl = $"{baseUrl}?clientKind={ClientKind.VStrips}";
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Connecting to {Url}", hubUrl);
-        }
+        Log.StripsConnectingTo(hubUrl);
 
         _connection = new HubConnectionBuilder()
             .WithUrl(hubUrl)
@@ -96,22 +93,19 @@ public sealed class BrowserStripsTransport : IStripsTransport, IAsyncDisposable
 
         _connection.Reconnecting += error =>
         {
-            Log.LogWarning(error, "Connection lost, reconnecting");
+            Log.StripsConnectionLostReconnecting(error);
             Reconnecting?.Invoke(error);
             return Task.CompletedTask;
         };
         _connection.Reconnected += connectionId =>
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Reconnected with id {Id}", connectionId);
-            }
+            Log.StripsReconnectedWithId(connectionId);
             Reconnected?.Invoke(connectionId);
             return Task.CompletedTask;
         };
         _connection.Closed += error =>
         {
-            Log.LogWarning(error, "Connection closed");
+            Log.ConnectionClosed(error);
             Closed?.Invoke(error);
             return Task.CompletedTask;
         };
@@ -197,3 +191,18 @@ public record BrowserScenarioLoadedDto(FlightStripsConfigDto? FlightStripsConfig
 /// only clears the strips config.
 /// </summary>
 public record BrowserScenarioUnloadedDto;
+
+internal static partial class BrowserStripsTransportLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to {Url}")]
+    internal static partial void StripsConnectingTo(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection lost, reconnecting")]
+    internal static partial void StripsConnectionLostReconnecting(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconnected with id {Id}")]
+    internal static partial void StripsReconnectedWithId(this ILogger logger, string? id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection closed")]
+    internal static partial void ConnectionClosed(this ILogger logger, Exception? ex);
+}

@@ -713,7 +713,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         {
             if ((guard.Exception is { } failure) && (Log.IsEnabled(LogLevel.Error)))
             {
-                Log.LogError(failure.GetBaseException(), "Asking before the Airport Editor closes failed");
+                Log.AskingBeforeTheAirportEditorCloses(failure.GetBaseException());
             }
 
             e.Cancel = !(guard.IsCompletedSuccessfully && guard.Result);
@@ -736,7 +736,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
 
         if (((ViewModel.IsDirty) || (ViewModel.HasUnwrittenSidecarChanges)) && (Log.IsEnabled(LogLevel.Warning)))
         {
-            Log.LogWarning("The app is shutting down with unsaved edits or unwritten sidecar marks in the Airport Editor; they are dropped");
+            Log.TheAppIsShuttingDownWith();
         }
 
         return true;
@@ -751,10 +751,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Asking before the Airport Editor closes failed");
-            }
+            Log.AskingBeforeTheAirportEditorCloses(ex);
 
             allowed = false;
         }
@@ -945,4 +942,16 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         ViewModel.Dispose();
         _tiles.Dispose();
     }
+}
+
+internal static partial class AirportEditorWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Asking before the Airport Editor closes failed")]
+    internal static partial void AskingBeforeTheAirportEditorCloses(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The app is shutting down with unsaved edits or unwritten sidecar marks in the Airport Editor; they are dropped"
+    )]
+    internal static partial void TheAppIsShuttingDownWith(this ILogger logger);
 }

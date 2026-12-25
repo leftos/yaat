@@ -342,7 +342,7 @@ public sealed class FlyoutTabStrip : Border
             _spinning = new CancellationTokenSource();
             Spin.RunAsync(_spinner, _spinning.Token)
                 .ContinueWith(
-                    run => Log.LogError(run.Exception, "The tab spinner's animation failed"),
+                    run => Log.TheTabSpinnerSAnimationFailed(run.Exception),
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
                     TaskScheduler.Default
@@ -371,4 +371,10 @@ public sealed class FlyoutTabStrip : Border
                 },
             };
     }
+}
+
+internal static partial class FlyoutTabStripLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The tab spinner's animation failed")]
+    internal static partial void TheTabSpinnerSAnimationFailed(this ILogger logger, Exception? ex);
 }

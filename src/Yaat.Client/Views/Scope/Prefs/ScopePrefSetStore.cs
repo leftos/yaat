@@ -525,7 +525,7 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogWarning(ex, "Could not read scope pref file {Path}", path);
+            log.CouldNotReadScopePrefFile(ex, path);
             return new RootRead(ReadOutcome.Unreadable, null, VersionRead.Current, CurrentVersion) { Lossy = true };
         }
 
@@ -570,16 +570,10 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
             case CurrentVersion:
                 return VersionRead.Current;
             case null:
-                log.LogWarning("Scope pref file {Path} has no version this build reads; reading only the fields this build knows", path);
+                log.ScopePrefFileHasNoVersion(path);
                 return VersionRead.Unknown;
             default:
-                log.LogWarning(
-                    "Scope pref file {Path} is version {Version}, newer than this build's {CurrentVersion}; "
-                        + "reading only the fields this build knows",
-                    path,
-                    version,
-                    CurrentVersion
-                );
+                log.ScopePrefFileIsVersionNewer(path, version, CurrentVersion);
                 return VersionRead.Newer;
         }
     }
@@ -610,7 +604,7 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
 
         if (node is not JsonArray array)
         {
-            log.LogWarning("The sets of scope pref file {Path} are not a JSON array; reading none", path);
+            log.TheSetsOfScopePrefFile(path);
             read.Lossy = true;
             return sets;
         }
@@ -634,7 +628,7 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
     {
         if (node is null)
         {
-            log.LogWarning("Skipping an empty entry in scope pref file {Path}", path);
+            log.SkippingAnEmptyEntryInScope(path);
             read.Lossy = true;
             return null;
         }
@@ -646,14 +640,14 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         }
         catch (JsonException ex)
         {
-            log.LogWarning(ex, "Skipping an unreadable entry in scope pref file {Path}", path);
+            log.SkippingAnUnreadableEntryInScope(ex, path);
             read.Lossy = true;
             return null;
         }
 
         if (set is null)
         {
-            log.LogWarning("Skipping an unreadable entry in scope pref file {Path}", path);
+            log.SkippingAnUnreadableEntryInScope2(path);
             read.Lossy = true;
         }
 
@@ -687,7 +681,7 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogError(ex, "Could not write scope pref file {Path}", path);
+            log.CouldNotWriteScopePrefFile(ex, path);
             throw;
         }
     }
@@ -704,11 +698,11 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
     /// </summary>
     private ReadOutcome MarkCorrupt(string path, string reason)
     {
-        log.LogWarning("Scope pref file {Path} is not valid JSON ({Reason}); starting empty", path, reason);
+        log.ScopePrefFileIsNotValid(path, reason);
         string backup = path + ".bak";
         if (File.Exists(backup))
         {
-            log.LogWarning("Kept the earlier backup of scope pref file {Path} at {Backup}; the corrupt content is not backed up", path, backup);
+            log.KeptTheEarlierBackupOfScope(path, backup);
             return ReadOutcome.Corrupt;
         }
 
@@ -718,11 +712,11 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogError(ex, "Could not back up corrupt scope pref file {Path}; refusing to write over the only copy", path);
+            log.CouldNotBackUpCorruptScope(ex, path);
             return ReadOutcome.CorruptUnbacked;
         }
 
-        log.LogWarning("Kept the corrupt scope pref file {Path} at {Backup}", path, backup);
+        log.KeptTheCorruptScopePrefFile(path, backup);
         return ReadOutcome.Corrupt;
     }
 
@@ -737,11 +731,7 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         string backup = path + ".bak";
         if (File.Exists(backup))
         {
-            log.LogWarning(
-                "Kept the earlier backup of scope pref file {Path} at {Backup}; this write's dropped content is not backed up",
-                path,
-                backup
-            );
+            log.KeptTheEarlierBackupOfScope2(path, backup);
             return;
         }
 
@@ -751,16 +741,16 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogError(ex, "Could not back up scope pref file {Path} before a write that would lose what reading it dropped", path);
+            log.CouldNotBackUpScopePref(ex, path);
             throw RefuseWrite(path, "its contents could not be backed up before the write");
         }
 
-        log.LogWarning("Kept scope pref file {Path} at {Backup} before a write that would lose what reading it dropped", path, backup);
+        log.KeptScopePrefFileAtBefore(path, backup);
     }
 
     private IOException RefuseWrite(string path, string why)
     {
-        log.LogError("Refusing to write scope pref file {Path}: {Why}", path, why);
+        log.RefusingToWriteScopePrefFile(path, why);
         return new IOException($"Refusing to write scope pref file {path}: {why}; its contents would be lost.");
     }
 
@@ -824,4 +814,74 @@ public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : ISc
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Extra { get; init; }
     }
+}
+
+internal static partial class ScopePrefSetStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read scope pref file {Path}")]
+    internal static partial void CouldNotReadScopePrefFile(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Scope pref file {Path} has no version this build reads; reading only the fields this build knows"
+    )]
+    internal static partial void ScopePrefFileHasNoVersion(this ILogger logger, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Scope pref file {Path} is version {Version}, newer than this build's {CurrentVersion}; "
+            + "reading only the fields this build knows"
+    )]
+    internal static partial void ScopePrefFileIsVersionNewer(this ILogger logger, string path, int? version, int currentVersion);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sets of scope pref file {Path} are not a JSON array; reading none")]
+    internal static partial void TheSetsOfScopePrefFile(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping an empty entry in scope pref file {Path}")]
+    internal static partial void SkippingAnEmptyEntryInScope(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping an unreadable entry in scope pref file {Path}")]
+    internal static partial void SkippingAnUnreadableEntryInScope(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping an unreadable entry in scope pref file {Path}")]
+    internal static partial void SkippingAnUnreadableEntryInScope2(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not write scope pref file {Path}")]
+    internal static partial void CouldNotWriteScopePrefFile(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scope pref file {Path} is not valid JSON ({Reason}); starting empty")]
+    internal static partial void ScopePrefFileIsNotValid(this ILogger logger, string path, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Kept the earlier backup of scope pref file {Path} at {Backup}; the corrupt content is not backed up"
+    )]
+    internal static partial void KeptTheEarlierBackupOfScope(this ILogger logger, string path, string backup);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not back up corrupt scope pref file {Path}; refusing to write over the only copy")]
+    internal static partial void CouldNotBackUpCorruptScope(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Kept the corrupt scope pref file {Path} at {Backup}")]
+    internal static partial void KeptTheCorruptScopePrefFile(this ILogger logger, string path, string backup);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Kept the earlier backup of scope pref file {Path} at {Backup}; this write's dropped content is not backed up"
+    )]
+    internal static partial void KeptTheEarlierBackupOfScope2(this ILogger logger, string path, string backup);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Could not back up scope pref file {Path} before a write that would lose what reading it dropped"
+    )]
+    internal static partial void CouldNotBackUpScopePref(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Kept scope pref file {Path} at {Backup} before a write that would lose what reading it dropped"
+    )]
+    internal static partial void KeptScopePrefFileAtBefore(this ILogger logger, string path, string backup);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refusing to write scope pref file {Path}: {Why}")]
+    internal static partial void RefusingToWriteScopePrefFile(this ILogger logger, string path, string why);
 }

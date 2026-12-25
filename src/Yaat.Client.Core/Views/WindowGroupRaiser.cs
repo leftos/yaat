@@ -191,7 +191,7 @@ public static class WindowGroupRaiser
         {
             // A window mid-close (null PlatformImpl) makes the sort throw; the MRU
             // order already approximates Z-order, so fall back to it.
-            Log.LogDebug(ex, "SortWindowsByZOrder failed; falling back to activation order");
+            Log.SortWindowsByZOrderFailedFallingBackToActivation(ex);
         }
 
         var result = new List<Window>(ordered.Length);
@@ -232,4 +232,10 @@ public static class WindowGroupRaiser
         IsSuspended = false;
         GroupRaised = null;
     }
+}
+
+internal static partial class WindowGroupRaiserLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "SortWindowsByZOrder failed; falling back to activation order")]
+    internal static partial void SortWindowsByZOrderFailedFallingBackToActivation(this ILogger logger, Exception ex);
 }

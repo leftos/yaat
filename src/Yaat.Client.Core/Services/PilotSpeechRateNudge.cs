@@ -20,10 +20,16 @@ public static class PilotSpeechRateNudge
         double factor = loadFactor;
         if (!double.IsFinite(loadFactor) || loadFactor <= 0)
         {
-            Log.LogWarning("Pilot transmission carried an invalid speech rate factor {LoadFactor}; using 1.0", loadFactor);
+            Log.PilotTransmissionCarriedAnInvalidSpeech(loadFactor);
             factor = 1.0;
         }
 
         return Math.Clamp(baseRate * factor, UserPreferences.PilotVoiceSpeechRateMin, UserPreferences.PilotVoiceSpeechRateMax);
     }
+}
+
+internal static partial class PilotSpeechRateNudgeLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pilot transmission carried an invalid speech rate factor {LoadFactor}; using 1.0")]
+    internal static partial void PilotTransmissionCarriedAnInvalidSpeech(this ILogger logger, double loadFactor);
 }

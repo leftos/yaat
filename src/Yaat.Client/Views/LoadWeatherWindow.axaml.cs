@@ -148,7 +148,7 @@ public partial class LoadWeatherWindow : Window
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Skipped unreadable weather file: {File}", filePath);
+                Log.SkippedUnreadableWeatherFile(ex, filePath);
             }
         }
 
@@ -216,4 +216,10 @@ internal sealed record ArtccWeatherItem(string Id, string Name, int LayerCount)
 internal sealed record LocalWeatherItem(string FilePath, string Name, int Count, string Suffix)
 {
     public string LayerCountText => Count == 1 ? $"(1 {Suffix.TrimEnd('s')})" : $"({Count} {Suffix})";
+}
+
+internal static partial class LoadWeatherWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped unreadable weather file: {File}")]
+    internal static partial void SkippedUnreadableWeatherFile(this ILogger logger, Exception ex, string file);
 }

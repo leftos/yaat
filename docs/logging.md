@@ -61,7 +61,11 @@ internal static partial class StoreFilesLog
 
   A `Log(LogLevel, …)` call with a level chosen at run time becomes a method taking `LogLevel level` first (one with a nullable or collection argument is skipped for hand conversion, since the generator prints null there as an empty string, not `(null)`), and a `Message =` line past 150 characters is split into `+`-joined literals.
 
-  It has no `--exclude`: select a folder minus a subfolder with one `--include` per remaining item, each glob single-quoted, since Git Bash expands an unquoted `**` and the tool then prints its usage line. A method whose body was only a dropped guard and a log call, and that holds a comment, is left as a block body, which IDE0022 refuses: rewrite it as an expression body by hand. A dropped guard that sat in an `else` branch leaves an unbraced `else` before the log call, which IDE0011 refuses: add the braces by hand. Add the folder's `.editorconfig` section with the conversion.
+  It has no `--exclude`: select a folder minus a subfolder with one `--include` per remaining item, each glob single-quoted, since Git Bash expands an unquoted `**` and the tool then prints its usage line.
+
+  A method whose body was only a dropped guard and a log call, and that holds a comment, is left as a block body, which IDE0022 refuses: rewrite it as an expression body by hand. A dropped guard that sat in an `else` branch leaves an unbraced `else` before the log call, which IDE0011 refuses: add the braces by hand.
+
+  Two log classes in one namespace can get methods of the same name, which CS0121 refuses as an ambiguous call where one project sees the other's internals: rename one side's methods with a prefix naming its type. In a `.axaml.cs` file the codemod names the class from the file name (`MainWindowaxamlLog`): rename it to `{Type}Log`. Add the folder's `.editorconfig` section with the conversion.
 
 ```bash
 dotnet run --project tools/Yaat.LoggerMessageCodemod -c Release -- --project <csproj> --include <repo-relative glob> [--include <glob>...] [--dry-run]

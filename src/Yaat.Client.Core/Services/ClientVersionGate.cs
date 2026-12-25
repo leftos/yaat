@@ -42,12 +42,7 @@ public sealed class ClientVersionGate
 
         if (Yaat.Sim.ClientVersions.IsOlderThan(clientVersion, requirements.MinimumClientVersion))
         {
-            _log.LogWarning(
-                "Server {Url} requires client {Minimum}; this build is {Current} — refusing to connect",
-                serverUrl,
-                requirements.MinimumClientVersion,
-                clientVersion
-            );
+            _log.ServerRequiresClientThisBuildIs(serverUrl, requirements.MinimumClientVersion, clientVersion);
             return new ClientVersionVerdict(
                 IsBlocked: true,
                 IsUpdateRecommended: false,
@@ -85,10 +80,7 @@ public sealed class ClientVersionGate
             // A server that predates the endpoint answers with the /api catch-all's empty array,
             // which fails to deserialize here — indistinguishable from being unreachable, and
             // treated the same way: let the connection attempt speak for itself.
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug(ex, "Could not read the client-version gate from {Url}", serverUrl);
-            }
+            _log.CouldNotReadTheClientVersion(ex, serverUrl);
 
             return null;
         }
@@ -100,3 +92,12 @@ public sealed class ClientVersionGate
 /// client that cannot read it cannot learn why it was refused.
 /// </summary>
 public record ClientRequirementsDto(string MinimumClientVersion, string RecommendedClientVersion);
+
+internal static partial class ClientVersionGateLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Server {Url} requires client {Minimum}; this build is {Current} — refusing to connect")]
+    internal static partial void ServerRequiresClientThisBuildIs(this ILogger logger, string url, string minimum, string current);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read the client-version gate from {Url}")]
+    internal static partial void CouldNotReadTheClientVersion(this ILogger logger, Exception ex, string url);
+}

@@ -173,7 +173,7 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "wait_until could not encode the screenshot taken at the match");
+            Log.WaitUntilCouldNotEncodeThe(ex);
             return (null, ex.Message);
         }
     }
@@ -189,7 +189,7 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
                 AutomationActionOutcome outcome = await action.Outcome.WaitAsync(cancellationToken).ConfigureAwait(false);
                 if (!outcome.Ok)
                 {
-                    Log.LogWarning("wait_until action {Action} was refused: {Error}", action.Action.Name, outcome.Error);
+                    Log.WaitUntilActionWasRefused(action.Action.Name, outcome.Error);
                 }
 
                 results.Add(new WaitUntilActionResult(action.Action.Name, outcome.Ok, outcome.Error));
@@ -200,7 +200,7 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "wait_until action {Action} failed", action.Action.Name);
+                Log.WaitUntilActionFailed(ex, action.Action.Name);
                 results.Add(new WaitUntilActionResult(action.Action.Name, false, ex.Message));
             }
         }
@@ -354,7 +354,7 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "wait_until could not capture the screenshot at the match");
+                Log.WaitUntilCouldNotCaptureThe(ex);
                 return ex.Message;
             }
         }
@@ -454,7 +454,7 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
             {
                 lines = [];
                 failure = ex.Message;
-                Log.LogWarning(ex, "client_log_matches could not read the client log {Path}", tail.FilePath);
+                Log.ClientLogMatchesCouldNotRead(ex, tail.FilePath);
             }
 
             lock (_gate)
@@ -592,4 +592,22 @@ public sealed class WaitUntilHandler(Func<IAutomationState?> stateProvider, Scre
             return condition.Pattern?.IsMatch(entry.Message) == true;
         }
     }
+}
+
+internal static partial class WaitUntilHandlerLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "wait_until could not encode the screenshot taken at the match")]
+    internal static partial void WaitUntilCouldNotEncodeThe(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "wait_until action {Action} was refused: {Error}")]
+    internal static partial void WaitUntilActionWasRefused(this ILogger logger, string action, string? error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "wait_until action {Action} failed")]
+    internal static partial void WaitUntilActionFailed(this ILogger logger, Exception ex, string action);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "wait_until could not capture the screenshot at the match")]
+    internal static partial void WaitUntilCouldNotCaptureThe(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "client_log_matches could not read the client log {Path}")]
+    internal static partial void ClientLogMatchesCouldNotRead(this ILogger logger, Exception ex, string path);
 }

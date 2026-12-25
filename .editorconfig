@@ -199,6 +199,27 @@ dotnet_diagnostic.CA1848.severity = warning
 [src/Yaat.Client/Services/**.cs]
 dotnet_diagnostic.CA1848.severity = warning
 
+[src/Yaat.Client/*.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client/Views/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client/Automation/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client.Core/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client.Strips/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client.Tdls/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
+[src/Yaat.Client/Models/**.cs]
+dotnet_diagnostic.CA1848.severity = warning
+
 # Test method names use underscores (Method_Condition_Result).
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none

@@ -704,7 +704,7 @@ public static class AirTaxiFlyout
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "{Verb}: handling {Key} in the destination flyout failed", CommandWord(_verb), e.Key);
+                Log.HandlingInTheDestinationFlyoutFailed(ex, CommandWord(_verb), e.Key);
             }
         }
 
@@ -928,4 +928,10 @@ public sealed class AirTaxiPanel : StackPanel
         _buttons = shown.Buttons;
         _lines = shown.Lines;
     }
+}
+
+internal static partial class AirTaxiFlyoutLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Verb}: handling {Key} in the destination flyout failed")]
+    internal static partial void HandlingInTheDestinationFlyoutFailed(this ILogger logger, Exception ex, string verb, Key key);
 }

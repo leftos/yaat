@@ -64,10 +64,7 @@ public sealed class SelectorRequestHelper(SelectorEngine engine, NodeRegistry re
         }
         catch (SelectorParseException ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Automation selector {Selector} does not parse", selector);
-            }
+            Log.AutomationSelectorDoesNotParse(ex, selector);
             parsed = null;
             error = HandlerResult.InvalidSelector(selector, ex.Message, ex.Position);
             return false;
@@ -93,4 +90,10 @@ public sealed class SelectorRequestHelper(SelectorEngine engine, NodeRegistry re
 
         return null;
     }
+}
+
+internal static partial class SelectorRequestHelperLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation selector {Selector} does not parse")]
+    internal static partial void AutomationSelectorDoesNotParse(this ILogger logger, Exception ex, string selector);
 }

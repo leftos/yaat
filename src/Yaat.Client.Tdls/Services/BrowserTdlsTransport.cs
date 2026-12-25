@@ -73,10 +73,7 @@ public sealed class BrowserTdlsTransport : ITdlsTransport, IAsyncDisposable
         // Identify as a vTDLS position tool so the server exempts this connection from the
         // mentor/instructor connect gate (students use vStrips/vTDLS like CRC).
         string hubUrl = $"{baseUrl}?clientKind={ClientKind.VTdls}";
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Connecting to {Url}", hubUrl);
-        }
+        Log.ConnectingTo(hubUrl);
 
         _connection = new HubConnectionBuilder()
             .WithUrl(hubUrl)
@@ -102,22 +99,19 @@ public sealed class BrowserTdlsTransport : ITdlsTransport, IAsyncDisposable
 
         _connection.Reconnecting += error =>
         {
-            Log.LogWarning(error, "Connection lost, reconnecting");
+            Log.ConnectionLostReconnecting(error);
             Reconnecting?.Invoke(error);
             return Task.CompletedTask;
         };
         _connection.Reconnected += connectionId =>
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Reconnected with id {Id}", connectionId);
-            }
+            Log.ReconnectedWithId(connectionId);
             Reconnected?.Invoke(connectionId);
             return Task.CompletedTask;
         };
         _connection.Closed += error =>
         {
-            Log.LogWarning(error, "Connection closed");
+            Log.ConnectionClosed(error);
             Closed?.Invoke(error);
             return Task.CompletedTask;
         };
@@ -191,3 +185,18 @@ public record BrowserTdlsScenarioChangedDto;
 /// (server calls SendInitialStateToClientAsync on every successful join).
 /// </summary>
 public record BrowserTdlsJoinRoomResultDto(string RoomId, string? ScenarioName);
+
+internal static partial class BrowserTdlsTransportLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to {Url}")]
+    internal static partial void ConnectingTo(this ILogger logger, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection lost, reconnecting")]
+    internal static partial void ConnectionLostReconnecting(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconnected with id {Id}")]
+    internal static partial void ReconnectedWithId(this ILogger logger, string? id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection closed")]
+    internal static partial void ConnectionClosed(this ILogger logger, Exception? ex);
+}

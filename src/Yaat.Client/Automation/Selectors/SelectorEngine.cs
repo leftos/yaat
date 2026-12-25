@@ -199,7 +199,7 @@ public sealed class SelectorEngine(NodeRegistry registry)
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(ex, "Selector could not read property {Property} of {Type}; treating it as no match", name, target.GetType().Name);
+                Log.SelectorCouldNotReadPropertyOf(ex, name, target.GetType().Name);
             }
             return null;
         }
@@ -265,4 +265,10 @@ public sealed class SelectorEngine(NodeRegistry registry)
 
         return false;
     }
+}
+
+internal static partial class SelectorEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Selector could not read property {Property} of {Type}; treating it as no match")]
+    internal static partial void SelectorCouldNotReadPropertyOf(this ILogger logger, Exception ex, string property, string type);
 }

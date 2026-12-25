@@ -62,12 +62,7 @@ public partial class StripRackViewModel(int rackIndex) : ObservableObject
             // missing item seed (issue #366), so leave a trace either way.
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "ReplaceAll rack {RackIndex}: skipped {Count} unresolvable id(s): {Ids}",
-                    RackIndex,
-                    unresolved.Count,
-                    string.Join(",", unresolved)
-                );
+                Log.ReplaceAllRackSkippedUnresolvableIdS(RackIndex, unresolved.Count, string.Join(",", unresolved));
             }
         }
 
@@ -100,4 +95,10 @@ public partial class StripRackViewModel(int rackIndex) : ObservableObject
             }
         }
     }
+}
+
+internal static partial class StripRackViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ReplaceAll rack {RackIndex}: skipped {Count} unresolvable id(s): {Ids}")]
+    internal static partial void ReplaceAllRackSkippedUnresolvableIdS(this ILogger logger, int rackIndex, int count, string ids);
 }

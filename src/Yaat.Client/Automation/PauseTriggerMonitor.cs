@@ -385,19 +385,19 @@ public sealed class PauseTriggerMonitor(IAutomationState state)
             AutomationActionOutcome outcome = await state.PauseAsync();
             if (!outcome.Ok)
             {
-                Log.LogWarning("Pause trigger {Trigger} could not pause the sim: {Error}", cause.Trigger, outcome.Error ?? "no reason given");
+                Log.PauseTriggerCouldNotPauseThe(cause.Trigger, outcome.Error ?? "no reason given");
                 return;
             }
 
             double milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Pause trigger {Trigger} paused in {Ms} ms", cause.Trigger, Math.Round(milliseconds));
+                Log.PauseTriggerPausedInMs(cause.Trigger, Math.Round(milliseconds));
             }
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Pause trigger {Trigger} failed to send PAUSE", cause.Trigger);
+            Log.PauseTriggerFailedToSendPAUSE(ex, cause.Trigger);
         }
     }
 
@@ -442,4 +442,16 @@ public sealed class PauseTriggerMonitor(IAutomationState state)
             return true;
         }
     }
+}
+
+internal static partial class PauseTriggerMonitorLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pause trigger {Trigger} could not pause the sim: {Error}")]
+    internal static partial void PauseTriggerCouldNotPauseThe(this ILogger logger, string trigger, string error);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Pause trigger {Trigger} paused in {Ms} ms")]
+    internal static partial void PauseTriggerPausedInMs(this ILogger logger, string trigger, double ms);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Pause trigger {Trigger} failed to send PAUSE")]
+    internal static partial void PauseTriggerFailedToSendPAUSE(this ILogger logger, Exception ex, string trigger);
 }

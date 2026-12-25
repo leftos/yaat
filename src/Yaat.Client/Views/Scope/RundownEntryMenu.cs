@@ -150,7 +150,7 @@ public static class RundownEntryMenu
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "RUNDOWN menu item {Header} ({Command}) failed", item.Header, item.Command);
+            Log.RUNDOWNMenuItemFailed(ex, item.Header, item.Command);
         }
     }
 
@@ -172,4 +172,10 @@ public static class RundownEntryMenu
             send(composed);
         }
     }
+}
+
+internal static partial class RundownEntryMenuLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "RUNDOWN menu item {Header} ({Command}) failed")]
+    internal static partial void RUNDOWNMenuItemFailed(this ILogger logger, Exception ex, string header, string? command);
 }

@@ -141,7 +141,7 @@ public sealed class NexradPicture
         using var codec = SKCodec.Create(data);
         if (codec is null)
         {
-            Log.LogWarning("The NEXRAD picture ({Bytes} bytes) is no image; drawing none", png.Length);
+            Log.TheNEXRADPictureBytesIsNo(png.Length);
             return null;
         }
 
@@ -150,13 +150,13 @@ public sealed class NexradPicture
         SKCodecResult result = codec.GetPixels(info, bitmap.GetPixels());
         if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
         {
-            Log.LogWarning("The NEXRAD picture did not decode ({Result}); drawing none", result);
+            Log.TheNEXRADPictureDidNotDecode(result);
             return null;
         }
 
         if (result == SKCodecResult.IncompleteInput)
         {
-            Log.LogWarning("The NEXRAD picture is incomplete ({Result}); drawing the rows that decoded", result);
+            Log.TheNEXRADPictureIsIncompleteDrawing(result);
         }
 
         return new NexradPicture(bounds, info.Width, info.Height, Classify(bitmap));
@@ -204,4 +204,16 @@ public sealed class NexradPicture
 
         return any ? SKImage.FromPixelCopy(new SKImageInfo(Width, Height, SKColorType.Alpha8, SKAlphaType.Premul), alpha, Width) : null;
     }
+}
+
+internal static partial class NexradPictureLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The NEXRAD picture ({Bytes} bytes) is no image; drawing none")]
+    internal static partial void TheNEXRADPictureBytesIsNo(this ILogger logger, int bytes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The NEXRAD picture did not decode ({Result}); drawing none")]
+    internal static partial void TheNEXRADPictureDidNotDecode(this ILogger logger, SKCodecResult result);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The NEXRAD picture is incomplete ({Result}); drawing the rows that decoded")]
+    internal static partial void TheNEXRADPictureIsIncompleteDrawing(this ILogger logger, SKCodecResult result);
 }

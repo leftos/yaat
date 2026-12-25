@@ -276,7 +276,7 @@ public sealed class FavoriteStore
         FavoriteSet? target = GetSet(targetSetId);
         if (target is null)
         {
-            Log.LogWarning("DuplicateIntoSet: unknown set id {SetId}", targetSetId);
+            Log.DuplicateIntoSetUnknownSetId(targetSetId);
             return [];
         }
 
@@ -302,7 +302,7 @@ public sealed class FavoriteStore
         {
             if (_favorites.GetValueOrDefault(favoriteId) is not { } source)
             {
-                Log.LogWarning("DuplicateIntoSet: unknown favorite id {FavoriteId}", favoriteId);
+                Log.DuplicateIntoSetUnknownFavoriteId(favoriteId);
                 continue;
             }
 
@@ -326,7 +326,7 @@ public sealed class FavoriteStore
     {
         if (GetSet(sourceSetId) is not { } source)
         {
-            Log.LogWarning("DuplicateSet: unknown set id {SetId}", sourceSetId);
+            Log.DuplicateSetUnknownSetId(sourceSetId);
             return null;
         }
 
@@ -440,7 +440,7 @@ public sealed class FavoriteStore
         FavoriteSet? set = GetSet(setId);
         if (set is null)
         {
-            Log.LogWarning("ReplaceSetFavorites: unknown set id {SetId}", setId);
+            Log.ReplaceSetFavoritesUnknownSetId(setId);
             return;
         }
 
@@ -458,7 +458,7 @@ public sealed class FavoriteStore
         FavoriteSet? set = GetSet(setId);
         if (set is null || !_favorites.ContainsKey(favoriteId))
         {
-            Log.LogWarning("InsertInSet: unknown set {SetId} or favorite {FavoriteId}", setId, favoriteId);
+            Log.InsertInSetUnknownSetOrFavorite(setId, favoriteId);
             return;
         }
 
@@ -705,7 +705,7 @@ public sealed class FavoriteStore
             FavoriteCommand? favorite = ReadEntity<FavoriteCommand>(path);
             if (favorite is null || string.IsNullOrWhiteSpace(favorite.Id) || !_favorites.TryAdd(favorite.Id, favorite))
             {
-                Log.LogWarning("Skipping favorite file {Path}: unreadable, missing id, or duplicate id", path);
+                Log.SkippingFavoriteFileUnreadableMissingId(path);
                 continue;
             }
             _favoriteFiles[favorite.Id] = path;
@@ -719,14 +719,14 @@ public sealed class FavoriteStore
                 && (GetSet(set.Id) is not null || (set.Kind == FavoriteSetKind.Global && _sets.Any(s => s.Kind == FavoriteSetKind.Global)));
             if (set is null || string.IsNullOrWhiteSpace(set.Id) || duplicate)
             {
-                Log.LogWarning("Skipping set file {Path}: unreadable, missing id, or duplicate", path);
+                Log.SkippingSetFileUnreadableMissingId(path);
                 continue;
             }
 
             var known = set.FavoriteIds.Where(id => _favorites.ContainsKey(id)).ToList();
             if (known.Count != set.FavoriteIds.Count)
             {
-                Log.LogWarning("Set {Name} referenced {Count} missing favorite id(s); pruned", set.DisplayName, set.FavoriteIds.Count - known.Count);
+                Log.SetReferencedMissingFavoriteIdS(set.DisplayName, set.FavoriteIds.Count - known.Count);
                 set.FavoriteIds = known;
             }
 
@@ -757,7 +757,7 @@ public sealed class FavoriteStore
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not read favorite store file {Path}", path);
+            Log.CouldNotReadFavoriteStoreFile(ex, path);
             return null;
         }
     }
@@ -808,7 +808,7 @@ public sealed class FavoriteStore
             }
             catch (IOException ex)
             {
-                Log.LogWarning(ex, "Could not delete favorite store file {Path}", path);
+                Log.CouldNotDeleteFavoriteStoreFile(ex, path);
             }
         }
     }
@@ -832,4 +832,37 @@ public static class FavoriteCommandDefaults
     public const string BackgroundColor = "#F3F3EE";
     public const string TextColor = "#111111";
     public const double ButtonHeight = 32;
+}
+
+internal static partial class FavoriteStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DuplicateIntoSet: unknown set id {SetId}")]
+    internal static partial void DuplicateIntoSetUnknownSetId(this ILogger logger, string setId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DuplicateIntoSet: unknown favorite id {FavoriteId}")]
+    internal static partial void DuplicateIntoSetUnknownFavoriteId(this ILogger logger, string favoriteId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DuplicateSet: unknown set id {SetId}")]
+    internal static partial void DuplicateSetUnknownSetId(this ILogger logger, string setId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ReplaceSetFavorites: unknown set id {SetId}")]
+    internal static partial void ReplaceSetFavoritesUnknownSetId(this ILogger logger, string setId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "InsertInSet: unknown set {SetId} or favorite {FavoriteId}")]
+    internal static partial void InsertInSetUnknownSetOrFavorite(this ILogger logger, string setId, string favoriteId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping favorite file {Path}: unreadable, missing id, or duplicate id")]
+    internal static partial void SkippingFavoriteFileUnreadableMissingId(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping set file {Path}: unreadable, missing id, or duplicate")]
+    internal static partial void SkippingSetFileUnreadableMissingId(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Set {Name} referenced {Count} missing favorite id(s); pruned")]
+    internal static partial void SetReferencedMissingFavoriteIdS(this ILogger logger, string name, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read favorite store file {Path}")]
+    internal static partial void CouldNotReadFavoriteStoreFile(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete favorite store file {Path}")]
+    internal static partial void CouldNotDeleteFavoriteStoreFile(this ILogger logger, Exception ex, string path);
 }

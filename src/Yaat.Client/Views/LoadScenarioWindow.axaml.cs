@@ -192,10 +192,7 @@ public partial class LoadScenarioWindow : Window
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Failed to fetch scenarios from server for {Artcc}; listing the downloaded ones", _artccId);
-            }
+            Log.FailedToFetchScenariosFromServer(ex, _artccId);
 
             await LoadMirrorScenariosAsync();
             return;
@@ -313,10 +310,7 @@ public partial class LoadScenarioWindow : Window
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Listing the downloaded scenarios of {Artcc} failed", artcc);
-            }
+            Log.ListingTheDownloadedScenariosOfFailed(ex, artcc);
 
             string text = "The downloaded scenarios could not be read: " + ex.Message;
             await Dispatcher.UIThread.InvokeAsync(() => ShowListStatus(text));
@@ -341,10 +335,7 @@ public partial class LoadScenarioWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Could not read the downloaded scenarios of {Artcc}", artcc);
-            }
+            Log.CouldNotReadTheDownloadedScenarios(ex, artcc);
 
             return ([], ["The downloaded scenarios could not be read: " + ex.Message]);
         }
@@ -444,19 +435,13 @@ public partial class LoadScenarioWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Downloading the scenarios of {Artcc} failed", artcc);
-            }
+            Log.DownloadingTheScenariosOfFailed(ex, artcc);
 
             return ("Download failed: " + ex.Message, []);
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Downloading the scenarios of {Artcc} failed unexpectedly", artcc);
-            }
+            Log.DownloadingTheScenariosOfFailedUnexpectedly(ex, artcc);
 
             return ("Download failed: " + ex.Message, []);
         }
@@ -525,7 +510,7 @@ public partial class LoadScenarioWindow : Window
             }
             catch (Exception ex)
             {
-                Log.LogWarning(ex, "Skipped unreadable scenario file: {File}", filePath);
+                Log.SkippedUnreadableScenarioFile(ex, filePath);
             }
         }
 
@@ -564,7 +549,7 @@ public partial class LoadScenarioWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to check recent scenario files for missing files.");
+            Log.FailedToCheckRecentScenarioFiles(ex);
             items = [];
         }
 
@@ -984,4 +969,28 @@ internal sealed class LayoutOverrideRow : ObservableObject
     }
 
     public IRelayCommand RemoveCommand { get; }
+}
+
+internal static partial class LoadScenarioWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch scenarios from server for {Artcc}; listing the downloaded ones")]
+    internal static partial void FailedToFetchScenariosFromServer(this ILogger logger, Exception ex, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Listing the downloaded scenarios of {Artcc} failed")]
+    internal static partial void ListingTheDownloadedScenariosOfFailed(this ILogger logger, Exception ex, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the downloaded scenarios of {Artcc}")]
+    internal static partial void CouldNotReadTheDownloadedScenarios(this ILogger logger, Exception ex, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Downloading the scenarios of {Artcc} failed")]
+    internal static partial void DownloadingTheScenariosOfFailed(this ILogger logger, Exception ex, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Downloading the scenarios of {Artcc} failed unexpectedly")]
+    internal static partial void DownloadingTheScenariosOfFailedUnexpectedly(this ILogger logger, Exception ex, string artcc);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped unreadable scenario file: {File}")]
+    internal static partial void SkippedUnreadableScenarioFile(this ILogger logger, Exception ex, string file);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to check recent scenario files for missing files.")]
+    internal static partial void FailedToCheckRecentScenarioFiles(this ILogger logger, Exception ex);
 }

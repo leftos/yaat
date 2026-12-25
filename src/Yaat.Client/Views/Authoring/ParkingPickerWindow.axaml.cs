@@ -133,7 +133,7 @@ public partial class ParkingPickerWindow : Window
         {
             if (!ct.IsCancellationRequested)
             {
-                Log.LogWarning(ex, "Parking picker: loading the vNAS map for {AirportId} failed", airportId);
+                Log.ParkingPickerLoadingTheVNASMap(ex, airportId);
                 StatusText.Text = $"Could not load the vNAS map for {airportId}: {ex.Message}";
             }
 
@@ -236,7 +236,7 @@ public partial class ParkingPickerWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Parking picker: ranking the stands of {Area} at {AirportId} failed", area, _airportId);
+            Log.ParkingPickerRankingTheStandsOf(ex, area, _airportId);
             ClearDraw(ranking, $"Could not rank stands: {ex.Message}");
             return;
         }
@@ -347,4 +347,13 @@ public partial class ParkingPickerWindow : Window
             return new PickerLoad(layout, scene.WithRanking(ranked), ranked);
         }
     }
+}
+
+internal static partial class ParkingPickerWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Parking picker: loading the vNAS map for {AirportId} failed")]
+    internal static partial void ParkingPickerLoadingTheVNASMap(this ILogger logger, Exception ex, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Parking picker: ranking the stands of {Area} at {AirportId} failed")]
+    internal static partial void ParkingPickerRankingTheStandsOf(this ILogger logger, Exception ex, string area, string airportId);
 }

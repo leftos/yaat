@@ -215,12 +215,7 @@ public sealed record EramBrightness
         ];
         if (off.Count > 0)
         {
-            Log.LogWarning(
-                "Pref set '{Name}' holds ERAM display brightness that names no BCG or lies outside its range ({Values}); "
-                    + "clamping to the range and ignoring unknown names",
-                setName,
-                string.Join(", ", off)
-            );
+            Log.PrefSetHoldsERAMDisplayBrightness(setName, string.Join(", ", off));
         }
     }
 
@@ -238,4 +233,14 @@ public sealed record EramBrightness
     private static byte Channel(byte channel, int value, int def) => (byte)Math.Clamp(channel * Math.Max(value, 0) / Math.Max(def, 1), 0, 255);
 
     private static EramBcgRange Bcg(EramBcg bcg, int defaultValue, int min, int max) => new(bcg, defaultValue, min, max, 2);
+}
+
+internal static partial class EramBrightnessLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Pref set '{Name}' holds ERAM display brightness that names no BCG or lies outside its range ({Values}); "
+            + "clamping to the range and ignoring unknown names"
+    )]
+    internal static partial void PrefSetHoldsERAMDisplayBrightness(this ILogger logger, string? name, string values);
 }

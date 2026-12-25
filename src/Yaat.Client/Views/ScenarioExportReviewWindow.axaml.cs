@@ -41,7 +41,7 @@ public partial class ScenarioExportReviewWindow : Window
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Copying export review list failed");
+                Log.CopyingExportReviewListFailed(ex);
             }
         };
 
@@ -52,4 +52,10 @@ public partial class ScenarioExportReviewWindow : Window
     /// <summary>One <c>CALLSIGN — reason</c> line per flagged aircraft, in the order the export listed them.</summary>
     public static IReadOnlyList<string> FormatLines(IReadOnlyList<ScenarioExportFlagDto> flags) =>
         [.. flags.Select(flag => $"{flag.Callsign} — {flag.Reason}")];
+}
+
+internal static partial class ScenarioExportReviewWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Copying export review list failed")]
+    internal static partial void CopyingExportReviewListFailed(this ILogger logger, Exception ex);
 }

@@ -50,8 +50,8 @@ public static class Program
         ILogger log = AppLog.CreateLogger("Program");
         if (log.IsEnabled(LogLevel.Information))
         {
-            log.LogInformation("{BuildSummary}", BuildInfo.LogSummary);
-            log.LogInformation("Log file: {LogPath}", AppLog.LogPath);
+            log.StartupBuildSummary(BuildInfo.LogSummary);
+            log.LogFile(AppLog.LogPath);
         }
 
         // Read before CUDA or LM-Kit start: a refused YAAT_CLOAK exits here, ahead of the native teardown that hung an exit in GitHub #347.
@@ -67,12 +67,12 @@ public static class Program
         }
         catch (Exception ex)
         {
-            log.LogWarning(ex, "Failed to read renderer preference; using platform default");
+            log.FailedToReadRendererPreferenceUsing(ex);
         }
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            log.LogCritical(e.ExceptionObject as Exception, "Unhandled exception (AppDomain)");
+            log.UnhandledExceptionAppDomain(e.ExceptionObject as Exception);
             AppLog.Flush();
         };
 
@@ -82,13 +82,13 @@ public static class Program
         // later-registered handler or native teardown.
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
-            log.LogInformation("ProcessExit handlers running");
+            log.ProcessExitHandlersRunning();
             AppLog.Flush();
         };
 
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            log.LogError(e.Exception, "Unobserved task exception");
+            log.UnobservedTaskException(e.Exception);
             e.SetObserved();
         };
 
@@ -103,7 +103,7 @@ public static class Program
             Runtime.BackendDirectory = CudaBackendInstaller.InstallRoot;
             if (log.IsEnabled(LogLevel.Information))
             {
-                log.LogInformation("CUDA backend directory set to {Path}", CudaBackendInstaller.InstallRoot);
+                log.CUDABackendDirectorySetTo(CudaBackendInstaller.InstallRoot);
             }
         }
 
@@ -119,11 +119,11 @@ public static class Program
         LmKitLicenseInitResult licenseResult = LmKitLicense.Initialize();
         if (licenseResult.Error is { } licenseError)
         {
-            log.LogWarning(licenseError, "LM-Kit license setup failed (non-fatal; will run with defaults)");
+            log.LMKitLicenseSetupFailedNon(licenseError);
         }
-        else if (log.IsEnabled(LogLevel.Information))
+        else
         {
-            log.LogInformation("LM-Kit {Tier} initialized from {Source}", licenseResult.Tier, licenseResult.Source);
+            log.LMKitInitializedFrom(licenseResult.Tier, licenseResult.Source);
         }
 
         int autoIdx = Array.FindIndex(args, a => a.Equals("--autoconnect", StringComparison.OrdinalIgnoreCase));
@@ -151,7 +151,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            log.LogCritical(ex, "Fatal exception in Main");
+            log.FatalExceptionInMain(ex);
             AppLog.Flush();
             throw;
         }
@@ -160,7 +160,7 @@ public static class Program
         // is already saved. What remains is CLR + native teardown (ProcessExit handlers, LM-Kit
         // runtime, SharpHook) — which is exactly where the GitHub #347 exit freeze lived, wedging
         // the process forever after the windows were gone.
-        log.LogInformation("Main loop exited; running process teardown");
+        log.MainLoopExitedRunningProcessTeardown();
 
         // The dispatcher this synchronization context posts to is shut down, but the context is
         // still installed on this thread — leaving it would route every blocking wait in the
@@ -238,7 +238,7 @@ public static class Program
 
     private static void RecordSetupFailure(ILogger log, SttDevice device, Exception ex)
     {
-        log.LogError(ex, "Failed to set up the sherpa-onnx CUDA native set; speech recognition stays on the CPU");
+        log.FailedToSetUpTheSherpa(ex);
         if (device == SttDevice.Gpu)
         {
             SherpaNativeLoader.RecordCpuFallback($"Setting up the GPU runtime failed: {ex.Message}");
@@ -285,7 +285,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Loading the sherpa-onnx CUDA native set failed; speech recognition stays on the CPU");
+            log.LoadingTheSherpaOnnxCUDANative(ex);
             SherpaNativeLoader.RecordCpuFallback($"Loading the GPU runtime failed: {ex.Message}");
             SherpaNativeLoader.LogCpuSet();
         }
@@ -305,18 +305,12 @@ public static class Program
 
         if (!AutomationMode.IsEnabled)
         {
-            log.LogError("YAAT_CLOAK needs YAAT_AUTOMATION=1; cloaking is an automation-mode switch");
+            log.YAATCLOAKNeedsYAATAUTOMATION1();
             AppLog.Flush();
             Environment.Exit(CloakWithoutAutomationExitCode);
         }
 
-        if (log.IsEnabled(LogLevel.Information))
-        {
-            log.LogInformation(
-                "Window cloaking on ({Variable}=1): every window is DWM-cloaked before its first show",
-                AutomationMode.CloakEnvironmentVariable
-            );
-        }
+        log.WindowCloakingOn1EveryWindow(AutomationMode.CloakEnvironmentVariable);
         AutomationGate.CloakWindows = true;
     }
 
@@ -334,7 +328,7 @@ public static class Program
         var watchdog = new Thread(() =>
         {
             Thread.Sleep(ExitTimeout);
-            log.LogError("Process teardown did not finish within {TimeoutSec}s of the main loop exiting — terminating", ExitTimeout.TotalSeconds);
+            log.ProcessTeardownDidNotFinishWithin(ExitTimeout.TotalSeconds);
             AppLog.Flush();
             using var self = System.Diagnostics.Process.GetCurrentProcess();
             self.Kill();
@@ -377,4 +371,55 @@ public static class Program
             // Auto and Metal both prefer Metal, falling back to OpenGL then software if it fails to init.
             _ => [AvaloniaNativeRenderingMode.Metal, AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Software],
         };
+}
+
+internal static partial class ProgramLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "{BuildSummary}")]
+    internal static partial void StartupBuildSummary(this ILogger logger, string buildSummary);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Log file: {LogPath}")]
+    internal static partial void LogFile(this ILogger logger, string logPath);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to read renderer preference; using platform default")]
+    internal static partial void FailedToReadRendererPreferenceUsing(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Unhandled exception (AppDomain)")]
+    internal static partial void UnhandledExceptionAppDomain(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "ProcessExit handlers running")]
+    internal static partial void ProcessExitHandlersRunning(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unobserved task exception")]
+    internal static partial void UnobservedTaskException(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CUDA backend directory set to {Path}")]
+    internal static partial void CUDABackendDirectorySetTo(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LM-Kit license setup failed (non-fatal; will run with defaults)")]
+    internal static partial void LMKitLicenseSetupFailedNon(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LM-Kit {Tier} initialized from {Source}")]
+    internal static partial void LMKitInitializedFrom(this ILogger logger, LmKitLicenseTier tier, LmKitLicenseSource source);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Fatal exception in Main")]
+    internal static partial void FatalExceptionInMain(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Main loop exited; running process teardown")]
+    internal static partial void MainLoopExitedRunningProcessTeardown(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to set up the sherpa-onnx CUDA native set; speech recognition stays on the CPU")]
+    internal static partial void FailedToSetUpTheSherpa(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Loading the sherpa-onnx CUDA native set failed; speech recognition stays on the CPU")]
+    internal static partial void LoadingTheSherpaOnnxCUDANative(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "YAAT_CLOAK needs YAAT_AUTOMATION=1; cloaking is an automation-mode switch")]
+    internal static partial void YAATCLOAKNeedsYAATAUTOMATION1(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Window cloaking on ({Variable}=1): every window is DWM-cloaked before its first show")]
+    internal static partial void WindowCloakingOn1EveryWindow(this ILogger logger, string variable);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Process teardown did not finish within {TimeoutSec}s of the main loop exiting — terminating")]
+    internal static partial void ProcessTeardownDidNotFinishWithin(this ILogger logger, double timeoutSec);
 }

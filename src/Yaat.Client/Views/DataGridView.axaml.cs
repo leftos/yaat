@@ -211,7 +211,7 @@ public partial class DataGridView : UserControl
         grid.ContextMenu = null;
         if (DataContext is not MainViewModel vm)
         {
-            MenuLog.LogWarning("Context request on the aircraft list: the list has no main view model, so no aircraft menu opens");
+            MenuLog.ContextRequestOnTheAircraftList();
             return;
         }
 
@@ -342,4 +342,13 @@ public partial class DataGridView : UserControl
             e.Handled = true;
         }
     }
+}
+
+internal static partial class DataGridViewLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Context request on the aircraft list: the list has no main view model, so no aircraft menu opens"
+    )]
+    internal static partial void ContextRequestOnTheAircraftList(this ILogger logger);
 }

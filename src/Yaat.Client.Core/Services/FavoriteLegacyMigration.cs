@@ -72,7 +72,7 @@ public static class FavoriteLegacyMigration
             FavoriteSet? set = store.CreateNamedSet(oldSet.Name);
             if (set is null)
             {
-                Log.LogWarning("Skipping legacy favorite set '{Name}' during migration (blank or duplicate name)", oldSet.Name);
+                Log.SkippingLegacyFavoriteSetDuringMigration(oldSet.Name);
                 continue;
             }
 
@@ -91,14 +91,7 @@ public static class FavoriteLegacyMigration
         ]);
         preferences.MigrateLayoutLoadedSetNames(name => nameToId.GetValueOrDefault(name));
         preferences.ClearLegacyFavorites();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Migrated {Favorites} favorite(s) and {Sets} named set(s) into the favorites store",
-                migratedFavorites,
-                nameToId.Count
-            );
-        }
+        Log.MigratedFavoriteSAndNamedSet(migratedFavorites, nameToId.Count);
     }
 
     private static FavoriteSet ResolveScopeSet(FavoriteStore store, LegacyFavoriteCommand old)
@@ -131,4 +124,13 @@ public static class FavoriteLegacyMigration
             TextColor = old.TextColor,
             ButtonHeight = old.ButtonHeight,
         };
+}
+
+internal static partial class FavoriteLegacyMigrationLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping legacy favorite set '{Name}' during migration (blank or duplicate name)")]
+    internal static partial void SkippingLegacyFavoriteSetDuringMigration(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Migrated {Favorites} favorite(s) and {Sets} named set(s) into the favorites store")]
+    internal static partial void MigratedFavoriteSAndNamedSet(this ILogger logger, int favorites, int sets);
 }
