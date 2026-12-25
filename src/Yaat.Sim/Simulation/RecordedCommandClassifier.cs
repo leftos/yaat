@@ -220,7 +220,7 @@ public static class RecordedCommandClassifier
             RecordedCommandKind.ActiveRunways => ActionScope.Global,
             RecordedCommandKind.TaxiAll => ActionScope.Global,
             RecordedCommandKind.TdlsOps => ActionScope.Global,
-            RecordedCommandKind.Tdls => ActionScope.Aircraft,
+            RecordedCommandKind.Tdls => ActionScope.Callsign,
             RecordedCommandKind.AsdexEnableAllAlerts => ActionScope.Global,
             RecordedCommandKind.AddAircraft => ActionScope.Global,
             RecordedCommandKind.Cfr => ActionScope.Aircraft,

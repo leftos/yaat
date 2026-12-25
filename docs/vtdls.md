@@ -140,8 +140,10 @@ ZBW → ALB/BDL/BOS/PVD.
 | `TDLSQ`    | Queue a Pending PDC for the aircraft's filed departure facility. Auto-fired on flight-plan creation; the controller rarely types this directly. |
 | `TDLSS`    | Send the queued PDC. Takes nine `|`-separated fields: `Expect|Sid|Transition|Climbout|Climbvia|InitialAlt|ContactInfo|DepFreq|LocalInfo`. Empty between separators = `null`. |
 | `TDLSW`    | Manually force the Sent PDC to WILCO (normally auto-fires ~3 s after Send). |
-| `TDLSDUMP` | Remove the PDC from TDLS. Terminal — the (facility, callsign) pair is locked out for the rest of the session; clearance must be given by voice. |
+| `TDLSDUMP` | Remove the PDC from TDLS. Terminal — the (facility, callsign) pair is locked out for the rest of the session; clearance must be given by voice. With the aircraft gone from the world, dumps every item still held for the callsign. |
 | `TDLSOPS` | **Global** (no callsign): `TDLSOPS <facility> <config>` selects the facility's active operational configuration, by name or id. |
+
+`TDLSQ` / `TDLSS` / `TDLSW` for a callsign with no aircraft in the world are refused with `Aircraft X not found`, and so is `TDLSDUMP` when the callsign holds no item.
 
 The full canonical syntax is enforced by `CommandRegistry` entries with
 group `"vTDLS"` and asserted by completeness tests.
@@ -276,6 +278,7 @@ re-pushes the full state when it lands, while tape playback broadcasts as it goe
 | Controller dumps                     | Item removed from `Items`; (facility, callsign) → `Dumped`    |
 | TTL > 2 hours since `CreatedUtc`     | `TickTdlsExpiry` removes the item; no `Dumped` lockout, but (facility, callsign) → `Expired`, so the auto-queue does not re-create it (manual `TDLSQ` still can) |
 | Aircraft tracked on STARS by anyone  | `TickTdlsTrackRemoval` removes the item (any status); lockout NOT set |
+| Aircraft removed from the world      | `RemoveFromWorld` removes every item of the callsign (any facility, any status) and its scheduled auto-WILCO; neither `Dumped` nor `Expired` is set, so the removal itself never keeps a respawn off the list |
 
 ## Multi-facility tabs and the consolidated parent view
 
@@ -620,8 +623,8 @@ TdlsState.cs                   # The DCL (Pending) and PDC (Sent/Wilco) lists pl
                                # scenario unload. ResolveActiveOpConfigId / ResolveSids honor the facility's active operational configuration.
                                # Changes (TdlsChangeTracker) records what TdlsMutations touched since the host's last drain — transient, not
                                # snapshotted, cleared by ClearSession alongside the session state.
-                               # TdlsItemRecord: one list entry (Pending → Sent → Wilco, removed on Dump/TTL-expiry/activation); TdlsItemStatus
-TdlsChangeTracker.cs           # The broadcast seam for TdlsState: TdlsRemoval (one item that left Items — dumped, or removed by TTL/track-removal),
+                               # TdlsItemRecord: one list entry (Pending → Sent → Wilco, removed on Dump/TTL-expiry/activation or with its aircraft); TdlsItemStatus
+TdlsChangeTracker.cs           # The broadcast seam for TdlsState: TdlsRemoval (one item that left Items — dumped, or removed by TTL/track-removal/aircraft removal),
                                # TdlsChangeSet (ChangedItemIds, Removed, FullState — what the host broadcasts from) and TdlsChangeTracker itself
                                # (MarkChanged/MarkRemoved/MarkFullState; Drain takes everything accumulated and resets). IStateChangeConsumer.OnTdlsChanged
                                # (Spine/IStateChangeConsumer.cs) is the interface both IActionHost and IHostConsumers share, so the router (after every

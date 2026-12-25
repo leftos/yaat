@@ -747,12 +747,14 @@ See [docs/vtdls.md](docs/vtdls.md) for the full lifecycle and pilot-side
 semantics. Queue is auto-emitted on flight-plan creation at a TDLS-
 configured facility, so controllers normally only see Send / Wilco / Dump.
 
+Removing an aircraft removes its PDC without locking out a later aircraft of the same callsign. `TDLSQ`, `TDLSS` and `TDLSW` on a callsign with no aircraft are refused with *"Aircraft X not found"*.
+
 | Command | Primary | Aliases | Notes |
 |---------|---------|---------|-------|
 | Queue PDC | `TDLSQ` | — | Auto-fired internally; controllers rarely type this. |
 | Send PDC | `TDLSS Expect\|Sid\|Transition\|Climbout\|Climbvia\|InitialAlt\|ContactInfo\|DepFreq\|LocalInfo` | — | Nine `\|`-separated fields, empty between separators = null. Mandatory fields gated by facility config. |
 | Force PDC Wilco | `TDLSW` | — | Manually marks Sent → Wilco. Auto-fires ~3 s after Send. |
-| Dump PDC | `TDLSDUMP` | `TDLSD` | Removes the PDC; (facility, callsign) locks out further auto-queueing this session. Clearance must now be issued by voice. |
+| Dump PDC | `TDLSDUMP` | `TDLSD` | Removes the PDC; (facility, callsign) locks out further auto-queueing this session. Clearance must now be issued by voice. Also clears a PDC still listed for an aircraft that is gone. |
 | Set ops config | `TDLSOPS <facility> <config>` | — | Global (no callsign). Selects the facility's active operational configuration by name or id; names may contain spaces. Only for facilities that use ops configs. |
 
 ### ASDE-X Display State

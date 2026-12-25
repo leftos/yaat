@@ -275,6 +275,11 @@ public static class TdlsCommandHandler
             return new CommandResult(false, "TDLSDUMP requires an aircraft selection");
         }
 
+        if (engine.FindAircraft(callsign) is null)
+        {
+            return DumpOrphanedItems(engine, callsign);
+        }
+
         string? facility = ResolveFacility(engine, callsign, out string? failureReason);
         if (facility is null)
         {
@@ -296,6 +301,31 @@ public static class TdlsCommandHandler
         if (dumped is null)
         {
             return new CommandResult(false, "Failed to dump PDC");
+        }
+
+        return new CommandResult(true, $"PDC for {callsign} dumped — issue clearance by voice");
+    }
+
+    /// <summary>
+    /// Dumps every item of a call sign whose aircraft is gone from the world: an item restored from a snapshot taken
+    /// before a removal cleared its items has no aircraft to resolve a facility from, so TDLSDUMP empties the list by
+    /// call sign alone. Refuses with the missing-aircraft message when the call sign holds no item to clear.
+    /// </summary>
+    private static CommandResult DumpOrphanedItems(SimulationEngine engine, string callsign)
+    {
+        TdlsState tdls = engine.Tdls;
+        lock (tdls.Gate)
+        {
+            var orphans = tdls.Items.Values.Where(item => string.Equals(item.AircraftId, callsign, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (orphans.Count == 0)
+            {
+                return new CommandResult(false, $"Aircraft {callsign} not found");
+            }
+
+            foreach (TdlsItemRecord item in orphans)
+            {
+                TdlsMutations.Dump(tdls, item.Id);
+            }
         }
 
         return new CommandResult(true, $"PDC for {callsign} dumped — issue clearance by voice");

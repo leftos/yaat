@@ -253,6 +253,29 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Expires every vTDLS item of the call sign the world just lost — any facility, any status — and its scheduled
+    /// auto-WILCO: a PDC is no clearance for an aircraft that is no longer there. Run by <see cref="RemoveFromWorld"/>
+    /// after the aircraft is gone, so every removal route that funnels through it takes the item's list entry with it.
+    /// No dump lockout and no expiry memory, so a later spawn under the same callsign is listed again; it touches no
+    /// strips and leaves a captured sent-PDC altitude (<see cref="AircraftProcedure.SentPdcAltitudeKind"/>) alone.
+    /// </summary>
+    private void RemoveTdlsItemsOf(string callsign)
+    {
+        TdlsState tdls = Tdls;
+
+        lock (tdls.Gate)
+        {
+            var removed = tdls.Items.Values.Where(item => string.Equals(item.AircraftId, callsign, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            foreach (TdlsItemRecord item in removed)
+            {
+                TdlsMutations.Expire(tdls, item.Id);
+                tdls.ScheduledWilcoAt.Remove(item.Id);
+            }
+        }
+    }
+
+    /// <summary>
     /// Clears the altitude captured from a sent PDC (<see cref="AircraftProcedure.SentPdcAltitudeKind"/>) when an amendment
     /// moves <paramref name="aircraft"/>'s departure to <paramref name="newDeparture"/>, an airport served by a different TDLS
     /// facility or by none: a clearance built at one airport is no clearance for another, so the departure flies the new

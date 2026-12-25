@@ -992,6 +992,108 @@ public class TdlsStepTests
         Assert.Contains("No PDC", outcome.Result.Message);
     }
 
+    /// <summary>YAAT-4141: a deleted aircraft takes its PDC with it — removed, not dumped, so a respawn is listed again.</summary>
+    [Fact]
+    public void Delete_RemovesTheAircraftsPdcWithoutLockout()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        TdlsItemRecord queued = Queued(engine);
+
+        ActionOutcome outcome = Issue(engine, host, Callsign, "DEL");
+
+        Assert.True(outcome.Result.Success, outcome.Result.Message);
+        Assert.Empty(engine.Tdls.Items);
+        Assert.DoesNotContain(new DumpedKey(Facility, Callsign), engine.Tdls.Dumped);
+        TdlsRemoval removal = Assert.Single(Assert.Single(host.TdlsChanges).Removed);
+        Assert.Equal(queued.Id, removal.ItemId);
+        Assert.False(removal.Dumped);
+    }
+
+    /// <summary>A new aircraft spawned under the same callsign at the same facility is listed again after the delete: no lockout.</summary>
+    [Fact]
+    public void Delete_RespawnAtTheSameFacility_IsListedAgain()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        TdlsItemRecord queued = Queued(engine);
+        Assert.True(Issue(engine, host, Callsign, "DEL").Result.Success);
+
+        var respawn = new AircraftState
+        {
+            Callsign = Callsign,
+            AircraftType = "B738",
+            Position = new LatLon(37.7213, -122.2208),
+            IsOnGround = true,
+            FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KSFO" },
+        };
+        engine.World.AddAircraft(respawn);
+        engine.AfterAircraftSpawned(respawn);
+
+        TdlsItemRecord fresh = Assert.Single(engine.Tdls.Items.Values);
+        Assert.NotEqual(queued.Id, fresh.Id);
+        Assert.Equal(Callsign, fresh.AircraftId);
+        Assert.Equal(Facility, fresh.FacilityId);
+        Assert.Equal(TdlsItemStatus.Pending, fresh.Status);
+        Assert.DoesNotContain(new DumpedKey(Facility, Callsign), engine.Tdls.Dumped);
+        Assert.DoesNotContain(new DumpedKey(Facility, Callsign), engine.Tdls.Expired);
+    }
+
+    /// <summary>
+    /// A TDLSQ sent with a lowercase callsign resolves the aircraft first, so the item stores and broadcasts the
+    /// aircraft's own uppercase spelling rather than the raw typed input. A missing aircraft keeps the raw input, which
+    /// only TDLSDUMP's orphan path can act on.
+    /// </summary>
+    [Fact]
+    public void Tdlsq_WithALowercaseCallsign_StoresTheAircraftsSpelling()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+
+        ActionOutcome outcome = Issue(engine, host, Callsign.ToLowerInvariant(), "TDLSQ");
+
+        Assert.True(outcome.Result.Success, outcome.Result.Message);
+        TdlsItemRecord item = Assert.Single(engine.Tdls.Items.Values);
+        Assert.Equal(Callsign, item.AircraftId);
+    }
+
+    /// <summary>
+    /// Every TDLS verb is classified <see cref="ActionScope.Callsign"/> now, so a missing aircraft reaches the handler,
+    /// which refuses all four with its own unquoted "Aircraft X not found" (TDLSDUMP having no orphaned item to clear).
+    /// </summary>
+    [Theory]
+    [InlineData("TDLSQ")]
+    [InlineData("TDLSS 10 MIN|OAKLAND4|ALTAM||CLIMB VIA SID|5000||120.9|")]
+    [InlineData("TDLSW")]
+    [InlineData("TDLSDUMP")]
+    public void TdlsVerbs_OnAMissingAircraft_RefuseWithTheHandlersMessage(string command)
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+
+        ActionOutcome outcome = Issue(engine, host, "N42416", command);
+
+        Assert.False(outcome.Result.Success);
+        Assert.Equal(ActionScope.Callsign, outcome.Trace.Scope);
+        Assert.Equal("Aircraft N42416 not found", outcome.Result.Message);
+    }
+
     [Fact]
     public void Tdlsw_OnAPendingItem_IsABenignNoop()
     {
