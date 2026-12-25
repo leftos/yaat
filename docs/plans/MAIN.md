@@ -1558,6 +1558,7 @@
 - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
+- [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions · release vNext
 
 ## Ground commands: grammar and readbacks
 
@@ -1992,10 +1993,9 @@
 
 ### 2 Refinements and rulings (0/0 done)
 
-### 3 Hygiene and tests (7/18 done)
+### 3 Hygiene and tests (18/24 done)
 - [ ] YAAT-4117 Refuse a SoakRunner --sim-hours whose budget rounds to 0 s or overflows
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
+- [/] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -2018,16 +2018,11 @@
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
 - [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-    - [ ] YAAT-4100 Sim Simulation, Authoring and Speech: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
-    - [ ] YAAT-4101 Client ViewModels: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
-    - [ ] YAAT-4102 Client Services: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
-    - [ ] YAAT-4103 Client Views, Automation, Core, Strips and Tdls: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
-    - [ ] YAAT-4104 Server Hubs: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
-    - [ ] YAAT-4105 Server Simulation and small folders: convert logging to LoggerMessage and lock the folders at CA1848 warning · release vNext
-    - [ ] YAAT-4106 Server LiveTraffic: convert logging to LoggerMessage and lock the folder at CA1848 warning · release vNext
-    - [ ] YAAT-4107 Close CA1848: drop the per-folder sections, raise the single CA1848 line to warning, delete the codemod · release vNext
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
+  - [/] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
+    - [ ] YAAT-4229 YAAT-2348 C: give the CA1001 types a disposal design and clear CA2201, CA1844, CA1862 and CA5351 in yaat · release vNext
+    - [ ] YAAT-4230 YAAT-2348 D: clear yaat-server's own analyzer rules · release vNext
+    - [ ] YAAT-4231 YAAT-2348 E: clear the default-info xUnit analyzer rules · release vNext
+    - [ ] YAAT-4232 YAAT-2348 F: move the analyzers CI step and prek hook to --severity info, yaat then yaat-server · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
