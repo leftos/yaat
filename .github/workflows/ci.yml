@@ -77,7 +77,7 @@ jobs:
         run: dotnet format style yaat.slnx --diagnostics IDE0005 --severity warn --verify-no-changes --no-restore
 
       - name: Analyzers
-        run: dotnet format analyzers yaat.slnx --verify-no-changes --severity warn --no-restore
+        run: dotnet format analyzers yaat.slnx --verify-no-changes --severity info --no-restore
 
       - name: Build
         run: dotnet build --no-restore --configuration Release /warnaserror
