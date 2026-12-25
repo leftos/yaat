@@ -13,7 +13,15 @@
     - [/] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
-  - [ ] YAAT-4209 Server recording export carries the controller-AI config and initial ATC positions · ships when ready
+  - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
+  - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
+  - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
+  - [ ] YAAT-4218 AI Local: releases through the rundown list, VFR departure handling and hand-off once turned · ships when ready
+  - [ ] YAAT-4219 AI Local: clear to land on anticipated separation and pair LUAW with a traffic call to the arrival · ships when ready
+  - [ ] YAAT-4220 AI Ground: hand a far-parallel departure to Local at the near runway; Local owns taxiways between active runways · ships when ready
+  - [ ] YAAT-4221 AI Ground: hand-off to Tower outranks taxi requests; cross inactive runways without asking Local · ships when ready
+  - [ ] YAAT-4222 AI Ground: issue "behind" and "give way" in taxi and push instructions, with a head-on route check · ships when ready
+  - [ ] YAAT-4223 AI Ground: non-movement-area phraseology and the runway-crossing coordination protocol · ships when ready
 
 ## YAATEdit in YAAT
 
@@ -223,10 +231,6 @@
 - [ ] YAAT-514 Controller-AI coaching sessions: decision trace per command, stepped pacing, mentor feedback loop · ships when ready
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
-- [/] YAAT-4166 StuckAircraftRule treats HeldForRelease as an ordered stop during push and taxi · ships when ready
-- [/] YAAT-4167 Soak orphan detector: cover aircraft on an assigned heading · ships when ready
-- [/] YAAT-4169 Soak stuck detector exempts an arrival follower behind a departure hold-short · ships when ready
-- [/] YAAT-4173 Soak completion-accounting: exclude phantom-ghost DROP and replay-replace removals · ships when ready
 - [ ] YAAT-4205 A waited student contact (WAIT n; CT X) never arms its read-back gate on the student's frequency
 
 ## Runway exits and landing rollout
@@ -986,7 +990,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (50/86 done)
+### 1 Defects (51/86 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -1022,7 +1026,6 @@
 - [ ] YAAT-3991 An ODP's ALL clause beside per-runway clauses is never flown (PSP's TRM climb hold)
 - [ ] YAAT-3994 ODP with no altitude given climbs to 17,000 past a type's ceiling; ResolveClimbCeiling ignores the clause's crossing and MEA floor
 - [ ] YAAT-4029 Check a SID's turned DF fix reached during the turn is not flown back to
-- [/] YAAT-4196 KCCR ODP still names the CCR VOR/DME that AIRAC 2613 removed; CCR now resolves to the airport point · release vNext
 
 ### 2 Refinements and rulings (3/33 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1349,6 +1352,7 @@
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
+      - [ ] YAAT-4213 YAAT-4189 B: MON / MONITOR hands a ground aircraft to a position with no check-in
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
     - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
   - [ ] YAAT-4109 Controller AI: build the coordination bus between AI positions (party line, hand-offs, point-outs) · ships when ready
@@ -1507,8 +1511,7 @@
 - [ ] YAAT-4093 A pushed aircraft held at 0 kt at the KSFO F6/F7 standoff creeps at 0.1 kt and flips its heading every pass
 - [ ] YAAT-4168 Old pushback rules deadlock a vacating taxier already inside a tow's path
 
-### 2 Refinements and rulings (20/49 done)
-- [/] YAAT-4147 Extrapolated sweep for movers without a taxi route, so every push pair uses the swept-path model · release vNext
+### 2 Refinements and rulings (21/49 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1554,6 +1557,7 @@
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
 - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
+- [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
 
 ## Ground commands: grammar and readbacks
 
@@ -2183,6 +2187,8 @@
 - [ ] YAAT-4040 Write a pattern go-around's altitude in its command text (GA MRT 030 replays as GA MRT)
 - [ ] YAAT-4124 Draw ASDE-X runway-on-runway hold bars at the holding position, not the pavement edge
 - [ ] YAAT-4125 Give LAHSO and the graph one runway-on-runway hold-short point
+- [ ] YAAT-4215 Legacy JSON recording load skips the pre-42 departure-grammar rewrite
+- [ ] YAAT-4224 Explore an AI Clearance Delivery position from the instructor-note lessons · ships when ready
 
 ## Design files
 
@@ -2194,7 +2200,7 @@
 - [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
-- [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110
+- [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110, YAAT-4216
 - [controller-ai/07-soak-runner.md](controller-ai/07-soak-runner.md) — YAAT-327
 - [controller-ai/09-live-attach.md](controller-ai/09-live-attach.md) — YAAT-4112
 - [controller-ai/11-radio-model.md](controller-ai/11-radio-model.md) — YAAT-4189, YAAT-4190, YAAT-4191
