@@ -148,6 +148,7 @@ public class ClassifyCommandCompletenessTests(ITestOutputHelper output)
         "MakeRightSTurnsCommand",
         "MakeRightTrafficCommand",
         "MakeShortApproachCommand",
+        "MonitorCommand",
         "NormalRateCommand",
         "NoteCommand",
         "OffsetLeftPatternCommand",

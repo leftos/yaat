@@ -203,6 +203,8 @@ public static partial class CommandDispatcher
             // --- Contact / Frequency change (M10.1.4) ---
             case ContactCommand contactCmd:
                 return ContactCommandHandler.HandleContact(contactCmd, aircraft, ctx);
+            case MonitorCommand monitorCmd:
+                return ContactCommandHandler.HandleMonitor(monitorCmd, aircraft, ctx);
             case FrequencyChangeApprovedCommand:
                 return ContactCommandHandler.HandleFrequencyChangeApproved(aircraft, ctx);
             case ClearedBravoAirspaceCommand:

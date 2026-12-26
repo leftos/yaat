@@ -494,7 +494,7 @@ public sealed partial class SimulationEngine
         if (
             SoloTrainingEvaluator
                 .EnumerateImmediatelyAppliedCommands(instruction.Applied)
-                .Any(c => c is ContactCommand or FrequencyChangeApprovedCommand)
+                .Any(c => c is ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand)
         )
         {
             bool heldByReactionDelay = IsHeldByReactionDelay(aircraft, instruction.Typed);

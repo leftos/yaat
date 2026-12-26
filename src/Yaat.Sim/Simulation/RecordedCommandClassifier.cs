@@ -405,6 +405,7 @@ public static class RecordedCommandClassifier
                 or MakeRightSTurnsCommand
                 or MakeRightTrafficCommand
                 or MakeShortApproachCommand
+                or MonitorCommand
                 or NormalRateCommand
                 or OffsetLeftPatternCommand
                 or OffsetRightPatternCommand

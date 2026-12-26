@@ -152,6 +152,7 @@ public static class CompoundPolicy
     private static bool IsTransferOrTransponder(ParsedCommand cmd) =>
         cmd
             is ContactCommand
+                or MonitorCommand
                 or FrequencyChangeApprovedCommand
                 or AcknowledgePilotContactCommand
                 or ClearedBravoAirspaceCommand

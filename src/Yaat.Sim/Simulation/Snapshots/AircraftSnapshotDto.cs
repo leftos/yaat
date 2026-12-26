@@ -106,6 +106,20 @@ public sealed class AircraftSnapshotDto
     public bool AirborneCheckInHeldWarned { get; init; }
 
     /// <summary>
+    /// The position a MON left the pilot monitoring (<see cref="AircraftState.MonitoringUntilAddressed"/>); null, and left out
+    /// of the JSON, when the pilot is not monitoring, so an older snapshot restores with no mark.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrackOwnerDto? MonitoringUntilAddressed { get; init; }
+
+    /// <summary>
+    /// When the first call withheld under the mark would have been made (<see cref="AircraftState.MonitorWithheldCallAtSeconds"/>);
+    /// null until one is.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MonitorWithheldCallAtSeconds { get; init; }
+
+    /// <summary>
     /// The airport the pilot was cleared to (<see cref="AircraftState.ClearedDestination"/>). Null in a pre-V53 snapshot,
     /// which <see cref="SnapshotSchemaMigrator"/> seeds from the filed destination; settable for it.
     /// </summary>

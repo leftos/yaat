@@ -37,8 +37,19 @@ public static class GroundFrame
     /// Ground → air at liftoff: the field becomes indicated airspeed at the given value
     /// (rotation happens AT Vr indicated, so no conversion is needed — the ground-frame
     /// speed it implies was what the roll built up to).
+    /// Leaving the ground ends a MON's ground monitoring (<see cref="AircraftState.EndGroundMonitoring"/>).
     /// </summary>
     public static void LeaveGround(AircraftState aircraft, double iasKts)
+    {
+        LiftIntoAirTaxi(aircraft, iasKts);
+        aircraft.EndGroundMonitoring();
+    }
+
+    /// <summary>
+    /// Ground → air for a helicopter's air taxi: the frame conversion of <see cref="LeaveGround"/>, but the aircraft stays under
+    /// ground control, so a MON's monitoring mark stays.
+    /// </summary>
+    public static void LiftIntoAirTaxi(AircraftState aircraft, double iasKts)
     {
         aircraft.IsOnGround = false;
         aircraft.IndicatedAirspeed = iasKts;

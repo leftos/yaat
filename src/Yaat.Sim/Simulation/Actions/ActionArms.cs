@@ -106,6 +106,8 @@ internal static class ActionArms
             // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
             engine.EvaluateSurfaceMembership(aircraft);
             OvertakePendingReactions(aircraft, compound, delay);
+            // An accepted instruction from the position the pilot monitors after a MON is that position addressing the pilot.
+            MonitoringCall.ClearWhenAddressed(aircraft, compound, MonitorAddress.From(scenario, ctx.Identity, isHuman: !aiOrigin));
         }
 
         engine.ApplyPostDispatch(aircraft, compound, result, origin, capture);

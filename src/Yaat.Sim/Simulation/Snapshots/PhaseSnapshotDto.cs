@@ -553,6 +553,13 @@ public sealed class HoldingShortPhaseDto : PhaseDto
     public bool HasAnnouncedReady { get; init; }
 
     /// <summary>
+    /// True while the ready-for-departure call is withheld under a MON's monitoring mark (made once the mark clears). Null
+    /// otherwise, and in snapshots written before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ReadyCallWithheld { get; init; }
+
+    /// <summary>
     /// True while the phase, cleared across, holds for the lead of the follow armed behind it to be ahead on their shared route.
     /// Null otherwise, and in snapshots written before the field existed.
     /// </summary>

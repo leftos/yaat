@@ -1088,6 +1088,8 @@ public static class CommandParser
             CancelHandoff when arg is null => PR.Ok(new CancelHandoffCommand()),
             CanonicalCommandType.Contact when string.IsNullOrWhiteSpace(arg) => PR.Ok(new ContactCommand(null)),
             CanonicalCommandType.Contact => PR.Ok(new ContactCommand(arg.Trim().ToUpperInvariant())),
+            CanonicalCommandType.Monitor when string.IsNullOrWhiteSpace(arg) => PR.Ok(new MonitorCommand(null)),
+            CanonicalCommandType.Monitor => PR.Ok(new MonitorCommand(arg.Trim().ToUpperInvariant())),
             CanonicalCommandType.FrequencyChangeApproved when arg is null => PR.Ok(new FrequencyChangeApprovedCommand()),
             CanonicalCommandType.ClearedBravoAirspace when arg is null => PR.Ok(new ClearedBravoAirspaceCommand()),
             CanonicalCommandType.RemainOutsideBravo when string.IsNullOrWhiteSpace(arg) => PR.Ok(new RemainOutsideBravoCommand(null)),

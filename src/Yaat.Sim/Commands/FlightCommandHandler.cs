@@ -2699,6 +2699,8 @@ internal static class FlightCommandHandler
         aircraft.Procedure.LastProcedureSpeedKts = null;
         aircraft.IsOnGround = false;
         aircraft.Situation.WasOnGround = false;
+        // An instructor action, but leaving the ground ends a MON's ground monitoring.
+        aircraft.EndGroundMonitoring();
         return CommandDispatcher.Ok($"Warped to {cmd.PositionLabel}, heading {heading.Degrees:000}, {altitude:N0} ft, {speed} kts");
     }
 

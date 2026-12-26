@@ -341,4 +341,7 @@ public enum CanonicalCommandType
 
     // Move a blank strip by id, keeping its text and ink (BLANKM); appended last so no stored value shifts
     BlankMove,
+
+    // Monitor a position on the ground without checking in (MON), FAA 7110.65 §2-1-17.e; appended last so no stored value shifts
+    Monitor,
 }

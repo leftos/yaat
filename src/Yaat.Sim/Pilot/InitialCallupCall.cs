@@ -98,9 +98,17 @@ public static class InitialCallupCall
     /// student or, delivery outside the worked range, to the student answering ground; the pushback or taxi request follows
     /// once it is answered. A call from an aircraft a preset or a controller already pushed or taxied
     /// (<see cref="CallsFromTheStand"/> false) counts as cleared and asks for the pushback or taxi instead. Returns false,
-    /// changing nothing, when nobody answers or no slot is free; the caller retries next tick.
+    /// changing nothing, when nobody answers or no slot is free; the caller retries next tick. Withheld, also returning false,
+    /// while the pilot monitors a position after a MON (<see cref="MonitoringCall"/>).
     /// </summary>
-    public static bool TryMake(PhaseContext ctx, ReadyToTaxiLocation location)
+    public static bool TryMake(PhaseContext ctx, ReadyToTaxiLocation location) =>
+        MonitoringCall.Make(ctx, MonitoredAnswering(ctx), makesUnpromptedCall: false, () => TryMakeCall(ctx, location));
+
+    /// <summary>The position answering ground calls, resolved only while the pilot monitors a position (all the mark reads it for).</summary>
+    private static PilotAnsweringPosition? MonitoredAnswering(PhaseContext ctx) =>
+        (ctx.Aircraft.MonitoringUntilAddressed is null) ? null : GroundAnswering(ctx, PilotContactRoster.SurfaceAirportOf(ctx.Aircraft));
+
+    private static bool TryMakeCall(PhaseContext ctx, ReadyToTaxiLocation location)
     {
         // The same checks as CanCall, in the same order, so the call is never owed while CanCall says it cannot come.
         if (!PacingAllowsCalls(ctx) || AwaitsItsClearance(ctx.Aircraft))

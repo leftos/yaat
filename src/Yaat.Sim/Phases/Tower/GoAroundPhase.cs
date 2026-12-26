@@ -179,6 +179,8 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         _runwayTrueHeading = ctx.Runway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
 
         ctx.Aircraft.IsOnGround = false;
+        // Off the ground, a MON's ground monitoring ends.
+        ctx.Aircraft.EndGroundMonitoring();
 
         // The missed approach is a new route: no fix the first arrival sequenced is behind the aircraft on it.
         ctx.Targets.ClearSequencedFixes();

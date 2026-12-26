@@ -1129,6 +1129,13 @@ public record CancelHandoffCommand : ParsedCommand;
 public record ContactCommand(string? Target) : ParsedCommand;
 
 /// <summary>
+/// MON — the ground hand-off a pilot makes without a check-in ("monitor tower", FAA 7110.65 §2-1-17.e): the pilot changes to
+/// the position and listens, calling it only when addressed. <see cref="Target"/> takes the forms <see cref="ContactCommand"/>
+/// does, and a null one auto-resolves the same way. Refused airborne.
+/// </summary>
+public record MonitorCommand(string? Target) : ParsedCommand;
+
+/// <summary>
 /// FCA — frequency change approved (FAA 7110.65 §7-6-11). Used for VFR transit aircraft leaving
 /// the area without a next sector to contact. No state mutation — pure pilot speech.
 /// </summary>
