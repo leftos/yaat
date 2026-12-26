@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
@@ -14,6 +15,8 @@ namespace Yaat.Sim.Simulation.Actions;
 /// </summary>
 internal static class ActionArms
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("ActionArms");
+
     /// <summary>
     /// An aircraft an arm put into the world: the engine's spawn hooks first (what a spawn queues — its PDC — is
     /// engine state every run kind carries), then the host's tail, which broadcasts the callsign before it.
@@ -57,6 +60,7 @@ internal static class ActionArms
         // read-backs the aircraft already has pending are what the post-dispatch step compares against to arm the
         // frequency's read-back gate for this instruction's read-back alone.
         var capture = PreDispatchCapture.BeforeDispatch(aircraft);
+        List<DeferredDispatch> pendingAiPushes = PendingAiPushesOf(aircraft);
         CommandResult result;
         if (delay is double seconds)
         {
@@ -85,32 +89,124 @@ internal static class ActionArms
 
         if (result.Success)
         {
-            // After CTL: the arrival airport's ground layout for the runway exit after landing. ResolveGroundLayout
-            // falls back to the assigned runway / airport context, so a VFR aircraft with no filed destination still
-            // gets a layout.
-            if ((aircraft.Phases?.LandingClearance is not null) || (aircraft.Pattern.PendingLandingClearance is not null))
-            {
-                SimulationEngine.DropLayoutOfAnotherField(aircraft);
-                aircraft.Ground.Layout ??= engine.ResolveGroundLayout(aircraft);
-            }
-
-            if (compound.Blocks.Any(block => block.Commands.Any(command => command is ChangeDestinationCommand)))
-            {
-                // The reprint draws an id; the router bakes what it reports onto the record, so a replay reprints
-                // under it instead of minting a second copy.
-                ctx.StripId = ctx.Engine.ReprintDepartureStripAfterAmendment(aircraft.Callsign, ctx.Input.Baked?.StripId);
-                engine.MarkTdlsItemsChanged(aircraft.Callsign);
-            }
-
-            // A warp (WARP, WARPG), a forced altitude (FA) or a set-down moves the aircraft at once, paused or not, and the
-            // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
-            engine.EvaluateSurfaceMembership(aircraft);
-            OvertakePendingReactions(aircraft, compound, delay);
+            AfterAcceptedCommand(ctx, compound, delay, pendingAiPushes);
         }
 
         engine.ApplyPostDispatch(aircraft, compound, result, origin, capture);
         return result;
     }
+
+    /// <summary>
+    /// The post-success side of <see cref="Aviation"/>: the layout a landing clearance caches, the strip a destination change
+    /// reprints, the surface membership a warp or set-down moves, the overtakes an instructor verb takes, and the pending AI
+    /// pushbacks a newer pushback replaces or an AI hold position withdraws.
+    /// </summary>
+    private static void AfterAcceptedCommand(ArmContext ctx, CompoundCommand compound, double? delay, IReadOnlyList<DeferredDispatch> pendingAiPushes)
+    {
+        AircraftState aircraft = ctx.Aircraft!;
+        SimulationEngine engine = ctx.Engine;
+        // After CTL: the arrival airport's ground layout for the runway exit after landing. ResolveGroundLayout
+        // falls back to the assigned runway / airport context, so a VFR aircraft with no filed destination still
+        // gets a layout.
+        if ((aircraft.Phases?.LandingClearance is not null) || (aircraft.Pattern.PendingLandingClearance is not null))
+        {
+            SimulationEngine.DropLayoutOfAnotherField(aircraft);
+            aircraft.Ground.Layout ??= engine.ResolveGroundLayout(aircraft);
+        }
+
+        if (compound.Blocks.Any(block => block.Commands.Any(command => command is ChangeDestinationCommand)))
+        {
+            // The reprint draws an id; the router bakes what it reports onto the record, so a replay reprints
+            // under it instead of minting a second copy.
+            ctx.StripId = ctx.Engine.ReprintDepartureStripAfterAmendment(aircraft.Callsign, ctx.Input.Baked?.StripId);
+            engine.MarkTdlsItemsChanged(aircraft.Callsign);
+        }
+
+        // A warp (WARP, WARPG), a forced altitude (FA) or a set-down moves the aircraft at once, paused or not, and the
+        // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
+        engine.EvaluateSurfaceMembership(aircraft);
+        OvertakePendingReactions(aircraft, compound, delay);
+        RemoveSupersededAiPushes(ctx, compound, pendingAiPushes);
+    }
+
+    /// <summary>
+    /// The pending AI pushback deferrals an accepted command supersedes: an accepted pushback from any origin replaces them,
+    /// and an accepted AI hold position withdraws them; RPO-issued deferrals are never touched. A refused command never
+    /// reaches here, and the caller's snapshot predates this dispatch so the deferral it just added is never among them.
+    /// </summary>
+    private static void RemoveSupersededAiPushes(ArmContext ctx, CompoundCommand compound, IReadOnlyList<DeferredDispatch> pendingAiPushes)
+    {
+        if (pendingAiPushes.Count == 0)
+        {
+            return;
+        }
+
+        if (HoldsPush(compound))
+        {
+            ReplacePendingAiPushes(ctx.Aircraft!, pendingAiPushes, compound.SourceText ?? "");
+        }
+        else if ((ctx.Origin == DispatchOrigin.ControllerAi) && HoldsHoldPosition(compound))
+        {
+            WithdrawPendingAiPushes(ctx, pendingAiPushes);
+        }
+    }
+
+    private static void ReplacePendingAiPushes(AircraftState aircraft, IReadOnlyList<DeferredDispatch> pendingAiPushes, string newPush)
+    {
+        foreach (DeferredDispatch old in pendingAiPushes)
+        {
+            if (aircraft.DeferredDispatches.Remove(old))
+            {
+                Log.PendingAiPushReplaced(aircraft.Callsign, old.SourceText ?? "", newPush);
+            }
+        }
+    }
+
+    private static void WithdrawPendingAiPushes(ArmContext ctx, IReadOnlyList<DeferredDispatch> pendingAiPushes)
+    {
+        AircraftState aircraft = ctx.Aircraft!;
+        bool removed = false;
+        foreach (DeferredDispatch old in pendingAiPushes)
+        {
+            if (aircraft.DeferredDispatches.Remove(old))
+            {
+                Log.PendingAiPushWithdrawn(aircraft.Callsign, old.SourceText ?? "");
+                removed = true;
+            }
+        }
+
+        // The pushback request the withdrawn push satisfied goes back to asking and gets the STBY response's standby state and
+        // follow-up through the same path; only an AI's hold position withdraws, an RPO's typed HP leaves the request as it was.
+        if (
+            removed
+            && (
+                aircraft.PendingPilotRequest is
+                { Kind: PilotPendingRequestKind.Pushback, ResponseState: PilotPendingRequestResponseState.Satisfied } request
+            )
+        )
+        {
+            request.ResponseState = PilotPendingRequestResponseState.None;
+            PilotRequestTracker.ApplyControllerResponse(
+                aircraft,
+                new CompoundCommand([new ParsedBlock(null, [new AcknowledgePilotContactCommand()])]),
+                ctx.Engine.Scenario?.ElapsedSeconds ?? 0
+            );
+        }
+    }
+
+    private static List<DeferredDispatch> PendingAiPushesOf(AircraftState aircraft) => [.. aircraft.DeferredDispatches.Where(IsPendingAiPush)];
+
+    /// <summary>Whether <paramref name="deferred"/> is an AI-issued reaction-delayed pushback still waiting to fire.</summary>
+    internal static bool IsPendingAiPush(DeferredDispatch deferred) =>
+        deferred.IsReactionDelay && deferred.IsScenarioScripted && HoldsPush(deferred.Payload);
+
+    /// <summary>Whether <paramref name="compound"/> carries a pushback (<c>PUSH</c>, <c>PUSHM</c> or <c>PUSHP</c>).</summary>
+    internal static bool HoldsPush(CompoundCommand compound) => compound.Blocks.Exists(block => block.Commands.Exists(IsPushCommand));
+
+    private static bool IsPushCommand(ParsedCommand command) => command is PushbackCommand or PushbackMultiCommand or PushbackPastCommand;
+
+    private static bool HoldsHoldPosition(CompoundCommand compound) =>
+        compound.Blocks.Exists(block => block.Commands.Exists(command => command is HoldPositionCommand));
 
     /// <summary>
     /// Parses an aviation line, whose flown-route aliases that are picked on sending the router has picked; those of a part that
@@ -978,4 +1074,13 @@ internal static class ActionArms
 
         return new CommandResult(result.Success, result.Message);
     }
+}
+
+internal static partial class ActionArmsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[AiPush] {Callsign}: pending AI push '{Old}' replaced by '{New}'")]
+    internal static partial void PendingAiPushReplaced(this ILogger logger, string callsign, string old, string @new);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[AiPush] {Callsign}: pending AI push '{Old}' withdrawn by HP")]
+    internal static partial void PendingAiPushWithdrawn(this ILogger logger, string callsign, string old);
 }

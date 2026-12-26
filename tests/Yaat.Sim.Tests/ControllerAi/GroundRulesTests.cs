@@ -1,14 +1,19 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Tests.ControllerAi;
 
@@ -18,6 +23,12 @@ namespace Yaat.Sim.Tests.ControllerAi;
 /// </summary>
 public class GroundRulesTests
 {
+    /// <summary>Explicit distance (nm) past a crossing point, clear of every test aircraft's own length (about 300 ft).</summary>
+    private const double PastPointNm = 0.05;
+
+    /// <summary>Explicit distance (nm) short of a crossing point the rule is still waiting on.</summary>
+    private const double ShortOfPointNm = 0.1;
+
     private const string TwoAircraftOnFinalTemplate = """
         {
           "id": "ai-crossing",
@@ -31,7 +42,10 @@ public class GroundRulesTests
               "aircraftType": "C172",
               "transponderMode": "C",
               "startingConditions": { "type": "Parking", "parking": "SIG1" },
-              "flightplan": { "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100, "route": "", "remarks": "", "aircraftType": "C172" }
+              "flightplan": {
+                "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100,
+                "route": "", "remarks": "", "aircraftType": "C172"
+              }
             },
             {
               "id": "a2",
@@ -248,6 +262,274 @@ public class GroundRulesTests
         Assert.Equal(1, store.Misses);
     }
 
+    /// <summary>
+    /// A pending AI push whose target a new neighbour blocks is re-issued to a clear target of the same stand; the old
+    /// target's tow never happens.
+    /// </summary>
+    [Fact]
+    public void PendingPush_TargetBlockedByANewNeighbour_ReissuedToAClearTarget()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        Assert.Equal("PUSH B", first.Canonical);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        AircraftState blocker = HeldAtTargetEnd(engine, aircraft, first.Canonical);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Equal(2, probe.Sink.Issued.Count);
+        AiCommandRequest reissued = probe.Sink.Issued[^1];
+        Assert.StartsWith("PUSH ", reissued.Canonical, StringComparison.Ordinal);
+        Assert.NotEqual(first.Canonical, reissued.Canonical);
+        DispatchAi(engine, ground, probe, reissued);
+        Assert.Equal(reissued.Canonical, Assert.Single(aircraft.DeferredDispatches).SourceText);
+
+        AiTestFixture.Tick(engine, 8);
+        Assert.IsType<PushbackPhase>(aircraft.Phases?.CurrentPhase);
+        PrecomputedPushTarget reissuedTarget = PushTargetOf(engine, aircraft, reissued.Canonical);
+        Assert.Equal(reissuedTarget.Moves.Count, aircraft.Phases!.Phases.OfType<PushbackPhase>().Count());
+    }
+
+    /// <summary>A pending AI push whose target stays clear is left alone: the rule re-checks it and issues nothing new.</summary>
+    [Fact]
+    public void PendingPush_TargetStaysClear_NoReissue()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        DeferredDispatch pending = Assert.Single(aircraft.DeferredDispatches);
+        Assert.Equal(first.Canonical, pending.SourceText);
+
+        rule.Evaluate(probe.Scope([aircraft], now + (2 * AiPacing.ThinkMaxSeconds)));
+        rule.Evaluate(probe.Scope([aircraft], now + (3 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Single(probe.Sink.Issued);
+        Assert.Same(pending, Assert.Single(aircraft.DeferredDispatches));
+    }
+
+    /// <summary>
+    /// A pending AI push whose every target is blocked is withdrawn with HOLD POSITION; the aircraft stays parked, and the
+    /// rule pushes it once a target is clear again.
+    /// </summary>
+    [Fact]
+    public void PendingPush_TargetBlocked_NoOtherClear_HoldPositionWithdrawsIt_ThenPushesOnceClear()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        LatLon start = aircraft.Position;
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        AircraftState blocker = ParkedOnTopOf(aircraft);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Equal(2, probe.Sink.Issued.Count);
+        AiCommandRequest hold = probe.Sink.Issued[^1];
+        Assert.Equal("HP", hold.Canonical);
+        Assert.Contains("no push target clear", hold.Intent.Rationale, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, hold);
+        Assert.DoesNotContain(aircraft.DeferredDispatches, ActionArms.IsPendingAiPush);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
+
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (3 * AiPacing.ThinkMaxSeconds)));
+        Assert.Equal(2, probe.Sink.Issued.Count);
+
+        rule.Evaluate(probe.Scope([aircraft], now + (4 * AiPacing.ThinkMaxSeconds)));
+        Assert.Equal(3, probe.Sink.Issued.Count);
+        AiCommandRequest reissued = probe.Sink.Issued[^1];
+        Assert.StartsWith("PUSH ", reissued.Canonical, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, reissued);
+        AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => GeoMath.DistanceNm(start, ac.Position) * GeoMath.FeetPerNm > 1.0, 120);
+    }
+
+    /// <summary>
+    /// A withdrawn push's aircraft is no longer a pusher: a neighbour asking in the same ramp area is pushed rather than held
+    /// for it.
+    /// </summary>
+    [Fact]
+    public void PendingPush_Withdrawn_NeighbourAskingInTheSameRampArea_IsNotHeldForIt()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        engine.Scenario!.SoloParkingInitialCallupRatePercent = 200;
+        SetReactionDelay(engine, 6);
+        AircraftState first = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([first], now));
+        rule.Evaluate(probe.Scope([first], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest firstPush = Assert.Single(probe.Sink.Issued);
+        Assert.StartsWith("PUSH ", firstPush.Canonical, StringComparison.Ordinal);
+        DispatchAi(engine, ground, probe, firstPush);
+        Assert.Contains(first.DeferredDispatches, ActionArms.IsPendingAiPush);
+
+        AircraftState blocker = ParkedOnTopOf(first);
+        rule.Evaluate(probe.Scope([first, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+        AiCommandRequest hold = probe.Sink.Issued[^1];
+        Assert.Equal("HP", hold.Canonical);
+        Assert.Equal(GroundIntent.None, probe.Memos[AiTestFixture.Callsign].Intent);
+        DispatchAi(engine, ground, probe, hold);
+        Assert.DoesNotContain(first.DeferredDispatches, ActionArms.IsPendingAiPush);
+
+        AircraftState second = PushbackRequested(engine, SecondCallsign, 15);
+        Assert.Equal(StandDeparture.PushBack, ParkedStandDeparture.Of(second, engine.ResolveGroundLayout(second)));
+        double after = now + (2 * AiPacing.ThinkMaxSeconds);
+        rule.Evaluate(probe.Scope([first, second, blocker], after));
+        rule.Evaluate(probe.Scope([first, second, blocker], after + AiPacing.ThinkMaxSeconds));
+
+        AiCommandRequest secondPush = probe.Sink.Issued[^1];
+        Assert.Equal(SecondCallsign, secondPush.Callsign);
+        Assert.StartsWith("PUSH ", secondPush.Canonical, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            probe.Sink.Issued,
+            issued => IsStandby(issued.Canonical) && issued.Intent.Rationale.Contains(AiTestFixture.Callsign, StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>A pending AI push is not re-checked while the aircraft's open request is not a pushback request.</summary>
+    [Fact]
+    public void PendingPush_NonPushbackRequest_NoRecheck()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest first = Assert.Single(probe.Sink.Issued);
+        DispatchAi(engine, ground, probe, first);
+        Assert.Single(aircraft.DeferredDispatches);
+
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.Taxi,
+            engine.Scenario.ElapsedSeconds,
+            new PilotSpeechText("Oakland Ground, N152SP, ready to taxi.", "Oakland Ground, N-one-five-two-S-P, ready to taxi."),
+            PilotRequestContext.Facility("Oakland Ground")
+        );
+        Assert.Equal(PilotPendingRequestKind.Taxi, aircraft.PendingPilotRequest!.Kind);
+
+        AircraftState blocker = ParkedOnTopOf(aircraft);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Single(probe.Sink.Issued);
+        Assert.Single(aircraft.DeferredDispatches);
+    }
+
+    /// <summary>
+    /// An RPO's typed HP leaves an open pushback request as before this change (IsStandby answers only STBY): a pushback
+    /// request's ResolveResponse has no arm for HP, so the request stays None with its follow-up time unchanged.
+    /// </summary>
+    [Fact]
+    public void RpoHoldPosition_OpenPushbackRequest_LeftAsBefore()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        PilotPendingRequest request = aircraft.PendingPilotRequest!;
+        Assert.Equal(PilotPendingRequestResponseState.None, request.ResponseState);
+        double followUpDue = request.NextFollowUpDueSeconds;
+
+        CommandResult hold = engine.SendCommand(AiTestFixture.Callsign, "HP");
+
+        Assert.True(hold.Success, hold.Message);
+        Assert.Equal(PilotPendingRequestResponseState.None, request.ResponseState);
+        Assert.Equal(followUpDue, request.NextFollowUpDueSeconds);
+    }
+
+    /// <summary>An RPO-issued push inside its reaction delay is not the rule's to re-check: it leaves it alone.</summary>
+    [Fact]
+    public void PendingRpoPush_BrainDoesNothing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("S7"), _zoa, 7, [ground]);
+        SetReactionDelay(engine, 6);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "PUSH B").Success);
+        DeferredDispatch pending = Assert.Single(aircraft.DeferredDispatches);
+        Assert.True(pending.IsReactionDelay);
+        Assert.False(pending.IsScenarioScripted);
+
+        rule.Evaluate(probe.Scope([aircraft], now));
+        rule.Evaluate(probe.Scope([aircraft], now + (2 * AiPacing.ThinkMaxSeconds)));
+
+        Assert.Empty(probe.Sink.Issued);
+        Assert.Same(pending, Assert.Single(aircraft.DeferredDispatches));
+    }
+
     /// <summary>A piston is out of the rule's scope: a C172 on the same push-back stand asks to taxi and is never pushed.</summary>
     [Fact]
     public void GroundBrain_ParkedPushBackStand_PistonIsNotPushed()
@@ -402,7 +684,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([first, second], now + (2 * AiPacing.ThinkMaxSeconds) + 1));
         AiCommandRequest standby = probe.Sink.Issued[^1];
         Assert.Equal(SecondCallsign, standby.Callsign);
-        Assert.Equal("STBY", standby.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", standby.Canonical);
         Assert.Contains(AiTestFixture.Callsign, standby.Intent.Rationale, StringComparison.Ordinal);
         DispatchStandby(engine, probe);
 
@@ -415,7 +697,7 @@ public class GroundRulesTests
         for (int elapsed = 0; (first.Phases?.CurrentPhase is PushbackPhase) && (elapsed < 600); elapsed++)
         {
             rule.Evaluate(probe.Scope([first, second], engine.Scenario!.ElapsedSeconds + (2 * AiPacing.ThinkMaxSeconds)));
-            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY", issued.Canonical));
+            Assert.All(probe.Sink.Issued.Skip(issuedBefore), issued => Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical));
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
@@ -458,7 +740,7 @@ public class GroundRulesTests
         for (double t = 0; (t <= 60) && (standbys == 0); t += 1)
         {
             rule.Evaluate(probe.Scope([first, second], now + t));
-            standbys = probe.Sink.Issued.Count(issued => (issued.Callsign == AiTestFixture.Callsign) && (issued.Canonical == "STBY"));
+            standbys = probe.Sink.Issued.Count(issued => (issued.Callsign == AiTestFixture.Callsign) && IsStandby(issued.Canonical));
             if (standbys == 0)
             {
                 Assert.False(Flagged(engine, ground, AiTestFixture.Callsign), "flagged before any standby");
@@ -501,7 +783,7 @@ public class GroundRulesTests
         for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
         {
             rule.Evaluate(probe.Scope([aircraft, pusher], engine.Scenario!.ElapsedSeconds));
-            int now = probe.Sink.Issued.Count(issued => issued.Canonical == "STBY");
+            int now = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
             if (now > standbys)
             {
                 standbys = now;
@@ -516,8 +798,36 @@ public class GroundRulesTests
         }
 
         Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
-        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY", issued.Canonical));
+        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY B738 pushing off gate 26", issued.Canonical));
         Assert.Contains("same ramp area", probe.Sink.Issued[^1].Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two pushers in the asking jet's ramp area hold the push with the standby that names both stands with "and"; that
+    /// exact canonical text dispatches and the request goes to standby.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoPushersInTheSameRamp_IssuesReasonWithAndThatDispatchesToStandby()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt(AskingStand), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        AircraftState first = Pusher(layout, "OAK", StandPosition(layout, "RON9"), pushedBackFrom: "RON9");
+        AircraftState second = Pusher(layout, "OAK", StandPosition(layout, "RON10"), pushedBackFrom: "RON10");
+        second.Callsign = "N9PSH";
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, first, second]);
+
+        Assert.Equal("STBY traffic pushing off parking RON9 and RON10", issued.Canonical);
+        CommandResult result = engine.SendCommand(aircraft.Callsign, issued.Canonical);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
     }
 
     /// <summary>
@@ -545,7 +855,7 @@ public class GroundRulesTests
         for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
         {
             rule.Evaluate(probe.Scope([aircraft, held], engine.Scenario!.ElapsedSeconds));
-            standbys = probe.Sink.Issued.Count(issued => issued.Canonical == "STBY");
+            standbys = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
@@ -606,7 +916,7 @@ public class GroundRulesTests
         AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
         AircraftState pusher = Pusher(layout, "OAK", StandPosition(layout, "26"), pushedBackFrom: "26");
         var probe = new RuleProbe(engine, ground);
-        Assert.Equal("STBY", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
+        Assert.Equal("STBY B738 pushing off gate 26", FirstAnswer(probe, new PushOffStandRule(), engine, [aircraft, pusher]).Canonical);
         DispatchStandby(engine, probe);
         Assert.Equal(PilotPendingRequestResponseState.Standby, aircraft.PendingPilotRequest!.ResponseState);
 
@@ -686,8 +996,789 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A taxier on U whose remaining route enters RON10's lead-out lane within the horizon holds the push (STBY naming it),
+    /// and is no longer held as inbound traffic once parked on RON9.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TaxierInboundToTheAlleyWithinTheHorizon_StandsByThenParkedOnRon9_NoLongerHeldAsInbound()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        Assert.NotNull(taxier.ActiveOrStoredTaxiRoute);
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+        // Lift the asker from the world for the taxi-in: the taxier would otherwise yield to the parked RON10 jet,
+        // which the rule excludes by design.
+        engine.World.RemoveAircraft(AiTestFixture.Callsign);
+        AiTestFixture.TickUntil(engine, SecondCallsign, ac => ac.ActiveOrStoredTaxiRoute is null or { IsComplete: true }, 240);
+        engine.World.AddAircraft(aircraft);
+        AiCommandRequest parked = FirstAnswer(engine, ground, [aircraft, taxier]);
+        Assert.Equal("STBY", parked.Canonical);
+        Assert.Contains("no push target clear", parked.Intent.Rationale, StringComparison.Ordinal);
+        Assert.Contains(SecondCallsign, parked.Intent.Rationale, StringComparison.Ordinal);
+        Assert.DoesNotContain("taxiing into the same alley", parked.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier whose remaining route enters U only beyond the horizon does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierEnteringTheAlleyBeyondTheHorizon_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground;
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection");
+        (SimulationEngine engine, ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier whose route stays on another taxiway, never entering U, does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierTaxiingToAnotherAlley_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection");
+        GroundNode spot = GroundNodeOf(layout.FindSpotNodeByName("4"), "spot 4");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            spot.Position,
+            "TAXIAUTO $4"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier bound for the asking jet's own stand (RON10) does not hold its push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierBoundForTheAskingStand_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON10"),
+            "TAXIAUTO @RON10"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier under a hold does not hold the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierUnderAHold_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.Ground.Hold = HoldDirective.HoldPosition;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier stopped on its route with no hold still holds the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_StoppedTaxierWithARouteAndNoHold_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.IndicatedAirspeed = 0;
+        taxier.Ground.SpeedLimit = 0;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier stopped for the asking jet (auto-yield target) does not hold its push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierYieldingToTheAskingJet_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        taxier.Ground.AutoYieldTarget = AiTestFixture.Callsign;
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier already on the RAMP lead-in toward RON9 holds the RON10 jet's push.</summary>
+    [Fact]
+    public void PushOffStand_TaxierAlreadyOnTheRampLeadIn_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode junction, GroundNode mouth) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            Midpoint(mouth, junction),
+            junction.Position,
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>Through-traffic on main taxiway U bound for a runway, never entering the RON ramp, does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_ThroughTrafficOnUBoundForARunway_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (GroundNode junction, GroundNode _) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            junction.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A main taxiway passing the alley mouth within 1,000 ft does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_MainTaxiwayPassingTheAlleyMouth_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode _) = LongWEdge(layout);
+        GroundNode wJunction = GroundNodeOf(layout.FindIntersectionNode("U", "W"), "U/W junction");
+        GroundNode tangent = wJunction
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .Select(edge => edge.OtherNode(wJunction))
+            .First(node => node.Id != near.Id);
+        GroundEdge southW = tangent
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .OrderByDescending(edge => edge.DistanceNm)
+            .First();
+        GroundNode south = southW.OtherNode(tangent);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            AlongEdge(tangent, south, 150.0),
+            tangent.Position,
+            "TAXIAUTO $4"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A route reaching the alley just inside the horizon holds the push; one reaching it just past the horizon does not.
+    /// </summary>
+    [Theory]
+    [InlineData(120.0, true)]
+    [InlineData(250.0, false)]
+    public void PushOffStand_TaxierApproachingTheAlleyNearTheHorizon_AnswersAccordingly(double alongWEdgeFt, bool standsBy)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode far) = LongWEdge(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            AlongEdge(near, far, alongWEdgeFt),
+            near.Position,
+            "TAXIAUTO @RON9"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        if (standsBy)
+        {
+            Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+            Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A taxier from the adjacent stand taxiing out past the alley does not hold the push.</summary>
+    [Fact]
+    public void PushOffStand_AdjacentStandTaxiingOut_DoesNotHoldThePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode junction, GroundNode mouth) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            Midpoint(junction, mouth),
+            mouth.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A moving taxier inbound to the alley holds the push.</summary>
+    [Fact]
+    public void PushOffStand_MovingTaxierInbound_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            AskingStand,
+            spawn.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO @RON9"
+        );
+        AircraftState moving = AiTestFixture.TickUntil(engine, SecondCallsign, ac => ac.GroundSpeed > 1.0, 30);
+        Assert.Null(moving.Ground.AutoYieldTarget);
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, moving]);
+
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier on a sibling ramp taxilane holds the push of a stand whose lead-out lane is a ramp taxilane.</summary>
+    [Fact]
+    public void PushOffStand_SiblingRampTaxilaneTaxier_StandsBy()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        Assert.True(RampLaneReposition.IsRampTaxilane(layout, "TE"));
+        Assert.True(RampLaneReposition.IsRampTaxilane(layout, "TC"));
+        Assert.True(RampLaneReposition.AreSiblingLanes("TC", "TE"));
+        GroundNode tcStand = ParkingOnLeadOut(layout, "TC");
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            tcStand.Position,
+            StandPosition(layout, "RON9"),
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.Equal("STBY B738 taxiing into the alley behind you", issued.Canonical);
+        Assert.Contains($"{SecondCallsign} taxiing into the same alley", issued.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier going north on U from spot 1 past 136, never entering the ramp, does not hold a TE stand's push.</summary>
+    [Fact]
+    public void PushOffStand_ThroughTrafficOnUPast136_DoesNotHoldTheRampTaxilanePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode spawn = GroundNodeOf(layout.FindSpotNodeByName("1"), "spot 1");
+        (GroundNode rampJunction, GroundNode _) = RonRampMouth(layout);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            spawn.Position,
+            rampJunction.Position,
+            "TAXI U HS T"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>A taxier along T past 726, never entering the ramp, does not hold a TE stand's push.</summary>
+    [Fact]
+    public void PushOffStand_TrafficOnTPast726_DoesNotHoldTheRampTaxilanePush()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        GroundNode junction = TUJunction(layout);
+        GroundNode tangent = junction.Edges.OfType<GroundEdge>().First(edge => edge.MatchesTaxiway("T")).OtherNode(junction);
+        (SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft, AircraftState taxier) = TaxierTaxiing(
+            _zoa,
+            TeStandName(layout),
+            AlongEdge(junction, tangent, 10.0),
+            tangent.Position,
+            "TAXIAUTO 30"
+        );
+
+        AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, taxier]);
+
+        Assert.StartsWith("PUSH ", issued.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// With no lead-out lane, a remaining route node within 600 ft of the stand holds only when reached within 1,000 ft along
+    /// the route.
+    /// </summary>
+    [Theory]
+    [InlineData(760.0, true)]
+    [InlineData(900.0, false)]
+    public void PushOffStand_NoLeadOutLaneFallback_ChecksRampAreaWithinTheRouteHorizon(double alongWEdgeFt, bool holds)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AirportGroundLayout layout = OakLayout();
+        (GroundNode near, GroundNode far) = LongWEdge(layout);
+        GroundNode standNode = GroundNodeOf(layout.FindParkingByName(AskingStand), AskingStand);
+        (_, _, _, AircraftState taxier) = TaxierTaxiing(_zoa, AskingStand, AlongEdge(near, far, alongWEdgeFt), near.Position, "TAXIAUTO @RON9");
+        TaxiRoute route = taxier.ActiveOrStoredTaxiRoute ?? throw new InvalidOperationException("taxier has no route");
+
+        Assert.Equal(holds, PushOffStandRule.RouteReachesAlley(standNode, route, taxier, alley: null));
+    }
+
+    private const string AskingStand = "RON10";
+
+    /// <summary>
+    /// The soak's defect (YAAT-4204): two jets on one OAK ramp both wait for a push behind a third aircraft's tow, and the
+    /// earlier asker has the later callsign. Once the tow is gone Ground pushes the earlier asker first: first come, first
+    /// served, not callsign order.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoWaitingBehindAPusher_TheEarlierAskerWithTheLaterCallsignIsPushedFirst()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON10", "RON9"), _zoa, 7, [ground]);
+        AircraftState later = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState earlier = PushbackRequested(engine, SecondCallsign, 180);
+        Assert.True(string.CompareOrdinal(earlier.Callsign, later.Callsign) > 0, "the earlier asker must sort after the later one");
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 200);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(later)!;
+        LatLon between = Midpoint(layout.FindParkingByName("RON9")!, layout.FindParkingByName("RON10")!);
+        AircraftState pusher = Pusher(layout, "OAK", between, pushedBackFrom: null);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            rule.Evaluate(probe.Scope([later, earlier, pusher], now + t));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("PUSH", StringComparison.Ordinal));
+        AiCommandRequest? firstPush = null;
+        for (int t = 31; (t <= 60) && (firstPush is null); t++)
+        {
+            rule.Evaluate(probe.Scope([later, earlier], now + t));
+            firstPush = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(firstPush);
+        Assert.Equal(earlier.Callsign, firstPush.Callsign);
+    }
+
+    /// <summary>
+    /// Two jets on one OAK ramp ask for a push a second apart, the earlier with the longer think time. The later asker is not
+    /// pushed while the earlier is still thinking: the earlier is pushed first.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_TwoAskersOnOneRampASecondApart_TheEarlierIsPushedFirstThoughItThinksLonger()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        var rule = new PushOffStandRule();
+        // A second callsign whose think time differs from the first's by more than the second between the asks.
+        string otherCallsign = OtherAskerCallsigns.First(callsign =>
+            Math.Abs(AiPacing.ThinkTimeSeconds(callsign, rule.Name) - AiPacing.ThinkTimeSeconds(AiTestFixture.Callsign, rule.Name)) > 1.5
+        );
+        string scenario = TwoJetsAt("RON9", "RON10").Replace(SecondCallsign, otherCallsign, StringComparison.Ordinal);
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        AircraftState first = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState second = PushbackRequested(engine, otherCallsign, 180);
+        double firstThink = AiPacing.ThinkTimeSeconds(first.Callsign, rule.Name);
+        double secondThink = AiPacing.ThinkTimeSeconds(second.Callsign, rule.Name);
+        (AircraftState slow, AircraftState quick) = firstThink > secondThink ? (first, second) : (second, first);
+        Assert.True(Math.Abs(firstThink - secondThink) > 1, $"think times {firstThink:F1} s and {secondThink:F1} s are too close to tell");
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(slow, PilotPendingRequestKind.Pushback, now);
+        AskedAt(quick, PilotPendingRequestKind.Pushback, now + 1);
+        var probe = new RuleProbe(engine, ground);
+
+        AiCommandRequest? firstPush = null;
+        for (int t = 1; (t <= 20) && (firstPush is null); t++)
+        {
+            rule.Evaluate(probe.Scope([first, second], now + t));
+            firstPush = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(firstPush);
+        Assert.Equal(slow.Callsign, firstPush.Callsign);
+    }
+
+    /// <summary>
+    /// A jet holding after its push asks to taxi after a parked jet on another stand asked for its push: Ground answers the
+    /// aircraft stopped on the movement area first.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_ReadyToTaxiAfterItsPush_IsServedBeforeAnEarlierPushbackRequestFromAParkedJet()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("S7", "25"), _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        AircraftState pushed = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState parked = PushbackRequested(engine, SecondCallsign, 180);
+        AiCommandRequest push = FirstAnswer(new RuleProbe(engine, ground), new PushOffStandRule(), engine, [pushed]);
+        Assert.StartsWith("PUSH ", push.Canonical, StringComparison.Ordinal);
+        Assert.True(engine.SendCommand(pushed.Callsign, push.Canonical).Success, push.Canonical);
+        int budget = 400 + (int)InitialCallupCall.PostPushSetupDelaySeconds(AircraftCategory.Jet);
+        AiTestFixture.TickUntil(
+            engine,
+            pushed.Callsign,
+            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
+            budget
+        );
+        Assert.IsType<HoldingAfterPushbackPhase>(pushed.Phases!.CurrentPhase);
+        PilotPendingRequest pushRequest = Assert.IsType<PilotPendingRequest>(parked.PendingPilotRequest);
+        Assert.True(
+            pushRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback },
+            $"{parked.Callsign}: {pushRequest.Kind} {pushRequest.ResponseState}"
+        );
+        Assert.True(pushRequest.FirstRequestedAtSeconds < pushed.PendingPilotRequest!.FirstRequestedAtSeconds);
+
+        var brain = new GroundBrain(ground);
+        var sink = new RecordingAiCommandSink();
+        double now = engine.Scenario!.ElapsedSeconds + AiPacing.ThinkMaxSeconds;
+        brain.Tick(AiTestFixture.Context(engine, [pushed, parked], [ground], now, [], sink));
+        brain.Tick(AiTestFixture.Context(engine, [pushed, parked], [ground], now + AiPacing.ThinkMaxSeconds, [], sink));
+
+        AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
+        Assert.Equal(pushed.Callsign, first.Callsign);
+        Assert.StartsWith("TAXIAUTO ", first.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An aircraft taxiing toward a runway crossing bar, still moving, and a parked aircraft that asked to taxi before the
+    /// crossing came up: Ground clears the moving aircraft's crossing first.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_CrossingForAnAircraftMovingToItsBar_IsServedBeforeAnEarlierTaxiRequestFromAParkedAircraft()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        string scenario = AddSecondJet(
+            AiTestFixture.ParkedAtOak,
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace("\"parking\": \"SIG1\"", "\"parking\": \"MTN1\"", StringComparison.Ordinal)
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftState parked = engine.FindAircraft(SecondCallsign)!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser)!;
+        AiTestFixture.TickUntil(
+            engine,
+            crosser.Callsign,
+            ac =>
+                (TaxiRouteProgress.NextUnclearedCrossing(ac, layout) is { DistanceFt: <= RunwayCrossingRule.PreClearDistanceFt })
+                && (ac.GroundSpeed > 1),
+            900
+        );
+        Assert.IsType<AtParkingPhase>(parked.Phases!.CurrentPhase);
+
+        var brain = new GroundBrain(ground);
+        var sink = new RecordingAiCommandSink();
+        double now = engine.Scenario!.ElapsedSeconds;
+        // The parked aircraft asked before the crossing came up, timed so its think time ends between the two ticks below.
+        AskedAt(parked, PilotPendingRequestKind.Taxi, now - AiPacing.ThinkTimeSeconds(parked.Callsign, "answer-taxi-out") + 0.5);
+        brain.Tick(AiTestFixture.Context(engine, [crosser, parked], [ground], now, [], sink));
+        Assert.Empty(sink.Issued);
+        brain.Tick(AiTestFixture.Context(engine, [crosser, parked], [ground], now + AiPacing.ThinkMaxSeconds, [], sink));
+
+        AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
+        Assert.Equal(crosser.Callsign, first.Callsign);
+        Assert.StartsWith("CROSS ", first.Canonical, StringComparison.Ordinal);
+    }
+
+    private static readonly string[] OtherAskerCallsigns = ["N154SP", "N155SP", "N156SP", "N157SP", "N158SP", "N159SP"];
+
+    /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
+    private static void AskedAt(AircraftState aircraft, PilotPendingRequestKind kind, double atSeconds)
+    {
+        PilotPendingRequest? old = aircraft.PendingPilotRequest;
+        aircraft.PendingPilotRequest = new PilotPendingRequest
+        {
+            Kind = kind,
+            FirstRequestedAtSeconds = atSeconds,
+            LastRequestedAtSeconds = atSeconds,
+            NextFollowUpDueSeconds = atSeconds + 600,
+            LastPilotLine = old?.LastPilotLine ?? $"{kind} request",
+            LastPilotLineTts = old?.LastPilotLineTts ?? $"{kind} request",
+            FacilityCallName = old?.FacilityCallName,
+        };
+    }
+
+    private static AirportGroundLayout OakLayout() =>
+        new TestAirportGroundData().GetLayout("OAK") ?? throw new InvalidOperationException("OAK layout missing");
+
+    private static GroundNode GroundNodeOf(GroundNode? node, string what) => node ?? throw new InvalidOperationException($"OAK has no {what}");
+
+    /// <summary>
+    /// Loads the jet on <paramref name="askerStand"/> with a second B738 at a ground-coordinate spawn, asks for the push,
+    /// and gives the taxier <paramref name="taxi"/>.
+    /// </summary>
+    private static (SimulationEngine Engine, AiPositionConfig Ground, AircraftState Asker, AircraftState Taxier) TaxierTaxiing(
+        ArtccConfigRoot zoa,
+        string askerStand,
+        LatLon spawn,
+        LatLon toward,
+        string taxi
+    )
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        double headingTrue = GeoMath.BearingTo(spawn, toward);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsWithTaxierAt(askerStand, spawn, headingTrue), zoa, 7, [ground]);
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState taxier = engine.FindAircraft(SecondCallsign) ?? throw new InvalidOperationException($"{SecondCallsign} did not load");
+        Assert.True(engine.SendCommand(SecondCallsign, taxi).Success, $"{taxi} was rejected");
+        return (engine, ground, asker, taxier);
+    }
+
+    /// <summary>The jet on <paramref name="askerStand"/> plus a second B738 at a ground-coordinate spawn.</summary>
+    private static string TwoJetsWithTaxierAt(string askerStand, LatLon spawn, double headingTrueDeg) =>
+        AddSecondJet(JetAt(askerStand), entry => TaxierEntry(entry, askerStand, spawn, headingTrueDeg));
+
+    private static string TaxierEntry(string entry, string askerStand, LatLon spawn, double headingTrueDeg)
+    {
+        string parkingStart = $$"""{ "type": "Parking", "parking": "{{askerStand}}" }""";
+        double headingMag = MagneticDeclination.TrueToMagnetic(headingTrueDeg, spawn, MagneticDeclination.EvaluationDateUtc);
+        string startingConditions = $$"""
+            {
+              "type": "Coordinates",
+              "coordinates": { "lat": {{spawn.Lat:R}}, "lon": {{spawn.Lon:R}} },
+              "heading": {{headingMag:R}}
+            }
+            """;
+        Assert.Contains(parkingStart, entry, StringComparison.Ordinal);
+        string second = entry
+            .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+            .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+            .Replace(parkingStart, startingConditions, StringComparison.Ordinal);
+        Assert.Contains(startingConditions, second, StringComparison.Ordinal);
+        Assert.DoesNotContain(parkingStart, second, StringComparison.Ordinal);
+        return second;
+    }
+
+    private static string AddSecondJet(string scenario, Func<string, string> rewriteEntry)
+    {
+        int start = scenario.IndexOf("    {", scenario.IndexOf("\"aircraft\"", StringComparison.Ordinal), StringComparison.Ordinal);
+        int end = scenario.IndexOf("\n  ]", start, StringComparison.Ordinal);
+        string entry = scenario[start..end].TrimEnd();
+        return scenario.Insert(end, ",\n" + rewriteEntry(entry));
+    }
+
+    private static (GroundNode RampJunction, GroundNode Mouth) RonRampMouth(AirportGroundLayout layout)
+    {
+        GroundNode ron9 = GroundNodeOf(layout.FindParkingByName("RON9"), "RON9");
+        GroundNode junction = ron9.Edges[0].OtherNode(ron9);
+        GroundEdge ramp = junction
+            .Edges.OfType<GroundEdge>()
+            .First(edge => edge.MatchesTaxiway("RAMP") && !ReferenceEquals(edge.OtherNode(junction), ron9));
+        return (junction, ramp.OtherNode(junction));
+    }
+
+    private static LatLon Midpoint(GroundNode a, GroundNode b) =>
+        GeoMath.ProjectPoint(
+            a.Position,
+            new TrueHeading(GeoMath.BearingTo(a.Position, b.Position)),
+            GeoMath.DistanceNm(a.Position, b.Position) / 2.0
+        );
+
+    private static LatLon AlongEdge(GroundNode from, GroundNode to, double feet) =>
+        GeoMath.ProjectPoint(from.Position, new TrueHeading(GeoMath.BearingTo(from.Position, to.Position)), feet / GeoMath.FeetPerNm);
+
+    private static GroundNode ParkingOnLeadOut(AirportGroundLayout layout, string lane) =>
+        layout.Nodes.Values.FirstOrDefault(node =>
+            (node.Type == GroundNodeType.Parking) && string.Equals(RampLaneReposition.LeadOutLane(node), lane, StringComparison.OrdinalIgnoreCase)
+        ) ?? throw new InvalidOperationException($"OAK has no stand with lead-out lane {lane}");
+
+    private static string TeStandName(AirportGroundLayout layout) =>
+        ParkingOnLeadOut(layout, "TE").Name ?? throw new InvalidOperationException("TE stand has no name");
+
+    private static GroundNode TUJunction(AirportGroundLayout layout) =>
+        GroundNodeOf(
+            layout
+                .GetNodesOnTaxiway("T")
+                .FirstOrDefault(node =>
+                    (node.Edges.OfType<GroundEdge>().Any(edge => edge.MatchesTaxiway("U")))
+                    && (node.Edges.OfType<GroundEdge>().Any(edge => edge.MatchesTaxiway("T")))
+                ),
+            "T/U junction"
+        );
+
+    private static (GroundNode Near, GroundNode Far) LongWEdge(AirportGroundLayout layout)
+    {
+        GroundEdge edge = layout
+            .Edges.OfType<GroundEdge>()
+            .Where(edge => edge.MatchesTaxiway("W"))
+            .OrderByDescending(edge => edge.DistanceNm)
+            .First();
+        LatLon stand = StandPosition(layout, AskingStand);
+        GroundNode a = edge.Nodes[0];
+        GroundNode b = edge.Nodes[1];
+        return GeoMath.DistanceNm(a.Position, stand) <= GeoMath.DistanceNm(b.Position, stand) ? (a, b) : (b, a);
     }
 
     /// <summary>A tow off RON9 stopped for a third aircraft still holds the RON10 jet's push: standby for the same ramp area.</summary>
@@ -706,7 +1797,7 @@ public class GroundRulesTests
 
         AiCommandRequest issued = FirstAnswer(engine, ground, [aircraft, pusher]);
 
-        Assert.Equal("STBY", issued.Canonical);
+        Assert.Equal("STBY B738 pushing off parking RON9", issued.Canonical);
         Assert.Contains("same ramp area", issued.Intent.Rationale, StringComparison.Ordinal);
     }
 
@@ -832,17 +1923,69 @@ public class GroundRulesTests
         Assert.Empty(probe.Sink.Issued);
     }
 
+    /// <summary>Whether <paramref name="canonical"/> is a bare standby or one carrying AI Ground's reason text.</summary>
+    private static bool IsStandby(string canonical) => (canonical == "STBY") || canonical.StartsWith("STBY ", StringComparison.Ordinal);
+
     /// <summary>Dispatches every standby still in flight, as the host would, and closes it on its memo.</summary>
     private static void DispatchStandby(SimulationEngine engine, RuleProbe probe)
     {
         foreach ((string callsign, AiAircraftMemo memo) in probe.Memos)
         {
-            if (memo.InFlight is { Canonical: "STBY" })
+            if ((memo.InFlight is { } issued) && IsStandby(issued.Canonical))
             {
-                Assert.True(engine.SendCommand(callsign, "STBY").Success);
+                Assert.True(engine.SendCommand(callsign, issued.Canonical).Success);
                 memo.Complete(success: true, engine.Scenario!.ElapsedSeconds);
             }
         }
+    }
+
+    /// <summary>Sets the fixed command-run delay used by tests that model a pending AI push.</summary>
+    private static void SetReactionDelay(SimulationEngine engine, int seconds)
+    {
+        engine.Scenario!.CommandRunDelayMinSeconds = seconds;
+        engine.Scenario.CommandRunDelayMaxSeconds = seconds;
+    }
+
+    /// <summary>Dispatches a rule-issued command as the AI position dispatches it, closing it on its memo.</summary>
+    private static void DispatchAi(SimulationEngine engine, AiPositionConfig ground, RuleProbe probe, AiCommandRequest request)
+    {
+        CommandResult result = engine.DispatchAiCommand(ground, request.Callsign, request.Canonical);
+        Assert.True(result.Success, $"{request.Canonical} was refused: {result.Message}");
+        probe.Memos[request.Callsign].Complete(success: true, engine.Scenario!.ElapsedSeconds);
+    }
+
+    /// <summary>A B738 holding after its push where <paramref name="command"/> ends, blocking that target alone.</summary>
+    private static AircraftState HeldAtTargetEnd(SimulationEngine engine, AircraftState aircraft, string command)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        PrecomputedPushTarget target = PushTargetOf(engine, aircraft, command);
+        PushMoveEntry last = target.Moves[^1];
+        var blocker = new AircraftState
+        {
+            Callsign = "N9BLK",
+            AircraftType = "B738",
+            Position = new LatLon(last.PlannedEndLatitude, last.PlannedEndLongitude),
+            TrueHeading = aircraft.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        blocker.Phases.Add(new HoldingAfterPushbackPhase());
+        blocker.Phases.Start(CommandDispatcher.BuildMinimalContext(blocker, ActiveRunways.Empty, layout));
+        return blocker;
+    }
+
+    private static PrecomputedPushTarget PushTargetOf(SimulationEngine engine, AircraftState aircraft, string command)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        string stand = aircraft.Ground.ParkingSpot!;
+        AirplaneDesignGroup group = AirplaneDesignGroups.GroupForType(aircraft.AircraftType);
+        if (!engine.World.PushPlans.TryGet(layout, stand, group, out PushTargetEntry? entry))
+        {
+            entry = engine.World.PushPlans.PlanStand(layout, stand, group);
+        }
+
+        return Assert.Single(entry!.Targets, t => string.Equals(t.Command, command, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -861,18 +2004,15 @@ public class GroundRulesTests
     /// Two B738s, <see cref="AiTestFixture.Callsign"/> on <paramref name="firstStand"/> and <see cref="SecondCallsign"/> on
     /// <paramref name="secondStand"/>.
     /// </summary>
-    private static string TwoJetsAt(string firstStand, string secondStand)
-    {
-        string scenario = JetAt(firstStand);
-        int start = scenario.IndexOf("    {", scenario.IndexOf("\"aircraft\"", StringComparison.Ordinal), StringComparison.Ordinal);
-        int end = scenario.IndexOf("\n  ]", start, StringComparison.Ordinal);
-        string entry = scenario[start..end].TrimEnd();
-        string second = entry
-            .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
-            .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
-            .Replace($"\"parking\": \"{firstStand}\"", $"\"parking\": \"{secondStand}\"", StringComparison.Ordinal);
-        return scenario.Insert(end, ",\n" + second);
-    }
+    private static string TwoJetsAt(string firstStand, string secondStand) =>
+        AddSecondJet(
+            JetAt(firstStand),
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace($"\"parking\": \"{firstStand}\"", $"\"parking\": \"{secondStand}\"", StringComparison.Ordinal)
+        );
 
     /// <summary>A parked neighbour sitting where <paramref name="subject"/> stands, so every one of its push targets grades blocked.</summary>
     private static AircraftState ParkedOnTopOf(AircraftState subject)
@@ -1065,7 +2205,7 @@ public class GroundRulesTests
             RunwayInfo? pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"));
             Assert.NotNull(pavement);
 
-            bool clear = RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? reason);
+            bool clear = RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? reason);
 
             Assert.Equal(expectClear, clear);
             if (!expectClear)
@@ -1082,7 +2222,7 @@ public class GroundRulesTests
                 pavement.AirportElevationFt + 10_000
             );
             overflight.TrueHeading = arrival.TrueHeading;
-            Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, overflight], layout, out _));
+            Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, overflight], new CrossingSite(layout, null, null), out _));
         }
     }
 
@@ -1108,7 +2248,10 @@ public class GroundRulesTests
         RunwayInfo end = RunwayOccupancy.AlignedEnd(fouler.TrueTrack.Degrees, pavement);
         Assert.Equal(RunwayUseKind.Fouling, RunwayOccupancy.Classify(fouler, end, layout)?.Kind);
 
-        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, fouler], layout, out string? reason), reason);
+        Assert.True(
+            RunwayCrossingGate.IsClear(crosser, pavement, [crosser, fouler], new CrossingSite(layout, null, null), out string? reason),
+            reason
+        );
     }
 
     [Fact]
@@ -1127,15 +2270,15 @@ public class GroundRulesTests
         AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
 
         AircraftState arrival = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.IsOnGround, 200);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? rollout));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? rollout));
         Assert.Contains("N2FL", rollout);
 
         arrival = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is HoldingAfterExitPhase, 300);
-        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out _));
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out _));
 
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "HOLD").Success);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], layout, out string? held));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, arrival], new CrossingSite(layout, null, null), out string? held));
         Assert.Contains("hold", held);
     }
 
@@ -1316,9 +2459,630 @@ public class GroundRulesTests
         AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
         Assert.False(goingAround.IsOnGround);
         Assert.InRange(goingAround.Altitude - pavement.AirportElevationFt, 0, RunwayCrossingGate.OverRunwayMaxAglFt);
-        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], layout, out string? reason));
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], new CrossingSite(layout, null, null), out string? reason));
         Assert.Contains("over runway", reason);
     }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundPastTheCrossingPoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        // Runway heading and an altitude high enough to keep the go-around phase through the mid-field crossing.
+        Assert.True(engine.SendCommand("N2FL", "GA RH 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is GoAroundPhase) && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) >= PastPointNm);
+            },
+            300
+        );
+        // Still tracking the runway: the release is the past-the-point one, not the turn-away one.
+        Assert.InRange(
+            GeoMath.AbsBearingDifference(goingAround.TrueTrack.Degrees, goingAround.Phases!.AssignedRunway!.TrueHeading.Degrees),
+            0.0,
+            RunwayOccupancy.OnFinalTrackToleranceDeg
+        );
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_TakeoffRollPastTheCrossingPoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState rolling = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is TakeoffPhase)
+                    && ac.IsOnGround
+                    && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) >= PastPointNm);
+            },
+            120
+        );
+        Assert.IsType<TakeoffPhase>(rolling.Phases?.CurrentPhase);
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_DepartureTurnedAwayBeforeThePoint_ReleasesTheGate()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("C172", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState climbing = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac =>
+            {
+                TrueHeading heading = ac.Phases!.AssignedRunway!.TrueHeading;
+                return (ac.Phases.CurrentPhase is TakeoffPhase)
+                    && !ac.IsOnGround
+                    && (GeoMath.AlongTrackDistanceNm(ac.Position, point, heading) < 0.0);
+            },
+            120
+        );
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, climbing], site, out string? alignedReason));
+        Assert.Contains("N2FL", alignedReason);
+
+        // Seen turning away: an airborne departure more than 30° off its runway track, still short of the crossing point.
+        TrueHeading runwayHeading = climbing.Phases!.AssignedRunway!.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(climbing.Phases.AssignedRunway, layout);
+        double crossTrackNm = GeoMath.SignedCrossTrackDistanceNm(climbing.Position, threshold, runwayHeading);
+        double turnDeg = (crossTrackNm < 0.0) ? -45.0 : 45.0;
+        climbing.TrueHeading = new TrueHeading(runwayHeading.Degrees + turnDeg);
+        climbing.TrueTrack = climbing.TrueHeading;
+        Assert.True(GeoMath.AbsBearingDifference(climbing.TrueTrack.Degrees, runwayHeading.Degrees) > RunwayOccupancy.OnFinalTrackToleranceDeg);
+        Assert.True(GeoMath.AlongTrackDistanceNm(climbing.Position, threshold, runwayHeading) > 0.0);
+
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, climbing], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundShortOfTheCrossingPoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "GA").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
+        Assert.False(goingAround.IsOnGround);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, goingAround.Phases!.AssignedRunway!.TrueHeading) < 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_AirborneLanderPastTheCrossingPoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CLAND").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState lander = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is LandingPhase, 240);
+        Assert.IsType<LandingPhase>(lander.Phases?.CurrentPhase);
+        // A landing aircraft airborne past the crossing point: it has not completed its landing roll and may still go around.
+        TrueHeading heading = lander.Phases!.AssignedRunway!.TrueHeading;
+        lander.Position = GeoMath.ProjectPoint(point, heading, PastPointNm);
+        lander.Altitude = pavement.AirportElevationFt + 100;
+        lander.IsOnGround = false;
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, lander], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundBegunOnBaseBeforeTheThreshold_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        LatLon threshold = LandingThreshold.Resolve(runway28R, layout);
+        LatLon finalPoint = GeoMath.ProjectPoint(threshold, runway28R.TrueHeading.ToReciprocal(), 1.5);
+        LatLon basePoint = GeoMath.ProjectPoint(finalPoint, new TrueHeading(runway28R.TrueHeading.Degrees + 90.0), 1.0);
+        AircraftState onBase = FollowTestHelpers.MakeVfr(
+            "N2FL",
+            basePoint,
+            new TrueHeading(runway28R.TrueHeading.Degrees - 90.0),
+            runway28R.ElevationFt + 1000
+        );
+        onBase.AirportId = "OAK";
+        onBase.Ground.Layout = layout;
+        FollowTestHelpers.PutOnCircuit(onBase, runway28R, PatternEntryLeg.Base);
+        Assert.IsType<BasePhase>(onBase.Phases?.CurrentPhase);
+        engine.World.AddAircraft(onBase);
+
+        Assert.True(engine.SendCommand("N2FL", "GA").Success);
+        AircraftState goingAround = engine.FindAircraft("N2FL")!;
+        Assert.IsType<GoAroundPhase>(goingAround.Phases?.CurrentPhase);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, threshold, runway28R.TrueHeading) < 0.0);
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, runway28R.TrueHeading) < 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_GoAroundTurningBackOntoTheRunway_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "GA RH 30").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        TrueHeading heading = runway28R.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(runway28R, layout);
+
+        AircraftState goingAround = AiTestFixture.TickUntil(
+            engine,
+            "N2FL",
+            ac => (ac.Phases?.CurrentPhase is GoAroundPhase) && (GeoMath.AlongTrackDistanceNm(ac.Position, threshold, heading) > PastPointNm),
+            240
+        );
+        // Downrange of the threshold but short of the point, off the right of the axis and turning back toward it.
+        Assert.True(GeoMath.AlongTrackDistanceNm(goingAround.Position, point, heading) < 0.0);
+        goingAround.Position = GeoMath.ProjectPoint(goingAround.Position, new TrueHeading(heading.Degrees + 90.0), PastPointNm);
+        goingAround.TrueHeading = new TrueHeading(heading.Degrees - 45.0);
+        goingAround.TrueTrack = goingAround.TrueHeading;
+        Assert.True(GeoMath.SignedCrossTrackDistanceNm(goingAround.Position, threshold, heading) > 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, goingAround], site, out string? reason));
+        Assert.Contains("over runway", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_RetargetedLowApproachPastThePoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "LA").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState lowApproachAircraft = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is LowApproachPhase, 240);
+        LowApproachPhase lowApproach = Assert.IsType<LowApproachPhase>(lowApproachAircraft.Phases?.CurrentPhase);
+        Assert.False(lowApproach.RetargetsToDifferentRunway);
+        RunwayInfo otherRunway = FollowTestHelpers.Oak("28L");
+        lowApproach.EnableRetargetToDifferentRunway(otherRunway.ThresholdLatitude, otherRunway.ThresholdLongitude, otherRunway.TrueHeading, 0.5);
+        Assert.True(lowApproach.RetargetsToDifferentRunway);
+
+        // Past the crossing point over the runway: a plain low approach would release the gate here, but this one is a
+        // lead-in to a landing on another runway.
+        TrueHeading heading = lowApproachAircraft.Phases!.AssignedRunway!.TrueHeading;
+        lowApproachAircraft.Position = GeoMath.ProjectPoint(point, heading, PastPointNm);
+        lowApproachAircraft.Altitude = pavement.AirportElevationFt + 100;
+        lowApproachAircraft.IsOnGround = false;
+        Assert.True(GeoMath.AlongTrackDistanceNm(lowApproachAircraft.Position, point, heading) > 0.0);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, lowApproachAircraft], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_TakeoffRollHalfALengthPastThePoint_Blocks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
+        (CrossingSite site, LatLon point) = MidField28RCrossing(layout);
+
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => (ac.Phases?.CurrentPhase is TakeoffPhase) && ac.IsOnGround, 120);
+        TrueHeading heading = rolling.Phases!.AssignedRunway!.TrueHeading;
+        double halfLengthNm = (AircraftLength.ResolveFt(rolling.AircraftType) / 2.0) / GeoMath.FeetPerNm;
+        rolling.Position = GeoMath.ProjectPoint(point, heading, halfLengthNm);
+
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason));
+        Assert.Contains("N2FL", reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_NearAndFarBars_FartherDownrangeBarDecides()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        CrossingSite site = new(layout, entryBar.Position, farBar.Position);
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => ac.Phases?.CurrentPhase is TakeoffPhase, 120);
+        RunwayInfo operatingEnd = rolling.Phases!.AssignedRunway!;
+        TrueHeading heading = operatingEnd.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(operatingEnd, layout);
+        double entryAlong = GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold, heading);
+        double farAlong = GeoMath.AlongTrackDistanceNm(farBar.Position, threshold, heading);
+        double nearerAlong = Math.Min(entryAlong, farAlong);
+        double fartherAlong = Math.Max(entryAlong, farAlong);
+        double gapNm = fartherAlong - nearerAlong;
+        Assert.True(gapNm > 0.0);
+        double lengthNm = AircraftLength.ResolveFt(rolling.AircraftType) / GeoMath.FeetPerNm;
+        double deltaNm = Math.Min(gapNm, lengthNm) / 2.0;
+
+        // Farther-downrange bar's projection plus its own length minus a delta smaller than the bars' gap: blocks, though
+        // it is well past the nearer-downrange bar's own release point.
+        double blockAlongNm = fartherAlong + lengthNm - deltaNm;
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, blockAlongNm);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? blocked));
+        Assert.Contains("N2FL", blocked);
+
+        // Swapping Near and Far changes nothing: the projection along the operating heading decides, not parameter order.
+        CrossingSite swapped = new(layout, farBar.Position, entryBar.Position);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], swapped, out string? swappedBlocked));
+        Assert.Contains("N2FL", swappedBlocked);
+
+        // Past the farther-downrange bar by its own length (and a margin).
+        double clearAlongNm = fartherAlong + lengthNm + (100.0 / GeoMath.FeetPerNm);
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, clearAlongNm);
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingGate_NearAndFarBars_ReciprocalHeadingPicksTheOtherBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "10L"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        CrossingSite site = new(layout, entryBar.Position, farBar.Position);
+        AircraftState rolling = AiTestFixture.TickUntil(engine, "N2FL", ac => (ac.Phases?.CurrentPhase is TakeoffPhase) && ac.IsOnGround, 120);
+        RunwayInfo operatingEnd = rolling.Phases!.AssignedRunway!;
+        Assert.Equal("10L", operatingEnd.Designator);
+        TrueHeading heading = operatingEnd.TrueHeading;
+        LatLon threshold = LandingThreshold.Resolve(operatingEnd, layout);
+        double entryAlong = GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold, heading);
+        double farAlong = GeoMath.AlongTrackDistanceNm(farBar.Position, threshold, heading);
+        RunwayInfo end28R = FollowTestHelpers.Oak("28R");
+        LatLon threshold28R = LandingThreshold.Resolve(end28R, layout);
+        bool entryFartherOn28R =
+            GeoMath.AlongTrackDistanceNm(entryBar.Position, threshold28R, end28R.TrueHeading)
+            > GeoMath.AlongTrackDistanceNm(farBar.Position, threshold28R, end28R.TrueHeading);
+        Assert.NotEqual(entryFartherOn28R, entryAlong > farAlong);
+
+        double nearerAlong = Math.Min(entryAlong, farAlong);
+        double fartherAlong = Math.Max(entryAlong, farAlong);
+        double gapNm = fartherAlong - nearerAlong;
+        Assert.True(gapNm > 0.0);
+        double lengthNm = AircraftLength.ResolveFt(rolling.AircraftType) / GeoMath.FeetPerNm;
+        double deltaNm = Math.Min(gapNm, lengthNm) / 2.0;
+
+        // Same construction on the reciprocal heading, where the other bar is the farther downrange one.
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, fartherAlong + lengthNm - deltaNm);
+        Assert.False(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? blocked));
+        Assert.Contains("N2FL", blocked);
+
+        rolling.Position = GeoMath.ProjectPoint(threshold, heading, fartherAlong + lengthNm + (100.0 / GeoMath.FeetPerNm));
+        Assert.True(RunwayCrossingGate.IsClear(crosser, pavement, [crosser, rolling], site, out string? reason), reason);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_RealJCrossingRouteCarriesTheFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute _, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        Assert.Equal(entryBar.Id, bar.NodeId);
+
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Equal(farBar.Position, site.Far!.Value);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_PendingBarNotAheadHasNoFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute route, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        int barIndex = route.SegmentIndexAhead(bar.NodeId);
+        Assert.NotEqual(int.MaxValue, barIndex);
+
+        route.CurrentSegmentIndex = barIndex + 1;
+        Assert.Equal(int.MaxValue, route.SegmentIndexAhead(bar.NodeId));
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Null(site.Far);
+    }
+
+    [Fact]
+    public void RunwayCrossingRule_CrossingSite_FarBarBeyondTheReachHasNoFarBar()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (AircraftState crosser, AirportGroundLayout layout, TaxiRoute _, HoldShortPoint bar) = RealJCrossingRouteAtOak(_zoa);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        GroundNode farBar = OakJCrossing.FarBarOnJ(layout);
+        GroundEdge nearEdge = entryBar.Edges.OfType<GroundEdge>().First(e => !e.IsRunwayCenterline);
+        GroundEdge farEdge = farBar.Edges.OfType<GroundEdge>().First(e => !e.IsRunwayCenterline);
+        (GroundNode towardH, GroundNode behind) = KoakTaxiwayC.LongEdgeWestOfH(layout);
+        GroundEdge longEdge = towardH.Edges.OfType<GroundEdge>().First(e => e.MatchesTaxiway("C") && (e.OtherNode(towardH).Id == behind.Id));
+        Assert.True(longEdge.DistanceNm * GeoMath.FeetPerNm > 1000.0);
+        var stretched = new TaxiRoute
+        {
+            Segments =
+            [
+                new TaxiRouteSegment { TaxiwayName = nearEdge.TaxiwayName, Edge = nearEdge.Directed(nearEdge.OtherNode(entryBar), entryBar) },
+                new TaxiRouteSegment { TaxiwayName = longEdge.TaxiwayName, Edge = longEdge.Directed(towardH, behind) },
+                new TaxiRouteSegment { TaxiwayName = farEdge.TaxiwayName, Edge = farEdge.Directed(farEdge.OtherNode(farBar), farBar) },
+            ],
+            HoldShortPoints = [bar],
+            CurrentSegmentIndex = 0,
+        };
+        crosser.Ground.AssignedTaxiRoute = stretched;
+
+        CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, layout);
+
+        Assert.Equal(entryBar.Position, site.Near!.Value);
+        Assert.Null(site.Far);
+    }
+
+    [Fact]
+    public void RunwayCrossing_CombinedPosition_WaitsForTheTakeoffRollPastTheGCrossing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(engine.SendCommand("N2FL", "CTO").Success);
+        AircraftState departure = engine.FindAircraft("N2FL")!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(departure) ?? throw new InvalidOperationException("KOAK layout missing");
+        (AirportGroundLayout _, RunwayInfo _, GroundNode gBar) = Assert.NotNull(RunwayBarFixture.RunwayBar("KOAK", "28R", "G"));
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        AircraftState crosser = HoldingShortCrosser(gBar, runway28R, layout);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new RunwayCrossingRule();
+        TrueHeading heading = departure.Phases!.AssignedRunway!.TrueHeading;
+        LatLon point = gBar.Position;
+
+        // While the departure is still an explicit 0.1 nm short of the G crossing, Ground issues no CROSS.
+        for (int t = 0; t < 120 && (GeoMath.AlongTrackDistanceNm(departure.Position, point, heading) < -ShortOfPointNm); t++)
+        {
+            engine.TickOneSecond();
+            rule.Evaluate(probe.Scope([crosser, departure], engine.Scenario!.ElapsedSeconds));
+        }
+
+        Assert.Empty(probe.Sink.Issued);
+
+        AiCommandRequest? issued = null;
+        double issuedAlongNm = double.NaN;
+        for (int t = 0; t < 120 && issued is null; t++)
+        {
+            engine.TickOneSecond();
+            rule.Evaluate(probe.Scope([crosser, departure], engine.Scenario!.ElapsedSeconds));
+            if (probe.Sink.Issued.Count > 0)
+            {
+                issued = Assert.Single(probe.Sink.Issued);
+                issuedAlongNm = GeoMath.AlongTrackDistanceNm(departure.Position, point, heading);
+            }
+        }
+
+        Assert.NotNull(issued);
+        Assert.True(issuedAlongNm > 0.0, $"CROSS issued {issuedAlongNm:F3} nm before the G crossing");
+        string expected = $"CROSS {TaxiRouteProgress.CrossingEnd(crosser, gBar.RunwayId!.Value.ToString(), layout, engine.Scenario!.ActiveRunways)}";
+        Assert.Equal(expected, issued!.Canonical);
+    }
+
+    /// <summary>The mid-field 28R crossing at KOAK taxiway G: the bar's position from the real layout, for the gate's site.</summary>
+    private static (CrossingSite Site, LatLon Point) MidField28RCrossing(AirportGroundLayout? layout)
+    {
+        (AirportGroundLayout _, RunwayInfo _, GroundNode bar) = Assert.NotNull(RunwayBarFixture.RunwayBar("KOAK", "28R", "G"));
+        return (new CrossingSite(layout, bar.Position, null), bar.Position);
+    }
+
+    /// <summary>A crosser holding short at the runway crossing bar <paramref name="bar"/>, for the crossing rule.</summary>
+    private static AircraftState HoldingShortCrosser(GroundNode bar, RunwayInfo runway, AirportGroundLayout layout)
+    {
+        var hold = new HoldShortPoint
+        {
+            NodeId = bar.Id,
+            Reason = HoldShortReason.RunwayCrossing,
+            TargetName = bar.RunwayId!.Value.ToString(),
+        };
+        var crosser = new AircraftState
+        {
+            Callsign = "N9HS",
+            AircraftType = "C172",
+            Position = bar.Position,
+            TrueHeading = runway.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList { AssignedRunway = runway },
+        };
+        crosser.Ground.Layout = layout;
+        var holdPhase = new HoldingShortPhase(hold, HoldShortArrival.HeldShort);
+        crosser.Phases.Add(holdPhase);
+        crosser.Phases.Start(CommandDispatcher.BuildMinimalContext(crosser, ActiveRunways.Empty, layout));
+        return crosser;
+    }
+
+    /// <summary>
+    /// A real KOAK taxi route across 28R on taxiway J: the parked C172 moved to J's approach node, issued
+    /// <c>TAXI J CROSS 28R</c>, and the route's uncleared 28R crossing hold-short returned with the route.
+    /// </summary>
+    private static (AircraftState Crosser, AirportGroundLayout Layout, TaxiRoute Route, HoldShortPoint Bar) RealJCrossingRouteAtOak(
+        ArtccConfigRoot zoa
+    )
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), zoa, 7, [ground]);
+        AircraftState crosser = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(crosser) ?? throw new InvalidOperationException("KOAK layout missing");
+        RunwayInfo runway28R = FollowTestHelpers.Oak("28R");
+        GroundNode start = OakJCrossing.ApproachNode(layout);
+        GroundNode entryBar = OakJCrossing.EntryBarOnJ(layout);
+        crosser.Position = start.Position;
+        crosser.TrueHeading = new TrueHeading(GeoMath.BearingTo(start.Position, entryBar.Position));
+        crosser.Altitude = runway28R.ElevationFt;
+        crosser.IndicatedAirspeed = 0;
+        crosser.IsOnGround = true;
+        crosser.Ground.Layout = layout;
+        crosser.Phases = new PhaseList { AssignedRunway = runway28R };
+        crosser.Phases.Add(new HoldingInPositionPhase());
+        crosser.Phases.Start(CommandDispatcher.BuildMinimalContext(crosser, ActiveRunways.Empty, layout));
+        CommandResult taxi = engine.SendCommand(crosser.Callsign, "TAXI J CROSS 28R");
+        Assert.True(taxi.Success, taxi.Message);
+        TaxiRoute route = crosser.Ground.AssignedTaxiRoute ?? throw new InvalidOperationException("TAXI J produced no route");
+        HoldShortPoint bar = route.HoldShortPoints.First(h =>
+            (h.Reason == HoldShortReason.RunwayCrossing) && (h.TargetName is { } target) && RunwayIdentifier.Parse(target).Contains("28R")
+        );
+        return (crosser, layout, route, bar);
+    }
+
+    private static string OnRunwayDepartureScenario(string departureType, string runway) =>
+        $$"""
+            {
+              "id": "ai-crossing-departure",
+              "name": "AI crossing at OAK with a departure on the runway",
+              "artccId": "ZOA",
+              "primaryAirportId": "OAK",
+              "aircraft": [
+                {
+                  "id": "a1",
+                  "aircraftId": "N152SP",
+                  "aircraftType": "C172",
+                  "transponderMode": "C",
+                  "startingConditions": { "type": "Parking", "parking": "SIG1" },
+                  "flightplan": {
+                    "rules": "VFR", "departure": "KOAK", "destination": "KOAK", "cruiseAltitude": 1500, "cruiseSpeed": 100,
+                    "route": "", "remarks": "", "aircraftType": "C172"
+                  }
+                },
+                {
+                  "id": "a2",
+                  "aircraftId": "N2FL",
+                  "aircraftType": "{{departureType}}",
+                  "transponderMode": "C",
+                  "startingConditions": { "type": "OnRunway", "runway": "{{runway}}" },
+                  "flightplan": {
+                    "rules": "IFR", "departure": "KOAK", "destination": "KLAX", "cruiseAltitude": 35000, "cruiseSpeed": 450,
+                    "route": "", "remarks": "", "aircraftType": "{{departureType}}"
+                  }
+                }
+              ]
+            }
+            """;
 
     [Fact]
     public void AnswerTaxiIn_TaxiesTheArrivalToTheParkingItAskedFor_OrRepicksATakenOne()

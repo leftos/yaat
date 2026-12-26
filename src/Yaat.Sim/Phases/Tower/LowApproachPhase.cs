@@ -61,6 +61,12 @@ public sealed class LowApproachPhase : Phase
     }
 
     /// <summary>
+    /// True when this low approach is the lead-in to a landing on a different, diverging runway (7110.65 §3-10-5 "change to
+    /// runway"), rather than a straight climb-out.
+    /// </summary>
+    public bool RetargetsToDifferentRunway => _retargetToDifferentRunway;
+
+    /// <summary>
     /// The altitude (feet MSL) a low approach levels off at before the threshold and holds across it. Static, because
     /// <see cref="FinalApproachPhase"/> reads it while this phase is still pending.
     /// </summary>

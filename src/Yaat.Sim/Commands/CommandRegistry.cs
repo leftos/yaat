@@ -1587,13 +1587,14 @@ public static class CommandRegistry
                     O("Minutes", [R("minutes", "minutes until clearance can be expected, 1 to 60")], "Remain outside, expect clearance in N minutes"),
                 ]
             ),
-            Bare(
+            Cmd(
                 AcknowledgePilotContact,
                 "Acknowledge Pilot Contact",
                 "Track Operations",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 false,
-                ["STBY", "STANDBY", "ROGER", "RGR"]
+                ["STBY", "STANDBY", "ROGER", "RGR"],
+                [O(null, [], "Standby"), O(null, [Opt("reason", "free text")], "Standby, with an optional reason")]
             ),
             Cmd(
                 SayAgain,

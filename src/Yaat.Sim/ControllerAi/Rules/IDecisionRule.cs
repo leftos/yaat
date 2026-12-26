@@ -1,8 +1,15 @@
+using Yaat.Sim.Pilot;
+
 namespace Yaat.Sim.ControllerAi.Rules;
 
-/// <summary>What one rule evaluation sees: the tick, the position it runs for, that position's jurisdiction, and the brain's per-aircraft memos.</summary>
+/// <summary>
+/// What one rule evaluation sees: the tick, the position it runs for, that position's jurisdiction, and the brain's per-aircraft
+/// memos.
+/// </summary>
 public sealed class AiRuleScope
 {
+    private GroundRequestQueue? _queue;
+
     public required AiTickContext Tick { get; init; }
 
     public required AiPositionConfig Position { get; init; }
@@ -20,6 +27,12 @@ public sealed class AiRuleScope
     public double Now => Tick.ElapsedSeconds;
 
     /// <summary>
+    /// Ground's pending requests for this tick in the order it serves them, ranked on first use
+    /// (<see cref="GroundRequestQueue.ForGround"/>).
+    /// </summary>
+    public GroundRequestQueue GroundQueue => _queue ??= GroundRequestQueue.ForGround(this);
+
+    /// <summary>
     /// The single way a decision rule acts: starts (or continues) the aircraft's think-time clock for the rule, and once
     /// the think time has elapsed and the position may transmit, issues the command and records it as in flight on the
     /// memo. Returns false when the rule must try again on a later tick.
@@ -27,7 +40,23 @@ public sealed class AiRuleScope
     public bool TryIssue(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent)
     {
         memo.Observe(intent.Rule, Now);
-        if ((Now < memo.ObservedAtSeconds + AiPacing.ThinkTimeSeconds(aircraft.Callsign, intent.Rule)) || !Pacing.CanTransmit(Now))
+        return TryIssueAfterThinking(aircraft, memo, canonical, intent, memo.ObservedAtSeconds);
+    }
+
+    /// <summary>
+    /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from the request's first ask, so a
+    /// later asker never jumps one that asked first only because its clock restarted; it never ends on the tick the rule
+    /// first notices the request, so the position has seen every other request of that tick before it answers one.
+    /// </summary>
+    public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request)
+    {
+        memo.Observe(intent.Rule, Now);
+        return (Now > memo.ObservedAtSeconds) && TryIssueAfterThinking(aircraft, memo, canonical, intent, request.FirstRequestedAtSeconds);
+    }
+
+    private bool TryIssueAfterThinking(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, double thinkFromSeconds)
+    {
+        if ((Now < thinkFromSeconds + AiPacing.ThinkTimeSeconds(aircraft.Callsign, intent.Rule)) || !Pacing.CanTransmit(Now))
         {
             return false;
         }
@@ -50,7 +79,10 @@ public sealed class AiRuleScope
         return memo;
     }
 
-    /// <summary>Closes every open episode of <paramref name="kind"/> for this position whose subject is not in <paramref name="stillPresent"/>.</summary>
+    /// <summary>
+    /// Closes every open episode of <paramref name="kind"/> for this position whose subject is not in
+    /// <paramref name="stillPresent"/>.
+    /// </summary>
     public void CloseVanished(AiAnomalyKind kind, IReadOnlySet<string> stillPresent)
     {
         foreach (string subject in Tick.Anomalies.OpenSubjects(kind, Position.PositionId))
@@ -69,4 +101,46 @@ public interface IDecisionRule
     string Name { get; }
 
     void Evaluate(AiRuleScope scope);
+}
+
+/// <summary>
+/// A decision rule that serves entries of the position's request queue (<see cref="AiRuleScope.GroundQueue"/>). The brain lets every
+/// such rule do its per-tick work outside the queue, walks the queue asking each entry's owning rule to serve it, then lets
+/// every rule finish its pass.
+/// </summary>
+public interface IQueueServingRule : IDecisionRule
+{
+    /// <summary>Whether this rule owns entries of <paramref name="kind"/>.</summary>
+    bool Serves(QueuedRequestKind kind);
+
+    /// <summary>The pass's work for aircraft that are not this rule's entries (forgetting a think time, re-checking an issued command).</summary>
+    void BeginPass(AiRuleScope scope);
+
+    /// <summary>Answers one of this rule's entries, or leaves it for a later tick.</summary>
+    void Serve(AiRuleScope scope, QueuedRequest entry);
+
+    /// <summary>Closes the pass: forgets what no longer applies and closes vanished anomalies.</summary>
+    void EndPass(AiRuleScope scope);
+}
+
+/// <summary>How a queue-serving rule runs on its own.</summary>
+public static class QueueServing
+{
+    /// <summary>
+    /// One rule's whole pass, as its <see cref="IDecisionRule.Evaluate"/>: its own entries in queue order between its begin and
+    /// its end.
+    /// </summary>
+    public static void EvaluateAlone(IQueueServingRule rule, AiRuleScope scope)
+    {
+        rule.BeginPass(scope);
+        foreach (QueuedRequest entry in scope.GroundQueue.Entries)
+        {
+            if (rule.Serves(entry.Kind))
+            {
+                rule.Serve(scope, entry);
+            }
+        }
+
+        rule.EndPass(scope);
+    }
 }

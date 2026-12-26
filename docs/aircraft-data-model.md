@@ -106,8 +106,9 @@ Every field on the aircraft falls into one of three buckets. Pick the right one 
 
 1. **Serialized** — has a counterpart in the snapshot DTO and round-trips through `ToSnapshot`/`FromSnapshot`. This is the default for any state
    that must survive a recording / replay / rewind. Example: almost every field above.
-2. **Runtime-only (`[JsonIgnore]`)** — deliberately not serialized on the state; reconstructed on the first tick or via a separate carrier field. Only two exist:
+2. **Runtime-only (`[JsonIgnore]`)** — deliberately not serialized on the state; reconstructed on the first tick, carried by a separate field, or allowed to restart from its default:
    - `AircraftState.DeclinationCachePosition` — carried by `AircraftSnapshotDto.DeclinationCachePosition`, so it survives a snapshot round-trip; `null` only for a cold cache.
+   - `AircraftState.RepositionCount` — no carrier: a restored aircraft starts at 0. The soak `physics-sanity` detector compares it between seconds to tell a `WARP`/`WARPG` from a teleport.
    - `AircraftGroundOps.Layout` (`AircraftGroundOps.cs`) — the heavy `AirportGroundLayout` object, stored separately in recording archives. Its `LayoutAirportId` (`AircraftGroundOps.cs`) **does** round-trip so `SimulationEngine` can re-resolve the layout on restore.
 3. **Transient per-tick drain lists** — get-only `List<…>` outboxes producers fill during the tick and `SimulationWorld` empties after. They are
    **not** in the snapshot tree and must not be relied on across a replay round-trip:
@@ -134,6 +135,7 @@ write the kinematics.** Phases own `ControlTargets` while active; free-flight co
 | `Track.*` | `TrackEngine` (via the `ActionRouter` track arm on every run kind — the live room included) | Ownership/handoff — bypasses `CommandDispatcher` entirely. |
 | `Ground.Hold`, `Ground.AssignedTaxiRoute`, `Ground.CurrentTaxiway`, `Ground.SpeedLimit` | Ground command handlers + `GroundConflictDetector` | `SpeedLimit` is reset each tick before conflict detection. |
 | `FlightPlan.RevisionNumber`, `FlightPlan.*` | `SimulationEngine.AmendFlightPlan` (entered via `RoomEngine.AmendFlightPlan` on the server) | `SimulationEngine.AmendFlightPlan` bumps `RevisionNumber++` on every amend, even an empty one (matches CRC). |
+| `RepositionCount` | `FlightCommandHandler.ApplyWarp` / `ApplyWarpGround` | Bumped per commanded reposition; `[JsonIgnore]`, not snapshotted. |
 | `SpawnedAtSeconds` | `SimulationEngine` at every production spawn path | Tests that call `AddAircraft` directly leave it 0. |
 | `CompletedAtSeconds` / `CompletionReason` / `CompletionDetail` | `LandingPhase` (touchdown → `Landed`), `ContactCommandHandler` (CT/FCA → `HandedOff`), `SimulationEngine.DeleteAircraft` (`DEL` → `Dropped`), `SimulationEngine.TickAutoDelete` (an overflight past its exit radius → `Transited`; a departure past the session's `DepartureAutoDeleteDistanceNm` → `Departed`) | Set together; `RemoveAircraft` keys completion off `CompletionReason != Active`, so an aircraft removed unstamped (e.g. a removed live-traffic shadow) is **not** added to the completed-aircraft list. |
 | `Cid` | `SimulationWorld.AddAircraft` if empty (`SimulationWorld.cs`) | Auto-generates a unique 3-digit CID. |

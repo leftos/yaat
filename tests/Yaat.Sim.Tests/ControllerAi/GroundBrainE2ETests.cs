@@ -84,7 +84,11 @@ public partial class GroundBrainE2ETests
             RunwayInfo? pavement = RunwayCrossingGate.PavementFor(hs.TargetName ?? "", RunwayOccupancy.AirportRunways("OAK"));
             string reason = pavement is null
                 ? "no pavement"
-                : (RunwayCrossingGate.IsClear(ac, pavement, world, engine.ResolveGroundLayout(ac), out string? why) ? "clear" : why);
+                : (
+                    RunwayCrossingGate.IsClear(ac, pavement, world, new CrossingSite(engine.ResolveGroundLayout(ac), null, null), out string? why)
+                        ? "clear"
+                        : why
+                );
             gates.Add($"{ac.Callsign}@{hs.TargetName}: {reason}");
         }
 
@@ -223,7 +227,9 @@ public partial class GroundBrainE2ETests
         AircraftState? ready = snapshot
             .Where(ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway })
             .OrderBy(ac => ac.Callsign, StringComparer.Ordinal)
-            .FirstOrDefault(ac => RunwayCrossingGate.IsClear(ac, runway30, snapshot, engine.ResolveGroundLayout(ac), out _));
+            .FirstOrDefault(ac =>
+                RunwayCrossingGate.IsClear(ac, runway30, snapshot, new CrossingSite(engine.ResolveGroundLayout(ac), null, null), out _)
+            );
         if (ready is null)
         {
             return;

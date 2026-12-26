@@ -1492,6 +1492,10 @@ public sealed class RunwayExitPhaseDto : PhaseDto
     // A backtrack exit committed whose route is not yet built: the heading flips to the reciprocal when it is.
     public bool BacktrackPending { get; init; }
 
+    // The backtrack route is built and the rollout datum has flipped to the reciprocal (V65). Not `required` and written
+    // only when set (null otherwise): an older snapshot's absent value restores false.
+    public bool? BacktrackStarted { get; init; }
+
     // The crossing runway of a LAHSO clearance voided by the predicted-overrun call (V49): the rollout must not come to rest between
     // its pavement edges. Not `required`: absent on older snapshots, where null (no voided clearance) is what those builds knew.
     public string? VoidedLahsoCrossingRunwayId { get; init; }

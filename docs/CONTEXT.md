@@ -307,6 +307,9 @@ A `HOLD` given to a `FOLLOWG` follower ends the follow: the aircraft brakes to r
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
+**Crossing release**:
+The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway; an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead (`RunwayCrossingGate`, docs/runway-fouling.md).
+
 **Edge kind**:
 What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
 
@@ -358,6 +361,10 @@ A corner fillet override's `tangentFt`: the two distances, one per arm, from the
 A clearance for a hold short still ahead of a rolling aircraft, set before it reaches the bar so it taxis through without stopping: `CROSS` for a runway crossing, a bare `RES` for the next taxiway or spot bar (`GroundCommandHandler.TryPreClearNextTaxiwayHoldShort`, docs/command-handlers.md). Only the one bar named is cleared; later bars stay armed.
 _Avoid_: release (a release lifts a hold the aircraft is already stopped at)
 
+**Request queue** (AI Ground):
+The pilot requests and runway crossings AI Ground has to answer, derived afresh each tick and served most urgent first: by urgency tier, then crossings before requests, crossings by distance to the bar and requests by first ask (`GroundRequestQueue`). Nothing in it reserves a ramp or stand for a waiting entry.
+_Avoid_: departure queue (aircraft holding short of a runway)
+
 **Spot edge**:
 An edge a sidecar `spotEdges` chain adds at layout build, linking a taxi spot the vNAS map leaves unlinked to the network, or drawing a charted taxilane the map lacks; a plain link is a RAMP edge, a charted lane carries its chart name.
 _Avoid_: stand lead-in (that joins a parking stand, not a spot)
@@ -379,6 +386,9 @@ _Avoid_: stopped inside the holding distance (that is a named exit whose own bar
 
 **Taxi graph**:
 An airport layout's taxiway network (`AirportGroundLayout.HasTaxiGraph`: it has nodes). An airport has none when there is no layout at all or the map carries runway features only (FAT, RNO, SJC): a landing there rolls to a stop on the runway and the aircraft is auto-deleted, and the call-up classification is `None`.
+
+**Urgency tier**:
+An entry's rank in AI Ground's request queue, 1 the most urgent: 1, a tail still inside a runway, or a crossing for an aircraft moving to its bar; 2, stopped on the movement area (at a bar, after its push, its runway exit or a `CLRWY`, or on a taxiway); 3, a taxi request from a stand, spot or ramp; 4, pushback. A request first asked more than 300 s ago ranks one tier higher, once.
 
 **Wingtip-clearance floor**:
 The least distance from a taxiway hold-short holder's nose to the centreline of the taxiway it holds short of: the half-span of the widest aircraft the airport can take, judged by its widest runway, plus 25 ft (`HoldShortAnnotator.WingtipClearanceFloorFt`, docs/ground/hold-short-placement.md).
@@ -429,6 +439,10 @@ _Avoid_: onto (both end on the taxiway)
 **Nose-out taxiway**:
 The movement-area taxiway a spot's lane joins, which a push or line-up onto the spot faces by default (`AirportGroundLayout.TryGetSpotOutboundTaxiway`); a `PUSH $spot` names it in its RPO note.
 _Avoid_: exit taxiway (an exit leaves a runway)
+
+**Stand alley**:
+The ramp pavement and sibling ramp taxilanes that serve a stand, short of the junctions at its mouth; AI Ground holds a push while a taxier is about to enter it (`PushOffStandRule.AlleyNodes`).
+_Avoid_: ramp area (the wider test for one push at a time)
 
 **Stand lead-in**:
 A sidecar `standLeadIns` entry naming the taxiway vertex a parking stand's connector joins, for a stand the vNAS map draws no lead-in line for; it replaces the stand's nearest-edge connector at layout build and its vertex is the foot the stand's `StandDeparture` is classified from (SFO D12 joins A). A different thing from the implied lead-in, which is a route's uncleared approach taxiway.
@@ -1781,6 +1795,30 @@ A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.met
 
 **YAAT-only kind**:
 A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. An ATCTrainer-compatible export drops them.
+
+## Soak testing
+
+**Baseline (soak)**:
+A run of a scenario with no known pathology, whose findings are each checked to measure the detectors' false-positive rate.
+
+**False-positive rate**:
+Detector findings that report no sim or AI defect, divided by all HardFailure and Progress findings.
+
+**Finding**:
+One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
+_Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
+
+**Gridlock**:
+Aircraft on the ground each yielding to the next in a closed cycle, all stopped, for long enough that the soak harness reports it.
+
+**Orphaned flight**:
+An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route (or, with an empty route and an assigned heading, its flight-plan destination), so nothing is going to bring it anywhere.
+
+**Positive control**:
+A run or test with a known real pathology, which a detector must report to show it can fire.
+
+**Verdict**:
+A soak run's pass or fail: fail on a tick exception, a script line that threw, or a finding whose tier reaches `--fail-on`.
 
 ## Flight strips
 

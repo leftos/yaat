@@ -8,6 +8,8 @@ jurisdiction and handoff flow in [02](02-positions-and-handoffs.md). Reviewed ag
 
 ## Rules (priority order)
 
+The numbers label the rules; they are not the serving order. Rules 0, 1, 2 and 4 serve one request queue (see "Request queue" in the CA1 implementation notes), and rule 5 runs after it.
+
 1. **Answer ready-to-taxi.** Open `Taxi` pilot request → the **facility runway-in-use**
    (scenario/room configuration if present; else resolved once per weather update into shared AI
    state read by both Ground and Local — never per-aircraft): the usable runway most nearly aligned
@@ -52,7 +54,7 @@ file, the generic rules above stand alone.
 
 ## Non-goals v1 (explicit)
 
-- Pushback conflict management beyond the existing `PUSH` behavior.
+- Pushback conflict management beyond the existing `PUSH` behavior and the push-off-stand rule's standby holds.
 - Intersection-departure taxi optimization.
 - Deicing/gate conflicts, metering or flow sequencing, multi-airport ground splits, vehicle ops.
 - Mid-session runway-in-use changes (§3-5-1.a supervisor function).
@@ -75,6 +77,33 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
+- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers and every crossing rule 2 would clear.
+
+  `GroundBrain` walks it in order and asks each entry's owning rule to serve it; pacing lets only the first transmission through. Watchdogs run before the walk and rule 5 after it.
+
+  Urgency tiers, most urgent first:
+
+  1. An aircraft whose tail is still inside a runway, asking to taxi; a crossing for an aircraft moving to its bar.
+  2. An aircraft stopped on the movement area: at a bar, holding after its push, after its runway exit or a `CLRWY`, or on a taxiway.
+  3. Any other taxi request (a stand, spot or ramp).
+  4. A pushback request.
+
+  Within a tier crossings come first, by distance to the bar, then pilot requests by first ask; the callsign breaks ties. A request first asked more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
+
+  The think time of an answer to a pilot request runs from its first ask (`AiRuleScope.TryAnswer`), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
+
+  A held entry reserves nothing: a later entry can still be served while it waits.
+- **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand and the stand's noun (`STBY company B738 pushing off gate S5`), and one with no clear target is bare.
+
+  It also answers `STBY` (logged "{callsigns} taxiing into the same alley", said as "DAL A321 taxiing into the alley behind you", or "traffic …" for two or more) while a ground taxier's remaining route, active or stored for the end of a rollout, reaches the stand's alley within `PushOffStandRule.InboundHorizonFt` = 1,000 ft along the route from its position.
+
+  The alley is the RAMP pavement the stand reaches, minus the junctions at its mouth, plus, when the lead-out lane is a ramp taxilane, the edges of the stand's ramp-taxilane family minus their mouth junctions. A stand with no lead-out lane uses `RampAreaRadiusFt` = 600 ft around the stand within the same horizon.
+
+  A taxier under a hold, yielding to the asking aircraft, or bound for the asking aircraft's own stand never holds the push.
+
+  While the issued `PUSH` is still in the pilot's reaction delay, each AI tick re-checks it as it was issued: same-ramp-area pushers, inbound alley taxiers and the live target check. A blocked target with another one clear gets a new `PUSH` (usual think time and pacing), which replaces the pending one.
+
+  A same-ramp-area pusher, an inbound alley taxier or no clear target makes the rule send `HP`, which withdraws the pending push and returns the request to standby; it pushes once a target clears. A push from another issuer or a `WAIT` also pending on the aircraft leaves it alone. A pending AI push counts its aircraft as pushing in its ramp area, and a withdrawn one does not ([command-pipeline.md](../../command-pipeline.md), Deferred dispatch).
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ `TAXIAUTO <runway>`. The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else
@@ -88,7 +117,8 @@ would obscure v1 signal.
   IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the end nearest the aircraft, `RunwayCrossingEnd.Nearest`)
   once `RunwayCrossingGate.IsClear` — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
   final gate (3 NM, or 90 s to the threshold within 10 NM, on the approach course and not climbing, below 2,500 ft AGL — an
-  overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. **Local staffed**
+  overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
+  past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft closes it until it has completed its landing roll and is past the farther crossing bar by the lander margin (its own length, or half its length plus the crosser's half wingspan when that is more), stopped or tracking within 90° of its landing heading, and never while it has reported no exit ahead. **Local staffed**
   ⇒ one `[AI-COORD] OAK_GND requests cross runway 28R at B for N123AB` line on the aircraft's warning lane, then `CoordinationTimeout`
   after 120 s. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
   `AutoCrossRunway` pre-clears every bar at taxi time, so it is standing approval with no special case.

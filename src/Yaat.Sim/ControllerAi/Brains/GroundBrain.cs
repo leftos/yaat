@@ -6,8 +6,10 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// The AI Ground position: answers pushback (with a recorded push off the stand), ready-to-taxi and taxi-in requests,
 /// clears (or asks Local for) runway crossings along the way, and hands departures to the tower before the hold-short —
 /// all as canonical commands through the sink, paced like a real frequency. The watchdog rules run first, unpaced, so a
-/// stuck or unanswered aircraft is reported whatever the decision rules are doing. Per-aircraft memos remember what was
-/// issued and what is awaited; last tick's outcomes settle them before any rule runs.
+/// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
+/// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first, and the hand-off to Local runs
+/// last. Per-aircraft memos remember what was issued and what is awaited; last tick's outcomes settle them before any rule
+/// runs.
 /// </summary>
 public sealed class GroundBrain : IPositionBrain
 {
@@ -19,14 +21,17 @@ public sealed class GroundBrain : IPositionBrain
     ];
     private readonly HandToLocalRule _handToLocal = new();
     private readonly PushOffStandRule _pushOffStand = new();
-    private readonly IDecisionRule[] _decisions;
+    private readonly AnswerTaxiOutRule _taxiOut = new();
+    private readonly RunwayCrossingRule _crossing = new();
+    private readonly AnswerTaxiInRule _taxiIn = new();
+    private readonly IQueueServingRule[] _servers;
     private readonly Dictionary<string, AiAircraftMemo> _memos = new(StringComparer.Ordinal);
     private readonly AiPacing _pacing = new();
 
     public GroundBrain(AiPositionConfig position)
     {
         Position = position;
-        _decisions = [_pushOffStand, new AnswerTaxiOutRule(), new RunwayCrossingRule(), new AnswerTaxiInRule(), _handToLocal];
+        _servers = [_pushOffStand, _taxiOut, _crossing, _taxiIn];
     }
 
     public AiPositionConfig Position { get; }
@@ -58,11 +63,41 @@ public sealed class GroundBrain : IPositionBrain
             rule.Evaluate(scope);
         }
 
-        foreach (IDecisionRule rule in _decisions)
+        ServeQueue(scope);
+        _handToLocal.Evaluate(scope);
+    }
+
+    /// <summary>
+    /// Serves the tick's request queue in order: every serving rule's own pass work first, then each entry by the rule that
+    /// owns it (the pacing lets only the first transmission through), then every rule's close.
+    /// </summary>
+    private void ServeQueue(AiRuleScope scope)
+    {
+        foreach (IQueueServingRule rule in _servers)
         {
-            rule.Evaluate(scope);
+            rule.BeginPass(scope);
+        }
+
+        foreach (QueuedRequest entry in scope.GroundQueue.Entries)
+        {
+            OwnerOf(entry.Kind).Serve(scope, entry);
+        }
+
+        foreach (IQueueServingRule rule in _servers)
+        {
+            rule.EndPass(scope);
         }
     }
+
+    private IQueueServingRule OwnerOf(QueuedRequestKind kind) =>
+        kind switch
+        {
+            QueuedRequestKind.Pushback => _pushOffStand,
+            QueuedRequestKind.TaxiOut => _taxiOut,
+            QueuedRequestKind.Crossing => _crossing,
+            QueuedRequestKind.TaxiIn => _taxiIn,
+            _ => throw new InvalidOperationException($"no Ground rule serves {kind} entries"),
+        };
 
     public void Reset()
     {

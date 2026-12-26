@@ -65,6 +65,31 @@ public class ObserverRulesTests
     }
 
     [Fact]
+    public void StuckAircraft_FlagsATaxiingAircraftHeldForRelease()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 28R").Success);
+        AircraftState taxiing = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => ac.Phases?.CurrentPhase is TaxiingPhase, 30);
+        taxiing.Ground.HeldForRelease = true;
+        var rule = new StuckAircraftRule();
+        var memos = new Dictionary<string, AiAircraftMemo>(StringComparer.Ordinal);
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(Scope(engine, [taxiing], ground, now, memos));
+        rule.Evaluate(Scope(engine, [taxiing], ground, now + StuckAircraftRule.StuckAfterSeconds + 20, memos));
+        AiAnomalyEvent opened = Assert.Single(engine.Scenario.AiAnomalies.Drain());
+        Assert.Equal(AiAnomalyKind.StuckAircraft, opened.Kind);
+        Assert.Equal(AiTestFixture.Callsign, opened.SubjectKey);
+        Assert.Contains("Taxiing", opened.Detail);
+    }
+
+    [Fact]
     public void StuckAircraft_IgnoresACommandedHold_AndWaitsLongerForAYield()
     {
         if (_zoa is null)

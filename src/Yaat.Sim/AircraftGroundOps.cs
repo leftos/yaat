@@ -458,7 +458,10 @@ public class AircraftGroundOps
     /// <summary>
     /// The stand the aircraft's push started from, set when a tow is installed off a stand and kept through a further tow
     /// from the alley; null until then. Names the stand in the after-push call ("pushed back from gate F8"), and being set
-    /// tells a completed push apart from the aircraft still at its spawn stand.
+    /// tells a completed push apart from the aircraft still at its spawn stand. Cleared when the aircraft takes a stand
+    /// with no after-push call owed (<c>AtParkingPhase.OnStart</c>) and when it leaves a stand it waited on by taxi, the
+    /// after-push call owed there dropped (<c>TaxiingPhase.EndStandWait</c>); a tow that ends on a stand keeps it for the
+    /// call it owes.
     /// </summary>
     public string? PushedBackFrom { get; set; }
 

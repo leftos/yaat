@@ -71,6 +71,14 @@ BATC Line: Exit right at A, N696CL.
 Shorter: Right on A, N696CL.
 ```
 
+```
+(AI Ground, reasoned standby)
+BATC Line: N696CL, stand by, company 737 pushing off gate S5.
+Variation: N696CL, stand by, traffic pushing off gates S5 and S6.
+Variation: N696CL, stand by, Airbus taxiing into the alley behind you.
+Shorter: N696CL, stand by.
+```
+
 ## Direct / Navigation
 
 ```

@@ -13,8 +13,10 @@ CA1/K1 (shipped) and the first soak run worth trusting. It maps onto the README'
 ## Done when
 
 ```
-SoakRunner run --scenario oak_ground_easy.json --seed 42 --sim-hours 4 --positions GC,LC
+SoakRunner run --scenario 01H08FSWF5NCDXTQMQ3BWB0BND.json --seed 42 --sim-hours 4 --positions GC,LC
 ```
+
+The scenario is S1-OAK-2/3/4, in `docs/atctrainer-scenario-examples/`.
 
 completes a seeded 4-sim-hour KOAK session gate-to-gate with AI Ground and AI Local, exits with a
 findings report, and the same seed reproduces byte-for-byte — on the same machine and across both
@@ -116,7 +118,7 @@ under AI control.
 — one entry per pathology, and a fast path from the entry to the moment it happened.
 **Requirements:** SOAK-01 … SOAK-06. **Design:** [`08-detectors-and-findings.md`](./08-detectors-and-findings.md).
 
-1. A run that hits a tick exception records it as a Tier A finding and keeps going, rather than dying silently or taking the run down with it.
+1. A run that hits a tick exception records it as a Tier A finding and ends the episode, rather than dying silently or taking the run down with it.
 2. Stuck-aircraft detection stays quiet on correct hold-short, parked and pattern states, and fires on genuinely stalled ones.
 3. AI command rejections appear with their classified reason, and correct safety refusals do not show up as findings at all.
 4. One underlying pathology yields one finding — repeated symptoms attach to it as occurrences instead of arriving as forty peers.
@@ -131,7 +133,7 @@ is measured rather than asserted — including across the two platforms the prod
 1. The demo line completes a 4-sim-hour KOAK session gate-to-gate with AI Ground and AI Local, and exits with a findings report.
 2. Re-running that seed reproduces the run byte-for-byte on the same platform, and CI proves a seeded run reproduces byte-for-byte between Windows x64 and macOS/ARM64.
 3. A documented false-positive rate exists, measured on a known-good baseline scenario, before the detector thresholds are trusted.
-4. The known taxi-deadlock recording fires the detectors as a positive control, proving they catch a real pathology and not only synthetic ones.
+4. A real pathology fires the detectors as a positive control, proving they catch more than synthetic ones. `stuck-aircraft` has one ([08](./08-detectors-and-findings.md) "False-positive management"); `gridlock` has none on real data yet (YAAT-4198).
 5. Memory and disk stay bounded over a full-length multi-hour run, measured with `dotnet-counters`-class tooling rather than inferred from a short smoke run.
 
 ## Requirements
@@ -156,8 +158,8 @@ Radio requirements (`RADIO-01` … `RADIO-10`) live in [`11-radio-model.md`](./1
 - [ ] **SOAK-04** — AI command rejections are classified by reason and do not fire on correct safety refusals
 - [ ] **SOAK-05** — Findings are deduplicated by condition key so one pathology yields one finding
 - [ ] **SOAK-06** — A run emits `findings.jsonl`, a summary, per-finding snapshots, and timeline bookmarks that jump to the moment of the finding
-- [ ] **SOAK-07** — The false-positive rate is measured against a known-good baseline scenario before the harness is trusted
-- [ ] **SOAK-08** — The known taxi-deadlock recording fires as a positive control, proving the detectors catch a real pathology
+- [x] **SOAK-07** — The false-positive rate is measured against a known-good baseline scenario before the harness is trusted. Measured Ground only ([08](./08-detectors-and-findings.md) "False-positive management"); recalibration with AI Local (CA2) is pending
+- [ ] **SOAK-08** — A real pathology fires as a positive control, proving the detectors catch it. Met for `stuck-aircraft` (the baseline scenario with its arrival generators); open for `gridlock` (YAAT-4198). The S1-OAK deadlock recording is no control: `IssueS1OakDeadlockTests` asserts it is fixed
 - [ ] **SOAK-09** — Memory and disk stay bounded over a full-length multi-hour run
 
 ### Determinism and parity
@@ -329,8 +331,8 @@ scenario the harness exists to find.
 - [ ] **Radio:** every pre-existing `ActiveFrequency` call site is migrated — verified by grepping for zero remaining references, not by "the primary send path was updated."
 - [ ] **CA2:** a live-server parity test exists, not just soak-path coverage.
 - [ ] **CA2:** the precedence table is exhaustive against every resource type Ground and Local can both touch, not only the ones the initial test scenarios exercise.
-- [ ] **H1:** a documented false-positive rate from a no-pathology calibration run exists before thresholds are trusted — "it fires on the obviously-broken scenario" is not calibration.
-- [ ] **H1:** the known give-way deadlock recording is wired as a positive control before the suite is trusted on novel scenarios.
+- [ ] **H1:** a documented false-positive rate from a no-pathology calibration run exists before thresholds are trusted — "it fires on the obviously-broken scenario" is not calibration. (Documented for Ground only; CA2 recalibration pending.)
+- [ ] **H1:** a real pathology is wired as a positive control for each Progress detector before the suite is trusted on novel scenarios (`gridlock` still lacks one, YAAT-4198).
 - [ ] **H1:** memory and disk are verified bounded over a full representative-length run, not inferred from a short one.
 - [ ] **All:** a same-seed-replayed-twice determinism check is an automated Tier A assertion, not implied by "the architecture is deterministic."
 

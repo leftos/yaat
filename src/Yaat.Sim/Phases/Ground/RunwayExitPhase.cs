@@ -152,6 +152,10 @@ public sealed class RunwayExitPhase : Phase
     // reciprocal heading once the route to it is built, and stays put if the build fails.
     private bool _backtrackPending;
 
+    // Latched when a backtrack's route is built and the rollout datum flips (see BacktrackCommitted); snapshotted as
+    // RunwayExitPhaseDto.BacktrackStarted.
+    private bool _backtrackStarted;
+
     // The last exit's turn-entry point (ft along from the landing threshold) the no-exit stop plans against, walked on the stop's
     // first tick (NoExitStopPlan.LastExitTurnEntryAlongFt). Derived from the layout and the runway, so it stays out of the snapshot.
     private double? _noExitLastTurnEntryAlongFt;
@@ -225,6 +229,13 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>The taxiway of the exit this aircraft is committed to, or null while it is still searching.</summary>
     public string? ExitTaxiway => _exitTaxiway;
+
+    /// <summary>
+    /// True once a stopped forced rollout has committed to an exit behind it (<see cref="TryCommitExitBehind"/>), through the
+    /// backtrack to it: pending until the route is built, latched once the rollout datum has flipped. Both halves survive a
+    /// snapshot round trip.
+    /// </summary>
+    public bool BacktrackCommitted => _backtrackPending || _backtrackStarted;
 
     /// <summary>
     /// True while the aircraft is rolling along the runway centerline searching for an exit. False once it has committed to an
@@ -2148,6 +2159,7 @@ public sealed class RunwayExitPhase : Phase
         {
             _runwayHeading = _runwayHeading.ToReciprocal();
             _backtrackPending = false;
+            _backtrackStarted = true;
         }
 
         // TickRolling holds the runway heading through the persistent ControlTargets
@@ -3127,6 +3139,7 @@ public sealed class RunwayExitPhase : Phase
             TurnStarted = _turnStarted,
             TurnOffDecelRate = _turnOffDecelRate,
             BacktrackPending = _backtrackPending,
+            BacktrackStarted = _backtrackStarted ? true : null,
             VoidedLahsoCrossingRunwayId = _voidedLahsoCrossingRunwayId,
             Vacated = _vacated,
             PullUpReachKts = _pullUpReachKts,
@@ -3181,6 +3194,7 @@ public sealed class RunwayExitPhase : Phase
             _turnStarted = dto.TurnStarted,
             _turnOffDecelRate = dto.TurnOffDecelRate,
             _backtrackPending = dto.BacktrackPending,
+            _backtrackStarted = dto.BacktrackStarted ?? false,
             _voidedLahsoCrossingRunwayId = dto.VoidedLahsoCrossingRunwayId,
             _vacated = dto.Vacated,
             _pullUpReachKts = dto.PullUpReachKts,

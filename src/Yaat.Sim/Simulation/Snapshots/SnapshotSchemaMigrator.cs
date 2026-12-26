@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 66;
+    public const int CurrentSchemaVersion = 67;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -667,6 +667,10 @@ public static class SnapshotSchemaMigrator
         // V65→V66: consolidation's verbs moved from CON / CON+ to CONS / CONS+, and CON became an alias of Contact. No snapshot
         //   data transformation: recorded text written before 66 is rewritten on load (ConsolidationVerbCanonicalRewriter, gated
         //   in RecordingArchive.ReadActions, RecordingSchemaUpgrader and the server's recording and checkpoint loads).
+
+        // V66→V67: RunwayExitPhaseDto.BacktrackStarted added, whether a forced rollout's backtrack route is built and its
+        //   rollout datum flipped to the reciprocal. An additive nullable field: a pre-67 snapshot restores it false.
+        //   No data transformation.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

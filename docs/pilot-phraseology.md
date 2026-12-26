@@ -373,6 +373,8 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   It and `BuildReadyToTaxi`'s "at gate F8" name a stand the same way (`StandNoun`): no noun for a name that reads as a word ("at kilo ramp", "taxi to signature"), "gate" for a gate name (`ArrivalParkingPicker.IsGateName`: F8, A13R, 29), "parking" otherwise, the terminal keeping the name as written and the TTS spelling it with `SpellDestinationName` — "gate foxtrot eight".
 
+  AI Ground's pushback standby takes the same noun (`PushOffStandRule.PushersSaid`): "pushing off gate S5", with one plural noun for two stands of a kind ("gates S5 and S6", "parking RON9 and RON10") and each stand's own noun otherwise.
+
   A ramp spot in `BuildReadyToTaxi` takes "spot" instead, its leading "SPOT" dropped.
 
   The group also holds `BuildUnableToExit` ("unable W3.": an instructed exit the crew cannot make), `BuildUnableNoExitAhead` ("unable, no W3 ahead.": no connection of it ahead), the `BuildUnableRunwayExit` family (an exit onto another runway the crew cannot take), `BuildUnableToExitRequestBackTaxi` (stopped on the runway with no exit ahead), `BuildUnableNoRoomToTurnAround` ("unable, no room to turn around on B, request a route ahead.": a type whose gear does not fit refusing a TAXI that would turn it about), `BuildUnableNoRoomToTurnAroundAtRunway` ("unable, no room to turn around on B, holding short of runway 28R.": a turn about that would carry a part past a runway hold line), `BuildGoingAround`, `BuildApproachingMinimumsNoLandingClearance`.

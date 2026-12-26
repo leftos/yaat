@@ -115,14 +115,11 @@ two hosts uniform and keeps async dispatch off the hot path.
   synthetic connection id `"AI:{positionId}"` and initials `"AI"`. `connectionId` is just a string
   key (`RoomEngine.SendCommandAsync`, RoomEngine.cs:826) — the AI's commands get production routing,
   `Record(new RecordedCommand(...))`, terminal echo, and broadcast identically to a human's.
-- **Brains never run during replay or playback.** Guards: headless entry point is a separate
-  `SimulationEngine.TickControllerAi()` never called by replay paths; live entry point checks
-  `IsPlaybackMode` and `room.IsBroadcastSuppressed` (temp replay engines). Replays re-drive the
-  recorded `AS`-prefixed commands from the ActionLog with the AI off.
+- **Brains never run during replay or playback.** Guard: `SimulationEngine.TickControllerAi()` checks
+  `RunProfile.RunsControllerAi`, false for a replay run. Replays re-drive the
+  recorded AI commands (their connection id names the position) from the ActionLog with the AI off.
 - The soak runner dispatches requests **between ticks** (awaiting `SendCommandAsync` before
-  `AdvanceOneSecond`), like a human typing between updates. The live host's `ProcessControllerAi`
-  collects requests during its tick slot and dispatches after the tick body completes, capturing
-  results into the outcome queue — the tick thread never blocks on dispatch.
+  `AdvanceOneSecond`), like a human typing between updates.
 - Whatever pilot-request bookkeeping normal dispatch performs must fire for AI commands too; the
   HFR auto-CTO precedent calls `PilotRequestTracker.ApplyControllerResponse` explicitly
   (SimulationEngine.cs:4146) — CA0 verifies which paths need it.
@@ -152,16 +149,9 @@ order**: fixed role order Ground → Local → Approach → Center (upstream pos
 tick, so e.g. a crossing approval granted by Local this tick is visible to Ground next tick —
 one-tick coordination latency is deliberate and realistic), ordinal by `PositionId` within a role.
 
-- **Headless:** `SimulationEngine.TickControllerAi()` — public, called by the host after
-  `TickPostPhysics()`; internally guarded by `scenario.ControllerAi is not null &&
-  RunProfile.RunsControllerAi` (false only for a replay run). It is *not* called from inside
-  `TickPostPhysics` (which live never runs but replay engines do) — keeping it a separate entry point
-  makes "brain never runs in replay" structural.
-- **Live:** `TickProcessor.ProcessControllerAi(room)` — new `Run("Post.ControllerAi", …)` entry
-  placed **after `Post.PilotProactive`** (same-tick pilot check-ins visible) **and before the
-  warnings/pilot-speech drains** (AI-triggered readbacks drain the same tick). Skips entirely when
-  `room.IsBroadcastSuppressed`. Registers in the `TickTimings` bucket system from day one — AI work
-  must stay well inside the shared 800 ms per-wall-tick budget across all rooms.
+- **Both hosts:** `SimulationEngine.TickControllerAi()` is the last spine step (`StepId.ControllerAi` in `SpineOrder`), so a host that runs the spine needs no separate call. It does nothing without `scenario.ControllerAi`, an attached `SimulationEngine.ControllerAi` service and `RunProfile.RunsControllerAi` (false only for a replay run).
+- **Headless:** the soak runner attaches the service ([07](07-soak-runner.md)).
+- **Live:** the server attaches no service to a room; the attach design is [09](09-live-attach.md).
 
 Per-tick work is one snapshot scan per brain with pacing early-outs, O(aircraft). Per-sim-second
 cadence (never sub-tick).
@@ -225,10 +215,8 @@ cadence (never sub-tick).
 - `AiTickContext` ships without a `Coordination` member; the coordination bus arrives with CA2. `AiRng` is owned by
   `AiControllerService` (seeded from `ControllerAiConfig.Seed`, re-seeded on `Reset()`), not by the scenario, and is
   not snapshotted.
-- `SimulationEngine.TickControllerAi()` is a separate public entry the host calls after its sim-second
-  (`RoomEngine.AdvanceLiveSecond` does; pure-engine tests call `TickOneSecond(); TickControllerAi();`). It guards on
-  `Scenario.ControllerAi`, playback mode and the replay flag, so an AI-driven recording replays its recorded AI
-  commands instead of re-running the brains.
+- `SimulationEngine.TickControllerAi()` is public and is the last spine step. It guards on `Scenario.ControllerAi`, the run
+  profile and an attached service, so an AI-driven recording replays its recorded AI commands instead of re-running the brains.
 - `AiCommandRequest` carries no `AS` prefix. The AI connection id (`AiConnectionId.Format(positionId)`) names the
   acting position, and the one identity resolver (`TrackResolver.ResolveIdentity`, used by live, replay and
   reconstruction alike) resolves it from the ARTCC config, so no student facility is needed.

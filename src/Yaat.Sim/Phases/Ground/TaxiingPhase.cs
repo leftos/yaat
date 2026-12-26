@@ -147,7 +147,11 @@ public sealed class TaxiingPhase : Phase
     /// <summary>Makes the wait one for <paramref name="blocker"/>, once the aircraft it was for is out of the turn.</summary>
     internal void WaitOnStandFor(string blocker) => StandWaitFor = blocker;
 
-    /// <summary>Ends the wait for good: the aircraft leaves its stand and taxis as any other, with no push to call after.</summary>
+    /// <summary>
+    /// Ends the wait for good: the aircraft leaves its stand and taxis as any other, with no push to call after. The stand it
+    /// leaves clears <see cref="AircraftGroundOps.PushedBackFrom"/> too: once the owed after-push call is dropped, no call is
+    /// left to name the stand it came from.
+    /// </summary>
     internal void EndStandWait(AircraftState aircraft)
     {
         Log.TaxiWaitOnTheStandOver(aircraft.Callsign, aircraft.Ground.ParkingSpot);
@@ -156,6 +160,7 @@ public sealed class TaxiingPhase : Phase
         StandWaitFor = null;
         aircraft.Ground.ParkingSpot = null;
         DropOwedAfterPushCall(aircraft);
+        aircraft.Ground.PushedBackFrom = null;
     }
 
     /// <summary>
