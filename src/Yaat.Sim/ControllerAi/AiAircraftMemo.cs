@@ -1,6 +1,6 @@
 namespace Yaat.Sim.ControllerAi;
 
-/// <summary>What the Ground brain last did for an aircraft, and what it is waiting on.</summary>
+/// <summary>What a tower-cab brain (Ground or Local) last did for an aircraft, and what it is waiting on.</summary>
 public enum GroundIntent
 {
     None,
@@ -10,6 +10,15 @@ public enum GroundIntent
     CrossingIssued,
     HandedToLocal,
     TaxiInIssued,
+    HandedToDeparture,
+}
+
+/// <summary>Whether the Local brain watches an aircraft as a departure it must transfer to departure control.</summary>
+public enum LocalDepartureWatch
+{
+    None,
+    Watching,
+    Expired,
 }
 
 /// <summary>
@@ -35,6 +44,9 @@ public sealed class AiAircraftMemo
     public bool YieldedDuringStall { get; set; }
 
     public GroundIntent Intent { get; set; }
+
+    /// <summary>The Local brain's departure watch on the aircraft (<see cref="Rules.HandToDepartureRule"/>).</summary>
+    public LocalDepartureWatch DepartureWatch { get; set; }
 
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
     public AiCommandRequest? InFlight { get; private set; }
