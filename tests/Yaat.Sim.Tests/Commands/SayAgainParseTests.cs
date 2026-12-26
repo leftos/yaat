@@ -86,6 +86,29 @@ public sealed class SayAgainParseTests
         Assert.Equal(CanonicalCommandType.SayAgain, CommandRegistry.AliasToCanonicType["AGAIN"]);
     }
 
+    [Theory]
+    [InlineData("BLOCKED")]
+    [InlineData("blocked")]
+    public void Parse_Blocked_IsTheUnaddressedSayAgain(string text)
+    {
+        SayAgainUnaddressedCommand command = Assert.IsType<SayAgainUnaddressedCommand>(CommandParser.Parse(text).Value);
+
+        Assert.False(command.CallsignOnly);
+        Assert.Equal(CanonicalCommandType.SayAgainUnaddressed, CommandRegistry.AliasToCanonicType["BLOCKED"]);
+    }
+
+    [Fact]
+    public void Parse_StbyU_IsTheUnaddressedStandBy_AndTakesNoArgument()
+    {
+        SayStandByUnaddressedCommand command = Assert.IsType<SayStandByUnaddressedCommand>(CommandParser.Parse("stbyu").Value);
+
+        Assert.Equal(CanonicalCommandType.SayStandByUnaddressed, CommandDescriber.ToCanonicalType(command));
+        Assert.Equal("STBYU", CommandDescriber.DescribeCommand(command));
+        Assert.Equal("Aircraft calling, stand by", CommandDescriber.DescribeNatural(command));
+        Assert.Equal(command, CommandParser.Parse(CommandDescriber.DescribeCommand(command)).Value);
+        Assert.False(CommandParser.Parse("STBYU X").IsSuccess);
+    }
+
     [Fact]
     public void Registry_Again_HasNoAliasCollision()
     {

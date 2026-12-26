@@ -436,7 +436,8 @@ public sealed partial class SimulationEngine
     )
     {
         double elapsedSeconds = flags.ElapsedSeconds;
-        if (!PilotRepeat.IsSayAgainOnly(compound))
+        bool sayAgainOnly = PilotRepeat.IsSayAgainOnly(compound);
+        if (!sayAgainOnly)
         {
             // The student's or a controller AI's accepted descent, once the aircraft has made its initial contact, starts the
             // wait before the pilot asks for lower again; scripted presets never come through here.
@@ -457,6 +458,7 @@ public sealed partial class SimulationEngine
             World.AcknowledgeControllerResponse(aircraft.Callsign);
             // A pilot whose call was blocked waits for the controller before calling again; this answer ends the wait.
             World.CancelPilotRecalls(aircraft, requestBefore.AnsweredLine());
+            KeepGarbledLineOnce(aircraft, compound, flags.FrequencyKey);
         }
 
         // One controller transmission per successful dispatch, however many commands it chained, recorded
@@ -467,7 +469,93 @@ public sealed partial class SimulationEngine
             elapsedSeconds,
             ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty, Scenario?.SimTimeUtc)
         );
+        if (sayAgainOnly)
+        {
+            // After the transmission is recorded, which ends only an unanswered garble's hold: a say again to a blocked
+            // pilot calls it again 1-4 s on, and the others wait for every re-call.
+            AnswerBlockedCalls(flags.FrequencyKey, aircraft.Callsign, BlockedCallAnswer.SayAgain, elapsedSeconds);
+        }
+
         QueueAppliedReadback(aircraft, compound, result, flags, bravo);
+    }
+
+    /// <summary>
+    /// The controller's answer to the blocked calls on the frequency of <paramref name="frequencyKey"/>:
+    /// <paramref name="callsign"/>'s re-call alone, or every waiting re-call when it is null, moves to the answer's seeded
+    /// second (<see cref="FrequencyState.AnswerRecalls"/>). Each answered pilot's pending say again is dropped, since its
+    /// re-call already says the garbled line once more.
+    /// </summary>
+    /// <param name="frequencyKey">The frequency the controller answered on.</param>
+    /// <param name="callsign">The blocked pilot answered, or null for every blocked pilot.</param>
+    /// <param name="answer">The controller's answer.</param>
+    /// <param name="elapsedSeconds">The second the controller's answer ended.</param>
+    /// <returns>The callsigns answered, in queue order; empty with no scenario or nothing blocked.</returns>
+    internal IReadOnlyList<string> AnswerBlockedCalls(string frequencyKey, string? callsign, BlockedCallAnswer answer, double elapsedSeconds)
+    {
+        if (Scenario is not { } scenario)
+        {
+            return [];
+        }
+
+        IReadOnlyList<string> answered = World.Frequency(frequencyKey).AnswerRecalls(callsign, answer, elapsedSeconds, scenario.RngSeed);
+        foreach (string blocked in answered)
+        {
+            if (World.FindAircraft(blocked) is { } pilot)
+            {
+                pilot.PendingRepeat = false;
+                pilot.PendingRepeatCallsignOnly = false;
+            }
+        }
+
+        return answered;
+    }
+
+    /// <summary>
+    /// A say again inside a compound to a pilot whose blocked call is still queued after the compound's answer: its
+    /// re-call already says the garbled line once more, so the pending say again is dropped rather than repeat it twice.
+    /// The re-call keeps its second; only a compound of nothing but say agains moves it.
+    /// </summary>
+    private void KeepGarbledLineOnce(AircraftState aircraft, CompoundCommand compound, string frequencyKey)
+    {
+        if (
+            compound.Blocks.SelectMany(block => block.Commands).Any(command => command is SayAgainCommand)
+            && World.Frequency(frequencyKey).RecallCallsigns.Contains(aircraft.Callsign, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            aircraft.PendingRepeat = false;
+            aircraft.PendingRepeatCallsignOnly = false;
+        }
+    }
+
+    /// <summary>
+    /// The unaddressed stand by to <paramref name="target"/> with nothing blocked: its open request, unless an initial
+    /// contact, goes on standby; its frequency's response gate is released, the controller having answered; the controller's
+    /// words count on the frequency; and the pilot's own calls there wait 20-30 s (<see cref="FrequencyState.StandByCaller"/>).
+    /// Communications are not established (AIM 3-2-4), so <see cref="AircraftState.HasControllerAcknowledgedInitialContact"/>
+    /// and the contact roster are left alone.
+    /// </summary>
+    /// <param name="target">The pilot an unaddressed say again would pick.</param>
+    /// <param name="scenario">The running scenario, whose clock and seed the hold is drawn on.</param>
+    internal CommandResult StandByUnaddressedCaller(AircraftState target, SimScenarioState scenario)
+    {
+        double now = scenario.ElapsedSeconds;
+        if (target.PendingPilotRequest is { IsOpen: true, Kind: not PilotPendingRequestKind.InitialContact })
+        {
+            PilotRequestTracker.ApplyControllerResponse(
+                target,
+                new CompoundCommand([new ParsedBlock(null, [new AcknowledgePilotContactCommand()])]),
+                now
+            );
+        }
+
+        World.AcknowledgeControllerResponse(target.Callsign);
+        World.RecordControllerTransmission(
+            SimulationWorld.FrequencyKeyFor(target.TunedPosition),
+            now,
+            FrequencyState.EstimateAirtimeSeconds("aircraft calling, stand by")
+        );
+        World.FrequencyFor(target).StandByCaller(target.Callsign, now, scenario.RngSeed);
+        return CommandDispatcher.Ok($"Stand by → {target.Callsign}");
     }
 
     /// <summary>

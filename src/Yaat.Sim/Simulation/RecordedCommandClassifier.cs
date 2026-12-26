@@ -123,6 +123,12 @@ public enum RecordedCommandKind
     /// applied (<see cref="Pilot.PilotRepeat.PickUnaddressedTarget"/>) from snapshotted state, so a replay chooses the same one.
     /// </summary>
     SayAgainUnaddressed,
+
+    /// <summary>
+    /// STBYU — the unaddressed stand by, sent with no callsign; the blocked pilots it holds, or the pilot it goes to, are
+    /// chosen when it is applied from snapshotted state, so a replay chooses the same ones.
+    /// </summary>
+    SayStandByUnaddressed,
 }
 
 /// <summary>A <see cref="ParsedCommand"/> subtype no arm of the classifier has claimed. Decide its kind and scope; there is no default.</summary>
@@ -229,6 +235,7 @@ public static class RecordedCommandClassifier
             RecordedCommandKind.Transport => ActionScope.Global,
             RecordedCommandKind.MalformedGlobal => ActionScope.Global,
             RecordedCommandKind.SayAgainUnaddressed => ActionScope.Global,
+            RecordedCommandKind.SayStandByUnaddressed => ActionScope.Global,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every RecordedCommandKind needs an ActionScope"),
         };
 
@@ -274,6 +281,7 @@ public static class RecordedCommandClassifier
             BookmarkCommand => RecordedCommandKind.Bookmark,
             PauseCommand or UnpauseCommand or SimRateCommand => RecordedCommandKind.Transport,
             SayAgainUnaddressedCommand => RecordedCommandKind.SayAgainUnaddressed,
+            SayStandByUnaddressedCommand => RecordedCommandKind.SayStandByUnaddressed,
             _ when IsAviationCommand(parsed) => RecordedCommandKind.Compound,
             _ => throw new UnroutedCommandException(parsed.GetType()),
         };

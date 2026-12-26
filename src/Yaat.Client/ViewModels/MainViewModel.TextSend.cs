@@ -199,7 +199,7 @@ public partial class MainViewModel
     /// </summary>
     private async Task<bool> TryRunGlobalCommandAsync(TypedLine line)
     {
-        line.GlobalParsed = AsUnaddressedSayAgain(CommandSchemeParser.Parse(line.Text, line.Scheme), SelectedAircraft is not null);
+        line.GlobalParsed = AsUnaddressedAnswer(line.Text, CommandSchemeParser.Parse(line.Text, line.Scheme), SelectedAircraft is not null);
         if ((line.GlobalParsed is not { } globalParsed) || !IsGlobalCommand(globalParsed.Type))
         {
             return false;

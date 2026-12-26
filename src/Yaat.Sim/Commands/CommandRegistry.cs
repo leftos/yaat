@@ -1625,13 +1625,28 @@ public static class CommandRegistry
                 "Track Operations",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 false,
-                ["AGAINU"],
+                ["AGAINU", "BLOCKED"],
                 [
                     O(null, [], "Aircraft calling, say again: the pilot who called last repeats its transmission (solo training)"),
                     O(
                         "Callsign",
                         [L("CS")],
                         "Aircraft calling, say again your call sign: the pilot who called last says its call sign only (solo training)"
+                    ),
+                ]
+            ),
+            Cmd(
+                SayStandByUnaddressed,
+                "Stand By (Unaddressed)",
+                "Track Operations",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["STBYU"],
+                [
+                    O(
+                        null,
+                        [],
+                        "Aircraft calling, stand by: blocked pilots wait 20-30 s to call again, else the pilot who called last waits (solo training)"
                     ),
                 ]
             ),

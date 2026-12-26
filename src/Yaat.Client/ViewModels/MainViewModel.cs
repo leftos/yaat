@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -3038,16 +3039,29 @@ public partial class MainViewModel : ObservableObject
             CanonicalCommandType.GhostTrack => (p, sink) => SendGlobalVerbAsync("GHOST", p.Argument, sink),
             CanonicalCommandType.AsdexEnableAllAlerts => (p, sink) => SendGlobalVerbAsync("ASDXALERTS", p.Argument, sink),
             CanonicalCommandType.SayAgainUnaddressed => (p, sink) => SendGlobalVerbAsync("AGAINU", p.Argument, sink),
+            CanonicalCommandType.SayStandByUnaddressed => (p, sink) => SendGlobalVerbAsync("STBYU", p.Argument, sink),
             _ => null,
         };
 
     /// <summary>
-    /// The typed say again sent unaddressed (<c>AGAINU</c>): <c>AGAIN CS</c> always, since it asks who called, and a bare
-    /// <c>AGAIN</c> when no aircraft is selected. A bare <c>AGAIN</c> with an aircraft selected, and anything else, is
-    /// returned unchanged. The server picks the pilot; the client never does.
+    /// The typed answer sent unaddressed: the say again (<c>AGAINU</c>) for <c>AGAIN CS</c> always, since it asks who
+    /// called, for a bare <c>AGAIN</c> when no aircraft is selected, and for the whole-line "BLOCKED, SAY AGAIN" and
+    /// "AIRCRAFT CALLING (facility), YOU WERE BLOCKED, SAY AGAIN" whatever is selected; the stand by (<c>STBYU</c>) for a
+    /// bare <c>STBY</c> when no aircraft is selected. Anything else, a bare <c>AGAIN</c> or <c>STBY</c> with an aircraft
+    /// selected among them, is returned unchanged. The server picks the pilot; the client never does.
     /// </summary>
-    private static ParsedInput? AsUnaddressedSayAgain(ParsedInput? parsed, bool aircraftSelected)
+    private static ParsedInput? AsUnaddressedAnswer(string text, ParsedInput? parsed, bool aircraftSelected)
     {
+        if (BlockedSayAgainLine().IsMatch(text))
+        {
+            return new ParsedInput(CanonicalCommandType.SayAgainUnaddressed, null);
+        }
+
+        if (!aircraftSelected && BareStandByLine().IsMatch(text))
+        {
+            return new ParsedInput(CanonicalCommandType.SayStandByUnaddressed, null);
+        }
+
         if (parsed is not { Type: CanonicalCommandType.SayAgain })
         {
             return parsed;
@@ -3061,6 +3075,17 @@ public partial class MainViewModel : ObservableObject
             _ => parsed,
         };
     }
+
+    /// <summary>The typed "BLOCKED, SAY AGAIN", alone or after "AIRCRAFT/STATION CALLING (facility), YOU WERE", commas optional.</summary>
+    [GeneratedRegex(
+        @"^\s*(?:(?:AIRCRAFT|STATION)\s+CALLING\b.*?,?\s*YOU\s+WERE\s+)?BLOCKED\s*,?\s*SAY\s+AGAIN\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex BlockedSayAgainLine();
+
+    /// <summary>A bare typed <c>STBY</c> or <c>STANDBY</c>, with no callsign or argument.</summary>
+    [GeneratedRegex(@"^\s*(?:STBY|STANDBY)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BareStandByLine();
 
     /// <summary>Sends <c>{verb} [argument]</c> with an empty callsign and shows the server's answer.</summary>
     private async Task SendGlobalVerbAsync(string verb, string? argument, ICommandTextSink sink)

@@ -35,6 +35,8 @@ public static class SpokenFormDraws
     private const string CheckInButtInBody = "check-in-butt-in";
     private const string CollisionBody = "collision";
     private const string RecallBody = "recall";
+    private const string RecallReleaseBody = "recall-release";
+    private const string StandByHoldBody = "stand-by-hold";
 
     /// <summary>The chance that one pair of waiting pilots keys together when the frequency goes quiet.</summary>
     public const double CollisionChancePerPair = 0.05;
@@ -48,11 +50,29 @@ public static class SpokenFormDraws
     /// <summary>The longest wait, after a garbled call's airtime, before its pilot calls again.</summary>
     public const double RecallMaxSeconds = 8.0;
 
+    /// <summary>The shortest wait, after the controller's say again to a blocked pilot, before its pilot calls again.</summary>
+    public const double RecallReleaseMinSeconds = 1.0;
+
+    /// <summary>The longest wait, after the controller's say again to a blocked pilot, before its pilot calls again.</summary>
+    public const double RecallReleaseMaxSeconds = 4.0;
+
+    /// <summary>The shortest wait, after the controller's unaddressed stand by, before a held pilot calls again.</summary>
+    public const double StandByHoldMinSeconds = 20.0;
+
+    /// <summary>The longest wait, after the controller's unaddressed stand by, before a held pilot calls again.</summary>
+    public const double StandByHoldMaxSeconds = 30.0;
+
     /// <summary>The draw resolution: one part in this many of the collision chance.</summary>
     private const int CollisionDrawScale = 1_000_000;
 
     /// <summary>Tenths of a second between <see cref="RecallMinSeconds"/> and <see cref="RecallMaxSeconds"/>, both ends included.</summary>
     private const int RecallTenthsSpan = 51;
+
+    /// <summary>Tenths of a second from <see cref="RecallReleaseMinSeconds"/> to <see cref="RecallReleaseMaxSeconds"/>, both included.</summary>
+    private const int RecallReleaseTenthsSpan = 31;
+
+    /// <summary>Tenths of a second from <see cref="StandByHoldMinSeconds"/> to <see cref="StandByHoldMaxSeconds"/>, both included.</summary>
+    private const int StandByHoldTenthsSpan = 101;
 
     /// <summary>
     /// Whether a pilot may abbreviate its callsign in a readback (AIM 4-2-4.a.1-a.3, 7110.65 2-4-9): the callsign is an FAA
@@ -155,4 +175,24 @@ public static class SpokenFormDraws
     /// </summary>
     public static double DrawRecallDelaySeconds(string callsign, int garbleSecond, int rngSeed) =>
         RecallMinSeconds + (VariantPick.Index(callsign, RecallBody, garbleSecond, rngSeed, RecallTenthsSpan) / 10.0);
+
+    /// <summary>
+    /// How long after the controller's say again a blocked pilot waits before calling again: seeded per pilot and answer
+    /// second, uniform in tenths from <see cref="RecallReleaseMinSeconds"/> to <see cref="RecallReleaseMaxSeconds"/>.
+    /// </summary>
+    /// <param name="callsign">The blocked pilot's callsign.</param>
+    /// <param name="answerSecond">The whole second the controller's say again was sent.</param>
+    /// <param name="rngSeed">The scenario seed.</param>
+    public static double DrawRecallReleaseSeconds(string callsign, int answerSecond, int rngSeed) =>
+        RecallReleaseMinSeconds + (VariantPick.Index(callsign, RecallReleaseBody, answerSecond, rngSeed, RecallReleaseTenthsSpan) / 10.0);
+
+    /// <summary>
+    /// How long after the controller's unaddressed stand by a held pilot waits before calling again: seeded per pilot and
+    /// answer second, uniform in tenths from <see cref="StandByHoldMinSeconds"/> to <see cref="StandByHoldMaxSeconds"/>.
+    /// </summary>
+    /// <param name="callsign">The held pilot's callsign.</param>
+    /// <param name="answerSecond">The whole second the controller's stand by was sent.</param>
+    /// <param name="rngSeed">The scenario seed.</param>
+    public static double DrawStandByHoldSeconds(string callsign, int answerSecond, int rngSeed) =>
+        StandByHoldMinSeconds + (VariantPick.Index(callsign, StandByHoldBody, answerSecond, rngSeed, StandByHoldTenthsSpan) / 10.0);
 }

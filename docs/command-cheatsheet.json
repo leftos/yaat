@@ -261,7 +261,7 @@
         { "verb": "MON", "aliases": ["monitor"], "description": "Monitor a position, no check-in (ground only) [callsign|freq|tcp]" },
         { "verb": "FCA", "aliases": [], "description": "Frequency change approved" },
         { "verb": "RMOB", "aliases": [], "description": "Remain outside Bravo airspace (solo) [minutes to expect clearance, 1-60]; `CLBRV` clears it" },
-        { "verb": "AGAIN", "aliases": [], "description": "Say again (solo): repeat the last transmission; `AGAIN CS` the callsign only. No aircraft: the pilot awaiting a response, else the last to call" },
+        { "verb": "AGAIN", "aliases": [], "description": "Say again (solo): repeat the last transmission; `AGAIN CS` the callsign only. No aircraft: the pilot awaiting a response, else the last to call. `BLOCKED`: all blocked pilots call again. `STBY` with no aircraft: stand by" },
         { "verb": "ACCEPTALL", "aliases": [], "description": "Accept all handoffs", "global": true },
         { "verb": "HOALL", "aliases": [], "description": "Handoff all to position", "global": true },
         { "verb": "GHOST", "aliases": [], "description": "Ghost track (cs rwy | cs apt rwy | cs lat lon)", "global": true },

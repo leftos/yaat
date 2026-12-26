@@ -559,6 +559,17 @@ public static class PhraseologyRules
                 SttOnly: true
             ),
             new(["remain", "outside", "the?", "class?", "b", "airspace?"], "RMOB", RemainOutsideBravo, SttOnly: true),
+            // AIM 3-2: "Aircraft calling Dulles approach control, standby" answers a caller without its
+            // callsign, so it never establishes communications (AIM 3-2-4 note 3): the unaddressed STBYU,
+            // ahead of the addressed "standby" below. "{facility...}" scans up to the required "standby"/"stand".
+            new(["aircraft", "calling", "standby"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["aircraft", "calling", "stand", "by"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["station", "calling", "standby"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["station", "calling", "stand", "by"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["aircraft", "calling", "{facility...}", "standby"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["aircraft", "calling", "{facility...}", "stand", "by"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["station", "calling", "{facility...}", "standby"], "STBYU", SayStandByUnaddressed, SttOnly: true),
+            new(["station", "calling", "{facility...}", "stand", "by"], "STBYU", SayStandByUnaddressed, SttOnly: true),
             // AIM 3-2-4 / 3-2-5 and 7110.65 7-8-4: "(aircraft callsign) standby"
             // establishes two-way radio communications for Class C/D entry.
             new(["standby"], "STBY", AcknowledgePilotContact),
@@ -1239,7 +1250,7 @@ public static class PhraseologyRules
             // with an optional facility name, address the last caller even when another aircraft is
             // selected. A spoken callsign keeps the line addressed because the client puts it in
             // front of the command (MainViewModel.HandleSpeechServiceCommandReady), so
-            // AsUnaddressedSayAgain never sees a bare AGAIN. All SttOnly: the pilot answers with
+            // AsUnaddressedAnswer never sees a bare AGAIN. All SttOnly: the pilot answers with
             // PilotRepeat, and no readback speaks this controller-side wording.
             new(["say", "again"], "AGAIN", SayAgain, SttOnly: true),
             new(["say", "again", "your?", "callsign"], "AGAIN CS", SayAgain, SttOnly: true),
@@ -1249,6 +1260,10 @@ public static class PhraseologyRules
             new(["say", "again", "all", "after", "{rest...}"], "AGAIN", SayAgain, SttOnly: true),
             new(["say", "again", "all", "before", "{rest...}"], "AGAIN", SayAgain, SttOnly: true),
             new(["aircraft", "calling", "say", "again"], "AGAINU", SayAgainUnaddressed, SttOnly: true),
+            // "Blocked, say again" answers a garbled call: every blocked pilot calls again. A rule matches anywhere in the
+            // transcript, so "blocked" alone is no rule ("runway two eight left is blocked"); "say again" must follow it.
+            // "Aircraft calling (facility), you were blocked, say again" is already the "{facility...}" form below.
+            new(["blocked", "say", "again"], "AGAINU", SayAgainUnaddressed, SttOnly: true),
             new(["station", "calling", "say", "again"], "AGAINU", SayAgainUnaddressed, SttOnly: true),
             new(["aircraft", "calling", "say", "again", "your?", "callsign"], "AGAINU CS", SayAgainUnaddressed, SttOnly: true),
             new(["aircraft", "calling", "say", "again", "your?", "call", "sign"], "AGAINU CS", SayAgainUnaddressed, SttOnly: true),

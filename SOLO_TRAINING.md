@@ -285,6 +285,8 @@ Most commands work the same in Solo Training and RPO mode, but a few matter more
 | Hold VFR outside Class B | `RMOB [minutes]` | No forced shortcut |
 | Acknowledge without a maneuver | `STBY` / `ROGER` | No forced shortcut |
 | Ask a pilot to repeat | `AGAIN` (whole transmission) or `AGAIN CS` (call sign only); with no aircraft selected it goes to the pilot whose call awaits you, else the last to call | No forced shortcut |
+| Answer a blocked call | `BLOCKED` (all blocked pilots call again), or `AGAIN` to one of them | No forced shortcut |
+| Stand by a caller without its call sign | `STBY` with no aircraft selected; it does not establish communications | No forced shortcut |
 | Use visual follow | structured `RTIS` first, then `FOLLOW` or `CVA ... FOLLOW` | forced traffic-in-sight shortcuts |
 
 A refused RPO-only command, such as `CLANDF`, shows only its terminal error line; the pilot does not answer "unable".

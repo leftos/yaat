@@ -884,7 +884,7 @@ How much a pilot says on the frequency regardless of load: terse (25%), normal (
 The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
 
 **Re-call**:
-The same words a pilot says again, unprompted, a few seconds after its call was garbled (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
+The same words a pilot says again a few seconds after its call was garbled, unprompted or when the controller's answer times it (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
 
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.
@@ -902,7 +902,10 @@ It returns to the student when the student accepts a handoff from another positi
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 
 **Unaddressed say again**:
-The controller's say again sent with no callsign (`AGAINU` / `AGAINU CS`, a Global verb the client sends for a typed `AGAIN CS` and for a bare `AGAIN` with nothing selected): the pilot still on the frequency whose call awaits a controller response repeats, else the one that transmitted last (`PilotRepeat.PickUnaddressedTarget`, docs/solo-training-pilot-speech.md).
+The controller's say again sent with no callsign (`AGAINU` / `AGAINU CS`, a Global verb the client sends for a typed `AGAIN CS`, for a bare `AGAIN` with nothing selected and for "BLOCKED, SAY AGAIN"): with calls blocked, every blocked pilot calls again; otherwise the pilot still on the frequency whose call awaits a controller response repeats, else the one that transmitted last (`PilotRepeat.PickUnaddressedTarget`, docs/solo-training-pilot-speech.md).
+
+**Unaddressed stand by**:
+The controller's stand by sent with no callsign (`STBYU`, a Global verb the client sends for a bare `STBY` with nothing selected): with calls blocked, every blocked pilot waits; otherwise the pilot who called does. It establishes no communications (docs/solo-training-pilot-speech.md).
 
 **Value floor**:
 The aviation floor for a rule's variant rows, checked by value rather than by rendered text: a row must carry the rule pattern's captures in the same order and the same ordered keyword classes, and only a busy row may drop climb/descend or the word runway on a runway clearance (`AviationFloor.HoldsTemplate`, enforced at test time over every row, docs/solo-training-pilot-speech.md).

@@ -102,6 +102,21 @@ public sealed class FrequencyStateDto
     /// <summary>The second a garble's hold on the other pilots' calls ends; left out while no garble is held.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? GarbleHoldUntilSeconds { get; init; }
+
+    /// <summary>
+    /// Whether the other pilots' calls wait until every re-call has aired, the controller having answered the garble; left
+    /// out while false.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldUntilRecallsAired { get; init; }
+
+    /// <summary>The pilot an unaddressed stand by holds; left out while none is held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StandByCallsign { get; init; }
+
+    /// <summary>The second the stood-by pilot's hold ends; left out while none is held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? StandByUntilSeconds { get; init; }
 }
 
 /// <summary>

@@ -48,6 +48,7 @@ public static class CommandScopes
         [CanonicalCommandType.GhostTrack] = RecordedCommandKind.GhostTrack,
         [CanonicalCommandType.Timer] = RecordedCommandKind.Timer,
         [CanonicalCommandType.SayAgainUnaddressed] = RecordedCommandKind.SayAgainUnaddressed,
+        [CanonicalCommandType.SayStandByUnaddressed] = RecordedCommandKind.SayStandByUnaddressed,
     }.ToFrozenDictionary();
 
     /// <summary>

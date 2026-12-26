@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -518,9 +519,11 @@ public sealed class PartyLineCollisionTests
 
     private static double Delay(string callsign, int seed) => SpokenFormDraws.DrawRecallDelaySeconds(callsign, 0, seed);
 
-    private static int FindSeed(Func<int, bool> wanted)
+    private static int FindSeed(Func<int, bool> wanted) => FindSeedUpTo(999, wanted);
+
+    private static int FindSeedUpTo(int lastSeed, Func<int, bool> wanted)
     {
-        for (int seed = 0; seed <= 999; seed++)
+        for (int seed = 0; seed <= lastSeed; seed++)
         {
             if (wanted(seed))
             {
@@ -528,7 +531,7 @@ public sealed class PartyLineCollisionTests
             }
         }
 
-        throw new InvalidOperationException("No seed from 0 to 999 gives the wanted collision.");
+        throw new InvalidOperationException($"No seed from 0 to {lastSeed} gives the wanted collision.");
     }
 
     private static FrequencyState ThreeWaitingCalls() => ThreeWaitingCallsOn(new FrequencyState());
@@ -567,17 +570,31 @@ public sealed class PartyLineCollisionTests
     /// A solo engine at t=10 with an airborne check-in (the first caller) and a request (the second) blocked together on
     /// the student's frequency; the seed is the first under which they collide.
     /// </summary>
-    private static (SimulationEngine Engine, int Seed) BlockedPairThroughTheEngine(PilotTransmission checkIn)
+    private static (SimulationEngine Engine, int Seed) BlockedPairThroughTheEngine(PilotTransmission checkIn) =>
+        BlockedPairThroughTheEngine(checkIn, _ => true, 999);
+
+    /// <summary>
+    /// The blocked pair of <see cref="BlockedPairThroughTheEngine(PilotTransmission)"/>, under the first seed up to
+    /// <paramref name="lastSeed"/> that both blocks the pair and satisfies <paramref name="alsoWanted"/>.
+    /// </summary>
+    private static (SimulationEngine Engine, int Seed) BlockedPairThroughTheEngine(
+        PilotTransmission checkIn,
+        Func<int, bool> alsoWanted,
+        int lastSeed
+    )
     {
         PilotTransmission requestLine = Line(SecondCaller, PilotTransmissionKind.Proactive, LongCall);
         var student = new RadioCollisionSettings(true, SimulationWorld.DefaultFrequencyKey);
-        int seed = FindSeed(s =>
-        {
-            var replica = new FrequencyState();
-            replica.Enqueue(checkIn);
-            replica.Enqueue(requestLine);
-            return replica.DequeueReady(10, s, student).Count == 2;
-        });
+        int seed = FindSeedUpTo(
+            lastSeed,
+            s =>
+            {
+                var replica = new FrequencyState();
+                replica.Enqueue(checkIn);
+                replica.Enqueue(requestLine);
+                return (replica.DequeueReady(10, s, student).Count == 2) && alsoWanted(s);
+            }
+        );
         SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
         AircraftState first = SayAgainTests.AddAirborne(engine, FirstCaller);
         AircraftState second = SayAgainTests.AddAirborne(engine, SecondCaller);
@@ -779,4 +796,305 @@ public sealed class PartyLineCollisionTests
     }
 
     private sealed record BlockedTaxiRequest(SimulationEngine Engine, AiPositionConfig Ground, AircraftState Asking, int Seed, double Now);
+
+    /// <summary>The second the controller answers the blocked pair in the answer tests: the garbled airtime has just ended.</summary>
+    private const double AnswerSecond = 15.0;
+
+    /// <summary>The garble second of <see cref="BlockedPairThroughTheEngine()"/>.</summary>
+    private const int EngineGarbleSecond = 10;
+
+    private const string ThirdCall = "tower, november three zero zero charlie charlie, ten mile final.";
+
+    [Fact]
+    public void SayAgain_ToABlockedPilot_ReleasesOnlyItsRecall_WhichAirsItsLineOnce()
+    {
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine(
+            BlockedCheckIn(),
+            s => SpokenFormDraws.DrawRecallDelaySeconds(SecondCaller, EngineGarbleSecond, s) >= 4.1,
+            999
+        );
+        double secondRecallAt = RecallSecondOf(engine, SecondCaller);
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+
+        Assert.True(engine.SendCommand(FirstCaller, "AGAIN").Success);
+
+        double releasedAt = ReleasedAt(engine, FirstCaller);
+        Assert.InRange(releasedAt, AnswerSecond + 1.0, AnswerSecond + 4.0);
+        Assert.Equal(releasedAt, RecallSecondOf(engine, FirstCaller));
+        Assert.Equal(secondRecallAt, RecallSecondOf(engine, SecondCaller));
+        Assert.False(engine.FindAircraft(FirstCaller)!.PendingRepeat);
+        List<(double At, PilotTransmission Line)> aired = TimedDrain(engine, seed, AnswerSecond + 0.1, 70);
+        (double at, _) = Assert.Single(aired, a => (a.Line.Callsign == FirstCaller) && (a.Line.Text == ShortCall));
+        Assert.InRange(at, releasedAt, releasedAt + 0.1);
+    }
+
+    [Fact]
+    public void UnaddressedSayAgain_WithThePairBlocked_ReleasesBoth_AndHoldsTheThirdCallerUntilTheyHaveAired()
+    {
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine();
+        QueueThirdCaller(engine);
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+
+        CommandResult result = engine.SendCommand("", "AGAINU");
+
+        Assert.True(result.Success, result.Message);
+        foreach (string blocked in new[] { FirstCaller, SecondCaller })
+        {
+            Assert.Equal(ReleasedAt(engine, blocked), RecallSecondOf(engine, blocked));
+            Assert.False(engine.FindAircraft(blocked)!.PendingRepeat);
+        }
+
+        AssertThirdCallerAfterTheRecalls(TimedDrain(engine, seed, AnswerSecond + 0.1, 90));
+    }
+
+    [Fact]
+    public void ReleasedRecalls_BlockedAgain_KeepTheThirdCallerHeld()
+    {
+        string pairKey = $"{SimulationWorld.DefaultFrequencyKey}|{FirstCaller}|{SecondCaller}";
+        // Released at t=10 for 1-4 s, both re-calls are due when the garbled airtime ends at 15, and this seed keys them together again.
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine(
+            BlockedCheckIn(),
+            s => SpokenFormDraws.DrawCollision(pairKey, (int)AnswerSecond, s, 2),
+            99_999
+        );
+        QueueThirdCaller(engine);
+
+        Assert.True(engine.SendCommand("", "AGAINU").Success);
+
+        List<(double At, PilotTransmission Line)> aired = TimedDrain(engine, seed, EngineGarbleSecond + 0.1, 120);
+        Assert.Equal(2, aired.Count(a => a.Line.IsGarbled));
+        AssertThirdCallerAfterTheRecalls(aired);
+    }
+
+    [Fact]
+    public void Snapshot_MidRelease_RestoresTheSameAirSeconds()
+    {
+        (SimulationEngine uninterrupted, int seed) = ReleasedPairWithAThirdCaller();
+        (SimulationEngine restored, _) = ReleasedPairWithAThirdCaller();
+        FrequencyState frequency = restored.World.DefaultFrequency;
+        string json = JsonSerializer.Serialize(frequency.ToSnapshot(), RecordingJsonOptions.Default);
+
+        frequency.Restore(JsonSerializer.Deserialize<FrequencyStateDto>(json, RecordingJsonOptions.Default));
+
+        Assert.Equal(Timeline(uninterrupted, seed), Timeline(restored, seed));
+    }
+
+    private static readonly string[] Blocked = [FirstCaller, SecondCaller];
+
+    [Fact]
+    public void UnaddressedStandBy_WithThePairBlocked_HoldsBoth20To30Seconds_AndTheThirdCallerUntilTheyHaveAired()
+    {
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine();
+        QueueThirdCaller(engine);
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+        bool[] acknowledgedBefore = [.. Blocked.Select(cs => engine.FindAircraft(cs)!.HasControllerAcknowledgedInitialContact)];
+
+        CommandResult result = engine.SendCommand("", "STBYU");
+
+        Assert.True(result.Success, result.Message);
+        foreach (string blocked in Blocked)
+        {
+            double heldTo = RecallSecondOf(engine, blocked);
+            Assert.Equal(AnswerSecond + SpokenFormDraws.DrawStandByHoldSeconds(blocked, (int)AnswerSecond, engine.Scenario.RngSeed), heldTo);
+            Assert.InRange(heldTo, AnswerSecond + 20.0, AnswerSecond + 30.0);
+        }
+
+        List<(double At, PilotTransmission Line)> aired = TimedDrain(engine, seed, AnswerSecond + 0.1, 120);
+        Assert.DoesNotContain(aired, a => (a.At < AnswerSecond + 20.0) && (a.Line.Callsign is FirstCaller or SecondCaller));
+        AssertThirdCallerAfterTheRecalls(aired);
+        Assert.Equal(acknowledgedBefore, Blocked.Select(cs => engine.FindAircraft(cs)!.HasControllerAcknowledgedInitialContact));
+    }
+
+    [Fact]
+    public void UnaddressedStandBy_WithNothingBlocked_HoldsTheCallersNextCall_AndPutsItsRequestOnStandby()
+    {
+        SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
+        AircraftState caller = SayAgainTests.AddAirborne(engine, FirstCaller);
+        caller.PendingPilotRequest = new PilotPendingRequest
+        {
+            Kind = PilotPendingRequestKind.Taxi,
+            FirstRequestedAtSeconds = EngineGarbleSecond,
+            LastPilotLine = ShortCall,
+            LastPilotLineTts = ShortCall,
+        };
+        caller.PendingPilotTransmissions.Add(Line(FirstCaller, PilotTransmissionKind.Proactive, ShortCall));
+        Assert.Single(engine.World.DrainReadyPilotTransmissions(EngineGarbleSecond, 1, engine.Scenario!.StudentPosition, radioCollisions: true));
+        engine.Scenario.ElapsedSeconds = AnswerSecond;
+
+        CommandResult result = engine.SendCommand("", "STBYU");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, caller.PendingPilotRequest.ResponseState);
+        Assert.False(caller.HasControllerAcknowledgedInitialContact);
+        caller.PendingPilotTransmissions.Add(Line(FirstCaller, PilotTransmissionKind.Report, FinalReport));
+        double heldTo = AnswerSecond + SpokenFormDraws.DrawStandByHoldSeconds(FirstCaller, (int)AnswerSecond, engine.Scenario.RngSeed);
+        Assert.InRange(heldTo, AnswerSecond + 20.0, AnswerSecond + 30.0);
+        (double at, _) = Assert.Single(TimedDrain(engine, 1, AnswerSecond + 0.1, AnswerSecond + 40), a => a.Line.Callsign == FirstCaller);
+        Assert.InRange(at, heldTo, heldTo + 0.1);
+    }
+
+    [Fact]
+    public void UnaddressedStandBy_WithNoCaller_IsRefused()
+    {
+        SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
+        SayAgainTests.AddAirborne(engine, FirstCaller);
+
+        CommandResult result = engine.SendCommand("", "STBYU");
+
+        Assert.False(result.Success);
+        Assert.Contains("no pilot has called", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Blocked_DuringAStandByHold_ReleasesTheRecallsInstead()
+    {
+        (SimulationEngine engine, _) = BlockedPairThroughTheEngine();
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+        Assert.True(engine.SendCommand("", "STBYU").Success);
+        const double blockedSecond = AnswerSecond + 5;
+        engine.Scenario.ElapsedSeconds = blockedSecond;
+
+        CommandResult result = engine.SendCommand("", "BLOCKED");
+
+        Assert.True(result.Success, result.Message);
+        foreach (string blocked in Blocked)
+        {
+            Assert.Equal(
+                blockedSecond + SpokenFormDraws.DrawRecallReleaseSeconds(blocked, (int)blockedSecond, engine.Scenario.RngSeed),
+                RecallSecondOf(engine, blocked)
+            );
+        }
+    }
+
+    [Fact]
+    public void UnaddressedStandBy_AfterOnlyAReadback_IsRefused_AndHoldsNobody()
+    {
+        SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
+        AircraftState pilot = SayAgainTests.AddAirborne(engine, FirstCaller);
+        Assert.True(engine.SendCommand(FirstCaller, "FH 270").Success);
+        Assert.Single(engine.World.DrainReadyPilotTransmissions(EngineGarbleSecond, 1, engine.Scenario!.StudentPosition, radioCollisions: true));
+        Assert.Equal(PilotTransmissionKind.Readback, pilot.LastPilotTransmission!.Kind);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingControllerResponseTo);
+
+        CommandResult result = engine.SendCommand("", "STBYU");
+
+        Assert.False(result.Success);
+        Assert.Contains("no pilot has called", result.Message, StringComparison.Ordinal);
+        Assert.Null(engine.World.DefaultFrequency.ToSnapshot()?.StandByCallsign);
+    }
+
+    [Fact]
+    public void SayAgainInACompound_ToABlockedReport_AirsItsLineOnce()
+    {
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine(Line(FirstCaller, PilotTransmissionKind.Report, FinalReport));
+
+        CommandResult result = engine.SendCommand(FirstCaller, "FH 270, AGAIN");
+
+        Assert.True(result.Success, result.Message);
+        Assert.False(engine.FindAircraft(FirstCaller)!.PendingRepeat);
+        Assert.Single(TimedDrain(engine, seed, EngineGarbleSecond + 0.1, 90), a => (a.Line.Callsign == FirstCaller) && (a.Line.Text == FinalReport));
+    }
+
+    [Fact]
+    public void Snapshot_MidStandByHold_RestoresTheSameAirSeconds()
+    {
+        SimulationEngine uninterrupted = StoodByCaller();
+        SimulationEngine restored = StoodByCaller();
+        FrequencyState frequency = restored.World.DefaultFrequency;
+        string json = JsonSerializer.Serialize(frequency.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.Contains(nameof(FrequencyStateDto.StandByUntilSeconds), json, StringComparison.Ordinal);
+
+        frequency.Restore(JsonSerializer.Deserialize<FrequencyStateDto>(json, RecordingJsonOptions.Default));
+
+        Assert.Equal(Timeline(uninterrupted, 1), Timeline(restored, 1));
+    }
+
+    [Fact]
+    public void SayAgain_ToAPilotNotBlocked_WhileThePairIs_IsANormalSayAgain()
+    {
+        (SimulationEngine engine, _) = BlockedPairThroughTheEngine();
+        AircraftState third = SayAgainTests.AddAirborne(engine, ThirdCaller);
+        double[] before = [.. Blocked.Select(cs => RecallSecondOf(engine, cs))];
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+
+        Assert.True(engine.SendCommand(ThirdCaller, "AGAIN").Success);
+
+        Assert.True(third.PendingRepeat);
+        Assert.Equal(before, Blocked.Select(cs => RecallSecondOf(engine, cs)));
+        Assert.False(engine.World.DefaultFrequency.ToSnapshot()!.HoldUntilRecallsAired);
+    }
+
+    /// <summary>A pilot whose call awaits an answer, told to stand by (unaddressed) at <see cref="AnswerSecond"/>, its next report held.</summary>
+    private static SimulationEngine StoodByCaller()
+    {
+        SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
+        AircraftState caller = SayAgainTests.AddAirborne(engine, FirstCaller);
+        caller.PendingPilotTransmissions.Add(Line(FirstCaller, PilotTransmissionKind.Proactive, ShortCall));
+        Assert.Single(engine.World.DrainReadyPilotTransmissions(EngineGarbleSecond, 1, engine.Scenario!.StudentPosition, radioCollisions: true));
+        engine.Scenario.ElapsedSeconds = AnswerSecond;
+        Assert.True(engine.SendCommand("", "STBYU").Success);
+        caller.PendingPilotTransmissions.Add(Line(FirstCaller, PilotTransmissionKind.Report, FinalReport));
+        Assert.Empty(engine.World.DrainReadyPilotTransmissions(AnswerSecond, 1, engine.Scenario.StudentPosition, radioCollisions: true));
+        return engine;
+    }
+
+    private static PilotTransmission BlockedCheckIn() =>
+        Line(FirstCaller, PilotTransmissionKind.Proactive, ShortCall) with
+        {
+            IsInitialContact = true,
+        };
+
+    /// <summary>The blocked pair released by an unaddressed say again at <see cref="AnswerSecond"/>, the third caller queued and held.</summary>
+    private static (SimulationEngine Engine, int Seed) ReleasedPairWithAThirdCaller()
+    {
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine();
+        QueueThirdCaller(engine);
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+        Assert.True(engine.SendCommand("", "AGAINU").Success);
+        Assert.Empty(engine.World.DrainReadyPilotTransmissions(AnswerSecond, seed, engine.Scenario.StudentPosition, radioCollisions: true));
+        return (engine, seed);
+    }
+
+    private static List<string> Timeline(SimulationEngine engine, int seed) =>
+        [.. TimedDrain(engine, seed, AnswerSecond + 0.1, 90).Select(a => $"{a.At:F1}:{a.Line.Callsign}:{a.Line.IsGarbled}:{a.Line.Text}")];
+
+    private static void QueueThirdCaller(SimulationEngine engine) =>
+        SayAgainTests.AddAirborne(engine, ThirdCaller).PendingPilotTransmissions.Add(Line(ThirdCaller, PilotTransmissionKind.Proactive, ThirdCall));
+
+    /// <summary>The second a say again at <see cref="AnswerSecond"/> releases <paramref name="callsign"/>'s re-call to.</summary>
+    private static double ReleasedAt(SimulationEngine engine, string callsign) =>
+        AnswerSecond + SpokenFormDraws.DrawRecallReleaseSeconds(callsign, (int)AnswerSecond, engine.Scenario!.RngSeed);
+
+    private static double RecallSecondOf(SimulationEngine engine, string callsign) =>
+        Assert
+            .Single(engine.World.DefaultFrequency.ToSnapshot()!.Pending, p => (p.Callsign == callsign) && (p.EarliestKeySeconds is not null))
+            .EarliestKeySeconds!.Value;
+
+    /// <summary>Each blocked pilot's line aired clean exactly once, and the third caller only after the later of them ended.</summary>
+    private static void AssertThirdCallerAfterTheRecalls(List<(double At, PilotTransmission Line)> aired)
+    {
+        List<(double At, PilotTransmission Line)> recalls =
+        [
+            .. aired.Where(a => (a.Line.Callsign is FirstCaller or SecondCaller) && !a.Line.IsGarbled && !a.Line.IsRepeat),
+        ];
+        Assert.Single(recalls, a => (a.Line.Callsign == FirstCaller) && (a.Line.Text == ShortCall));
+        Assert.Single(recalls, a => (a.Line.Callsign == SecondCaller) && (a.Line.Text == LongCall));
+        double lastRecallEnd = recalls.Max(a => a.At + FrequencyState.EstimateAirtimeSeconds(a.Line.SpeechText));
+        (double thirdAt, _) = Assert.Single(aired, a => a.Line.Callsign == ThirdCaller);
+        Assert.True(thirdAt >= lastRecallEnd, $"the third caller keyed at {thirdAt:F1}, before the last re-call ended at {lastRecallEnd:F1}");
+    }
+
+    private static List<(double At, PilotTransmission Line)> TimedDrain(SimulationEngine engine, int seed, double from, double to)
+    {
+        var aired = new List<(double At, PilotTransmission Line)>();
+        for (int tenth = (int)Math.Round(from * 10); tenth / 10.0 <= to; tenth++)
+        {
+            double at = tenth / 10.0;
+            aired.AddRange(
+                engine.World.DrainReadyPilotTransmissions(at, seed, engine.Scenario?.StudentPosition, radioCollisions: true).Select(t => (at, t))
+            );
+        }
+
+        return aired;
+    }
 }

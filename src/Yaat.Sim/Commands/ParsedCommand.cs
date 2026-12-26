@@ -1175,6 +1175,13 @@ public record SayAgainCommand(bool CallsignOnly) : ParsedCommand;
 /// </summary>
 public record SayAgainUnaddressedCommand(bool CallsignOnly) : ParsedCommand;
 
+/// <summary>
+/// STBYU — the unaddressed stand by ("aircraft calling, stand by"), sent with no callsign: the client sends it for a bare
+/// <c>STBY</c> typed with nothing selected. With blocked calls waiting it holds every blocked pilot; otherwise the pilot an
+/// unaddressed say again would pick waits. A reply without a callsign never establishes communications (AIM 3-2-4).
+/// </summary>
+public record SayStandByUnaddressedCommand : ParsedCommand;
+
 public record AcceptAllHandoffsCommand : ParsedCommand;
 
 public record InitiateHandoffAllCommand(string TcpCode) : ParsedCommand;

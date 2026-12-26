@@ -97,6 +97,7 @@ log and the router ignores it from a record.
 | `Compound` | every dispatcher-owned verb or chain (`IsAviationCommand`; also an unparseable multi-verb chain or malformed aircraft verb) | Aircraft | Sim: `CommandDispatcher.DispatchCompound` + `ApplyPostDispatch` | Text |
 | `Say` | `SAY*` | Aircraft | Sim: the aviation arm | Text |
 | `SayAgainUnaddressed` | `AGAINU` | Global | Sim: `ActionArms.SayAgainUnaddressed` | Text |
+| `SayStandByUnaddressed` | `STBYU` | Global | Sim: `ActionArms.SayStandByUnaddressed` | Text |
 | `ShowQueued` | `SHOWAT` / `SHOWCOND` | Aircraft | Sim: `ConditionalList.ToLines` → `OnQueuedCommandsShown` | Never |
 | `FlightPlan` | `FP` / `VP` / `DA` / `REMARKS` | Callsign | Sim: `SimulationEngine.AmendFlightPlan` fresh, recording a `RecordedAmendFlightPlan` that carries the state; from a record only the creator tag (the amendment record replays the plan) | Text |
 | `Delete` | `DEL` | Callsign | Sim: `SimulationEngine.DeleteAircraft` | Text |
@@ -138,7 +139,7 @@ through their Sim applier; see [snapshots-and-replay.md](snapshots-and-replay.md
 
 `CommandScopes.SendsWithoutSelection(CanonicalCommandType)` (`Yaat.Sim`) names the typed verbs the desktop client sends with an empty callsign whatever is selected: every verb whose recorded kind has `Global` or `Position` scope (read off `RecordedCommandClassifier.ScopeOf`, so the client and the router cannot disagree), plus `GHOST` (its callsign rides in the argument) and `TIMER` (an empty callsign is the room timer). `CFR` and the other aircraft-scoped verbs are not in it.
 
-`AGAINU` (the unaddressed say again) is one such Global verb that students never type: `MainViewModel.AsUnaddressedSayAgain` rewrites a typed `AGAIN CS` (always) and a bare `AGAIN` (only with nothing selected) to it before the global check. Its arm picks the pilot when it applies, from snapshotted state, so the callsign-free record replays onto the same pilot.
+`AGAINU` (the unaddressed say again) and `STBYU` (the unaddressed stand by) are Global verbs students need not type: `MainViewModel.AsUnaddressedAnswer` rewrites to `AGAINU` a typed `AGAIN CS` (always), a bare `AGAIN` (only with nothing selected) and a whole-line "BLOCKED, SAY AGAIN" (always), and to `STBYU` a bare `STBY` / `STANDBY` with nothing selected, before the global check. Each arm picks its pilots from snapshotted state, so the callsign-free record replays onto the same ones.
 
 The client routes them through `MainViewModel.GlobalCommandHandlerFor`, its one table of handlers; a test holds the table and `SendsWithoutSelection` to the same set. [client-mainviewmodel.md](client-mainviewmodel.md) has the client's step order.
 

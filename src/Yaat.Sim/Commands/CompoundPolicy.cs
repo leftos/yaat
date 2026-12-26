@@ -124,7 +124,7 @@ public static class CompoundPolicy
     /// <summary>
     /// The commands that are not radio instructions: a command the parser could not resolve (the dispatcher answers it
     /// with its own error), the verbatim <c>SAY</c> broadcast (the instructor scripting a pilot line),
-    /// <c>AGAIN</c>/<c>AGAINU</c> (the pilot-repeat path answers an away pilot itself), <c>ASSUME</c>, <c>SHOWAT</c>, a
+    /// <c>AGAIN</c>/<c>AGAINU</c>/<c>STBYU</c> (the pilot-repeat path answers an away pilot itself), <c>ASSUME</c>, <c>SHOWAT</c>, a
     /// destination change (<c>APT</c>, a flight-plan edit), and every track or flight-plan entry.
     /// </summary>
     private static bool IsNeverARadioInstruction(ParsedCommand cmd) =>
@@ -134,6 +134,7 @@ public static class CompoundPolicy
                 or SayCommand
                 or SayAgainCommand
                 or SayAgainUnaddressedCommand
+                or SayStandByUnaddressedCommand
                 or AssumeCommand
                 or ShowQueuedCommand
                 or ChangeDestinationCommand

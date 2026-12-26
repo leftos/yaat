@@ -1108,6 +1108,8 @@ public static class CommandParser
                 new SayAgainUnaddressedCommand(true)
             ),
             CanonicalCommandType.SayAgainUnaddressed => PR.Fail("AGAINU takes no argument, or CS for the callsign only"),
+            CanonicalCommandType.SayStandByUnaddressed when arg is null => PR.Ok(new SayStandByUnaddressedCommand()),
+            CanonicalCommandType.SayStandByUnaddressed => PR.Fail("STBYU takes no argument"),
             AcceptAllHandoffs when arg is null => PR.Ok(new AcceptAllHandoffsCommand()),
             InitiateHandoffAll => ParseTcpArg(arg, tcp => new InitiateHandoffAllCommand(tcp)),
             PointOut => PR.Ok(new PointOutCommand(arg?.Trim().ToUpperInvariant())),

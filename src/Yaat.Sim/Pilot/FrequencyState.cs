@@ -37,6 +37,19 @@ public sealed class FrequencyState
     /// </summary>
     private double? _garbleHoldUntilSeconds;
 
+    /// <summary>
+    /// Whether the controller has answered a garble (a say again or a stand by to the blocked pilots): every other pilot's
+    /// own call then waits until no re-call is left on the frequency, however far the answer moved the re-calls, and then
+    /// for the normal gap (AIM 4-2-2.a, d). A later controller transmission does not end it; a new garble keeps it.
+    /// </summary>
+    private bool _holdUntilRecallsAired;
+
+    /// <summary>
+    /// The pilot the controller told to stand by, unaddressed, with nothing blocked, and the second until which that pilot's
+    /// own calls wait; null with none held. Only one pilot is held at a time: a new stand by replaces it.
+    /// </summary>
+    private CallerStandBy? _callerStandBy;
+
     public FrequencyActivityMeter ActivityMeter { get; } = new();
     public int PendingCount => _pending.Count;
 
@@ -194,6 +207,71 @@ public sealed class FrequencyState
     /// </summary>
     public void ReleaseGarbleHold() => _garbleHoldUntilSeconds = null;
 
+    /// <summary>
+    /// Moves the waiting re-calls the controller has just answered: <paramref name="callsign"/>'s alone, or every one when
+    /// it is null. A say again lets each pilot call again 1-4 s after <paramref name="elapsedSeconds"/>, a stand by holds
+    /// it 20-30 s, each on its own seeded draw (<see cref="SpokenFormDraws"/>), replacing whatever second it had. When any
+    /// re-call moved, the other pilots' own calls wait until every re-call has aired. The queue keeps its order, and every
+    /// line that is not a moved re-call stays the very object it was, so awaited read-backs still match by reference.
+    /// </summary>
+    /// <param name="callsign">The blocked pilot answered, or null for every blocked pilot.</param>
+    /// <param name="answer">The controller's answer.</param>
+    /// <param name="elapsedSeconds">The second the controller's answer ended.</param>
+    /// <param name="rngSeed">The scenario seed.</param>
+    /// <returns>The callsigns whose re-call moved, in queue order.</returns>
+    public IReadOnlyList<string> AnswerRecalls(string? callsign, BlockedCallAnswer answer, double elapsedSeconds, int rngSeed)
+    {
+        List<string> moved = [];
+        if (!HasRecalls)
+        {
+            return moved;
+        }
+
+        int answerSecond = (int)Math.Floor(elapsedSeconds);
+        PilotTransmission[] lines = [.. _pending];
+        _pending.Clear();
+        foreach (PilotTransmission line in lines)
+        {
+            if (!line.IsRecall || ((callsign is not null) && !IsFrom(line, callsign)))
+            {
+                _pending.Enqueue(line);
+                continue;
+            }
+
+            double recallAt = elapsedSeconds + AnswerDelay(line.Callsign, answer, answerSecond, rngSeed);
+            _pending.Enqueue(line with { EarliestKeySeconds = recallAt });
+            moved.Add(line.Callsign);
+            Log.RecallAnswered(line.Callsign, answer, recallAt);
+        }
+
+        _holdUntilRecallsAired |= moved.Count > 0;
+        return moved;
+    }
+
+    /// <summary>
+    /// Holds <paramref name="callsign"/>'s own calls (call-ups, requests, reports; never a read-back, a repeat or a
+    /// re-call) for a seeded 20-30 s after <paramref name="elapsedSeconds"/>: the controller told that pilot, unaddressed,
+    /// to stand by. Every other pilot may still call.
+    /// </summary>
+    /// <param name="callsign">The pilot told to stand by.</param>
+    /// <param name="elapsedSeconds">The second the controller's stand by ended.</param>
+    /// <param name="rngSeed">The scenario seed.</param>
+    public void StandByCaller(string callsign, double elapsedSeconds, int rngSeed)
+    {
+        double untilSeconds = elapsedSeconds + SpokenFormDraws.DrawStandByHoldSeconds(callsign, (int)Math.Floor(elapsedSeconds), rngSeed);
+        _callerStandBy = new CallerStandBy(callsign, untilSeconds);
+        Log.CallerStandingBy(callsign, untilSeconds);
+    }
+
+    /// <summary>The seeded wait <paramref name="answer"/> puts on <paramref name="callsign"/>'s re-call.</summary>
+    private static double AnswerDelay(string callsign, BlockedCallAnswer answer, int answerSecond, int rngSeed) =>
+        answer switch
+        {
+            BlockedCallAnswer.SayAgain => SpokenFormDraws.DrawRecallReleaseSeconds(callsign, answerSecond, rngSeed),
+            BlockedCallAnswer.StandBy => SpokenFormDraws.DrawStandByHoldSeconds(callsign, answerSecond, rngSeed),
+            _ => throw new ArgumentOutOfRangeException(nameof(answer), answer, "Unknown answer to a blocked call."),
+        };
+
     private static bool IsFrom(PilotTransmission transmission, string callsign) =>
         string.Equals(transmission.Callsign, callsign, StringComparison.OrdinalIgnoreCase);
 
@@ -238,10 +316,7 @@ public sealed class FrequencyState
     public IReadOnlyList<PilotTransmission> DequeueReady(double elapsedSeconds, int rngSeed, RadioCollisionSettings collisions)
     {
         ActivityMeter.Trim(elapsedSeconds);
-        if ((_garbleHoldUntilSeconds is { } holdUntil) && (elapsedSeconds >= holdUntil))
-        {
-            _garbleHoldUntilSeconds = null;
-        }
+        ExpireHolds(elapsedSeconds);
 
         if ((_pending.Count == 0) || (elapsedSeconds < _nextAvailableAtSeconds))
         {
@@ -260,6 +335,27 @@ public sealed class FrequencyState
         }
 
         return [AirClean(selection.First, elapsedSeconds)];
+    }
+
+    /// <summary>
+    /// Ends the garble hold once its second has come, and the answered-garble hold once no re-call is left to air.
+    /// </summary>
+    private void ExpireHolds(double elapsedSeconds)
+    {
+        if ((_garbleHoldUntilSeconds is { } holdUntil) && (elapsedSeconds >= holdUntil))
+        {
+            _garbleHoldUntilSeconds = null;
+        }
+
+        if (_holdUntilRecallsAired && !HasRecalls)
+        {
+            _holdUntilRecallsAired = false;
+        }
+
+        if ((_callerStandBy is { } standBy) && (elapsedSeconds >= standBy.UntilSeconds))
+        {
+            _callerStandBy = null;
+        }
     }
 
     /// <summary>Dequeues the line at <paramref name="index"/> and keys it cleanly: it satisfies or arms its gate.</summary>
@@ -389,6 +485,8 @@ public sealed class FrequencyState
         _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
         _garbleHoldUntilSeconds = null;
+        _holdUntilRecallsAired = false;
+        _callerStandBy = null;
         ActivityMeter.Restore([]);
     }
 
@@ -441,13 +539,22 @@ public sealed class FrequencyState
             AwaitingControllerResponseIsCheckIn = awaitingIsCheckIn,
             AwaitingControllerResponseSinceSeconds = awaitingSince,
             GarbleHoldUntilSeconds = _garbleHoldUntilSeconds,
+            HoldUntilRecallsAired = _holdUntilRecallsAired,
+            StandByCallsign = _callerStandBy?.Callsign,
+            StandByUntilSeconds = _callerStandBy?.UntilSeconds,
         };
     }
+
+    /// <summary>Whether a garble hold or an answered-garble hold keeps the other pilots' calls back.</summary>
+    private bool HasHold => (_garbleHoldUntilSeconds is not null) || _holdUntilRecallsAired;
+
+    /// <summary>Whether any hold, the garble holds or a stood-by pilot's, is worth writing.</summary>
+    private bool HasHeldState => HasHold || (_callerStandBy is not null);
 
     /// <summary>Whether no queue line, queued awaited read-back, next-free second or exchange field is worth writing.</summary>
     private bool HasNoPersistedState(int awaitedCount)
     {
-        if ((_pending.Count > 0) || (awaitedCount > 0) || (_nextAvailableAtSeconds != 0) || (_garbleHoldUntilSeconds is not null))
+        if ((_pending.Count > 0) || (awaitedCount > 0) || (_nextAvailableAtSeconds != 0) || HasHeldState)
         {
             return false;
         }
@@ -473,6 +580,8 @@ public sealed class FrequencyState
         _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
         _garbleHoldUntilSeconds = null;
+        _holdUntilRecallsAired = false;
+        _callerStandBy = null;
 
         if (dto is null)
         {
@@ -498,8 +607,14 @@ public sealed class FrequencyState
 
         _nextAvailableAtSeconds = dto.NextAvailableAtSeconds;
         _garbleHoldUntilSeconds = dto.GarbleHoldUntilSeconds;
+        _holdUntilRecallsAired = dto.HoldUntilRecallsAired;
+        _callerStandBy = RestoredStandBy(dto);
         AddRestoredControllerResponse(dto);
     }
+
+    /// <summary>The stood-by pilot a snapshot carries, or null when it carries none.</summary>
+    private static CallerStandBy? RestoredStandBy(FrequencyStateDto dto) =>
+        ((dto.StandByCallsign is { } callsign) && (dto.StandByUntilSeconds is { } untilSeconds)) ? new CallerStandBy(callsign, untilSeconds) : null;
 
     /// <summary>Restores a response exchange when any field the flat DTO carries is non-default.</summary>
     private void AddRestoredControllerResponse(FrequencyStateDto dto)
@@ -608,16 +723,29 @@ public sealed class FrequencyState
     /// keeps it back, and its pilot has no earlier re-call still waiting.
     /// </summary>
     private bool CanKey(PilotTransmission transmission, double elapsedSeconds) =>
-        IsDue(transmission, elapsedSeconds) && !IsHeldByGarble(transmission) && !IsBehindOwnRecall(transmission, elapsedSeconds);
+        IsDue(transmission, elapsedSeconds)
+        && !IsHeldByGarble(transmission)
+        && !IsHeldByStandBy(transmission)
+        && !IsBehindOwnRecall(transmission, elapsedSeconds);
 
     /// <summary>
-    /// Whether a garble hold keeps <paramref name="transmission"/> back: a pilot's own call (call-up, request, report) that
-    /// is not a re-call. A read-back answers the controller and a re-call keys on its own second.
+    /// Whether an unaddressed stand by keeps <paramref name="transmission"/> back: the stood-by pilot's own call, not a
+    /// re-call or a repeat.
+    /// </summary>
+    private bool IsHeldByStandBy(PilotTransmission transmission) =>
+        (_callerStandBy is { } standBy)
+        && IsFrom(transmission, standBy.Callsign)
+        && !transmission.IsRecall
+        && !transmission.IsRepeat
+        && (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report);
+
+    /// <summary>
+    /// Whether a garble hold, or the hold of a garble the controller answered, keeps <paramref name="transmission"/> back: a
+    /// pilot's own call (call-up, request, report) that is not a re-call. A read-back answers the controller and a re-call
+    /// keys on its own second.
     /// </summary>
     private bool IsHeldByGarble(PilotTransmission transmission) =>
-        (_garbleHoldUntilSeconds is not null)
-        && !transmission.IsRecall
-        && (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report);
+        HasHold && !transmission.IsRecall && (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report);
 
     /// <summary>
     /// Whether <paramref name="transmission"/>'s pilot has a re-call still waiting for its second: the pilot's newer call
@@ -980,8 +1108,33 @@ internal sealed record ExchangeState
         new(ExchangePhase.AwaitingResponse, callsign, sinceSeconds, transmission: null, isCheckIn);
 }
 
+/// <summary>The pilot an unaddressed stand by holds, and the second its hold ends.</summary>
+internal readonly record struct CallerStandBy(string Callsign, double UntilSeconds);
+
+/// <summary>The controller's answer to a blocked call (<see cref="FrequencyState.AnswerRecalls"/>).</summary>
+public enum BlockedCallAnswer
+{
+    /// <summary>"Say again" (or "blocked"): the blocked pilot calls again 1-4 s later.</summary>
+    SayAgain,
+
+    /// <summary>"Stand by": the blocked pilot waits 20-30 s before calling again.</summary>
+    StandBy,
+}
+
 internal static partial class FrequencyStateLog
 {
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Controller answered {Callsign}'s blocked call ({Answer}); re-call no earlier than t={RecallAt:F1}s"
+    )]
+    internal static partial void RecallAnswered(this ILogger logger, string callsign, BlockedCallAnswer answer, double recallAt);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Controller told {Callsign} to stand by (unaddressed); its own calls wait until t={UntilSeconds:F1}s"
+    )]
+    internal static partial void CallerStandingBy(this ILogger logger, string callsign, double untilSeconds);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Controller acknowledged {Callsign}; releasing awaiting-controller-response gate")]
     internal static partial void ControllerAcknowledgedReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
 

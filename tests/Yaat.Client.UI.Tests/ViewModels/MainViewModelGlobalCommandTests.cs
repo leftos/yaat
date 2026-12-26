@@ -142,6 +142,58 @@ public class MainViewModelGlobalCommandTests
         Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
     }
 
+    /// <summary>A bare "STBY" with nothing selected answers whoever called: the unaddressed stand by.</summary>
+    [AvaloniaFact]
+    public async Task TypedStby_WithNothingSelected_SendsTheUnaddressedStandBy()
+    {
+        MainViewModel vm = await NewVmAsync();
+        Assert.Null(vm.SelectedAircraft);
+
+        await SendAsync(vm, "STBY");
+
+        Assert.Equal("STBYU error: Not connected.", vm.StatusText);
+        Assert.Equal("", vm.CommandText);
+    }
+
+    /// <summary>A bare "STBY" with an aircraft selected stays addressed to that aircraft.</summary>
+    [AvaloniaFact]
+    public async Task TypedStby_WithAnAircraftSelected_StaysAddressed()
+    {
+        MainViewModel vm = await NewVmAsync();
+        vm.OnAircraftUpdated(MakeAircraft("N172TB"));
+        Dispatcher.UIThread.RunJobs();
+        vm.SelectedAircraft = Assert.Single(vm.Aircraft, a => a.Callsign == "N172TB");
+
+        await SendAsync(vm, "STBY");
+
+        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
+    }
+
+    /// <summary>The typed "blocked" answers go out as the unaddressed say again, with or without a selection.</summary>
+    [AvaloniaTheory]
+    [InlineData("BLOCKED, SAY AGAIN", false)]
+    [InlineData("BLOCKED, SAY AGAIN", true)]
+    [InlineData("AIRCRAFT CALLING OAKLAND GROUND, YOU WERE BLOCKED, SAY AGAIN", false)]
+    [InlineData("AIRCRAFT CALLING OAKLAND GROUND, YOU WERE BLOCKED, SAY AGAIN", true)]
+    [InlineData("AIRCRAFT CALLING OAKLAND GROUND YOU WERE BLOCKED SAY AGAIN", false)]
+    [InlineData("AIRCRAFT CALLING OAKLAND GROUND YOU WERE BLOCKED SAY AGAIN", true)]
+    public async Task TypedBlockedSayAgain_SendsTheUnaddressedSayAgain(string text, bool selected)
+    {
+        MainViewModel vm = await NewVmAsync();
+        if (selected)
+        {
+            vm.OnAircraftUpdated(MakeAircraft("N172TB"));
+            Dispatcher.UIThread.RunJobs();
+            vm.SelectedAircraft = Assert.Single(vm.Aircraft, a => a.Callsign == "N172TB");
+        }
+
+        await SendAsync(vm, text);
+
+        Assert.Equal("AGAINU error: Not connected.", vm.StatusText);
+        Assert.Equal("", vm.CommandText);
+    }
+
     /// <summary>
     /// Every verb routed to the global path has a handler and nothing else does: a verb listed without one would be
     /// swallowed unsent, as GHOST was.

@@ -1591,6 +1591,15 @@ public class PhraseologyMapperTests
     [InlineData("aircraft calling say again all after maintain five thousand", "AGAINU")]
     [InlineData("station calling say again all before cleared to land", "AGAINU")]
     [InlineData("aircraft calling oakland tower say again all after maintain five thousand", "AGAINU")]
+    // "Blocked" answers a garbled call: the blocked pilots call again (AIM 4-2-2).
+    [InlineData("blocked say again", "AGAINU")]
+    [InlineData("aircraft calling oakland ground you were blocked say again", "AGAINU")]
+    [InlineData("aircraft calling you were blocked say again", "AGAINU")]
+    // The unaddressed stand by (AIM 3-2: "Aircraft calling Dulles approach control, standby").
+    [InlineData("aircraft calling oakland ground standby", "STBYU")]
+    [InlineData("aircraft calling oakland ground stand by", "STBYU")]
+    [InlineData("station calling standby", "STBYU")]
+    [InlineData("aircraft calling stand by", "STBYU")]
     [InlineData("say again altitude", "AGAIN")]
     [InlineData("roger say again", "STBY, AGAIN")]
     // "I say again" is the controller repeating its own message, not a request: it emits nothing.
@@ -1610,6 +1619,23 @@ public class PhraseologyMapperTests
     [InlineData("again")]
     [InlineData("repeat")]
     public void SayAgain_NonExamples_NoMatch(string transcript) => Assert.Null(PhraseologyMapper.Map(transcript, NoContext));
+
+    /// <summary>"Blocked" inside another instruction is not the answer to a garbled call.</summary>
+    [Fact]
+    public void Blocked_InsideAnotherInstruction_IsNotASayAgain()
+    {
+        MapResult? result = PhraseologyMapper.Map("november one two three runway two eight left is blocked taxi via charlie", NoContext);
+        Assert.DoesNotContain("AGAINU", result?.CanonicalCommand ?? "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A bare "standby" to a known aircraft stays the addressed stand by.</summary>
+    [Fact]
+    public void Standby_WithAnAircraftContext_StaysAddressed()
+    {
+        MapResult? result = PhraseologyMapper.Map("standby", new MapContext(["N123AB"], []));
+        Assert.NotNull(result);
+        Assert.Equal("STBY", result!.CanonicalCommand);
+    }
 
     [Fact]
     public void SayAgain_AddressedByName_StaysAddressed()

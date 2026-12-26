@@ -170,6 +170,7 @@ public enum CanonicalCommandType
     AcknowledgePilotContact,
     SayAgain,
     SayAgainUnaddressed,
+    SayStandByUnaddressed,
 
     // Coordination
     CoordinationRelease,
