@@ -10953,7 +10953,7 @@ public static partial class GroundCommandHandler
             return new CommandResult(false, "Follow requires the aircraft to be on the ground");
         }
 
-        if (string.Equals(follow.TargetCallsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase))
+        if (CommandDispatcher.NamesItself(aircraft, follow.TargetCallsign))
         {
             return new CommandResult(false, "Aircraft cannot follow itself");
         }

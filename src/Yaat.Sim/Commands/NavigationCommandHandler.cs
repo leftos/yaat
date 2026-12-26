@@ -4065,7 +4065,12 @@ internal static class NavigationCommandHandler
             return CommandDispatcher.OperatorGuidanceRefusal("Use RTIS <clock> <miles> <direction> <type> [altitude] in solo training");
         }
 
-        string? normalizedCallsign = string.IsNullOrWhiteSpace(targetCallsign) ? null : targetCallsign.Trim().ToUpperInvariant();
+        string? normalizedCallsign = NormalizeTrafficCallsign(targetCallsign);
+
+        if (CommandDispatcher.NamesItself(aircraft, normalizedCallsign))
+        {
+            return new CommandResult(false, "Aircraft cannot report itself as traffic");
+        }
 
         // Fast path: the aircraft already has traffic in sight (tick processor confirmed an active
         // FOLLOW, or a prior RTIS/RTISF/FOLLOWF). A bare RTIS — or one naming the same traffic
@@ -4100,6 +4105,9 @@ internal static class NavigationCommandHandler
 
         return DispatchReportTrafficInSightForTarget(aircraft, normalizedCallsign, target, ctx);
     }
+
+    private static string? NormalizeTrafficCallsign(string? callsign) =>
+        string.IsNullOrWhiteSpace(callsign) ? null : callsign.Trim().ToUpperInvariant();
 
     private static CommandResult DispatchReportTrafficInSightForTarget(
         AircraftState aircraft,
@@ -4392,6 +4400,11 @@ internal static class NavigationCommandHandler
             return CommandDispatcher.OperatorGuidanceRefusal(
                 "RTISF is RPO-only; use RTIS <clock> <miles> <direction> <type> <altitude> in solo training"
             );
+        }
+
+        if (CommandDispatcher.NamesItself(aircraft, targetCallsign?.Trim()))
+        {
+            return new CommandResult(false, "Aircraft cannot report itself as traffic");
         }
 
         aircraft.Approach.HasReportedTrafficInSight = true;
