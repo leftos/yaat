@@ -79,7 +79,7 @@ public static class QuickCommandResolver
         [MenuIds.GroundPushRoute] = (ac, _) => AircraftCommandApplicability.WidensPushRoute(ac),
         [MenuIds.GroundDrawTaxiRoute] = (ac, _) => AircraftCommandApplicability.WidensDrawTaxiRoute(ac),
         [MenuIds.GroundFollow] = AircraftCommandApplicability.WidensFollowWhileFollowing,
-        [MenuIds.GroundGiveWay] = AircraftCommandApplicability.WidensFollowWhileFollowing,
+        [MenuIds.GroundGiveWay] = AircraftCommandApplicability.WidensGiveWayWhileFollowing,
         [MenuIds.GroundCrossRunway] = (ac, _) => AircraftCommandApplicability.WidensCrossRunway(ac),
         [MenuIds.TowerCancelTakeoff] = (ac, _) => AircraftCommandApplicability.WidensCancelTakeoff(ac),
         [MenuIds.PatternEnterLeftDownwind] = (ac, context) => WidensLegEntry(ac, context, takenInClimbOut: true),

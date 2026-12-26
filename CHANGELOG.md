@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- With a ground aircraft selected, right-clicking another offers Follow and Give way to it only when the selected aircraft can take them.
 - A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
 - A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
 - A taxiing aircraft stopped beside a parked or held one now taxis away when its path leads clear, instead of waiting forever.

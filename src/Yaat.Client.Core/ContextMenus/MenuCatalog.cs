@@ -329,14 +329,14 @@ public static class MenuCatalog
             MenuIds.GroundRelativeGiveWay,
             "Selected aircraft: give way to",
             "GW",
-            RelativeTraffic.OffersGroundRelative,
+            AircraftCommandApplicability.SelectedCanGiveWayGround,
             clicked => $"Give way to {clicked}"
         ),
         Relative(
             MenuIds.GroundRelativeFollow,
             "Selected aircraft: follow",
             "FOLLOWG",
-            RelativeTraffic.OffersGroundRelative,
+            AircraftCommandApplicability.SelectedCanFollowGround,
             clicked => $"Follow {clicked}"
         ),
         Leaf(MenuIds.SpawnNow, "Spawn now", "SPAWN", Always),

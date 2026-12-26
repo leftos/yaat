@@ -501,34 +501,62 @@ public static class AircraftCommandApplicability
 
     /// <summary>
     /// Follow another ground aircraft (<c>FOLLOWG</c>) — offered at parking (start up and trail), while taxiing and in
-    /// the three stationary holds, unless another on-ground aircraft is selected, when the relative items
-    /// (<see cref="RelativeTraffic.OffersGroundRelative"/>) replace it. The <see cref="IsControllable"/> guard keeps
+    /// the three stationary holds, unless the matching relative item replaces it
+    /// (<see cref="SelectedCanFollowGround"/>). The <see cref="IsControllable"/> guard keeps
     /// surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
     /// </summary>
     public static bool CanFollowBehind(IMenuAircraft? ac, MenuContext context)
     {
-        if (!IsControllable(ac) || RelativeTraffic.OffersGroundRelative(ac, context))
+        if (!IsControllable(ac) || SelectedCanFollowGround(ac, context))
         {
             return false;
         }
 
-        return ac.CurrentPhase is "At Parking" or "Taxiing" or "Holding In Position" or "Holding After Exit" or "Holding After Pushback";
+        return TakesGroundFollowInPhase(ac);
     }
 
     /// <summary>
     /// Give way to another ground aircraft (<c>GW</c>), which needs an assigned taxi route: offered while taxiing and
     /// holding in position, and in the after-exit and after-pushback holds only while the aircraft has an active taxi
     /// route, since an aircraft resting after a runway exit or a push may have none. Never at parking, which has no
-    /// route; and, as with <see cref="CanFollowBehind"/>, not while the relative items replace it. On the landing rollout and
+    /// route; and not offered when the matching relative item replaces it (<see cref="SelectedCanGiveWayGround"/>). On the landing rollout and
     /// the runway exit it is offered once a TAXI stored a route behind the exit (<see cref="IMenuAircraft.HasStoredTaxiRoute"/>).
     /// </summary>
     public static bool CanGiveWayTo(IMenuAircraft? ac, MenuContext context)
     {
-        if (!IsControllable(ac) || RelativeTraffic.OffersGroundRelative(ac, context))
+        if (!IsControllable(ac) || SelectedCanGiveWayGround(ac, context))
         {
             return false;
         }
 
+        return TakesGiveWayInPhase(ac);
+    }
+
+    /// <summary>
+    /// <c>FOLLOWG</c> as a relative item: offered when the relative ground items apply and the previous selection, which
+    /// is sent the command, can take it in its phase, or is already following (the sim replaces the follow).
+    /// </summary>
+    public static bool SelectedCanFollowGround(IMenuAircraft? rightClicked, MenuContext context) =>
+        RelativeTraffic.OffersGroundRelative(rightClicked, context)
+        && context.PreviousSelection is { } selected
+        && (TakesGroundFollowInPhase(selected) || selected.CurrentPhase.StartsWith("Following", StringComparison.Ordinal));
+
+    /// <summary>
+    /// <c>GW</c> as a relative item: offered when the relative ground items apply and the previous selection, which is
+    /// sent the command, has the phase and taxi route it needs.
+    /// </summary>
+    public static bool SelectedCanGiveWayGround(IMenuAircraft? rightClicked, MenuContext context) =>
+        RelativeTraffic.OffersGroundRelative(rightClicked, context)
+        && context.PreviousSelection is { } selected
+        && (TakesGiveWayInPhase(selected) || (selected.CurrentPhase.StartsWith("Following", StringComparison.Ordinal) && ShowsGiveWay(selected)));
+
+    /// <summary>The phases that take <c>FOLLOWG</c>.</summary>
+    private static bool TakesGroundFollowInPhase(IMenuAircraft ac) =>
+        ac.CurrentPhase is "At Parking" or "Taxiing" or "Holding In Position" or "Holding After Exit" or "Holding After Pushback";
+
+    /// <summary>The phase and taxi route that take <c>GW</c>.</summary>
+    private static bool TakesGiveWayInPhase(IMenuAircraft ac)
+    {
         string phase = ac.CurrentPhase;
         return (phase is "Taxiing" or "Holding In Position")
             || ((phase is "Holding After Exit" or "Holding After Pushback") && ac.HasActiveTaxiRoute)
@@ -926,11 +954,18 @@ public static class AircraftCommandApplicability
         IsControllable(ac) && ac.IsOnGround && (ac.CurrentPhase == "Taxiing") && ac.SituationFlags.HasFlag(SituationFlags.HasTakeoffClearance);
 
     /// <summary>
-    /// Follow another ground aircraft while already following one: the sim replaces the follow. Give way while following
-    /// is admitted by this too; its taxi-route requirement is <see cref="ShowsGiveWay"/>'s.
+    /// Follow another ground aircraft while already following one: the sim replaces the follow. Not offered when the
+    /// relative Follow item replaces it (<see cref="SelectedCanFollowGround"/>).
     /// </summary>
     public static bool WidensFollowWhileFollowing(IMenuAircraft? ac, MenuContext context) =>
-        IsControllable(ac) && !RelativeTraffic.OffersGroundRelative(ac, context) && ac.CurrentPhase.StartsWith("Following", StringComparison.Ordinal);
+        IsControllable(ac) && !SelectedCanFollowGround(ac, context) && ac.CurrentPhase.StartsWith("Following", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Give way to another ground aircraft while following one; its taxi-route requirement is <see cref="ShowsGiveWay"/>'s.
+    /// Not offered when the relative Give way item replaces it (<see cref="SelectedCanGiveWayGround"/>).
+    /// </summary>
+    public static bool WidensGiveWayWhileFollowing(IMenuAircraft? ac, MenuContext context) =>
+        IsControllable(ac) && !SelectedCanGiveWayGround(ac, context) && ac.CurrentPhase.StartsWith("Following", StringComparison.Ordinal);
 
     /// <summary>The airspace-boundary holds (LevelBelow…, HoldOutside…) and an AR anchor orbit (AR anchor …).</summary>
     private static bool IsBoundaryOrAnchorHold(string phase) =>

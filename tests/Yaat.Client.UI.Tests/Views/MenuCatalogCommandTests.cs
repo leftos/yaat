@@ -3543,7 +3543,12 @@ public class MenuCatalogCommandTests
     [AvaloniaFact]
     public void GroundRelative_SendsAsTheSelectedAircraft_NamingTheRightClickedOne()
     {
-        var selected = new AircraftModel { Callsign = Selected, IsOnGround = true };
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Taxiing",
+        };
         MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
         var host = new RecordingMenuHost("");
         var menu = new ContextMenu();
@@ -3567,6 +3572,64 @@ public class MenuCatalogCommandTests
         }
 
         Assert.Equal([(Selected, $"FOLLOWG {Callsign}", Initials), (Selected, $"GW {Callsign}", Initials)], host.Sent);
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_ParkedSelectionWithNoRoute_OffersFollowButNotGiveWay()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "At Parking",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Equal(
+            [$"FOR {Selected} (SELECTED)", $"{Callsign} is taxiing, 0 ft ahead", $"Follow {Callsign}", "---", $"FOR {Callsign}"],
+            menu.Items.Select(Describe)
+        );
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_SelectionThatCanTakeNeither_HasNoForSection()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Holding Short 28R/10L",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Empty(menu.Items);
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_HoldingShortSelectionWithAStoredRoute_OffersGiveWayButNotFollow()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Holding Short 30",
+            HasStoredTaxiRoute = true,
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Equal(
+            [$"FOR {Selected} (SELECTED)", $"{Callsign} is taxiing, 0 ft ahead", $"Give way to {Callsign}", "---", $"FOR {Callsign}"],
+            menu.Items.Select(Describe)
+        );
     }
 
     [AvaloniaFact]

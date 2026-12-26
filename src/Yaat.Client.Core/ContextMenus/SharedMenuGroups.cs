@@ -1081,10 +1081,12 @@ public static class SharedMenuGroups
     /// Follow once the selected aircraft has reported the clicked one in sight; for a ground pair
     /// (<see cref="RelativeTraffic.OffersGroundRelative"/>) the dimmed line saying what the clicked aircraft is doing,
     /// where, how far ahead or behind and whether it is on the selected one's taxi route
-    /// (<see cref="RelativeGeometry.DescribeGround"/>, <see cref="IMenuHost.IsOnTaxiRoute"/>), Follow and Give way to.
+    /// (<see cref="RelativeGeometry.DescribeGround"/>, <see cref="IMenuHost.IsOnTaxiRoute"/>), Follow and Give way to, each
+    /// only where the selected aircraft can take it (<see cref="AircraftCommandApplicability.SelectedCanFollowGround"/>,
+    /// <see cref="AircraftCommandApplicability.SelectedCanGiveWayGround"/>).
     /// Each item sends as the selected aircraft and shows its quick-command glyph. Then a separator and the bold label
-    /// <c>For {clicked}</c> over the clicked aircraft's own items. Adds nothing when there is no previous selection or
-    /// neither pair applies.
+    /// <c>For {clicked}</c> over the clicked aircraft's own items. Adds nothing when there is no previous selection,
+    /// neither pair applies, or the selected aircraft of a ground pair can take neither item.
     /// </summary>
     public static void AddForSection(ItemCollection items, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
@@ -1094,7 +1096,11 @@ public static class SharedMenuGroups
         }
 
         bool airborne = RelativeTraffic.OffersAirborneRelative(aircraft, context);
-        if (!airborne && !RelativeTraffic.OffersGroundRelative(aircraft, context))
+        if (
+            !airborne
+            && !AircraftCommandApplicability.SelectedCanFollowGround(aircraft, context)
+            && !AircraftCommandApplicability.SelectedCanGiveWayGround(aircraft, context)
+        )
         {
             return;
         }
