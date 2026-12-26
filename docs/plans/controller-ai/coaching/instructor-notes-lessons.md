@@ -12,7 +12,7 @@ The gaps cluster in three places:
 
 - **Tower departures at OAK.** The instructor's most repeated IFR correction is that 30, 28R and 28L are one departure corridor: successive IFR departures are spaced as if they used one runway, three miles in the air, never by same-runway (SRS) distances alone, and never across runways as if they were independent. [05](../05-tower-brain.md) does the opposite: it gates on SRS distance and treats runways independently.
 - **Protecting the go-around and calling traffic.** Every landing clearance is taught as a bet the aircraft lands: no departure that a go-around from another corridor runway could climb into, and no VFR in the missed-approach path. Late or missing traffic advisories are the single most frequent S2 correction. The Tower brain plan has neither, beyond the LUAW traffic call.
-- **Ground's order of work and its conditional tools.** The instructor ranks the transfer to Tower above taxi requests; GroundBrain serves it after its whole queue. A departure to the far parallel is handed to Local at the near runway's hold short, since Local owns the taxiways between the runways; GroundBrain coordinates the crossing itself. "Behind" and "give way", the S1 students' most repeated missed tool, have no rule (v1 Ground is reactive).
+- **Ground's order of work and its conditional tools.** The instructor ranks the transfer to Tower above taxi requests, as GroundBrain's request queue does. A departure to the far parallel is handed to Local at the near runway's hold short, since Local owns the taxiways between the runways; GroundBrain coordinates the crossing itself. "Behind" and "give way", the S1 students' most repeated missed tool, have no rule (v1 Ground is reactive).
 
 Delivery has no brain and none planned, so its lessons are listed briefly for a future Clearance Delivery emulation. The S3 notes add a few rules the Approach sketch in [06](../06-approach-center.md) should take into its subplan, chief among them an MVA check before every vector or descent.
 
@@ -147,12 +147,12 @@ Leaving out or rewording "THEN AS FILED"; calling an RV-SID fix a transition or 
 - **NG21 — A departure to the far parallel is handed off at the near runway's hold short.** Local owns the taxiways between the 28s, so an aircraft for the far 28 is told to hold short of the first runway and transferred, with no crossing coordination; Local crosses it and launches it. With KOAK sending props to 28R, every south-field prop is this case (B north, hold short of 28L).
   - Brain: Ground. `RunwayCrossingRule` asks Local to cross the near runway and `HandToLocalRule` waits until every crossing is behind. Verdict: **conflicts** (generalises SFO G15). Rule: when the taxiway between the parallels is Local's (KOAK knowledge, `jurisdictionOverrides` in K1b), hand the departure off at the near runway's hold short and leave the crossing to Local.
 - **NG22 — A transfer is not held behind later taxi calls.** It is quick, so it goes out ahead of taxi requests; converging conflicts are resolved first.
-  - Brain: Ground; `GroundBrain.Tick` runs `HandToLocalRule` after the whole queue, so every taxi and push request transmits first. Verdict: **conflicts**. Rule: rank the transfer after runway exits and crossings, ahead of taxi and pushback requests.
+  - Brain: Ground; `GroundRequestQueue` ranks the transfer (`HandToLocalRule`) after runway exits and crossings, ahead of taxi and pushback requests. Verdict: **covered**.
 
 ### Order of work
 
 - **NG23 — Priorities.** Moving aircraft (scan), runway exits, transfers to Tower, taxi requests, then IFR clearances, with VFR callers ahead of clearances; within a "behind", the aircraft on a runway exit goes first (OAK SOP 3-1). First come, first served still applies within a level.
-  - Brain: Ground, `GroundRequestQueue` tiers (exit or crossing, stopped on the movement area, stand taxi, push). Verdict: **covered** except the transfer's place (NG22); confirms SFO G1.
+  - Brain: Ground, `GroundRequestQueue` tiers (exit or crossing, transfer, stopped on the movement area, stand taxi, push). Verdict: **covered**; confirms SFO G1.
 - **NG24 — Acknowledge every caller.** A caller you cannot serve soon gets `STANDBY`, so it does not keep calling; never key over a pilot.
   - Brain: Ground; `AiRuleScope.TryAnswer` waits silently through think time and pacing, and only `PushOffStandRule` and L11 answer standby. Verdict: **gap** (confirms SFO G19). Rule: a pilot request still unanswered after one full pacing round gets "standby".
 
@@ -309,7 +309,7 @@ The Approach brain is a sketch ([06](../06-approach-center.md): descend to a fee
 2. **Go-around protection across runways** (NT4, NT5): no departure into another corridor runway's go-around path, and a traffic-aware go-around instruction. Without it an AI Local reproduces the instructor's most frequent disqualifying error.
 3. **Traffic advisories and safety alerts for Local** (NT29, NT30, NT26): both-ways advisories from projected convergence, traffic alerts from the conflict alert, and VFR-moves-not-IFR resolution. Settle NT31 first.
 4. **Landing clearances on anticipated separation** (NT16): clearing only on a satisfied gate delays clearances to short final, which the notes say causes go-arounds. Bring the CA7 item forward into CA2.
-5. **Ground transfer ranking and the far-parallel handoff** (NG22, NG21): rank `HandToLocalRule` above taxi and push requests, and hand far-28 departures to Local at the near hold short. Small changes to shipped code.
+5. **Ground far-parallel handoff** (NG21): hand far-28 departures to Local at the near hold short. A small change to shipped code.
 6. **Ground conditional taxi and head-on avoidance** (NG8, NG10, NG1): "behind" and "give way" in taxi and push instructions and a head-on route check; the instructor's most repeated S1 point, and the CA1 W gridlock finding.
 7. **VFR departures and first-contact duties for Local** (NT10, NT11, NT20, NT21): pattern exit plus SOP 4-6 restriction in every VFR `CTO`, and the source-dependent check-in sequence.
 8. **Crossing coordination protocol** (NG14, NG15, NG17, NT28): count-carrying requests, conditional approvals read back, "all crossings complete", both 28s on B, and the far-side check. Fold into CA2's bus design.

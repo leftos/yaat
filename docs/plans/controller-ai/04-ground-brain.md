@@ -8,7 +8,7 @@ jurisdiction and handoff flow in [02](02-positions-and-handoffs.md). Reviewed ag
 
 ## Rules (priority order)
 
-The numbers label the rules; they are not the serving order. Rules 0, 1, 2 and 4 serve one request queue (see "Request queue" in the CA1 implementation notes), and rule 5 runs after it.
+The numbers label the rules; they are not the serving order. Rules 0, 1, 2, 4 and 5 serve one request queue (see "Request queue" in the CA1 implementation notes).
 
 1. **Answer ready-to-taxi.** Open `Taxi` pilot request → the **facility runway-in-use**
    (scenario/room configuration if present; else resolved once per weather update into shared AI
@@ -77,18 +77,20 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
-- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers and every crossing rule 2 would clear.
+- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers, every crossing rule 2 would clear and every transfer to Local rule 5 owes.
 
-  `GroundBrain` walks it in order and asks each entry's owning rule to serve it; pacing lets only the first transmission through. Watchdogs run before the walk and rule 5 after it.
+  `GroundBrain` walks it in order and asks each entry's owning rule to serve it; pacing lets only the first transmission through. Watchdogs run before the walk.
 
   Urgency tiers, most urgent first:
 
   1. An aircraft whose tail is still inside a runway, asking to taxi; a crossing for an aircraft moving to its bar.
-  2. An aircraft stopped on the movement area: at a bar, holding after its push, after its runway exit or a `CLRWY`, or on a taxiway.
-  3. Any other taxi request (a stand, spot or ramp).
-  4. A pushback request.
+  2. A crossing for an aircraft stopped at its bar; a taxi request from an aircraft holding after its runway exit or a `CLRWY`.
+  3. A transfer to Local.
+  4. A taxi request from an aircraft holding after its push, or stopped on a movement-area taxiway (in position or short of a taxiway bar).
+  5. Any other taxi request (a stand, spot or ramp).
+  6. A pushback request.
 
-  Within a tier crossings come first, by distance to the bar, then pilot requests by first ask; the callsign breaks ties. A request first asked more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
+  Within a tier crossings and transfers come first, by distance to the bar, then pilot requests by first ask; the callsign breaks ties. A request first asked more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
 
   The think time of an answer to a pilot request runs from its first ask (`AiRuleScope.TryAnswer`), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
 
@@ -152,6 +154,8 @@ would obscure v1 signal.
 - **Rule 5** — `HandToLocalRule`: `CT <Local callsign>` (from `AiPositionResolver.Catalog`) while still taxiing, no uncleared crossing
   ahead, within `HandoffDistanceFt` = 1,200 ft of the departure bar along the route — so the pilot's "holding short, ready" call
   (`HoldingShortPhase.OnStart`, roster-resolved) goes to Local, and the destination-runway hold stays Local's jurisdiction as CA0b left it.
+
+  The transfer is a request-queue entry. Its think time starts `TransferNoticeLeadFt` = 400 ft before the transfer comes due, so the `CT` is ready by then.
 - **The pilot side** (`Pilot/TaxiInRequest.cs`): `RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; the idle
   phase the exit ends in (`HoldingAfterExitPhase`, or `HoldingInPositionPhase` after a pull-up crossing) makes the call three seconds
   later to whoever answers ground calls (`PilotContactRoster.ResolveFor(… "GND" …)` without the airborne transfer-SOP check — a landed

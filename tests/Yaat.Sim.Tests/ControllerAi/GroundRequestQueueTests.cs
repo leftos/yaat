@@ -92,7 +92,7 @@ public class GroundRequestQueueTests
     }
 
     [Fact]
-    public void GroundTier_TaxiAfterAPushOrARunwayExit_IsTierTwo_FromAParkedAircraftTierThree_PushbackTierFour()
+    public void GroundTier_TaxiAfterARunwayExit_IsTierTwo_AfterAPushTierFour_FromAParkedAircraftTierFive_PushbackTierSix()
     {
         AirportGroundLayout layout = OakLayout();
         LatLon stand = StandPosition(layout);
@@ -100,10 +100,35 @@ public class GroundRequestQueueTests
         AircraftState exited = OnTheGround("EXITED", TaxiwayPosition(layout), layout, new HoldingAfterExitPhase());
         AircraftState parked = OnTheGround("PARKED", stand, layout, new AtParkingPhase());
 
-        Assert.Equal(2, Tier(pushed, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(4, Tier(pushed, QueuedRequestKind.TaxiOut, layout));
         Assert.Equal(2, Tier(exited, QueuedRequestKind.TaxiIn, layout));
-        Assert.Equal(3, Tier(parked, QueuedRequestKind.TaxiOut, layout));
-        Assert.Equal(4, Tier(parked, QueuedRequestKind.Pushback, layout));
+        Assert.Equal(5, Tier(parked, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(6, Tier(parked, QueuedRequestKind.Pushback, layout));
+    }
+
+    [Fact]
+    public void GroundTier_Transfer_IsTierThree()
+    {
+        AirportGroundLayout layout = OakLayout();
+        AircraftState departing = OnTheGround("DEPART", TaxiwayPosition(layout), layout, new HoldingInPositionPhase());
+
+        Assert.Equal(3, Tier(departing, QueuedRequestKind.Transfer, layout));
+    }
+
+    [Fact]
+    public void Order_ATransferRanksAfterARunwayExitAndAStoppedCrossing_AheadOfAnAgedPostPushRequest()
+    {
+        double aged = Now - GroundRequestQueue.AgePromotionSeconds - 1;
+        GroundRequestQueue queue = Build(
+            Request("STAND", 5, 0),
+            Request("PUSHED", 4, aged),
+            ("TRANSFER", new QueueCandidate(QueuedRequestKind.Transfer, null, 1000), 3),
+            Request("EXIT", 2, Now - 10),
+            Crossing("CROSS", 2, 50)
+        );
+
+        Assert.Equal(["CROSS", "EXIT", "TRANSFER", "PUSHED", "STAND"], Callsigns(queue));
+        Assert.Equal([2, 2, 3, 3, 4], queue.Entries.Select(e => e.EffectiveTier));
     }
 
     /// <summary>
@@ -128,11 +153,11 @@ public class GroundRequestQueueTests
     }
 
     /// <summary>
-    /// An aircraft holding in position, not after a runway clearing, asking to taxi: tier 2 on a movement-area taxiway, tier
-    /// 3 at a parking stand.
+    /// An aircraft holding in position, not after a runway clearing, asking to taxi: tier 4 on a movement-area taxiway, tier
+    /// 5 at a parking stand.
     /// </summary>
     [Fact]
-    public void GroundTier_TaxiFromAHoldInPosition_OnATaxiwayIsTierTwo_AtAStandTierThree()
+    public void GroundTier_TaxiFromAHoldInPosition_OnATaxiwayIsTierFour_AtAStandTierFive()
     {
         AirportGroundLayout layout = OakLayout();
         AircraftState onTaxiway = OnTheGround("ONTWY", TaxiwayPosition(layout), layout, new HoldingInPositionPhase());
@@ -140,8 +165,8 @@ public class GroundRequestQueueTests
         Assert.False(RampLaneReposition.StartsOffMovementArea(layout, onTaxiway.Position, atParking: false, onTaxiway.AircraftType));
         Assert.True(RampLaneReposition.StartsOffMovementArea(layout, atStand.Position, atParking: false, atStand.AircraftType));
 
-        Assert.Equal(2, Tier(onTaxiway, QueuedRequestKind.TaxiOut, layout));
-        Assert.Equal(3, Tier(atStand, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(4, Tier(onTaxiway, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(5, Tier(atStand, QueuedRequestKind.TaxiOut, layout));
     }
 
     /// <summary>
@@ -181,11 +206,11 @@ public class GroundRequestQueueTests
 
     /// <summary>
     /// An aircraft holding in position on a ramp taxilane away from any stand (the middle of OAK's longest TE edge, TE being a
-    /// ramp taxilane) asking to taxi is tier 3; one holding short of a taxiway bar is tier 2 on a movement-area taxiway (W)
-    /// and tier 3 on the TE ramp taxilane.
+    /// ramp taxilane) asking to taxi is tier 5; one holding short of a taxiway bar is tier 4 on a movement-area taxiway (W)
+    /// and tier 5 on the TE ramp taxilane.
     /// </summary>
     [Fact]
-    public void GroundTier_TaxiFromARampTaxilaneIsTierThree_FromATaxiwayBarTierTwoOnTheMovementArea()
+    public void GroundTier_TaxiFromARampTaxilaneIsTierFive_FromATaxiwayBarTierFourOnTheMovementArea()
     {
         AirportGroundLayout layout = OakLayout();
         LatLon taxilane = MiddleOfLongestEdge(layout, "TE");
@@ -204,9 +229,9 @@ public class GroundRequestQueueTests
         );
         AircraftState shortOnTaxilane = Unstarted("SHORTLANE", taxilane, new HoldingShortPhase(TaxiwayBar("TE"), HoldShortArrival.HeldShort));
 
-        Assert.Equal(3, Tier(onTaxilane, QueuedRequestKind.TaxiOut, layout));
-        Assert.Equal(2, Tier(shortOnTaxiway, QueuedRequestKind.TaxiOut, layout));
-        Assert.Equal(3, Tier(shortOnTaxilane, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(5, Tier(onTaxilane, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(4, Tier(shortOnTaxiway, QueuedRequestKind.TaxiOut, layout));
+        Assert.Equal(5, Tier(shortOnTaxilane, QueuedRequestKind.TaxiOut, layout));
     }
 
     private static HoldShortPoint TaxiwayBar(string taxiway) =>

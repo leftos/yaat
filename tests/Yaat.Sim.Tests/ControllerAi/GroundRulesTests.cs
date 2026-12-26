@@ -1676,6 +1676,194 @@ public class GroundRulesTests
     }
 
     /// <summary>
+    /// A departure within the hand-off distance of its runway bar, and a parked aircraft that asked to taxi earlier: Ground
+    /// says the transfer to Tower first, then answers the taxi request.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_TransferDue_IsSaidBeforeAnEarlierTaxiRequestFromAParkedAircraft()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TransferStaging staged = DepartureDueForTransfer(_zoa, "MTN1", "C172", "100");
+        AskedAt(staged.Other, PilotPendingRequestKind.Taxi, staged.Now - 100);
+
+        List<AiCommandRequest> said = TickThreeTimes(staged, staged.Other);
+
+        AssertTransferThen(said, staged.Other, "TAXIAUTO ");
+    }
+
+    /// <summary>The same as the taxi case, with a parked jet asking for its push.</summary>
+    [Fact]
+    public void GroundBrain_TransferDue_IsSaidBeforeAnEarlierPushbackRequest()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TransferStaging staged = DepartureDueForTransfer(_zoa, "25", "B738", "430");
+        AskedAt(staged.Other, PilotPendingRequestKind.Pushback, staged.Now - 100);
+
+        List<AiCommandRequest> said = TickThreeTimes(staged, staged.Other);
+
+        AssertTransferThen(said, staged.Other, "PUSH ");
+    }
+
+    /// <summary>An arrival held after its runway exit asking to taxi in is answered before a due transfer.</summary>
+    [Fact]
+    public void GroundBrain_RunwayExitTaxiIn_IsServedBeforeATransfer()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TransferStaging staged = DepartureDueForTransfer(_zoa, "MTN1", "C172", "100");
+        AirportGroundLayout layout = staged.Engine.ResolveGroundLayout(staged.Departure)!;
+        (GroundNode near, GroundNode far) = LongWEdge(layout);
+        var arrival = new AircraftState
+        {
+            Callsign = "N9CL",
+            AircraftType = "C172",
+            Position = Midpoint(near, far),
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        arrival.Phases.Add(new HoldingAfterExitPhase());
+        arrival.Phases.Start(CommandDispatcher.BuildMinimalContext(arrival, ActiveRunways.Empty, layout));
+        TaxiInRequested(arrival, "SIG1", staged.Now - 100);
+
+        List<AiCommandRequest> said = TickThreeTimes(staged, arrival);
+
+        Assert.Equal(arrival.Callsign, said[0].Callsign);
+        Assert.Equal("TAXIAUTO @SIG1", said[0].Canonical);
+        Assert.Contains(said, c => (c.Callsign == staged.Departure.Callsign) && (c.Canonical == "CT OAK_TWR"));
+    }
+
+    /// <summary>
+    /// A parked aircraft's taxi request that Ground noticed on earlier passes, its think time ending just as the departure comes
+    /// within the hand-off distance: the transfer is still said first.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_TransferDue_IsSaidBeforeATaxiRequestGroundHadAlreadyNoticed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        double dueAt = DepartureDueForTransfer(_zoa, "MTN1", "C172", "100").Now;
+        TransferStaging staged = DepartureTaxiingForTransfer(_zoa, "MTN1", "C172", "100");
+        AirportGroundLayout layout = staged.Engine.ResolveGroundLayout(staged.Departure)!;
+        double askedAt = dueAt - AiPacing.ThinkTimeSeconds(staged.Other.Callsign, "answer-taxi-out") - 0.5;
+        var brain = new GroundBrain(staged.Ground);
+        var sink = new RecordingAiCommandSink();
+        bool asked = false;
+        double now = staged.Now;
+        while ((sink.Issued.Count == 0) && (now < dueAt + AiPacing.ThinkMaxSeconds))
+        {
+            staged.Engine.TickOneSecond();
+            now = staged.Engine.Scenario!.ElapsedSeconds;
+            if (!asked && (now >= askedAt))
+            {
+                AskedAt(staged.Other, PilotPendingRequestKind.Taxi, askedAt);
+                asked = true;
+            }
+            else if (!asked)
+            {
+                staged.Other.PendingPilotRequest = null;
+            }
+
+            brain.Tick(AiTestFixture.Context(staged.Engine, [staged.Departure, staged.Other], [staged.Ground, staged.Tower], now, [], sink));
+        }
+
+        AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
+        Assert.Equal(staged.Departure.Callsign, first.Callsign);
+        Assert.Equal("CT OAK_TWR", first.Canonical);
+        Assert.True(TaxiRouteProgress.DistanceToDestinationBarFt(staged.Departure, layout) <= HandToLocalRule.HandoffDistanceFt);
+    }
+
+    private sealed record TransferStaging(
+        SimulationEngine Engine,
+        AiPositionConfig Ground,
+        AiPositionConfig Tower,
+        AircraftState Departure,
+        AircraftState Other,
+        double Now
+    );
+
+    /// <summary>
+    /// Ground and Tower staffed: the C172 on parking 29 just given its taxi to runway 30 (no crossing on the way), and a second
+    /// aircraft of <paramref name="type"/> still parked on <paramref name="stand"/>.
+    /// </summary>
+    private static TransferStaging DepartureTaxiingForTransfer(ArtccConfigRoot zoa, string stand, string type, string cruiseSpeed)
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        AiPositionConfig tower = TestAiPositions.OakTower(zoa);
+        string scenario = AddSecondJet(
+            AiTestFixture.ParkedAtOak.Replace("\"parking\": \"SIG1\"", "\"parking\": \"29\""),
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace("\"C172\"", $"\"{type}\"", StringComparison.Ordinal)
+                    .Replace("\"cruiseSpeed\": 100", $"\"cruiseSpeed\": {cruiseSpeed}", StringComparison.Ordinal)
+                    .Replace("\"parking\": \"29\"", $"\"parking\": \"{stand}\"", StringComparison.Ordinal)
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, zoa, 7, [ground, tower]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState departure = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftState other = engine.FindAircraft(SecondCallsign)!;
+        return new TransferStaging(engine, ground, tower, departure, other, engine.Scenario!.ElapsedSeconds);
+    }
+
+    /// <summary><see cref="DepartureTaxiingForTransfer"/> run on until the departure is within the hand-off distance.</summary>
+    private static TransferStaging DepartureDueForTransfer(ArtccConfigRoot zoa, string stand, string type, string cruiseSpeed)
+    {
+        TransferStaging staged = DepartureTaxiingForTransfer(zoa, stand, type, cruiseSpeed);
+        AirportGroundLayout layout = staged.Engine.ResolveGroundLayout(staged.Departure)!;
+        AiTestFixture.TickUntil(
+            staged.Engine,
+            staged.Departure.Callsign,
+            ac => TaxiRouteProgress.DistanceToDestinationBarFt(ac, layout) <= HandToLocalRule.HandoffDistanceFt,
+            400
+        );
+        Assert.Null(TaxiRouteProgress.NextUnclearedCrossing(staged.Departure, layout));
+        return staged with { Now = staged.Engine.Scenario!.ElapsedSeconds };
+    }
+
+    /// <summary>
+    /// Three passes of a Ground brain over the departure and <paramref name="other"/>, a think time apart, the world not
+    /// moving; returns what was said, in order.
+    /// </summary>
+    private static List<AiCommandRequest> TickThreeTimes(TransferStaging staged, AircraftState other)
+    {
+        var brain = new GroundBrain(staged.Ground);
+        var sink = new RecordingAiCommandSink();
+        for (int pass = 0; pass < 3; pass++)
+        {
+            double now = staged.Now + (pass * AiPacing.ThinkMaxSeconds);
+            brain.Tick(AiTestFixture.Context(staged.Engine, [staged.Departure, other], [staged.Ground, staged.Tower], now, [], sink));
+        }
+
+        return [.. sink.Issued];
+    }
+
+    private static void AssertTransferThen(List<AiCommandRequest> said, AircraftState other, string answer)
+    {
+        Assert.True(said.Count >= 2, string.Join("; ", said.Select(c => $"{c.Callsign} {c.Canonical}")));
+        Assert.Equal(AiTestFixture.Callsign, said[0].Callsign);
+        Assert.Equal("CT OAK_TWR", said[0].Canonical);
+        Assert.Equal(other.Callsign, said[1].Callsign);
+        Assert.StartsWith(answer, said[1].Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Two jets on one OAK ramp: the earlier asker is held (an aircraft sits on its stand, so no target is clear) and the later
     /// asker's way is clear. The earlier asker reserves its ramp area, so the later one is not pushed: it stands by, told
     /// who it waits for.
@@ -2509,12 +2697,12 @@ public class GroundRulesTests
 
     /// <summary>
     /// The jet on RON10 finds every target blocked and reserves its ramp area and alley; on the same tick a B738 stopped on
-    /// taxiway W at B (tier 2, so ahead of the push in the queue) asks to taxi in to RON9, a route into that alley. The push's
-    /// reservation is decided before the tier-2 request is served, so the taxier hears the reasoned standby, never a taxi.
+    /// taxiway W at B (tier 4, so ahead of the push in the queue) asks to taxi in to RON9, a route into that alley. The push's
+    /// reservation is decided before the tier-4 request is served, so the taxier hears the reasoned standby, never a taxi.
     /// Driven through the Ground brain's full pass.
     /// </summary>
     [Fact]
-    public void GroundQueue_Tier2TaxierAheadOfAHeldPush_RouteIntoItsAlley_IsHeldWithTheReasonedStandby()
+    public void GroundQueue_StoppedTaxiwayTaxierAheadOfAHeldPush_RouteIntoItsAlley_IsHeldWithTheReasonedStandby()
     {
         if (_zoa is null)
         {
@@ -2525,7 +2713,7 @@ public class GroundRulesTests
             taxierAskedAgo: 20,
             new HoldingInPositionPhase()
         );
-        Assert.Equal([(taxier.Callsign, 2), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+        Assert.Equal([(taxier.Callsign, 4), (asker.Callsign, 6)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
 
         run.Tick(now + 1);
         run.Tick(now + 2);
@@ -2535,7 +2723,7 @@ public class GroundRulesTests
 
     /// <summary>
     /// The same held RON10 push and taxier on W at B, but the taxier first asked longer ago than the age promotion, so it ranks
-    /// in tier 1. Whether a reservation can hold it is judged on its base tier (2, stopped on a taxiway), so it is still held
+    /// in tier 3. Whether a reservation can hold it is judged on its base tier (4, stopped on a taxiway), so it is still held
     /// with the reasoned standby.
     /// </summary>
     [Fact]
@@ -2550,7 +2738,7 @@ public class GroundRulesTests
             taxierAskedAgo: GroundRequestQueue.AgePromotionSeconds + 20,
             new HoldingInPositionPhase()
         );
-        Assert.Equal([(taxier.Callsign, 1), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+        Assert.Equal([(taxier.Callsign, 3), (asker.Callsign, 6)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
 
         run.Tick(now + 1);
         run.Tick(now + 2);
@@ -2602,7 +2790,7 @@ public class GroundRulesTests
             taxierAskedAgo: 20,
             new HoldingInPositionPhase("28L", "30")
         );
-        Assert.Equal([(taxier.Callsign, 1), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+        Assert.Equal([(taxier.Callsign, 1), (asker.Callsign, 6)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
 
         run.Tick(now + 1);
         run.Tick(now + 2);
@@ -2628,7 +2816,7 @@ public class GroundRulesTests
             new ClearRunwayPhase(runwayNodeId: 0, approachNodeId: 0),
             new HoldingInPositionPhase()
         );
-        Assert.Equal([(taxier.Callsign, 2), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+        Assert.Equal([(taxier.Callsign, 2), (asker.Callsign, 6)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
 
         run.Tick(now + 1);
         run.Tick(now + 2);

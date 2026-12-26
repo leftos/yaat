@@ -8,9 +8,9 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// all as canonical commands through the sink, paced like a real frequency. The watchdog rules run first, unpaced, so a
 /// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
 /// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first (every pushback answer decided
-/// before the walk, so a held push's reservation holds a taxi request wherever it is queued), and the hand-off to Local runs
-/// last. Per-aircraft memos remember what was issued and what is awaited; last tick's outcomes settle them before any rule
-/// runs.
+/// before the walk, so a held push's reservation holds a taxi request wherever it is queued). The hand-off to Local is served
+/// from that queue too, after runway exits and crossings. Per-aircraft memos remember what was issued and what is awaited;
+/// last tick's outcomes settle them before any rule runs.
 /// </summary>
 public sealed class GroundBrain : IPositionBrain
 {
@@ -33,7 +33,7 @@ public sealed class GroundBrain : IPositionBrain
     public GroundBrain(AiPositionConfig position)
     {
         Position = position;
-        _servers = [_pushOffStand, _taxiOut, _crossing, _taxiIn];
+        _servers = [_pushOffStand, _taxiOut, _crossing, _taxiIn, _handToLocal];
     }
 
     public AiPositionConfig Position { get; }
@@ -69,7 +69,6 @@ public sealed class GroundBrain : IPositionBrain
         }
 
         ServeQueue(scope);
-        _handToLocal.Evaluate(scope);
     }
 
     /// <summary>
@@ -106,6 +105,7 @@ public sealed class GroundBrain : IPositionBrain
             QueuedRequestKind.TaxiOut => _taxiOut,
             QueuedRequestKind.Crossing => _crossing,
             QueuedRequestKind.TaxiIn => _taxiIn,
+            QueuedRequestKind.Transfer => _handToLocal,
             _ => throw new InvalidOperationException($"no Ground rule serves {kind} entries"),
         };
 

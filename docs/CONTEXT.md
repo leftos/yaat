@@ -365,7 +365,7 @@ A clearance for a hold short still ahead of a rolling aircraft, set before it re
 _Avoid_: release (a release lifts a hold the aircraft is already stopped at)
 
 **Request queue** (AI Ground):
-The pilot requests and runway crossings AI Ground has to answer, derived afresh each tick and served most urgent first: by urgency tier, then crossings before requests, crossings by distance to the bar and requests by first ask (`GroundRequestQueue`). A held pushback reserves its ramp area and stand alley against other pushbacks and taxi requests (see **Reservation**).
+The pilot requests, runway crossings and transfers to Local AI Ground has to serve, derived afresh each tick, most urgent first: by urgency tier, then crossings and transfers (by distance to the bar) before requests (by first ask) (`GroundRequestQueue`). A held pushback reserves its ramp area and stand alley against other pushbacks and taxi requests (see **Reservation**).
 _Avoid_: departure queue (aircraft holding short of a runway)
 
 **Reservation** (AI Ground):
@@ -395,7 +395,7 @@ _Avoid_: stopped inside the holding distance (that is a named exit whose own bar
 An airport layout's taxiway network (`AirportGroundLayout.HasTaxiGraph`: it has nodes). An airport has none when there is no layout at all or the map carries runway features only (FAT, RNO, SJC): a landing there rolls to a stop on the runway and the aircraft is auto-deleted, and the call-up classification is `None`.
 
 **Urgency tier**:
-An entry's rank in AI Ground's request queue, 1 the most urgent: 1, a tail still inside a runway, or a crossing for an aircraft moving to its bar; 2, stopped on the movement area (at a bar, after its push, its runway exit or a `CLRWY`, or on a taxiway); 3, a taxi request from a stand, spot or ramp; 4, pushback. A request first asked more than 300 s ago ranks one tier higher, once.
+An entry's rank in AI Ground's request queue, 1 the most urgent: 1, a tail still inside a runway, or a crossing for an aircraft moving to its bar; 2, stopped at a crossing bar, or a taxi request held after a runway exit or `CLRWY`; 3, a transfer to Local; 4, a taxi request held after a push or stopped on the movement area; 5, any other taxi request; 6, pushback. A request first asked more than 300 s ago ranks one tier higher, once.
 
 **Wingtip-clearance floor**:
 The least distance from a taxiway hold-short holder's nose to the centreline of the taxiway it holds short of: the half-span of the widest aircraft the airport can take, judged by its widest runway, plus 25 ft (`HoldShortAnnotator.WingtipClearanceFloorFt`, docs/ground/hold-short-placement.md).

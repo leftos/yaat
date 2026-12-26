@@ -7,53 +7,94 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// Ground rule 5: a departure taxiing up to its runway, with every crossing behind it, is transferred to the tower
 /// (<c>CT OAK_TWR</c>) shortly before the hold-short bar (7110.65 §2-1-17.a), so the pilot's "holding short, ready"
 /// call goes to Local. Only while someone — an AI position or a human — holds Local at the airport: a combined cab
-/// transfers nothing.
+/// transfers nothing. The transfer is served from the position's request queue (<see cref="QueuedRequestKind.Transfer"/>).
 /// </summary>
-public sealed class HandToLocalRule : IDecisionRule
+public sealed class HandToLocalRule : IQueueServingRule
 {
     /// <summary>Along-route distance to the departure-runway bar at which the transfer is made (about forty seconds of taxi).</summary>
     public const double HandoffDistanceFt = 1200;
+
+    /// <summary>
+    /// How far before <see cref="HandoffDistanceFt"/> the think time starts (about 8 s of taxi at 30 kt, the longest think
+    /// time), so the transfer is ready when it comes due.
+    /// </summary>
+    public const double TransferNoticeLeadFt = 400;
 
     private readonly Dictionary<string, string?> _localByAirport = new(StringComparer.OrdinalIgnoreCase);
 
     public string Name => "hand-to-local";
 
-    public void Evaluate(AiRuleScope scope)
+    public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
+
+    public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.Transfer;
+
+    /// <summary>
+    /// For every aircraft in the jurisdiction with no transfer entry: starts its think time when it is within
+    /// <see cref="TransferNoticeLeadFt"/> of coming due, and forgets it otherwise.
+    /// </summary>
+    public void BeginPass(AiRuleScope scope)
     {
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
+            if (scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Transfer))
+            {
+                continue;
+            }
+
             AiAircraftMemo memo = scope.MemoFor(aircraft);
-            AirportGroundLayout? layout = scope.Tick.LayoutFor(aircraft);
-            if (memo.Intent == GroundIntent.HandedToLocal || TaxiRouteProgress.DistanceToDestinationBarFt(aircraft, layout) is not { } distanceFt)
+            if (TransferDistanceFt(scope, aircraft, HandoffDistanceFt + TransferNoticeLeadFt) is null)
             {
                 memo.ForgetObservation(Name);
-                continue;
             }
-
-            if ((distanceFt > HandoffDistanceFt) || (TaxiRouteProgress.NextUnclearedCrossing(aircraft, layout) is not null))
+            else
             {
-                memo.ForgetObservation(Name);
-                continue;
-            }
-
-            if (!memo.CanAct(scope.Now))
-            {
-                continue;
-            }
-
-            string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
-            if (LocalCallsign(scope, airport) is not { } local)
-            {
-                continue;
-            }
-
-            var intent = new AiIntent(Name, $"{distanceFt:F0} ft from the departure-runway bar, no crossing ahead: transferred to {local}");
-            if (scope.TryIssue(aircraft, memo, $"CT {local}", intent))
-            {
-                memo.Intent = GroundIntent.HandedToLocal;
+                memo.Observe(Name, scope.Now);
             }
         }
     }
+
+    /// <summary>
+    /// The along-route distance to the departure-runway bar of an aircraft owed a transfer to Local once it is that close: not
+    /// yet transferred, within <paramref name="withinFt"/> of its destination bar with no crossing ahead, while someone holds
+    /// Local at its airport; else null.
+    /// </summary>
+    internal static double? TransferDistanceFt(AiRuleScope scope, AircraftState aircraft, double withinFt)
+    {
+        AirportGroundLayout? layout = scope.Tick.LayoutFor(aircraft);
+        if (
+            (scope.MemoFor(aircraft).Intent == GroundIntent.HandedToLocal)
+            || (TaxiRouteProgress.DistanceToDestinationBarFt(aircraft, layout) is not { } distanceFt)
+        )
+        {
+            return null;
+        }
+
+        if ((distanceFt > withinFt) || (TaxiRouteProgress.NextUnclearedCrossing(aircraft, layout) is not null))
+        {
+            return null;
+        }
+
+        string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
+        return ((!string.IsNullOrWhiteSpace(airport)) && CabStaffing.LocalIsStaffed(scope, airport)) ? distanceFt : null;
+    }
+
+    public void Serve(AiRuleScope scope, QueuedRequest entry)
+    {
+        AircraftState aircraft = entry.Aircraft;
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        if (!memo.CanAct(scope.Now) || (LocalCallsign(scope, PilotContactRoster.SurfaceAirportOf(aircraft)) is not { } local))
+        {
+            return;
+        }
+
+        var intent = new AiIntent(Name, $"{entry.BarDistanceFt:F0} ft from the departure-runway bar, no crossing ahead: transferred to {local}");
+        if (scope.TryIssue(aircraft, memo, $"CT {local}", intent))
+        {
+            memo.Intent = GroundIntent.HandedToLocal;
+        }
+    }
+
+    public void EndPass(AiRuleScope scope) { }
 
     /// <summary>The Local position to transfer to, or null while nobody holds one — a combined cab transfers nothing (§2-1-17.a).</summary>
     private string? LocalCallsign(AiRuleScope scope, string? airport)
