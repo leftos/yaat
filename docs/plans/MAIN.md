@@ -1261,7 +1261,7 @@
 
 ## Runway safety and solo scoring
 
-### 1 Defects (4/27 done)
+### 1 Defects (5/28 done)
 - [ ] YAAT-816 Judge only the nose on the approach to an uncleared hold within 30° of the runway axis
 - [ ] YAAT-1787 RPO advisor and SameRunwaySeparation treat a restricted low approach (3-10-10) as a departing leader
 - [ ] YAAT-818 Resolve the CLAND fouler warning against the landing runway's airport layout
@@ -1283,7 +1283,7 @@
 - [ ] YAAT-1498 Keep a runway configuration that names one runway twice from throwing in the ASDE-X alert step
 - [ ] YAAT-1502 Rebuild ASDE-X hold bars when a pushed runway footprint changes, not only on a layout or id change
 - [ ] YAAT-1497 Latch a live-traffic shadow's landed-on-runway flag at every ASDE-X facility, not only the primary airport
-- [ ] YAAT-4138 AI crossing gate: a forced rollout that stops short and backtracks before reporting no exit ahead can release a crossing · ships when ready
+- [ ] YAAT-4249 An exiting arrival still rolling on the runway reads as crossing and opens the AI crossing gate
 
 ### 2 Refinements and rulings (3/23 done)
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
@@ -1355,7 +1355,7 @@
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
-      - [ ] YAAT-4213 YAAT-4189 B: MON / MONITOR hands a ground aircraft to a position with no check-in
+      - [/] YAAT-4213 YAAT-4189 B: MON / MONITOR hands a ground aircraft to a position with no check-in · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
     - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
   - [ ] YAAT-4109 Controller AI: build the coordination bus between AI positions (party line, hand-offs, point-outs) · ships when ready
@@ -1432,9 +1432,10 @@
 
 ## Ground traffic: follow, give-way and conflicts
 
-### 1 Defects (3/6 done)
+### 1 Defects (3/7 done)
 - [ ] YAAT-3916 The taxier's predicted swept path fouls parked neighbours on taxi-outs the flown path clears (E3K beside E2, FDX440)
 - [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it
+- [ ] YAAT-4248 A reroute at a ground standoff turns the aircraft about through the other's outline · release vNext
 
 ### 2 Refinements and rulings (1/3 done)
 - [ ] YAAT-3917 TAXI A after a push at KSFO E3K beside E2 turns within the parked aircraft's floor and is not held
@@ -1515,7 +1516,7 @@
 - [ ] YAAT-4093 A pushed aircraft held at 0 kt at the KSFO F6/F7 standoff creeps at 0.1 kt and flips its heading every pass
 - [ ] YAAT-4168 Old pushback rules deadlock a vacating taxier already inside a tow's path
 
-### 2 Refinements and rulings (21/49 done)
+### 2 Refinements and rulings (21/50 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1543,6 +1544,7 @@
   - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
   - [ ] YAAT-4175 Same-edge head-on: the path that leaves the shared edge first goes
 - [ ] YAAT-4158 Unstarted repositioning tow waits for a routed taxier instead of the callsign tie-break
+- [ ] YAAT-4247 Investigate PUSH for a taxiing aircraft: a tug arrives and pushes it back along the taxiway · release vNext+1
 
 ### 3 Hygiene and tests (6/16 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
