@@ -450,10 +450,10 @@ public static partial class GroundConflictDetector
     /// The index of the first sample of <paramref name="path"/> where the taxier's outline comes within the floor
     /// <paramref name="floor"/> rules (<see cref="PathCrossFloor.PairBuffer"/>: <see cref="GroundOutlineSweep.FloorFt"/> at the
     /// full buffer, not anchored to where the taxier stands; <see cref="PathCrossFloor.Anchored"/>: the floor anchored where a
-    /// move began — for the inside-floor taxier release, deliberately to its live pose) of any of the obstacle's poses, judged by
-    /// <see cref="GroundOutlineSweep.PathCrossPoses"/> in a frame on each obstacle pose; null when the whole path keeps it. A dip
-    /// under the floor between two clear samples counts at the clear sample that ends its chord, and a clearance that is not a
-    /// number is a foul.
+    /// move began — for the inside-floor taxier release, deliberately to its live pose; <see cref="PathCrossFloor.Contact"/>: real
+    /// contact) of any of the obstacle's poses, judged by <see cref="GroundOutlineSweep.PathCrossPoses"/> in a frame on each
+    /// obstacle pose; null when the whole path keeps it. A dip under the floor between two clear samples counts at the clear
+    /// sample that ends its chord, and a clearance that is not a number is a foul.
     /// </summary>
     private static int? FirstTaxierFoul(
         AircraftState taxier,

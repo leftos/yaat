@@ -73,7 +73,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static readonly (string Reason, Func<PriorityParty, PriorityParty, AircraftState?> Holder, GlobalKeyGate Gate)[] GlobalKeys =
     [
-        ("shadow", ShadowHolder, GlobalKeyGate.Always),
+        (ShadowReason, ShadowHolder, GlobalKeyGate.Always),
         (RunwayRankReason, RunwayRankHolder, GlobalKeyGate.RunwayRank),
         ("committed push", CommittedPushHolder, GlobalKeyGate.CommittedPush),
         ("tow under way", StartedTowHolder, GlobalKeyGate.WholeTow),
@@ -483,6 +483,15 @@ public static partial class GroundConflictDetector
         route.Segments.FindIndex(Math.Clamp(route.CurrentSegmentIndex, 0, route.Segments.Count), s => s.ToNodeId == nodeId);
 
     private const string RunwayRankReason = "runway rank";
+
+    /// <summary>The reason of the shadow key: a live-traffic shadow cannot be held.</summary>
+    private const string ShadowReason = "shadow";
+
+    /// <summary>
+    /// Whether a holder was chosen by a relation the released aircraft may not give up to it: a live-traffic shadow, runway rank, or
+    /// an aircraft that cannot stop before the zone (<see cref="GoerFoulOutcomeOf"/> never swaps such a pair).
+    /// </summary>
+    private static bool IsHeldByRelation(string reason) => reason is ShadowReason or RunwayRankReason or CannotStopBeforeZoneReason;
 
     /// <summary>The reason of the physics relation: the other aircraft cannot stop before the shared zone.</summary>
     private const string CannotStopBeforeZoneReason = "cannot stop before the zone";

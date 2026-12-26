@@ -691,7 +691,7 @@ public static partial class GroundConflictDetector
 
             case PairKind.Converging:
             {
-                AircraftState? convWinner = ResolveConvergence(pair.A.Ac, pair.B.Ac, layout!, diagnosticLog);
+                ConvergenceCall? convWinner = ResolveConvergence(pair.A.Ac, pair.B.Ac, layout!, diagnosticLog);
                 // Closing-proximity is the physical-overlap safety net, but at a true
                 // merge (both routes onto the shared node's lane) there is no lateral
                 // room for the wingspan bypass to open — applied symmetrically it pins
@@ -1424,7 +1424,7 @@ public static partial class GroundConflictDetector
     /// pinning both; returns <c>null</c> when no decision was made (no shared node, or the ETA gate
     /// cleared the crossing).
     /// </summary>
-    private static AircraftState? ResolveConvergence(AircraftState a, AircraftState b, AirportGroundLayout layout, Action<string>? diagnosticLog)
+    private static ConvergenceCall? ResolveConvergence(AircraftState a, AircraftState b, AirportGroundLayout layout, Action<string>? diagnosticLog)
     {
         if ((FollowingPhase.DrivenRouteOf(a) is not { } routeA) || (FollowingPhase.DrivenRouteOf(b) is not { } routeB))
         {
@@ -1443,7 +1443,7 @@ public static partial class GroundConflictDetector
         double distBFt = distB * FtPerNm;
         double conflictDistFt = GeoMath.DistanceNm(a.Position, b.Position) * FtPerNm;
 
-        AircraftState yielder = ConvergenceHolder(a, distAFt, b, distBFt, sharedNodeId).Holder;
+        (AircraftState yielder, string yielderReason) = ConvergenceHolder(a, distAFt, b, distBFt, sharedNodeId);
         AircraftState winner = ReferenceEquals(yielder, a) ? b : a;
         double yielderDistFt = ReferenceEquals(yielder, a) ? distAFt : distBFt;
         double winnerDistFt = ReferenceEquals(yielder, a) ? distBFt : distAFt;
@@ -1507,7 +1507,7 @@ public static partial class GroundConflictDetector
                 );
             }
 
-            return winner;
+            return new ConvergenceCall(winner, yielderReason);
         }
 
         // ApplyMinLimit floors the slowdown at the speed the yielder can still brake from over the next pass, with the room
@@ -1524,7 +1524,7 @@ public static partial class GroundConflictDetector
             EdgeKind.Priority
         );
         yielder.Ground.AutoYieldTarget = winner.Callsign;
-        return winner;
+        return new ConvergenceCall(winner, yielderReason);
     }
 
     /// <summary>
@@ -1566,16 +1566,17 @@ public static partial class GroundConflictDetector
         MovementState stateB,
         double? dirB,
         double distFt,
-        AircraftState? winner,
+        ConvergenceCall? convergence,
         Action<string>? diagnosticLog
     )
     {
-        if (winner is null)
+        if (convergence is not { } call)
         {
             ApplyCrossingChecks(a, stateA, dirA, b, stateB, dirB, distFt, skipHeadOn: true, diagnosticLog);
             return;
         }
 
+        AircraftState winner = call.Winner;
         bool winnerIsA = ReferenceEquals(winner, a);
         AircraftState yielder = winnerIsA ? b : a;
         double? winnerDir = winnerIsA ? dirA : dirB;
@@ -1593,7 +1594,7 @@ public static partial class GroundConflictDetector
         if (winnerLimit is { Limit: <= 0 } && yielderLimit is { Limit: <= 0 })
         {
             diagnosticLog?.Invoke($"  [Convergence] merge mutual-stop: {yielder.Callsign} holds, {winner.Callsign} proceeds");
-            ApplyMinLimit(yielder, 0, new LimitCause("convergence merge hold", winner, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+            HoldOneReleaseOther(new MutualStop(yielder, winner, call.Reason, "convergence merge hold", distFt), diagnosticLog);
             return;
         }
 
@@ -3340,10 +3341,10 @@ public static partial class GroundConflictDetector
         {
             // Hold one so the other proceeds instead of a mutual deadlock; ChooseMutualStopHolder picks
             // which. closeDirA/closeDirB are non-null here (a <= 0 limit was computed from each).
-            AircraftState holder = ChooseMutualStopHolder(a, closeDirA!.Value, b, closeDirB!.Value);
-            AircraftState mover = ReferenceEquals(holder, a) ? b : a;
-            diagnosticLog?.Invoke($"  [Crossing] mutual stop: {holder.Callsign} holds, {mover.Callsign} proceeds");
-            ApplyMinLimit(holder, 0, new LimitCause("crossing hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+            PriorityCall call = MutualStopCall(a, closeDirA!.Value, b, closeDirB!.Value);
+            AircraftState mover = ReferenceEquals(call.Holder, a) ? b : a;
+            diagnosticLog?.Invoke($"  [Crossing] mutual stop: {call.Holder.Callsign} holds, {mover.Callsign} proceeds");
+            HoldOneReleaseOther(new MutualStop(call.Holder, mover, call.Reason, "crossing hold", distFt), diagnosticLog);
         }
         else
         {
@@ -3507,9 +3508,9 @@ public static partial class GroundConflictDetector
             // classified as SameEdgeHeadOn). Stopping BOTH gridlocks them — and a turning aircraft is
             // momentarily anti-parallel to a neighbour it will turn away from. Hold one and let the
             // other proceed (ChooseMutualStopHolder).
-            AircraftState holder = ChooseMutualStopHolder(a, dirA, b, dirB);
-            AircraftState mover = ReferenceEquals(holder, a) ? b : a;
-            ApplyMinLimit(holder, 0, new LimitCause("head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+            PriorityCall call = MutualStopCall(a, dirA, b, dirB);
+            AircraftState mover = ReferenceEquals(call.Holder, a) ? b : a;
+            HoldOneReleaseOther(new MutualStop(call.Holder, mover, call.Reason, "head-on hold", distFt), DebugSink);
             return;
         }
 
@@ -4135,12 +4136,19 @@ public static partial class GroundConflictDetector
     /// <paramref name="dirA"/>/<paramref name="dirB"/> are the movement (closing) directions the caller already resolved.
     /// Deterministic; no oscillation.
     /// </summary>
-    internal static AircraftState ChooseMutualStopHolder(AircraftState a, double dirA, AircraftState b, double dirB)
+    internal static AircraftState ChooseMutualStopHolder(AircraftState a, double dirA, AircraftState b, double dirB) =>
+        MutualStopCall(a, dirA, b, dirB).Holder;
+
+    /// <summary>
+    /// The holder <see cref="ChooseMutualStopHolder"/> picks, with the key that picked it (<see cref="ShadowReason"/> for the shadow
+    /// relation, <see cref="OffNoseReason"/> for the one with the other on its nose, else the reason the order gives).
+    /// </summary>
+    private static PriorityCall MutualStopCall(AircraftState a, double dirA, AircraftState b, double dirB)
     {
         // A shadow cannot be held (it moves as the real aircraft did): the simulated aircraft is always the holder.
         if (a.IsShadow != b.IsShadow)
         {
-            return a.IsShadow ? b : a;
+            return new PriorityCall(a.IsShadow ? b : a, ShadowReason);
         }
 
         double offNoseA = HeadingDifference(dirA, GeoMath.BearingTo(a.Position, b.Position));
@@ -4148,14 +4156,17 @@ public static partial class GroundConflictDetector
 
         if (Math.Abs(offNoseA - offNoseB) >= FollowerLeadOffNoseMarginDeg)
         {
-            return offNoseA < offNoseB ? a : b;
+            return new PriorityCall(offNoseA < offNoseB ? a : b, OffNoseReason);
         }
 
         // Below the relations, the ground priority order: the global keys (runway rank, the follower keeping its place, ...),
         // then nearer where the two tracks meet by ETA, the right-hand rule and the callsign.
         (PriorityParty partyA, PriorityParty partyB) = MutualStopParties(a, dirA, b, dirB);
-        return PriorityHolder(partyA, partyB, PriorityRules.MutualStop).Holder;
+        return PriorityHolder(partyA, partyB, PriorityRules.MutualStop);
     }
+
+    /// <summary>The reason of the mutual stop's nose relation: the holder has the other aircraft nearer its nose.</summary>
+    private const string OffNoseReason = "other on its nose";
 
     /// <summary>Whether <paramref name="other"/> lies to the right of <paramref name="self"/> along its closing direction, rather
     /// than dead ahead of it or behind it.</summary>

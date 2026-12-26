@@ -119,10 +119,11 @@ internal readonly record struct GroundOutlineSweepResult(
 /// </summary>
 internal readonly record struct PathCrossFloor
 {
-    private PathCrossFloor(PushbackPose? startPose, double? rowClearanceFt)
+    private PathCrossFloor(PushbackPose? startPose, double? rowClearanceFt, bool isContact)
     {
         StartPose = startPose;
         RowClearanceFt = rowClearanceFt;
+        IsContact = isContact;
     }
 
     /// <summary>The pose the floor is anchored to, its clearance worked out against each obstacle pose; null for the pair's floor alone.</summary>
@@ -135,10 +136,22 @@ internal readonly record struct PathCrossFloor
     public double? RowClearanceFt { get; }
 
     /// <summary>
+    /// Whether the floor is contact alone (<see cref="GroundOutlineSweep.ContactFloorFt"/>): only outlines that touch or
+    /// overlap foul, whatever the pair's buffer.
+    /// </summary>
+    public bool IsContact { get; }
+
+    /// <summary>
     /// The pair's floor alone, unanchored: <see cref="GroundOutlineSweep.FloorFt"/> at the pair's buffer
     /// (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>), the taxier rule's floor.
     /// </summary>
     public static PathCrossFloor PairBuffer => default;
+
+    /// <summary>
+    /// Contact alone, unanchored: <see cref="GroundOutlineSweep.ContactFloorFt"/>, so a path fouls only where the two outlines
+    /// touch or overlap; the goer-foul rule's floor.
+    /// </summary>
+    public static PathCrossFloor Contact => new(startPose: null, rowClearanceFt: null, isContact: true);
 
     /// <summary>
     /// <see cref="GroundOutlineSweep.AnchoredFloorFt"/> from the clearance at <paramref name="startPose"/> and the row, worked
@@ -149,7 +162,7 @@ internal readonly record struct PathCrossFloor
     /// <param name="startPose">The pose the move began at.</param>
     /// <param name="rowClearanceFt">The row clearance, feet, or null for a floor anchored to the start alone.</param>
     /// <returns>The floor rule.</returns>
-    public static PathCrossFloor Anchored(PushbackPose startPose, double? rowClearanceFt) => new(startPose, rowClearanceFt);
+    public static PathCrossFloor Anchored(PushbackPose startPose, double? rowClearanceFt) => new(startPose, rowClearanceFt, isContact: false);
 }
 
 /// <summary>The swept side of an outline cross (<see cref="GroundOutlineSweep.PathCrossPoses"/>).</summary>
@@ -240,6 +253,12 @@ internal static class GroundOutlineSweep
     /// same slack.
     /// </summary>
     public const double OutlineClearanceSlackFt = 0.5;
+
+    /// <summary>
+    /// The contact floor, feet: an outline clearance is 0 for touching or overlapping outlines, so this is the smallest floor
+    /// that fouls only when the outlines touch (<see cref="PathCrossFloor.Contact"/>).
+    /// </summary>
+    public const double ContactFloorFt = 0.001;
 
     /// <summary>
     /// The least row clearance the row anchor of <see cref="FloorFt"/> counts, feet [J]: about ICAO Annex 14's smallest
@@ -623,7 +642,9 @@ internal static class GroundOutlineSweep
             ObstacleOutline = obstacleOutline,
             ReachFt = mover.Size.ReachFt + obstacleSize.ReachFt,
             MoverReachFt = mover.Size.ReachFt,
-            FloorFt = AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
+            FloorFt = mover.Floor.IsContact
+                ? ContactFloorFt
+                : AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
             StartClearanceFt = startFt,
             RowClearanceFt = rowFt,
         };
