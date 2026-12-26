@@ -12,7 +12,7 @@
     - [ ] YAAT-4207 YAAT-4204 C: PushbackHeld opens on wait age, not on the third STAND BY · ships when ready
     - [/] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
-  - [ ] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
+  - [/] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
@@ -22,6 +22,8 @@
   - [ ] YAAT-4221 AI Ground: hand-off to Tower outranks taxi requests; cross inactive runways without asking Local · ships when ready
   - [ ] YAAT-4222 AI Ground: issue "behind" and "give way" in taxi and push instructions, with a head-on route check · ships when ready
   - [ ] YAAT-4223 AI Ground: non-movement-area phraseology and the runway-crossing coordination protocol · ships when ready
+  - [ ] YAAT-4245 AI Local keeps a departure on frequency while a conflict alert involves it · ships when ready
+  - [ ] YAAT-4246 Extract the controller-AI brains' shared memo pruning and outcome settling · ships when ready
 
 ## YAATEdit in YAAT
 
@@ -1559,6 +1561,11 @@
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
 - [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions · release vNext
+  - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
+  - [ ] YAAT-4239 YAAT-4226 B: remember a ground pair's holder until the pair is clear of each other · release vNext
+- [ ] YAAT-4240 A Stationary ground pair gets no limit, so a proximity-stopped aircraft creeps into the other at 0.25 kt
+- [ ] YAAT-4241 A runway crosser drives into an aircraft holding short ahead of it with no limit
+- [ ] YAAT-4242 Outside a mutual stop nothing checks outlines on a rerouted taxier's turn-about
 
 ## Ground commands: grammar and readbacks
 
@@ -1993,9 +2000,8 @@
 
 ### 2 Refinements and rulings (0/0 done)
 
-### 3 Hygiene and tests (18/24 done)
+### 3 Hygiene and tests (25/26 done)
 - [ ] YAAT-4117 Refuse a SoakRunner --sim-hours whose budget rounds to 0 s or overflows
-- [/] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -2017,12 +2023,6 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
-  - [/] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
-    - [ ] YAAT-4229 YAAT-2348 C: give the CA1001 types a disposal design and clear CA2201, CA1844, CA1862 and CA5351 in yaat · release vNext
-    - [ ] YAAT-4230 YAAT-2348 D: clear yaat-server's own analyzer rules · release vNext
-    - [ ] YAAT-4231 YAAT-2348 E: clear the default-info xUnit analyzer rules · release vNext
-    - [ ] YAAT-4232 YAAT-2348 F: move the analyzers CI step and prek hook to --severity info, yaat then yaat-server · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2185,6 +2185,13 @@
 - [ ] YAAT-4215 Legacy JSON recording load skips the pre-42 departure-grammar rewrite
 - [ ] YAAT-4224 Explore an AI Clearance Delivery position from the instructor-note lessons · ships when ready
 - [ ] YAAT-4225 Some vNAS ground maps author parking headings magnetic; yaat reads them all as true
+
+## No project
+
+- [ ] YAAT-4234 CrcBroadcastService drops an airport's queued ASDE-X/SAID track deletes when it has no target deletes
+- [ ] YAAT-4235 PilotVoiceService.DisposeAsync is never called, is not safe twice, and can race the synthesizer's prewarm
+- [ ] YAAT-4236 Split MainWindow.OnClosing under the 100-line function limit
+- [ ] YAAT-4244 Model jet blast toward small aircraft resting behind a taxiing jet
 
 ## Design files
 
