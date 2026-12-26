@@ -276,10 +276,10 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
 | `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
-| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
-| `FacilityHint` | the issuing position's facility, else the student position's, which `CT` uses to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
+| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`MON`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
+| `FacilityHint` | the issuing position's facility, else the student position's, which `CT` and `MON` use to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
 | `TerminalEmitter` | broadcasts SAY-class verbs to the terminal log; **null in dry-run / tests**, otherwise SAYs would fire twice |
-| `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
+| `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/MON/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
 | `PreserveConditionals` | true when a deferred dispatch fires its payload (`SimulationEngine.ProcessDeferredDispatches`), and on the context a snapshot restore rebuilds queued-block closures with (`CommandDispatcher.RehydrateRestoredBlock`); makes a fired payload preserve pending triggered conditionals + sibling deferrals instead of superseding them. Every other call site passes false |
 
 Adding a new contextual flag to handlers? Add it to `DispatchContext`, set it at the call sites in `SimulationEngine` / `RoomEngine`, and read from `ctx`. Don't pass it as a parameter — the bundle exists to avoid signature creep.
@@ -618,7 +618,7 @@ ActionOutcome.cs               # ActionOutcome (result, the record produced, tra
 ActionRefusals.cs              # HostOnly (no arm in the track table for the verb) / NoScenario / AircraftNotFound — the results for an action no body on this run can apply
 ReactionDelayPolicy.cs         # Decide(scenario, world, aircraft, compound, baked): baked wins; else null when no range is active, the compound carries
                                # an unsupported verb (refused at once by DispatchCompound rather than delayed), explicit leading timing
-                               # (WAIT/WAITD/BEHIND), is purely comm (CON/FCA/ACK/AGAIN), or contains any "Sim Control" instructor verb
+                               # (WAIT/WAITD/BEHIND), is purely comm (CON/MON/FCA/ACK/AGAIN), or contains any "Sim Control" instructor verb
                                # (FHN/CMN/SPDN/WARP/WARPG/TRATE/DEL — WAIT/WAITD skipped); else sample ReactionDelayRng and clamp to the latest
                                # pending reaction deferral so issue order is preserved
 ActionScope.cs                 # Global / Callsign / Aircraft / Position — what the action router resolves before an arm runs (a property of the RecordedCommandKind)

@@ -889,9 +889,9 @@ In solo training, every hub connection signed in with the VATSIM CID of a CRC se
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
 
-The student's or an AI controller's `CT` sets it to the target (the track owner for a bare `CT`), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
+The student's or an AI controller's `CT` or `MON` sets it to the target (the track owner when no target is given), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
 
-It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`FCA` retunes it.
+It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`MON`/`FCA` retunes it.
 
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 
@@ -1087,6 +1087,9 @@ ERAM's boxed text entry area at the bottom left of the display; in Radar on ERAM
 
 **Mixed (Radar template)**:
 The Mixed profile's datablock look, which draws each track in its owner's block: an ERAM sector's owner gets the ERAM block, a STARS position's the STARS block, an owner with no sector code the ERAM block, an unowned track the look its zoom band's `unowned` field names (STARS up to 120 NM, ERAM beyond, as shipped); a routing id resolved per track (`ScopeOwnerKind.Resolve`), not a template of its own.
+
+**Monitor (`MON`)**:
+The ground hand-off with no check-in (7110.65 §2-1-17.e): `CT`'s transfer, after which the pilot listens on the position and withholds its ground calls until addressed. The mark is `AircraftState.MonitoringUntilAddressed` (`Pilot/MonitoringCall.cs`, docs/solo-training-pilot-speech.md "Monitoring pilots"). Not the ATPA Monitor state below.
 
 **Monitor cones (Radar)**:
 The DB menu's MONITOR CONES toggle (`.scope db monitorcones`): whether an ATPA pair in the Monitor state draws its cone on the Scope; on at open. The Warning and Alert states have their own toggle, **Alert cones**.

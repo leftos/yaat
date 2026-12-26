@@ -13,6 +13,7 @@
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
+- MON {position} tells a ground aircraft to monitor a position: the pilot reads it back, makes no check-in, and waits to be called.
 
 ### Changed
 

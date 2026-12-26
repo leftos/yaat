@@ -201,7 +201,7 @@ issued the matching command. The constructors set the category to `AdvisoryVisua
 `RecordControllerCommand` is the proof capture. It walks the immediately-applied commands of an accepted
 compound and:
 
-- `ContactCommand` / `FrequencyChangeApprovedCommand` → no proof: `ContactCommandHandler` tunes the pilot (`AircraftState.TunedPosition`), which stops the aircraft being a student-service recipient.
+- `ContactCommand` / `MonitorCommand` / `FrequencyChangeApprovedCommand` → no proof: `ContactCommandHandler` tunes the pilot (`AircraftState.TunedPosition`), which stops the aircraft being a student-service recipient.
 - `ReportFieldAdvisoryCommand` → adds to `_fieldAdvisoryProofs`.
 - The advisory commands resolve through the public `TrafficAdvisoryMatcher`, which reads `TrafficAdvisoryCandidate` records, not `AircraftState`: the recipient is `TrafficAdvisoryCandidate.From(aircraft)` and the candidates are built once, lazily, from `knownAircraft`. A match's `Target` is a candidate.
 

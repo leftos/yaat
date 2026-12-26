@@ -273,6 +273,7 @@ public static class CommandDescriber
             AcceptHandoffCommand => CanonicalCommandType.AcceptHandoff,
             CancelHandoffCommand => CanonicalCommandType.CancelHandoff,
             ContactCommand => CanonicalCommandType.Contact,
+            MonitorCommand => CanonicalCommandType.Monitor,
             FrequencyChangeApprovedCommand => CanonicalCommandType.FrequencyChangeApproved,
             ClearedBravoAirspaceCommand => CanonicalCommandType.ClearedBravoAirspace,
             RemainOutsideBravoCommand => CanonicalCommandType.RemainOutsideBravo,
@@ -808,6 +809,7 @@ public static class CommandDescriber
             SayHeadingCommand => "SHDG",
             SayPositionCommand => "SPOS",
             ContactCommand cmd => cmd.Target is not null ? $"CT {cmd.Target}" : "CT",
+            MonitorCommand cmd => cmd.Target is not null ? $"MON {cmd.Target}" : "MON",
             FrequencyChangeApprovedCommand => "FCA",
             ClearedBravoAirspaceCommand => "CLBRV",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes ? $"RMOB {minutes}" : "RMOB",
@@ -1353,6 +1355,7 @@ public static class CommandDescriber
             SayHeadingCommand => "Say heading",
             SayPositionCommand => "Say position",
             ContactCommand cmd => cmd.Target is not null ? $"Contact {cmd.Target}" : "Contact next controller",
+            MonitorCommand cmd => cmd.Target is not null ? $"Monitor {cmd.Target}" : "Monitor next controller",
             FrequencyChangeApprovedCommand => "Frequency change approved",
             ClearedBravoAirspaceCommand => "Cleared through Bravo airspace",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
@@ -1834,6 +1837,7 @@ public static class CommandDescriber
                 or CanonicalCommandType.DeleteQueuedCommands
                 or CanonicalCommandType.CancelAutoDelete
                 or CanonicalCommandType.Contact
+                or CanonicalCommandType.Monitor
                 or CanonicalCommandType.FrequencyChangeApproved
                 or CanonicalCommandType.ClearedBravoAirspace
                 or CanonicalCommandType.RemainOutsideBravo

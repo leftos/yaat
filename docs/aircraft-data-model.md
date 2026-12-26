@@ -45,10 +45,10 @@ These live directly on the record, not in a satellite:
 | `Phases` | `PhaseList?` | Active phase state machine; `null` = free-flying. See [phases.md](phases.md). |
 
 A handful of cross-phase one-shot booleans and debrief timestamps also live at top level and **are** snapshot-serialized:
-`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `TunedPosition`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
+`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `TunedPosition`, `MonitoringUntilAddressed`, `MonitorWithheldCallAtSeconds`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
 `NoLandingClearanceWarningActive`, `SpawnedAtSeconds`, `CompletedAtSeconds`, `CompletionReason`, `CompletionDetail`, `PendingPilotRequest`, `LastPilotTransmission`, `PendingRepeat`, `PendingRepeatCallsignOnly`.
 
-`TunedPosition` (a `TrackOwner?`; null reads as the student's side) is written by the student's or an AI controller's CT/FCA, the airborne or ground spawn stamp, the student's handoff accept and `**` convert, the ERAM `QT` convert, the pilot's initial call (to the student or an AI-staffed position) and any contact naming the student.
+`TunedPosition` (a `TrackOwner?`; null reads as the student's side) is written by the student's or an AI controller's CT/MON/FCA, the airborne or ground spawn stamp, the student's handoff accept and `**` convert, the ERAM `QT` convert, the pilot's initial call (to the student or an AI-staffed position) and any contact naming the student.
 
 The full rules are CONTEXT.md "Tuned position", and a student instruction to a pilot tuned elsewhere is not heard ([solo-training-pilot-speech.md](solo-training-pilot-speech.md)).
 
@@ -135,7 +135,7 @@ write the kinematics.** Phases own `ControlTargets` while active; free-flight co
 | `Ground.Hold`, `Ground.AssignedTaxiRoute`, `Ground.CurrentTaxiway`, `Ground.SpeedLimit` | Ground command handlers + `GroundConflictDetector` | `SpeedLimit` is reset each tick before conflict detection. |
 | `FlightPlan.RevisionNumber`, `FlightPlan.*` | `SimulationEngine.AmendFlightPlan` (entered via `RoomEngine.AmendFlightPlan` on the server) | `SimulationEngine.AmendFlightPlan` bumps `RevisionNumber++` on every amend, even an empty one (matches CRC). |
 | `SpawnedAtSeconds` | `SimulationEngine` at every production spawn path | Tests that call `AddAircraft` directly leave it 0. |
-| `CompletedAtSeconds` / `CompletionReason` / `CompletionDetail` | `LandingPhase` (touchdown → `Landed`), `ContactCommandHandler` (CT/FCA → `HandedOff`), `SimulationEngine.DeleteAircraft` (`DEL` → `Dropped`), `SimulationEngine.TickAutoDelete` (an overflight past its exit radius → `Transited`; a departure past the session's `DepartureAutoDeleteDistanceNm` → `Departed`) | Set together; `RemoveAircraft` keys completion off `CompletionReason != Active`, so an aircraft removed unstamped (e.g. a removed live-traffic shadow) is **not** added to the completed-aircraft list. |
+| `CompletedAtSeconds` / `CompletionReason` / `CompletionDetail` | `LandingPhase` (touchdown → `Landed`), `ContactCommandHandler` (CT/MON/FCA → `HandedOff`), `SimulationEngine.DeleteAircraft` (`DEL` → `Dropped`), `SimulationEngine.TickAutoDelete` (an overflight past its exit radius → `Transited`; a departure past the session's `DepartureAutoDeleteDistanceNm` → `Departed`) | Set together; `RemoveAircraft` keys completion off `CompletionReason != Active`, so an aircraft removed unstamped (e.g. a removed live-traffic shadow) is **not** added to the completed-aircraft list. |
 | `Cid` | `SimulationWorld.AddAircraft` if empty (`SimulationWorld.cs`) | Auto-generates a unique 3-digit CID. |
 
 ## Three projections of `AircraftState`

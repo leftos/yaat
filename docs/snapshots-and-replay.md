@@ -89,6 +89,8 @@ The table lists only the steps with a data *transform*; the authoritative full c
 
 `ApproachScoreDto.GlideSlopeDeviationAtFafFt` (the approach grade's glideslope offset at the final approach fix, `ApproachScore.GlideSlopeDeviationAtFafFt`) is additive and left out while null, with no schema bump: an older snapshot restored with the aircraft before the FAF samples at the FAF crossing, and one restored past the FAF samples on its first established tick inside the FAF after the restore. The intercept's `GlideSlopeDeviationAtInterceptFt`, `InterceptAltitudeFt` and `MinGlideSlopeInterceptAltitudeFt` on `ApproachScoreDto`, and `InterceptCaptureAltitudeFt`, `InterceptCaptureGsDeviationFt` and `InterceptCaptureMinGsInterceptFt` on the clearance's DTO, are additive the same way: an older snapshot restored after the capture carries none, and that approach's intercept altitude is not graded.
 
+`AircraftSnapshotDto.MonitoringUntilAddressed` and `MonitorWithheldCallAtSeconds` (the position a `MON` left the pilot monitoring, and when its first call was withheld) and `HoldingShortPhaseDto.ReadyCallWithheld` are additive and left out while empty, with no schema bump: an earlier snapshot restores a pilot that is not monitoring.
+
 **A field left out while empty keeps old snapshots byte-identical.**
 
 `PhaseListDto.GivenUpExitTaxiways` (the taxiways the crew has said "unable" to on this landing — [landing-and-runway-exit.md](landing-and-runway-exit.md) § The given-up set) is `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`: written only when the set is non-empty, and then sorted (`StringComparer.OrdinalIgnoreCase`) so two runs holding the same set in a different hash order serialize identically; absent on read means none given up.

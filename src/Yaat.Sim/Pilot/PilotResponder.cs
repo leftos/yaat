@@ -2647,6 +2647,30 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// Pilot read-back of a MON (FAA 7110.65 §2-1-17.e): "monitor tower, (callsign)", or, when the instruction gave the
+    /// frequency (<paramref name="givenFrequencyMhz"/>), "monitor ground one two one point niner, (callsign)". With no frequency
+    /// given the pilot names none. <paramref name="facility"/> is the generic facility word ("tower", "ground").
+    /// </summary>
+    public static PilotSpeechText BuildMonitorReadback(
+        AircraftState aircraft,
+        string facility,
+        double? givenFrequencyMhz,
+        PilotSpeechContext speechContext
+    )
+    {
+        string spoken = SpokenReadbackCallsign(aircraft, speechContext);
+        if (givenFrequencyMhz is not double mhz)
+        {
+            return new PilotSpeechText($"Monitor {facility}.", $"Monitor {facility}, {spoken}.");
+        }
+
+        return new PilotSpeechText(
+            $"Monitor {facility} {mhz.ToString("0.0##", CultureInfo.InvariantCulture)}.",
+            $"Monitor {facility} {PhraseologyVerbalizer.FrequencyToWords(mhz)}, {spoken}."
+        );
+    }
+
+    /// <summary>
     /// Pilot acknowledgement for the controller's FCA (frequency change approved) dismissal.
     /// "Frequency change approved" is the controller phraseology per FAA 7110.65 §7-6-11; pilots
     /// don't recite it verbatim. Real readback (per AIM 4-2-3 ¶3) is a sign-off:

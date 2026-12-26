@@ -676,6 +676,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Suppress conflict alert pair | `CASUP UAL123` | — | STARS only; toggles the pair's active alert |
 | Inhibit duplicate-beacon indication | `DBINH` | — | STARS owner slew on a DB-flagged track |
 | Contact next controller | `CT OAK_TWR` / `CT 121.9` / `CT 3O` / `CT` | `CONT`, `CON`, `CONTACT` | — |
+| Monitor a position (ground only, no check-in) | `MON OAK_TWR` / `MON 121.9` / `MON 3O` / `MON` | `MONITOR` | — |
 | Frequency change approved | `FCA` | — | — |
 | Cleared Bravo airspace | `CLBRV` | `CBRV`, `BRAVO` | — |
 | Remain outside Bravo airspace (solo training) | `RMOB` / `RMOB 5` | — | Optional minutes to expect clearance, 1 to 60 |
@@ -2391,6 +2392,7 @@ Changing your active position also updates the radar display:
 | `CT OAK_TWR` / `CT CONT OAK_TWR` | Tell pilot to contact a specific position by callsign (use to disambiguate when two positions share a STARS scope, e.g. OAK_TWR vs OAK_GND on 3O) |
 | `CT 121.9` | Tell pilot to contact a position by frequency in MHz (±5 kHz tolerance covers 25 kHz and 8.33 kHz spacing) |
 | `CT 3O` | Tell pilot to contact a position by TCP code; first match wins on ambiguity, prefer callsign or frequency forms when multiple positions share a TCP |
+| `MON` / `MON OAK_TWR` / `MON 121.9` / `MON 3O` | Tell a pilot on the ground to monitor a position: the transfer of `CT`, with no check-in (FAA 7110.65 §2-1-17.e). Takes `CT`'s targets; `MONITOR` is an alias. An airborne aircraft is refused `Unable, MON is for ground hand-offs; use CT`; a queued or conditional `MON` is judged when it fires |
 | `FCA` | Frequency change approved — VFR dismissal when there is no next controller (FAA 7110.65 §7-6-11) |
 | `CLBRV` / `CBRV` / `BRAVO` | Cleared through/to enter/out of Bravo airspace. In solo training, clears the aircraft into one Class B (the one it waits on, else the one it is laterally inside, else the first it is projected to enter within 120 s; nothing changes when there is none) and satisfies that Class B's entry gate (FAA 7110.65 §7-9-2); a heading, direct, pattern entry or approach clearance into the Bravo also counts as the clearance there, and the pilot reads back "cleared into the bravo". The clearance is per Class B and never carries to another, so a pilot cleared into one asks again for a different one. Before the aircraft first enters it, only a full-stop landing or a new clearance ends it; after entry it ends once the aircraft has been outside it, with no re-entry projected within 120 s, for 120 s in a row. A touch-and-go, a frequency change and a vertical exit under a shelf keep it. |
 | `RMOB [minutes]` | Remain outside Bravo airspace, expect clearance in `minutes` (1 to 60) when given (FAA 7110.65 §7-9-2.a, .c). Solo training only. The Class B is the one the pilot waits on, else one already told to remain outside, else the one `CLBRV` would pick, else the nearest within 30 NM; with none the pilot says "say again, we're not near the bravo". Outside it, the pilot reads back "remain outside the bravo, expect clearance in five minutes", holds at the boundary (a later vector into that Class B is read back as "heading zero niner zero takes us into the bravo, we're not cleared" and the pilot keeps holding), ends any clearance into it, and takes no implicit clearance into it or request of its own for it until an explicit `CLBRV`. An open Class B request is denied. A pilot that was waiting asks once, "any estimate on the bravo?", about five minutes later (the minutes plus one minute when given), and once more if unanswered; `STBY` leaves it holding silently and a second `RMOB` ends the asks. Already inside that Class B (3D), the pilot says "we're inside the bravo, say intentions" and keeps its clearance. A frequency change does not lift it |
@@ -2425,6 +2427,10 @@ Changing your active position also updates the radar display:
 STARS scratchpads hold at most **3 characters** (4 when the facility enables 4-character scratchpads). A longer entry is rejected with `FORMAT` and the existing value is left unchanged. The ASDE-X (`ASDXSP1`/`ASDXSP2`) and ERAM scratchpads are governed by their own rules and are not bound by this limit.
 
 Scratchpads support **undo/toggle**: entering the same value again restores the previous value, and clearing an already-cleared scratchpad restores the previous value.
+
+**Monitoring (`MON`).** The pilot reads back "Monitor tower, {callsign}" and repeats a frequency only when you gave one (`MON 121.9`). While it monitors it makes no initial call-up, ready-for-departure, lined-up or taxi-in call, and repeats no unanswered request.
+
+Left unaddressed for 3 minutes at the hold line or clear of the runway, it makes that one call and goes quiet again. The next `CT`, `FCA` or `MON`, or an instruction from the monitored position, ends it ([User Guide](USER_GUIDE.md#solo-training)).
 
 #### Note
 

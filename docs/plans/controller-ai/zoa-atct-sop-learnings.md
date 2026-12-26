@@ -235,7 +235,7 @@ Source was read only to confirm a claim; each such check names the symbol.
   - YAAT: No gate hold (P4).
   - Change: Comes with P4.
 
-- **PH4** (Ground): **covered (planned RADIO-10)**
+- **PH4** (Ground): **covered (RADIO-10 built; `HandToLocalRule` still issues `CT`)**
   - SOP: Ground may switch a departure with "monitor": SFO 3-2.d "After a correct readback, instruct the aircraft to monitor or contact LC as appropriate."
   - YAAT: `HandToLocalRule` issues `CT`; `MON` as a ground-only transfer with no check-in is RADIO-10 in [11](11-radio-model.md).
 

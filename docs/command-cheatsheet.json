@@ -258,6 +258,7 @@
         { "verb": "CASUP UAL123", "aliases": [], "description": "Toggle suppression of this pair's active STARS conflict alert until it ends (live traffic on a visual, MARSA)" },
         { "verb": "DBINH", "aliases": [], "description": "Inhibit duplicate-beacon indication" },
         { "verb": "CT", "aliases": ["cont", "con", "contact"], "description": "Contact next controller [callsign|freq|tcp]" },
+        { "verb": "MON", "aliases": ["monitor"], "description": "Monitor a position, no check-in (ground only) [callsign|freq|tcp]" },
         { "verb": "FCA", "aliases": [], "description": "Frequency change approved" },
         { "verb": "RMOB", "aliases": [], "description": "Remain outside Bravo airspace (solo) [minutes to expect clearance, 1-60]; `CLBRV` clears it" },
         { "verb": "AGAIN", "aliases": [], "description": "Say again (solo): repeat the last transmission; `AGAIN CS` the callsign only. No aircraft: the pilot awaiting a response, else the last to call" },

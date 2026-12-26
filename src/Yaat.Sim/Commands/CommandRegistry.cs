@@ -1559,6 +1559,18 @@ public static class CommandRegistry
                     O("Position", [R("position", "TCP code or position callsign")], "Contact specific position"),
                 ]
             ),
+            Cmd(
+                CanonicalCommandType.Monitor,
+                "Monitor",
+                "Track Operations",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["MON", "MONITOR"],
+                [
+                    O(null, [], "Monitor next controller, no check-in (auto-resolves to handoff target; ground only)"),
+                    O("Position", [R("position", "TCP code, position callsign or frequency")], "Monitor specific position (ground only)"),
+                ]
+            ),
             Bare(
                 FrequencyChangeApproved,
                 "Frequency Change Approved",
