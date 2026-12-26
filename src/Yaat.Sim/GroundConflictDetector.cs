@@ -2522,8 +2522,9 @@ public static partial class GroundConflictDetector
             ? TrailBandLimit(pair, separation, diagnosticLog)
             : null;
 
-        // A hold for a parked aircraft the taxier only turns about past lifts when its swept outline keeps the floor (YAAT-3898).
-        return ((closing is not null) && TaxierTurnAboutClearsParked(mover, obstacle, diagnosticLog)) ? null : closing;
+        // A hold for a parked aircraft lifts when the taxier's swept path keeps the floor: its turn about clears it (YAAT-3898),
+        // or it starts inside the floor and its path ahead opens the gap within one mover length or wingspan (YAAT-4243).
+        return ((closing is not null) && ReleasedForParked(mover, obstacle, diagnosticLog)) ? null : closing;
     }
 
     /// <summary>

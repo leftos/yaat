@@ -23,6 +23,7 @@
 
 - A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
 - A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
+- A taxiing aircraft stopped beside a parked or held one now taxis away when its path leads clear, instead of waiting forever.
 - Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.
 - Deleting an aircraft now removes its vTDLS entry, and TDLSDUMP clears an entry whose aircraft is already gone.
 - Taxiers, followers and runway crossers no longer stop for a push or pull whose path they never meet; where paths meet, the waiting aircraft holds clear.

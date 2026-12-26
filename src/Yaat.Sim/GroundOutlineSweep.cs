@@ -114,7 +114,8 @@ internal readonly record struct GroundOutlineSweepResult(
 
 /// <summary>
 /// The floor rule an outline cross is judged by (<see cref="GroundOutlineSweep.PathCrossPoses"/>): anchored to where the
-/// move began and to the tow's row, as the tug rules judge a move; or the pair's floor alone, as the taxier rule does.
+/// move began and to the tow's row, as the tug rules judge a move; or the pair's floor alone, as the taxier-past-tow rule does;
+/// the inside-floor taxier release anchors to the taxier's live pose (YAAT-4243).
 /// </summary>
 internal readonly record struct PathCrossFloor
 {
@@ -142,6 +143,8 @@ internal readonly record struct PathCrossFloor
     /// <summary>
     /// <see cref="GroundOutlineSweep.AnchoredFloorFt"/> from the clearance at <paramref name="startPose"/> and the row, worked
     /// out against each obstacle pose: the tug rules' floor.
+    /// <para>The inside-floor taxier release (YAAT-4243) anchors deliberately to the taxier's live pose, bounded by the
+    /// exit-the-floor rule that the path must reach the pair's floor within one mover length or wingspan.</para>
     /// </summary>
     /// <param name="startPose">The pose the move began at.</param>
     /// <param name="rowClearanceFt">The row clearance, feet, or null for a floor anchored to the start alone.</param>
@@ -318,6 +321,9 @@ internal static class GroundOutlineSweep
     /// <para>The result is the fouling pose's at the earliest path index any pose fouls, the earlier pose in the list on a
     /// tie; when no pose fouls, the one that came closest, the earlier on a tie. Each pose after a foul is swept only up to
     /// that foul's index, which finds the same first foul a whole sweep would.</para>
+    ///
+    /// <para>The inside-floor taxier release anchors its sweep deliberately to the taxier's live pose, bounded by the
+    /// exit-the-floor rule that the path must reach the pair's floor within one mover length or wingspan.</para>
     /// </summary>
     /// <param name="mover">The swept side: its path, outline size, floor rule and frame.</param>
     /// <param name="obstaclePoses">The obstacle's poses, in order; at least one.</param>
