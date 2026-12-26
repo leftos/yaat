@@ -34,7 +34,7 @@ public sealed class PatternExitPhase : Phase
 
     public override string Name => "PatternExit";
 
-    /// <summary>A fresh copy of this leg with the same configuration, to fly again after a 360.</summary>
+    /// <summary>A fresh copy of this leg with the same configuration, to fly again after a 360 or S-turns.</summary>
     internal PatternExitPhase CloneForResume() =>
         new()
         {

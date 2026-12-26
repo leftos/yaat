@@ -3585,7 +3585,7 @@ internal static class PatternCommandHandler
             return new CommandResult(false, "No active phase for S-turns");
         }
 
-        // S-turns are inserted before FinalApproachPhase or during downwind/base.
+        // S-turns are inserted before FinalApproachPhase, on a pattern exit's exit leg (resumed after them), or during downwind/base.
         // Before the FAF on the approach navigation the approach speed stays (no slowing to holding speed).
         ApproachNavigationPhase? approachNav = aircraft.Phases.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: false } nav ? nav : null;
         var sturnPhase = new STurnPhase
@@ -3601,6 +3601,10 @@ internal static class PatternCommandHandler
         if (aircraft.Phases.CurrentPhase is FinalApproachPhase fa)
         {
             aircraft.Phases.InsertAfterCurrent([sturnPhase, fa.CloneForResume()]);
+        }
+        else if (aircraft.Phases.CurrentPhase is PatternExitPhase pe)
+        {
+            aircraft.Phases.InsertAfterCurrent([sturnPhase, pe.CloneForResume()]);
         }
         else if (approachNav is not null)
         {

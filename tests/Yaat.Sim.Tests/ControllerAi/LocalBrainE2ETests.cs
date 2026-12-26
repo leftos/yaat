@@ -525,8 +525,10 @@ public partial class LocalBrainE2ETests
         Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
     }
 
-    [Fact]
-    public void PatternExitDepartureMakingA360OnTheExitLeg_ResumesTheExitAndRollsOutOnItsHeading()
+    [Theory]
+    [InlineData("L360", "MakeTurnPhase")]
+    [InlineData("MLS", "STurnPhase")]
+    public void PatternExitDepartureTurningOnTheExitLeg_ResumesTheExitAndRollsOutOnItsHeading(string command, string turnPhase)
     {
         if (_zoa is null)
         {
@@ -542,7 +544,7 @@ public partial class LocalBrainE2ETests
         AircraftState onExit = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is PatternExitPhase, 600);
         PatternExitPhase exitLeg = Assert.IsType<PatternExitPhase>(onExit.Phases!.EffectivePhase);
         double altitudeAtTurn = onExit.Altitude;
-        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, "L360");
+        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, command);
         Assert.True(turn.Success, turn.Message);
 
         var flown = new List<string>();
@@ -550,12 +552,12 @@ public partial class LocalBrainE2ETests
         for (int t = 0; (t < 600) && !resumedExitCompleted; t++)
         {
             AiTestFixture.Tick(engine, 1);
-            ObservePatternExitSecond(engine, towerId, "MRC with a 360 on the exit leg", t, flown);
-            // The turn marks the interrupted exit leg completed, so only the leg that ends the list counts.
+            ObservePatternExitSecond(engine, towerId, $"MRC with {command} on the exit leg", t, flown);
+            // The maneuver marks the interrupted exit leg completed, so only the leg that ends the list counts.
             resumedExitCompleted = Departure(engine).Phases?.Phases[^1] is PatternExitPhase { Status: PhaseStatus.Completed };
         }
 
-        Assert.Contains("MakeTurnPhase", flown);
+        Assert.Contains(turnPhase, flown);
         Assert.Equal("PatternExitPhase", flown[^1]);
         Assert.True(resumedExitCompleted, "the pattern exit never completed");
         AircraftState departure = Departure(engine);
@@ -783,9 +785,9 @@ public partial class LocalBrainE2ETests
         return exitCompleted;
     }
 
-    /// <summary>The pattern-exit leg the aircraft flies (a 360 on one included), by phase type name; null on any other phase.</summary>
+    /// <summary>The pattern-exit leg the aircraft flies (a 360 or S-turns on one included), by phase type name; null on any other phase.</summary>
     private static string? PatternExitLegOf(AircraftState departure) =>
-        (departure.Phases?.EffectivePhase is (UpwindPhase or CrosswindPhase or PatternExitPhase or MakeTurnPhase) and { } leg)
+        (departure.Phases?.EffectivePhase is (UpwindPhase or CrosswindPhase or PatternExitPhase or MakeTurnPhase or STurnPhase) and { } leg)
             ? leg.GetType().Name
             : null;
 

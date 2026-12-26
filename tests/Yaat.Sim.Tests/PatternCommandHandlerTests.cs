@@ -1935,6 +1935,23 @@ public class PatternCommandHandlerTests
         Assert.Equal(3, sturn.Count);
     }
 
+    [Fact]
+    public void TryMakeSTurns_OnPatternExitLeg_ResumesTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out PatternExitPhase exit);
+
+        CommandResult result = PatternCommandHandler.TryMakeSTurns(ac, TurnDirection.Left, 2);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<STurnPhase>(ac.Phases!.CurrentPhase);
+        var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
+        PatternExitPhase resumed = Assert.IsType<PatternExitPhase>(Assert.Single(remaining));
+        Assert.NotSame(exit, resumed);
+        Assert.Equal(exit.ExitHeading.Degrees, resumed.ExitHeading.Degrees);
+        Assert.Equal(exit.Direction, resumed.Direction);
+        Assert.Equal(exit.ClimbTargetFt, resumed.ClimbTargetFt);
+    }
+
     [Theory]
     [InlineData("CM 004", 400)]
     [InlineData("DM 020", 2000)]
