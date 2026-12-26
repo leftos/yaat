@@ -220,6 +220,7 @@ public partial class VStripsView
         var target = new InkTarget(strip, stripView, layer);
 
         _inkPointer = e.Pointer;
+        HoldRestingTouch();
         _inkHeldFlagSeen = false;
         _inkTarget = target;
         _inkSpace = space;

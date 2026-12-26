@@ -1681,12 +1681,13 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// it, and any finger landing while the gesture holds, is consumed here:
     /// handled (so a text box under it does not focus) and kept from the racks'
     /// scroll gesture. While a pen or mouse owns the press or drag, every touch
-    /// is ignored by the press and drag and the press goes on; the tracker
-    /// holds it apart, so once the owner lets go a finger still resting there
-    /// keeps every next finger held beside it (absorbed, forming no gesture)
-    /// until all have lifted, and a held touch never pans the racks. During a
-    /// drop's settle a touch is left to the settle guard, which ignores every
-    /// press. True when the press is the gesture's.
+    /// is consumed (handled, so no scrollbar thumb takes it) and the press goes
+    /// on; the tracker holds it apart, so once the owner lets go a finger still
+    /// resting there keeps every next finger held beside it (absorbed, forming
+    /// no gesture) until all have lifted, and a held touch never pans the racks
+    /// (see <see cref="HoldRestingTouch"/> for one already down when a pen
+    /// stroke starts). During a drop's settle a touch is left to the settle
+    /// guard, which ignores every press. True when the press is the gesture's.
     /// </summary>
     private bool TryTwoFingerPress(PointerPressedEventArgs e)
     {
@@ -1697,8 +1698,9 @@ public partial class VStripsView : UserControl, IFlightStripHost
         if (NonTouchOwnsPress())
         {
             _twoFinger.Hold(e.Pointer.Id);
-            // Not handled, but kept from the racks' scroll gesture: its recognizer runs on handled presses too, so only this stops it.
-            e.PreventGestureRecognition();
+            // Handled, so a scrollbar thumb does not take it, and kept from the racks' scroll gesture, whose recognizer
+            // runs on handled presses too.
+            ConsumeTouchPress(e);
             return true;
         }
         TwoFingerContact contact = _twoFinger.Down(e.Pointer.Id, TwoFingerPoint(e));
@@ -1751,6 +1753,31 @@ public partial class VStripsView : UserControl, IFlightStripHost
         {
             _pinchBaseZoom = vm.ZoomScale;
             vm.IsZoomGestureActive = true;
+        }
+    }
+
+    /// <summary>
+    /// A pen stroke started with a lone finger still down (a resting palm): it is held from here on, as a finger landing
+    /// during the stroke is, and captured onto this view, so neither the racks' scroll gesture nor a scrollbar thumb
+    /// moves the racks under the pen. The scroll gesture's finger is forgotten first: ending that gesture by the capture
+    /// would otherwise drop the contact.
+    /// </summary>
+    private void HoldRestingTouch()
+    {
+        if ((_soloTouch is not { } touch) || !_twoFinger.HoldSolo(touch.Id))
+        {
+            return;
+        }
+        _scrollHeldTouchId = null;
+        _soloTouch = null;
+        _releasingOwnCapture = true;
+        try
+        {
+            touch.Capture(this);
+        }
+        finally
+        {
+            _releasingOwnCapture = false;
         }
     }
 

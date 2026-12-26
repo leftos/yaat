@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -851,7 +853,173 @@ public class VStripsPenInkTests
         }
     }
 
+    // A palm already resting on empty rack space when a pen stroke starts is held from then on: its drift no longer pans
+    // the racks.
+    [AvaloniaFact]
+    public void PalmRestingBeforeAStroke_DriftingOnEmptyRack_LeavesTheRacksUnscrolled()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Border rack1 = EmptyRack(rig);
+            Point palmAt = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            var palm = new Pointer(1, PointerType.Touch, true);
+            palm.Capture(rack1);
+            rig.Press(rack1, palm, palmAt);
+            Point penAt = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+            rig.Press(StripHitTarget(s1), pen, penAt);
+            rig.Move(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y), RawInputModifiers.LeftMouseButton);
+            Vector before = racks.Offset;
+
+            MoveWhereCaptured(rig, palm, rack1, new Point(palmAt.X - 4, palmAt.Y));
+            MoveWhereCaptured(rig, palm, rack1, new Point(palmAt.X - 8, palmAt.Y));
+
+            Assert.Equal(before, racks.Offset);
+            ReleaseWhereCaptured(rig, palm, rack1, new Point(palmAt.X - 8, palmAt.Y));
+            rig.Release(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y));
+            Assert.Single(rig.Transport.Sent);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A palm already scrolling the racks stops scrolling them when a pen stroke starts. It stays held: a finger landing
+    // beside it drags nothing, and once both lift the next stroke and the next finger work.
+    [AvaloniaFact]
+    public void PalmAlreadyScrolling_WhenAStrokeStarts_StopsScrolling()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            Border rack1 = EmptyRack(rig);
+            Point palmAt = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            var palm = new Pointer(1, PointerType.Touch, true);
+            palm.Capture(rack1);
+            rig.Press(rack1, palm, palmAt);
+            for (int dx = 4; dx <= 24; dx += 4)
+            {
+                MoveWhereCaptured(rig, palm, rack1, new Point(palmAt.X - dx, palmAt.Y));
+            }
+            Assert.True(racks.Offset.X > 0, "precondition: the palm's pan did not scroll the racks");
+
+            Point penAt = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+            rig.Press(StripHitTarget(s1), pen, penAt);
+            rig.Move(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y), RawInputModifiers.LeftMouseButton);
+            Assert.Same(rig.View, palm.Captured);
+            Vector before = racks.Offset;
+            for (int dx = 28; dx <= 48; dx += 4)
+            {
+                MoveWhereCaptured(rig, palm, rack1, new Point(palmAt.X - dx, palmAt.Y));
+            }
+            Assert.Equal(before, racks.Offset);
+            rig.Release(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y));
+            Assert.Single(rig.Transport.Sent);
+
+            ContentPresenter source = s2.FindAncestorOfType<ContentPresenter>()!;
+            var finger = new Pointer(2, PointerType.Touch, false);
+            Point fingerAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s2), finger, fingerAt);
+            rig.Move(StripHitTarget(s2), finger, new Point(fingerAt.X + 11, fingerAt.Y), RawInputModifiers.LeftMouseButton);
+            Assert.True(source.IsVisible, "a finger landing beside the held palm dragged its strip");
+            ReleaseWhereCaptured(rig, palm, rack1, new Point(palmAt.X - 48, palmAt.Y));
+            rig.Release(StripHitTarget(s2), finger, fingerAt);
+
+            DrawStroke(rig, s1, pen, new Point(penAt.X + 60, penAt.Y));
+            Assert.Equal(2, rig.Transport.Sent.Count);
+            var next = new Pointer(3, PointerType.Touch, false);
+            Point nextAt = s2.TranslatePoint(new Point(60, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s2), next, nextAt);
+            rig.Move(StripHitTarget(s2), next, new Point(nextAt.X + 11, nextAt.Y), RawInputModifiers.LeftMouseButton);
+            Assert.False(source.IsVisible, "a finger landing once the palm lifted did not drag the strip");
+            rig.Window.DispatchKey(Key.Escape);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A palm on the racks' scrollbar thumb during a pen stroke does not drag the racks.
+    [AvaloniaFact]
+    public void PalmOnTheScrollbarThumbDuringAStroke_LeavesTheRacksUnscrolled()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point penAt = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer pen = Pen();
+            rig.Press(StripHitTarget(s1), pen, penAt);
+            rig.Move(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y), RawInputModifiers.LeftMouseButton);
+            Vector before = racks.Offset;
+
+            DragTheThumbRight(rig, racks);
+
+            Assert.Equal(before, racks.Offset);
+            rig.Release(StripHitTarget(s1), pen, new Point(penAt.X + 20, penAt.Y));
+            Assert.Single(rig.Transport.Sent);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // The control for the thumb test above: with no pen, the same drag scrolls the racks.
+    [AvaloniaFact]
+    public void FingerOnTheScrollbarThumb_WithNoPen_ScrollsTheRacks()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            double before = racks.Offset.X;
+
+            DragTheThumbRight(rig, racks);
+
+            Assert.True(racks.Offset.X > before, "the thumb drag did not scroll the racks");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
     // ── helpers ─────────────────────────────────────────────────
+
+    // A captured pointer's events go to its capture, as TouchDevice routes them; otherwise to the element under it.
+    private static void MoveWhereCaptured(Rig rig, Pointer pointer, Interactive under, Point inWindow) =>
+        rig.Move((pointer.Captured as Interactive) ?? under, pointer, inWindow, RawInputModifiers.LeftMouseButton);
+
+    private static void ReleaseWhereCaptured(Rig rig, Pointer pointer, Interactive under, Point inWindow) =>
+        rig.Release((pointer.Captured as Interactive) ?? under, pointer, inWindow);
+
+    // One touch on the thumb of the racks' own horizontal scrollbar: a press, a 40 px move right, and the lift.
+    private static void DragTheThumbRight(Rig rig, ScrollViewer racks)
+    {
+        ScrollBar bar = racks
+            .GetVisualDescendants()
+            .OfType<ScrollBar>()
+            .Single(b => (b.TemplatedParent == racks) && (b.Orientation == Orientation.Horizontal));
+        Thumb thumb = bar.GetVisualDescendants().OfType<Thumb>().Single();
+        Point at = Centre(thumb, rig.Window);
+        var touch = new Pointer(1, PointerType.Touch, true);
+        touch.Capture(thumb);
+        rig.Press(thumb, touch, at);
+        MoveWhereCaptured(rig, touch, thumb, new Point(at.X + 20, at.Y));
+        MoveWhereCaptured(rig, touch, thumb, new Point(at.X + 40, at.Y));
+        ReleaseWhereCaptured(rig, touch, thumb, new Point(at.X + 40, at.Y));
+    }
 
     private sealed record Rig(
         VStripsViewModel Vm,

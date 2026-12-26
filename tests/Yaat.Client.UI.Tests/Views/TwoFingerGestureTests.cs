@@ -202,6 +202,49 @@ public class TwoFingerGestureTests
         Assert.Equal(TwoFingerContact.Solo, gesture.Down(2, new Point(0, 0)));
     }
 
+    // A lone finger still down when a pen stroke starts becomes a held contact until it lifts.
+    [Fact]
+    public void HoldSolo_OfTheLoneFinger_HoldsItUntilItLifts()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Down(1, new Point(0, 0));
+
+        Assert.True(gesture.HoldSolo(1));
+
+        Assert.True(gesture.IsHeld(1));
+        Assert.True(gesture.Absorbs(1));
+        Assert.Null(gesture.Move(1, new Point(30, 0)));
+        Assert.Equal(TwoFingerContact.Absorbed, gesture.Down(2, new Point(40, 0)));
+        Assert.False(gesture.IsEngaged);
+        gesture.Up(1);
+        gesture.Up(2);
+        Assert.Equal(TwoFingerContact.Solo, gesture.Down(3, new Point(0, 0)));
+    }
+
+    [Fact]
+    public void HoldSolo_OfAPointerNotDown_ChangesNothing()
+    {
+        var gesture = new TwoFingerGesture();
+
+        Assert.False(gesture.HoldSolo(1));
+
+        Assert.False(gesture.IsHeld(1));
+        Assert.Equal(TwoFingerContact.Solo, gesture.Down(2, new Point(0, 0)));
+    }
+
+    [Fact]
+    public void HoldSolo_WhileEngaged_ChangesNothing()
+    {
+        var gesture = new TwoFingerGesture();
+        gesture.Down(1, new Point(0, 0));
+        gesture.Down(2, new Point(40, 0));
+
+        Assert.False(gesture.HoldSolo(1));
+
+        Assert.True(gesture.Owns(1));
+        Assert.False(gesture.IsHeld(1));
+    }
+
     [Fact]
     public void SoloLift_ThenNewFinger_IsSoloAgain()
     {

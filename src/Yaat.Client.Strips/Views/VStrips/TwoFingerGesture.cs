@@ -28,8 +28,8 @@ internal readonly record struct TwoFingerStep(Point PreviousMidpoint, Point Midp
 /// finger reports the midpoint's travel and the distance ratio to the fingers' spacing at that second
 /// contact. A third finger is ignored. One of the two lifting ends the pan and pinch, and every finger
 /// still down (or landing) stays owned, doing nothing, until all have lifted. A contact that landed while a pen or
-/// mouse owned the press is held apart, never a contact of the gesture: while any held contact is down every new
-/// finger is held too, and none forms the gesture.
+/// mouse owned the press, or that rested alone when a pen stroke started, is held apart, never a contact of the
+/// gesture: while any held contact is down every new finger is held too, and none forms the gesture.
 /// </summary>
 internal sealed class TwoFingerGesture
 {
@@ -94,6 +94,22 @@ internal sealed class TwoFingerGesture
     /// the gesture, and every finger landing while it is down is held too.
     /// </summary>
     public void Hold(int pointerId) => _held.Add(pointerId);
+
+    /// <summary>
+    /// A pen stroke started while a lone finger rested: that contact becomes a held one, as if it had landed during the
+    /// stroke. False, changing nothing, when the pointer is not a down finger or the two-finger gesture holds.
+    /// </summary>
+    public bool HoldSolo(int pointerId)
+    {
+        if (IsEngaged || !_down.Remove(pointerId))
+        {
+            return false;
+        }
+        _stale.Remove(pointerId);
+        _held.Add(pointerId);
+        _firstId = NoPointer;
+        return true;
+    }
 
     /// <summary>A touch contact moved; the step when it is one of the two active fingers, else null.</summary>
     public TwoFingerStep? Move(int pointerId, Point point)
