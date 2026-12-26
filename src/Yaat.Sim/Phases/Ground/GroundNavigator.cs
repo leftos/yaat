@@ -390,6 +390,14 @@ public sealed partial class GroundNavigator
     private double _bezierTraveledFt;
 
     /// <summary>
+    /// Travel (ft) physics has already driven the aircraft that arc playback has not yet played: a pass whose speed limit holds
+    /// the aircraft (below <see cref="ArcSpeedFloorKts"/>) plays no step, but the step physics moved it on the sub-tick before is
+    /// still owed, so the next pass that plays adds it to its own step instead of writing the aircraft back onto the point the
+    /// playback lagged at. Zero once a step has played it, and at the start of every primitive (<see cref="BeginPrimitive"/>).
+    /// </summary>
+    private double _arcUnplayedFt;
+
+    /// <summary>
     /// The aircraft's position minus the curve point the current arc primitive starts playing from, in
     /// degrees of latitude/longitude, captured once when that primitive becomes current
     /// (<see cref="BeginPrimitive"/>). Arc playback adds it to every position it writes, faded out linearly

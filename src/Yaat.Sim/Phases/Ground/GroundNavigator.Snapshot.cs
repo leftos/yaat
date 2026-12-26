@@ -223,6 +223,7 @@ public sealed partial class GroundNavigator
             ArcEntryPending = _arcEntryPending,
             CumulativeTurnSinceAdvanceDeg = _cumulativeTurnSinceAdvanceDeg,
             HeadingAfterLastTickDeg = _headingAfterLastTickDeg,
+            ArcUnplayedFt = (_arcUnplayedFt > 0.0) ? _arcUnplayedFt : null,
             AimedAtRouteNode = _alignmentRoute is not null,
             NodeAimSegmentIndex = _nodeAimSegmentIndex,
             AimedPastThroughSegmentIndex = _aimedPastThroughSegmentIndex,
@@ -271,6 +272,7 @@ public sealed partial class GroundNavigator
         _arcEntryPending = saved.ArcEntryPending;
         _cumulativeTurnSinceAdvanceDeg = saved.CumulativeTurnSinceAdvanceDeg;
         _headingAfterLastTickDeg = saved.HeadingAfterLastTickDeg;
+        _arcUnplayedFt = saved.ArcUnplayedFt ?? 0.0;
     }
 
     private static PathPrimitiveDto ToPrimitiveDto(PathPrimitive primitive) =>

@@ -30,6 +30,9 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
 
     private const string Third = "UAL301";
 
+    /// <summary>How long UAL301's playback is watched sub-tick by sub-tick after the two TAXI A, seconds.</summary>
+    private const int HeldPlaybackSeconds = 30;
+
     /// <summary>How long a push is watched waiting before the aircraft it waits for is moved on, seconds.</summary>
     private const int WaitSeconds = 30;
 
@@ -481,17 +484,7 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
             return;
         }
 
-        (AircraftState pusher, AircraftState holder) = Stage(ground);
-        PushIntoTheAlley(ground, holder);
-        AircraftState third = SfoGroundHarness.SpawnParked(ground, Third, TypeFor("D4"), "D4");
-        third.Ground.ParkingSpot = "D4";
-        Send(ground, Pusher, Push);
-        Tick(ground, WaitSeconds, new GapWatch(pusher));
-        Send(ground, Third, "PUSHF");
-        TickUntil(ground, () => third.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
-        ground.Engine.TickOneSecond();
-        Send(ground, Third, "TAXI A");
-        Send(ground, Other, "TAXI A");
+        (AircraftState third, AircraftState holder) = StageThirdTurningAboutBesideAHeldTaxier(ground);
         double closestFt = double.MaxValue;
         for (int t = 0; t < 30; t++)
         {
@@ -503,6 +496,51 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
             closestFt >= GroundOutlineSweep.OutlineClearanceSlackFt,
             FormattableString.Invariant($"UAL301 came {closestFt:F3} ft from UAL300, under the contact floor")
         );
+    }
+
+    /// <summary>
+    /// The same three aircraft stepped one physics sub-tick at a time for 30 s after the two TAXI A: UAL301 never moves back along
+    /// the heading it had, and a pass that holds it while it plays a slow turn neither turns its nose nor moves it.
+    /// </summary>
+    [Fact]
+    public void ThirdAircraftTurningAboutBesideAHeldTaxier_NeitherTurnsWhileHeldNorRollsBack()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState third, _) = StageThirdTurningAboutBesideAHeldTaxier(ground);
+        var watch = new HeldArcWatch(third, HeldArcWatch.PlaysSlowTurn);
+        int sub = 0;
+        SubTickDriver.TickSubTicksUntil(
+            ground.Engine,
+            Third,
+            _ => false,
+            HeldPlaybackSeconds,
+            _ => watch.Sample(FormattableString.Invariant($"t={++sub / (double)SimulationEngine.PhysicsSubTickRate:F2}"))
+        );
+        output.WriteLine($"{Third}: {watch.HeldArcPasses} held passes on a slow turn");
+    }
+
+    /// <summary>
+    /// UAL300 pushed into the D alley and held there, the push off D2 waiting on its stand, and UAL301 pushed off D4 and held after
+    /// its push; then UAL301 and UAL300 are both cleared TAXI A, UAL301 turning about beside the held UAL300.
+    /// </summary>
+    private (AircraftState Third, AircraftState Holder) StageThirdTurningAboutBesideAHeldTaxier(SfoGround ground)
+    {
+        (AircraftState pusher, AircraftState holder) = Stage(ground);
+        PushIntoTheAlley(ground, holder);
+        AircraftState third = SfoGroundHarness.SpawnParked(ground, Third, TypeFor("D4"), "D4");
+        third.Ground.ParkingSpot = "D4";
+        Send(ground, Pusher, Push);
+        Tick(ground, WaitSeconds, new GapWatch(pusher));
+        Send(ground, Third, "PUSHF");
+        TickUntil(ground, () => third.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        ground.Engine.TickOneSecond();
+        Send(ground, Third, "TAXI A");
+        Send(ground, Other, "TAXI A");
+        return (third, holder);
     }
 
     [Fact]
