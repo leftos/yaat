@@ -1835,9 +1835,8 @@
 ### 1 Defects (1/2 done)
 - [ ] YAAT-3870 Direct to flyout lists a made-up arc or pattern point and drops the fixes behind it
 
-### 2 Refinements and rulings (5/7 done)
+### 2 Refinements and rulings (6/7 done)
 - [ ] YAAT-3987 Let the Takeoff flyout send an ODP heading a climb gradient opens
-- [ ] YAAT-4295 Ground view: arm "behind {traffic}" from the For section, then taxi from the next point menu with the BEHIND prefix · release vNext
 
 ### 3 Hygiene and tests (0/0 done)
 
