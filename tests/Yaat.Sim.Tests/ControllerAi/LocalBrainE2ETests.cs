@@ -525,6 +525,42 @@ public partial class LocalBrainE2ETests
         Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
     }
 
+    [Fact]
+    public void PatternExitDepartureMakingA360OnTheUpwind_KeepsTheDepartureClimb()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = LoadRvSidPatternExitDeparture();
+        AircraftState onUpwind = AiTestFixture.TickUntil(
+            engine,
+            LocalRulesTests.Callsign,
+            ac => !ac.IsOnGround && (ac.Phases?.EffectivePhase is UpwindPhase),
+            300
+        );
+        UpwindPhase original = Assert.IsType<UpwindPhase>(onUpwind.Phases!.EffectivePhase);
+        CommandResult climb = engine.SendCommand(LocalRulesTests.Callsign, "CM 5000");
+        Assert.True(climb.Success, climb.Message);
+        int climbTargetFt = Assert.NotNull(original.DepartureClimbTargetFt);
+        Assert.Equal(5000, climbTargetFt);
+        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, "L360");
+        Assert.True(turn.Success, turn.Message);
+
+        AircraftState resumed = AiTestFixture.TickUntil(
+            engine,
+            LocalRulesTests.Callsign,
+            ac => ac.Phases?.CurrentPhase is UpwindPhase { Status: PhaseStatus.Active },
+            600
+        );
+
+        Assert.Equal(climbTargetFt, Assert.IsType<UpwindPhase>(resumed.Phases!.CurrentPhase).DepartureClimbTargetFt);
+        // The physics clears the target once it captures the altitude, so a climb finished during the turn reads as the altitude.
+        Assert.Equal((double)climbTargetFt, resumed.Targets.TargetAltitude ?? resumed.Altitude);
+        Assert.True(climbTargetFt > original.Waypoints!.PatternAltitude, $"{climbTargetFt} ft is not above pattern altitude");
+    }
+
     [Theory]
     [InlineData("L360", "MakeTurnPhase")]
     [InlineData("MLS", "STurnPhase")]
@@ -799,8 +835,11 @@ public partial class LocalBrainE2ETests
         }
     }
 
+    /// <summary>A pattern exit leg completed and none is left to fly: a turn on the leg marks the interrupted one completed.</summary>
     private static bool IsPatternExitCompleted(AircraftState departure) =>
-        departure.Phases?.Phases.Exists(p => p is PatternExitPhase { Status: PhaseStatus.Completed }) ?? false;
+        (departure.Phases?.Phases is { } phases)
+        && phases.Exists(p => p is PatternExitPhase { Status: PhaseStatus.Completed })
+        && !phases.Exists(p => p is PatternExitPhase { Status: PhaseStatus.Pending or PhaseStatus.Active });
 
     private static string CurrentPhaseName(AircraftState departure) => departure.Phases?.CurrentPhase?.Name ?? "none";
 

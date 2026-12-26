@@ -3740,8 +3740,8 @@ internal static class PatternCommandHandler
         {
             DownwindPhase dw => dw.CloneForResume(),
             BasePhase bp => new BasePhase { Waypoints = bp.Waypoints, FinalDistanceNm = bp.FinalDistanceNm },
-            CrosswindPhase cw => new CrosswindPhase { Waypoints = cw.Waypoints },
-            UpwindPhase up => new UpwindPhase { Waypoints = up.Waypoints },
+            CrosswindPhase cw => cw.CloneForResume(),
+            UpwindPhase up => up.CloneForResume(),
             PatternExitPhase pe => pe.CloneForResume(),
             // A 360 on final must resume the approach (re-capture the glideslope) before
             // landing, otherwise the chain advances straight to LandingPhase far out and the

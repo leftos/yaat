@@ -1374,6 +1374,32 @@ public class PatternCommandHandlerTests
     }
 
     [Fact]
+    public void TryMakeTurn_360OnPatternExitUpwind_KeepsTheDepartureClimbTarget()
+    {
+        AircraftState ac = MakeAircraft();
+        PatternWaypoints wp = PatternGeometry.Compute(
+            new PatternGeometryRequest(DefaultRunway(), AircraftCategory.Jet, "", 0, PatternDirection.Left)
+            {
+                SizeOverrideNm = null,
+                AltitudeOverrideFt = null,
+                AirportRunways = null,
+                AuthoredRunway = null,
+                ActiveRunways = ActiveRunways.Empty,
+                Commanded = PatternCommanded.None,
+            }
+        );
+        ac.Phases = new PhaseList { AssignedRunway = DefaultRunway(), TrafficDirection = PatternDirection.Left };
+        ac.Phases.Add(new UpwindPhase { Waypoints = wp, DepartureClimbTargetFt = 3500 });
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Left, 360);
+
+        Assert.True(result.Success);
+        UpwindPhase resumed = Assert.IsType<UpwindPhase>(ac.Phases.Phases[ac.Phases.CurrentIndex + 1]);
+        Assert.Equal(3500, resumed.DepartureClimbTargetFt);
+    }
+
+    [Fact]
     public void TryMakeTurn_270OnDownwind_DoesNotClonePhase()
     {
         AircraftState ac = MakeAircraft();
