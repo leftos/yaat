@@ -717,10 +717,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (50/70 done)
+### 1 Defects (51/70 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-4257 CAPP I30 OAK on a 30-degree intercept 7.5 nm out never intercepts the localizer
-- [ ] YAAT-4298 RTIS naming the aircraft's own callsign is accepted as a traffic call instead of refused · release vNext
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
@@ -1368,8 +1367,7 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen · release vNext
-- [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks · release vNext
+- [ ] YAAT-4300 vStrips: two resting palms or a drifting palm before a pen stroke still beat the pen
 
 ## Taxi append
 
@@ -2160,6 +2158,7 @@
 - [ ] YAAT-4071 Define wedge, stop ring and outline floor in the glossary
 - [ ] YAAT-4115 Call refresh_odps.py and SoakRunner the routed way in docs, skills and briefs
 - [ ] YAAT-4118 Reject NaN and Infinity in GuideCapture's render scaling option
+- [ ] YAAT-4301 Docs: conflict-alert line references and the solo evaluation rule catalog are stale
 
 ## GuideCapture, release and Discord tooling
 
