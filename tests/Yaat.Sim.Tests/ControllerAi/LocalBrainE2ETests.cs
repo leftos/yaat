@@ -526,6 +526,102 @@ public partial class LocalBrainE2ETests
     }
 
     [Fact]
+    public void PatternExitDepartureMakingA360OnTheExitLeg_ResumesTheExitAndRollsOutOnItsHeading()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = LoadWithLocal(LocalRulesTests.RvSidDepartureOn30, 7, tower, approach);
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, "CTO MRC");
+        Assert.True(cleared.Success, cleared.Message);
+        string towerId = AiConnectionId.Format(tower.PositionId);
+        AircraftState onExit = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is PatternExitPhase, 600);
+        PatternExitPhase exitLeg = Assert.IsType<PatternExitPhase>(onExit.Phases!.EffectivePhase);
+        double altitudeAtTurn = onExit.Altitude;
+        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, "L360");
+        Assert.True(turn.Success, turn.Message);
+
+        var flown = new List<string>();
+        bool resumedExitCompleted = false;
+        for (int t = 0; (t < 600) && !resumedExitCompleted; t++)
+        {
+            AiTestFixture.Tick(engine, 1);
+            ObservePatternExitSecond(engine, towerId, "MRC with a 360 on the exit leg", t, flown);
+            // The turn marks the interrupted exit leg completed, so only the leg that ends the list counts.
+            resumedExitCompleted = Departure(engine).Phases?.Phases[^1] is PatternExitPhase { Status: PhaseStatus.Completed };
+        }
+
+        Assert.Contains("MakeTurnPhase", flown);
+        Assert.Equal("PatternExitPhase", flown[^1]);
+        Assert.True(resumedExitCompleted, "the pattern exit never completed");
+        AircraftState departure = Departure(engine);
+        double offExitHeading = departure.TrueHeading.AbsAngleTo(exitLeg.ExitHeading);
+        Assert.True(offExitHeading < 5.0, $"rolled out {offExitHeading:F0} degrees off the exit heading");
+        Assert.True(departure.Altitude > altitudeAtTurn, $"no climb since the turn: {altitudeAtTurn:F0} ft to {departure.Altitude:F0} ft");
+        Assert.Equal(exitLeg.ClimbTargetFt, departure.Targets.TargetAltitude);
+    }
+
+    [Fact]
+    public void PatternExitDepartureAssignedASpeedOnTheExitLeg_KeepsItAfterA360()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = LoadRvSidPatternExitDeparture();
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is PatternExitPhase, 600);
+        CommandResult speed = engine.SendCommand(LocalRulesTests.Callsign, "SPD 230");
+        Assert.True(speed.Success, speed.Message);
+        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, "L360");
+        Assert.True(turn.Success, turn.Message);
+
+        AircraftState resumed = AiTestFixture.TickUntil(
+            engine,
+            LocalRulesTests.Callsign,
+            ac => ac.Phases?.Phases[^1] is PatternExitPhase { Status: not PhaseStatus.Pending },
+            600
+        );
+
+        Assert.Equal(230, resumed.Targets.TargetSpeed);
+        Assert.True(resumed.Targets.HasExplicitSpeedCommand);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => Math.Abs(ac.IndicatedAirspeed - 230) <= 2, 90);
+    }
+
+    [Fact]
+    public void PatternExitDepartureAssignedASpeedOnTheUpwind_KeepsItOnTheExitLeg()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = LoadRvSidPatternExitDeparture();
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => !ac.IsOnGround && (ac.Phases?.EffectivePhase is UpwindPhase), 300);
+        CommandResult speed = engine.SendCommand(LocalRulesTests.Callsign, "SPD 230");
+        Assert.True(speed.Success, speed.Message);
+
+        AircraftState onExit = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is PatternExitPhase, 600);
+
+        Assert.Equal(230, onExit.Targets.TargetSpeed);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => Math.Abs(ac.IndicatedAirspeed - 230) <= 2, 90);
+    }
+
+    private SimulationEngine LoadRvSidPatternExitDeparture()
+    {
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa!);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa!);
+        SimulationEngine engine = LoadWithLocal(LocalRulesTests.RvSidDepartureOn30, 7, tower, approach);
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, "CTO MRC");
+        Assert.True(cleared.Success, cleared.Message);
+        return engine;
+    }
+
+    [Fact]
     public void PatternExitDepartureOnTheStudentsFrequency_ChecksInOnlyOnceItsPatternExitCompletes()
     {
         if (_zoa is null)

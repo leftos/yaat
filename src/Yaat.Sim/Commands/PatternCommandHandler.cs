@@ -3728,7 +3728,7 @@ internal static class PatternCommandHandler
     /// <summary>
     /// Create a fresh copy of a pattern phase with the same configuration,
     /// so the aircraft can resume the same leg after a 360° turn.
-    /// Returns null if the current phase is not a pattern leg.
+    /// Copies the pattern legs, the pattern exit's terminal leg and the final approach; returns null for any other phase.
     /// </summary>
     private static Phase? ClonePatternPhase(Phase? phase)
     {
@@ -3738,6 +3738,7 @@ internal static class PatternCommandHandler
             BasePhase bp => new BasePhase { Waypoints = bp.Waypoints, FinalDistanceNm = bp.FinalDistanceNm },
             CrosswindPhase cw => new CrosswindPhase { Waypoints = cw.Waypoints },
             UpwindPhase up => new UpwindPhase { Waypoints = up.Waypoints },
+            PatternExitPhase pe => pe.CloneForResume(),
             // A 360 on final must resume the approach (re-capture the glideslope) before
             // landing, otherwise the chain advances straight to LandingPhase far out and the
             // aircraft descends at the category rate to the ground, touching down short of the

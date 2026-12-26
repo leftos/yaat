@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- After a 360 on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed now survives the exit leg.
 - A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
 - A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
 - Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.

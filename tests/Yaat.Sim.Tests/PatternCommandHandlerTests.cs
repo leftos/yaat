@@ -1404,6 +1404,50 @@ public class PatternCommandHandlerTests
         Assert.IsType<BasePhase>(remaining[0]);
     }
 
+    private static AircraftState MakeAircraftOnPatternExitLeg(out PatternExitPhase exit)
+    {
+        AircraftState ac = MakeAircraft();
+        exit = new PatternExitPhase
+        {
+            ExitHeading = new TrueHeading(DefaultRunway().TrueHeading.Degrees + 90),
+            Direction = PatternDirection.Right,
+            ClimbTargetFt = 3500,
+        };
+        ac.Phases = new PhaseList { AssignedRunway = DefaultRunway(), TrafficDirection = PatternDirection.Right };
+        ac.Phases.Add(exit);
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+        return ac;
+    }
+
+    [Fact]
+    public void TryMakeTurn_360OnPatternExitLeg_ResumesTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out PatternExitPhase exit);
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Right, 360);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<MakeTurnPhase>(ac.Phases!.CurrentPhase);
+        var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
+        PatternExitPhase resumed = Assert.IsType<PatternExitPhase>(Assert.Single(remaining));
+        Assert.NotSame(exit, resumed);
+        Assert.Equal(exit.ExitHeading.Degrees, resumed.ExitHeading.Degrees);
+        Assert.Equal(exit.Direction, resumed.Direction);
+        Assert.Equal(3500, resumed.ClimbTargetFt);
+    }
+
+    [Fact]
+    public void TryMakeTurn_270OnPatternExitLeg_DoesNotCloneTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out _);
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Right, 270);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<MakeTurnPhase>(ac.Phases!.CurrentPhase);
+        Assert.Empty(ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1));
+    }
+
     // -------------------------------------------------------------------------
     // TryPlan270
     // -------------------------------------------------------------------------

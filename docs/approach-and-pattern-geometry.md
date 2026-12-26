@@ -372,6 +372,8 @@ straight toward final (the short way) and points back down the downwind. `TryPla
 `Direction` label — the label-only test is exactly what let the wrong-way bug ship. The manual `L270`/`R270` verbs take
 the direction the controller typed and are not subject to this derivation.
 
+Resuming the leg is the handler's job, not the phase's: for a 360 (not a 270), `PatternCommandHandler.TryMakeTurn` queues a fresh copy of the current leg behind the turn (`ClonePatternPhase`: upwind, crosswind, downwind, base, final, and a pattern exit's `PatternExitPhase`). On an exit leg the aircraft therefore returns to the exit heading and keeps climbing.
+
 ## Pattern entry & re-entry
 
 ### Entry classification — `PatternEntryPhase.ClassifyDownwindEntry`
@@ -1624,6 +1626,7 @@ DownwindPhase.cs               # Pattern downwind leg; ExitAtMidfield / Midfield
 MidfieldCrossingPhase.cs       # Cross the field to the correct pattern side (wrong-side entry, crossing-runway departure join, in-pattern crossover); InitialTurn biases the first turn, CrossAtPatternAltitude keeps an in-pattern crossover at TPA (entry crossings put turbines at max(TPA, field + 1,500 ft))
 PatternReportHelper.cs         # Voices a controller-armed "turning {leg}" pilot report (REPORT command, #211) from each pattern phase's OnStart, and the mid-leg "midfield downwind" report (REPORT MIDFIELD, EmitMidfieldDownwind) from DownwindPhase; reads the ReportArmed* flags on AircraftApproachState so reports re-arm every circuit
 PatternExitPhase.cs            # Terminal leg of a CTO MRC/MRD/MLC/MLD pattern-exit departure: rolls out on the exit-leg heading (crosswind or downwind) and departs the area, climbing continuously toward the assigned/cruise altitude (no level-off at TPA), then completes to free flight. UpwindPhase/CrosswindPhase carry an optional DepartureClimbTargetFt so the legs climb out continuously rather than capping at pattern altitude. A later CM/DM amends only these climb targets (`FlightCommandHandler.ApplyDepartureClimbTarget`), not the pattern altitude or the turn.
+                               # A controller speed assignment stands when the leg starts (7110.65 §5-7-4), from the upwind/crosswind or after a 360; `CloneForResume` is the copy a 360 on this leg flies.
 PatternLateralOffset.cs        # OFL / OFR (OFFSETL / OFFSETR) state holder. One-shot lateral dogleg + parallel hold on the current pattern leg (upwind/crosswind/downwind/base). Default 0.5 NM, range 0.1–1.5 NM. State lives on the active phase only; discards on the next leg transition.
 VfrFollowPhase.Excursion.cs    # VfrFollowPhase partial: the free-pursuit tick (TickFreePursuit), the parallel-hold stall window, the excursion limits and the lead-base / base-extension family (RememberLeadBase, TryBreakOffBaseExtension, EndFollowExtendingDownwind, InstallExtendedDownwind)
 VfrFollowPhase.Joins.cs        # VfrFollowPhase partial: TryJoinLeadPattern / TryJoinLeadBase / TryJoinLeadFinal, SequenceOntoFinal, CanSequenceOntoFinal, TrySequenceBehindLandedLead, InstallJoinedCircuit, the join-arming helpers (ClaimSatisfiedDeferral, CarryArmedPatternRunway, ApplyArmedLandingClearance) and the parallel-final geometry helpers (CapturePathCrossesParallelFinal, ExcursionMeetsParallelFinal)
