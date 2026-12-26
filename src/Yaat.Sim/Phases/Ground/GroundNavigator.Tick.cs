@@ -856,7 +856,7 @@ public sealed partial class GroundNavigator
 
         // I7 speed floor — aircraft must be moving forward before the arc can advance.
         // Target speed is held at the primitive's cap so physics re-accelerates us.
-        double vKts = ctx.Aircraft.IndicatedAirspeed;
+        double vKts = Math.Min(ctx.Aircraft.IndicatedAirspeed, ctx.Aircraft.Ground.SpeedLimit ?? double.MaxValue);
         double cappedTarget = ClampBySpeedLimit(ctx, prim.MaxSpeedKts);
         if (vKts < ArcSpeedFloorKts)
         {

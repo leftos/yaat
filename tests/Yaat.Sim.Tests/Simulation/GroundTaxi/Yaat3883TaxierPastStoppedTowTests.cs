@@ -64,6 +64,9 @@ public class Yaat3883TaxierPastStoppedTowTests(ITestOutputHelper output)
     /// <summary>The outline slack the floor is judged less (<c>GroundOutlineSweep.OutlineClearanceSlackFt</c>), feet.</summary>
     private const double OutlineSlackFt = 0.5;
 
+    /// <summary>How far apart along the tow's remaining path its poses are read against the held taxier, feet.</summary>
+    private const double PullSampleFt = 1.0;
+
     /// <summary>How far a push must have moved off its stand before the taxier is cleared, feet.</summary>
     private const double PushUnderWayFt = 30.0;
 
@@ -176,6 +179,97 @@ public class Yaat3883TaxierPastStoppedTowTests(ITestOutputHelper output)
         Assert.True(run.Taxier.GroundSpeed < StoppedKts, $"{Taxier} is not holding; {run.Watch.Describe()}");
         string expected = $"{Taxier} holding short of A, unable to pass traffic at spot {Spot}";
         Assert.Equal(1, run.Warnings.Count(w => string.Equals(w, expected, StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// YAAT-4252: the taxier of <see cref="TaxierFacingDownAPastPullToSpot_HoldsOnItsStraightAndWarnsOnce"/>, once its hold
+    /// for the pull has stopped it, stands clear of the tow's whole remaining pull: at every pose of the tow's remaining path,
+    /// sampled every <see cref="PullSampleFt"/> along it, the tow's outline (tug ahead of its nose) keeps the pair's floor
+    /// from the held taxier's, not only at the poses the tow's sweep thins its path to.
+    /// </summary>
+    [Fact]
+    public void TaxierHeldForAPull_StandsClearOfTheWholeRemainingPull()
+    {
+        if (
+            Stage(new StageSpec(Staging.BeforePush, ("B738", SpawnTaxierOnA, "TAXI A"), (Stand, TowType, $"PUSH ${Spot}"), ReadyToTaxi))
+            is not { } run
+        )
+        {
+            return;
+        }
+
+        (double closestFt, string at) = (double.MaxValue, "never held");
+        SfoGroundHarness.TickUntil(
+            run.Ground.Engine,
+            () => run.Tow.Phases?.CurrentPhase is HoldingAfterPushbackPhase,
+            AtSpotTicks,
+            second =>
+            {
+                run.Watch.Observe(second);
+                if (!HeldForThePull(run) || (GroundConflictDetector.TowSweep(run.Tow) is not { } pull))
+                {
+                    return;
+                }
+
+                var taxierPose = new PushbackPose(run.Taxier.Position, run.Taxier.TrueHeading.Degrees);
+                (double gapFt, double alongFt) = ClosestAlongThePull(pull, run.Tow, run.Taxier, taxierPose);
+                if (gapFt < closestFt)
+                {
+                    (closestFt, at) = (gapFt, FormattableString.Invariant($"held at t={second}s, {alongFt:F1} ft along the remaining pull"));
+                }
+            }
+        );
+        output.WriteLine(FormattableString.Invariant($"closest {closestFt:F2} ft, {at}; {run.Watch.Describe()}"));
+        Assert.True(closestFt < double.MaxValue, $"{Taxier} was never stopped holding for the pull; {run.Watch.Describe()}");
+        Assert.True(
+            closestFt >= FloorFt,
+            FormattableString.Invariant($"the remaining pull comes {closestFt:F2} ft from the held taxier ({at}), under the {FloorFt} ft floor")
+        );
+    }
+
+    /// <summary>Whether the taxier has stopped holding for the tow while the tow is still pulling.</summary>
+    private static bool HeldForThePull(StagedRun run) =>
+        (run.Tow.Phases?.CurrentPhase is PushbackPhase { Kind: PushbackLegKind.Pull })
+        && run.Taxier.Ground.TaxierHeldFor.Contains(Tow)
+        && (run.Taxier.GroundSpeed < StoppedKts);
+
+    /// <summary>
+    /// The closest the tow's outline comes to the taxier's at <paramref name="taxierPose"/> over its remaining path, read every
+    /// <see cref="PullSampleFt"/> between the path's own poses, and how far along it, feet.
+    /// </summary>
+    private static (double ClosestFt, double AtFt) ClosestAlongThePull(
+        RemainingSweep pull,
+        AircraftState tow,
+        AircraftState taxier,
+        PushbackPose taxierPose
+    )
+    {
+        var towFootprint = AircraftFootprint.FromType(tow.AircraftType);
+        var taxierFootprint = AircraftFootprint.FromType(taxier.AircraftType);
+        (double closestFt, double atFt) = (double.MaxValue, 0.0);
+        for (int i = 1; i < pull.Path.Count; i++)
+        {
+            ((PushbackPose from, double fromFt), (PushbackPose to, double toFt)) = (pull.Path[i - 1], pull.Path[i]);
+            int steps = Math.Max(1, (int)Math.Ceiling((toFt - fromFt) / PullSampleFt));
+            for (int step = 0; step <= steps; step++)
+            {
+                double fraction = (double)step / steps;
+                var pose = new PushbackPose(
+                    new LatLon(
+                        from.Position.Lat + ((to.Position.Lat - from.Position.Lat) * fraction),
+                        from.Position.Lon + ((to.Position.Lon - from.Position.Lon) * fraction)
+                    ),
+                    from.NoseTrueDeg + (GeoMath.SignedBearingDifference(from.NoseTrueDeg, to.NoseTrueDeg) * fraction)
+                );
+                double gapFt = GroundOutline.ClearanceBetween(pose, towFootprint, pull.TowedNoseFirst, taxierPose, taxierFootprint);
+                if (gapFt < closestFt)
+                {
+                    (closestFt, atFt) = (gapFt, fromFt + ((toFt - fromFt) * fraction));
+                }
+            }
+        }
+
+        return (closestFt, atFt);
     }
 
     /// <summary>

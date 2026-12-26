@@ -99,6 +99,74 @@ public class GroundConflictRunwayRankTests
     }
 
     /// <summary>
+    /// YAAT-4253: a B738 taxiing parallel to the B77W stopped on the 28R high-speed exit, <see cref="RankYieldBehindFt"/> behind
+    /// it and <see cref="ClearLateralFt"/> to its side, closes on it inside the wingspan clearance, so Rule 1 would hold it; but
+    /// its swept path keeps the contact floor from the B77W's outline all the way, so the rank yield does not hold it and the pair
+    /// takes the normal closing treatment, whichever aircraft the pass takes first.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VacatingExit_SideTrafficWhosePathKeepsClear_IsNotHeldByTheRankYield(bool exitingFirst)
+    {
+        if (ExitPose() is not { } pose)
+        {
+            return;
+        }
+
+        AircraftState exiting = pose.Stopped();
+        AircraftState taxiing = Alongside("TAXI1", exiting, ClearLateralFt);
+
+        List<string> lines = exitingFirst ? Resolve(pose.Layout, exiting, taxiing) : Resolve(pose.Layout, taxiing, exiting);
+
+        Assert.Contains(lines, line => line.Contains("[Crossing] TAXI1's path keeps clear of EXIT1: no rank yield", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("→ TAXI1 yields", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// YAAT-4253 control: the same B738 only <see cref="FoulingLateralFt"/> to the B77W's side, whose swept path comes under the
+    /// contact floor of the B77W's wing, yields to it at 0 as Rule 1 says, whichever aircraft the pass takes first.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VacatingExit_SideTrafficWhosePathFoulsIt_YieldsByRank(bool exitingFirst)
+    {
+        if (ExitPose() is not { } pose)
+        {
+            return;
+        }
+
+        AircraftState exiting = pose.Stopped();
+        AircraftState taxiing = Alongside("TAXI1", exiting, FoulingLateralFt);
+
+        List<string> lines = exitingFirst ? Resolve(pose.Layout, exiting, taxiing) : Resolve(pose.Layout, taxiing, exiting);
+
+        Assert.Equal(0.0, taxiing.Ground.SpeedLimit);
+        Assert.Contains(lines, line => line.Contains("[Crossing] EXIT1 vacating runway → TAXI1 yields", StringComparison.Ordinal));
+    }
+
+    /// <summary>How far behind the exiting B77W, along its heading, the parallel B738 starts, feet.</summary>
+    private const double RankYieldBehindFt = 150.0;
+
+    /// <summary>How far to the B77W's side the B738's line runs when its wing passes clear of the B77W's, feet.</summary>
+    private const double ClearLateralFt = 180.0;
+
+    /// <summary>How far to the B77W's side the B738's line runs when its wing comes into the B77W's, feet.</summary>
+    private const double FoulingLateralFt = 100.0;
+
+    /// <summary>
+    /// A routeless B738 <see cref="RankYieldBehindFt"/> behind <paramref name="target"/> and <paramref name="lateralFt"/> to its
+    /// left, on its heading at 10 kt.
+    /// </summary>
+    private static AircraftState Alongside(string callsign, AircraftState target, double lateralFt)
+    {
+        LatLon behind = Project(target.Position, target.TrueHeading.ToReciprocal(), RankYieldBehindFt);
+        LatLon position = Project(behind, new TrueHeading((target.TrueHeading.Degrees + 270.0) % 360.0), lateralFt);
+        return Ground(callsign, "B738", position, target.TrueHeading, 10.0, new TaxiingPhase(), runway: null);
+    }
+
+    /// <summary>
     /// B3: a departure rolling down 28R 150 ft behind abeam a stopped vacating arrival takes no limit from it — runway users rank
     /// above vacating aircraft (7110.65 3-1-3), and a ground-conflict limit on the ground is an instant speed clamp.
     /// </summary>

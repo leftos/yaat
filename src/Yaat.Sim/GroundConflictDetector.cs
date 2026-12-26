@@ -3425,7 +3425,8 @@ public static partial class GroundConflictDetector
     /// Rule 1 of <see cref="ResolveCrossing"/>: of two aircraft of different <see cref="RunwayRank"/>, the higher proceeds and the
     /// other, when a mover closing on it, yields at 0. True when the rule decided the pair (limit or none); false hands the pair
     /// to the normal closing treatment: equal ranks, a yielder with no direction (a parked obstacle keeps the normal treatment so
-    /// the priority aircraft still stops rather than driving through it), or a pair <see cref="RuleOneBinds"/> leaves alone.
+    /// the priority aircraft still stops rather than driving through it), a pair <see cref="RuleOneBinds"/> leaves alone, or a
+    /// conflict whose yielder's own swept path keeps the contact floor from the other (<see cref="YielderPathKeepsContactFloor"/>).
     /// </summary>
     private static bool TryYieldByRank(CrossingSide a, CrossingSide b, double distFt, Action<string>? diagnosticLog)
     {
@@ -3440,22 +3441,50 @@ public static partial class GroundConflictDetector
             return false;
         }
 
-        bool conflict =
-            (
-                (priority.Dir is { } priorityDir)
-                && IsClosingConflict(new ClosingPair(priority.Ac, priority.Ac.Position, priorityDir, yielder.Ac, yielder.State, distFt))
-            ) || IsClosingConflict(new ClosingPair(yielder.Ac, yielder.Ac.Position, yielderDir, priority.Ac, priority.State, distFt));
+        bool conflict = IsRankYieldConflict(priority, yielder, yielderDir, distFt);
+        if (conflict && YielderPathKeepsContactFloor(priority, yielder, diagnosticLog))
+        {
+            return false;
+        }
+
         if (conflict)
         {
-            bool onRunway = priority.Rank == RunwayRank.RunwayUser;
-            diagnosticLog?.Invoke(
-                $"  [Crossing] {priority.Ac.Callsign} {(onRunway ? "on runway" : "vacating runway")} → {yielder.Ac.Callsign} yields"
-            );
-            string reason = onRunway ? "yield to runway aircraft" : "yield to aircraft vacating the runway";
-            ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
+            ApplyRankYield(priority, yielder, distFt, diagnosticLog);
         }
 
         return true;
+    }
+
+    /// <summary>Whether either aircraft of a Rule 1 pair closes on the other into conflict (<see cref="IsClosingConflict"/>).</summary>
+    private static bool IsRankYieldConflict(CrossingSide priority, CrossingSide yielder, double yielderDir, double distFt) =>
+        (
+            (priority.Dir is { } priorityDir)
+            && IsClosingConflict(new ClosingPair(priority.Ac, priority.Ac.Position, priorityDir, yielder.Ac, yielder.State, distFt))
+        ) || IsClosingConflict(new ClosingPair(yielder.Ac, yielder.Ac.Position, yielderDir, priority.Ac, priority.State, distFt));
+
+    /// <summary>
+    /// Whether <paramref name="yielder"/>'s own swept path (<see cref="FirstFoulOnto"/>) keeps the contact floor
+    /// (<see cref="PathCrossFloor.Contact"/>) from <paramref name="priority"/>'s outline all the way: the rank yield then does not
+    /// hold it, and the pair takes the normal closing treatment. A yielder with no swept path is not shown clear.
+    /// </summary>
+    private static bool YielderPathKeepsContactFloor(CrossingSide priority, CrossingSide yielder, Action<string>? diagnosticLog)
+    {
+        if (FirstFoulOnto(yielder.Ac, priority.Ac, PathCrossFloor.Contact) is not { Index: null })
+        {
+            return false;
+        }
+
+        diagnosticLog?.Invoke($"  [Crossing] {yielder.Ac.Callsign}'s path keeps clear of {priority.Ac.Callsign}: no rank yield");
+        return true;
+    }
+
+    /// <summary>Holds <paramref name="yielder"/> at 0 for <paramref name="priority"/>, a runway user or an aircraft vacating the runway.</summary>
+    private static void ApplyRankYield(CrossingSide priority, CrossingSide yielder, double distFt, Action<string>? diagnosticLog)
+    {
+        bool onRunway = priority.Rank == RunwayRank.RunwayUser;
+        diagnosticLog?.Invoke($"  [Crossing] {priority.Ac.Callsign} {(onRunway ? "on runway" : "vacating runway")} → {yielder.Ac.Callsign} yields");
+        string reason = onRunway ? "yield to runway aircraft" : "yield to aircraft vacating the runway";
+        ApplyMinLimit(yielder.Ac, 0, new LimitCause(reason, priority.Ac, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
     }
 
     /// <summary>

@@ -466,7 +466,43 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
 
         Send(ground, Third, "TAXI A");
         Send(ground, Other, "TAXI A");
-        FlyToTheEnd(ground, pusher, watch);
+
+        // The two turn about into a standoff, both held short of each other: the RPO sees the amber line and deletes one.
+        StandoffBreak.AssertAmberThenDelete(ground.Engine, (Other, Third), ground.Engine.TickOneSecond, BudgetSeconds);
+        Assert.True(watch.ClosestFt >= UsualFloorFt, FormattableString.Invariant($"came {watch.ClosestFt:F1} ft from another aircraft"));
+        FlyToTheEnd(ground, pusher, new GapWatch(pusher, holder));
+    }
+
+    [Fact]
+    public void ThirdAircraftTurningAboutBesideAHeldTaxier_NeverComesUnderTheContactFloor()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState holder) = Stage(ground);
+        PushIntoTheAlley(ground, holder);
+        AircraftState third = SfoGroundHarness.SpawnParked(ground, Third, TypeFor("D4"), "D4");
+        third.Ground.ParkingSpot = "D4";
+        Send(ground, Pusher, Push);
+        Tick(ground, WaitSeconds, new GapWatch(pusher));
+        Send(ground, Third, "PUSHF");
+        TickUntil(ground, () => third.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        ground.Engine.TickOneSecond();
+        Send(ground, Third, "TAXI A");
+        Send(ground, Other, "TAXI A");
+        double closestFt = double.MaxValue;
+        for (int t = 0; t < 30; t++)
+        {
+            ground.Engine.TickOneSecond();
+            closestFt = Math.Min(closestFt, GroundOutline.ClearanceBetween(third, aTowedNoseFirst: false, holder));
+        }
+
+        Assert.True(
+            closestFt >= GroundOutlineSweep.OutlineClearanceSlackFt,
+            FormattableString.Invariant($"UAL301 came {closestFt:F3} ft from UAL300, under the contact floor")
+        );
     }
 
     [Fact]

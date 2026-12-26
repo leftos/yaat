@@ -230,7 +230,8 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The hold of <paramref name="taxier"/>, taxiing on a route, for <paramref name="tow"/>, a tug move or an aircraft resting
-    /// where its tow ended: null when the taxier's swept outline keeps the floor from every pose of the tow, when it is rolling
+    /// where its tow ended: null when the taxier's swept outline keeps the floor from every pose of the tow's whole remaining path
+    /// (<see cref="WholeRemainingTow"/>), when it is rolling
     /// inside its turn (never braked mid-turn), or when it already sits inside the floor of a tow it was not holding for (no hold
     /// point clears the tow's path). Otherwise a limit that stops it at the last clear sample, or before its turn when that comes
     /// first; a taxier at rest already holding for this tow stays held while its own pose still fouls it.
@@ -243,7 +244,7 @@ public static partial class GroundConflictDetector
         }
 
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierAheadSweep(taxier, taxi.Phase, taxi.Route).Path;
-        if (FirstTaxierFoul(taxier, path, tow, towSweep, PathCrossFloor.PairBuffer) is not { } foulIndex)
+        if (FirstTaxierFoul(taxier, path, tow, WholeRemainingTow(tow, towSweep), PathCrossFloor.PairBuffer) is not { } foulIndex)
         {
             return null;
         }
@@ -269,6 +270,19 @@ public static partial class GroundConflictDetector
         LogTaxierPastTow(taxier, tow, foulIndex, turnFt, $"holds {holdFt:F1} ft ahead at {limitKts:F2} kt");
         return new TaxierHold((limitKts, OutlineStopReason, holdFt, StopClosure.None), LiftsTow: true);
     }
+
+    /// <summary>
+    /// <paramref name="towSweep"/> with the tow judged at every pose of its remaining path (where it stands, then each pose
+    /// <see cref="PushbackPhase.RemainingPath"/> samples), not only the poses <see cref="TowSweep"/> thins it to: a taxier's hold
+    /// must keep the floor from the tow's outline between those poses too. A sweep with no path (a tow at rest) is kept as it is.
+    /// </summary>
+    private static RemainingSweep WholeRemainingTow(AircraftState tow, RemainingSweep towSweep) =>
+        (towSweep.Path.Count == 0)
+            ? towSweep
+            : towSweep with
+            {
+                Poses = [new PushbackPose(tow.Position, tow.TrueHeading.Degrees), .. towSweep.Path.Select(sample => sample.Pose)],
+            };
 
     /// <summary>
     /// Whether <paramref name="taxier"/>, held by the closing check for <paramref name="parked"/>, an aircraft parked or held at

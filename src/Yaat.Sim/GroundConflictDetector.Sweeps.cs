@@ -296,14 +296,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        var start = new FirstTurnStart(
-            taxier.Position,
-            taxier.TrueHeading.Degrees,
-            taxier.AircraftType,
-            AircraftCategorization.Categorize(taxier.AircraftType),
-            layout
-        );
-        PursuitHead head = navigator.PursuitHeadFrom(route, start, taxier.GroundSpeed, TaxierSweepLookAheadFt);
+        PursuitHead head = navigator.PursuitHeadFrom(route, FirstTurnStartOf(taxier, layout), taxier.GroundSpeed, TaxierSweepLookAheadFt);
         foreach (PursuitPose pose in head.Poses)
         {
             path.Add((new PushbackPose(pose.Position, pose.HeadingTrueDeg), pose.AlongFt));
@@ -325,6 +318,41 @@ public static partial class GroundConflictDetector
     {
         GroundNavigator navigator = phase.Navigator;
         var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
+        if (!navigator.PlaysTurnAbout)
+        {
+            AddPursuitHeadThenRoute(path, taxier, navigator, route);
+            return path;
+        }
+
+        if (taxier.Ground.Layout is { } layout)
+        {
+            IReadOnlyList<PursuitPose> head = navigator.TurnAboutHeadFrom(
+                route,
+                FirstTurnStartOf(taxier, layout),
+                taxier.GroundSpeed,
+                TaxierSweepLookAheadFt
+            );
+            foreach (PursuitPose pose in head)
+            {
+                path.Add((new PushbackPose(pose.Position, pose.HeadingTrueDeg), pose.AlongFt));
+            }
+        }
+        else
+        {
+            AddTurnAboutPieces(path, taxier, navigator);
+        }
+
+        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
+        return path;
+    }
+
+    /// <summary>
+    /// Appends the turn-about pieces <paramref name="navigator"/> plays, laid from their geometry when there is no layout to fly
+    /// them on: the brake leg's straight, the rest of the slow turn now current (from its start behind a brake leg), the reversal
+    /// waiting behind a jog.
+    /// </summary>
+    private static void AddTurnAboutPieces(List<(PushbackPose Pose, double AlongFt)> path, AircraftState taxier, GroundNavigator navigator)
+    {
         if (navigator.TurnAboutBrake is { } brake)
         {
             AddStraightTo(path, brake.EndPoint);
@@ -339,17 +367,11 @@ public static partial class GroundConflictDetector
         {
             AddSlowTurn(path, reversal, 0.0);
         }
-
-        if (path.Count == 1)
-        {
-            AddPursuitHeadThenRoute(path, taxier, navigator, route);
-            return path;
-        }
-
-        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
-
-        return path;
     }
+
+    /// <summary>Where a dry run of <paramref name="taxier"/>'s navigator starts: its pose, its type and the airport.</summary>
+    private static FirstTurnStart FirstTurnStartOf(AircraftState taxier, AirportGroundLayout layout) =>
+        new(taxier.Position, taxier.TrueHeading.Degrees, taxier.AircraftType, AircraftCategorization.Categorize(taxier.AircraftType), layout);
 
     /// <summary>
     /// Appends <paramref name="route"/>'s segments from <paramref name="fromIndex"/> on while the path is short of

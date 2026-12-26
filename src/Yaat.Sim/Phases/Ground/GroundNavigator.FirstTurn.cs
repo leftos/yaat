@@ -157,6 +157,68 @@ public sealed partial class GroundNavigator
     }
 
     /// <summary>
+    /// The path this navigator flies through the turn about it plays now (<see cref="PlaysTurnAbout"/>: its brake leg, its
+    /// current slow turn, the reversal waiting behind a jog), from <paramref name="start"/>: a throwaway aircraft, context and
+    /// copy of this navigator, as <see cref="PursuitHeadFrom"/> builds them, ticked one engine sub-tick at a time and moved by the
+    /// engine's physics update, with the throwaway's speed left to that update from <paramref name="groundSpeedKts"/> (it
+    /// accelerates or brakes to the speed the navigator publishes, as the live aircraft does). The head ends once no turn-about
+    /// piece plays, on an arrival, or at <paramref name="maxFt"/>; the route itself does not move. The thread is in a dry run
+    /// meanwhile (<see cref="InDryRun"/>).
+    /// </summary>
+    /// <param name="route">The route the aircraft taxies.</param>
+    /// <param name="start">Where it stands now.</param>
+    /// <param name="groundSpeedKts">Its ground speed now, knots.</param>
+    /// <param name="maxFt">How far to fly the head at most, feet.</param>
+    /// <returns>The poses flown after each sub-tick, in order.</returns>
+    internal IReadOnlyList<PursuitPose> TurnAboutHeadFrom(TaxiRoute route, FirstTurnStart start, double groundSpeedKts, double maxFt)
+    {
+        _dryRunDepth++;
+        try
+        {
+            GroundNavigator throwaway = FromSnapshot(ToSnapshot());
+            throwaway._isDryRun = true;
+            return DryRunTurnAbout(throwaway, DryRunCopyOf(route), start, (groundSpeedKts, maxFt));
+        }
+        finally
+        {
+            _dryRunDepth--;
+        }
+    }
+
+    /// <summary>Whether the navigator plays a turn about: a brake leg, a slow turn, or a reversal waiting behind a jog.</summary>
+    internal bool PlaysTurnAbout => (TurnAboutBrake is not null) || (CurrentSlowTurn is not null) || (PendingTurnAboutArc is not null);
+
+    /// <summary>The ticking <see cref="TurnAboutHeadFrom"/> runs inside its dry run.</summary>
+    private static List<PursuitPose> DryRunTurnAbout(
+        GroundNavigator navigator,
+        TaxiRoute route,
+        FirstTurnStart start,
+        (double SpeedKts, double MaxFt) run
+    )
+    {
+        PhaseContext ctx = ThrowawayContext(start, 1.0 / SimulationEngine.PhysicsSubTickRate);
+        ctx.Aircraft.IndicatedAirspeed = run.SpeedKts;
+        navigator.SetupSegment(route, ctx, HoldShortClearedOn(route));
+        var poses = new List<PursuitPose>();
+        double alongFt = 0.0;
+        while ((alongFt < run.MaxFt) && navigator.PlaysTurnAbout)
+        {
+            LatLon before = ctx.Aircraft.Position;
+            bool isLastSegment = route.CurrentSegmentIndex + 1 >= route.Segments.Count;
+            NavigatorResult result = navigator.Tick(ctx, isLastSegment, HoldShortClearedOn(route));
+            FlightPhysics.Update(ctx.Aircraft, ctx.DeltaSeconds, aircraftLookup: null, weather: null, simTimeSeconds: 0, PhysicsTickOptions.Default);
+            alongFt += GeoMath.DistanceNm(before, ctx.Aircraft.Position) * GeoMath.FeetPerNm;
+            poses.Add(new PursuitPose(ctx.Aircraft.Position, ctx.Aircraft.TrueHeading.Degrees, alongFt));
+            if (result == NavigatorResult.ArrivedAtNode)
+            {
+                break;
+            }
+        }
+
+        return poses;
+    }
+
+    /// <summary>
     /// Whether this navigator is a dry run's throwaway (<see cref="PursuitHeadFrom"/>, <see cref="FirstTurnFrom"/>): its ticks then
     /// run no teleport check and no orbit guard, which judge and report the live aircraft's playback, not a prediction's.
     /// </summary>

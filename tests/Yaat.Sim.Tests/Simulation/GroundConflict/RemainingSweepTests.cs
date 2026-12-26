@@ -73,6 +73,27 @@ public class RemainingSweepTests(ITestOutputHelper output)
 
     private const int KoakTurnAboutTicks = 60;
 
+    /// <summary>PushWaitsOnStandTests' third aircraft, forced off D4 and turning about past the aircraft held in the D alley.</summary>
+    private const string ThirdCallsign = "UAL301";
+
+    /// <summary>How long D2's pull waits on its stand before D4's forced push, seconds (PushWaitsOnStandTests' wait).</summary>
+    private const int WaitOnStandTicks = 30;
+
+    /// <summary>How far a turn-about sweep's slow-turn sample may turn from the nose flown at its distance along, degrees.</summary>
+    private const double FlownNoseToleranceDeg = 1.0;
+
+    /// <summary>How close to a slow turn's own speed the live aircraft rolls to count as playing it unbraked, knots.</summary>
+    private const double TurnSpeedToleranceKts = 0.05;
+
+    /// <summary>How close a turn-about sweep comes to a slow turn's exit point, feet.</summary>
+    private const double ExitToleranceFt = 1.0;
+
+    /// <summary>How close a turn-about sweep's nose comes to a slow turn's exit heading, and to its sweep, degrees.</summary>
+    private const double ExitToleranceDeg = 1.0;
+
+    /// <summary>How close a turn-about sweep's completion sample lies to the live aircraft's flown pose at its distance along, feet.</summary>
+    private const double CompletionToleranceFt = 0.5;
+
     /// <summary>The rolling KOAK case: where along the C edge it starts, the clearance ahead it rolls on, the speed it reaches, knots.</summary>
     private const double KoakRollingFraction = 0.85;
 
@@ -184,11 +205,20 @@ public class RemainingSweepTests(ITestOutputHelper output)
         AssertRouteToHorizon(path, 1 + turnSamples, route);
     }
 
+    /// <summary>
+    /// A taxier pushed off a stand beside a parked aircraft and cleared TAXI A turns about: its sweep is the turn about its
+    /// navigator flies (<see cref="AssertTurnAboutSweep"/>), ending at the reversal's exit point, or, off F6, where the live aircraft
+    /// flies it to.
+    /// </summary>
     [Theory]
-    [InlineData("F6", "F7")]
-    [InlineData("D3", "D4")]
-    [InlineData("D4", "D5")]
-    public void TaxierTurnAboutSweep_OffAStandBesideAParkedAircraft_IsItsPose_ItsReversal_ThenItsRoute(string stand, string parkedStand)
+    [InlineData("F6", "F7", false)]
+    [InlineData("D3", "D4", true)]
+    [InlineData("D4", "D5", true)]
+    public void TaxierTurnAboutSweep_OffAStandBesideAParkedAircraft_IsItsPose_ItsReversal_ThenItsRoute(
+        string stand,
+        string parkedStand,
+        bool exitAtGeometry
+    )
     {
         if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
         {
@@ -198,7 +228,16 @@ public class RemainingSweepTests(ITestOutputHelper output)
         AircraftState pusher = PushOffBeside(ground, stand, parkedStand);
         CommandResult taxi = ground.Engine.SendCommand(Taxier, "TAXI A");
         Assert.True(taxi.Success, taxi.Message);
-        AssertTurnAboutSweep(pusher, expectBrake: false, expectPendingArc: false);
+        (IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int end) = AssertTurnAboutSweep(
+            pusher,
+            expectBrake: false,
+            expectPendingArc: false,
+            exitAtGeometry
+        );
+        if (!exitAtGeometry)
+        {
+            AssertCompletionAsFlown(ground, pusher, path[end]);
+        }
     }
 
     /// <summary>
@@ -213,7 +252,7 @@ public class RemainingSweepTests(ITestOutputHelper output)
             return;
         }
 
-        AssertTurnAboutSweep(aircraft, expectBrake: false, expectPendingArc: true);
+        AssertTurnAboutSweep(aircraft, expectBrake: false, expectPendingArc: true, exitAtGeometry: true);
     }
 
     /// <summary>
@@ -229,7 +268,172 @@ public class RemainingSweepTests(ITestOutputHelper output)
             return;
         }
 
-        AssertTurnAboutSweep(aircraft, expectBrake: true, expectPendingArc: true);
+        AssertTurnAboutSweep(aircraft, expectBrake: true, expectPendingArc: true, exitAtGeometry: true);
+    }
+
+    /// <summary>
+    /// YAAT-4251: the turn about off D4 that PushWaitsOnStandTests' third aircraft flies past the aircraft held in the D alley
+    /// (D3 pushed into the alley, D4 forced off its stand and cleared TAXI A, D2 waiting to pull to 5A): every slow-turn sample
+    /// of its turn-about sweep carries the nose the live aircraft flies at the same distance along, within
+    /// <see cref="FlownNoseToleranceDeg"/>. The live heading at a sample's distance is read between the two whole-second
+    /// poses that bracket it while the navigator still plays the same slow turn at the turn's own speed, where the nose turns at
+    /// a constant rate; where a detector limit brakes the live aircraft (a stop no sweep foresees) no sample is compared.
+    /// </summary>
+    [Fact]
+    public void TurnAboutSweep_SlowTurnCarriesTheFlownNose()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState third = StageThirdTurningAbout(ground);
+        (TaxiingPhase phase, TaxiRoute route) = TaxiOf(third);
+        GroundNavigator navigator = phase.Navigator;
+        output.WriteLine(Pieces(third));
+        PathPrimitiveSlowTurn turn = navigator.CurrentSlowTurn ?? throw new InvalidOperationException($"{ThirdCallsign} has no slow turn");
+        Assert.Null(navigator.TurnAboutBrake);
+        double turnEndFt = turn.RadiusFt * (turn.SweepDeg - SweptSoFarDeg(turn, third.Position)) * Math.PI / 180.0;
+        RemainingSweep sweep = GroundConflictDetector.TaxierTurnAboutSweep(third, phase, route);
+        List<(PushbackPose Pose, double AlongFt)> turnSamples = [.. sweep.Path.Where(s => (s.AlongFt > 0.0) && (s.AlongFt <= turnEndFt))];
+        Assert.NotEmpty(turnSamples);
+
+        List<FlownPose> flown = FlyTheTurn(ground, third, turn);
+        output.WriteLine(FormattableString.Invariant($"flew {flown[^1].AlongFt:F1} ft of its {turnEndFt:F1} ft turn; {Pieces(third)}"));
+
+        foreach (FlownPose pose in flown)
+        {
+            output.WriteLine(
+                FormattableString.Invariant(
+                    $"flown {pose.AlongFt:F1} ft hdg {pose.HeadingDeg:F2} gs {pose.GroundSpeedKts:F2} limit {pose.SpeedLimitKts} for {pose.YieldsTo}"
+                )
+            );
+        }
+
+        double worstDeg = 0.0;
+        int compared = 0;
+        foreach ((PushbackPose pose, double alongFt) in turnSamples)
+        {
+            if (FlownNoseAt(flown, alongFt, turn.MaxSpeedKts) is not { } flownDeg)
+            {
+                continue;
+            }
+
+            compared++;
+            double offDeg = GeoMath.SignedBearingDifference(flownDeg, pose.NoseTrueDeg);
+            output.WriteLine(
+                FormattableString.Invariant($"{alongFt, 7:F1} ft: sample {pose.NoseTrueDeg:F2}, flown {flownDeg:F2}, off {offDeg:+0.00;-0.00}")
+            );
+            worstDeg = Math.Abs(offDeg) > Math.Abs(worstDeg) ? offDeg : worstDeg;
+        }
+
+        Assert.True(compared > 0, "no slow-turn sample fell between two poses flown on the turn");
+        Assert.True(
+            Math.Abs(worstDeg) <= FlownNoseToleranceDeg,
+            FormattableString.Invariant($"a slow-turn sample's nose is {worstDeg:+0.00;-0.00} deg off the flown nose ({compared} compared)")
+        );
+    }
+
+    /// <summary>One whole-second pose of the live aircraft: how far it has rolled, its nose, and whether it still plays the turn.</summary>
+    private sealed record FlownPose(
+        double AlongFt,
+        double HeadingDeg,
+        bool OnTheTurn,
+        double GroundSpeedKts,
+        double? SpeedLimitKts,
+        string? YieldsTo
+    );
+
+    /// <summary>
+    /// PushWaitsOnStandTests' staging of its third aircraft: D2's B737 waits to pull to 5A while D3's B38M is pushed into the alley,
+    /// D4's B38M is forced off its stand, comes to rest, and is cleared TAXI A, as is D3's; returns D4's aircraft.
+    /// </summary>
+    private static AircraftState StageThirdTurningAbout(SfoGround ground)
+    {
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Tow, "B737", "D2");
+        pusher.Ground.ParkingSpot = "D2";
+        AircraftState holder = SfoGroundHarness.SpawnParked(ground, Taxier, "B38M", "D3");
+        holder.Ground.ParkingSpot = "D3";
+        SendOk(ground, Taxier, "PUSH");
+        SfoGroundHarness.TickUntil(ground.Engine, () => holder.Phases?.CurrentPhase is HoldingAfterPushbackPhase, PushBudgetTicks, null);
+        Assert.IsType<HoldingAfterPushbackPhase>(holder.Phases?.CurrentPhase);
+        AircraftState third = SfoGroundHarness.SpawnParked(ground, ThirdCallsign, "B38M", "D4");
+        third.Ground.ParkingSpot = "D4";
+        SendOk(ground, Tow, "PUSH $5A");
+        SfoGroundHarness.TickUntil(ground.Engine, () => false, WaitOnStandTicks, null);
+        SendOk(ground, ThirdCallsign, "PUSHF");
+        SfoGroundHarness.TickUntil(ground.Engine, () => third.Phases?.CurrentPhase is HoldingAfterPushbackPhase, PushBudgetTicks, null);
+        Assert.IsType<HoldingAfterPushbackPhase>(third.Phases?.CurrentPhase);
+        ground.Engine.TickOneSecond();
+        SendOk(ground, ThirdCallsign, "TAXI A");
+        SendOk(ground, Taxier, "TAXI A");
+        return third;
+    }
+
+    /// <summary>Ticks the live aircraft through <paramref name="turn"/>, a pose each second from where it stands, until it leaves the turn.</summary>
+    private static List<FlownPose> FlyTheTurn(SfoGround ground, AircraftState aircraft, PathPrimitiveSlowTurn turn)
+    {
+        List<FlownPose> flown =
+        [
+            new FlownPose(
+                0.0,
+                aircraft.TrueHeading.Degrees,
+                OnTheTurn: true,
+                aircraft.GroundSpeed,
+                aircraft.Ground.SpeedLimit,
+                aircraft.Ground.AutoYieldTarget
+            ),
+        ];
+        LatLon last = aircraft.Position;
+        for (int t = 0; (t < TurnTicks) && flown[^1].OnTheTurn; t++)
+        {
+            ground.Engine.TickOneSecond();
+            double alongFt = flown[^1].AlongFt + (GeoMath.DistanceNm(last, aircraft.Position) * GeoMath.FeetPerNm);
+            last = aircraft.Position;
+            bool onTurn = turn.Equals(NavigatorOf(aircraft)?.CurrentSlowTurn);
+            flown.Add(
+                new FlownPose(
+                    alongFt,
+                    aircraft.TrueHeading.Degrees,
+                    onTurn,
+                    aircraft.GroundSpeed,
+                    aircraft.Ground.SpeedLimit,
+                    aircraft.Ground.AutoYieldTarget
+                )
+            );
+        }
+
+        return flown;
+    }
+
+    /// <summary>
+    /// The live nose at <paramref name="alongFt"/>, read linearly between the two flown poses that bracket it, both on the turn
+    /// and both rolling at the turn's own speed <paramref name="turnKts"/> (where no detector limit has braked the live aircraft,
+    /// which no sweep foresees); null where no such pair brackets it.
+    /// </summary>
+    private static double? FlownNoseAt(List<FlownPose> flown, double alongFt, double turnKts)
+    {
+        for (int i = 1; i < flown.Count; i++)
+        {
+            (FlownPose before, FlownPose after) = (flown[i - 1], flown[i]);
+            if (RollsTheTurn(before, turnKts) && RollsTheTurn(after, turnKts) && (alongFt >= before.AlongFt) && (alongFt <= after.AlongFt))
+            {
+                double fraction = (alongFt - before.AlongFt) / (after.AlongFt - before.AlongFt);
+                return before.HeadingDeg + (GeoMath.SignedBearingDifference(before.HeadingDeg, after.HeadingDeg) * fraction);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether the live aircraft at <paramref name="pose"/> plays the turn at its own speed, <paramref name="turnKts"/>.</summary>
+    private static bool RollsTheTurn(FlownPose pose, double turnKts) =>
+        pose.OnTheTurn && (Math.Abs(pose.GroundSpeedKts - turnKts) <= TurnSpeedToleranceKts);
+
+    private static void SendOk(SfoGround ground, string callsign, string command)
+    {
+        CommandResult result = ground.Engine.SendCommand(callsign, command);
+        Assert.True(result.Success, $"{callsign} {command}: {result.Message}");
     }
 
     [Fact]
@@ -360,10 +564,18 @@ public class RemainingSweepTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Asserts a turn-about sweep against the navigator's pieces now: the live pose, the brake leg when it has one, the rest of
-    /// the slow turn now current (from its start behind a brake leg), the reversal waiting behind a jog, then the route.
+    /// Asserts a turn-about sweep against the navigator's pieces now: the live pose, then the poses its navigator's dry run flies
+    /// through the turn about (<see cref="GroundNavigator.TurnAboutHeadFrom"/>), no more than one physics sub-tick of travel apart:
+    /// a rolling brake leg's poses closing up as it brakes, the rest of the slow turn now current turning through what is left of
+    /// its sweep (reaching its exit pose before the reversal waiting behind a jog turns through the reversal's sweep), ending on
+    /// the last piece's exit pose, then the route.
     /// </summary>
-    private void AssertTurnAboutSweep(AircraftState aircraft, bool expectBrake, bool expectPendingArc)
+    private (IReadOnlyList<(PushbackPose Pose, double AlongFt)> Path, int End) AssertTurnAboutSweep(
+        AircraftState aircraft,
+        bool expectBrake,
+        bool expectPendingArc,
+        bool exitAtGeometry
+    )
     {
         (TaxiingPhase phase, TaxiRoute route) = TaxiOf(aircraft);
         GroundNavigator navigator = phase.Navigator;
@@ -371,27 +583,261 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal(expectBrake, navigator.TurnAboutBrake is not null);
         Assert.Equal(expectPendingArc, navigator.PendingTurnAboutArc is not null);
         PathPrimitiveSlowTurn current = navigator.CurrentSlowTurn ?? throw new InvalidOperationException($"{aircraft.Callsign} has no slow turn");
+        double leftDeg =
+            (navigator.TurnAboutBrake is null) ? (navigator.ToSnapshot().Playback?.ArcRemainingSweepDeg ?? current.SweepDeg) : current.SweepDeg;
+        AirportGroundLayout layout = aircraft.Ground.Layout ?? throw new InvalidOperationException($"{aircraft.Callsign} has no layout");
+        var start = new FirstTurnStart(
+            aircraft.Position,
+            aircraft.TrueHeading.Degrees,
+            aircraft.AircraftType,
+            AircraftCategorization.Categorize(aircraft.AircraftType),
+            layout
+        );
+        IReadOnlyList<PursuitPose> head = navigator.TurnAboutHeadFrom(route, start, aircraft.GroundSpeed, LookAheadFt);
         RemainingSweep sweep = GroundConflictDetector.TaxierTurnAboutSweep(aircraft, phase, route);
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = sweep.Path;
         Assert.Equal((new PushbackPose(aircraft.Position, aircraft.TrueHeading.Degrees), 0.0), path[0]);
         Assert.Equal(SweepKind.TurnAbout, sweep.Kind);
-        int index = 1;
-        if (navigator.TurnAboutBrake is { } brake)
+        Assert.NotEmpty(head);
+        for (int i = 0; i < head.Count; i++)
         {
-            int brakeSamples = AssertStraightTo(path, index, brake.EndPoint);
-            Assert.True(brakeSamples > 0, "the staged brake leg added no samples");
-            index += brakeSamples;
+            Assert.Equal((new PushbackPose(head[i].Position, head[i].HeadingTrueDeg), head[i].AlongFt), path[i + 1]);
         }
 
-        double fromDeg = (navigator.TurnAboutBrake is null) ? SweptSoFarDeg(current, aircraft.Position) : 0.0;
-        index += AssertSlowTurn(path, index, current, fromDeg);
+        int end = head.Count;
+        PathPrimitiveSlowTurn last = navigator.PendingTurnAboutArc ?? current;
+        double endNoseDeg = NudgedExitNoseDeg(aircraft, route, (path, end), last);
+        output.WriteLine(Headings(path, end));
+        int turnFrom = (navigator.TurnAboutBrake is null) ? 0 : AssertBrakeLegClosesUp(path, end);
+        int turnEnd = end;
         if (navigator.PendingTurnAboutArc is { } reversal)
         {
-            index += AssertSlowTurn(path, index, reversal, 0.0);
+            double jogExitDeg = PathPrimitiveBuilder.ExitPose(current).HeadingDeg;
+            turnEnd = AssertReachesExit(path, (turnFrom + 1, end), current, jogExitDeg);
+            AssertTurned(path, (turnFrom, turnEnd), TurnedToDeg(current, leftDeg, jogExitDeg));
+            AssertTurned(path, (turnEnd, end), TurnedToDeg(reversal, reversal.SweepDeg, endNoseDeg));
+        }
+        else
+        {
+            AssertTurned(path, (turnFrom, end), TurnedToDeg(current, leftDeg, endNoseDeg));
         }
 
-        AssertRouteToHorizon(path, index, route);
+        double maxKts = Math.Max(aircraft.GroundSpeed, CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(aircraft.AircraftType)));
+        AssertAtMostOneSubTickApart(path, end, maxKts, (turnEnd < end) ? turnEnd + 1 : null);
+        if (exitAtGeometry)
+        {
+            Assert.Equal(end, AssertReachesExit(path, (end, end + 1), last, endNoseDeg));
+        }
+
+        AssertRouteToHorizon(path, end + 1, route);
+        return (path, end);
     }
+
+    /// <summary>
+    /// Asserts the samples of <paramref name="path"/> up to <paramref name="end"/> each lie further along than the one before,
+    /// by no more than one physics sub-tick of travel at <paramref name="maxKts"/> (the taxi speed cap), or two at <paramref name="handoff"/>, the tick
+    /// a jog hands on to its reversal (the jog's remainder and the reversal's first sub-tick).
+    /// </summary>
+    private static void AssertAtMostOneSubTickApart(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int end, double maxKts, int? handoff)
+    {
+        double maxStepFt = maxKts * GeoMath.FeetPerNm / 3600.0 / SimulationEngine.PhysicsSubTickRate;
+        for (int i = 1; i <= end; i++)
+        {
+            double stepFt = path[i].AlongFt - path[i - 1].AlongFt;
+            double boundFt = (i == handoff) ? 2.0 * maxStepFt : maxStepFt;
+            Assert.True((stepFt > 0.0) && (stepFt <= boundFt), $"sample {i} is {stepFt:F3} ft past the one before (at most {boundFt:F3})");
+        }
+    }
+
+    /// <summary>
+    /// Asserts the brake leg the samples open with: the samples that keep the live nose (within
+    /// <see cref="ExitToleranceDeg"/>) close up one after another as it brakes; the index of its last sample.
+    /// </summary>
+    private static int AssertBrakeLegClosesUp(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int end)
+    {
+        double noseDeg = path[0].Pose.NoseTrueDeg;
+        int last = 0;
+        while ((last < end) && (Math.Abs(GeoMath.SignedBearingDifference(noseDeg, path[last + 1].Pose.NoseTrueDeg)) <= ExitToleranceDeg))
+        {
+            last++;
+        }
+
+        Assert.True(last >= 3, $"the brake leg has {last} samples");
+        for (int i = 2; i <= last; i++)
+        {
+            double stepFt = path[i].AlongFt - path[i - 1].AlongFt;
+            double before = path[i - 1].AlongFt - path[i - 2].AlongFt;
+            Assert.True(stepFt <= before + 1e-9, $"brake sample {i} is {stepFt:F3} ft on, the one before {before:F3} ft");
+        }
+
+        double firstFt = path[1].AlongFt - path[0].AlongFt;
+        double lastFt = path[last].AlongFt - path[last - 1].AlongFt;
+        Assert.True(lastFt < firstFt, $"the brake leg's last step {lastFt:F3} ft is no shorter than its first {firstFt:F3} ft");
+        return last;
+    }
+
+    /// <summary>
+    /// Asserts a sample in <paramref name="range"/> (from, to exclusive) reaches <paramref name="turn"/>'s exit pose: stepped
+    /// back along its nose by the sub-tick it rolled after the navigator wrote it, within <see cref="ExitToleranceFt"/> of the
+    /// exit point, its nose within <see cref="ExitToleranceDeg"/> of <paramref name="noseDeg"/>, the sample whose nose is nearest
+    /// <paramref name="noseDeg"/> judged; its index.
+    /// </summary>
+    private static int AssertReachesExit(
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        (int From, int To) range,
+        PathPrimitiveSlowTurn turn,
+        double noseDeg
+    )
+    {
+        LatLon exit = PathPrimitiveBuilder.ExitPose(turn).Position;
+        int best = range.From;
+        for (int i = range.From; i < range.To; i++)
+        {
+            double offNowDeg = Math.Abs(GeoMath.SignedBearingDifference(noseDeg, path[i].Pose.NoseTrueDeg));
+            if (offNowDeg < Math.Abs(GeoMath.SignedBearingDifference(noseDeg, path[best].Pose.NoseTrueDeg)))
+            {
+                best = i;
+            }
+        }
+
+        double bestFt = GeoMath.DistanceNm(SteppedBack(path, best), exit) * GeoMath.FeetPerNm;
+        double offDeg = GeoMath.SignedBearingDifference(noseDeg, path[best].Pose.NoseTrueDeg);
+        Assert.True(
+            bestFt <= ExitToleranceFt,
+            $"sample {best}, the one whose nose is nearest {noseDeg:F3}, lies {bestFt:F3} ft from the turn's exit"
+        );
+        Assert.True(
+            Math.Abs(offDeg) <= ExitToleranceDeg,
+            $"sample {best} at the turn's exit points {offDeg:F3} deg off the {noseDeg:F3} expected there"
+        );
+        return best;
+    }
+
+    /// <summary>The along distance, step and nose of each sample up to <paramref name="end"/>, one line each.</summary>
+    private static string Headings(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int end) =>
+        string.Join(
+            Environment.NewLine,
+            Enumerable
+                .Range(0, end + 1)
+                .Select(i =>
+                    FormattableString.Invariant(
+                        $"s{i} {path[i].AlongFt:F2} ft (+{(i == 0 ? 0.0 : path[i].AlongFt - path[i - 1].AlongFt):F3}) nose {path[i].Pose.NoseTrueDeg:F2}"
+                    )
+                )
+        );
+
+    /// <summary>
+    /// The nose the navigator leaves a completed turn-about reversal on, at sample <paramref name="end"/>: its exit tangent turned
+    /// toward the next route segment's departure bearing by one sub-tick at the yaw the reversal's own radius gives at the speed
+    /// it completes at (the end-of-arc nudge, <see cref="CategoryPerformance.GroundYawRateOnRadius"/>); the exit tangent itself
+    /// when the route has no next segment.
+    /// </summary>
+    private static double NudgedExitNoseDeg(
+        AircraftState aircraft,
+        TaxiRoute route,
+        (IReadOnlyList<(PushbackPose Pose, double AlongFt)> Path, int End) head,
+        PathPrimitiveSlowTurn reversal
+    )
+    {
+        double exitDeg = PathPrimitiveBuilder.ExitPose(reversal).HeadingDeg;
+        int next = route.CurrentSegmentIndex + 1;
+        if (next >= route.Segments.Count)
+        {
+            return exitDeg;
+        }
+
+        double dt = 1.0 / SimulationEngine.PhysicsSubTickRate;
+        double stepFt = head.Path[head.End - 1].AlongFt - head.Path[head.End - 2].AlongFt;
+        double speedKts = stepFt / dt * 3600.0 / GeoMath.FeetPerNm;
+        double yawDegPerSec = CategoryPerformance.GroundYawRateOnRadius(
+            AircraftCategorization.Categorize(aircraft.AircraftType),
+            speedKts,
+            reversal.RadiusFt
+        );
+        return GeoMath.TurnHeadingToward(new TrueHeading(exitDeg), route.Segments[next].Edge.DepartureBearing, yawDegPerSec * dt).Degrees;
+    }
+
+    /// <summary>
+    /// Asserts the sweep's turn-about completion sample against the live aircraft's flown pose at the same distance along: the
+    /// live aircraft ticked a second at a time through its turn about, its pose read between the two seconds that bracket that
+    /// distance, within <see cref="CompletionToleranceFt"/> and <see cref="ExitToleranceDeg"/>.
+    /// </summary>
+    private void AssertCompletionAsFlown(SfoGround ground, AircraftState aircraft, (PushbackPose Pose, double AlongFt) completion)
+    {
+        (LatLon Position, double HeadingDeg, double AlongFt) before = (aircraft.Position, aircraft.TrueHeading.Degrees, 0.0);
+        for (int t = 0; t < TurnTicks; t++)
+        {
+            ground.Engine.TickOneSecond();
+            double alongFt = before.AlongFt + (GeoMath.DistanceNm(before.Position, aircraft.Position) * GeoMath.FeetPerNm);
+            (LatLon Position, double HeadingDeg, double AlongFt) after = (aircraft.Position, aircraft.TrueHeading.Degrees, alongFt);
+            if ((after.AlongFt >= completion.AlongFt) && (after.AlongFt > before.AlongFt))
+            {
+                AssertNearFlown(before, after, completion);
+                return;
+            }
+
+            before = after;
+        }
+
+        Assert.Fail(
+            FormattableString.Invariant($"{aircraft.Callsign} flew {before.AlongFt:F1} ft of the {completion.AlongFt:F1} ft to its turn about's end")
+        );
+    }
+
+    /// <summary>Asserts <paramref name="completion"/> against the flown pose read between two whole-second poses at its distance along.</summary>
+    private void AssertNearFlown(
+        (LatLon Position, double HeadingDeg, double AlongFt) before,
+        (LatLon Position, double HeadingDeg, double AlongFt) after,
+        (PushbackPose Pose, double AlongFt) completion
+    )
+    {
+        double fraction = (completion.AlongFt - before.AlongFt) / (after.AlongFt - before.AlongFt);
+        var flown = new LatLon(
+            before.Position.Lat + ((after.Position.Lat - before.Position.Lat) * fraction),
+            before.Position.Lon + ((after.Position.Lon - before.Position.Lon) * fraction)
+        );
+        double flownDeg = before.HeadingDeg + (GeoMath.SignedBearingDifference(before.HeadingDeg, after.HeadingDeg) * fraction);
+        double offFt = GeoMath.DistanceNm(flown, completion.Pose.Position) * GeoMath.FeetPerNm;
+        double offDeg = GeoMath.SignedBearingDifference(flownDeg, completion.Pose.NoseTrueDeg);
+        output.WriteLine(FormattableString.Invariant($"completion at {completion.AlongFt:F1} ft: {offFt:F3} ft, {offDeg:F3} deg off the flown pose"));
+        Assert.True(offFt <= CompletionToleranceFt, FormattableString.Invariant($"the completion sample lies {offFt:F3} ft from the flown pose"));
+        Assert.True(
+            Math.Abs(offDeg) <= ExitToleranceDeg,
+            FormattableString.Invariant($"the completion sample's nose is {offDeg:F3} deg off the flown nose")
+        );
+    }
+
+    /// <summary>Where sample <paramref name="index"/> stood before its last sub-tick: stepped back along its nose by what it rolled.</summary>
+    private static LatLon SteppedBack(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int index)
+    {
+        double stepFt = path[index].AlongFt - path[index - 1].AlongFt;
+        return GeoMath.ProjectPointRaw(path[index].Pose.Position, path[index].Pose.NoseTrueDeg + 180.0, stepFt / GeoMath.FeetPerNm);
+    }
+
+    /// <summary>
+    /// Asserts the nose turns through <paramref name="turnedDeg"/> (signed, right positive) from sample From to sample To, within
+    /// <see cref="ExitToleranceDeg"/>.
+    /// </summary>
+    private static void AssertTurned(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, (int From, int To) range, double turnedDeg)
+    {
+        double flownDeg = 0.0;
+        for (int i = range.From + 1; i <= range.To; i++)
+        {
+            flownDeg += GeoMath.SignedBearingDifference(path[i - 1].Pose.NoseTrueDeg, path[i].Pose.NoseTrueDeg);
+        }
+
+        Assert.True(
+            Math.Abs(flownDeg - turnedDeg) <= ExitToleranceDeg,
+            $"samples {range.From}-{range.To} turn {flownDeg:F3} deg, expected {turnedDeg:F3} deg"
+        );
+    }
+
+    /// <summary>
+    /// How far, signed (right positive), the nose turns through <paramref name="sweepDeg"/> of <paramref name="turn"/> and on to
+    /// <paramref name="endNoseDeg"/> from the turn's exit tangent.
+    /// </summary>
+    private static double TurnedToDeg(PathPrimitiveSlowTurn turn, double sweepDeg, double endNoseDeg) =>
+        (turn.RightTurn ? sweepDeg : -sweepDeg) + GeoMath.SignedBearingDifference(PathPrimitiveBuilder.ExitPose(turn).HeadingDeg, endNoseDeg);
 
     /// <summary>
     /// The KOAK C turn about, staged at rest 35% along the edge, or <paramref name="rolling"/> from 85% along it toward H until
@@ -494,38 +940,6 @@ public class RemainingSweepTests(ITestOutputHelper output)
         }
 
         return steps;
-    }
-
-    /// <summary>
-    /// Asserts a straight from the sample before <paramref name="index"/> to <paramref name="end"/>: a turn in place onto its
-    /// bearing every 5° or less, then a pose every 5 ft or less; their count (none when it is under 5 ft long).
-    /// </summary>
-    private static int AssertStraightTo(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int index, LatLon end)
-    {
-        (PushbackPose from, double startFt) = path[index - 1];
-        double lengthFt = GeoMath.DistanceNm(from.Position, end) * GeoMath.FeetPerNm;
-        if (lengthFt < TaxierStepFt)
-        {
-            return 0;
-        }
-
-        double bearingDeg = GeoMath.BearingTo(from.Position, end);
-        double offDeg = GeoMath.SignedBearingDifference(from.NoseTrueDeg, bearingDeg);
-        int pivotSteps = (int)Math.Ceiling(Math.Abs(offDeg) / TurnSampleDeg);
-        for (int step = 1; step <= pivotSteps; step++)
-        {
-            Assert.Equal((new PushbackPose(from.Position, from.NoseTrueDeg + (offDeg * step / pivotSteps)), startFt), path[index + step - 1]);
-        }
-
-        int steps = (int)Math.Ceiling(lengthFt / TaxierStepFt);
-        for (int step = 1; step <= steps; step++)
-        {
-            double fraction = (double)step / steps;
-            LatLon position = GeoMath.ProjectPointRaw(from.Position, bearingDeg, lengthFt * fraction / GeoMath.FeetPerNm);
-            Assert.Equal((new PushbackPose(position, bearingDeg), startFt + (lengthFt * fraction)), path[index + pivotSteps + step - 1]);
-        }
-
-        return pivotSteps + steps;
     }
 
     /// <summary>

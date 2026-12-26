@@ -136,6 +136,7 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
             SfoGiveWayPrefixFixture.ReplayThroughTheWedge(engine, archive.ToBaseSessionRecording(), 2080);
+            SfoGiveWayPrefixFixture.BreakTheSecondStandoff(engine);
             engine.TickOneSecond();
             engine.TickOneSecond();
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft("UAL2237"));
@@ -183,6 +184,7 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
             SfoGiveWayPrefixFixture.ReplayThroughTheWedge(engine, archive.ToBaseSessionRecording(), 2080);
+            SfoGiveWayPrefixFixture.BreakTheSecondStandoff(engine);
             engine.TickOneSecond();
             engine.TickOneSecond();
             CommandResult result = engine.SendCommand("UAL2237", "TAXI GL L LF F 28L HS F@LF; GIVEWAY UAL926 RWY 28L");

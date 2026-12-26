@@ -39,7 +39,7 @@ public sealed class Yaat4243ProximityStopPathLeadingAwayTests(ITestOutputHelper 
     [Fact]
     public void TaxierInsideAHeldAircraftsFloor_WhosePathOnlyOpensTheGap_TaxisAway()
     {
-        if ((prefix.NewEngine() is not { } engine) || (prefix.Layout is not { } layout))
+        if ((prefix.NewUnbrokenEngine() is not { } engine) || (prefix.Layout is not { } layout))
         {
             return;
         }
@@ -74,7 +74,7 @@ public sealed class Yaat4243ProximityStopPathLeadingAwayTests(ITestOutputHelper 
     [Fact]
     public void TaxierInsideAHeldAircraftsFloor_WhoseFirstTurnSwingsIntoIt_StaysHeld()
     {
-        if ((prefix.NewEngine() is not { } engine) || (prefix.Layout is not { } layout))
+        if ((prefix.NewUnbrokenEngine() is not { } engine) || (prefix.Layout is not { } layout))
         {
             return;
         }
@@ -97,7 +97,7 @@ public sealed class Yaat4243ProximityStopPathLeadingAwayTests(ITestOutputHelper 
     [Fact]
     public void TaxierInsideFloor_InContact_StaysHeld()
     {
-        if ((prefix.NewEngine() is not { } engine) || (prefix.Layout is not { } layout))
+        if ((prefix.NewUnbrokenEngine() is not { } engine) || (prefix.Layout is not { } layout))
         {
             return;
         }
@@ -119,7 +119,7 @@ public sealed class Yaat4243ProximityStopPathLeadingAwayTests(ITestOutputHelper 
     [Fact]
     public void PairStartingOutsideTheFloor_KeepsTodaysRules()
     {
-        if ((prefix.NewEngine() is not { } engine) || (prefix.Layout is not { } layout))
+        if ((prefix.NewUnbrokenEngine() is not { } engine) || (prefix.Layout is not { } layout))
         {
             return;
         }
@@ -141,7 +141,7 @@ public sealed class Yaat4243ProximityStopPathLeadingAwayTests(ITestOutputHelper 
     [Fact]
     public void TaxierInsideFloor_WhosePathRunsAlongsideWithoutLeavingTheFloor_StaysHeld()
     {
-        if ((prefix.NewEngine() is not { } engine) || (prefix.Layout is not { } layout))
+        if ((prefix.NewUnbrokenEngine() is not { } engine) || (prefix.Layout is not { } layout))
         {
             return;
         }
