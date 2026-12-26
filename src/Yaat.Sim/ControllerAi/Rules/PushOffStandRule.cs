@@ -41,7 +41,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 ///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by something that cannot clear
-/// (<see cref="CanClear"/>) — and any wait does at the <see cref="StandbysBeforeAnomaly"/>th standby for the same request.</para>
+/// (<see cref="CanClear"/>) — and any wait does at the first standby once it is <see cref="PushbackHeldAgeSeconds"/> old, counted from the
+/// request's first ask.</para>
 ///
 /// <para>A held push reserves what it waits for, its ramp area and its stand alley, on the same tick (<see
 /// cref="AiRuleScope.Reservations"/>). Every pushback answer is decided, in queue order, before the walk serves its first
@@ -65,8 +66,10 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// <summary>How far ahead along a taxier's remaining route, feet, reaching a node of the stand's alley holds the push.</summary>
     public const double InboundHorizonFt = 1000.0;
 
-    /// <summary>The standby for one request at which a push still held opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly.</summary>
-    public const int StandbysBeforeAnomaly = 3;
+    /// <summary>
+    /// How long, seconds from the request's first ask, a push may stay held before it opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly.
+    /// </summary>
+    public const double PushbackHeldAgeSeconds = 600.0;
 
     private static readonly ILogger Log = SimLog.CreateLogger("PushOffStandRule");
 
@@ -913,7 +916,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// "Standby" (<c>STBY</c>) while the push must wait, once per asking: the request goes to standby and the crew asks
     /// again later (<see cref="PilotRequestTracker.StandbyFollowUpDelaySeconds"/>), when it is answered again. The standby
     /// carries <paramref name="reason"/>'s said text after <c>STBY</c> when it has one. The standby that finds the wait
-    /// <paramref name="hopeless"/>, and the <see cref="StandbysBeforeAnomaly"/>th for the request, opens a
+    /// <paramref name="hopeless"/>, or comes once the request is <see cref="PushbackHeldAgeSeconds"/> old from its first ask, opens a
     /// <see cref="AiAnomalyKind.PushbackHeld"/> anomaly naming the stand and why it waits.
     /// </summary>
     private void Standby(Ask ask, string stand, HoldReason reason, bool hopeless)
@@ -932,14 +935,14 @@ public sealed class PushOffStandRule : IQueueServingRule
         }
 
         PushbackWait wait = ask.Wait;
-        wait.Standbys++;
-        if (!hopeless && (wait.Standbys < StandbysBeforeAnomaly))
+        double age = ask.Scope.Now - wait.RequestedAtSeconds;
+        if (!hopeless && (age < PushbackHeldAgeSeconds))
         {
             return;
         }
 
         wait.Flagged = true;
-        string why = hopeless ? "nothing it waits for can clear" : $"still held at standby {wait.Standbys}";
+        string why = hopeless ? "nothing it waits for can clear" : $"still held {age:F0} s after its first ask";
         ask.Scope.Tick.Anomalies.Open(
             AiAnomalyKind.PushbackHeld,
             ask.Scope.Position.PositionId,
@@ -1268,14 +1271,12 @@ public sealed class PushOffStandRule : IQueueServingRule
 
     /// <summary>
     /// What the rule keeps about one aircraft's wait for a push, for the request first made at
-    /// <see cref="RequestedAtSeconds"/>: the standbys answered, the targets found unflyable, the targets planned again past a
-    /// parked aircraft, what blocked it last pass, and whether it was flagged.
+    /// <see cref="RequestedAtSeconds"/>: the targets found unflyable, the targets planned again past a parked aircraft, what blocked
+    /// it last pass, and whether it was flagged.
     /// </summary>
     private sealed class PushbackWait(double requestedAtSeconds)
     {
         public double RequestedAtSeconds { get; } = requestedAtSeconds;
-
-        public int Standbys { get; set; }
 
         public HashSet<string> Unflyable { get; } = new(StringComparer.Ordinal);
 

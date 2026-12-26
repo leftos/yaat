@@ -124,6 +124,8 @@ would obscure v1 signal.
 
   A hopeless push (no push plan, or no target blocked by something that can clear: an aircraft parked waiting on it, one with no open request or one Ground has given up on cannot) reserves nothing and opens `PushbackHeld` at its first standby.
 
+  Any other held push opens `PushbackHeld` at its first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from its first ask.
+
   A taxi request passed over because the position could not transmit, and still unanswerable when next reached (no runway in use; the requested stand taken and no other fitting), gets a plain `STBY`, once per asking (`TaxiDeferrals`). A deferral is forgotten once its aircraft leaves Ground's jurisdiction.
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ `TAXIAUTO <runway>`. The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision

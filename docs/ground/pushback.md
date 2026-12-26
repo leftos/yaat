@@ -326,6 +326,8 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
 
   A stand whose classification or planning throws is logged and skipped, left unstored; the rule then plans it on the tick (`PlanStand`), the fallback, so a missing plan costs a tick's work, never the push. A stand with no plan, or one where no target is blocked by something that can move (an aircraft parked waiting on this one, parked with no open pilot request, or one AI Ground has given up on, cannot), opens `AiAnomalyKind.PushbackHeld` at the standby that finds it.
 
+  Any other wait opens it at the first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from its first ask; the age is checked at each standby.
+
   The rule's `PushbackWait` holds a `PushReplanMemo`, so the checks of one wait plan a target again only when an input changed.
 
 - **The submenu.** The ground view's Push back to… submenu is built client-side (`GroundViewModel.GetPushbackTargets`, `GroundViewModel.PushTargets.cs`).

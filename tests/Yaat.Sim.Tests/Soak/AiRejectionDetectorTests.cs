@@ -129,7 +129,7 @@ public class AiRejectionDetectorTests
         for (int i = 0; i < 5; i++)
         {
             double open = 20 + (i * 10);
-            log.Open(AiAnomalyKind.PushbackHeld, "gnd", "N1", open, $"held at standby {i + 1}");
+            log.Open(AiAnomalyKind.PushbackHeld, "gnd", "N1", open, $"still held {(i + 1) * 150} s after its first ask");
             detector.Observe(Context(log, open));
             log.Close(AiAnomalyKind.PushbackHeld, "gnd", "N1", open + 5);
             detector.Observe(Context(log, open + 5));

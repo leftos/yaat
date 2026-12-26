@@ -27,7 +27,8 @@ public enum AiAnomalyKind
     /// <summary>
     /// A parked aircraft's pushback request this Ground position keeps answering "standby" with no end in sight: its stand
     /// has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on it, or the push is still
-    /// held at the third standby for the request. The crew waits at the stand; the AI never forces the push.
+    /// held <see cref="Rules.PushOffStandRule.PushbackHeldAgeSeconds"/> after the request's first ask.
+    /// The crew waits at the stand; the AI never forces the push.
     /// </summary>
     PushbackHeld,
 }

@@ -762,10 +762,10 @@ public class GroundRulesTests
 
     /// <summary>
     /// A jet held by a real pusher in its ramp area — a tug that never finishes here — is told to stand by at every asking;
-    /// the wait is flagged at the third standby for the request, and not before.
+    /// the wait is flagged at the first standby once it is <see cref="PushOffStandRule.PushbackHeldAgeSeconds"/> old, and not before.
     /// </summary>
     [Fact]
-    public void PushOffStand_HeldByARealPusher_FlagsTheThirdStandbyAndNotBefore()
+    public void PushOffStand_HeldByARealPusher_FlagsOnceTheWaitPassesItsAge()
     {
         if (_zoa is null)
         {
@@ -779,26 +779,29 @@ public class GroundRulesTests
         AircraftState pusher = Pusher(layout, "OAK", StandPosition(layout, "26"), pushedBackFrom: "26");
         var probe = new RuleProbe(engine, ground);
         var rule = new PushOffStandRule();
+        double firstAsk = aircraft.PendingPilotRequest!.FirstRequestedAtSeconds;
 
         int standbys = 0;
-        for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
+        bool flagged = false;
+        for (int second = 0; (second < 900) && !flagged; second++)
         {
             rule.Evaluate(probe.Scope([aircraft, pusher], engine.Scenario!.ElapsedSeconds));
             int now = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
             if (now > standbys)
             {
                 standbys = now;
-                Assert.True(
-                    Flagged(engine, ground, AiTestFixture.Callsign) == (standbys >= PushOffStandRule.StandbysBeforeAnomaly),
-                    $"standby {standbys}: flagged={Flagged(engine, ground, AiTestFixture.Callsign)}"
-                );
+                double age = engine.Scenario!.ElapsedSeconds - firstAsk;
+                flagged = Flagged(engine, ground, AiTestFixture.Callsign);
+                Assert.True(flagged == (age >= PushOffStandRule.PushbackHeldAgeSeconds), $"standby {standbys} at age {age:F0} s: flagged={flagged}");
             }
 
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
 
-        Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
+        Assert.True(flagged, $"not flagged within 900 s, after {standbys} standbys");
+        int before = (int)(PushOffStandRule.PushbackHeldAgeSeconds / PilotRequestTracker.StandbyFollowUpDelaySeconds);
+        Assert.True(standbys > before, $"flagged at standby {standbys}, expected at least {before} standbys before the flag");
         Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY B738 pushing off gate 26", issued.Canonical));
         Assert.Contains("same ramp area", probe.Sink.Issued[^1].Intent.Rationale, StringComparison.Ordinal);
     }
@@ -834,7 +837,7 @@ public class GroundRulesTests
     /// <summary>
     /// A jet on stand 25 whose push targets all run into a B738 holding after its push behind the stand: a push the simulation
     /// would make wait on the stand for it is graded blocked by it, so AI Ground stands by at every asking and issues no PUSH,
-    /// flagging the wait at the third standby.
+    /// flagging the wait once it is <see cref="PushOffStandRule.PushbackHeldAgeSeconds"/> old.
     /// </summary>
     [Fact]
     public void PushOffStand_BlockerHoldingAfterItsPush_StaysOnStandby()
@@ -851,19 +854,38 @@ public class GroundRulesTests
         AircraftState held = HeldBehind(layout, "25", HeldBehindFt);
         var probe = new RuleProbe(engine, ground);
         var rule = new PushOffStandRule();
+        double firstAsk = aircraft.PendingPilotRequest!.FirstRequestedAtSeconds;
 
+        double? ageAtFlag = null;
+        double ageAtLastUnflagged = 0;
         int standbys = 0;
-        for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
+        for (int second = 0; (second < 900) && (ageAtFlag is null); second++)
         {
             rule.Evaluate(probe.Scope([aircraft, held], engine.Scenario!.ElapsedSeconds));
-            standbys = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
+            int issuedStandbys = probe.Sink.Issued.Count(issued => IsStandby(issued.Canonical));
+            double age = engine.Scenario!.ElapsedSeconds - firstAsk;
+            if (Flagged(engine, ground, AiTestFixture.Callsign))
+            {
+                ageAtFlag = age;
+            }
+            else if (issuedStandbys > standbys)
+            {
+                ageAtLastUnflagged = age;
+            }
+
+            standbys = issuedStandbys;
+
             DispatchStandby(engine, probe);
             AiTestFixture.Tick(engine, 1);
         }
 
-        Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
         Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY", issued.Canonical));
-        Assert.True(Flagged(engine, ground, AiTestFixture.Callsign), "the third standby did not flag the wait");
+        Assert.True(ageAtFlag is not null, "the wait was not flagged within 900 s");
+        Assert.True(ageAtFlag >= PushOffStandRule.PushbackHeldAgeSeconds, $"flagged at age {ageAtFlag:F0} s");
+        Assert.True(
+            ageAtLastUnflagged < PushOffStandRule.PushbackHeldAgeSeconds,
+            $"the standby at age {ageAtLastUnflagged:F0} s did not flag the wait"
+        );
         string rationale = probe.Sink.Issued[^1].Intent.Rationale;
         string details = string.Join(
             " | ",
