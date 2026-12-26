@@ -143,7 +143,7 @@ H3 includes an explicit false-positive burn-down pass over real scenarios. The `
 
 That is 2 findings per 2 sim-hours, none false and none unexplained (rate 0%), and no Advisory findings. Across the seeds: 6 findings, 6 true. The seeds differ only by a few seconds of jitter (parked spawns, no generators), so they are close to one sample of this load. Every run exits 2 on the two Progress findings.
 
-**The two findings.** Both are `PushbackHeld` (SWA2436 and SWA969) and are true findings of an AI defect: AI Ground served pushback requests in no order in the calibrated build, so an early asker was starved (YAAT-4204). It now serves them from its request queue ([04](04-ground-brain.md)), where a held crew still reserves nothing. `ai-rejection` keeps `PushbackHeld` as Progress.
+**The two findings.** Both are `PushbackHeld` (SWA2436 and SWA969) and are true findings of an AI defect: AI Ground served pushback requests in no order in the calibrated build, so an early asker was starved (YAAT-4204). It now serves them from its request queue ([04](04-ground-brain.md)), where a held pushback reserves its ramp area and stand alley against other requests. `ai-rejection` keeps `PushbackHeld` as Progress.
 
 The AI anomaly ledger also opened 29 `StuckAircraft` anomalies per seed for the departure queue that never drains with no Local staffed. `stuck-aircraft` raised no finding on them: the departure-queue exemption held on a 30-departure queue.
 

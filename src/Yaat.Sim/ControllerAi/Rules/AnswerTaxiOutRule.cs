@@ -10,21 +10,35 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// </summary>
 public sealed class AnswerTaxiOutRule : IQueueServingRule
 {
+    private readonly TaxiDeferrals _deferrals = new();
+
     public string Name => "answer-taxi-out";
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
 
     public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.TaxiOut;
 
+    /// <summary>
+    /// Forgets the think time of every aircraft in the jurisdiction this rule does not answer, forgets the deferral of every
+    /// aircraft it does not answer (one that left the jurisdiction or the world included), and clears the wait edges it wrote
+    /// for any aircraft it no longer answers; other rules' edges stay.
+    /// </summary>
     public void BeginPass(AiRuleScope scope)
     {
+        var answered = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (!Applies(aircraft))
+            if (Applies(aircraft))
             {
-                scope.MemoFor(aircraft).ForgetObservation(Name);
+                answered.Add(aircraft.Callsign);
+                continue;
             }
+
+            scope.MemoFor(aircraft).ForgetObservation(Name);
         }
+
+        _deferrals.KeepOnly(answered);
+        scope.Waits.KeepOwned(Name, answered);
     }
 
     public void Serve(AiRuleScope scope, QueuedRequest entry)
@@ -36,19 +50,37 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
             return;
         }
 
+        var ask = new TaxiAsk(aircraft, memo, request, Name);
         string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
         if (string.IsNullOrWhiteSpace(airport) || scope.Tick.RunwayInUse.For(airport, scope.Tick, scope.Position.PositionId) is not { } decision)
         {
+            scope.Waits.Clear(Name, aircraft.Callsign);
+            _deferrals.StandbyIfDeferred(scope, ask, "no runway in use resolved");
             return;
         }
 
         string runway = scope.Tick.RunwayInUse.DepartureRunwayFor(aircraft, decision, scope.Tick);
+        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToRunway(aircraft, layout, runway)))
+        {
+            return;
+        }
+
         var intent = new AiIntent(Name, $"ready to taxi answered with runway {runway} ({decision.Rationale})");
         if (scope.TryAnswer(aircraft, memo, $"TAXIAUTO {runway}", intent, request))
         {
+            scope.Waits.Clear(Name, aircraft.Callsign);
             memo.Intent = GroundIntent.TaxiIssued;
+            return;
         }
+
+        _deferrals.NoteUnanswered(scope, ask);
     }
+
+    /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>
+    public void Reset() => _deferrals.Clear();
+
+    /// <summary>Whether the rule still keeps a taxi deferral for <paramref name="callsign"/>.</summary>
+    internal bool KeepsDeferralFor(string callsign) => _deferrals.Remembers(callsign);
 
     public void EndPass(AiRuleScope scope) { }
 

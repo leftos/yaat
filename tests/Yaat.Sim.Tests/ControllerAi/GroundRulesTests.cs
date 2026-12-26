@@ -386,11 +386,12 @@ public class GroundRulesTests
     }
 
     /// <summary>
-    /// A withdrawn push's aircraft is no longer a pusher: a neighbour asking in the same ramp area is pushed rather than held
-    /// for it.
+    /// A withdrawn push's aircraft is no longer a pusher: a neighbour asking in the same ramp area later is not held for it as
+    /// pushing traffic. Its request is open again and held (no target clear), so it reserves its ramp area: the neighbour stands
+    /// by for it as traffic waiting to push.
     /// </summary>
     [Fact]
-    public void PendingPush_Withdrawn_NeighbourAskingInTheSameRampArea_IsNotHeldForIt()
+    public void PendingPush_Withdrawn_NeighbourAskingInTheSameRampArea_IsHeldForItsWaitNotAsAPusher()
     {
         if (_zoa is null)
         {
@@ -413,7 +414,7 @@ public class GroundRulesTests
         DispatchAi(engine, ground, probe, firstPush);
         Assert.Contains(first.DeferredDispatches, ActionArms.IsPendingAiPush);
 
-        AircraftState blocker = ParkedOnTopOf(first);
+        AircraftState blocker = HoldingOnTopOf(engine, first);
         rule.Evaluate(probe.Scope([first, blocker], now + (2 * AiPacing.ThinkMaxSeconds)));
         AiCommandRequest hold = probe.Sink.Issued[^1];
         Assert.Equal("HP", hold.Canonical);
@@ -427,12 +428,12 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([first, second, blocker], after));
         rule.Evaluate(probe.Scope([first, second, blocker], after + AiPacing.ThinkMaxSeconds));
 
-        AiCommandRequest secondPush = probe.Sink.Issued[^1];
-        Assert.Equal(SecondCallsign, secondPush.Callsign);
-        Assert.StartsWith("PUSH ", secondPush.Canonical, StringComparison.Ordinal);
+        AiCommandRequest secondAnswer = probe.Sink.Issued[^1];
+        Assert.Equal(SecondCallsign, secondAnswer.Callsign);
+        Assert.Equal("STBY behind B738 at parking RON9 for push", secondAnswer.Canonical);
         Assert.DoesNotContain(
             probe.Sink.Issued,
-            issued => IsStandby(issued.Canonical) && issued.Intent.Rationale.Contains(AiTestFixture.Callsign, StringComparison.Ordinal)
+            issued => IsStandby(issued.Canonical) && issued.Intent.Rationale.Contains("pushing in the same ramp area", StringComparison.Ordinal)
         );
     }
 
@@ -1652,6 +1653,1120 @@ public class GroundRulesTests
         Assert.StartsWith("CROSS ", first.Canonical, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Two jets on one OAK ramp: the earlier asker is held (an aircraft sits on its stand, so no target is clear) and the later
+    /// asker's way is clear. The earlier asker reserves its ramp area, so the later one is not pushed: it stands by, told
+    /// who it waits for.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState blocker = HoldingOnTopOf(engine, earlier);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            rule.Evaluate(probe.Scope([earlier, later, blocker], now + t));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("PUSH", StringComparison.Ordinal));
+        AiCommandRequest held = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == later.Callsign);
+        Assert.Equal("STBY behind B738 at parking RON9 for push", held.Canonical);
+        Assert.Contains(earlier.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
+        Assert.Equal("STBY", Assert.Single(probe.Sink.Issued, issued => issued.Callsign == earlier.Callsign).Canonical);
+    }
+
+    /// <summary>
+    /// The earlier asker of <see cref="PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt"/> after AI
+    /// Ground gave up on it (its commands were rejected past the retry budget): it reserves nothing, and the later asker is pushed.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_EarlierAskerGivenUp_ReservesNothing_TheLaterAskerIsPushed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState blocker = HoldingOnTopOf(engine, earlier);
+        var probe = new RuleProbe(engine, ground);
+        var givenUp = new AiAircraftMemo();
+        GiveUp(givenUp, ground, earlier.Callsign, now);
+        probe.Memos[earlier.Callsign] = givenUp;
+        var rule = new PushOffStandRule();
+
+        AiCommandRequest? push = null;
+        for (int t = 1; (t <= 30) && (push is null); t++)
+        {
+            rule.Evaluate(probe.Scope([earlier, later, blocker], now + t));
+            push = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(push);
+        Assert.Equal(later.Callsign, push.Callsign);
+    }
+
+    /// <summary>
+    /// The earlier asker of <see cref="PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt"/>, every
+    /// target of it blocked only by a jet parked on its stand that asks to taxi in and that AI Ground has given up on: nothing
+    /// will move that jet, so the wait is hopeless and reserves nothing, and the later asker is pushed.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_BlockedOnlyByAnAircraftGivenUp_ReservesNothing_TheLaterAskerIsPushed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState blocker = TaxiInAskerOnTopOf(engine, earlier, "N9TX1", "26", now - 20);
+        var probe = new RuleProbe(engine, ground);
+        var givenUp = new AiAircraftMemo();
+        GiveUp(givenUp, ground, blocker.Callsign, now);
+        probe.Memos[blocker.Callsign] = givenUp;
+        var rule = new PushOffStandRule();
+
+        AiCommandRequest? push = null;
+        for (int t = 1; (t <= 30) && (push is null); t++)
+        {
+            rule.Evaluate(probe.Scope([earlier, later, blocker], now + t));
+            push = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        string all = string.Join(" | ", probe.Sink.Issued.Select(issued => $"{issued.Callsign} {issued.Canonical}"));
+        Assert.True(push?.Callsign == later.Callsign, all);
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("STBY behind", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The earlier asker of <see cref="PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt"/> stands
+    /// by and reserves its ramp area. While that standby is in flight its memo cannot act, and the reservation its last pass made
+    /// still stands: the later asker, which gets its answer out only then, stands by behind it rather than being pushed. Driven
+    /// through the Ground brain's full pass.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_HeldPushsStandbyInFlight_ItsReservationStillHoldsTheLaterAsker()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        // A standby settles 20 s after it is said, inside the effect deadline (reaction delay plus grace).
+        const double standbySettles = 20;
+        SetReactionDelay(engine, 10);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        var run = new GroundBrainRun(engine, ground, [earlier, later, HoldingOnTopOf(engine, earlier)], standbySettles);
+        for (int t = 1; t <= standbySettles; t++)
+        {
+            run.Tick(now + t);
+        }
+
+        string all = run.Issued;
+        double earlierStoodBy = FirstAt(run, said => (said.Callsign == earlier.Callsign) && IsStandby(said.Canonical));
+        double laterStoodBy = FirstAt(run, said => (said.Callsign == later.Callsign) && IsStandby(said.Canonical));
+        Assert.True((laterStoodBy > earlierStoodBy) && (laterStoodBy < earlierStoodBy + standbySettles), all);
+        AiCommandRequest held = Assert.Single(run.Sink.Issued, issued => issued.Callsign == later.Callsign);
+        Assert.Equal("STBY behind B738 at parking RON9 for push", held.Canonical);
+    }
+
+    /// <summary>
+    /// The earlier asker of <see cref="PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt"/> stands
+    /// by and reserves its ramp area, then AI Ground gives up on it (its commands rejected past the retry budget): the reservation
+    /// its last pass made is not carried, and the later asker is pushed. Driven through the Ground brain's full pass.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_HeldPushGivenUpAfterItReserved_CarriesNoReservation_TheLaterAskerIsPushed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        var run = new GroundBrainRun(engine, ground, [earlier, later, HoldingOnTopOf(engine, earlier)], standbySettlesAfterSeconds: 1);
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+        AiCommandRequest stoodBy = Assert.Single(run.Sink.Issued);
+        Assert.Equal((earlier.Callsign, "STBY"), (stoodBy.Callsign, stoodBy.Canonical));
+        GiveUp(run.Memos[earlier.Callsign], ground, earlier.Callsign, now + 2);
+        for (int t = 3; (t <= 30) && (run.Moved.Count == 0); t++)
+        {
+            run.Tick(now + t);
+        }
+
+        string all = run.Issued;
+        Assert.True(run.Moved.SequenceEqual([later.Callsign]), all);
+        Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.StartsWith("STBY behind", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A jet on RON10 asked for its push long ago (so it ranks with the taxi requests) and is held; a jet parked on stand 25
+    /// then asks to taxi in to RON9, in RON10's alley. The held push reserves its alley: the taxi request gets a STAND BY
+    /// naming the jet it waits for, and the taxi once the push is issued.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_AlleyReservedByAHeldPush_LaterTaxiInToTheAlleyStandsByWithAReason_ThenTaxisOnceThePushIsIssued()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt(AskingStand, "25"), _zoa, 7, [ground]);
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState taxier = engine.FindAircraft(SecondCallsign)!;
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
+        var line = new PilotSpeechText("Oakland Ground, at 25, request taxi to parking RON9.", "…");
+        PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.TaxiIn("Oakland Ground", "RON9"));
+        Assert.True(AnswerTaxiInRule.Applies(taxier));
+        AircraftState blocker = HoldingOnTopOf(engine, asker);
+        var probe = new RuleProbe(engine, ground);
+        var push = new PushOffStandRule();
+        var taxiIn = new AnswerTaxiInRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            AiRuleScope scope = probe.Scope([asker, taxier, blocker], now + t);
+            Assert.Equal([asker.Callsign, taxier.Callsign], scope.GroundQueue.Entries.Select(entry => entry.Aircraft.Callsign));
+            push.Evaluate(scope);
+            taxiIn.Evaluate(scope);
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXIAUTO", StringComparison.Ordinal));
+        AiCommandRequest held = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.Equal("STBY B738 pushing off parking RON10 ahead of you", held.Canonical);
+        Assert.Contains(asker.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
+        Assert.Equal(PilotPendingRequestResponseState.Standby, taxier.PendingPilotRequest!.ResponseState);
+
+        int before = probe.Sink.Issued.Count;
+        for (int t = 31; t <= 90; t++)
+        {
+            AiRuleScope scope = probe.Scope([asker, taxier], now + t);
+            push.Evaluate(scope);
+            taxiIn.Evaluate(scope);
+            DispatchStandby(engine, probe);
+        }
+
+        List<AiCommandRequest> after = [.. probe.Sink.Issued.Skip(before)];
+        Assert.True(after.Count >= 2, string.Join(" | ", after.Select(issued => $"{issued.Callsign} {issued.Canonical}")));
+        Assert.Equal(asker.Callsign, after[0].Callsign);
+        Assert.StartsWith("PUSH ", after[0].Canonical, StringComparison.Ordinal);
+        Assert.Equal((taxier.Callsign, "TAXIAUTO @RON9"), (after[1].Callsign, after[1].Canonical));
+    }
+
+    /// <summary>
+    /// The held push of <see cref="PushOffStand_EarlierAskerBlockedOnTheRamp_ReservesIt_TheLaterAskerStandsByForIt"/> blocked
+    /// instead by an aircraft parked on its stand with no open pilot request, which nothing will move: the wait is hopeless and
+    /// reserves nothing, so the later asker in its ramp area is pushed.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_EarlierAskerBlockedByAParkedAircraftWithNoRequest_ReservesNothing_TheLaterAskerIsPushed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState parked = ParkedOnTopOf(earlier);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        AiCommandRequest? push = null;
+        for (int t = 1; (t <= 30) && (push is null); t++)
+        {
+            rule.Evaluate(probe.Scope([earlier, later, parked], now + t));
+            push = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.NotNull(push);
+        Assert.Equal(later.Callsign, push.Callsign);
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("STBY behind", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// An A333 on OAK 7 asks for its push first and is held by the A320 on 9, which asks after it: the A333's push waits on
+    /// the A320, so its reservation never holds the A320, which is pushed and so frees the A333's way.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_LaterAskerTheHeldPushWaitsOn_IsPushedNotHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        string scenario = AddSecondJet(
+            ParkedAt("7", "A333", "430"),
+            entry =>
+                entry
+                    .Replace("\"id\": \"a1\"", "\"id\": \"a2\"", StringComparison.Ordinal)
+                    .Replace(AiTestFixture.Callsign, SecondCallsign, StringComparison.Ordinal)
+                    .Replace("\"parking\": \"7\"", "\"parking\": \"9\"", StringComparison.Ordinal)
+                    .Replace("\"A333\"", "\"A320\"", StringComparison.Ordinal)
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        AiCommandRequest? push = null;
+        for (int t = 1; (t <= 30) && (push is null); t++)
+        {
+            rule.Evaluate(probe.Scope([earlier, later], now + t));
+            push = probe.Sink.Issued.FirstOrDefault(issued => issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal));
+            DispatchStandby(engine, probe);
+        }
+
+        AiCommandRequest earlierStandby = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == earlier.Callsign);
+        Assert.Contains($"blocked by {later.Callsign}", earlierStandby.Intent.Rationale, StringComparison.Ordinal);
+        Assert.NotNull(push);
+        Assert.Equal(later.Callsign, push.Callsign);
+    }
+
+    /// <summary>
+    /// A jet parked on RON9 asks to taxi out after the held, long-waiting RON10 push: its route to the runway leaves through
+    /// RON10's alley, so it is held with a STAND BY naming the push ahead of it.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_AlleyReservedByAHeldPush_LaterTaxiOutThroughTheAlleyStandsByWithAReason()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt(AskingStand, "RON9"), _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState taxier = engine.FindAircraft(SecondCallsign)!;
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
+        var line = new PilotSpeechText("Oakland Ground, at RON9, ready to taxi.", "…");
+        PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.Facility("Oakland Ground"));
+        Assert.True(AnswerTaxiOutRule.Applies(taxier));
+        AircraftState blocker = HoldingOnTopOf(engine, asker);
+        var probe = new RuleProbe(engine, ground);
+        var push = new PushOffStandRule();
+        var taxiOut = new AnswerTaxiOutRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            AiRuleScope scope = probe.Scope([asker, taxier, blocker], now + t);
+            push.Evaluate(scope);
+            taxiOut.Evaluate(scope);
+            DispatchStandby(engine, probe);
+        }
+
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXIAUTO", StringComparison.Ordinal));
+        AiCommandRequest held = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.Equal("STBY B738 pushing off parking RON10 ahead of you", held.Canonical);
+        Assert.Contains(asker.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A jet stopped inside RON10's alley (holding in position at RON9, not parked) asks to taxi after the held, long-waiting
+    /// RON10 push: its leaving frees the alley, so the reservation does not hold it and it is taxied.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_AircraftStoppedInsideTheReservedAlley_AskingToTaxi_IsTaxiedNotHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt(AskingStand, "25"), _zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState taxier = engine.FindAircraft(SecondCallsign)!;
+        AirportGroundLayout layout = engine.ResolveGroundLayout(asker)!;
+        GroundNode ron9 = layout.FindParkingByName("RON9")!;
+        taxier.Position = ron9.Position;
+        taxier.TrueHeading = ron9.TrueHeading!.Value;
+        taxier.Ground.ParkingSpot = null;
+        taxier.Phases = new PhaseList();
+        taxier.Phases.Add(new HoldingInPositionPhase());
+        taxier.Phases.Start(CommandDispatcher.BuildMinimalContext(taxier, ActiveRunways.Empty, layout));
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
+        var line = new PilotSpeechText("Oakland Ground, ready to taxi.", "…");
+        PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.Facility("Oakland Ground"));
+        Assert.True(AnswerTaxiOutRule.Applies(taxier));
+        AircraftState blocker = HoldingOnTopOf(engine, asker);
+        var probe = new RuleProbe(engine, ground);
+        var push = new PushOffStandRule();
+        var taxiOut = new AnswerTaxiOutRule();
+
+        for (int t = 1; t <= 30; t++)
+        {
+            AiRuleScope scope = probe.Scope([asker, taxier, blocker], now + t);
+            Assert.Equal([asker.Callsign, taxier.Callsign], scope.GroundQueue.Entries.Select(entry => entry.Aircraft.Callsign));
+            push.Evaluate(scope);
+            taxiOut.Evaluate(scope);
+            DispatchStandby(engine, probe);
+        }
+
+        AiCommandRequest answered = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.StartsWith("TAXIAUTO ", answered.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two jets ask to taxi a second apart; the first is answered, and the second, its think time run, is passed over for that
+    /// transmission. When it is next reached it cannot be answered (no runway in use for its field): a plain STAND BY, once,
+    /// and the taxi once it can be answered.
+    /// </summary>
+    [Fact]
+    public void AnswerTaxiOut_PassedOverAndThenUnanswerable_PlainStandbyOnce_ThenTheTaxi()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, RuleProbe probe, AnswerTaxiOutRule rule, AircraftState second, double now) = PassedOverTaxiRequest(_zoa);
+        // No field to resolve a runway in use for; the OAK runway assignment keeps the jet in OAK Ground's jurisdiction.
+        RunwayInfo oakRunway = probe.Scope(probe.World, now + 2).Tick.RunwaysFor("OAK")[0];
+        (AirportGroundLayout? layout, string? layoutField, string field) = (second.Ground.Layout, second.Ground.LayoutAirportId, second.AirportId);
+        second.Phases!.AssignedRunway = oakRunway;
+        (second.Ground.Layout, second.Ground.LayoutAirportId, second.AirportId) = (null, null, "");
+        for (int t = 3; t <= 20; t++)
+        {
+            AiRuleScope scope = probe.Scope(probe.World, now + t);
+            Assert.True(scope.GroundQueue.Holds(second, QueuedRequestKind.TaxiOut), $"{second.Callsign} left the queue");
+            rule.Evaluate(scope);
+            DispatchStandby(engine, probe);
+        }
+
+        (second.Ground.Layout, second.Ground.LayoutAirportId, second.AirportId) = (layout, layoutField, field);
+        second.Phases.AssignedRunway = null;
+        for (int t = 21; t <= 40; t++)
+        {
+            rule.Evaluate(probe.Scope(probe.World, now + t));
+            DispatchStandby(engine, probe);
+        }
+
+        List<AiCommandRequest> toSecond = [.. probe.Sink.Issued.Where(issued => issued.Callsign == second.Callsign)];
+        Assert.True(toSecond.Count == 2, string.Join(" | ", toSecond.Select(issued => issued.Canonical)));
+        Assert.Equal("STBY", toSecond[0].Canonical);
+        Assert.Contains("passed over", toSecond[0].Intent.Rationale, StringComparison.Ordinal);
+        Assert.StartsWith("TAXIAUTO ", toSecond[1].Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The second jet of <see cref="AnswerTaxiOut_PassedOverAndThenUnanswerable_PlainStandbyOnce_ThenTheTaxi"/>, answerable when
+    /// next reached: the taxi, with no STAND BY.
+    /// </summary>
+    [Fact]
+    public void AnswerTaxiOut_PassedOverAndThenAnswerable_TaxiWithNoStandby()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, RuleProbe probe, AnswerTaxiOutRule rule, AircraftState second, double now) = PassedOverTaxiRequest(_zoa);
+        for (int t = 3; t <= 20; t++)
+        {
+            rule.Evaluate(probe.Scope(probe.World, now + t));
+            DispatchStandby(engine, probe);
+        }
+
+        AiCommandRequest answered = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == second.Callsign);
+        Assert.StartsWith("TAXIAUTO ", answered.Canonical, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The second jet of <see cref="AnswerTaxiOut_PassedOverAndThenUnanswerable_PlainStandbyOnce_ThenTheTaxi"/>, passed over,
+    /// leaves Ground's jurisdiction before it is answered (handed to Local, or gone from the world): the next pass forgets its
+    /// deferral.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnswerTaxiOut_PassedOverThenGoneFromGroundsJurisdiction_TheNextPassForgetsTheDeferral(bool handedToLocal)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine _, RuleProbe probe, AnswerTaxiOutRule rule, AircraftState second, double now) = PassedOverTaxiRequest(_zoa);
+        Assert.True(rule.KeepsDeferralFor(second.Callsign), $"{second.Callsign} was not passed over");
+        AiRuleScope scope = probe.Scope(LeaveGround(probe.World, second, handedToLocal), now + 3);
+        Assert.DoesNotContain(second, scope.Jurisdiction);
+
+        rule.Evaluate(scope);
+
+        Assert.False(rule.KeepsDeferralFor(second.Callsign));
+    }
+
+    /// <summary>
+    /// Two jets parked on S7 and 25 ask to taxi in, a second apart and long past their think times: the first is answered and
+    /// the second passed over. The second then leaves Ground's jurisdiction before it is answered (handed to Local, or gone
+    /// from the world): the next pass forgets its deferral.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnswerTaxiIn_PassedOverThenGoneFromGroundsJurisdiction_TheNextPassForgetsTheDeferral(bool handedToLocal)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("S7", "25"), _zoa, 7, [ground]);
+        AircraftState first = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftState second = engine.FindAircraft(SecondCallsign)!;
+        double now = engine.Scenario!.ElapsedSeconds;
+        TaxiInRequested(first, "RON9", now - 20);
+        TaxiInRequested(second, "RON8", now - 19);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new AnswerTaxiInRule();
+        rule.Evaluate(probe.Scope([first, second], now + 1));
+        rule.Evaluate(probe.Scope([first, second], now + 2));
+        Assert.Equal(first.Callsign, Assert.Single(probe.Sink.Issued).Callsign);
+        Assert.True(rule.KeepsDeferralFor(second.Callsign), $"{second.Callsign} was not passed over");
+        AiRuleScope scope = probe.Scope(LeaveGround([first, second], second, handedToLocal), now + 3);
+        Assert.DoesNotContain(second, scope.Jurisdiction);
+
+        rule.Evaluate(scope);
+
+        Assert.False(rule.KeepsDeferralFor(second.Callsign));
+    }
+
+    /// <summary>
+    /// Two jets parked on S7 and 25 asking to taxi, a second apart and long past their think times; two evaluations of the
+    /// taxi-out rule answer the first and pass the second over. The first's taxi is left in flight.
+    /// </summary>
+    private static (SimulationEngine Engine, RuleProbe Probe, AnswerTaxiOutRule Rule, AircraftState Second, double Now) PassedOverTaxiRequest(
+        ArtccConfigRoot zoa
+    )
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("S7", "25"), zoa, 7, [ground]);
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+        AircraftState first = engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftState second = engine.FindAircraft(SecondCallsign)!;
+        double now = engine.Scenario!.ElapsedSeconds;
+        var line = new PilotSpeechText("Oakland Ground, ready to taxi.", "…");
+        PilotRequestTracker.RecordRequest(first, PilotPendingRequestKind.Taxi, now - 20, line, PilotRequestContext.Facility("Oakland Ground"));
+        PilotRequestTracker.RecordRequest(second, PilotPendingRequestKind.Taxi, now - 19, line, PilotRequestContext.Facility("Oakland Ground"));
+        var probe = new RuleProbe(engine, ground) { World = [first, second] };
+        var rule = new AnswerTaxiOutRule();
+        rule.Evaluate(probe.Scope(probe.World, now + 1));
+        rule.Evaluate(probe.Scope(probe.World, now + 2));
+        AiCommandRequest answered = Assert.Single(probe.Sink.Issued);
+        Assert.Equal((first.Callsign, true), (answered.Callsign, answered.Canonical.StartsWith("TAXIAUTO ", StringComparison.Ordinal)));
+        return (engine, probe, rule, second, now);
+    }
+
+    /// <summary>
+    /// <paramref name="world"/> once <paramref name="leaving"/> has left Ground's jurisdiction: handed to Local (lined up and
+    /// waiting, the local controller's), or gone from the world.
+    /// </summary>
+    private static List<AircraftState> LeaveGround(List<AircraftState> world, AircraftState leaving, bool handedToLocal)
+    {
+        if (!handedToLocal)
+        {
+            return [.. world.Where(aircraft => !ReferenceEquals(aircraft, leaving))];
+        }
+
+        leaving.Phases = new PhaseList();
+        leaving.Phases.Add(new LinedUpAndWaitingPhase());
+        return world;
+    }
+
+    /// <summary>
+    /// A B738 holding after its push where <paramref name="subject"/> stands, so every target of it grades blocked by an aircraft
+    /// that can move.
+    /// </summary>
+    private static AircraftState HoldingOnTopOf(SimulationEngine engine, AircraftState subject)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(subject)!;
+        var blocker = new AircraftState
+        {
+            Callsign = "N9BLK",
+            AircraftType = "B738",
+            Position = subject.Position,
+            TrueHeading = subject.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        blocker.Phases.Add(new HoldingAfterPushbackPhase());
+        blocker.Phases.Start(CommandDispatcher.BuildMinimalContext(blocker, ActiveRunways.Empty, layout));
+        return blocker;
+    }
+
+    /// <summary>
+    /// Three jets on one OAK ramp ask for a push in turn: an A333 on 7, held by the A333 on 9 (asking after it), which is held
+    /// by the A320 on 9A (asking last). The push on 7 waits on 9A through 9, so its reservation never holds 9A: 9A is pushed
+    /// first, then 9, then 7. Driven through the Ground brain's full pass (every rule's begin, each entry served, every rule's
+    /// end), so no rule's pass hides another's wait edges.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_ChainOfWaits_TheReservationNeverHoldsTheAircraftAtItsEnd_PushesRunFromTheEnd()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        const string thirdCallsign = "N154SP";
+        string single = ParkedAt("7", "A333", "430");
+        string scenario = AddSecondJet(
+            single,
+            entry => ChainEntry(entry, "a2", SecondCallsign, "9", "A333") + ",\n" + ChainEntry(entry, "a3", thirdCallsign, "9A", "A320")
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        AircraftState first = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState middle = PushbackRequested(engine, SecondCallsign, 180);
+        AircraftState last = PushbackRequested(engine, thirdCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(first, PilotPendingRequestKind.Pushback, now - 90);
+        AskedAt(middle, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(last, PilotPendingRequestKind.Pushback, now - 30);
+        var run = new GroundBrainRun(engine, ground, [first, middle, last], standbySettlesAfterSeconds: 1);
+        for (int t = 1; (t <= BrainRunSeconds) && (run.Moved.Count < 3); t++)
+        {
+            run.Tick(now + t);
+        }
+
+        Assert.True(run.Moved.SequenceEqual([thirdCallsign, SecondCallsign, AiTestFixture.Callsign]), run.Issued);
+        Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.StartsWith("STBY behind", StringComparison.Ordinal));
+    }
+
+    /// <summary>The first aircraft entry of a scenario rewritten as another jet: its id, callsign, stand and type.</summary>
+    private static string ChainEntry(string entry, string id, string callsign, string stand, string type) =>
+        entry
+            .Replace("\"id\": \"a1\"", $"\"id\": \"{id}\"", StringComparison.Ordinal)
+            .Replace(AiTestFixture.Callsign, callsign, StringComparison.Ordinal)
+            .Replace("\"parking\": \"7\"", $"\"parking\": \"{stand}\"", StringComparison.Ordinal)
+            .Replace("\"A333\"", $"\"{type}\"", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Two long-waiting pushes on two OAK ramps (RON10, 25), each held only by a B738 holding on the taxilane behind its stand,
+    /// outside the other push's alley, that asks to taxi in to a stand in that alley (26, RON9). Each push waits on its own
+    /// taxier, which waits on the other push, so neither reservation holds the other's taxier: both taxiers are taxied (their
+    /// routes never meet head-on), then both pushes go, each after the taxier that blocked it. Driven through the Ground
+    /// brain's full pass, as the chain of waits is.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_TwoHeldPushesEachBlockedByATaxierBoundForTheOthersAlley_NoDeadlock_AllFourMove()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt(AskingStand, "25"), _zoa, 7, [ground]);
+        AircraftState firstPush = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState secondPush = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(firstPush, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 200);
+        AskedAt(secondPush, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 150);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(firstPush)!;
+        AircraftState firstTaxier = HoldingBehindFacingAway(engine, layout, "N9TX1", AskingStand);
+        TaxiInRequested(firstTaxier, "26", now - 20);
+        AircraftState secondTaxier = HoldingBehindFacingAway(engine, layout, "N9TX2", "25");
+        TaxiInRequested(secondTaxier, "RON9", now - 10);
+        var run = new GroundBrainRun(engine, ground, [firstPush, secondPush, firstTaxier, secondTaxier], standbySettlesAfterSeconds: 1);
+        double end = now;
+        for (int t = 1; (t <= BrainRunSeconds) && (run.Moved.Count < 4); t++)
+        {
+            end = now + t;
+            run.Tick(end);
+        }
+
+        string all = run.Issued;
+        string queue = string.Join(
+            ", ",
+            new RuleProbe(engine, ground)
+                .Scope(run.World, end + 1)
+                .GroundQueue.Entries.Select(entry => $"{entry.Aircraft.Callsign} {entry.Kind} t{entry.EffectiveTier}")
+        );
+        List<string> moved = run.Moved;
+        Assert.True(moved.Count == 4, $"issued {run.Sink.Issued.Count}: {all}; queue {queue}; moved {string.Join(",", moved)}");
+        Assert.True(moved.IndexOf(firstTaxier.Callsign) < moved.IndexOf(firstPush.Callsign), all);
+        Assert.True(moved.IndexOf(secondTaxier.Callsign) < moved.IndexOf(secondPush.Callsign), all);
+    }
+
+    /// <summary>
+    /// The A333 on 7 is held by the A333 on 9 and reserves its ramp area and alley. On the tick 7 says its standby, an A320
+    /// parked on 9A asking to taxi in to 5 comes into the world: it blocks 9's way, so 9 waits on it from later in that
+    /// walk, and its route leaves through 7's alley. Every hold decision reads the wait graph as it stands, so 7 reaches the
+    /// taxier through 9 and its reservation never holds it — not on that tick, nor while 7's standby is in flight: the
+    /// taxier is taxied, then 9 and 7 push.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_HeldPushsBlockerFindsANewBlockerLaterInTheTick_TheNewBlockerIsNotHeld_ThatTickOrWhileTheStandbyIsInFlight()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        const string taxierCallsign = "N154SP";
+        string scenario = AddSecondJet(
+            ParkedAt("7", "A333", "430"),
+            entry => ChainEntry(entry, "a2", SecondCallsign, "9", "A333") + ",\n" + ChainEntry(entry, "a3", taxierCallsign, "9A", "A320")
+        );
+        SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
+        // A standby settles 20 s after it is said, inside the effect deadline (reaction delay plus grace).
+        const double standbySettles = 20;
+        SetReactionDelay(engine, 10);
+        AircraftState reserving = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState blocked = PushbackRequested(engine, SecondCallsign, 180);
+        AircraftState taxier = engine.FindAircraft(taxierCallsign)!;
+        double now = engine.Scenario!.ElapsedSeconds;
+        // Both pushes have waited past the age promotion, so they rank with the parked taxi-in asker, ahead of it by first ask.
+        AskedAt(reserving, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
+        AskedAt(blocked, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 50);
+        TaxiInRequested(taxier, "5", now - 20);
+        var run = new GroundBrainRun(engine, ground, [reserving, blocked], standbySettles);
+        run.Tick(now + 1);
+        run.World.Add(taxier);
+        for (int t = 2; (t <= BrainRunSeconds) && (run.Moved.Count < 3); t++)
+        {
+            run.Tick(now + t);
+        }
+
+        string all = run.Issued;
+        double standbyAt = FirstAt(run, said => (said.Callsign == reserving.Callsign) && IsStandby(said.Canonical));
+        double taxiedAt = FirstAt(run, said => (said.Callsign == taxierCallsign) && IsMove(said));
+        Assert.True(standbyAt == now + 2, all);
+        Assert.True(taxiedAt < standbyAt + standbySettles, all);
+        Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.Contains("ahead of you", StringComparison.Ordinal));
+        Assert.True(run.Moved.SequenceEqual([taxierCallsign, SecondCallsign, AiTestFixture.Callsign]), all);
+    }
+
+    /// <summary>
+    /// The jet on RON9 asked for its push first and is held by a tow pushing off its ramp, so it reserves its ramp area; the jet
+    /// on RON10 asks later. The tow is stopped for the RON10 jet (the ground conflict detector's yield,
+    /// <see cref="AircraftGroundOps.AutoYieldTarget"/>), so the RON9 push waits on the RON10 jet through the tow: its reservation
+    /// never holds that jet, which is pushed while the RON9 jet still waits. Driven through the Ground brain's full pass.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_HeldPushsTowYieldsToALaterAsker_TheReservationNeverHoldsIt_TheLaterAskerIsPushed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(TwoJetsAt("RON9", "RON10"), _zoa, 7, [ground]);
+        AircraftState earlier = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState later = PushbackRequested(engine, SecondCallsign, 180);
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(earlier, PilotPendingRequestKind.Pushback, now - 60);
+        AskedAt(later, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState tow = TowOffRon9(engine, earlier, yieldingTo: later.Callsign);
+        var run = new GroundBrainRun(engine, ground, [earlier, later, tow], standbySettlesAfterSeconds: 1);
+        for (int t = 1; (t <= 60) && (run.Moved.Count == 0); t++)
+        {
+            run.Tick(now + t);
+        }
+
+        string all = run.Issued;
+        Assert.True(run.Moved.SequenceEqual([later.Callsign]), all);
+        Assert.Contains(
+            run.Sink.Issued,
+            issued => (issued.Callsign == earlier.Callsign) && (issued.Canonical == "STBY B738 pushing off parking RON9")
+        );
+        Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.StartsWith("STBY behind", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The jet on RON10 asked for its push long ago and finds every target blocked by a B738 holding on the taxilane behind it,
+    /// outside its alley, so it reserves its ramp area and alley; then a tow starts pushing off RON9, the push is held for its
+    /// ramp area, and the B738 asks to taxi in to RON9, a route into the alley. Once the ramp is free the push waits on the
+    /// B738 again, so its reservation waits on that last target blocker and never holds it: the B738 is taxied while the push
+    /// waits on the tow. Driven through the Ground brain's full pass.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_PushHeldForItsRampArea_ItsLastTargetBlockerIsNotHeld_TaxiedWhileThePushWaits()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt(AskingStand), _zoa, 7, [ground]);
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        double now = engine.Scenario!.ElapsedSeconds;
+        // The push has waited past the age promotion, so it ranks with the taxi request, ahead of it by first ask.
+        AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
+        AircraftState taxier = HoldingBehindFacingAway(engine, engine.ResolveGroundLayout(asker)!, "N9TX1", AskingStand);
+        var run = new GroundBrainRun(engine, ground, [asker, taxier], standbySettlesAfterSeconds: 1);
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+        AiCommandRequest blocked = Assert.Single(run.Sink.Issued);
+        Assert.Equal((asker.Callsign, "STBY"), (blocked.Callsign, blocked.Canonical));
+        Assert.Contains($"blocked by {taxier.Callsign}", blocked.Intent.Rationale, StringComparison.Ordinal);
+        run.World.Add(TowOffRon9(engine, asker, yieldingTo: null));
+        TaxiInRequested(taxier, "RON9", now + 2);
+        for (int t = 3; (t <= 60) && (run.Moved.Count == 0); t++)
+        {
+            run.Tick(now + t);
+        }
+
+        string all = run.Issued;
+        Assert.True(run.Moved.SequenceEqual([taxier.Callsign]), all);
+        Assert.Contains(run.Sink.Issued, issued => (issued.Callsign == taxier.Callsign) && (issued.Canonical == "TAXIAUTO @RON9"));
+        Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.Contains("ahead of you", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The jet on RON10 finds every target blocked and reserves its ramp area and alley; on the same tick a B738 stopped on
+    /// taxiway W at B (tier 2, so ahead of the push in the queue) asks to taxi in to RON9, a route into that alley. The push's
+    /// reservation is decided before the tier-2 request is served, so the taxier hears the reasoned standby, never a taxi.
+    /// Driven through the Ground brain's full pass.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_Tier2TaxierAheadOfAHeldPush_RouteIntoItsAlley_IsHeldWithTheReasonedStandby()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (GroundBrainRun run, AircraftState asker, AircraftState taxier, List<QueuedRequest> queue, double now) = HeldPushAndTaxierAtWB(
+            taxierAskedAgo: 20,
+            new HoldingInPositionPhase()
+        );
+        Assert.Equal([(taxier.Callsign, 2), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+
+        AssertHeldForThePush(run, asker, taxier);
+    }
+
+    /// <summary>
+    /// The same held RON10 push and taxier on W at B, but the taxier first asked longer ago than the age promotion, so it ranks
+    /// in tier 1. Whether a reservation can hold it is judged on its base tier (2, stopped on a taxiway), so it is still held
+    /// with the reasoned standby.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_AgePromotedTaxiwayTaxierAheadOfAHeldPush_RouteIntoItsAlley_IsStillHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (GroundBrainRun run, AircraftState asker, AircraftState taxier, List<QueuedRequest> queue, double now) = HeldPushAndTaxierAtWB(
+            taxierAskedAgo: GroundRequestQueue.AgePromotionSeconds + 20,
+            new HoldingInPositionPhase()
+        );
+        Assert.Equal([(taxier.Callsign, 1), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+
+        AssertHeldForThePush(run, asker, taxier);
+    }
+
+    /// <summary>
+    /// The same held RON10 push, and an arrival stopped on its runway exit (holding after the exit) on W at B asks to taxi in to
+    /// RON9, a route into the reserved alley. A reservation never holds an arrival on its runway exit: it is taxied.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_ArrivalHoldingAfterItsExit_RouteIntoAHeldPushsAlley_IsTaxiedNotHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (GroundBrainRun run, AircraftState asker, AircraftState taxier, List<QueuedRequest> queue, double now) = HeldPushAndTaxierAtWB(
+            taxierAskedAgo: 20,
+            new HoldingAfterExitPhase()
+        );
+        Assert.Equal([taxier.Callsign, asker.Callsign], queue.Select(entry => entry.Aircraft.Callsign));
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+
+        string all = run.Issued;
+        AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.True(answered.Canonical == "TAXIAUTO @RON9", all);
+        Assert.Equal([taxier.Callsign], run.Moved);
+    }
+
+    /// <summary>
+    /// The same held RON10 push, and an aircraft on W at B holding in position with its tail still inside runway 28L asks to
+    /// taxi in to RON9, a route into the reserved alley. Its base tier is the most urgent (a tail still in a runway), and no
+    /// reservation holds such a request: it is taxied.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_TaxierWithItsTailStillInARunway_RouteIntoAHeldPushsAlley_IsTaxiedNotHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (GroundBrainRun run, AircraftState asker, AircraftState taxier, List<QueuedRequest> queue, double now) = HeldPushAndTaxierAtWB(
+            taxierAskedAgo: 20,
+            new HoldingInPositionPhase("28L", "30")
+        );
+        Assert.Equal([(taxier.Callsign, 1), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+
+        AssertTaxiedToRon9(run, taxier);
+    }
+
+    /// <summary>
+    /// The same held RON10 push, and an arrival in its plain runway-clearing hold (a <c>CLRWY</c> flown, then holding in
+    /// position) on W at B asks to taxi in to RON9, a route into the reserved alley. An arrival on its runway exit is never held
+    /// by a reservation: it is taxied.
+    /// </summary>
+    [Fact]
+    public void GroundQueue_ArrivalInItsClearRunwayHold_RouteIntoAHeldPushsAlley_IsTaxiedNotHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (GroundBrainRun run, AircraftState asker, AircraftState taxier, List<QueuedRequest> queue, double now) = HeldPushAndTaxierAtWB(
+            taxierAskedAgo: 20,
+            new ClearRunwayPhase(runwayNodeId: 0, approachNodeId: 0),
+            new HoldingInPositionPhase()
+        );
+        Assert.Equal([(taxier.Callsign, 2), (asker.Callsign, 4)], queue.Select(entry => (entry.Aircraft.Callsign, entry.EffectiveTier)));
+
+        run.Tick(now + 1);
+        run.Tick(now + 2);
+
+        AssertTaxiedToRon9(run, taxier);
+    }
+
+    /// <summary>The taxier's only answer was its taxi to RON9, and it was the one aircraft moved.</summary>
+    private static void AssertTaxiedToRon9(GroundBrainRun run, AircraftState taxier)
+    {
+        string all = run.Issued;
+        AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.True(answered.Canonical == "TAXIAUTO @RON9", all);
+        Assert.Equal([taxier.Callsign], run.Moved);
+    }
+
+    /// <summary>
+    /// The jet on RON10 asking for its push 30 s ago, every target blocked by a B738 holding on top of it (so it reserves its
+    /// ramp area and alley), and a B738 on W at B asking <paramref name="taxierAskedAgo"/>
+    /// seconds ago to taxi in to RON9, a route into that alley; with a brain-order run over them and the queue one second on. The
+    /// taxier is in the last of <paramref name="taxierPhases"/>, the earlier ones flown.
+    /// </summary>
+    private (GroundBrainRun Run, AircraftState Asker, AircraftState Taxier, List<QueuedRequest> Queue, double Now) HeldPushAndTaxierAtWB(
+        double taxierAskedAgo,
+        params Phase[] taxierPhases
+    )
+    {
+        ArtccConfigRoot zoa = _zoa!;
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt(AskingStand), zoa, 7, [ground]);
+        AircraftState asker = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(asker)!;
+        GroundNode wb = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection");
+        double now = engine.Scenario!.ElapsedSeconds;
+        AskedAt(asker, PilotPendingRequestKind.Pushback, now - 30);
+        AircraftState taxier = HoldingOnTheTaxiway(engine, layout, "N9TX1", wb.Position, StandPosition(layout, "RON9"));
+        taxier.Phases = new PhaseList();
+        foreach (Phase phase in taxierPhases)
+        {
+            taxier.Phases.Add(phase);
+        }
+
+        PhaseContext context = CommandDispatcher.BuildMinimalContext(taxier, ActiveRunways.Empty, layout);
+        if (taxierPhases.Length == 1)
+        {
+            taxier.Phases.Start(context);
+        }
+        else
+        {
+            taxier.Phases.SkipAheadTo(taxierPhases.Length - 1, context);
+        }
+        TaxiInRequested(taxier, "RON9", now - taxierAskedAgo);
+        AircraftState blocker = HoldingOnTopOf(engine, asker);
+        var run = new GroundBrainRun(engine, ground, [asker, taxier, blocker], standbySettlesAfterSeconds: 1);
+        List<QueuedRequest> queue = [.. new RuleProbe(engine, ground).Scope(run.World, now + 1).GroundQueue.Entries];
+        return (run, asker, taxier, queue, now);
+    }
+
+    /// <summary>The taxier's only answer was the reasoned standby for the RON10 push, and nothing moved.</summary>
+    private static void AssertHeldForThePush(GroundBrainRun run, AircraftState asker, AircraftState taxier)
+    {
+        string all = run.Issued;
+        AiCommandRequest held = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
+        Assert.True(held.Canonical == "STBY B738 pushing off parking RON10 ahead of you", all);
+        Assert.Contains(asker.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
+        Assert.Empty(run.Moved);
+    }
+
+    /// <summary>
+    /// A B738 in the engine holding in position at <paramref name="at"/> on OAK's ground (not parked), facing
+    /// <paramref name="toward"/>.
+    /// </summary>
+    private static AircraftState HoldingOnTheTaxiway(SimulationEngine engine, AirportGroundLayout layout, string callsign, LatLon at, LatLon toward)
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = callsign,
+            AircraftType = "B738",
+            Position = at,
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(at, toward)),
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        aircraft.Phases.Add(new HoldingInPositionPhase());
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
+        engine.World.AddAircraft(aircraft);
+        return aircraft;
+    }
+
+    /// <summary>How far behind a stand a restaged taxier holds, feet: off the stand, inside every push off it.</summary>
+    private const double TaxierBehindFt = 250.0;
+
+    /// <summary>
+    /// A B738 in the engine holding in position on the taxilane <see cref="TaxierBehindFt"/> straight behind
+    /// <paramref name="stand"/> (not parked, so it blocks every push off the stand), its nose turned away from the stand.
+    /// </summary>
+    private static AircraftState HoldingBehindFacingAway(SimulationEngine engine, AirportGroundLayout layout, string callsign, string stand)
+    {
+        GroundNode parking = layout.FindParkingByName(stand)!;
+        var away = new TrueHeading(parking.TrueHeading!.Value.Degrees + 180.0);
+        LatLon at = GeoMath.ProjectPoint(parking.Position, away, TaxierBehindFt / GeoMath.FeetPerNm);
+        LatLon ahead = GeoMath.ProjectPoint(at, away, TaxierBehindFt / GeoMath.FeetPerNm);
+        return HoldingOnTheTaxiway(engine, layout, callsign, at, ahead);
+    }
+
+    /// <summary>The longest a brain-order run lets its world move, seconds: room for pushes and taxis one after another off a ramp.</summary>
+    private const int BrainRunSeconds = 1200;
+
+    /// <summary>When the run first issued a command matching <paramref name="match"/>; infinity when it never did.</summary>
+    private static double FirstAt(GroundBrainRun run, Func<AiCommandRequest, bool> match) =>
+        run.Timeline.Where(said => match(said.Command)).Select(said => said.At).DefaultIfEmpty(double.PositiveInfinity).First();
+
+    /// <summary>
+    /// Gives <paramref name="aircraft"/>, parked, an open request to taxi in to <paramref name="parking"/>, first made at
+    /// <paramref name="askedAt"/>.
+    /// </summary>
+    private static void TaxiInRequested(AircraftState aircraft, string parking, double askedAt)
+    {
+        var line = new PilotSpeechText($"Oakland Ground, request taxi to parking {parking}.", "…");
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.Taxi,
+            askedAt,
+            line,
+            PilotRequestContext.TaxiIn("Oakland Ground", parking)
+        );
+        Assert.True(AnswerTaxiInRule.Applies(aircraft), $"{aircraft.Callsign} is not a taxi-in asker");
+    }
+
+    private static bool IsMove(AiCommandRequest issued) =>
+        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || issued.Canonical.StartsWith("TAXIAUTO ", StringComparison.Ordinal);
+
+    /// <summary>
+    /// A B738 parked where <paramref name="subject"/> stands (so every target of it grades blocked by this jet, which can move),
+    /// asking at <paramref name="askedAt"/> to taxi in to <paramref name="parking"/>.
+    /// </summary>
+    private static AircraftState TaxiInAskerOnTopOf(SimulationEngine engine, AircraftState subject, string callsign, string parking, double askedAt)
+    {
+        AirportGroundLayout layout = engine.ResolveGroundLayout(subject)!;
+        var taxier = new AircraftState
+        {
+            Callsign = callsign,
+            AircraftType = "B738",
+            Position = subject.Position,
+            TrueHeading = subject.TrueHeading,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        taxier.Phases.Add(new AtParkingPhase());
+        taxier.Phases.Start(CommandDispatcher.BuildMinimalContext(taxier, ActiveRunways.Empty, layout));
+        taxier.Ground.ParkingSpot = subject.Ground.ParkingSpot;
+        var line = new PilotSpeechText($"Oakland Ground, request taxi to parking {parking}.", "…");
+        PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, askedAt, line, PilotRequestContext.TaxiIn("Oakland Ground", parking));
+        Assert.True(AnswerTaxiInRule.Applies(taxier), $"{callsign} is not a taxi-in asker");
+        engine.World.AddAircraft(taxier);
+        return taxier;
+    }
+
     private static readonly string[] OtherAskerCallsigns = ["N154SP", "N155SP", "N156SP", "N157SP", "N158SP", "N159SP"];
 
     /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
@@ -1944,6 +3059,18 @@ public class GroundRulesTests
     {
         engine.Scenario!.CommandRunDelayMinSeconds = seconds;
         engine.Scenario.CommandRunDelayMaxSeconds = seconds;
+    }
+
+    /// <summary>Spends the retry budget of <paramref name="memo"/>, the memo of <paramref name="callsign"/>, so AI Ground gives up on it.</summary>
+    private static void GiveUp(AiAircraftMemo memo, AiPositionConfig ground, string callsign, double now)
+    {
+        for (int attempt = 0; attempt <= AiAircraftMemo.MaxRetries; attempt++)
+        {
+            memo.MarkIssued(new AiCommandRequest(ground, callsign, "STBY", new AiIntent("test", "rejected")), now, 1);
+            memo.Complete(success: false, now);
+        }
+
+        Assert.True(memo.GaveUp);
     }
 
     /// <summary>Dispatches a rule-issued command as the AI position dispatches it, closing it on its memo.</summary>
@@ -3188,6 +4315,12 @@ public class GroundRulesTests
 
         public Dictionary<string, AiAircraftMemo> Memos { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The one wait graph every scope of the probe shares, as the brain's does.</summary>
+        public GroundWaitGraph Waits { get; } = new();
+
+        /// <summary>The aircraft a test evaluates over, when it keeps one list for every evaluation.</summary>
+        public List<AircraftState> World { get; init; } = [];
+
         private readonly AiPacing _pacing = new();
 
         public AiRuleScope Scope(IReadOnlyList<AircraftState> aircraft, double now)
@@ -3201,7 +4334,113 @@ public class GroundRulesTests
                 Jurisdiction = context.View.Jurisdiction(staffed[0]),
                 Memos = Memos,
                 Pacing = _pacing,
+                Waits = Waits,
             };
+        }
+    }
+
+    /// <summary>
+    /// The Ground brain's full pass over a test's world, tick after tick (every rule's begin, each queue entry served by its
+    /// rule, every rule's end), the engine run up to each pass's time first so the aircraft in it move. A standby is dispatched
+    /// to the engine as the host would, and settles on its memo <paramref name="standbySettlesAfterSeconds"/> after it was said;
+    /// every other command is dispatched as the AI position dispatches it (a push or a taxi starts after the pilot's reaction
+    /// delay) and settles at once. An aircraft pushed or taxied stays in the world and moves: it holds the others as a pusher or
+    /// an inbound taxier, its pending push is re-checked, and the ground conflict detector's yields show on it. An engine
+    /// aircraft the engine deletes leaves the world; one the test built outside the engine stays where it was put.
+    /// </summary>
+    private sealed class GroundBrainRun(
+        SimulationEngine engine,
+        AiPositionConfig ground,
+        List<AircraftState> world,
+        double standbySettlesAfterSeconds
+    )
+    {
+        private readonly GroundBrain _brain = new(ground);
+
+        private readonly List<(string Callsign, double DueAt)> _standbys = [];
+
+        public RecordingAiCommandSink Sink { get; } = new();
+
+        /// <summary>The aircraft the next tick evaluates over.</summary>
+        public List<AircraftState> World => world;
+
+        /// <summary>Each command the brain issued, with the time of the tick that issued it.</summary>
+        public List<(double At, AiCommandRequest Command)> Timeline { get; } = [];
+
+        /// <summary>The aircraft pushed or taxied, each once, in the order their first push or taxi was issued.</summary>
+        public List<string> Moved { get; } = [];
+
+        /// <summary>The brain's per-aircraft memos.</summary>
+        public IReadOnlyDictionary<string, AiAircraftMemo> Memos => _brain.Memos;
+
+        /// <summary>Every command issued so far, with its rationale, for a failure message.</summary>
+        public string Issued =>
+            string.Join(
+                " | ",
+                Timeline.Select(said => $"t{said.At:F0} {said.Command.Callsign} {said.Command.Canonical} ({said.Command.Intent.Rationale})")
+            );
+
+        public void Tick(double now)
+        {
+            RunEngineTo(now);
+            SettleStandbys(now);
+            int before = Sink.Issued.Count;
+            _brain.Tick(AiTestFixture.Context(engine, world, [ground], now, [], Sink));
+            foreach (AiCommandRequest issued in Sink.Issued.Skip(before).ToList())
+            {
+                Timeline.Add((now, issued));
+                Dispatch(issued, now);
+            }
+        }
+
+        /// <summary>Runs the engine's seconds up to <paramref name="now"/>; an engine aircraft it deletes on the way leaves the world.</summary>
+        private void RunEngineTo(double now)
+        {
+            List<AircraftState> inEngine = [.. world.Where(aircraft => ReferenceEquals(engine.FindAircraft(aircraft.Callsign), aircraft))];
+            while (engine.Scenario!.ElapsedSeconds < now)
+            {
+                AiTestFixture.Tick(engine, 1);
+            }
+
+            world.RemoveAll(aircraft => inEngine.Contains(aircraft) && (engine.FindAircraft(aircraft.Callsign) is null));
+        }
+
+        /// <summary>
+        /// Sends <paramref name="issued"/> to the engine as the host would: a standby at once, settling later; any other command as
+        /// the AI position dispatches it, settling now on its result.
+        /// </summary>
+        private void Dispatch(AiCommandRequest issued, double now)
+        {
+            if (IsStandby(issued.Canonical))
+            {
+                Assert.True(engine.SendCommand(issued.Callsign, issued.Canonical).Success);
+                _standbys.Add((issued.Callsign, now + standbySettlesAfterSeconds));
+                return;
+            }
+
+            CommandResult result = engine.DispatchAiCommand(ground, issued.Callsign, issued.Canonical);
+            if (IsMove(issued))
+            {
+                Assert.True(result.Success, $"{issued.Callsign} {issued.Canonical} was refused: {result.Message}");
+                if (!Moved.Contains(issued.Callsign))
+                {
+                    Moved.Add(issued.Callsign);
+                }
+            }
+
+            _brain.Memos[issued.Callsign].Complete(result.Success, now);
+        }
+
+        private void SettleStandbys(double now)
+        {
+            foreach ((string callsign, double dueAt) in _standbys.Where(standby => standby.DueAt <= now).ToList())
+            {
+                _standbys.Remove((callsign, dueAt));
+                if (_brain.Memos.TryGetValue(callsign, out AiAircraftMemo? memo) && (memo.InFlight is { } inFlight) && IsStandby(inFlight.Canonical))
+                {
+                    memo.Complete(success: true, now);
+                }
+            }
         }
     }
 }

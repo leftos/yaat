@@ -17,21 +17,35 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
     /// <summary>Aircraft already logged as left for the instructor because no other spot fits once theirs was taken.</summary>
     private readonly HashSet<string> _leftForInstructor = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly TaxiDeferrals _deferrals = new();
+
     public string Name => "answer-taxi-in";
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
 
     public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.TaxiIn;
 
+    /// <summary>
+    /// Forgets the think time of every aircraft in the jurisdiction this rule does not answer, forgets the deferral of every
+    /// aircraft it does not answer (one that left the jurisdiction or the world included), and clears the wait edges it wrote
+    /// for any aircraft it no longer answers; other rules' edges stay.
+    /// </summary>
     public void BeginPass(AiRuleScope scope)
     {
+        var answered = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (!Applies(aircraft))
+            if (Applies(aircraft))
             {
-                scope.MemoFor(aircraft).ForgetObservation(Name);
+                answered.Add(aircraft.Callsign);
+                continue;
             }
+
+            scope.MemoFor(aircraft).ForgetObservation(Name);
         }
+
+        _deferrals.KeepOnly(answered);
+        scope.Waits.KeepOwned(Name, answered);
     }
 
     public void Serve(AiRuleScope scope, QueuedRequest entry)
@@ -43,6 +57,7 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
             return;
         }
 
+        var ask = new TaxiAsk(aircraft, memo, request, Name);
         HashSet<string> taken = ArrivalParkingPicker.TakenSpots(scope.Tick.Snapshot, aircraft.Callsign);
         string? parking = requested;
         string why = $"taxi-in request answered with the parking the pilot asked for, {requested}";
@@ -55,14 +70,31 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
         if (parking is null)
         {
             LogLeftForInstructorOnce(aircraft.Callsign, requested);
+            scope.Waits.Clear(Name, aircraft.Callsign);
+            _deferrals.StandbyIfDeferred(scope, ask, $"{requested} is taken and no other spot fits");
+            return;
+        }
+
+        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToParking(aircraft, layout, parking)))
+        {
             return;
         }
 
         if (scope.TryAnswer(aircraft, memo, $"TAXIAUTO @{parking}", new AiIntent(Name, why), request))
         {
+            scope.Waits.Clear(Name, aircraft.Callsign);
             memo.Intent = GroundIntent.TaxiInIssued;
+            return;
         }
+
+        _deferrals.NoteUnanswered(scope, ask);
     }
+
+    /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>
+    public void Reset() => _deferrals.Clear();
+
+    /// <summary>Whether the rule still keeps a taxi deferral for <paramref name="callsign"/>.</summary>
+    internal bool KeepsDeferralFor(string callsign) => _deferrals.Remembers(callsign);
 
     public void EndPass(AiRuleScope scope) { }
 

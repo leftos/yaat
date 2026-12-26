@@ -7,7 +7,8 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// clears (or asks Local for) runway crossings along the way, and hands departures to the tower before the hold-short —
 /// all as canonical commands through the sink, paced like a real frequency. The watchdog rules run first, unpaced, so a
 /// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
-/// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first, and the hand-off to Local runs
+/// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first (every pushback answer decided
+/// before the walk, so a held push's reservation holds a taxi request wherever it is queued), and the hand-off to Local runs
 /// last. Per-aircraft memos remember what was issued and what is awaited; last tick's outcomes settle them before any rule
 /// runs.
 /// </summary>
@@ -27,6 +28,7 @@ public sealed class GroundBrain : IPositionBrain
     private readonly IQueueServingRule[] _servers;
     private readonly Dictionary<string, AiAircraftMemo> _memos = new(StringComparer.Ordinal);
     private readonly AiPacing _pacing = new();
+    private readonly GroundWaitGraph _waitGraph = new();
 
     public GroundBrain(AiPositionConfig position)
     {
@@ -48,6 +50,8 @@ public sealed class GroundBrain : IPositionBrain
             _memos.Remove(callsign);
         }
 
+        _waitGraph.KeepOnly(present);
+
         SettleOutcomes(context);
 
         var scope = new AiRuleScope
@@ -57,6 +61,7 @@ public sealed class GroundBrain : IPositionBrain
             Jurisdiction = context.View.Jurisdiction(Position),
             Memos = _memos,
             Pacing = _pacing,
+            Waits = _waitGraph,
         };
         foreach (IDecisionRule rule in _watchdogs)
         {
@@ -69,7 +74,11 @@ public sealed class GroundBrain : IPositionBrain
 
     /// <summary>
     /// Serves the tick's request queue in order: every serving rule's own pass work first, then each entry by the rule that
-    /// owns it (the pacing lets only the first transmission through), then every rule's close.
+    /// owns it (the pacing lets only the first transmission through), then every rule's close. Every pushback answer, and so
+    /// each held push's reservation, is decided after the begins and before the first entry is served
+    /// (<see cref="PushOffStandRule.DecideHolds"/>), so a reservation holds a taxi request ahead of it in the queue, an
+    /// age-promoted one included; which requests it can hold is the hold check's own (<see cref="GroundReservations.TakenBy"/>).
+    /// Each answer is still said at its own entry.
     /// </summary>
     private void ServeQueue(AiRuleScope scope)
     {
@@ -78,6 +87,7 @@ public sealed class GroundBrain : IPositionBrain
             rule.BeginPass(scope);
         }
 
+        _pushOffStand.DecideHolds(scope);
         foreach (QueuedRequest entry in scope.GroundQueue.Entries)
         {
             OwnerOf(entry.Kind).Serve(scope, entry);
@@ -105,6 +115,9 @@ public sealed class GroundBrain : IPositionBrain
         _pacing.Reset();
         _handToLocal.Reset();
         _pushOffStand.Reset();
+        _taxiOut.Reset();
+        _taxiIn.Reset();
+        _waitGraph.Reset();
     }
 
     /// <summary>

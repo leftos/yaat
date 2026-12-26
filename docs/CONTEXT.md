@@ -310,6 +310,9 @@ A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, nam
 **Crossing release**:
 The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway; an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead (`RunwayCrossingGate`, docs/runway-fouling.md).
 
+**Deferred request** (AI Ground):
+A taxi request whose think time had run when the position could not transmit; if it still cannot be answered when next reached, it gets a plain `STBY`, once per asking (`TaxiDeferrals`).
+
 **Edge kind**:
 What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
 
@@ -362,8 +365,12 @@ A clearance for a hold short still ahead of a rolling aircraft, set before it re
 _Avoid_: release (a release lifts a hold the aircraft is already stopped at)
 
 **Request queue** (AI Ground):
-The pilot requests and runway crossings AI Ground has to answer, derived afresh each tick and served most urgent first: by urgency tier, then crossings before requests, crossings by distance to the bar and requests by first ask (`GroundRequestQueue`). Nothing in it reserves a ramp or stand for a waiting entry.
+The pilot requests and runway crossings AI Ground has to answer, derived afresh each tick and served most urgent first: by urgency tier, then crossings before requests, crossings by distance to the bar and requests by first ask (`GroundRequestQueue`). A held pushback reserves its ramp area and stand alley against other pushbacks and taxi requests (see **Reservation**).
 _Avoid_: departure queue (aircraft holding short of a runway)
+
+**Reservation** (AI Ground):
+The ramp area and stand alley a held pushback keeps for itself on one tick: a push there decided after it, or a taxi request whose route enters the alley, wherever it stands in the queue, stands by (`GroundReservations`).
+_Avoid_: hold (the standby an entry gets because of a reservation or of traffic)
 
 **Spot edge**:
 An edge a sidecar `spotEdges` chain adds at layout build, linking a taxi spot the vNAS map leaves unlinked to the network, or drawing a charted taxilane the map lacks; a plain link is a RAMP edge, a charted lane carries its chart name.
@@ -441,7 +448,7 @@ The movement-area taxiway a spot's lane joins, which a push or line-up onto the 
 _Avoid_: exit taxiway (an exit leaves a runway)
 
 **Stand alley**:
-The ramp pavement and sibling ramp taxilanes that serve a stand, short of the junctions at its mouth; AI Ground holds a push while a taxier is about to enter it (`PushOffStandRule.AlleyNodes`).
+The ramp pavement and sibling ramp taxilanes that serve a stand, short of the junctions at its mouth; AI Ground holds a push while a taxier is about to enter it, and a held push reserves it (`PushOffStandRule.AlleyNodes`).
 _Avoid_: ramp area (the wider test for one push at a time)
 
 **Stand lead-in**:
@@ -460,6 +467,10 @@ A sidecar `standDepartureAreas` entry that classifies every stand on one side (l
 
 **Wait cycle**:
 Ground aircraft stopped waiting for one another in a circle, none of which can leave it by itself. The ground conflict detector reports each to the RPO once and changes nothing (`GroundConflictDetector.WaitGraph.cs`, docs/conflict-and-visual-detection.md).
+
+**Wait graph** (AI Ground):
+The record of what each AI Ground hold waits on, waiter to aircraft, carried tick to tick (`GroundWaitGraph`); a **Reservation** never holds an aircraft its push reaches through any chain of these waits.
+_Avoid_: wait-for graph (the ground conflict detector's, see **Edge kind** and **Wait cycle**)
 
 **Wait on the stand**:
 An aircraft cleared to taxi that stays on its stand, nose-in and still on its gate, because an aircraft parked in its way blocks its first turn (`TaxiingPhase.WaitsOnStand`). It is held at 0 with the blocker as its yield target, counts as parked for everyone else (`StandPresence.IsStillOnStand`), takes any `PUSH` as from the gate, refuses `RES`, and taxis by itself once its turn is clear, or on `BREAK` (`GroundConflictDetector.JudgeStandWaits`, docs/ground/pushback.md).

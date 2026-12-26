@@ -124,7 +124,11 @@ public sealed class GroundRequestQueue
             _ => 4,
         };
 
-    private static int TaxiTier(AircraftState aircraft, AirportGroundLayout? layout) =>
+    /// <summary>
+    /// A taxi request's base tier (<see cref="GroundTier"/>), before any age promotion: 1 for a tail still inside a runway, 2 for
+    /// an aircraft stopped on the movement area, 3 for any other.
+    /// </summary>
+    public static int TaxiTier(AircraftState aircraft, AirportGroundLayout? layout) =>
         aircraft.Phases?.CurrentPhase switch
         {
             _ when TailInsideARunway(aircraft) => 1,
@@ -142,6 +146,14 @@ public sealed class GroundRequestQueue
     private static bool TailInsideARunway(AircraftState aircraft) =>
         RunwayOccupancy.IsTailInsideRunwayState(aircraft)
         || (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.TailOverRunwayNodeId: not null });
+
+    /// <summary>
+    /// An arrival stopped on its runway exit: holding after the exit (<see cref="HoldingAfterExitPhase"/>), or holding in
+    /// position after a runway clearing (the <c>CLRWY</c> hold).
+    /// </summary>
+    public static bool HeldOnTheRunwayExit(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is HoldingAfterExitPhase)
+        || ((aircraft.Phases?.CurrentPhase is HoldingInPositionPhase) && AfterRunwayClearing(aircraft));
 
     /// <summary>The phase flown just before the current one was a runway clearing (<see cref="ClearRunwayPhase"/>).</summary>
     private static bool AfterRunwayClearing(AircraftState aircraft) =>

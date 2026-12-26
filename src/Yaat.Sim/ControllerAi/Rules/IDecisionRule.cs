@@ -33,6 +33,19 @@ public sealed class AiRuleScope
     public GroundRequestQueue GroundQueue => _queue ??= GroundRequestQueue.ForGround(this);
 
     /// <summary>
+    /// What the held pushback entries of <see cref="GroundQueue"/> reserve this tick, decided before the walk serves any entry: a
+    /// held push's ramp area and stand alley, which a later pushback entry and any taxi request the hold check can hold, wherever it
+    /// is queued, must not take (<see cref="GroundReservations"/>).
+    /// </summary>
+    public GroundReservations Reservations { get; } = new();
+
+    /// <summary>
+    /// The position's wait graph (<see cref="GroundWaitGraph"/>), carried tick to tick: the Ground brain hands every scope its one
+    /// graph; a position with no queue keeps the fresh one each scope starts with.
+    /// </summary>
+    public GroundWaitGraph Waits { get; init; } = new();
+
+    /// <summary>
     /// The single way a decision rule acts: starts (or continues) the aircraft's think-time clock for the rule, and once
     /// the think time has elapsed and the position may transmit, issues the command and records it as in flight on the
     /// memo. Returns false when the rule must try again on a later tick.

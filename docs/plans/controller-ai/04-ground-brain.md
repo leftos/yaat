@@ -92,7 +92,7 @@ would obscure v1 signal.
 
   The think time of an answer to a pilot request runs from its first ask (`AiRuleScope.TryAnswer`), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
 
-  A held entry reserves nothing: a later entry can still be served while it waits.
+  A held pushback reserves what it waits for ("Stage B: reservations" below); any other held entry reserves nothing, and an entry that takes nothing reserved is still served while it waits.
 - **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand and the stand's noun (`STBY company B738 pushing off gate S5`), and one with no clear target is bare.
 
   It also answers `STBY` (logged "{callsigns} taxiing into the same alley", said as "DAL A321 taxiing into the alley behind you", or "traffic …" for two or more) while a ground taxier's remaining route, active or stored for the end of a rollout, reaches the stand's alley within `PushOffStandRule.InboundHorizonFt` = 1,000 ft along the route from its position.
@@ -104,6 +104,27 @@ would obscure v1 signal.
   While the issued `PUSH` is still in the pilot's reaction delay, each AI tick re-checks it as it was issued: same-ramp-area pushers, inbound alley taxiers and the live target check. A blocked target with another one clear gets a new `PUSH` (usual think time and pacing), which replaces the pending one.
 
   A same-ramp-area pusher, an inbound alley taxier or no clear target makes the rule send `HP`, which withdraws the pending push and returns the request to standby; it pushes once a target clears. A push from another issuer or a `WAIT` also pending on the aircraft leaves it alone. A pending AI push counts its aircraft as pushing in its ramp area, and a withdrawn one does not ([command-pipeline.md](../../command-pipeline.md), Deferred dispatch).
+- **Stage B: reservations** (YAAT-4208) — a push held by a same-ramp pusher, an inbound alley taxier or no clear target reserves its ramp area and stand alley (`GroundReservations`, built afresh each tick).
+
+  Every held push's reservation is decided, in queue order, before the walk serves any entry (`PushOffStandRule.DecideHolds`), so it holds a taxi request wherever either stands in the queue. Each answer is still said when the walk reaches its entry.
+
+  A push decided later in that ramp area hears `STBY behind {traffic} at {stand} for push`. A taxi-out or taxi-in request whose route enters the alley hears `STBY {traffic} pushing off {stand} ahead of you` and is taxied once the push goes (`ReservedTaxiHold`).
+
+  The route checked is approximate (the pathfinder's own, from the stand or the nearest node, with no horizon); no route found holds nothing.
+
+  A reservation never holds the holder, an aircraft its push reaches through any chain of waits, or an unparked aircraft already stopped inside the alley. While the held push's memo cannot act, its last reservation stands; an aircraft Ground has given up on reserves nothing. A push held by another's reservation, a silent wait behind an earlier asker and the `HP` withdrawal of a pending push reserve nothing.
+
+  A reservation never holds a taxi request whose tail is still inside a runway (base tier 1) or an arrival stopped on its runway exit or `CLRWY` hold (`GroundReservations.TakenBy`); that arrival is taxied as before, and YAAT-4210 adds a hold short at the reserved alley's entrance. Any other taxier is held, one age-promoted or stopped on a taxiway included.
+
+  Every AI Ground hold records its wait in one graph (`GroundWaitGraph`, brain memory carried tick to tick by `GroundBrain` and handed to rules as `AiRuleScope.Waits`, cleared on reset).
+
+  A push held for a resource waits on its target blockers, same-ramp pushers or inbound alley taxiers; a push held by a ramp reservation, and a taxi request held by an alley reservation, wait on the reservation's holder; a push waiting silently waits on the asker ahead. Only the rule that wrote a waiter's edges clears them.
+
+  The invariant is that a reservation never holds an aircraft its push reaches through any chain of waits (`GroundWaitGraph.Reach`), so no reservation closes a cycle of waits. A reservation stores only the push's direct waits; each hold decision recomputes the reach from the graph as it then stands, each reached aircraft's physical yield (`AutoYieldTarget`) included.
+
+  A hopeless push (no push plan, or no target blocked by something that can clear: an aircraft parked waiting on it, one with no open request or one Ground has given up on cannot) reserves nothing and opens `PushbackHeld` at its first standby.
+
+  A taxi request passed over because the position could not transmit, and still unanswerable when next reached (no runway in use; the requested stand taken and no other fitting), gets a plain `STBY`, once per asking (`TaxiDeferrals`). A deferral is forgotten once its aircraft leaves Ground's jurisdiction.
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ `TAXIAUTO <runway>`. The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else

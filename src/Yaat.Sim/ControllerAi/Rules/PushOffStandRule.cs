@@ -40,8 +40,22 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// (<see cref="AircraftGroundOps.AutoYieldTarget"/>), and one bound for the asking aircraft's own stand do not.</para>
 ///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
-/// finds it — the stand has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on this
-/// one — and any wait does at the <see cref="StandbysBeforeAnomaly"/>th standby for the same request.</para>
+/// finds it — the stand has no push plan, or every target is unflyable or blocked by something that cannot clear
+/// (<see cref="CanClear"/>) — and any wait does at the <see cref="StandbysBeforeAnomaly"/>th standby for the same request.</para>
+///
+/// <para>A held push reserves what it waits for, its ramp area and its stand alley, on the same tick (<see
+/// cref="AiRuleScope.Reservations"/>). Every pushback answer is decided, in queue order, before the walk serves its first
+/// entry (<see cref="DecideHolds"/>), and said when the walk reaches the entry: a later push off a stand in the same ramp
+/// area stands by ("behind company B737 at parking RON9 for push"), and a taxi request whose route enters the alley is held
+/// wherever it stands in the queue (<see cref="ReservedTaxiHold"/>), except a request whose tail is still inside a runway
+/// and an arrival on its runway exit, which no reservation holds (<see cref="GroundReservations.TakenBy"/>). A hopeless wait
+/// reserves nothing — every target blocked by something that cannot clear: an aircraft parked waiting on this one, one
+/// parked with no open pilot request, or one AI Ground has given up on — nor does an aircraft AI Ground has given up on. A
+/// reservation never holds an aircraft the held push reaches through its waits as they stand at that hold, the wait graph's
+/// edges and each reached aircraft's physical yield (<see cref="AircraftGroundOps.AutoYieldTarget"/>), nor one standing
+/// inside the alley and not parked (its leaving frees the alley) (<see cref="GroundReservation.CanHold"/>). A push held for
+/// its ramp area or alley also waits on the target blockers its last target pass found, so its reservation never holds them
+/// either. A push held by a reservation reserves nothing of its own.</para>
 /// </summary>
 public sealed class PushOffStandRule : IQueueServingRule
 {
@@ -62,6 +76,12 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// <summary>The aircraft the rule still holds on this pass (asking, or with a pending AI push to re-check).</summary>
     private readonly HashSet<string> _asking = new(StringComparer.Ordinal);
 
+    /// <summary>The answers <see cref="DecideHolds"/> decided on this pass, by callsign, each said when the walk reaches its entry.</summary>
+    private readonly Dictionary<string, PushDecision> _decided = new(StringComparer.Ordinal);
+
+    /// <summary>Whether this pass's pushback answers are decided.</summary>
+    private bool _holdsDecided;
+
     public string Name => "push-off-stand";
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
@@ -72,6 +92,8 @@ public sealed class PushOffStandRule : IQueueServingRule
     public void BeginPass(AiRuleScope scope)
     {
         _asking.Clear();
+        _decided.Clear();
+        _holdsDecided = false;
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
             if (!scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Pushback) && Visit(scope, aircraft))
@@ -83,6 +105,7 @@ public sealed class PushOffStandRule : IQueueServingRule
 
     public void Serve(AiRuleScope scope, QueuedRequest entry)
     {
+        DecideHolds(scope);
         if (Visit(scope, entry.Aircraft))
         {
             _asking.Add(entry.Aircraft.Callsign);
@@ -91,22 +114,72 @@ public sealed class PushOffStandRule : IQueueServingRule
 
     public void EndPass(AiRuleScope scope)
     {
+        _decided.Clear();
         foreach (string gone in _waits.Keys.Where(callsign => !_asking.Contains(callsign)).ToList())
         {
             _waits.Remove(gone);
         }
 
+        scope.Waits.KeepOwned(Name, _asking);
+
         scope.CloseVanished(AiAnomalyKind.PushbackHeld, _waits.Where(kv => kv.Value.Flagged).Select(kv => kv.Key).ToHashSet(StringComparer.Ordinal));
     }
 
-    /// <summary>Answers <paramref name="aircraft"/>'s request or re-checks its pending AI push; true while the rule still holds it.</summary>
+    /// <summary>
+    /// Decides every pushback entry's answer, in queue order, before the queue walk serves a taxi request a reservation can hold
+    /// (<see cref="Brains.GroundBrain"/> calls it before serving the first entry; <see cref="Serve"/> at the latest), so each
+    /// held push's reservation is made, and its wait edge written, before those requests are decided, whatever their places in
+    /// the queue. Each answer is still said when the walk reaches its entry, so the queue order keeps deciding who transmits.
+    /// Once per pass; a later call decides nothing.
+    /// </summary>
+    public void DecideHolds(AiRuleScope scope)
+    {
+        if (_holdsDecided)
+        {
+            return;
+        }
+
+        _holdsDecided = true;
+        foreach (QueuedRequest entry in scope.GroundQueue.Entries.Where(entry => entry.Kind == QueuedRequestKind.Pushback))
+        {
+            if (DecideAhead(scope, entry.Aircraft) is { } decision)
+            {
+                _decided[entry.Aircraft.Callsign] = decision;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The answer decided ahead of the walk for a pushback entry the rule acts on; null for one it re-checks or lets go, which
+    /// <see cref="Visit"/> handles when the walk reaches it.
+    /// </summary>
+    private PushDecision? DecideAhead(AiRuleScope scope, AircraftState aircraft)
+    {
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        if ((scope.Tick.LayoutFor(aircraft) is not { } layout) || PendingPushToRecheck(aircraft, layout))
+        {
+            return null;
+        }
+
+        return AskOf(scope, aircraft, memo, layout) is { } ask ? DecideFor(ask) : null;
+    }
+
+    /// <summary>
+    /// Answers <paramref name="aircraft"/>'s request (as decided ahead of the walk, or now) or re-checks its pending AI push;
+    /// true while the rule still holds it.
+    /// </summary>
     private bool Visit(AiRuleScope scope, AircraftState aircraft)
     {
+        if (_decided.Remove(aircraft.Callsign, out PushDecision? decided))
+        {
+            Act(decided);
+            return true;
+        }
+
         AiAircraftMemo memo = scope.MemoFor(aircraft);
         if (scope.Tick.LayoutFor(aircraft) is not { } layout)
         {
-            memo.ForgetObservation(Name);
-            return false;
+            return LetGo(scope, memo, aircraft);
         }
 
         if (PendingPushToRecheck(aircraft, layout))
@@ -115,29 +188,52 @@ public sealed class PushOffStandRule : IQueueServingRule
             return true;
         }
 
+        if (AskOf(scope, aircraft, memo, layout) is not { } ask)
+        {
+            return LetGo(scope, memo, aircraft);
+        }
+
+        Act(DecideFor(ask));
+        return true;
+    }
+
+    /// <summary>The ask of an aircraft the rule acts on (<see cref="Applies"/>, its request open); null for any other.</summary>
+    private Ask? AskOf(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, AirportGroundLayout layout)
+    {
         if (!Applies(aircraft, layout) || (aircraft.PendingPilotRequest is not { } request))
         {
-            memo.ForgetObservation(Name);
-            return false;
+            return null;
         }
 
-        PushbackWait wait = WaitFor(aircraft.Callsign, request);
-        if (memo.CanAct(scope.Now))
+        return new Ask
         {
-            Answer(
-                new Ask
-                {
-                    Scope = scope,
-                    Aircraft = aircraft,
-                    Memo = memo,
-                    Layout = layout,
-                    Wait = wait,
-                    Request = request,
-                }
-            );
+            Scope = scope,
+            Aircraft = aircraft,
+            Memo = memo,
+            Layout = layout,
+            Wait = WaitFor(aircraft.Callsign, request),
+            Request = request,
+        };
+    }
+
+    /// <summary>The answer for <paramref name="ask"/>: decided afresh when its memo can act, else silent with its last reservation kept.</summary>
+    private PushDecision DecideFor(Ask ask)
+    {
+        if (ask.Memo.CanAct(ask.Scope.Now))
+        {
+            return Decide(ask);
         }
 
-        return true;
+        KeepReservation(ask.Scope, ask.Memo, ask.Wait);
+        return new PushDecision(ask, Standby: null, Target: null);
+    }
+
+    /// <summary>The rule no longer holds the aircraft: forgets its think time and clears the wait edge the rule wrote for it.</summary>
+    private bool LetGo(AiRuleScope scope, AiAircraftMemo memo, AircraftState aircraft)
+    {
+        memo.ForgetObservation(Name);
+        scope.Waits.Clear(Name, aircraft.Callsign);
+        return false;
     }
 
     /// <summary>
@@ -199,8 +295,9 @@ public sealed class PushOffStandRule : IQueueServingRule
     private void RecheckPending(Ask ask, string stand, GroundNode standNode, DeferredDispatch pending)
     {
         List<AircraftState> pushers = [.. ask.Scope.Tick.Snapshot.Where(other => IsPusherHere(ask, other))];
-        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: true))
+        if (RampOrAlleyHold(ask, stand, standNode, pushers) is { } held)
         {
+            WithdrawPendingPush(ask, held.Logged);
             return;
         }
 
@@ -237,40 +334,88 @@ public sealed class PushOffStandRule : IQueueServingRule
         return Grade(target, LiveCheckRequest(ask), ask.Wait).Outcome == PushTargetLiveOutcome.Clear;
     }
 
-    /// <summary>
-    /// Answers standby for a same-ramp pusher or an inbound alley taxier holding the push; true when it answered. With
-    /// <paramref name="withdrawing"/> a pending AI push is withdrawn with hold position instead of answered standby.
-    /// </summary>
-    private bool HoldForRampOrAlley(Ask ask, string stand, GroundNode standNode, List<AircraftState> pushers, bool withdrawing)
+    /// <summary>The hold a same-ramp pusher or an inbound alley taxier puts on the push, naming them; null when neither holds it.</summary>
+    private static HoldReason? RampOrAlleyHold(Ask ask, string stand, GroundNode standNode, List<AircraftState> pushers)
     {
         List<AircraftState> sameArea = SameAreaHolders(ask, standNode, pushers);
         if (sameArea.Count > 0)
         {
             string logged = $"{string.Join(", ", sameArea.Select(holder => holder.Callsign))} pushing in the same ramp area";
-            Hold(ask, stand, new HoldReason(logged, PushersSaid(ask.Aircraft, sameArea)), hopeless: false, withdrawing);
-            return true;
+            return new HoldReason(logged, PushersSaid(ask.Aircraft, sameArea), CallsignsOf(sameArea));
         }
 
         List<AircraftState> inbound = InboundHolders(ask, standNode, stand, AlleyNodes(ask.Layout, standNode));
         if (inbound.Count > 0)
         {
             string logged = $"{string.Join(", ", inbound.Select(holder => holder.Callsign))} taxiing into the same alley";
-            Hold(ask, stand, new HoldReason(logged, InboundSaid(ask.Aircraft, inbound)), hopeless: false, withdrawing);
-            return true;
+            return new HoldReason(logged, InboundSaid(ask.Aircraft, inbound), CallsignsOf(inbound));
         }
 
-        return false;
+        return null;
     }
 
-    private void Hold(Ask ask, string stand, HoldReason reason, bool hopeless, bool withdrawing)
+    private static HashSet<string> CallsignsOf(IEnumerable<AircraftState> aircraft) =>
+        aircraft.Select(other => other.Callsign).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Reserves the asking aircraft's ramp area and stand alley for the rest of the tick's queue walk, and keeps the reservation
+    /// on its wait for the passes on which the memo cannot act. The reservation keeps only a copy of the push's direct waits
+    /// (<paramref name="waitsOn"/>); each hold it decides reads what they reach from the wait graph and the snapshot as they stand
+    /// then (<see cref="GroundReservation.CanHold"/>).
+    /// </summary>
+    private static void Reserve(Ask ask, string stand, GroundNode standNode, IEnumerable<string> waitsOn)
     {
-        if (withdrawing)
+        var reservation = new GroundReservation
         {
-            WithdrawPendingPush(ask, reason.Logged);
-            return;
+            Holder = ask.Aircraft,
+            Stand = stand,
+            StandNode = standNode,
+            Layout = ask.Layout,
+            Alley = AlleyNodes(ask.Layout, standNode),
+            WaitsOn = new HashSet<string>(waitsOn, StringComparer.Ordinal),
+        };
+        ask.Wait.Reserved = reservation;
+        ask.Scope.Reservations.Reserve(reservation);
+    }
+
+    /// <summary>
+    /// What a push held for its ramp area or alley waits on directly: the holders, and the target blockers its last target pass
+    /// found, which it waits on again once the ramp is free.
+    /// </summary>
+    private static IEnumerable<string> RampHoldWaits(Ask ask, HoldReason held) => held.WaitsOn.Concat(ask.Wait.Blockers);
+
+    /// <summary>
+    /// On a pass the memo cannot act on (a standby in flight, a backoff), the reservation of the last pass stands, its holds
+    /// still decided on the waits as they stand at each (the wait graph and the snapshot's yields); an aircraft AI Ground has
+    /// given up on reserves nothing.
+    /// </summary>
+    private static void KeepReservation(AiRuleScope scope, AiAircraftMemo memo, PushbackWait wait)
+    {
+        if (!memo.GaveUp && (wait.Reserved is { } kept))
+        {
+            scope.Reservations.Reserve(kept);
+        }
+    }
+
+    /// <summary>
+    /// The reservation of a pushback entry decided earlier this tick whose stand is in this stand's ramp area and which can hold
+    /// the asking aircraft; null when none does.
+    /// </summary>
+    private static GroundReservation? RampReservedBy(Ask ask, GroundNode standNode)
+    {
+        foreach (GroundReservation held in ask.Scope.Reservations.Held)
+        {
+            if (
+                ReferenceEquals(held.Layout, ask.Layout)
+                && held.CanHold(ask.Aircraft, ask.Scope.Waits, ask.Scope.Tick.Snapshot)
+                && StandsInOneRampArea(ask.Layout, standNode, held.StandNode)
+            )
+            {
+                return held;
+            }
         }
 
-        Standby(ask, stand, reason, hopeless);
+        return null;
     }
 
     private void IssuePush(Ask ask, PrecomputedPushTarget target)
@@ -339,51 +484,131 @@ public sealed class PushOffStandRule : IQueueServingRule
         return wait;
     }
 
-    /// <summary>Pushes the aircraft when its ramp area is free and a target is clear; answers standby otherwise.</summary>
-    private void Answer(Ask ask)
+    /// <summary>
+    /// Decides to push the aircraft when its ramp area is free and a target is clear, and to answer standby otherwise; a held
+    /// push's wait edge and reservation are made here, and nothing is said until <see cref="Act"/>.
+    /// </summary>
+    private PushDecision Decide(Ask ask)
     {
-        if ((ask.Aircraft.Ground.ParkingSpot is not { } spot) || (ask.Layout.FindParkingByName(spot) is not { Name: { } stand } standNode))
+        ask.Wait.Reserved = null;
+        ask.Scope.Waits.Clear(Name, ask.Aircraft.Callsign);
+        if (AskedStand(ask) is not { Name: { } stand } standNode)
         {
-            return;
+            return new PushDecision(ask, Standby: null, Target: null);
         }
 
         List<AircraftState> pushers = [.. ask.Scope.Tick.Snapshot.Where(other => IsPusherHere(ask, other))];
-        if (HoldForRampOrAlley(ask, stand, standNode, pushers, withdrawing: false) || BehindAThinkingAsker(ask, standNode))
+        if (RampOrAlleyHold(ask, stand, standNode, pushers) is { } held)
         {
-            return;
+            Reserve(ask, stand, standNode, RampHoldWaits(ask, held));
+            return HoldOn(ask, new HeldStandby(stand, held, Hopeless: false));
+        }
+
+        if (RampReservedBy(ask, standNode) is { } reserved)
+        {
+            return HoldOn(ask, new HeldStandby(stand, ReservedReason(ask.Aircraft, reserved), Hopeless: false));
+        }
+
+        if (BehindAThinkingAsker(ask, standNode))
+        {
+            return new PushDecision(ask, Standby: null, Target: null);
         }
 
         TargetPass pass = ClearTargetFor(ask, stand, pushers);
-        if (pass.Target is not { } target)
+        if (pass.Target is { } target)
         {
-            Standby(ask, stand, new HoldReason($"no push target clear ({pass.Outcomes})", Said: null), pass.Hopeless);
-            return;
+            return new PushDecision(ask, Standby: null, target);
         }
 
-        IssuePush(ask, target);
+        if (!pass.Hopeless)
+        {
+            Reserve(ask, stand, standNode, ask.Wait.Blockers);
+        }
+
+        var noTarget = new HoldReason($"no push target clear ({pass.Outcomes})", Said: null, ask.Wait.Blockers);
+        return HoldOn(ask, new HeldStandby(stand, noTarget, pass.Hopeless));
+    }
+
+    /// <summary>The asking aircraft's stand node, or null when it has no parking spot or the layout has no such stand.</summary>
+    private static GroundNode? AskedStand(Ask ask) => (ask.Aircraft.Ground.ParkingSpot is { } spot) ? ask.Layout.FindParkingByName(spot) : null;
+
+    /// <summary>Records the held push's wait on what holds it, as the rule's edge, and decides its standby.</summary>
+    private PushDecision HoldOn(Ask ask, HeldStandby standby)
+    {
+        ask.Scope.Waits.Set(Name, ask.Aircraft.Callsign, standby.Reason.WaitsOn);
+        return new PushDecision(ask, standby, Target: null);
+    }
+
+    /// <summary>Says what <paramref name="decision"/> decided: its standby, or its push; nothing for a silent wait.</summary>
+    private void Act(PushDecision decision)
+    {
+        if (decision.Standby is { } standby)
+        {
+            Standby(decision.Ask, standby.Stand, standby.Reason, standby.Hopeless);
+        }
+        else if (decision.Target is { } target)
+        {
+            IssuePush(decision.Ask, target);
+        }
+    }
+
+    private static HoldReason ReservedReason(AircraftState asker, GroundReservation reserved) =>
+        new(
+            $"behind {reserved.Holder.Callsign} at {reserved.Stand} for push (it holds the ramp area)",
+            BehindForPushSaid(asker, reserved.Holder, reserved.Stand),
+            CallsignsOf([reserved.Holder])
+        );
+
+    /// <summary>
+    /// The text said after <c>STBY</c> to a push held for <paramref name="holder"/>, which waits to push off
+    /// <paramref name="stand"/> ahead of it and reserves its ramp area: "behind company B737 at parking RON9 for push".
+    /// </summary>
+    internal static string BehindForPushSaid(AircraftState asker, AircraftState holder, string stand) =>
+        $"behind {Traffic(asker, holder)} at {NamedStand(stand)} for push";
+
+    /// <summary>
+    /// The text said after <c>STBY</c> to a taxi request held for <paramref name="holder"/>, which waits to push off
+    /// <paramref name="stand"/> ahead of it and reserves its alley: "company B737 pushing off parking RON9 ahead of you".
+    /// </summary>
+    internal static string PushingAheadSaid(AircraftState asker, AircraftState holder, string stand) =>
+        $"{Traffic(asker, holder)} pushing off {NamedStand(stand)} ahead of you";
+
+    /// <summary>
+    /// Whether the push waits silently behind an earlier asker on its ramp still inside its think time
+    /// (<see cref="ThinkingAskerAhead"/>); the wait is recorded as an edge to that asker, like every other hold's.
+    /// </summary>
+    private bool BehindAThinkingAsker(Ask ask, GroundNode standNode)
+    {
+        if (ThinkingAskerAhead(ask, standNode) is not { } ahead)
+        {
+            return false;
+        }
+
+        ask.Scope.Waits.Set(Name, ask.Aircraft.Callsign, ahead.Callsign);
+        return true;
     }
 
     /// <summary>
-    /// Whether a pushback entry ahead of this one in the queue, on a stand in the same ramp area, is still inside its think
-    /// time (which runs from its first ask): the push then waits silently for it, so a later asker with a shorter think time
-    /// never jumps it.
+    /// The first pushback entry ahead of this one in the queue, on a stand in the same ramp area, still inside its think time
+    /// (which runs from its first ask): the push then waits silently for it, so a later asker with a shorter think time never
+    /// jumps it. Null when there is none.
     /// </summary>
-    private bool BehindAThinkingAsker(Ask ask, GroundNode standNode)
+    private AircraftState? ThinkingAskerAhead(Ask ask, GroundNode standNode)
     {
         foreach (QueuedRequest entry in ask.Scope.GroundQueue.Entries)
         {
             if (ReferenceEquals(entry.Aircraft, ask.Aircraft))
             {
-                return false;
+                return null;
             }
 
             if ((entry.Kind == QueuedRequestKind.Pushback) && StillThinking(ask.Scope, entry) && StandInRampArea(ask, standNode, entry.Aircraft))
             {
-                return true;
+                return entry.Aircraft;
             }
         }
 
-        return false;
+        return null;
     }
 
     private bool StillThinking(AiRuleScope scope, QueuedRequest entry) =>
@@ -405,6 +630,15 @@ public sealed class PushOffStandRule : IQueueServingRule
             return false;
         }
 
+        return StandsInOneRampArea(ask.Layout, standNode, otherStand);
+    }
+
+    /// <summary>
+    /// Whether two stands of <paramref name="layout"/> are in one ramp area: their lead-out lanes in one lane family, or — when
+    /// either has no lead-out lane — within <see cref="RampAreaRadiusFt"/> of each other.
+    /// </summary>
+    private static bool StandsInOneRampArea(AirportGroundLayout layout, GroundNode standNode, GroundNode otherStand)
+    {
         string? standLane = RampLaneReposition.LeadOutLane(standNode);
         string? otherLane = RampLaneReposition.LeadOutLane(otherStand);
         if ((standLane is null) || (otherLane is null))
@@ -412,7 +646,7 @@ public sealed class PushOffStandRule : IQueueServingRule
             return GeoMath.DistanceNm(standNode.Position, otherStand.Position) * GeoMath.FeetPerNm <= RampAreaRadiusFt;
         }
 
-        return InLaneFamily(ask.Layout, standLane, otherLane);
+        return InLaneFamily(layout, standLane, otherLane);
     }
 
     /// <summary>
@@ -866,7 +1100,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// The stand's planned target the live check grades clear against every aircraft about, preferring one whose lane no
     /// other tug is pushing onto, with each target's outcome listed (<c>PUSH TC unflyable, PUSH TE blocked by SWA2436</c>);
     /// a null target when the stand has no plan or no target of it is clear, hopeless when no target is merely blocked by
-    /// something that can move.
+    /// something that can move (<see cref="CanClear"/>).
     /// </summary>
     private TargetPass ClearTargetFor(Ask ask, string stand, List<AircraftState> pushers)
     {
@@ -884,7 +1118,7 @@ public sealed class PushOffStandRule : IQueueServingRule
         if (clear.Count == 0)
         {
             Log.NoPushTargetOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId, outcomes);
-            bool hopeless = !verdicts.Any(v => (v.Blocker is { } blocker) && !WaitsOn(blocker, ask.Aircraft.Callsign));
+            bool hopeless = !verdicts.Any(v => (v.Blocker is { } blocker) && CanClear(ask, blocker));
             return new TargetPass(null, outcomes, hopeless);
         }
 
@@ -938,6 +1172,21 @@ public sealed class PushOffStandRule : IQueueServingRule
     private bool WaitsOn(string blocker, string callsign) =>
         _waits.TryGetValue(blocker, out PushbackWait? wait) && !wait.AnyClear && wait.Blockers.Contains(callsign);
 
+    /// <summary>
+    /// Whether the target blocker <paramref name="blocker"/> can move out of the way: not parked waiting on the asking aircraft
+    /// (<see cref="WaitsOn"/>), not parked with no open pilot request, which nothing will move, and not an aircraft AI Ground has
+    /// given up on, which it no longer commands.
+    /// </summary>
+    private bool CanClear(Ask ask, string blocker) =>
+        !WaitsOn(blocker, ask.Aircraft.Callsign) && !ParkedWithNoRequest(ask.Scope, blocker) && !GivenUp(ask.Scope, blocker);
+
+    private static bool GivenUp(AiRuleScope scope, string callsign) => scope.Memos.TryGetValue(callsign, out AiAircraftMemo? memo) && memo.GaveUp;
+
+    private static bool ParkedWithNoRequest(AiRuleScope scope, string callsign) =>
+        (scope.Tick.Snapshot.FirstOrDefault(other => string.Equals(other.Callsign, callsign, StringComparison.Ordinal)) is { } parked)
+        && (parked.Phases?.CurrentPhase is AtParkingPhase)
+        && (parked.PendingPilotRequest is not { IsOpen: true });
+
     /// <summary>The taxiways other tugs' moves end on (<see cref="PushbackPhase.EndTaxiway"/>).</summary>
     private static HashSet<string> BusyLanes(List<AircraftState> pushers)
     {
@@ -981,10 +1230,10 @@ public sealed class PushOffStandRule : IQueueServingRule
     }
 
     /// <summary>
-    /// A standby's internal reason for the log, intent rationale and anomaly, and the text said after <c>STBY</c> (null for a
-    /// bare standby).
+    /// A standby's internal reason for the log, intent rationale and anomaly, the text said after <c>STBY</c> (null for a bare
+    /// standby), and the callsigns of the aircraft the push waits on.
     /// </summary>
-    private readonly record struct HoldReason(string Logged, string? Said);
+    private readonly record struct HoldReason(string Logged, string? Said, IReadOnlySet<string> WaitsOn);
 
     /// <summary>One answer's inputs: the evaluation, the asking aircraft, its memo, its layout, its wait and its pushback request.</summary>
     private readonly record struct Ask
@@ -1001,6 +1250,15 @@ public sealed class PushOffStandRule : IQueueServingRule
 
         public required PilotPendingRequest Request { get; init; }
     }
+
+    /// <summary>
+    /// A pushback entry's answer as decided on this pass: the standby to say (with its stand, reason and whether the wait is
+    /// hopeless), or the target to push to; neither for a silent wait or a memo that cannot act.
+    /// </summary>
+    private sealed record PushDecision(Ask Ask, HeldStandby? Standby, PrecomputedPushTarget? Target);
+
+    /// <summary>A decided standby: the stand the push waits to leave, why it waits, and whether nothing it waits for can clear.</summary>
+    private sealed record HeldStandby(string Stand, HoldReason Reason, bool Hopeless);
 
     /// <summary>A target pass: the target to push to (null when none is clear), every outcome as listed, and whether the wait is hopeless.</summary>
     private sealed record TargetPass(PrecomputedPushTarget? Target, string Outcomes, bool Hopeless);
@@ -1028,6 +1286,9 @@ public sealed class PushOffStandRule : IQueueServingRule
         public bool AnyClear { get; set; }
 
         public bool Flagged { get; set; }
+
+        /// <summary>What the last pass that could act reserved for the wait, or null when it reserved nothing.</summary>
+        public GroundReservation? Reserved { get; set; }
     }
 }
 
