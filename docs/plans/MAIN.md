@@ -9,9 +9,12 @@
   - [ ] YAAT-693 Short pushback re-ask and a reasoned STAND BY from AI Ground · ships when ready
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
-    - [ ] YAAT-4207 YAAT-4204 C: PushbackHeld opens on wait age, not on the third STAND BY · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [/] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
+    - [ ] YAAT-4260 YAAT-4206 R1: a turn on a pattern exit's exit leg keeps the exit (ClonePatternPhase has no PatternExitPhase branch) · ships when ready
+    - [ ] YAAT-4261 YAAT-4206 R2: latch runway events and store the tower plan; compute the traffic role from both · ships when ready
+    - [ ] YAAT-4262 YAAT-4206 R3: write the tower plan from every command and the non-command events · ships when ready
+    - [ ] YAAT-4263 YAAT-4206 R4: AI Tower, pilot check-in and jurisdiction read the traffic role; delete the phase inference · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
@@ -234,6 +237,7 @@
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
 - [ ] YAAT-4205 A waited student contact (WAIT n; CT X) never arms its read-back gate on the student's frequency
+- [ ] YAAT-4264 A garbled emergency call re-calls after about 3 s once emergency transmissions exist · ships when ready
 
 ## Runway exits and landing rollout
 
@@ -382,7 +386,7 @@
 
 ## Solo training: simulated controllers and call-ups
 
-### 1 Defects (11/24 done)
+### 1 Defects (11/25 done)
 - [ ] YAAT-3020 Solo voices a preset timer's message as a pilot called TIMER
 - [ ] YAAT-337 Solo release auto-takeoff depends on the release request object surviving the jitter window
 - [ ] YAAT-1179 Spawn-on-final arrivals check in with tower at 20 nm; hold the call until 15-10 nm
@@ -396,6 +400,7 @@
 - [ ] YAAT-2009 Route a solo VFR pattern aircraft's short-final reminder by its tuned position
 - [ ] YAAT-2752 Drop a Class B hold's stashed direct when a later heading replaces it
 - [ ] YAAT-2799 BravoPathPredictor predicts approach-fix turns over 120 degrees fly-by while they are flown fly-over
+- [ ] YAAT-4255 A CT or MON back to tower leaves an arrival released to ground, so it still calls ground for taxi-in
 
 ### 2 Refinements and rulings (9/38 done)
 - [ ] YAAT-26 Pilot AI solo training Wave 2: M11.2 pilot-initiated requests
@@ -704,8 +709,9 @@
 
 ## Approaches and holds
 
-### 1 Defects (50/68 done)
+### 1 Defects (50/69 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
+- [ ] YAAT-4257 CAPP I30 OAK on a 30-degree intercept 7.5 nm out never intercepts the localizer
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
@@ -1355,8 +1361,8 @@
   - [ ] YAAT-804 AI departure controller vectors or releases radar-vectors SID departures when no human works departure · ships when ready
   - [ ] YAAT-4108 Controller AI: build the radio model on main in release-sized slices (one active frequency per aircraft, MON, client audio, solo training) · ships when ready
     - [ ] YAAT-4189 YAAT-4108 S4: MON / MONITOR, and CON as contact (RADIO-10) · ships when ready
-      - [/] YAAT-4213 YAAT-4189 B: MON / MONITOR hands a ground aircraft to a position with no check-in · ships when ready
     - [ ] YAAT-4190 YAAT-4108 S5: party line and collisions (RADIO-03, 05) · ships when ready
+      - [ ] YAAT-4259 YAAT-4190 B: show a garbled call and let the controller's say again, blocked or stand by answer it · ships when ready
     - [ ] YAAT-4191 YAAT-4108 S6: client monitor set and position-tagged pilot audio (RADIO-09) · ships when ready
   - [ ] YAAT-4109 Controller AI: build the coordination bus between AI positions (party line, hand-offs, point-outs) · ships when ready
   - [ ] YAAT-4110 Controller AI CA2: build the Tower/Local brain (CTO, CLAND, LUAW core) headless · ships when ready
@@ -1429,6 +1435,8 @@
 - [ ] YAAT-2750 End a taxiing aircraft's entry-alignment slow turn on the taxiway centreline
 - [ ] YAAT-1470 TaxiRoute.RemainingDistanceFt reads a node overshoot as distance left
 - [ ] YAAT-1746 Publish the line-up's straight-segment speed, not the arc speed, on non-arc segments
+- [ ] YAAT-4256 The ground navigator's turn-about strays from its primitive's exit pose and the reversal's speed cap
+- [ ] YAAT-4267 A held aircraft in fillet playback still turns its nose; clamping the step trips the teleport check
 
 ## Ground traffic: follow, give-way and conflicts
 
@@ -1566,10 +1574,16 @@
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
 - [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions · release vNext
   - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
+    - [/] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies · release vNext
+    - [/] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path · release vNext
+    - [/] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor · release vNext
+    - [/] YAAT-4254 YAAT-4238 A4: restage the rig and replay tests the contact rule exposes · release vNext
+    - [/] YAAT-4265 YAAT-4238 A5: a held aircraft playing a slow turn or fillet stops turning its nose · release vNext
   - [ ] YAAT-4239 YAAT-4226 B: remember a ground pair's holder until the pair is clear of each other · release vNext
 - [ ] YAAT-4240 A Stationary ground pair gets no limit, so a proximity-stopped aircraft creeps into the other at 0.25 kt
 - [ ] YAAT-4241 A runway crosser drives into an aircraft holding short ahead of it with no limit
 - [ ] YAAT-4242 Outside a mutual stop nothing checks outlines on a rerouted taxier's turn-about
+- [ ] YAAT-4266 The ground wait-cycle amber line is lost on a snapshot restore
 
 ## Ground commands: grammar and readbacks
 
@@ -2214,6 +2228,7 @@
 - [controller-ai/coaching/sfo-local-video-lessons.md](controller-ai/coaching/sfo-local-video-lessons.md) — YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3028, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3057, YAAT-3058, YAAT-3059, YAAT-3060, YAAT-3061, YAAT-3062, YAAT-3063,
 
   YAAT-3064, YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080
+- [controller-ai/tower-traffic-roles.md](controller-ai/tower-traffic-roles.md) — YAAT-4206, YAAT-4260, YAAT-4261, YAAT-4262, YAAT-4263
 - [controller-ai/zoa-atct-sop-learnings.md](controller-ai/zoa-atct-sop-learnings.md) — YAAT-4216, YAAT-4218, YAAT-4220, YAAT-4221, YAAT-4223
 - [first-use-tutorial.md](first-use-tutorial.md) — YAAT-1253
 - [ground-expedite.md](ground-expedite.md) — YAAT-660, YAAT-859, YAAT-866, YAAT-869
